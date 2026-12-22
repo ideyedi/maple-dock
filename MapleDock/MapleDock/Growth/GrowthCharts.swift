@@ -191,10 +191,6 @@ private extension [DailyRecord] {
     }
 }
 
-private extension GameDate {
-    var shortText: String { "\(year % 100).\(month).\(day)" }
-}
-
 private extension Int {
     /// 축에 쓰는 짧은 표기. 22505877 → "2251만"
     var koreanRounded: String {

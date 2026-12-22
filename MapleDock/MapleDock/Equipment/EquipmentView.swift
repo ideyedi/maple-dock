@@ -3,12 +3,13 @@ import SwiftUI
 
 struct EquipmentView: View {
     let equipment: ItemEquipment?
+    let emptyText: String
 
     var body: some View {
         if let equipment {
             EquipmentBoard(equipment: equipment)
         } else {
-            ContentUnavailableView("아직 불러온 장비가 없습니다", systemImage: "shield")
+            ContentUnavailableView(emptyText, systemImage: "shield")
         }
     }
 }

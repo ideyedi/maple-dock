@@ -4,6 +4,7 @@ import SwiftUI
 struct OverviewView: View {
     let basic: CharacterBasic?
     let stat: CharacterStat?
+    let emptyText: String
 
     var body: some View {
         if let basic, let stat {
@@ -16,7 +17,7 @@ struct OverviewView: View {
                 .padding(.vertical, 20)
             }
         } else {
-            ContentUnavailableView("아직 불러온 정보가 없습니다", systemImage: "person.crop.rectangle")
+            ContentUnavailableView(emptyText, systemImage: "person.crop.rectangle")
         }
     }
 }
