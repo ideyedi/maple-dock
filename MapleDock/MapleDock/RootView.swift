@@ -29,8 +29,8 @@ struct RootView: View {
 
     @ViewBuilder private var detail: some View {
         switch selection {
-        case .character:
-            ContentUnavailableView("아직 불러온 정보가 없습니다", systemImage: "person.crop.rectangle")
+        case .character(let ocid):
+            CharacterView(ocid: ocid, access: services.access, store: services.store).id(ocid)
         case .auction:
             AuctionWebView(session: services.auction)
         case nil:
