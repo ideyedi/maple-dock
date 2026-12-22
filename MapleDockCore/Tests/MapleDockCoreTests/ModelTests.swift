@@ -49,8 +49,16 @@ struct ModelTests {
         #expect(sum == hat.total[.int])
         #expect(hat.potential == .init(grade: "레전드리", lines: ["스킬 재사용 대기시간 -2초", "INT +9%"]))
 
+        #expect(hat.scrollUpgrades == 12)
+        #expect(hat.expiry == .at(try Date("2027-05-26T23:59:00+09:00", strategy: .iso8601)))
+
         let ring = try #require(equipment.equipped.first { $0.slot == "반지1" })
         #expect(ring.potential == nil)
+    }
+
+    @Test func 유효_기간() {
+        #expect(EquippedItem.Expiry("expired") == .expired)
+        #expect(EquippedItem.Expiry("") == nil)
     }
 
     @Test(arguments: [(0, "0"), (9_999, "9999"), (22_505_877, "2250만 5877"), (100_000_000, "1억"), (-10_001, "-1만 1")])
