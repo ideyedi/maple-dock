@@ -11,7 +11,7 @@ public struct LatestSnapshot<Response: Sendable>: Sendable {
 ///
 /// 날짜별 기록은 한 번 넣으면 바뀌지 않는다. 최신 값은 덮어쓰며 그날의 기록을 대신하지 않는다.
 public actor SnapshotStore {
-    private let database: SQLiteDatabase
+    let database: SQLiteDatabase
 
     public init(fileURL: URL) throws {
         try FileManager.default.createDirectory(
@@ -33,6 +33,7 @@ public actor SnapshotStore {
                 PRIMARY KEY (ocid, resource)
             )
             """)
+        try database.execute(Self.characterTable)
     }
 
     public func record<Response>(
