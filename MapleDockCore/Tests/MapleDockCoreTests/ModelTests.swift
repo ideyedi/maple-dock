@@ -53,6 +53,11 @@ struct ModelTests {
         #expect(ring.potential == nil)
     }
 
+    @Test(arguments: [(0, "0"), (9_999, "9999"), (22_505_877, "2250만 5877"), (100_000_000, "1억"), (-10_001, "-1만 1")])
+    func 만_단위로_끊는다(number: Int, expected: String) {
+        #expect(number.koreanGrouped == expected)
+    }
+
     @Test func 숫자와_문자열_수치를_모두_받는다() throws {
         let options = try JSONDecoder().decode(ItemOptions.self, from: Data(#"{"str":"12","dex":3,"int":null}"#.utf8))
         #expect(options[.str] == 12)
