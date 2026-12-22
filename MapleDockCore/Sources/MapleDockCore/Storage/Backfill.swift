@@ -75,10 +75,7 @@ extension SnapshotLoader {
                 try await loadRecord(.basic, ocid: ocid, on: day, priority: .background)
                 try await loadRecord(.stat, ocid: ocid, on: day, priority: .background)
                 try await loadRecord(.itemEquipment, ocid: ocid, on: day, priority: .background)
-            } catch OpenAPIError.invalidParameter {
-                progress.skipped += 1
-                try await markAbsent(ocid: ocid, on: day)
-            } catch OpenAPIError.dataNotReady {
+            } catch OpenAPIError.dataNotReady, OpenAPIError.invalidParameter {
                 progress.skipped += 1
                 // 갓 지난 날은 곧 준비될 수 있다. 일주일이 지나도 없으면 없는 날로 본다.
                 if day < today.adding(days: -7) { try await markAbsent(ocid: ocid, on: day) }

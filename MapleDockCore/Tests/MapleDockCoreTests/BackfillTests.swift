@@ -81,9 +81,8 @@ struct BackfillTests {
         #expect(server.calls.withLock(\.count) == 7)
         #expect(try await store.history(ocid: "a", from: first).map(\.date) == [first, last])
 
-        // 없는 날은 다시 부르지 않는다. 준비 중이라고 한 날은 일주일이 지나야 없는 날로 본다.
-        let missing = GameDate("2026-12-20")!
-        #expect(try await store.backfillPlan(ocid: "a", from: first, through: last).days == (code == "OPENAPI00009" ? [missing] : []))
+        // 갓 지난 날은 나중에 나올 수 있어 다시 부르고, 일주일이 지나면 없는 날로 본다.
+        #expect(try await store.backfillPlan(ocid: "a", from: first, through: last).days == [GameDate("2026-12-20")!])
         try await loader(server, store).backfill(plan, ocid: "a", today: last.adding(days: 30)) { _ in }
         #expect(try await store.backfillPlan(ocid: "a", from: first, through: last).days.isEmpty)
     }
