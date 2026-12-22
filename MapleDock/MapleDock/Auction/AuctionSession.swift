@@ -1,32 +1,42 @@
-import SwiftUI
+import AppKit
+import Observation
 import WebKit
 import os
-
-/// 공식 웹 옥션을 띄우기만 한다. 스크립트 주입, 자동 입력, UA 변경, 응답 수집은 하지 않는다.
-struct AuctionWebView: NSViewRepresentable {
-    let session: AuctionSession
-
-    func makeNSView(context: Context) -> WKWebView { session.webView }
-
-    func updateNSView(_ webView: WKWebView, context: Context) {}
-}
 
 /// 옥션 웹뷰와 그 팝업. 다른 화면에 다녀와도 거래 중이던 상태가 남도록 앱이 떠 있는 동안 유지한다.
 ///
 /// OTP 가 `window.open` 팝업과 `postMessage` 로 동작하므로 새 창과 페이지의 대화 상자를 네이티브 창으로 받아 준다.
+@Observable
 final class AuctionSession: NSObject {
     private static let url = URL(string: "https://auction.maplestory.nexon.com/")!
 
+    /// 본 화면이 지금 보이는 페이지의 호스트. 옥션 밖으로 나갔는지 사용자가 알아볼 수 있게 화면에 보인다.
+    private(set) var host: String?
+
     /// 옥션 화면을 처음 열 때 만든다.
-    private(set) lazy var webView: WKWebView = {
+    @ObservationIgnored private(set) lazy var webView: WKWebView = {
         let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
         webView.uiDelegate = self
         webView.navigationDelegate = self
         webView.load(URLRequest(url: Self.url))
+        isOpened = true
         return webView
     }()
 
-    private var popups: [WKWebView: NSWindow] = [:]
+    func goHome() {
+        webView.load(URLRequest(url: Self.url))
+    }
+
+    /// 앱에서 웹뷰를 쓰는 곳은 옥션뿐이라 사이트 자료를 모두 지운다.
+    func clearLogin() async {
+        for window in Array(popups.values) { window.close() }
+        await WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
+        if isOpened { goHome() }
+    }
+
+    @ObservationIgnored private var isOpened = false
+    @ObservationIgnored private var popups: [WKWebView: NSWindow] = [:]
+    private static let unknownHost = "새 창"
     // 주소에는 로그인 정보가 실릴 수 있어 호스트만 남긴다.
     private let log = Logger(subsystem: "com.ideyedi.MapleDock", category: "auction")
 
@@ -60,7 +70,7 @@ extension AuctionSession: WKUIDelegate {
         window.isReleasedWhenClosed = false
         window.contentView = popup
         window.delegate = self
-        window.title = navigationAction.request.url?.host() ?? "새 창"
+        window.title = Self.unknownHost
         window.center()
         popups[popup] = window
         window.makeKeyAndOrderFront(nil)
@@ -124,10 +134,20 @@ extension AuctionSession: WKUIDelegate {
 }
 
 extension AuctionSession: WKNavigationDelegate {
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        let host = webView.url?.host() ?? "-"
-        popups[webView]?.title = host
-        log.notice("\(self.name(webView), privacy: .public) finished host=\(host, privacy: .public)")
+    /// 페이지가 다른 앱을 열지 못하게 웹 주소만 허용한다. 로그인이 여러 도메인을 거치므로 도메인은 막지 않는다.
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard let scheme = navigationAction.request.url?.scheme?.lowercased() else { return .allow }
+        if ["https", "about", "blob", "data"].contains(scheme) { return .allow }
+        log.notice("\(self.name(webView), privacy: .public) blocked scheme=\(scheme, privacy: .public)")
+        return .cancel
+    }
+
+    /// 내용이 바뀌는 순간에 호스트도 바꿔, 이전 주소가 새 페이지 위에 남지 않게 한다.
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        let host = webView.url?.host()
+        if webView === self.webView { self.host = host }
+        popups[webView]?.title = host ?? Self.unknownHost
+        log.notice("\(self.name(webView), privacy: .public) committed host=\(host ?? "-", privacy: .public)")
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
