@@ -40,7 +40,7 @@ struct RootView: View {
         case .enhancement:
             EnhancementView(model: services.enhancement, canFetch: services.access.client != nil)
         case .auction:
-            AuctionWebView(session: services.auction)
+            AuctionView(session: services.auction)
         case nil:
             EmptyGuide(access: services.access, library: services.library)
         }

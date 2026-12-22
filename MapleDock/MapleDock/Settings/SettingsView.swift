@@ -4,11 +4,13 @@ import SwiftUI
 struct SettingsView: View {
     let access: APIAccess
     let update: UpdateModel
+    let auction: AuctionSession
 
     var body: some View {
         Form {
             KeySection(access: access)
             LimitSection(access: access)
+            AuctionLoginSection(session: auction)
             UpdateSection(update: update)
             Section {
                 Text("Data based on NEXON Open API")
