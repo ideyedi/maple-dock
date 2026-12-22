@@ -86,8 +86,9 @@ struct BackfillTests {
 
         // 갓 지난 날은 나중에 나올 수 있어 다시 부르고, 일주일이 지나면 없는 날로 본다.
         #expect(try await store.backfillPlan(ocid: "a", from: first, through: last).days == [GameDate("2026-12-20")!])
-        try await loader(server, store).backfill(plan, ocid: "a", today: last.adding(days: 30)) { _ in }
-        #expect(try await store.backfillPlan(ocid: "a", from: first, through: last).days.isEmpty)
+        let later = last.adding(days: 30)
+        try await loader(server, store).backfill(plan, ocid: "a", today: later) { _ in }
+        #expect(try await store.backfillPlan(ocid: "a", from: first, through: last, today: later).days.isEmpty)
     }
 
     @Test func 한도에_걸리면_멈추고_남은_날부터_이어진다() async throws {
