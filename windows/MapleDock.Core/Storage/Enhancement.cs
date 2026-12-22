@@ -28,6 +28,16 @@ public sealed record StarforceCount(int Star, int Tries, int Successes, int Dest
 /// <param name="Source">큐브나 재설정의 종류.</param>
 public sealed record PotentialCount(string Source, int Tries, int GradeUps);
 
+/// <summary>기간 안의 강화를 캐릭터와 날짜로 나눈 것.</summary>
+/// <param name="Characters">많이 강화한 캐릭터부터. 캐릭터를 골라 보아도 계정 전체를 준다.</param>
+/// <param name="Days">강화한 날만, 날짜순.</param>
+public sealed record EnhancementBreakdown(IReadOnlyList<CharacterEnhancement> Characters, IReadOnlyList<DailyEnhancement> Days);
+
+/// <param name="StarforceTries">주문서로 올린 것은 뺀다.</param>
+public sealed record CharacterEnhancement(string Character, int StarforceTries, int Destroyed, int PotentialTries);
+
+public sealed record DailyEnhancement(GameDate Date, int StarforceTries, int PotentialTries);
+
 public sealed partial class SnapshotStore
 {
     // enhancement_page 는 받은 원본이다. 하루를 다 받아야 넣으므로 0번 장이 있으면 그날은 끝난 것이다.
@@ -105,6 +115,46 @@ public sealed partial class SnapshotStore
                 $"SELECT source, COUNT(*), SUM(grade_up) FROM potential_try WHERE {scope} GROUP BY source ORDER BY 2 DESC, source",
                 row => new PotentialCount(row.GetString(0), row.GetInt32(1), row.GetInt32(2)),
                 values));
+    });
+
+    /// <param name="character">null 이 아니면 날짜별 횟수는 그 캐릭터 것만 센다.</param>
+    public Task<EnhancementBreakdown> EnhancementBreakdownAsync(
+        AccountId account, GameDate first, GameDate last, string? character = null) => Run(() =>
+    {
+        const string period = "account = $account AND date BETWEEN $first AND $last";
+        (string, object?)[] values = [("$account", account.Ouid), ("$first", first.ToString()), ("$last", last.ToString())];
+        var characters = new Dictionary<string, CharacterEnhancement>();
+        foreach (var (name, tries, destroyed) in database.Rows(
+            $"SELECT character, COUNT(*), SUM(destroyed) FROM starforce_try WHERE {period} AND scroll = '' GROUP BY character",
+            row => (row.GetString(0), row.GetInt32(1), row.GetInt32(2)), values))
+        {
+            characters[name] = new CharacterEnhancement(name, tries, destroyed, 0);
+        }
+        foreach (var (name, tries) in database.Rows(
+            $"SELECT character, COUNT(*) FROM potential_try WHERE {period} GROUP BY character",
+            row => (row.GetString(0), row.GetInt32(1)), values))
+        {
+            characters[name] = (characters.GetValueOrDefault(name) ?? new CharacterEnhancement(name, 0, 0, 0)) with { PotentialTries = tries };
+        }
+
+        var scope = period + (character is null ? "" : " AND +character = $character");
+        (string, object?)[] scoped = character is null ? values : [.. values, ("$character", character)];
+        var days = new SortedDictionary<string, DailyEnhancement>(StringComparer.Ordinal);
+        foreach (var (date, tries) in database.Rows(
+            $"SELECT date, COUNT(*) FROM starforce_try WHERE {scope} AND scroll = '' GROUP BY date",
+            row => (row.GetString(0), row.GetInt32(1)), scoped))
+        {
+            if (GameDate.Parse(date) is { } day) days[date] = new DailyEnhancement(day, tries, 0);
+        }
+        foreach (var (date, tries) in database.Rows(
+            $"SELECT date, COUNT(*) FROM potential_try WHERE {scope} GROUP BY date",
+            row => (row.GetString(0), row.GetInt32(1)), scoped))
+        {
+            if (GameDate.Parse(date) is { } day) days[date] = (days.GetValueOrDefault(date) ?? new DailyEnhancement(day, 0, 0)) with { PotentialTries = tries };
+        }
+        return new EnhancementBreakdown(
+            [.. characters.Values.OrderByDescending(item => item.StarforceTries + item.PotentialTries).ThenBy(item => item.Character, StringComparer.Ordinal)],
+            [.. days.Values]);
     });
 
     internal Task SaveEnhancementsAsync(

@@ -25,14 +25,26 @@ internal sealed record EnhancementPeriodTab(EnhancementPeriod Period, string Tit
 
 internal sealed record CharacterFilterChoice(string? Name, string Label);
 
-internal sealed record StarforceStatRow(string Stage, int Tries, int Successes, string Rate, int Destroyed, IBrush DestroyedBrush);
+/// <param name="RateWidth">성공률을 막대로 그릴 너비. 가득 차면 <see cref="EnhancementModel.RateBarWidth"/>.</param>
+internal sealed record StarforceStatRow(string Stage, int Tries, int Successes, string Rate, int Destroyed, IBrush DestroyedBrush, double RateWidth);
 
-internal sealed record PotentialStatRow(string Source, int Tries, int GradeUps, string Rate);
+internal sealed record PotentialStatRow(string Source, int Tries, int GradeUps, string Rate, double RateWidth);
+
+/// <summary>기간의 숫자 하나.</summary>
+internal sealed record StatTile(string Label, string Value, string Caption);
+
+internal sealed record CharacterStatRow(string Name, int StarforceTries, int Destroyed, IBrush DestroyedBrush, int PotentialTries);
+
+/// <summary>하루의 강화 횟수를 세운 막대. 스타포스 위에 큐브를 쌓는다.</summary>
+internal sealed record DayBar(double StarforceHeight, double PotentialHeight, string Tip);
 
 /// <summary>계정의 강화 통계. 다른 화면으로 옮겨 가도 받기가 이어지도록 앱에서 하나만 둔다.</summary>
 internal sealed partial class EnhancementModel : ObservableObject
 {
     private const string AllCharactersLabel = "모든 캐릭터";
+
+    public const double RateBarWidth = 56;
+    private const double DayBarHeight = 56;
 
     private readonly ApiAccess access;
     private readonly SnapshotStore store;
@@ -119,6 +131,26 @@ internal sealed partial class EnhancementModel : ObservableObject
     [ObservableProperty]
     public partial IReadOnlyList<PotentialStatRow> PotentialRows { get; private set; } = [];
 
+    [ObservableProperty]
+    public partial IReadOnlyList<StatTile> Tiles { get; private set; } = [];
+
+    /// <summary>캐릭터별 횟수. 강화한 캐릭터가 둘 이상일 때만 보인다.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<CharacterStatRow> CharacterRows { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial bool ShowsCharacterRows { get; private set; }
+
+    /// <summary>기간의 하루마다 하나. 강화하지 않은 날은 높이가 0 이다.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<DayBar> DayBars { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string DayAxisStart { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string DayAxisEnd { get; private set; } = "";
+
     public EnhancementModel(ApiAccess access, SnapshotStore store)
     {
         this.access = access;
@@ -151,6 +183,7 @@ internal sealed partial class EnhancementModel : ObservableObject
             }
             var plan = await store.EnhancementPlanAsync(account, first, last);
             var stats = await store.EnhancementStatisticsAsync(account, first, last, selectedCharacter);
+            var breakdown = await store.EnhancementBreakdownAsync(account, first, last, selectedCharacter);
             if (account != access.Account) return;
 
             isUpdatingChoices = true;
@@ -164,7 +197,7 @@ internal sealed partial class EnhancementModel : ObservableObject
             OnPropertyChanged(nameof(SelectedCharacterChoice));
 
             Plan = plan;
-            ApplyStatistics(stats, plan.CallCount == 0);
+            ApplyStatistics(stats, breakdown, first, last, plan.CallCount == 0);
             Notice = null;
         }
         catch (Exception error)
@@ -256,10 +289,14 @@ internal sealed partial class EnhancementModel : ObservableObject
         IsEmpty = false;
         StarforceRows = [];
         PotentialRows = [];
+        Tiles = [];
+        CharacterRows = [];
+        ShowsCharacterRows = false;
+        DayBars = [];
         ScrollNotice = null;
     }
 
-    private void ApplyStatistics(EnhancementStatistics stats, bool isComplete)
+    private void ApplyStatistics(EnhancementStatistics stats, EnhancementBreakdown breakdown, GameDate first, GameDate last, bool isComplete)
     {
         var empty = stats.Starforce.Count == 0 && stats.Potential.Count == 0 && stats.ScrollTries == 0;
         IsEmpty = empty;
@@ -282,7 +319,8 @@ internal sealed partial class EnhancementModel : ObservableObject
                 row.Successes,
                 GameDateText.PercentText(row.Successes, row.Tries),
                 row.Destroyed,
-                ThemeBrushes.CountBrush(row.Destroyed))),
+                ThemeBrushes.CountBrush(row.Destroyed),
+                RateBarWidth * row.Successes / Math.Max(row.Tries, 1))),
         ];
         ScrollNotice = stats.ScrollTries > 0
             ? $"주문서나 특수 재화로 올린 {stats.ScrollTries}회는 표에서 뺐습니다."
@@ -295,8 +333,43 @@ internal sealed partial class EnhancementModel : ObservableObject
                 row.Source,
                 row.Tries,
                 row.GradeUps,
-                GameDateText.PercentText(row.GradeUps, row.Tries))),
+                GameDateText.PercentText(row.GradeUps, row.Tries),
+                RateBarWidth * row.GradeUps / Math.Max(row.Tries, 1))),
         ];
+
+        var sfSuccesses = stats.Starforce.Sum(row => row.Successes);
+        var cubeTries = stats.Potential.Sum(row => row.Tries);
+        var gradeUps = stats.Potential.Sum(row => row.GradeUps);
+        Tiles =
+        [
+            new StatTile("스타포스 시도", $"{sfTries:N0}", sfTries > 0 ? $"성공 {sfSuccesses:N0}회 · {GameDateText.PercentText(sfSuccesses, sfTries)}" : "-"),
+            new StatTile("파괴", $"{sfDestroyed:N0}", sfTries > 0 ? $"시도의 {GameDateText.PercentText(sfDestroyed, sfTries)}" : "-"),
+            new StatTile("큐브·재설정", $"{cubeTries:N0}", cubeTries > 0 ? $"등급 상승 {gradeUps:N0}회 · {GameDateText.PercentText(gradeUps, cubeTries)}" : "-"),
+            new StatTile("강화한 날", $"{breakdown.Days.Count:N0}", $"{(int)Period}일 중"),
+        ];
+
+        CharacterRows =
+        [
+            .. breakdown.Characters.Select(row => new CharacterStatRow(
+                row.Character, row.StarforceTries, row.Destroyed, ThemeBrushes.CountBrush(row.Destroyed), row.PotentialTries)),
+        ];
+        ShowsCharacterRows = CharacterRows.Count > 1;
+
+        var byDate = breakdown.Days.ToDictionary(day => day.Date);
+        var most = Math.Max(breakdown.Days.Select(day => day.StarforceTries + day.PotentialTries).DefaultIfEmpty(0).Max(), 1);
+        var bars = new List<DayBar>();
+        for (var date = first; date <= last; date = date.AddDays(1))
+        {
+            var day = byDate.GetValueOrDefault(date);
+            var (star, cube) = (day?.StarforceTries ?? 0, day?.PotentialTries ?? 0);
+            bars.Add(new DayBar(
+                DayBarHeight * star / most,
+                DayBarHeight * cube / most,
+                star + cube == 0 ? $"{date.ShortText()} · 강화 없음" : $"{date.ShortText()} · 스타포스 {star:N0}회 · 큐브 {cube:N0}회"));
+        }
+        DayBars = bars;
+        DayAxisStart = first.ShortText();
+        DayAxisEnd = last.ShortText();
     }
 
     private void BuildPeriodTabs()

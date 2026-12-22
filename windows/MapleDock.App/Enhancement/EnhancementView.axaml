@@ -64,6 +64,62 @@
                      IsVisible="{Binding EmptyDescription, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
 
+        <!-- 기간의 숫자 넷. -->
+        <Border x:Name="Tiles" Classes="panel" IsVisible="{Binding HasStatistics}">
+          <ItemsControl ItemsSource="{Binding Tiles}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="enhancement:StatTile">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="secondary" FontSize="12" Text="{Binding Label}" />
+                  <TextBlock Classes="number" FontSize="24" FontWeight="SemiBold" Text="{Binding Value}" />
+                  <TextBlock Classes="muted number" FontSize="12" Text="{Binding Caption}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+
+        <!-- 언제 강화했는지. 하루에 막대 하나. -->
+        <Border x:Name="Days" Classes="panel" IsVisible="{Binding HasStatistics}">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="14">
+              <TextBlock Classes="section" Text="날짜별 횟수" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Border Width="8" Height="8" CornerRadius="2" Background="{StaticResource MapleBrush}" VerticalAlignment="Center" />
+                <TextBlock Classes="secondary" FontSize="12" Text="스타포스" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Border Width="8" Height="8" CornerRadius="2" Background="{StaticResource Preset2Brush}" VerticalAlignment="Center" />
+                <TextBlock Classes="secondary" FontSize="12" Text="큐브·재설정" />
+              </StackPanel>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding DayBars}" Height="56">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="enhancement:DayBar">
+                  <!-- 빈 날에도 풍선 도움말이 뜨도록 칸 전체가 마우스를 받는다. -->
+                  <Border Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                    <StackPanel VerticalAlignment="Bottom" Margin="1,0" MaxWidth="28">
+                      <Border Height="{Binding PotentialHeight}" Background="{StaticResource Preset2Brush}" />
+                      <Border Height="{Binding StarforceHeight}" Background="{StaticResource MapleBrush}" />
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,-10,0,0" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="muted number" FontSize="12" Text="{Binding DayAxisStart}" />
+              <TextBlock Grid.Column="1" Classes="muted number" FontSize="12" Text="{Binding DayAxisEnd}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
         <Grid ColumnDefinitions="*,*" ColumnSpacing="16" IsVisible="{Binding HasStatistics}">
           <Border Classes="panel" VerticalAlignment="Top">
             <StackPanel Spacing="14">
@@ -89,7 +145,12 @@
                       <TextBlock Classes="number" Text="{Binding Stage}" />
                       <TextBlock Grid.Column="1" Classes="number" Text="{Binding Tries}" HorizontalAlignment="Right" />
                       <TextBlock Grid.Column="2" Classes="number" Text="{Binding Successes}" HorizontalAlignment="Right" />
-                      <TextBlock Grid.Column="3" Classes="number" Text="{Binding Rate}" HorizontalAlignment="Right" />
+                      <StackPanel Grid.Column="3" Spacing="3">
+                        <TextBlock Classes="number" Text="{Binding Rate}" HorizontalAlignment="Right" />
+                        <Border Width="56" Height="3" CornerRadius="1.5" Background="{StaticResource LineBrush}" HorizontalAlignment="Right">
+                          <Border Width="{Binding RateWidth}" CornerRadius="1.5" Background="{StaticResource MapleBrush}" HorizontalAlignment="Left" />
+                        </Border>
+                      </StackPanel>
                       <TextBlock Grid.Column="4" Classes="number" Text="{Binding Destroyed}" Foreground="{Binding DestroyedBrush}" HorizontalAlignment="Right" />
                     </Grid>
                   </DataTemplate>
@@ -123,7 +184,12 @@
                       <TextBlock Text="{Binding Source}" TextTrimming="CharacterEllipsis" />
                       <TextBlock Grid.Column="1" Classes="number" Text="{Binding Tries}" HorizontalAlignment="Right" />
                       <TextBlock Grid.Column="2" Classes="number" Text="{Binding GradeUps}" HorizontalAlignment="Right" />
-                      <TextBlock Grid.Column="3" Classes="number" Text="{Binding Rate}" HorizontalAlignment="Right" />
+                      <StackPanel Grid.Column="3" Spacing="3">
+                        <TextBlock Classes="number" Text="{Binding Rate}" HorizontalAlignment="Right" />
+                        <Border Width="56" Height="3" CornerRadius="1.5" Background="{StaticResource LineBrush}" HorizontalAlignment="Right">
+                          <Border Width="{Binding RateWidth}" CornerRadius="1.5" Background="{StaticResource MapleBrush}" HorizontalAlignment="Left" />
+                        </Border>
+                      </StackPanel>
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -131,6 +197,35 @@
             </StackPanel>
           </Border>
         </Grid>
+
+        <!-- 누가 얼마나 강화했는지. 캐릭터를 골라 보아도 계정 전체를 보인다. -->
+        <Border x:Name="Characters" Classes="panel" IsVisible="{Binding ShowsCharacterRows}">
+          <StackPanel Spacing="14">
+            <TextBlock Classes="section" Text="캐릭터별" />
+            <Grid ColumnDefinitions="*,90,70,90" ColumnSpacing="8">
+              <TextBlock Classes="secondary" FontSize="12" Text="캐릭터" />
+              <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="스타포스 시도" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="파괴" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="3" Classes="secondary" FontSize="12" Text="큐브·재설정" HorizontalAlignment="Right" />
+            </Grid>
+            <Border Height="1" Background="{StaticResource LineBrush}" />
+            <ItemsControl ItemsSource="{Binding CharacterRows}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="enhancement:CharacterStatRow">
+                  <Grid ColumnDefinitions="*,90,70,90" ColumnSpacing="8">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" Classes="number" Text="{Binding StarforceTries}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="2" Classes="number" Text="{Binding Destroyed}" Foreground="{Binding DestroyedBrush}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="3" Classes="number" Text="{Binding PotentialTries}" HorizontalAlignment="Right" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>
