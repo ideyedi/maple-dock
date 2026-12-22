@@ -11,6 +11,7 @@ final class CharacterModel {
     private(set) var equipment: LatestSnapshot<ItemEquipment>?
     /// 스킬 화면을 열기 전이거나 아직 받지 않았으면 nil.
     private(set) var skills: [SkillGroup]?
+    private var hasAllSkills = false
     private(set) var symbols: LatestSnapshot<SymbolEquipment>?
     private(set) var hexaMatrix: LatestSnapshot<HexaMatrix>?
     private(set) var hexaStat: LatestSnapshot<HexaMatrixStat>?
@@ -140,7 +141,7 @@ final class CharacterModel {
 
     func openSkills() async {
         await capture { try await readSkills() }
-        if skills == nil { await refreshSkills() }
+        if skills == nil || !hasAllSkills { await refreshSkills() }
     }
 
     func refreshSkills() async {
@@ -159,16 +160,31 @@ final class CharacterModel {
         }
     }
 
-    /// 하나라도 받지 않았으면 nil 로 둔다.
+    /// 이미 저장된 차수는 먼저 보여 주고, 빠진 차수가 있으면 `openSkills` 에서 마저 받아 온다.
     private func readSkills() async throws {
         var groups: [SkillGroup] = []
-        for grade in SnapshotLoader.skillGrades {
-            guard let saved = try await store.latest(.skills(grade: grade), ocid: ocid) else { return skills = nil }
-            groups.append(SkillGroup(title: "\(grade)차 스킬", skills: saved.value.skills.filter { $0.level > 0 }))
+        var missing = false
+        for grade in SnapshotLoader.allSkillGradeKeys {
+            guard let saved = try await store.latest(.skills(gradeKey: grade), ocid: ocid) else {
+                missing = true
+                continue
+            }
+            let learned = saved.value.skills.filter { $0.level > 0 }
+            if !learned.isEmpty {
+                let (title, shortTitle) = SkillGroup.labels(forGradeKey: grade)
+                groups.append(SkillGroup(title: title, shortTitle: shortTitle, skills: learned))
+            }
         }
-        guard let links = try await store.latest(.linkSkills, ocid: ocid)?.value else { return skills = nil }
-        groups.append(SkillGroup(title: "링크 스킬", skills: [links.own].compactMap(\.self) + links.received))
-        skills = groups.filter { !$0.skills.isEmpty }
+        if let links = try await store.latest(.linkSkills, ocid: ocid)?.value {
+            let linkSkills = [links.own].compactMap(\.self) + links.received
+            if !linkSkills.isEmpty {
+                groups.append(SkillGroup(title: "링크 스킬", shortTitle: "링크", skills: linkSkills))
+            }
+        } else {
+            missing = true
+        }
+        hasAllSkills = !missing
+        skills = groups.isEmpty && missing ? nil : groups
     }
 
     func dismissUpToDate() { isUpToDate = false }

@@ -69,7 +69,7 @@ private extension CharacterResourceKind {
 
     var query: [URLQueryItem] {
         switch self {
-        case .skills(let grade): [URLQueryItem(name: "character_skill_grade", value: "\(grade)")]
+        case .skills(let grade): [URLQueryItem(name: "character_skill_grade", value: grade)]
         case .basic, .stat, .itemEquipment, .linkSkills,
             .symbolEquipment, .hexaMatrix, .hexaMatrixStat,
             .petEquipment, .cashItemEquipment, .scheduler: []

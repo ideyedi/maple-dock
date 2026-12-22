@@ -54,11 +54,14 @@ public actor SnapshotLoader {
     /// 스킬 화면에 쓰는 전직 차수. 높은 차수부터.
     public static let skillGrades = [6, 5, 4]
 
+    /// 모든 스킬 차수(0~6 + 하이퍼). 기존 저장 키(`skill-4/5/6`)와 호환된다.
+    public static let allSkillGradeKeys = ["6", "5", "hyperactive", "hyperpassive", "4", "3", "2", "1", "0"]
+
     /// 스킬은 그 화면을 열 때만 받는다. 받은 것이 있으면 true.
     public func refreshStaleSkills(ocid: String, now: Date = Date()) async throws -> Bool {
         var fetched = false
-        for grade in Self.skillGrades {
-            fetched = try await refreshIfStale(.skills(grade: grade), ocid: ocid, now: now) || fetched
+        for grade in Self.allSkillGradeKeys {
+            fetched = try await refreshIfStale(.skills(gradeKey: grade), ocid: ocid, now: now) || fetched
         }
         return try await refreshIfStale(.linkSkills, ocid: ocid, now: now) || fetched
     }

@@ -76,8 +76,16 @@ public class SnapshotTests : StoreTests
         Assert.True(await Loader(transport, store).RefreshStaleSkillsAsync("a", cancellation: Cancellation));
         Assert.Equal(
             [
-                "skill?ocid=a&character_skill_grade=6", "skill?ocid=a&character_skill_grade=5",
-                "skill?ocid=a&character_skill_grade=4", "link-skill?ocid=a",
+                "skill?ocid=a&character_skill_grade=6",
+                "skill?ocid=a&character_skill_grade=5",
+                "skill?ocid=a&character_skill_grade=hyperactive",
+                "skill?ocid=a&character_skill_grade=hyperpassive",
+                "skill?ocid=a&character_skill_grade=4",
+                "skill?ocid=a&character_skill_grade=3",
+                "skill?ocid=a&character_skill_grade=2",
+                "skill?ocid=a&character_skill_grade=1",
+                "skill?ocid=a&character_skill_grade=0",
+                "link-skill?ocid=a",
             ],
             transport.Requests.Select(request => request.Address.AbsoluteUri.Split("character/")[1]));
         Assert.Equal([30], (await store.LatestAsync(CharacterResource.Skills(5), "a"))!.Value.Skills.Select(skill => skill.Level));

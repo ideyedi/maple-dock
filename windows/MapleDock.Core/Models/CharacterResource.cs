@@ -33,7 +33,10 @@ public static class CharacterResource
     public static CharacterResource<CashItemEquipment> CashItemEquipment { get; } = new("cashitem-equipment", Models.CashItemEquipment.Read);
     public static CharacterResource<CharacterScheduler> Scheduler { get; } = new("scheduler", CharacterScheduler.Read, "scheduler/character-state");
 
-    /// <param name="grade">전직 차수(4, 5, 6).</param>
-    public static CharacterResource<CharacterSkills> Skills(int grade) =>
-        new($"skill-{grade}", CharacterSkills.Read, "character/skill", ("character_skill_grade", $"{grade}"));
+    /// <param name="grade">전직 차수(0~6).</param>
+    public static CharacterResource<CharacterSkills> Skills(int grade) => Skills($"{grade}");
+
+    /// <param name="gradeKey">`0`~`6`, `hyperpassive`, `hyperactive`.</param>
+    public static CharacterResource<CharacterSkills> Skills(string gradeKey) =>
+        new($"skill-{gradeKey}", CharacterSkills.Read, "character/skill", ("character_skill_grade", gradeKey));
 }

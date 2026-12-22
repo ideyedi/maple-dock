@@ -45,7 +45,7 @@ public sealed partial class SnapshotLoader
             ?? Match(CharacterResource.PetEquipment)
             ?? Match(CharacterResource.CashItemEquipment)
             ?? Match(CharacterResource.Scheduler)
-            ?? SkillGrades.Select(grade => Match(CharacterResource.Skills(grade))).FirstOrDefault(task => task is not null)
+            ?? AllSkillGradeKeys.Select(grade => Match(CharacterResource.Skills(grade))).FirstOrDefault(task => task is not null)
             ?? Task.FromResult(false);
 
         Task<bool>? Match<T>(CharacterResource<T> resource) =>

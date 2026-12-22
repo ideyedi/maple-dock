@@ -15,6 +15,9 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
     /// <summary>스킬 화면에 쓰는 전직 차수. 높은 차수부터.</summary>
     public static IReadOnlyList<int> SkillGrades { get; } = [6, 5, 4];
 
+    /// <summary>모든 스킬 차수(0~6 + 하이퍼). 기존 저장 키(`skill-4/5/6`)와 호환된다.</summary>
+    public static IReadOnlyList<string> AllSkillGradeKeys { get; } = ["6", "5", "hyperactive", "hyperpassive", "4", "3", "2", "1", "0"];
+
     /// <summary>서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다.</summary>
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromMinutes(15);
 
@@ -34,7 +37,7 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
     public async Task<bool> RefreshStaleSkillsAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default)
     {
         var fetched = false;
-        foreach (var grade in SkillGrades)
+        foreach (var grade in AllSkillGradeKeys)
         {
             fetched |= await RefreshIfStaleAsync(CharacterResource.Skills(grade), ocid, now, cancellation).ConfigureAwait(false);
         }

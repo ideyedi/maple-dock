@@ -47,6 +47,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private readonly CancellationTokenSource closing = new();
     private List<GameDate> recordedDays = [];
     private Dictionary<GameDate, DayValues> readyDays = [];
+    private bool hasAllSkills;
     private GrowthModel? growthModel;
     private HistoryModel? historyModel;
 
@@ -167,7 +168,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             ? new SkillsModel(groups)
             : IsRefreshing
                 ? new Guide("스킬을 불러오는 중")
-                : new Guide(Skills is null ? "아직 불러온 스킬이 없습니다" : "배운 4차 이상 스킬이 없습니다"),
+                : new Guide(Skills is null ? "아직 불러온 스킬이 없습니다" : "배운 스킬이 없습니다"),
         CharacterPage.Symbols => Symbols?.Value is { Symbols.Count: > 0 } symbols
             ? new SymbolsModel(symbols)
             : IsRefreshing
@@ -284,7 +285,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     public async Task OpenSkillsAsync()
     {
         await Capture(ReadSkills);
-        if (Skills is null && CanRefresh) await RefreshSkillsAsync();
+        if ((Skills is null || !hasAllSkills) && CanRefresh) await RefreshSkillsAsync();
     }
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
@@ -402,28 +403,32 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private async Task ReadSkills()
     {
         var groups = new List<(string Title, IReadOnlyList<Skill> Skills)>();
-        foreach (var grade in SnapshotLoader.SkillGrades)
+        var missing = false;
+        foreach (var grade in SnapshotLoader.AllSkillGradeKeys)
         {
             var saved = await store.LatestAsync(CharacterResource.Skills(grade), ocid);
             if (saved is null)
             {
-                Skills = null;
-                return;
+                missing = true;
+                continue;
             }
             var learned = saved.Value.Skills.Where(skill => skill.Level > 0).ToList();
-            if (learned.Count > 0) groups.Add(($"{grade}차 스킬", learned));
+            if (learned.Count > 0) groups.Add((SkillsModel.TitleForGradeKey(grade), learned));
         }
         var links = (await store.LatestAsync(CharacterResource.LinkSkills, ocid))?.Value;
         if (links is null)
         {
-            Skills = null;
-            return;
+            missing = true;
         }
-        var linkList = new List<Skill>();
-        if (links.Own is { } own) linkList.Add(own);
-        linkList.AddRange(links.Received);
-        if (linkList.Count > 0) groups.Add(("링크 스킬", linkList));
-        Skills = groups;
+        else
+        {
+            var linkList = new List<Skill>();
+            if (links.Own is { } own) linkList.Add(own);
+            linkList.AddRange(links.Received);
+            if (linkList.Count > 0) groups.Add(("링크 스킬", linkList));
+        }
+        hasAllSkills = !missing;
+        Skills = groups.Count == 0 && missing ? null : groups;
     }
 
     private async Task ReadExpiration()

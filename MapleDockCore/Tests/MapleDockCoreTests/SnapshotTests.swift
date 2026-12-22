@@ -87,8 +87,16 @@ struct SnapshotTests {
         #expect(try await loader(transport, store).refreshStaleSkills(ocid: "a"))
         let paths = transport.requests.withLock { $0 }.map { $0.url!.absoluteString.components(separatedBy: "character/")[1] }
         #expect(paths == [
-            "skill?ocid=a&character_skill_grade=6", "skill?ocid=a&character_skill_grade=5",
-            "skill?ocid=a&character_skill_grade=4", "link-skill?ocid=a",
+            "skill?ocid=a&character_skill_grade=6",
+            "skill?ocid=a&character_skill_grade=5",
+            "skill?ocid=a&character_skill_grade=hyperactive",
+            "skill?ocid=a&character_skill_grade=hyperpassive",
+            "skill?ocid=a&character_skill_grade=4",
+            "skill?ocid=a&character_skill_grade=3",
+            "skill?ocid=a&character_skill_grade=2",
+            "skill?ocid=a&character_skill_grade=1",
+            "skill?ocid=a&character_skill_grade=0",
+            "link-skill?ocid=a",
         ])
         #expect(try await store.latest(.skills(grade: 5), ocid: "a")?.value.skills.map(\.level) == [30])
         #expect(try await store.latest(.linkSkills, ocid: "a")?.value.received.isEmpty == true)

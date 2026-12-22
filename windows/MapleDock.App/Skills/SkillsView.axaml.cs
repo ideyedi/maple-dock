@@ -15,4 +15,12 @@ public sealed partial class SkillsView : UserControl
             model.SelectCommand.Execute(skill);
         }
     }
+
+    private void OnSelectGroup(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is SkillsModel model && sender is Button { Tag: string groupKey })
+        {
+            model.SelectGroupCommand.Execute(groupKey);
+        }
+    }
 }

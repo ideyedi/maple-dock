@@ -36,7 +36,7 @@ extension SnapshotLoader {
         case .petEquipment: try await refresh(.petEquipment, ocid: item.ocid, today: today)
         case .cashItemEquipment: try await refresh(.cashItemEquipment, ocid: item.ocid, today: today)
         case .scheduler: try await refresh(.scheduler, ocid: item.ocid, today: today)
-        case .skills(let grade): try await refresh(.skills(grade: grade), ocid: item.ocid, today: today)
+        case .skills(let grade): try await refresh(.skills(gradeKey: grade), ocid: item.ocid, today: today)
         }
     }
 
