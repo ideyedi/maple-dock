@@ -12,6 +12,17 @@ final class CharacterModel {
     /// 새로고침했지만 받은 지 얼마 안 돼 다시 부르지 않았다.
     private(set) var isUpToDate = false
 
+    /// 과거 기록을 보는 중이면 그날의 값. nil 이면 최신 값을 본다.
+    private(set) var day: DayValues?
+    private var recordedDays: [GameDate] = []
+
+    struct DayValues {
+        let date: GameDate
+        let basic: CharacterBasic?
+        let stat: CharacterStat?
+        let equipment: ItemEquipment?
+    }
+
     private let ocid: String
     private let access: APIAccess
     private let store: SnapshotStore
@@ -37,6 +48,25 @@ final class CharacterModel {
             try await readSaved()
         }
     }
+
+    func dismissUpToDate() { isUpToDate = false }
+
+    func show(_ date: GameDate?) async {
+        guard let date else { return day = nil }
+        await capture {
+            recordedDays = try await store.history(ocid: ocid, from: .firstRecorded).map(\.date)
+            day = DayValues(
+                date: date,
+                basic: try await store.recordIfComplete(.basic, ocid: ocid, on: date),
+                stat: try await store.recordIfComplete(.stat, ocid: ocid, on: date),
+                equipment: try await store.recordIfComplete(.itemEquipment, ocid: ocid, on: date)
+            )
+        }
+    }
+
+    /// 보고 있는 날의 바로 앞뒤 기록.
+    var earlierDay: GameDate? { day.flatMap { day in recordedDays.last { $0 < day.date } } }
+    var laterDay: GameDate? { day.flatMap { day in recordedDays.first { $0 > day.date } } }
 
     private func readSaved() async throws {
         basic = try await store.latest(.basic, ocid: ocid)
