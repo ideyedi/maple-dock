@@ -20,6 +20,9 @@ internal static class ThemeBrushes
     public static readonly IBrush Preset2 = new ImmutableSolidColorBrush(Color.Parse("#4C96F0"));
     public static readonly IBrush Preset3 = new ImmutableSolidColorBrush(Color.Parse("#2DB383"));
     public static readonly IBrush Dim = new ImmutableSolidColorBrush(Color.Parse("#5A6372"));
+    /// <summary>오른 값과 내린 값.</summary>
+    public static readonly IBrush Gain = new ImmutableSolidColorBrush(Color.Parse("#6BCC5C"));
+    public static readonly IBrush Loss = new ImmutableSolidColorBrush(Color.Parse("#F2776B"));
 
     private static readonly IBrush Legendary = new ImmutableSolidColorBrush(Color.Parse("#6BCC5C"));
     private static readonly IBrush Unique = new ImmutableSolidColorBrush(Color.Parse("#EDC73D"));

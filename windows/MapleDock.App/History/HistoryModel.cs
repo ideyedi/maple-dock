@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MapleDock.App.Growth;
 using MapleDock.App.Shared;
@@ -7,11 +8,16 @@ using MapleDock.Core.Storage;
 
 namespace MapleDock.App.History;
 
-internal sealed record ChangeLineModel(string Label, string Title, IReadOnlyList<string> Details, string PresetText)
+/// <param name="PowerText">이 변경 하나만 있던 날이면 그날 달라진 전투력. 아니면 비어 있다.</param>
+internal sealed record ChangeLineModel(string Label, string Title, IReadOnlyList<string> Details, string PresetText, string PowerText = "", IBrush? PowerBrush = null)
 {
     public bool HasDetails => Details.Count > 0;
     public bool HasPresetText => PresetText.Length > 0;
+    public bool HasPowerText => PowerText.Length > 0;
 }
+
+/// <summary>가장 크게 오른 날 한 줄.</summary>
+internal sealed record LargestGainModel(GameDate Date, string DateText, string ChangeText, string CauseText);
 
 internal sealed class DayRowModel
 {
@@ -20,11 +26,16 @@ internal sealed class DayRowModel
     public required string LevelText { get; init; }
     public required string PowerText { get; init; }
     public required string? PowerChange { get; init; }
+    public required IBrush PowerBrush { get; init; }
+    public required string? CauseText { get; init; }
     public required string? GapText { get; init; }
     public required string? PresetChange { get; init; }
     public required IReadOnlyList<ChangeLineModel> GearChanges { get; init; }
+    /// <summary>앞 기록과 달라진 것이 하나라도 있는 날.</summary>
+    public required bool HasChange { get; init; }
 
     public bool HasPowerChange => PowerChange is not null;
+    public bool HasCause => CauseText is not null;
     public bool HasGap => GapText is not null;
     public bool HasPresetChange => PresetChange is not null;
 
@@ -37,11 +48,7 @@ internal sealed class DayRowModel
                 : $"Lv. {level}"
             : "-";
 
-        string? powerChange = null;
-        if (log.Previous is { } prev && prev.Preset == record.Preset && prev.CombatPower is { } oldPower && record.CombatPower is { } newPower && oldPower != newPower)
-        {
-            powerChange = (newPower > oldPower ? "+" : "") + (newPower - oldPower).ToKoreanGrouped();
-        }
+        var gain = PowerGain.From(log);
 
         string? presetChange = log.Previous?.Preset is { } oldPreset && record.Preset is { } newPreset && oldPreset != newPreset
             ? $"{oldPreset} → {newPreset}"
@@ -51,30 +58,29 @@ internal sealed class DayRowModel
             ? "첫 기록"
             : log.Previous.Date.AddDays(1) == record.Date ? null : $"{log.Previous.Date.ShortText()} 기록과 비교";
 
+        // 그날 바뀐 장비가 하나뿐이면 달라진 전투력을 그 줄에 붙인다. 여럿이면 어느 것의 몫인지 가를 수 없다.
+        var only = gain is { Cause: PowerCause.Gear, Gear: [var single] } ? single : null;
+
         return new DayRowModel
         {
             Date = record.Date,
             DateText = record.Date.LongText(),
             LevelText = levelText,
             PowerText = record.CombatPower?.ToKoreanGrouped() ?? "-",
-            PowerChange = powerChange,
+            PowerChange = gain is null ? null : PowerWording.Change(gain),
+            PowerBrush = PowerWording.Brush(gain?.Change ?? 0),
+            // 하나뿐인 변경은 아래 장비 줄에 전투력과 함께 나오므로 머리줄에서 되풀이하지 않는다.
+            CauseText = gain is null || only is not null ? null : PowerWording.Cause(gain),
             GapText = gap,
             PresetChange = presetChange,
-            GearChanges = [.. log.Gear.Select(ToGearLine)],
+            GearChanges = [.. log.Gear.Select(change => ToGearLine(change, change == only ? gain : null))],
+            HasChange = gain is not null || log.Gear.Count > 0 || presetChange is not null
+                || (log.Previous is { } previous && previous.Level != record.Level),
         };
     }
 
-    private static ChangeLineModel ToGearLine(GearChange change)
+    private static ChangeLineModel ToGearLine(GearChange change, PowerGain? gain)
     {
-        var title = (change.Before, change.After) switch
-        {
-            ({ } before, { } after) when before.Name != after.Name => $"{FormatGearName(before)} → {FormatGearName(after)}",
-            ({ } before, null) => $"{FormatGearName(before)} 해제",
-            (null, { } after) => $"{FormatGearName(after)} 착용",
-            (_, { } after) => after.Name,
-            (null, null) => "",
-        };
-
         var details = new List<string>();
         if (change.Before is { } b && change.After is { } a && b.Name == a.Name)
         {
@@ -87,11 +93,10 @@ internal sealed class DayRowModel
             ? "프리셋 " + string.Join("·", change.Presets)
             : "";
 
-        return new ChangeLineModel(change.Slot, title, details, presetText);
+        return new ChangeLineModel(
+            change.Slot, PowerWording.Title(change), details, presetText,
+            gain is null ? "" : $"전투력 {PowerWording.Signed(gain.Change)}", PowerWording.Brush(gain?.Change ?? 0));
     }
-
-    private static string FormatGearName(GearState state) =>
-        state.Starforce > 0 ? $"{state.Name} ★{state.Starforce}" : state.Name;
 
     private static void AddPotentialDiff(List<string> lines, string title, Potential? before, Potential? after)
     {
@@ -104,6 +109,41 @@ internal sealed class DayRowModel
     }
 }
 
+/// <summary>전투력 변화를 글로 옮긴다.</summary>
+internal static class PowerWording
+{
+    private static readonly IBrush Up = ThemeBrushes.Gain, Down = ThemeBrushes.Loss;
+
+    public static string Signed(long change) => (change > 0 ? "+" : "") + change.ToKoreanGrouped();
+
+    /// <summary>"+12만 3456 (+1.2%)". 비율이 너무 작으면 뺀다.</summary>
+    public static string Change(PowerGain gain) => Math.Abs(gain.Percent) >= 0.05
+        ? $"{Signed(gain.Change)} ({(gain.Change > 0 ? "+" : "")}{GameDateText.DecimalOne(gain.Percent)}%)"
+        : Signed(gain.Change);
+
+    public static IBrush Brush(long change) => change > 0 ? Up : change < 0 ? Down : ThemeBrushes.Secondary;
+
+    public static string Cause(PowerGain gain) => gain.Cause switch
+    {
+        PowerCause.Gear when gain.Gear is [var only] => Title(only),
+        PowerCause.Gear => $"장비 {gain.Gear.Count}곳 변경",
+        PowerCause.Level => "레벨업",
+        _ => "장비 외 변화",
+    };
+
+    public static string Title(GearChange change) => (change.Before, change.After) switch
+    {
+        ({ } before, { } after) when before.Name != after.Name => $"{Name(before)} → {Name(after)}",
+        ({ } before, null) => $"{Name(before)} 해제",
+        (null, { } after) => $"{Name(after)} 착용",
+        ({ } before, { } after) when before.Starforce != after.Starforce => $"{after.Name} ★{before.Starforce} → ★{after.Starforce}",
+        (_, { } after) => after.Name,
+        (null, null) => "",
+    };
+
+    private static string Name(GearState state) => state.Starforce > 0 ? $"{state.Name} ★{state.Starforce}" : state.Name;
+}
+
 /// <summary>한 캐릭터의 날짜별 변화.</summary>
 internal sealed partial class HistoryModel : ObservableObject, IDisposable
 {
@@ -111,9 +151,14 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     private readonly SnapshotStore store;
     private readonly BackfillRunner runner;
     private readonly Action<GameDate> openDay;
+    private IReadOnlyList<DayRowModel> all = [];
 
     [ObservableProperty]
     public partial IReadOnlyList<DayRowModel>? Rows { get; private set; }
+
+    /// <summary>달라진 것이 없는 날은 접어 둔다.</summary>
+    [ObservableProperty]
+    public partial bool ChangedOnly { get; set; }
 
     [ObservableProperty]
     public partial string? Error { get; private set; }
@@ -123,6 +168,44 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial bool HasRows { get; private set; }
+
+    /// <summary>골라 보는 조건에 맞는 날이 없다.</summary>
+    [ObservableProperty]
+    public partial bool IsFilteredEmpty { get; private set; }
+
+    [ObservableProperty]
+    public partial string CountText { get; private set; } = "";
+
+    // 기록이 있는 기간의 전투력 변화.
+    [ObservableProperty]
+    public partial bool HasSummary { get; private set; }
+
+    [ObservableProperty]
+    public partial string PeriodText { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string TotalText { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial IBrush TotalBrush { get; private set; } = ThemeBrushes.Primary;
+
+    [ObservableProperty]
+    public partial string GearText { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string GearCaption { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string LevelText { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string OtherText { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<LargestGainModel> Largest { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial bool HasLargest { get; private set; }
 
     public HistoryModel(string ocid, SnapshotStore store, BackfillRunner runner, Action<GameDate> openDay)
     {
@@ -138,23 +221,59 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
         try
         {
             var logs = await store.DayLogsAsync(ocid);
-            Rows = [.. logs.Select(DayRowModel.From)];
-            IsEmpty = Rows.Count == 0;
-            HasRows = Rows.Count > 0;
+            all = [.. logs.Select(DayRowModel.From)];
+            IsEmpty = all.Count == 0;
+            HasRows = all.Count > 0;
+            Summarize(logs);
+            ApplyFilter();
             Error = null;
         }
         catch (Exception error)
         {
             Error = ErrorMessage.For(error);
+            all = [];
             Rows = null;
             IsEmpty = false;
             HasRows = false;
+            HasSummary = false;
+            IsFilteredEmpty = false;
         }
     }
 
     public void OpenDay(GameDate date) => openDay(date);
 
     public void Dispose() => runner.PropertyChanged -= OnRunnerChanged;
+
+    partial void OnChangedOnlyChanged(bool value) => ApplyFilter();
+
+    private void ApplyFilter()
+    {
+        Rows = ChangedOnly ? [.. all.Where(row => row.HasChange)] : all;
+        IsFilteredEmpty = all.Count > 0 && Rows.Count == 0;
+        var changed = all.Count(row => row.HasChange);
+        CountText = $"기록 {all.Count}일 중 달라진 날 {changed}일";
+    }
+
+    private void Summarize(List<DayLog> logs)
+    {
+        var summary = PowerGainSummary.From(logs);
+        // 견줄 수 있는 날이 하나도 없으면 숫자가 모두 0 이라 보일 것이 없다.
+        HasSummary = logs.Any(log => PowerGain.From(log) is not null);
+        if (!HasSummary) return;
+        PeriodText = $"{logs[^1].Record.Date.ShortText()} ~ {logs[0].Record.Date.ShortText()}";
+        TotalText = PowerWording.Signed(summary.Total);
+        TotalBrush = PowerWording.Brush(summary.Total);
+        GearText = PowerWording.Signed(summary.FromGear);
+        GearCaption = summary.GearDays > 0 ? $"장비를 바꾼 {summary.GearDays}일" : "장비를 바꾼 날";
+        LevelText = PowerWording.Signed(summary.FromLevel);
+        OtherText = PowerWording.Signed(summary.FromOther);
+        Largest =
+        [
+            .. summary.Largest.Select(gain => new LargestGainModel(
+                gain.Date, gain.Date.ShortText(), PowerWording.Change(gain), PowerWording.Cause(gain))),
+        ];
+        HasLargest = Largest.Count > 0;
+    }
 
     private async void OnRunnerChanged(object? sender, PropertyChangedEventArgs change)
     {

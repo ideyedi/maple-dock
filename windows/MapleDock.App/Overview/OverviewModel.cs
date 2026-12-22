@@ -29,7 +29,8 @@ public sealed class OverviewModel(
     public string CombatPower { get; } = stat.CombatPower?.ToKoreanGrouped() ?? "-";
     public IReadOnlyList<IReadOnlyList<StatGroup>> Columns { get; } = StatGroup.Columns(stat);
     public Uri? WorldImage { get; } = MapleImage.World(basic.World);
-    public Uri? JobImage { get; } = MapleImage.Job(basic.Job);
+    public string GuildText { get; } = basic.Guild is { } name ? $"{name} 길드" : "";
+    public bool HasGuild => GuildText.Length > 0;
     public string? SummaryText { get; } = summaryText;
     public bool HasSummaryText => SummaryText is not null;
     public IReadOnlyList<DiagnosticRowModel> Diagnostics { get; } =
