@@ -17,6 +17,8 @@ final class CharacterModel {
     /// 과거 기록을 보는 중이면 그날의 값. nil 이면 최신 값을 본다.
     private(set) var day: DayValues?
     private var recordedDays: [GameDate] = []
+    /// 하루치 장비를 푸는 데 10ms 를 넘어, 옮겨 갈 수 있는 앞뒤 날을 미리 풀어 둔다.
+    private var readyDays: [GameDate: DayValues] = [:]
 
     struct DayValues {
         let date: GameDate
@@ -84,13 +86,22 @@ final class CharacterModel {
         guard let date else { return day = nil }
         await capture {
             recordedDays = try await store.history(ocid: ocid, from: .firstRecorded).map(\.date)
-            day = DayValues(
-                date: date,
-                basic: try await store.recordIfComplete(.basic, ocid: ocid, on: date),
-                stat: try await store.recordIfComplete(.stat, ocid: ocid, on: date),
-                equipment: try await store.recordIfComplete(.itemEquipment, ocid: ocid, on: date)
-            )
+            let values = try await values(on: date)
+            day = values
+            var ready = [date: values]
+            for near in [earlierDay, laterDay].compactMap(\.self) { ready[near] = try await self.values(on: near) }
+            readyDays = ready
         }
+    }
+
+    private func values(on date: GameDate) async throws -> DayValues {
+        if let ready = readyDays[date] { return ready }
+        return DayValues(
+            date: date,
+            basic: try await store.recordIfComplete(.basic, ocid: ocid, on: date),
+            stat: try await store.recordIfComplete(.stat, ocid: ocid, on: date),
+            equipment: try await store.recordIfComplete(.itemEquipment, ocid: ocid, on: date)
+        )
     }
 
     /// 보고 있는 날의 바로 앞뒤 기록.
