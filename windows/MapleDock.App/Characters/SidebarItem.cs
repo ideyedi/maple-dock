@@ -1,0 +1,38 @@
+using MapleDock.App.Shared;
+using MapleDock.Core.Storage;
+
+namespace MapleDock.App.Characters;
+
+/// <summary>사이드바의 한 줄.</summary>
+public abstract record SidebarItem
+{
+    public virtual bool IsSelectable => true;
+}
+
+public sealed record HeaderItem(string Title) : SidebarItem
+{
+    public override bool IsSelectable => false;
+}
+
+/// <summary>누르면 숨긴 캐릭터를 펼치거나 접는다.</summary>
+public sealed record HiddenHeaderItem(int Count, bool IsExpanded) : SidebarItem
+{
+    public override bool IsSelectable => false;
+    public string Title => $"숨긴 캐릭터 ({Count}) {(IsExpanded ? "접기" : "펼치기")}";
+}
+
+public sealed record CharacterItem(SavedCharacter Character) : SidebarItem
+{
+    public string Affiliation => $"{Character.World} · {Character.Job}";
+    public Uri? WorldImage => MapleImage.World(Character.World);
+    public string MenuText => Character switch
+    {
+        { Origin: CharacterOrigin.Manual } => "목록에서 빼기",
+        { IsHidden: true } => "다시 보이기",
+        _ => "숨기기",
+    };
+}
+
+public sealed record PageItem(Destination Destination, string Title) : SidebarItem;
+
+public enum Destination { Auction, Settings }

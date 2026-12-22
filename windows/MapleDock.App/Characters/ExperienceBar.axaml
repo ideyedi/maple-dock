@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:characters="using:MapleDock.App.Characters"
+             xmlns:models="using:MapleDock.Core.Models"
+             x:Class="MapleDock.App.Characters.ExperienceBar"
+             x:DataType="models:CharacterBasic">
+  <!-- 게임 화면처럼 창 맨 아래를 가로지르는 경험치 바. -->
+  <Border Height="36" Padding="20,0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
+    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+      <TextBlock Classes="number" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding Level, StringFormat='Lv. {0}'}" />
+      <characters:ExperienceGauge Grid.Column="1" Height="8" Rate="{Binding ExperienceRate}" />
+      <TextBlock Grid.Column="2" Classes="secondary number" VerticalAlignment="Center" Text="{Binding ExperienceRate, StringFormat='{}{0}%'}" />
+    </Grid>
+  </Border>
+</UserControl>

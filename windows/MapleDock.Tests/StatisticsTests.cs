@@ -1,0 +1,48 @@
+using MapleDock.Core.Models;
+using MapleDock.Core.Storage;
+
+namespace MapleDock.Tests;
+
+public class StatisticsTests
+{
+    private static readonly GameDate First = Stub.Day("2026-12-01");
+
+    private static DailyRecord Record(int offset, double? height) => new(
+        First.AddDays(offset), (int?)height, (height - Math.Floor(height ?? 0)) * 100, null, null);
+
+    [Fact]
+    public void 레벨이_오른_날도_이어서_센다() => Assert.Equal(
+        [new DailyGrowth(First.AddDays(1), 0.5, null)], DailyGrowth.From([Record(0, 270.75), Record(1, 271.25)]));
+
+    [Fact]
+    public void 빈_날과_빈_값은_뺀다() => Assert.Equal(
+        [First.AddDays(5)],
+        DailyGrowth.From([Record(0, 248), Record(2, 249), Record(3, null), Record(4, 250), Record(5, 250.5)]).Select(day => day.Date));
+
+    [Fact]
+    public void 평균은_최근_7일만_본다()
+    {
+        // 첫날에 10, 그 뒤로 하루 1씩 오른다.
+        var growth = DailyGrowth.From([Record(0, 200), .. Enumerable.Range(1, 9).Select(day => Record(day, 209 + day))]);
+        Assert.Null(growth[2].WeeklyAverage);
+        Assert.Equal(13.0 / 4, growth[3].WeeklyAverage);
+        Assert.Equal(16.0 / 7, growth[6].WeeklyAverage);
+        Assert.Equal(1, growth[7].WeeklyAverage);
+    }
+
+    [Fact]
+    public void 장비를_구간과_등급으로_센다()
+    {
+        static string Text(string? grade) => grade is null ? "null" : $"\"{grade}\"";
+        static EquippedItem Item(int star, string? potential, string? additional) => JsonReading.Parse(Stub.Utf8($$"""
+            {"item_equipment_slot":"무기","item_equipment_part":"검","item_name":"검","starforce":"{{star}}",
+             "potential_option_grade":{{Text(potential)}},"additional_potential_option_grade":{{Text(additional)}}}
+            """), EquippedItem.Read);
+        var statistics = EquipmentStatistics.From(
+            [Item(22, "레전드리", "에픽"), Item(17, "레전드리", null), Item(18, "유니크", "에픽"), Item(0, null, null)]);
+        Assert.Equal(57, statistics.TotalStarforce);
+        Assert.Equal([1, 1, 1, 0, 0], statistics.Starforce.Select(range => range.Count));
+        Assert.Equal([2, 1, 0, 0], statistics.Grades.Select(grade => grade.Potential));
+        Assert.Equal([0, 0, 2, 0], statistics.Grades.Select(grade => grade.AdditionalPotential));
+    }
+}

@@ -1,0 +1,141 @@
+using System.IO.Compression;
+using System.Text.Json;
+using MapleDock.Core.Models;
+
+namespace MapleDock.Core.Storage;
+
+/// <summary>새로고침해 받은 최신 값과 받은 시각.</summary>
+public sealed record LatestSnapshot<T>(T Value, DateTimeOffset FetchedAt);
+
+/// <summary>응답 원본을 압축해 보관하고 읽을 때 푼다.</summary>
+/// <remarks>
+/// 날짜별 기록은 한 번 넣으면 바뀌지 않는다. 최신 값은 덮어쓰며 그날의 기록을 대신하지 않는다.
+/// 모든 읽기와 쓰기는 화면 밖 스레드에서 한 번에 하나씩 한다.
+/// </remarks>
+public sealed partial class SnapshotStore : IDisposable
+{
+    private readonly Lock gate = new();
+    private readonly SqliteDatabase database;
+    // 장비처럼 큰 응답은 푸는 데 시간이 걸려, 한 번 푼 최신 값을 들고 있는다.
+    private readonly Dictionary<(string Ocid, string Resource), object> decodedLatest = [];
+
+    public SnapshotStore(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        database = new SqliteDatabase(path);
+        database.Execute("""
+            CREATE TABLE IF NOT EXISTS record (
+                ocid TEXT NOT NULL, resource TEXT NOT NULL, date TEXT NOT NULL,
+                body BLOB NOT NULL,
+                PRIMARY KEY (ocid, resource, date)
+            )
+            """);
+        database.Execute("""
+            CREATE TABLE IF NOT EXISTS latest (
+                ocid TEXT NOT NULL, resource TEXT NOT NULL,
+                body BLOB NOT NULL, fetched_at REAL NOT NULL,
+                PRIMARY KEY (ocid, resource)
+            )
+            """);
+        database.Execute(CharacterTables);
+        database.Execute(AbsentTable);
+        database.Execute(DailyTable);
+        database.Execute(EnhancementTables);
+    }
+
+    public void Dispose()
+    {
+        lock (gate) database.Dispose();
+    }
+
+    public Task<LatestSnapshot<T>?> LatestAsync<T>(CharacterResource<T> resource, string ocid) => Run(() =>
+    {
+        if (decodedLatest.TryGetValue((ocid, resource.Name), out var decoded)) return (LatestSnapshot<T>)decoded;
+        var snapshot = database.FirstRow(
+            "SELECT body, fetched_at FROM latest WHERE ocid = $ocid AND resource = $resource",
+            row => new LatestSnapshot<T>(
+                Decode(resource, row.Blob(0)),
+                DateTimeOffset.FromUnixTimeMilliseconds((long)(row.GetDouble(1) * 1000))),
+            ("$ocid", ocid), ("$resource", resource.Name));
+        if (snapshot is not null) decodedLatest[(ocid, resource.Name)] = snapshot;
+        return snapshot;
+    });
+
+    /// <summary>그날의 기록. 없거나 서버가 값을 비워 보냈으면 null.</summary>
+    public Task<T?> RecordIfCompleteAsync<T>(CharacterResource<T> resource, string ocid, GameDate date) where T : class => Run(() =>
+    {
+        try
+        {
+            return database.FirstRow(
+                "SELECT body FROM record WHERE ocid = $ocid AND resource = $resource AND date = $date",
+                row => Decode(resource, row.Blob(0)),
+                ("$ocid", ocid), ("$resource", resource.Name), ("$date", date.ToString()));
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    });
+
+    internal Task<DateTimeOffset?> LatestFetchDateAsync<T>(CharacterResource<T> resource, string ocid) => Run(() =>
+        database.FirstRow<DateTimeOffset?>(
+            "SELECT fetched_at FROM latest WHERE ocid = $ocid AND resource = $resource",
+            row => DateTimeOffset.FromUnixTimeMilliseconds((long)(row.GetDouble(0) * 1000)),
+            ("$ocid", ocid), ("$resource", resource.Name)));
+
+    internal Task<bool> HasRecordAsync<T>(CharacterResource<T> resource, string ocid, GameDate date) => Run(() =>
+        database.FirstRow(
+            "SELECT 1 FROM record WHERE ocid = $ocid AND resource = $resource AND date = $date",
+            _ => true,
+            ("$ocid", ocid), ("$resource", resource.Name), ("$date", date.ToString())));
+
+    internal Task SaveRecordAsync<T>(byte[] body, CharacterResource<T> resource, string ocid, GameDate date) => Run(() =>
+    {
+        PrepareSummaries();
+        var compressed = Compress(body);
+        database.InTransaction(() =>
+        {
+            database.Execute(
+                "INSERT OR IGNORE INTO record (ocid, resource, date, body) VALUES ($ocid, $resource, $date, $body)",
+                ("$ocid", ocid), ("$resource", resource.Name), ("$date", date.ToString()), ("$body", compressed));
+            SaveSummary(body, resource.Name, ocid, date.ToString());
+        });
+    });
+
+    internal Task SaveLatestAsync<T>(byte[] body, CharacterResource<T> resource, string ocid, DateTimeOffset fetchedAt) => Run(() =>
+    {
+        database.Execute(
+            "INSERT OR REPLACE INTO latest (ocid, resource, body, fetched_at) VALUES ($ocid, $resource, $body, $fetched_at)",
+            ("$ocid", ocid), ("$resource", resource.Name), ("$body", Compress(body)),
+            ("$fetched_at", fetchedAt.ToUnixTimeMilliseconds() / 1000.0));
+        decodedLatest.Remove((ocid, resource.Name));
+    });
+
+    private Task<T> Run<T>(Func<T> action) => Task.Run(() =>
+    {
+        lock (gate) return action();
+    });
+
+    private Task Run(Action action) => Task.Run(() =>
+    {
+        lock (gate) action();
+    });
+
+    private static T Decode<T>(CharacterResource<T> resource, byte[] stored) => JsonReading.Parse(Decompress(stored), resource.Read);
+
+    // Mac 앱과 같은 형식(머리말 없는 deflate)으로 둔다.
+    private static byte[] Compress(byte[] body)
+    {
+        using var output = new MemoryStream();
+        using (var deflate = new DeflateStream(output, CompressionLevel.Optimal)) deflate.Write(body);
+        return output.ToArray();
+    }
+
+    private static byte[] Decompress(byte[] stored)
+    {
+        using var deflate = new DeflateStream(new MemoryStream(stored), CompressionMode.Decompress);
+        using var output = new MemoryStream();
+        deflate.CopyTo(output);
+        return output.ToArray();
+    }
+}

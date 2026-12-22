@@ -1,0 +1,89 @@
+using Avalonia;
+using Avalonia.Headless;
+using MapleDock.App;
+using MapleDock.App.Auction;
+using MapleDock.App.Characters;
+using MapleDock.App.Settings;
+using MapleDock.App.Shared;
+using MapleDock.Core.OpenApi;
+using MapleDock.Core.Storage;
+
+[assembly: AvaloniaTestApplication(typeof(MapleDock.Tests.App.TestApplication))]
+
+namespace MapleDock.Tests.App;
+
+public static class TestApplication
+{
+    public static AppBuilder BuildAvaloniaApp()
+    {
+        RemoteImage.Client = RemoteImage.CreateClient(new NoNetwork());
+        return AppBuilder.Configure<MapleDock.App.App>().UseHeadless(new AvaloniaHeadlessPlatformOptions());
+    }
+}
+
+internal sealed class NoNetwork : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        Task.FromException<HttpResponseMessage>(new HttpRequestException());
+}
+
+internal sealed class MemoryKeyStore(string? key = null) : IApiKeyStore
+{
+    private ApiKey? saved = key is null ? null : ApiKey.Parse(key);
+
+    /// <summary>true 면 읽기와 쓰기가 모두 실패한다.</summary>
+    public bool IsBroken { get; set; }
+
+    public Task SaveAsync(ApiKey key) => Do(() => saved = key);
+    public async Task<ApiKey?> LoadAsync()
+    {
+        await Do(() => { });
+        return saved;
+    }
+    public Task DeleteAsync() => Do(() => saved = null);
+
+    private Task Do(Action action)
+    {
+        if (IsBroken) return Task.FromException(new IOException());
+        action();
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>가짜 키와 가짜 서버로 조립한 앱.</summary>
+internal sealed class TestApp
+{
+    public TestApp(SnapshotStore store, MemoryKeyStore keys, StubTransport server, AppSettings? settings = null)
+    {
+        Access = new ApiAccess(keys, new MemoryUsageStore(), settings ?? new AppSettings(), (key, limiter) => new OpenApiClient(key, limiter, server));
+        Library = new CharacterLibrary(Access, store);
+        Main = new MainModel(Access, store, Library, settings ?? new AppSettings(), new AuctionModel("unused"));
+        Access.Apply(new CallLimits(1000, 1000));
+    }
+
+    public ApiAccess Access { get; }
+    public CharacterLibrary Library { get; }
+    public MainModel Main { get; }
+
+    public IEnumerable<string> Names => Main.Items.OfType<CharacterItem>().Select(item => item.Character.Name);
+
+    public CharacterItem Row(string name) => Main.Items.OfType<CharacterItem>().Single(item => item.Character.Name == name);
+
+    public SidebarItem PageRow(Destination destination) => Main.Items.OfType<PageItem>().Single(item => item.Destination == destination);
+}
+
+internal static class Server
+{
+    /// <summary>시험 자료로 답한다. 닉네임으로 찾으면 언제나 `ocid-9` 다.</summary>
+    public static StubTransport Fixtures() => new(address => (200, address.AbsolutePath.Split("v1/")[1] switch
+    {
+        "character/list" => """
+            {"account_list":[{"account_id":"account","character_list":[
+              {"ocid":"ocid-1","character_name":"시험하나","world_name":"크로아","character_class":"비숍","character_level":251},
+              {"ocid":"ocid-2","character_name":"시험둘","world_name":"스카니아","character_class":"은월","character_level":240},
+              {"ocid":"ocid-3","character_name":"시험셋","world_name":"스카니아","character_class":"아란","character_level":200}]}]}
+            """,
+        "id" => """{"ocid":"ocid-9"}""",
+        var path => Stub.FixtureText(path["character/".Length..]),
+    }));
+}

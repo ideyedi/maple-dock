@@ -1,0 +1,131 @@
+using MapleDock.Core.Sync;
+using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
+using MapleDock.Core.Storage;
+
+namespace MapleDock.Tests;
+
+public class BackfillTests : StoreTests
+{
+    private static readonly GameDate First = Stub.Day("2026-12-19");
+    private static readonly GameDate Last = Stub.Day("2026-12-21");
+
+    private static readonly DailyRecord Full = new(Last, 270, 12.5, 1000, 2);
+
+    private static (int, string) Body(Uri address) => (200, address.Resource() switch
+    {
+        "basic" => """{"character_level":270,"character_exp_rate":"12.500"}""",
+        "stat" => """{"final_stat":[{"stat_name":"전투력","stat_value":"1000"}]}""",
+        _ => """{"preset_no":2,"item_equipment":[]}""",
+    });
+
+    [Fact]
+    public async Task 최근_날짜부터_채우고_다시_부르지_않는다()
+    {
+        var store = Open();
+        var server = new StubTransport(Body);
+        var loader = Loader(server, store);
+        await loader.LoadRecordAsync(CharacterResource.Stat, "a", Last, cancellation: Cancellation);
+        var plan = await store.BackfillPlanAsync("a", First, Last);
+        Assert.Equal([Last, Last.AddDays(-1), First], plan.Days);
+        Assert.Equal(8, plan.CallCount);
+
+        await loader.BackfillAsync(plan, "a", cancellation: Cancellation);
+        Assert.Equal(
+            Enumerable.Repeat("2026-12-21", 3).Concat(Enumerable.Repeat("2026-12-20", 3)).Concat(Enumerable.Repeat("2026-12-19", 3)),
+            server.Requests.Select(request => request.Address.Query("date")));
+        Assert.Empty((await store.BackfillPlanAsync("a", First, Last)).Days);
+        Assert.Equal([First, Last.AddDays(-1), Last], (await store.HistoryAsync("a", First)).Select(record => record.Date));
+        Assert.Equal([Full], await store.HistoryAsync("a", Last));
+    }
+
+    [Theory]
+    [InlineData("OPENAPI00004"), InlineData("OPENAPI00009")]
+    public async Task 기록이_없는_날은_건너뛰고_계속한다(string code)
+    {
+        var store = Open();
+        var server = new StubTransport(address => address.Query("date") == "2026-12-20"
+            ? (400, Stub.Error(code))
+            : Body(address));
+        var progress = new Recorder<BackfillProgress>();
+        var plan = await store.BackfillPlanAsync("a", First, Last);
+        await Loader(server, store).BackfillAsync(plan, "a", progress, today: Last, Cancellation);
+        Assert.Equal(new BackfillProgress(Finished: 3, Skipped: 1), progress.Values[^1]);
+        Assert.Equal(7, server.Requests.Count);
+        Assert.Equal([First, Last], (await store.HistoryAsync("a", First)).Select(record => record.Date));
+
+        // 갓 지난 날은 나중에 나올 수 있어 다시 부르고, 일주일이 지나면 없는 날로 본다.
+        Assert.Equal([Stub.Day("2026-12-20")], (await store.BackfillPlanAsync("a", First, Last)).Days);
+        await Loader(server, store).BackfillAsync(plan, "a", today: Last.AddDays(30), cancellation: Cancellation);
+        Assert.Empty((await store.BackfillPlanAsync("a", First, Last)).Days);
+    }
+
+    [Fact]
+    public async Task 한도에_걸리면_멈추고_남은_날부터_이어진다()
+    {
+        var store = Open();
+        var plan = await store.BackfillPlanAsync("a", First, Last);
+        var error = await Assert.ThrowsAsync<OpenApiException>(
+            () => Loader(new StubTransport(Body), store, perDay: 4).BackfillAsync(plan, "a", cancellation: Cancellation));
+        Assert.Equal(OpenApiFailure.DailyLimitReached, error.Failure);
+        var rest = await store.BackfillPlanAsync("a", First, Last);
+        Assert.Equal([Last.AddDays(-1), First], rest.Days);
+        Assert.Equal(5, rest.CallCount);
+    }
+
+    [Fact]
+    public async Task 이미_취소했으면_한_건도_부르지_않는다()
+    {
+        var store = Open();
+        var server = new StubTransport(Body);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Loader(server, store)
+            .LoadRecordAsync(CharacterResource.Stat, "a", Last, cancellation: new CancellationToken(canceled: true)));
+        await Task.Delay(50, Cancellation);
+        Assert.Empty(server.Requests);
+    }
+
+    [Fact]
+    public async Task 수집하다_키를_버리면_멈추고_받던_것은_저장하지_않는다()
+    {
+        var store = Open();
+        OpenApiClient? client = null;
+        var server = new StubTransport(address =>
+        {
+            if (address.Resource() == "stat") client!.Revoke();
+            return Body(address);
+        });
+        client = Stub.Client(server);
+        var plan = await store.BackfillPlanAsync("a", First, Last);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new SnapshotLoader(client, store).BackfillAsync(plan, "a", cancellation: Cancellation));
+        Assert.Equal(2, server.Requests.Count);
+        Assert.Equal(plan.CallCount - 1, (await store.BackfillPlanAsync("a", First, Last)).CallCount);
+    }
+
+    [Fact]
+    public async Task 요약은_원본에서_다시_만들_수_있다()
+    {
+        var store = Open();
+        await Loader(new StubTransport(Body), store).BackfillAsync(await store.BackfillPlanAsync("a", Last, Last), "a", cancellation: Cancellation);
+        using (var old = new SqliteDatabase(File))
+        {
+            old.Execute("DROP TABLE daily");
+            old.Execute("PRAGMA user_version = 0");
+        }
+        Assert.Equal([Full], await Open().HistoryAsync("a", Last));
+    }
+
+    [Fact]
+    public async Task 비어_온_값은_오류가_아니라_null()
+    {
+        var store = Open();
+        var server = new StubTransport(address => (200, address.Resource() == "basic"
+            ? """{"character_level":null,"character_exp_rate":null}"""
+            : """{"final_stat":null,"preset_no":null}"""));
+        await Loader(server, store).BackfillAsync(await store.BackfillPlanAsync("a", Last, Last), "a", cancellation: Cancellation);
+        Assert.Equal([new DailyRecord(Last, null, null, null, null)], await store.HistoryAsync("a", Last));
+    }
+
+    [Fact]
+    public async Task 시작일이_끝보다_늦으면_채울_것이_없다() =>
+        Assert.Empty((await Open().BackfillPlanAsync("a", Last, First)).Days);
+}

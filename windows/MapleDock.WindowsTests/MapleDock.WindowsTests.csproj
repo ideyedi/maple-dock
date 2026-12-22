@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 윈도우에서만 도는 것을 확인한다. 화면을 실제로 띄우므로 MapleDock.Tests 와 프로세스를 나눈다. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- 지원하는 윈도우 버전을 적지 않으면 웹뷰를 넣을 자식 창이 만들어지지 않는다. -->
+    <ApplicationManifest>../MapleDock.App/app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="3.2.2" />
+    <ProjectReference Include="../MapleDock.App/MapleDock.App.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,156 @@
+using System.Text.Json;
+using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
+using MapleDock.Core.Storage;
+
+namespace MapleDock.Core.Sync;
+
+/// <param name="Finished">지나온 날짜 수. 건너뛴 날도 들어간다.</param>
+/// <param name="Skipped">서버가 그날의 기록을 주지 않아 건너뛴 날짜 수.</param>
+public sealed record BackfillProgress(int Finished = 0, int Skipped = 0);
+
+/// <summary>서버에서 받아 저장소에 넣는다. 저장된 것을 읽을 때는 키가 필요 없으므로 <see cref="SnapshotStore"/> 를 바로 쓴다.</summary>
+public sealed class SnapshotLoader(OpenApiClient client, SnapshotStore store)
+{
+    /// <summary>스킬 화면에 쓰는 전직 차수. 높은 차수부터.</summary>
+    public static IReadOnlyList<int> SkillGrades { get; } = [6, 5, 4];
+
+    /// <summary>서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다.</summary>
+    private static readonly TimeSpan UpdateInterval = TimeSpan.FromMinutes(15);
+
+    private readonly Lock gate = new();
+    private readonly Dictionary<(string Ocid, string Resource, GameDate Date), Task> loading = [];
+
+    /// <summary>화면에 쓰는 최신 값 중 오래된 것만 다시 받는다. 받은 것이 있으면 true.</summary>
+    public async Task<bool> RefreshStaleAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default)
+    {
+        var basic = await RefreshIfStaleAsync(CharacterResource.Basic, ocid, now, cancellation).ConfigureAwait(false);
+        var stat = await RefreshIfStaleAsync(CharacterResource.Stat, ocid, now, cancellation).ConfigureAwait(false);
+        var equipment = await RefreshIfStaleAsync(CharacterResource.ItemEquipment, ocid, now, cancellation).ConfigureAwait(false);
+        return basic || stat || equipment;
+    }
+
+    /// <summary>스킬은 그 화면을 열 때만 받는다. 받은 것이 있으면 true.</summary>
+    public async Task<bool> RefreshStaleSkillsAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default)
+    {
+        var fetched = false;
+        foreach (var grade in SkillGrades)
+        {
+            fetched |= await RefreshIfStaleAsync(CharacterResource.Skills(grade), ocid, now, cancellation).ConfigureAwait(false);
+        }
+        return await RefreshIfStaleAsync(CharacterResource.LinkSkills, ocid, now, cancellation).ConfigureAwait(false) || fetched;
+    }
+
+    /// <summary>최신 값을 받아 덮어쓴다.</summary>
+    public async Task RefreshAsync<T>(CharacterResource<T> resource, string ocid, CancellationToken cancellation = default)
+    {
+        var body = await client.GetAsync(Endpoint.Character(resource, ocid), cancellation: cancellation).ConfigureAwait(false);
+        JsonReading.RequireObject(body);
+        await store.SaveLatestAsync(body, resource, ocid, DateTimeOffset.UtcNow).ConfigureAwait(false);
+    }
+
+    /// <summary>그날의 기록을 저장소에 채운다. 이미 있으면 부르지 않고, 같은 기록을 받는 중이면 그 결과를 함께 기다린다.</summary>
+    /// <remarks>함께 기다리는 쪽이 있을 수 있어, 취소하면 기다리기만 멈추고 받던 것은 끝까지 받는다.</remarks>
+    public Task LoadRecordAsync<T>(
+        CharacterResource<T> resource,
+        string ocid,
+        GameDate date,
+        CallPriority priority = CallPriority.UserInitiated,
+        CancellationToken cancellation = default)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        var key = (ocid, resource.Name, date);
+        Task task;
+        lock (gate)
+        {
+            if (!loading.TryGetValue(key, out task!)) loading[key] = task = Task.Run(LoadAsync, CancellationToken.None);
+        }
+        return task.WaitAsync(cancellation);
+
+        async Task LoadAsync()
+        {
+            try
+            {
+                if (await store.HasRecordAsync(resource, ocid, date).ConfigureAwait(false)) return;
+                var body = await client.GetAsync(Endpoint.Character(resource, ocid, date), priority, CancellationToken.None).ConfigureAwait(false);
+                JsonReading.RequireObject(body);
+                await store.SaveRecordAsync(body, resource, ocid, date).ConfigureAwait(false);
+            }
+            finally
+            {
+                lock (gate) loading.Remove(key);
+            }
+        }
+    }
+
+    /// <summary>하루씩 채운다. 그날의 기록만 없는 오류는 건너뛰고, 한도 초과처럼 계속해도 소용없는 오류는 던진다.</summary>
+    /// <remarks>받은 날은 바로 저장되므로 중간에 멈춰도 다음에 남은 날부터 이어진다.</remarks>
+    public async Task BackfillAsync(
+        BackfillPlan plan,
+        string ocid,
+        IProgress<BackfillProgress>? progress = null,
+        GameDate? today = null,
+        CancellationToken cancellation = default)
+    {
+        var current = new BackfillProgress();
+        var limit = (today ?? GameDate.Containing(DateTimeOffset.UtcNow)).AddDays(-7);
+        foreach (var day in plan.Days)
+        {
+            try
+            {
+                await LoadRecordAsync(CharacterResource.Basic, ocid, day, CallPriority.Background, cancellation).ConfigureAwait(false);
+                await LoadRecordAsync(CharacterResource.Stat, ocid, day, CallPriority.Background, cancellation).ConfigureAwait(false);
+                await LoadRecordAsync(CharacterResource.ItemEquipment, ocid, day, CallPriority.Background, cancellation).ConfigureAwait(false);
+            }
+            catch (OpenApiException error) when (error.Failure is OpenApiFailure.DataNotReady or OpenApiFailure.InvalidParameter)
+            {
+                current = current with { Skipped = current.Skipped + 1 };
+                // 갓 지난 날은 곧 준비될 수 있다. 일주일이 지나도 없으면 없는 날로 본다.
+                if (day < limit) await store.MarkAbsentAsync(ocid, day).ConfigureAwait(false);
+            }
+            current = current with { Finished = current.Finished + 1 };
+            progress?.Report(current);
+        }
+    }
+
+    /// <summary>최근 날짜부터 채운다. 하루치를 다 받아야 저장하므로 멈춰도 다음에 남은 것부터 이어진다.</summary>
+    public async Task LoadEnhancementsAsync(EnhancementPlan plan, IProgress<int>? finished = null, CancellationToken cancellation = default)
+    {
+        foreach (var (index, (kind, date)) in plan.Items.Index())
+        {
+            var pages = await EnhancementPagesAsync(kind, date, cancellation).ConfigureAwait(false);
+            await store.SaveEnhancementsAsync(pages, kind, date).ConfigureAwait(false);
+            finished?.Report(index + 1);
+        }
+    }
+
+    /// <summary>다음 장이 같은 날로 끝나는지 앞의 날로 이어지는지 문서에 없어, 다른 날이 나오면 거기서 멈춘다.</summary>
+    private async Task<List<(byte[] Body, EnhancementPage Page)>> EnhancementPagesAsync(
+        EnhancementKind kind, GameDate date, CancellationToken cancellation)
+    {
+        var day = date.ToString();
+        var pages = new List<(byte[], EnhancementPage)>();
+        string? cursor = null;
+        do
+        {
+            var endpoint = Endpoint.Enhancements(kind, date, cursor);
+            var body = await client.GetAsync(endpoint, CallPriority.Background, cancellation).ConfigureAwait(false);
+            var page = endpoint.Decode(body);
+            // 건수는 있는데 그날의 것이 하나도 없으면 날짜 형식이 예상과 다른 것이다. 0건으로 저장하면 안 된다.
+            if (pages.Count == 0 && page.Count > 0 && !page.Dates.Contains(day)) throw new JsonException("물어본 날의 이력이 없음");
+            pages.Add((body, page));
+            if (page.NextCursor == cursor || !page.Dates.Any() || page.Dates.Any(other => other != day)) break;
+            cursor = page.NextCursor;
+        } while (cursor is not null);
+        return pages;
+    }
+
+    private async Task<bool> RefreshIfStaleAsync<T>(
+        CharacterResource<T> resource, string ocid, DateTimeOffset? now, CancellationToken cancellation)
+    {
+        var fetchedAt = await store.LatestFetchDateAsync(resource, ocid).ConfigureAwait(false);
+        if ((now ?? DateTimeOffset.UtcNow) - fetchedAt < UpdateInterval) return false;
+        await RefreshAsync(resource, ocid, cancellation).ConfigureAwait(false);
+        return true;
+    }
+}
