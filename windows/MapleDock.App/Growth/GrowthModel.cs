@@ -118,6 +118,8 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
         ApplyRange();
         await UpdatePlanAsync();
         IsLoading = false;
+        // 범위를 적용할 때는 아직 불러오는 중이라 빈 화면 안내가 꺼져 있었다.
+        IsEmpty = !HasRecords;
         UpdateNotice();
         SyncRunnerState();
     }

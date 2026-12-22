@@ -67,14 +67,21 @@ public sealed partial class Shell : UserControl
 
     private void OnSelect(object? sender, SelectionChangedEventArgs e)
     {
-        var item = List.SelectedItem as SidebarItem;
-        if (model is null || item == model.Selected) return;
-        model.Selected = item;
+        if (model is null || sender is not ListBox list) return;
+        var item = list.SelectedItem as SidebarItem;
+        if (item == model.Selected) return;
+        if (item is not null) model.Selected = item;
         // 고를 수 없는 줄이었으면 되돌린다. 선택이 바뀌는 도중에는 다시 바꿀 수 없어 뒤로 미룬다.
         Dispatcher.UIThread.Post(ShowSelection);
     }
 
-    private void ShowSelection() => List.SelectedItem = model?.Selected;
+    /// <summary>캐릭터 목록과 화면 목록 가운데 고른 것이 있는 쪽에만 표시를 남긴다.</summary>
+    private void ShowSelection()
+    {
+        var selected = model?.Selected;
+        List.SelectedItem = selected is PageItem ? null : selected;
+        PageList.SelectedItem = selected as PageItem;
+    }
 
     private void OnToggleHidden(object? sender, RoutedEventArgs e) => model?.ToggleHiddenCommand.Execute(null);
 

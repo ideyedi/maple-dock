@@ -63,6 +63,8 @@
               </ItemsControl>
             </StackPanel>
 
+            <TextBlock x:Name="SkippedText" Classes="secondary" FontSize="12" TextWrapping="Wrap" Text="{Binding SkippedText}"
+                       IsVisible="{Binding SkippedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                        Text="앞 기록과 같은 프리셋인 날끼리만 견줍니다. 기록에는 장비와 레벨만 남아, 심볼·HEXA·유니온 같은 변화는 '그 밖'에 들어갑니다." />
           </StackPanel>
@@ -85,17 +87,20 @@
               <DataTemplate x:DataType="history:DayRowModel">
                 <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="20,14">
                   <StackPanel Spacing="10">
-                    <Grid ColumnDefinitions="170,130,Auto,Auto,*,Auto,Auto" ColumnSpacing="14">
-                      <TextBlock Classes="number" FontWeight="SemiBold" Text="{Binding DateText}" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="1" Classes="number" Text="{Binding LevelText}" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="2" Classes="number" Text="{Binding PowerText}" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="3" Classes="number" Text="{Binding PowerChange}" Foreground="{Binding PowerBrush}"
-                                 VerticalAlignment="Center" IsVisible="{Binding HasPowerChange}" />
-                      <TextBlock Grid.Column="4" Classes="muted" Text="{Binding CauseText}" VerticalAlignment="Center"
-                                 TextTrimming="CharacterEllipsis" IsVisible="{Binding HasCause}" />
-                      <TextBlock Grid.Column="5" Classes="muted" Text="{Binding GapText}" VerticalAlignment="Center"
-                                 IsVisible="{Binding HasGap}" />
-                      <Button Grid.Column="6" Content="이날 보기" Tag="{Binding Date}" Click="OnOpenDay" />
+                    <!-- 좁으면 값들이 아랫줄로 넘어간다. 옥션을 옆에 열면 폭이 절반이 된다. -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                      <WrapPanel ItemSpacing="14" LineSpacing="6" VerticalAlignment="Center">
+                        <TextBlock Classes="number" FontWeight="SemiBold" Text="{Binding DateText}" Width="170" VerticalAlignment="Center" />
+                        <TextBlock Classes="number" Text="{Binding LevelText}" Width="130" VerticalAlignment="Center" />
+                        <TextBlock Classes="number" Text="{Binding PowerText}" VerticalAlignment="Center" />
+                        <TextBlock Classes="number" Text="{Binding PowerChange}" Foreground="{Binding PowerBrush}"
+                                   VerticalAlignment="Center" IsVisible="{Binding HasPowerChange}" />
+                        <TextBlock Classes="muted" Text="{Binding CauseText}" VerticalAlignment="Center"
+                                   IsVisible="{Binding HasCause}" />
+                        <TextBlock Classes="muted" Text="{Binding GapText}" VerticalAlignment="Center"
+                                   IsVisible="{Binding HasGap}" />
+                      </WrapPanel>
+                      <Button Grid.Column="1" Content="이날 보기" Tag="{Binding Date}" Click="OnOpenDay" VerticalAlignment="Top" />
                     </Grid>
 
                     <Grid ColumnDefinitions="170,*" ColumnSpacing="14" IsVisible="{Binding HasPresetChange}">

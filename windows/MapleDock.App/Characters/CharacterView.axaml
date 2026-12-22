@@ -16,14 +16,14 @@
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
           <!-- 웹 옥션은 캐릭터를 골라 들어가므로 캐릭터 화면에서 바로 옆에 연다. -->
-          <Button x:Name="AuctionButton" Classes="ghost" Command="{Binding AuctionCommand}" IsVisible="{Binding HasAuction}"
+          <Button x:Name="AuctionButton" AutomationProperties.Name="옥션" Classes="ghost" Command="{Binding AuctionCommand}" IsVisible="{Binding HasAuction}"
                   ToolTip.Tip="이 캐릭터 옆에 웹 옥션 열기 · 닫기">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <TextBlock Classes="icon" Text="&#xE719;" FontSize="13" />
               <TextBlock Text="옥션" />
             </StackPanel>
           </Button>
-          <Button Classes="ghost" Command="{Binding RefreshCommand}" ToolTip.Tip="최신 값 다시 받기 (F5)">
+          <Button Classes="ghost" Command="{Binding RefreshCommand}" AutomationProperties.Name="새로고침" ToolTip.Tip="최신 값 다시 받기 (F5)">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <TextBlock Classes="icon" Text="&#xE72C;" FontSize="13" />
               <TextBlock Text="새로고침" />
@@ -44,7 +44,7 @@
               <Button Classes="ghost" Padding="0" CornerRadius="6,6,0,0"
                       Tag="{Binding Page}" Click="OnSelectPage">
                 <StackPanel>
-                  <StackPanel Orientation="Horizontal" Spacing="5" Margin="12,9,12,8">
+                  <StackPanel Orientation="Horizontal" Spacing="5" Margin="10,9,10,8">
                     <TextBlock Text="{Binding Title}" Foreground="{Binding Foreground}" FontSize="14" />
                     <Border Background="{StaticResource MapleBrush}" CornerRadius="8" Padding="5,0" MinWidth="16" Height="16"
                             VerticalAlignment="Center" IsVisible="{Binding HasBadge}">
@@ -53,7 +53,7 @@
                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                   </StackPanel>
-                  <Border Height="2" Margin="12,0" CornerRadius="1" Background="{Binding IndicatorBrush}" />
+                  <Border Height="2" Margin="10,0" CornerRadius="1" Background="{Binding IndicatorBrush}" />
                 </StackPanel>
               </Button>
             </DataTemplate>

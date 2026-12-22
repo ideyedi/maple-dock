@@ -12,7 +12,8 @@
     </Border>
     <ScrollViewer>
       <StackPanel Margin="20" Spacing="16">
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="12">
+        <!-- 좁으면 캐릭터 고르기와 상태가 아랫줄로 넘어간다. -->
+        <WrapPanel ItemSpacing="12" LineSpacing="8">
           <ItemsControl ItemsSource="{Binding PeriodTabs}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
@@ -31,14 +32,14 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
 
-          <ComboBox Grid.Column="1"
+          <ComboBox
                     ItemsSource="{Binding CharacterChoices}"
                     SelectedItem="{Binding SelectedCharacterChoice}"
                     DisplayMemberBinding="{Binding Label}"
                     IsVisible="{Binding ShowsCharacterPicker}"
                     MinWidth="140" />
 
-          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsFetching}">
               <ProgressBar Minimum="0" Maximum="{Binding ProgressMaximum}" Value="{Binding ProgressValue}"
                            Width="160" Height="8" Foreground="{StaticResource MapleBrush}"
@@ -52,7 +53,7 @@
                     IsVisible="{Binding ShowsFetchButton}"
                     IsEnabled="{Binding CanFetch}" />
           </StackPanel>
-        </Grid>
+        </WrapPanel>
 
         <TextBlock Classes="secondary" Text="{Binding Notice}" TextWrapping="Wrap"
                    IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -68,14 +69,14 @@
         <Border x:Name="Tiles" Classes="panel" IsVisible="{Binding HasStatistics}">
           <ItemsControl ItemsSource="{Binding Tiles}">
             <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+              <ItemsPanelTemplate><WrapPanel ItemSpacing="32" LineSpacing="14" /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="enhancement:StatTile">
-                <StackPanel Spacing="2">
+                <StackPanel Spacing="2" MinWidth="150">
                   <TextBlock Classes="secondary" FontSize="12" Text="{Binding Label}" />
                   <TextBlock Classes="number" FontSize="24" FontWeight="SemiBold" Text="{Binding Value}" />
-                  <TextBlock Classes="muted number" FontSize="12" Text="{Binding Caption}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="muted number" FontSize="12" Text="{Binding Caption}" />
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -120,7 +121,8 @@
           </StackPanel>
         </Border>
 
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="16" IsVisible="{Binding HasStatistics}">
+        <!-- 넓으면 나란히, 좁으면(옥션을 옆에 열었을 때) 위아래로 둔다. 배치는 코드에서 폭을 보고 바꾼다. -->
+        <Grid x:Name="Tables" ColumnDefinitions="*,*" ColumnSpacing="16" RowSpacing="16" IsVisible="{Binding HasStatistics}">
           <Border Classes="panel" VerticalAlignment="Top">
             <StackPanel Spacing="14">
               <Grid ColumnDefinitions="*,Auto">
@@ -161,7 +163,7 @@
             </StackPanel>
           </Border>
 
-          <Border Grid.Column="1" Classes="panel" VerticalAlignment="Top">
+          <Border x:Name="PotentialPanel" Grid.Column="1" Classes="panel" VerticalAlignment="Top">
             <StackPanel Spacing="14">
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Classes="section" Text="큐브와 잠재능력 재설정" />
@@ -181,7 +183,7 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="enhancement:PotentialStatRow">
                     <Grid ColumnDefinitions="*,60,72,68" ColumnSpacing="8">
-                      <TextBlock Text="{Binding Source}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Source}" TextWrapping="Wrap" />
                       <TextBlock Grid.Column="1" Classes="number" Text="{Binding Tries}" HorizontalAlignment="Right" />
                       <TextBlock Grid.Column="2" Classes="number" Text="{Binding GradeUps}" HorizontalAlignment="Right" />
                       <StackPanel Grid.Column="3" Spacing="3">
@@ -226,6 +228,10 @@
             </ItemsControl>
           </StackPanel>
         </Border>
+
+        <!-- 실제 계정에서 장비의 별과 등급은 올랐는데 이력에는 없는 날이 있었다. 숫자가 장비 기록과 어긋나 보이는 까닭을 적는다. -->
+        <TextBlock x:Name="ScopeNote" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasStatistics}"
+                   Text="강화 이력에 남은 시도만 셉니다. 이력 없이 오른 별이나 잠재능력 등급(보상·이벤트 등)은 들어가지 않아, 기록 탭의 장비 변화와 다를 수 있습니다." />
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

@@ -65,7 +65,7 @@
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                           <TextBlock Text="{Binding IconGlyph}" Foreground="{Binding IconBrush}" FontWeight="Bold" VerticalAlignment="Center" />
                           <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                             <TextBlock Classes="muted" FontSize="11" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
                           </StackPanel>
                           <TextBlock Grid.Column="2" Classes="number" FontSize="11" Text="{Binding CountText}"

@@ -85,7 +85,7 @@ internal sealed class TestApp
 
     public CharacterItem Row(string name) => Main.Items.OfType<CharacterItem>().Single(item => item.Character.Name == name);
 
-    public SidebarItem PageRow(Destination destination) => Main.Items.OfType<PageItem>().Single(item => item.Destination == destination);
+    public SidebarItem PageRow(Destination destination) => Main.Pages.Single(item => item.Destination == destination);
 }
 
 internal static class Server
