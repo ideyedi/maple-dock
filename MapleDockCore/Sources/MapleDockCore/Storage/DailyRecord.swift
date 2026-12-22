@@ -16,12 +16,12 @@ public struct DailyRecord: Sendable, Equatable, Identifiable {
 /// 추이는 며칠치를 한꺼번에 읽는다. 그때마다 원본을 풀면 1년에 1초 가까이 걸려, 쓰는 값만 기록할 때 뽑아 둔다.
 /// 원본에서 언제든 다시 만들 수 있으므로 뽑는 값이 바뀌면 `summaryVersion` 을 올린다.
 extension SnapshotStore {
-    private static let summaryVersion = 1
+    private static let summaryVersion = 2
 
     static let dailyTable = """
         CREATE TABLE IF NOT EXISTS daily (
             ocid TEXT NOT NULL, date TEXT NOT NULL,
-            level INTEGER, experience_rate REAL, combat_power INTEGER, preset INTEGER,
+            level INTEGER, experience_rate REAL, combat_power INTEGER, preset INTEGER, gear BLOB,
             PRIMARY KEY (ocid, date)
         )
         """
@@ -86,8 +86,13 @@ extension SnapshotStore {
             let stat = try? decoder.decode(HistoryStat.self, from: body)
             try updateDaily(ocid, date, [("combat_power", .optional(stat?.combatPower))])
         case CharacterResource.itemEquipment.name:
-            let preset = try? decoder.decode(HistoryPreset.self, from: body)
-            try updateDaily(ocid, date, [("preset", .optional(preset?.number))])
+            let equipment = try? decoder.decode(HistoryEquipment.self, from: body)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            try updateDaily(ocid, date, [
+                ("preset", .optional(equipment?.preset)),
+                ("gear", try equipment?.gear.map { .blob(try encoder.encode($0)) } ?? .null),
+            ])
         default:
             break
         }
@@ -138,10 +143,57 @@ private struct HistoryStat: Decodable {
     var combatPower: Int? { stats?.first { $0.name == "전투력" }?.value.flatMap { Int($0) } }
 }
 
-private struct HistoryPreset: Decodable {
-    let number: Int?
+private struct HistoryEquipment: Decodable {
+    struct Item: Decodable {
+        let slot: String
+        let state: GearItem.State
+
+        enum CodingKeys: String, CodingKey {
+            case slot = "item_equipment_slot"
+            case name = "item_name"
+            case starforce
+            case potentialGrade = "potential_option_grade"
+            case potential1 = "potential_option_1"
+            case potential2 = "potential_option_2"
+            case potential3 = "potential_option_3"
+            case additionalGrade = "additional_potential_option_grade"
+            case additional1 = "additional_potential_option_1"
+            case additional2 = "additional_potential_option_2"
+            case additional3 = "additional_potential_option_3"
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            func potential(_ grade: CodingKeys, _ lines: [CodingKeys]) throws -> GearItem.Potential? {
+                guard let grade = try container.decodeIfPresent(String.self, forKey: grade) else { return nil }
+                return .init(grade: grade, lines: try lines.compactMap { try container.decodeIfPresent(String.self, forKey: $0) })
+            }
+            slot = try container.decode(String.self, forKey: .slot)
+            state = GearItem.State(
+                name: try container.decode(String.self, forKey: .name),
+                starforce: try container.decodeFlexibleInt(forKey: .starforce) ?? 0,
+                potential: try potential(.potentialGrade, [.potential1, .potential2, .potential3]),
+                additionalPotential: try potential(.additionalGrade, [.additional1, .additional2, .additional3])
+            )
+        }
+    }
+
+    let preset: Int?
+    let preset1: [Item]?
+    let preset2: [Item]?
+    let preset3: [Item]?
 
     enum CodingKeys: String, CodingKey {
-        case number = "preset_no"
+        case preset = "preset_no"
+        case preset1 = "item_equipment_preset_1"
+        case preset2 = "item_equipment_preset_2"
+        case preset3 = "item_equipment_preset_3"
+    }
+
+    /// 프리셋이 하나도 오지 않았으면 nil.
+    var gear: [GearItem]? {
+        let presets = [preset1, preset2, preset3]
+        guard presets.contains(where: { $0?.isEmpty == false }) else { return nil }
+        return GearItem.grouped(presets.map { ($0 ?? []).map { ($0.slot, $0.state) } })
     }
 }
