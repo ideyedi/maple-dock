@@ -21,7 +21,7 @@ struct StatisticsTests {
     }
 
     @Test func 빈_날과_빈_값은_뺀다() {
-        let records = [record(0, 270), record(2, 271), record(3, nil), record(4, 272), record(5, 272.5)]
+        let records = [record(0, 248), record(2, 249), record(3, nil), record(4, 250), record(5, 250.5)]
         #expect(records.dailyGrowth.map(\.date) == [first.adding(days: 5)])
     }
 

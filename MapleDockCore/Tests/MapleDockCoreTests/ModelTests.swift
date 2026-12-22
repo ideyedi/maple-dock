@@ -3,7 +3,7 @@ import Testing
 @testable import MapleModels
 @testable import MapleOpenAPI
 
-/// basic, stat, item-equipment 는 실제 응답에서 개인 정보를 지운 것이고, character-list 는 스펙을 보고 만든 것이다.
+/// 응답 형식만 맞추고 값은 모두 지어냈다.
 func fixture(_ name: String) throws -> Data {
     let url = try #require(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures"))
     return try Data(contentsOf: url)
@@ -14,24 +14,24 @@ struct ModelTests {
         let list = try Endpoint.characterList.decode(fixture("character-list"))
         let character = try #require(list.accounts.first?.characters.first)
         #expect(character.ocid == "ocid-1")
-        #expect(character.level == 272)
+        #expect(character.level == 251)
     }
 
     @Test func 기본_정보() throws {
         let basic = try Endpoint.character(.basic, ocid: "x").decode(fixture("basic"))
         #expect(basic.name == "시험캐릭터")
-        #expect(basic.world == "챌린저스3")
-        #expect(basic.level == 272)
-        #expect(basic.experience == 4_932_334_471_545)
-        #expect(basic.experienceRate == "89.334")
-        #expect(basic.createdOn == GameDate("2026-12-17"))
+        #expect(basic.world == "스카니아")
+        #expect(basic.level == 251)
+        #expect(basic.experience == 1_234_567_890_123)
+        #expect(basic.experienceRate == "45.678")
+        #expect(basic.createdOn == GameDate("2024-02-03"))
     }
 
     @Test func 스탯() throws {
         let stat = try Endpoint.character(.stat, ocid: "x").decode(fixture("stat"))
         #expect(stat.stats.count == 44)
-        #expect(stat.combatPower == 22_505_877)
-        #expect(stat["보스 몬스터 데미지"] == "328.00")
+        #expect(stat.combatPower == 12_345_678)
+        #expect(stat["보스 몬스터 데미지"] == "200.00")
         #expect(stat["없는 스탯"] == nil)
     }
 
@@ -45,14 +45,14 @@ struct ModelTests {
     @Test func 장비_옵션과_잠재능력() throws {
         let equipment = try Endpoint.character(.itemEquipment, ocid: "x").decode(fixture("item-equipment"))
         let hat = try #require(equipment.equipped.first { $0.slot == "모자" })
-        #expect(hat.starforce == 18)
-        #expect(hat.total[.int] == 293)
-        let sum = hat.base[.int] + hat.additional[.int] + hat.scroll[.int] + hat.starforceBonus[.int]
-        #expect(sum == hat.total[.int])
-        #expect(hat.potential == .init(grade: "레전드리", lines: ["스킬 재사용 대기시간 -2초", "INT +9%"]))
+        #expect(hat.starforce == 11)
+        #expect(hat.total[.luk] == 100)
+        let sum = hat.base[.luk] + hat.additional[.luk] + hat.scroll[.luk] + hat.starforceBonus[.luk]
+        #expect(sum == hat.total[.luk])
+        #expect(hat.potential == .init(grade: "유니크", lines: ["LUK +5%", "공격력 +7%"]))
 
-        #expect(hat.scrollUpgrades == 12)
-        #expect(hat.expiry == .at(try Date("2027-05-26T23:59:00+09:00", strategy: .iso8601)))
+        #expect(hat.scrollUpgrades == 4)
+        #expect(hat.expiry == .at(try Date("2030-01-02T23:59:00+09:00", strategy: .iso8601)))
 
         let ring = try #require(equipment.equipped.first { $0.slot == "반지1" })
         #expect(ring.potential == nil)
@@ -63,7 +63,7 @@ struct ModelTests {
         #expect(EquippedItem.Expiry("") == nil)
     }
 
-    @Test(arguments: [(0, "0"), (9_999, "9999"), (22_505_877, "2250만 5877"), (100_000_000, "1억"), (-10_001, "-1만 1")])
+    @Test(arguments: [(0, "0"), (9_999, "9999"), (12_345_678, "1234만 5678"), (100_000_000, "1억"), (-10_001, "-1만 1")])
     func 만_단위로_끊는다(number: Int, expected: String) {
         #expect(number.koreanGrouped == expected)
     }
