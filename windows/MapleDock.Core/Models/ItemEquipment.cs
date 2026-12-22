@@ -1,0 +1,89 @@
+using System.Globalization;
+using System.Text.Json;
+
+namespace MapleDock.Core.Models;
+
+/// <param name="ActivePreset">적용 중인 프리셋 번호(1~3).</param>
+/// <param name="Presets">프리셋 1~3 의 장비. 순서가 번호와 같다.</param>
+public sealed record ItemEquipment(
+    int? ActivePreset,
+    IReadOnlyList<EquippedItem> Equipped,
+    IReadOnlyList<IReadOnlyList<EquippedItem>> Presets)
+{
+    internal static ItemEquipment Read(JsonElement json) => new(
+        (int?)json.OptionalInteger("preset_no"),
+        json.Items("item_equipment", EquippedItem.Read),
+        [.. Enumerable.Range(1, 3).Select(number => json.OptionalItems($"item_equipment_preset_{number}", EquippedItem.Read) ?? [])]);
+}
+
+/// <summary>잠재능력. 줄의 내용까지 같아야 같은 것으로 본다.</summary>
+public sealed record Potential(string Grade, IReadOnlyList<string> Lines)
+{
+    public bool Equals(Potential? other) => other is not null && Grade == other.Grade && Lines.SequenceEqual(other.Lines);
+
+    public override int GetHashCode() => Lines.Aggregate(Grade.GetHashCode(), HashCode.Combine);
+
+    /// <param name="prefix">`potential_option` 또는 `additional_potential_option`.</param>
+    internal static Potential? Read(JsonElement json, string prefix) =>
+        json.OptionalText($"{prefix}_grade") is { } grade
+            ? new Potential(grade, [.. Enumerable.Range(1, 3).Select(line => json.OptionalText($"{prefix}_{line}")).OfType<string>()])
+            : null;
+}
+
+/// <param name="At">끝나는 때. 이미 끝났으면 null.</param>
+public sealed record ItemExpiry(DateTimeOffset? At)
+{
+    internal static ItemExpiry? Parse(string text)
+    {
+        if (text == "expired") return new ItemExpiry((DateTimeOffset?)null);
+        return DateTimeOffset.TryParseExact(text, "yyyy-MM-dd'T'HH:mmzzz", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)
+            ? new ItemExpiry(at)
+            : null;
+    }
+}
+
+public sealed class EquippedItem
+{
+    public required string Slot { get; init; }
+    public required string Part { get; init; }
+    public required string Name { get; init; }
+    public required Uri? Icon { get; init; }
+    public required int Starforce { get; init; }
+    public required ItemOptions Total { get; init; }
+    public required ItemOptions Base { get; init; }
+    /// <summary>추가 옵션.</summary>
+    public required ItemOptions Additional { get; init; }
+    /// <summary>주문서 등으로 오른 옵션.</summary>
+    public required ItemOptions Scroll { get; init; }
+    public required ItemOptions StarforceBonus { get; init; }
+    public required Potential? Potential { get; init; }
+    public required Potential? AdditionalPotential { get; init; }
+    /// <summary>주문서로 강화한 횟수.</summary>
+    public required int ScrollUpgrades { get; init; }
+    public required int ScrollUpgradesLeft { get; init; }
+    public required string? SoulName { get; init; }
+    public required string? SoulOption { get; init; }
+    /// <summary>기간제 장비가 아니면 null.</summary>
+    public required ItemExpiry? Expiry { get; init; }
+
+    internal static EquippedItem Read(JsonElement json) => new()
+    {
+        Slot = json.Text("item_equipment_slot"),
+        Part = json.Text("item_equipment_part"),
+        Name = json.Text("item_name"),
+        Icon = json.OptionalUri("item_icon"),
+        Starforce = json.FlexibleInteger("starforce") ?? 0,
+        Total = ItemOptions.Read(json.OptionalObject("item_total_option")),
+        Base = ItemOptions.Read(json.OptionalObject("item_base_option")),
+        Additional = ItemOptions.Read(json.OptionalObject("item_add_option")),
+        Scroll = ItemOptions.Read(json.OptionalObject("item_etc_option")),
+        StarforceBonus = ItemOptions.Read(json.OptionalObject("item_starforce_option")),
+        Potential = Models.Potential.Read(json, "potential_option"),
+        AdditionalPotential = Models.Potential.Read(json, "additional_potential_option"),
+        ScrollUpgrades = json.FlexibleInteger("scroll_upgrade") ?? 0,
+        ScrollUpgradesLeft = json.FlexibleInteger("scroll_upgradeable_count") ?? 0,
+        SoulName = json.OptionalText("soul_name"),
+        SoulOption = json.OptionalText("soul_option"),
+        Expiry = json.OptionalText("date_expire") is { } text ? ItemExpiry.Parse(text) : null,
+    };
+}

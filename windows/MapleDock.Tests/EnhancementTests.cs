@@ -1,0 +1,91 @@
+using System.Text.Json;
+using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
+using MapleDock.Core.Storage;
+
+namespace MapleDock.Tests;
+
+public class EnhancementTests : StoreTests
+{
+    private static readonly GameDate Day = Stub.Day("2026-12-21");
+
+    private static string Star(string id, int before, int after, string result = "성공", string date = "2026-12-21", string scroll = "") =>
+        $$"""{"id":"{{id}}","item_upgrade_result":"{{result}}","before_starforce_count":{{before}},"after_starforce_count":{{after}},"upgrade_item":"{{scroll}}","character_name":"가","date_create":"{{date}}T17:28:31.000+09:00"}""";
+
+    private static string Cube(string id, string name, string old, string current) =>
+        $$"""{"id":"{{id}}","cube_type":"{{name}}","character_name":"나","date_create":"2026-12-21T01:00:00.000+09:00","before_potential_option":[{"value":"a","grade":"{{old}}"}],"after_potential_option":[{"value":"b","grade":"{{current}}"}]}""";
+
+    private static string Page(string kind, string[] items, string? next = null) =>
+        $$"""{"count":{{items.Length}},"next_cursor":{{(next is null ? "null" : $"\"{next}\"")}},"{{kind}}_history":[{{string.Join(",", items)}}]}""";
+
+    private static StubTransport Server(Func<string, string?, string> reply) => new(address => (200, reply(address.Resource(), address.Query("cursor"))));
+
+    private static async Task Load(StubTransport server, SnapshotStore store, int days = 1, int perDay = 100) =>
+        await Loader(server, store, perDay).LoadEnhancementsAsync(await store.EnhancementPlanAsync(Day.AddDays(1 - days), Day), cancellation: Cancellation);
+
+    [Fact]
+    public async Task 단계와_종류별로_세고_다시_부르지_않는다()
+    {
+        var server = Server((kind, _) => kind switch
+        {
+            "starforce" => Page(kind, [Star("1", 17, 18), Star("2", 17, 17, "실패"), Star("3", 18, 12, "파괴"), Star("4", 0, 17, scroll: "17성 강화권")]),
+            "cube" => Page(kind, [Cube("5", "블랙 큐브", "유니크", "레전드리"), Cube("6", "블랙 큐브", "유니크", "유니크")]),
+            _ => Page(kind, []),
+        });
+        var store = Open();
+        await Load(server, store);
+        var all = await store.EnhancementStatisticsAsync(Day, Day);
+        Assert.Equal([new StarforceCount(18, 1, 0, 1), new StarforceCount(17, 2, 1, 0)], all.Starforce);
+        Assert.Equal(1, all.ScrollTries);
+        Assert.Equal([new PotentialCount("블랙 큐브", 2, 1)], all.Potential);
+        Assert.Equal(["가", "나"], await store.EnhancedCharactersAsync());
+        Assert.Empty((await store.EnhancementStatisticsAsync(Day, Day, "나")).Starforce);
+        Assert.Equal(0, (await store.EnhancementPlanAsync(Day, Day)).CallCount);
+        Assert.Equal(3, server.Requests.Count);
+    }
+
+    /// <summary>다음 장이 같은 날에서 끝나는 경우와 앞의 날로 이어지는 경우 모두 그날의 것만 센다.</summary>
+    [Theory]
+    [InlineData(false), InlineData(true)]
+    public async Task 다음_장까지_받고_다른_날은_세지_않는다(bool crossesDays)
+    {
+        var server = Server((kind, cursor) => (kind, cursor) switch
+        {
+            ("starforce", null) => Page(kind, [Star("1", 10, 11)], next: "c1"),
+            ("starforce", _) when crossesDays => Page(kind, [Star("2", 10, 11), Star("3", 10, 11, date: "2026-12-20")], next: "c2"),
+            ("starforce", _) => Page(kind, [Star("2", 10, 11)]),
+            _ => Page(kind, []),
+        });
+        var store = Open();
+        await Load(server, store);
+        Assert.Equal(
+            ["?count=1000&date=2026-12-21", "?count=1000&cursor=c1"],
+            server.Requests.Where(request => request.Address.Resource() == "starforce").Select(request => request.Address.Query));
+        Assert.Equal([2], (await store.EnhancementStatisticsAsync(Day.AddDays(-1), Day)).Starforce.Select(row => row.Tries));
+    }
+
+    [Fact]
+    public async Task 큐브와_재설정의_번호가_같아도_따로_센다()
+    {
+        var store = Open();
+        await Load(Server((kind, _) => Page(kind, kind == "starforce" ? [] : [Cube("1", kind, "에픽", "에픽")])), store);
+        Assert.Equal(["cube", "potential"], (await store.EnhancementStatisticsAsync(Day, Day)).Potential.Select(row => row.Source));
+    }
+
+    [Fact]
+    public async Task 날짜가_맞지_않으면_0건으로_저장하지_않는다()
+    {
+        var store = Open();
+        var server = Server((kind, _) => Page(kind, kind == "starforce" ? [Star("1", 1, 2, date: "2026-12-20")] : []));
+        await Assert.ThrowsAnyAsync<JsonException>(() => Load(server, store));
+        Assert.Equal(3, (await store.EnhancementPlanAsync(Day, Day)).CallCount);
+    }
+
+    [Fact]
+    public async Task 한도에_걸리면_남은_것부터_이어진다()
+    {
+        var store = Open();
+        await Assert.ThrowsAsync<OpenApiException>(() => Load(Server((kind, _) => Page(kind, [])), store, days: 2, perDay: 4));
+        Assert.Equal(2, (await store.EnhancementPlanAsync(Day.AddDays(-1), Day)).CallCount);
+    }
+}

@@ -1,0 +1,82 @@
+using System.Diagnostics;
+using MapleDock.Core.Models;
+
+namespace MapleDock.Core.OpenApi;
+
+public sealed record CallLimits
+{
+    /// <summary>개발 단계 키의 한도.</summary>
+    public static CallLimits Development { get; } = new(perSecond: 5, perDay: 1000);
+
+    public CallLimits(int perSecond, int perDay)
+    {
+        PerSecond = Math.Max(1, perSecond);
+        PerDay = Math.Max(0, perDay);
+    }
+
+    public int PerSecond { get; }
+    public int PerDay { get; }
+}
+
+/// <summary>호출의 급한 정도.</summary>
+public enum CallPriority
+{
+    /// <summary>사용자가 바로 결과를 기다린다.</summary>
+    UserInitiated,
+    /// <summary>한꺼번에 많이 부른다. 하루 한도를 다 쓰지 않고 바로 볼 때 쓸 몫을 남긴다.</summary>
+    Background,
+}
+
+/// <summary>모든 요청이 지나는 제한기. 입력한 초당·일일 한도를 넘지 않게 한다.</summary>
+public sealed class CallLimiter(CallLimits limits, ICallUsageStore usageStore, TimeProvider? time = null)
+{
+    private readonly Lock gate = new();
+    private readonly TimeProvider time = time ?? TimeProvider.System;
+    private CallLimits limits = limits;
+    private long nextSlot = Stopwatch.GetTimestamp();
+
+    public void Update(CallLimits limits)
+    {
+        lock (gate) this.limits = limits;
+    }
+
+    public int UsedToday
+    {
+        get { lock (gate) return UsageToday().Count; }
+    }
+
+    /// <summary>보낼 차례가 될 때까지 기다린다. 기다리다 취소돼도 쓴 횟수로 남겨 한도를 넘는 쪽으로 틀리지 않게 한다.</summary>
+    internal async Task AcquireAsync(CallPriority priority = CallPriority.UserInitiated, CancellationToken cancellation = default)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        var slot = Reserve(priority);
+        // 타이머가 조금 일찍 깨어날 수 있어 차례가 될 때까지 다시 기다린다.
+        while (Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), slot) is var wait && wait > TimeSpan.Zero)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(Math.Ceiling(wait.TotalMilliseconds)), cancellation).ConfigureAwait(false);
+        }
+    }
+
+    private long Reserve(CallPriority priority)
+    {
+        lock (gate)
+        {
+            var usage = UsageToday();
+            var reserved = priority == CallPriority.Background ? Math.Min(30, limits.PerDay / 10) : 0;
+            if (usage.Count >= limits.PerDay - reserved) throw new OpenApiException(OpenApiFailure.DailyLimitReached);
+            usageStore.Save(usage with { Count = usage.Count + 1 });
+
+            // 서버가 1초를 어떻게 끊는지 알려져 있지 않아 몰아 보내지 않고 고르게 띄운다.
+            var slot = Math.Max(Stopwatch.GetTimestamp(), nextSlot);
+            nextSlot = slot + Stopwatch.Frequency / limits.PerSecond;
+            return slot;
+        }
+    }
+
+    // 일일 한도가 초기화되는 시각은 문서에 없다. 한국 자정으로 보고 세며, 어긋나면 서버의 429 가 기준이다.
+    private DailyUsage UsageToday()
+    {
+        var today = GameDate.Containing(time.GetUtcNow());
+        return usageStore.Load() is { } saved && saved.Day == today ? saved : new DailyUsage(today, 0);
+    }
+}

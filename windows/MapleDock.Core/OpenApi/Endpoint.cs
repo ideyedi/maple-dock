@@ -1,0 +1,45 @@
+using System.Text.Json;
+using MapleDock.Core.Models;
+
+namespace MapleDock.Core.OpenApi;
+
+/// <summary>요청 하나와 그 응답 형식. 응답은 원본으로 저장하고 읽을 때 풀기 때문에 호출과 해석을 나눠 둔다.</summary>
+public sealed class Endpoint<T>
+{
+    private readonly Func<JsonElement, T> read;
+
+    internal Endpoint(string path, Func<JsonElement, T> read, params (string Name, string Value)[] query)
+    {
+        this.read = read;
+        var text = string.Join('&', query.Select(item => $"{item.Name}={Uri.EscapeDataString(item.Value)}"));
+        PathAndQuery = text.Length == 0 ? path : $"{path}?{text}";
+    }
+
+    internal string PathAndQuery { get; }
+
+    /// <exception cref="JsonException">응답이 예상한 형식이 아니다.</exception>
+    public T Decode(byte[] body) => JsonReading.Parse(body, read);
+}
+
+public static class Endpoint
+{
+    /// <summary>키를 발급받은 계정의 캐릭터 목록.</summary>
+    public static Endpoint<CharacterList> CharacterList { get; } = new("character/list", Models.CharacterList.Read);
+
+    public static Endpoint<CharacterId> CharacterId(string name) => new("id", Models.CharacterId.Read, ("character_name", name));
+
+    /// <summary>날짜를 생략하면 최신 값이 온다. 오늘 날짜를 넣으면 오류가 난다.</summary>
+    public static Endpoint<T> Character<T>(CharacterResource<T> resource, string ocid, GameDate? date = null)
+    {
+        List<(string, string)> query = [("ocid", ocid)];
+        if (date is { } day) query.Add(("date", day.ToString()));
+        return new($"character/{resource.Path}", resource.Read, [.. query, .. resource.Query]);
+    }
+
+    /// <summary>키를 발급받은 계정의 강화 이력. 다음 장은 cursor 로만 부른다.</summary>
+    internal static Endpoint<EnhancementPage> Enhancements(EnhancementKind kind, GameDate date, string? cursor) => new(
+        $"history/{kind.Name()}",
+        EnhancementPage.Read,
+        ("count", "1000"),
+        cursor is null ? ("date", date.ToString()) : ("cursor", cursor));
+}

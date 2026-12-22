@@ -1,0 +1,92 @@
+using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
+
+namespace MapleDock.Tests;
+
+public class OpenApiClientTests
+{
+    private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 주소와_키_헤더()
+    {
+        var transport = new StubTransport(200, "{}");
+        await Stub.Client(transport).GetAsync(Endpoint.Character(CharacterResource.Stat, "abc", Stub.Day("2026-12-21")), cancellation: Cancellation);
+        var (address, key) = Assert.Single(transport.Requests);
+        Assert.Equal("https://open.api.nexon.com/maplestory/v1/character/stat?ocid=abc&date=2026-12-21", address.AbsoluteUri);
+        Assert.Equal("dummy-key", key);
+    }
+
+    [Fact]
+    public async Task 최신_값은_날짜를_넣지_않고_한글_이름은_바꿔_보낸다()
+    {
+        var transport = new StubTransport(200, "{}");
+        var client = Stub.Client(transport);
+        await client.GetAsync(Endpoint.Character(CharacterResource.Basic, "abc"), cancellation: Cancellation);
+        await client.GetAsync(Endpoint.CharacterId("가&b"), cancellation: Cancellation);
+        Assert.Equal(["?ocid=abc", "?character_name=%EA%B0%80%26b"], transport.Requests.Select(request => request.Address.Query));
+    }
+
+    [Fact]
+    public async Task 응답_원본을_그대로_돌려준다()
+    {
+        const string body = """{"모르는_항목": 1}""";
+        Assert.Equal(Stub.Utf8(body), await Stub.Client(new StubTransport(200, body)).GetAsync(Endpoint.CharacterList, cancellation: Cancellation));
+    }
+
+    [Theory]
+    [InlineData(400, "OPENAPI00003", OpenApiFailure.InvalidIdentifier)]
+    [InlineData(400, "OPENAPI00004", OpenApiFailure.InvalidParameter)]
+    [InlineData(400, "OPENAPI00005", OpenApiFailure.InvalidKey)]
+    [InlineData(429, "OPENAPI00007", OpenApiFailure.CallLimitExceeded)]
+    [InlineData(400, "OPENAPI00009", OpenApiFailure.DataNotReady)]
+    [InlineData(400, "OPENAPI00010", OpenApiFailure.UnderMaintenance)]
+    [InlineData(503, "OPENAPI00011", OpenApiFailure.UnderMaintenance)]
+    [InlineData(500, "OPENAPI00001", OpenApiFailure.Unexpected)]
+    public async Task 오류_코드(int status, string code, OpenApiFailure expected) =>
+        Assert.Equal(expected, (await Failure(new StubTransport(status, Stub.Error(code)))).Failure);
+
+    [Fact]
+    public async Task 본문이_없는_오류()
+    {
+        Assert.Equal(OpenApiFailure.CallLimitExceeded, (await Failure(new StubTransport(429, ""))).Failure);
+        var broken = await Failure(new StubTransport(502, "<html>"));
+        Assert.Equal((OpenApiFailure.Unexpected, 502, null), (broken.Failure, broken.Status, broken.Code));
+    }
+
+    [Fact]
+    public async Task 네트워크_오류에_주소를_싣지_않는다()
+    {
+        var error = await Failure(new StubTransport(address => throw new HttpRequestException($"{address}?ocid=secret")));
+        Assert.Equal(OpenApiFailure.Network, error.Failure);
+        Assert.Null(error.InnerException);
+        Assert.DoesNotContain("secret", error.ToString());
+    }
+
+    [Fact]
+    public async Task 시간_초과는_네트워크_오류로_취소는_취소로_알린다()
+    {
+        Assert.Equal(OpenApiFailure.Network, (await Failure(new StubTransport(_ => throw new TaskCanceledException()))).Failure);
+        using var source = new CancellationTokenSource();
+        var client = Stub.Client(new StubTransport(_ =>
+        {
+            source.Cancel();
+            throw new TaskCanceledException();
+        }));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetAsync(Endpoint.CharacterList, cancellation: source.Token));
+    }
+
+    [Fact]
+    public async Task 일일_한도를_다_쓰면_보내지_않는다()
+    {
+        var transport = new StubTransport(200, "{}");
+        var client = Stub.Client(transport, perDay: 1);
+        await client.GetAsync(Endpoint.CharacterList, cancellation: Cancellation);
+        var error = await Assert.ThrowsAsync<OpenApiException>(() => client.GetAsync(Endpoint.CharacterList, cancellation: Cancellation));
+        Assert.Equal(OpenApiFailure.DailyLimitReached, error.Failure);
+        Assert.Single(transport.Requests);
+    }
+
+    private static Task<OpenApiException> Failure(StubTransport transport) =>
+        Assert.ThrowsAsync<OpenApiException>(() => Stub.Client(transport).GetAsync(Endpoint.CharacterList, cancellation: Cancellation));
+}
