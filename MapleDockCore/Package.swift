@@ -9,6 +9,10 @@ let package = Package(
     ],
     targets: [
         .target(name: "MapleDockCore"),
-        .testTarget(name: "MapleDockCoreTests", dependencies: ["MapleDockCore"]),
+        .testTarget(
+            name: "MapleDockCoreTests",
+            dependencies: ["MapleDockCore"],
+            resources: [.copy("Fixtures")]
+        ),
     ]
 )
