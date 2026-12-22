@@ -5,8 +5,10 @@ using MapleDock.App.Auction;
 using MapleDock.App.Characters;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
+using MapleDock.App.Update;
 using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
+using MapleDock.Core.Update;
 
 [assembly: AvaloniaTestApplication(typeof(MapleDock.Tests.App.TestApplication))]
 
@@ -53,13 +55,16 @@ internal sealed class MemoryKeyStore(string? key = null) : IApiKeyStore
 /// <summary>가짜 키와 가짜 서버로 조립한 앱.</summary>
 internal sealed class TestApp
 {
-    public TestApp(SnapshotStore store, MemoryKeyStore keys, StubTransport server, AppSettings? settings = null)
+    public TestApp(SnapshotStore store, MemoryKeyStore keys, StubTransport server, AppSettings? settings = null, UpdateModel? update = null)
     {
         Access = new ApiAccess(keys, new MemoryUsageStore(), settings ?? new AppSettings(), (key, limiter) => new OpenApiClient(key, limiter, server));
         Library = new CharacterLibrary(Access, store);
-        Main = new MainModel(Access, store, Library, settings ?? new AppSettings(), new AuctionModel("unused"));
+        Main = new MainModel(Access, store, Library, settings ?? new AppSettings(), new AuctionModel("unused"),
+            update ?? NoUpdate());
         Access.Apply(new CallLimits(1000, 1000));
     }
+
+    public static UpdateModel NoUpdate() => new(new Version(1, 0, 0), new AppSettings(), () => Task.FromResult<AppRelease?>(null));
 
     public ApiAccess Access { get; }
     public CharacterLibrary Library { get; }

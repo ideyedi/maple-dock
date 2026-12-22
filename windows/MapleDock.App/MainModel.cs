@@ -5,6 +5,7 @@ using MapleDock.App.Auction;
 using MapleDock.App.Characters;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
+using MapleDock.App.Update;
 using MapleDock.Core.Storage;
 
 namespace MapleDock.App;
@@ -22,19 +23,22 @@ internal sealed partial class MainModel : ObservableObject
     private bool showsHidden;
     private bool isRebuilding;
 
-    public MainModel(ApiAccess access, SnapshotStore store, CharacterLibrary library, AppSettings settings, AuctionModel auction)
+    public MainModel(ApiAccess access, SnapshotStore store, CharacterLibrary library, AppSettings settings, AuctionModel auction, UpdateModel update)
     {
         this.access = access;
         this.store = store;
         this.settings = settings;
         this.auction = auction;
         Library = library;
+        Update = update;
         Rebuild();
         Library.PropertyChanged += OnLibraryChanged;
         access.PropertyChanged += OnAccessChanged;
     }
 
     public CharacterLibrary Library { get; }
+
+    public UpdateModel Update { get; }
 
     /// <summary>오른쪽에 보일 것. 웹 옥션은 따로 둔다.</summary>
     [ObservableProperty]
@@ -93,6 +97,7 @@ internal sealed partial class MainModel : ObservableObject
 
     public async Task OpenAsync()
     {
+        _ = Update.CheckAutomaticallyAsync();
         await Library.LoadAsync();
         await access.LoadAsync();
         if (selected is null) Selected = Items.OfType<CharacterItem>().FirstOrDefault();
@@ -200,7 +205,7 @@ internal sealed partial class MainModel : ObservableObject
         }
         else
         {
-            Detail = new SettingsModel(access, auction);
+            Detail = new SettingsModel(access, auction, Update);
         }
     }
 

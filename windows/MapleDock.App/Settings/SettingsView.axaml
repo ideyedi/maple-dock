@@ -65,6 +65,19 @@
           </Grid>
         </StackPanel>
       </Border>
+      <Border Classes="panel">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBlock Classes="section" Text="{Binding Update.CurrentText}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding Update.Result}" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Content="새 버전 확인" Command="{Binding Update.CheckCommand}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Update.Available, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="{Binding Update.AvailableText}" VerticalAlignment="Center" />
+            <HyperlinkButton Grid.Column="1" Content="릴리스 페이지 열기" NavigateUri="{Binding Update.Available?.Page}" />
+          </Grid>
+        </StackPanel>
+      </Border>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

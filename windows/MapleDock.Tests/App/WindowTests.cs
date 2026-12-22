@@ -5,6 +5,8 @@ using Avalonia.VisualTree;
 using MapleDock.App;
 using MapleDock.App.Characters;
 using MapleDock.App.Settings;
+using MapleDock.App.Update;
+using MapleDock.Core.Update;
 
 namespace MapleDock.Tests.App;
 
@@ -35,6 +37,19 @@ public class WindowTests : StoreTests
         app.Main.Selected = app.PageRow(Destination.Settings);
         Dispatcher.UIThread.RunJobs();
         Assert.Single(window.GetVisualDescendants().OfType<SettingsView>());
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void 새_버전이_있으면_사이드바에_릴리스_페이지로_가는_줄이_보인다()
+    {
+        const string page = "https://github.com/ideyedi/maple-dock/releases/tag/v1.1.0";
+        var update = new UpdateModel(new Version(1, 0, 0), new AppSettings(), () => Task.FromResult(AppRelease.Parse("v1.1.0", page)));
+        var window = new MainWindow { DataContext = new TestApp(Open(), new MemoryKeyStore(), Server.Fixtures(), update: update).Main };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var link = Find<HyperlinkButton>(window, "UpdateLink")!;
+        Assert.Equal(("새 버전 1.1.0", new Uri(page)), (link.Content, link.NavigateUri));
         window.Close();
     }
 

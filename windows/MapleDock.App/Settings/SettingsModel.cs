@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MapleDock.App.Auction;
+using MapleDock.App.Update;
 using MapleDock.Core.OpenApi;
 
 namespace MapleDock.App.Settings;
@@ -27,14 +28,17 @@ internal sealed partial class SettingsModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
     public partial decimal? PerDay { get; set; }
 
-    public SettingsModel(ApiAccess access, AuctionModel auction)
+    public SettingsModel(ApiAccess access, AuctionModel auction, UpdateModel update)
     {
         Auction = auction;
+        Update = update;
         this.access = access;
         ShowLimits();
     }
 
     public AuctionModel Auction { get; }
+
+    public UpdateModel Update { get; }
 
     public bool HasKey => access.KeyState == KeyState.Ready;
     public string KeyPrompt => HasKey ? "새 키로 바꾸기" : "발급받은 키 붙여 넣기";
