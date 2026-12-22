@@ -1,5 +1,5 @@
 extension Int {
-    /// 게임처럼 만 단위로 끊어 쓴다. 22505877 → "2250만 5877"
+    /// 게임처럼 만 단위로 끊어 쓴다. 12345678 → "1234만 5678"
     public var koreanGrouped: String {
         var rest = magnitude
         var parts: [String] = []

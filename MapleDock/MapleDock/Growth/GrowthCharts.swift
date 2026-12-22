@@ -61,7 +61,7 @@ struct CombatPowerChart: View {
     }
 }
 
-/// 레벨과 경험치 비율을 한 줄로 잇는다. 272 레벨 50% 는 272.5 자리에 찍힌다.
+/// 레벨과 경험치 비율을 한 줄로 잇는다. 250 레벨 50% 는 250.5 자리에 찍힌다.
 struct LevelChart: View {
     let records: [DailyRecord]
     @State private var selection: Date?
@@ -109,7 +109,7 @@ struct LevelChart: View {
 }
 
 private extension Int {
-    /// 축에 쓰는 짧은 표기. 22505877 → "2251만"
+    /// 축에 쓰는 짧은 표기. 12345678 → "1235만"
     var koreanRounded: String {
         let (unit, name) = magnitude >= 100_000_000 ? (100_000_000.0, "억") : magnitude >= 10_000 ? (10_000.0, "만") : (1.0, "")
         let digits = name == "억" ? 0...2 : 0...0

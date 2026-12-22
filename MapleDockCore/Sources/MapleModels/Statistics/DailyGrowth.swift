@@ -1,4 +1,4 @@
-/// 하루 동안 오른 레벨. 경험치 비율까지 넣어 272 레벨 50% 를 272.5 로 센다.
+/// 하루 동안 오른 레벨. 경험치 비율까지 넣어 250 레벨 50% 를 250.5 로 센다.
 public struct DailyGrowth: Sendable, Equatable, Identifiable {
     public let date: GameDate
     public let levels: Double
@@ -25,6 +25,6 @@ extension [DailyRecord] {
 }
 
 extension DailyRecord {
-    /// 레벨과 경험치 비율을 이은 값. 272 레벨 50% 는 272.5.
+    /// 레벨과 경험치 비율을 이은 값. 250 레벨 50% 는 250.5.
     public var height: Double? { level.map { Double($0) + (experienceRate ?? 0) / 100 } }
 }
