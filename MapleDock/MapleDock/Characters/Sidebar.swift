@@ -11,11 +11,12 @@ struct Sidebar: View {
     let library: CharacterLibrary
     @Binding var selection: Destination?
     @State private var isAdding = false
+    @AppStorage("sidebar.world") private var world = ""
 
     var body: some View {
         List(selection: $selection) {
             Section("캐릭터") {
-                ForEach(library.characters) { character in
+                ForEach(shownCharacters) { character in
                     CharacterRow(character: character)
                         .tag(Destination.character(ocid: character.ocid))
                         .contextMenu {
@@ -29,6 +30,9 @@ struct Sidebar: View {
                 Label("웹 옥션", systemImage: "storefront")
                     .tag(Destination.auction)
             }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if worlds.count > 1 { worldPicker }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
         .toolbar {
@@ -44,6 +48,29 @@ struct Sidebar: View {
                     }
             }
         }
+    }
+
+    private var worlds: [String] { Set(library.characters.map(\.world)).sorted() }
+
+    /// 골라 둔 월드의 캐릭터가 모두 없어졌으면 전체를 보인다.
+    private var chosenWorld: String { worlds.contains(world) ? world : "" }
+
+    private var shownCharacters: [SavedCharacter] {
+        chosenWorld.isEmpty ? library.characters : library.characters.filter { $0.world == chosenWorld }
+    }
+
+    private var worldPicker: some View {
+        Picker("월드", selection: Binding(get: { chosenWorld }, set: { world = $0 })) {
+            Text("전체 월드 (\(library.characters.count))").tag("")
+            Divider()
+            ForEach(worlds, id: \.self) { name in
+                Text("\(name) (\(library.characters.count { $0.world == name }))").tag(name)
+            }
+        }
+        .labelsHidden()
+        .buttonSizing(.flexible)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 
     private var canFetch: Bool { access.client != nil && !library.isLoading }
