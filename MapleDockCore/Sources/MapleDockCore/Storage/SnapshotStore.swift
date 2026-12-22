@@ -97,7 +97,7 @@ public actor SnapshotStore {
         try (body as NSData).compressed(using: .zlib) as Data
     }
 
-    private static func decode<Response: Decodable>(_ type: Response.Type, from stored: Data) throws -> Response {
+    static func decode<Response: Decodable>(_ type: Response.Type, from stored: Data) throws -> Response {
         try JSONDecoder().decode(type, from: (stored as NSData).decompressed(using: .zlib) as Data)
     }
 }

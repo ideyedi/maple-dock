@@ -47,8 +47,8 @@ final class SQLiteDatabase {
         }
     }
 
-    func rows<Row>(_ sql: String, read: (OpaquePointer) throws -> Row) throws -> [Row] {
-        try withStatement(sql, []) { statement in
+    func rows<Row>(_ sql: String, _ values: [Value] = [], read: (OpaquePointer) throws -> Row) throws -> [Row] {
+        try withStatement(sql, values) { statement in
             var rows: [Row] = []
             while true {
                 switch sqlite3_step(statement) {
@@ -69,6 +69,10 @@ final class SQLiteDatabase {
             try? execute("ROLLBACK")
             throw error
         }
+    }
+
+    static func integer(_ statement: OpaquePointer, _ column: Int32) -> Int {
+        Int(sqlite3_column_int64(statement, column))
     }
 
     static func text(_ statement: OpaquePointer, _ column: Int32) -> String {

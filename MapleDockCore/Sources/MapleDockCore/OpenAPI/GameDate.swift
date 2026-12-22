@@ -25,16 +25,20 @@ public struct GameDate: Sendable, Hashable, Comparable {
         self.day = day
     }
 
+    /// 한국 시각으로 이 날짜가 시작하는 때.
+    public var start: Date {
+        Self.calendar.date(from: DateComponents(year: year, month: month, day: day))!
+    }
+
     public func adding(days: Int) -> GameDate {
-        let start = Self.calendar.date(from: DateComponents(year: year, month: month, day: day))!
-        return GameDate(containing: Self.calendar.date(byAdding: .day, value: days, to: start)!)
+        GameDate(containing: Self.calendar.date(byAdding: .day, value: days, to: start)!)
     }
 
     public static func < (lhs: GameDate, rhs: GameDate) -> Bool {
         (lhs.year, lhs.month, lhs.day) < (rhs.year, rhs.month, rhs.day)
     }
 
-    private static let calendar: Calendar = {
+    public static let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 9 * 3600)!
         return calendar
