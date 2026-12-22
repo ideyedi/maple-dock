@@ -85,7 +85,11 @@ struct Sidebar: View {
             if let error = library.error {
                 Text(error).foregroundStyle(.red)
             }
-            Text("Data based on NEXON Open API").foregroundStyle(.tertiary)
+            Group {
+                Text("Data based on NEXON Open API")
+                Text("이미지 출처: 넥슨 메이플스토리")
+            }
+            .foregroundStyle(.tertiary)
         }
         .font(.caption)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -105,9 +109,12 @@ private struct CharacterRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(character.name)
-                Text("\(character.world) · \(character.job)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    WorldIcon(world: character.world)
+                    Text("\(character.world) · \(character.job)")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             .lineLimit(1)
             Spacer()
