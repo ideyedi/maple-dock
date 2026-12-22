@@ -1,0 +1,32 @@
+import Foundation
+
+extension SnapshotLoader {
+    /// 최근 날짜부터 채운다. 하루치를 다 받아야 저장하므로 멈춰도 다음에 남은 것부터 이어진다.
+    public func loadEnhancements(_ plan: EnhancementPlan, onProgress: @Sendable (_ finished: Int) async -> Void) async throws {
+        for (index, item) in plan.items.enumerated() {
+            try Task.checkCancellation()
+            try await store.saveEnhancements(pages(of: item.kind, on: item.date), of: item.kind, on: item.date)
+            await onProgress(index + 1)
+        }
+    }
+
+    /// 다음 장이 같은 날로 끝나는지 앞의 날로 이어지는지 문서에 없어, 다른 날이 나오면 거기서 멈춘다.
+    private func pages(of kind: EnhancementKind, on date: GameDate) async throws -> [(body: Data, page: EnhancementPage)] {
+        var pages: [(body: Data, page: EnhancementPage)] = []
+        var cursor: String?
+        repeat {
+            let endpoint = Endpoint.enhancements(kind, on: date, cursor: cursor)
+            let body = try await client.data(for: endpoint, priority: .background)
+            let page = try endpoint.decode(body)
+            // 건수는 있는데 그날의 것이 하나도 없으면 날짜 형식이 예상과 다른 것이다. 0건으로 저장하면 안 된다.
+            if pages.isEmpty, page.count ?? 0 > 0, !page.dates.contains(date.description) {
+                throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "물어본 날의 이력이 없음"))
+            }
+            pages.append((body, page))
+            let next = page.nextCursor
+            guard next != cursor, !page.dates.isEmpty, page.dates.allSatisfy({ $0 == date.description }) else { break }
+            cursor = next
+        } while cursor != nil
+        return pages
+    }
+}

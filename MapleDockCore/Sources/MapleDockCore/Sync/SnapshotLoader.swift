@@ -37,10 +37,6 @@ public actor SnapshotLoader {
         try await task.value
     }
 
-    func markAbsent(ocid: String, on date: GameDate) async throws {
-        try await store.markAbsent(ocid: ocid, on: date)
-    }
-
     /// 서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다.
     public static let updateInterval: TimeInterval = 15 * 60
 

@@ -1,18 +1,5 @@
 import Foundation
 
-/// 하루치 기록에서 추이를 그리는 데 쓰는 값. 서버가 비워 보낸 값은 nil 이다.
-public struct DailyRecord: Sendable, Equatable, Identifiable {
-    public let date: GameDate
-    public let level: Int?
-    /// 현재 레벨에서 채운 경험치 비율(%).
-    public let experienceRate: Double?
-    public let combatPower: Int?
-    /// 그날 적용돼 있던 장비 프리셋. 전투력은 이 프리셋 기준이다.
-    public let preset: Int?
-
-    public var id: GameDate { date }
-}
-
 /// 추이는 며칠치를 한꺼번에 읽는다. 그때마다 원본을 풀면 1년에 1초 가까이 걸려, 쓰는 값만 기록할 때 뽑아 둔다.
 /// 원본에서 언제든 다시 만들 수 있으므로 뽑는 값이 바뀌면 `summaryVersion` 을 올린다.
 extension SnapshotStore {
