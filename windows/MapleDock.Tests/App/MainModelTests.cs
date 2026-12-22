@@ -197,6 +197,35 @@ public class MainModelTests : StoreTests
         Assert.Equal("스카니아 · Lv.240", app.Main.SwitcherSubtitle);
     }
 
+    [Fact]
+    public async Task 나란히_열어_둔_옥션과_창_자리를_다음에_켤_때_되살린다()
+    {
+        var (store, settings) = (Open(), new AppSettings());
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures(), settings);
+        await app.Main.OpenAsync();
+        Assert.False(app.Main.IsSplitActive);
+        app.Main.ToggleAuctionSplitCommand.Execute(null);
+        app.Main.Placement = new WindowPlacement(100, 80, 1300, 900, IsMaximized: true);
+        Assert.True(settings.IsAuctionSplit);
+
+        var next = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures(), settings);
+        Assert.True(next.Main.IsSplitActive);
+        Assert.NotNull(next.Main.Auction);
+        Assert.Equal(new WindowPlacement(100, 80, 1300, 900, true), next.Main.Placement);
+        next.Main.ToggleAuctionSplitCommand.Execute(null);
+        Assert.False(settings.IsAuctionSplit);
+    }
+
+    [Theory]
+    [InlineData(100, 80, true), InlineData(1800, 1000, true)]
+    // 뗀 모니터에 있던 창, 제목 표시줄이 화면 위나 아래로 벗어난 창은 가운데에 다시 띄운다.
+    [InlineData(2500, 80, false), InlineData(-1250, 80, false), InlineData(100, -200, false), InlineData(100, 1060, false)]
+    public void 저장한_창_자리가_화면_안에_걸쳐_있는지_본다(int x, int y, bool expected)
+    {
+        var placement = new WindowPlacement(x, y, 1200, 800, false);
+        Assert.Equal(expected, placement.IsReachable([(0, 0, 1920, 1080)]));
+    }
+
     private async Task<(TestApp App, StubTransport Server)> Ready()
     {
         var server = Server.Fixtures();

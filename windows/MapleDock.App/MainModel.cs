@@ -48,6 +48,12 @@ internal sealed partial class MainModel : ObservableObject
         this.enhancement = enhancement ?? new EnhancementModel(access, store);
         Library = library;
         Update = update;
+        // 나란히 열어 두고 껐으면 그대로 다시 연다.
+        if (settings.IsAuctionSplit)
+        {
+            Auction = auction;
+            IsAuctionSplit = true;
+        }
         Rebuild();
         Library.PropertyChanged += OnLibraryChanged;
         access.PropertyChanged += OnAccessChanged;
@@ -92,6 +98,18 @@ internal sealed partial class MainModel : ObservableObject
     public bool IsSplitActive => IsAuctionSplit && !IsAuctionOpen;
 
     public string MainCharacterOcid => settings.MainCharacterOcid;
+
+    /// <summary>창을 닫을 때의 자리. 창이 읽고 쓴다.</summary>
+    public WindowPlacement? Placement
+    {
+        get => settings.Window;
+        set
+        {
+            if (value is null || value == settings.Window) return;
+            settings.Window = value;
+            settings.Save();
+        }
+    }
 
     public SavedCharacter? ActiveCharacter
     {
@@ -210,11 +228,20 @@ internal sealed partial class MainModel : ObservableObject
             // 옥션만 보고 있었으면 보던 캐릭터 옆으로 옮긴다.
             if (ActiveCharacter is not { } active || Items.OfType<CharacterItem>().FirstOrDefault(item => item.Character.Ocid == active.Ocid) is not { } row) return;
             IsAuctionSplit = true;
+            RememberSplit();
             Selected = row;
             return;
         }
         if (!IsAuctionSplit) Auction = auction;
         IsAuctionSplit = !IsAuctionSplit;
+        RememberSplit();
+    }
+
+    private void RememberSplit()
+    {
+        if (settings.IsAuctionSplit == IsAuctionSplit) return;
+        settings.IsAuctionSplit = IsAuctionSplit;
+        settings.Save();
     }
 
     [RelayCommand]
