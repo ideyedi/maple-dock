@@ -9,6 +9,7 @@ public sealed class OpenApiClient
     private readonly ApiKey key;
     private readonly CallLimiter limiter;
     private readonly IHttpTransport transport;
+    private volatile bool isRevoked;
 
     public OpenApiClient(ApiKey key, CallLimiter limiter) : this(key, limiter, new HttpTransport()) { }
 
@@ -19,17 +20,29 @@ public sealed class OpenApiClient
         this.transport = transport;
     }
 
+    /// <summary>키를 지우거나 바꾸면 부른다. 기다리던 호출은 보내지 않고, 이미 보낸 호출의 결과는 버린다.</summary>
+    public void Revoke() => isRevoked = true;
+
+    /// <exception cref="OperationCanceledException">취소했거나 그 사이에 키가 바뀌었다.</exception>
     public async Task<byte[]> GetAsync<T>(
         Endpoint<T> endpoint,
         CallPriority priority = CallPriority.UserInitiated,
         CancellationToken cancellation = default)
     {
+        ThrowIfRevoked();
         await limiter.AcquireAsync(priority, cancellation).ConfigureAwait(false);
+        ThrowIfRevoked();
         using var request = new HttpRequestMessage(HttpMethod.Get, BaseAddress + endpoint.PathAndQuery);
         request.Headers.Add("x-nxopen-api-key", key.Value);
         request.Headers.Add("accept", "application/json");
         var (status, body) = await SendAsync(request, cancellation).ConfigureAwait(false);
+        ThrowIfRevoked();
         return status == 200 ? body : throw OpenApiException.From(status, body);
+    }
+
+    private void ThrowIfRevoked()
+    {
+        if (isRevoked) throw new OperationCanceledException();
     }
 
     private async Task<(int, byte[])> SendAsync(HttpRequestMessage request, CancellationToken cancellation)

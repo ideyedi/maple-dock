@@ -45,6 +45,7 @@ public sealed class SnapshotLoader(OpenApiClient client, SnapshotStore store)
     public async Task RefreshAsync<T>(CharacterResource<T> resource, string ocid, CancellationToken cancellation = default)
     {
         var body = await client.GetAsync(Endpoint.Character(resource, ocid), cancellation: cancellation).ConfigureAwait(false);
+        JsonReading.RequireObject(body);
         await store.SaveLatestAsync(body, resource, ocid, DateTimeOffset.UtcNow).ConfigureAwait(false);
     }
 
@@ -57,6 +58,7 @@ public sealed class SnapshotLoader(OpenApiClient client, SnapshotStore store)
         CallPriority priority = CallPriority.UserInitiated,
         CancellationToken cancellation = default)
     {
+        cancellation.ThrowIfCancellationRequested();
         var key = (ocid, resource.Name, date);
         Task task;
         lock (gate)
@@ -71,6 +73,7 @@ public sealed class SnapshotLoader(OpenApiClient client, SnapshotStore store)
             {
                 if (await store.HasRecordAsync(resource, ocid, date).ConfigureAwait(false)) return;
                 var body = await client.GetAsync(Endpoint.Character(resource, ocid, date), priority, CancellationToken.None).ConfigureAwait(false);
+                JsonReading.RequireObject(body);
                 await store.SaveRecordAsync(body, resource, ocid, date).ConfigureAwait(false);
             }
             finally

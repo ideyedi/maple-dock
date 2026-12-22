@@ -32,7 +32,7 @@ public sealed class FileCallUsageStore(string path) : ICallUsageStore
         try
         {
             return JsonReading.Parse(File.ReadAllBytes(path), json =>
-                GameDate.Parse(json.Text("day")) is { } day ? new DailyUsage(day, (int)json.Integer("count")) : null);
+                GameDate.Parse(json.Text("day")) is { } day ? new DailyUsage(day, json.Integer("count")) : null);
         }
         catch (JsonException)
         {

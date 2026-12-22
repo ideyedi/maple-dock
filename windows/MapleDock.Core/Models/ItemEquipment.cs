@@ -11,7 +11,7 @@ public sealed record ItemEquipment(
     IReadOnlyList<IReadOnlyList<EquippedItem>> Presets)
 {
     internal static ItemEquipment Read(JsonElement json) => new(
-        (int?)json.OptionalInteger("preset_no"),
+        json.OptionalInteger("preset_no"),
         json.Items("item_equipment", EquippedItem.Read),
         [.. Enumerable.Range(1, 3).Select(number => json.OptionalItems($"item_equipment_preset_{number}", EquippedItem.Read) ?? [])]);
 }

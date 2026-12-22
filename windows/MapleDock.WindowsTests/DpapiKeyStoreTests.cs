@@ -23,7 +23,10 @@ public sealed class DpapiKeyStoreTests : IDisposable
         Assert.Equal([KeyFile], Directory.GetFiles(folder));
         Assert.DoesNotContain("second-dummy", Encoding.UTF8.GetString(await File.ReadAllBytesAsync(KeyFile, TestContext.Current.CancellationToken)));
 
+        // 저장하다 꺼져 남은 임시 파일도 함께 지운다.
+        await File.WriteAllBytesAsync(KeyFile + ".new", [1], TestContext.Current.CancellationToken);
         await new DpapiKeyStore(KeyFile).DeleteAsync();
+        Assert.Empty(Directory.GetFiles(folder));
         Assert.Null(await new DpapiKeyStore(KeyFile).LoadAsync());
         await new DpapiKeyStore(KeyFile).DeleteAsync();
     }

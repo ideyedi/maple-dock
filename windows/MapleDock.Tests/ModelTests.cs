@@ -84,4 +84,13 @@ public class ModelTests
         Assert.Equal(0, options[ItemOption.Int]);
         Assert.Throws<JsonException>(() => Read("""{"str":"높음"}"""));
     }
+
+    [Theory]
+    [InlineData("4294967297"), InlineData("2147483648"), InlineData("1.5"), InlineData("\"\\ud800\"")]
+    public void 읽을_수_없는_값은_모두_같은_오류다(string value)
+    {
+        var body = Stub.Utf8($$"""{"preset_no":{{value}}}""");
+        Assert.ThrowsAny<JsonException>(() => JsonReading.Parse(body, json => json.OptionalInteger("preset_no")));
+        Assert.ThrowsAny<JsonException>(() => JsonReading.Parse(body, json => json.OptionalText("preset_no")));
+    }
 }

@@ -77,6 +77,33 @@ public class OpenApiClientTests
     }
 
     [Fact]
+    public async Task 키를_버리면_더_부르지_않고_받던_결과도_버린다()
+    {
+        OpenApiClient? client = null;
+        var transport = new StubTransport(_ =>
+        {
+            client!.Revoke();
+            return (200, "{}");
+        });
+        client = Stub.Client(transport);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetAsync(Endpoint.CharacterList, cancellation: Cancellation));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetAsync(Endpoint.CharacterList, cancellation: Cancellation));
+        Assert.Single(transport.Requests);
+    }
+
+    [Fact]
+    public async Task 차례를_기다리는_사이에_키를_버려도_보내지_않는다()
+    {
+        var transport = new StubTransport(200, "{}");
+        var client = new OpenApiClient(ApiKey.Parse("dummy-key")!, new CallLimiter(new CallLimits(perSecond: 5, perDay: 100), new MemoryUsageStore()), transport);
+        await client.GetAsync(Endpoint.CharacterList, cancellation: Cancellation);
+        var waiting = client.GetAsync(Endpoint.CharacterList, cancellation: Cancellation);
+        client.Revoke();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        Assert.Single(transport.Requests);
+    }
+
+    [Fact]
     public async Task 일일_한도를_다_쓰면_보내지_않는다()
     {
         var transport = new StubTransport(200, "{}");

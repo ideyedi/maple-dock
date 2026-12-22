@@ -97,6 +97,22 @@ public class MainModelTests : StoreTests
         Assert.Equal(3, app.Names.Count());
     }
 
+    [Fact]
+    public async Task 키를_바꾸거나_지우면_앞의_키로는_부르지_않는다()
+    {
+        var (app, server) = await Ready();
+        var first = app.Access.Client!;
+        await app.Access.SaveAsync(Core.OpenApi.ApiKey.Parse("other")!);
+        var second = app.Access.Client!;
+        await app.Access.DeleteKeyAsync();
+        var calls = server.Requests.Count;
+        foreach (var client in new[] { first, second })
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetAsync(Core.OpenApi.Endpoint.CharacterList, cancellation: Cancellation));
+        }
+        Assert.Equal(calls, server.Requests.Count);
+    }
+
     private async Task<(TestApp App, StubTransport Server)> Ready()
     {
         var server = Server.Fixtures();

@@ -74,6 +74,8 @@ internal sealed partial class ApiAccess : ObservableObject
 
     private void Use(ApiKey? key)
     {
+        // 앞의 키로 하던 수집이 남아 있어도 더 부르지 않게 한다.
+        Client?.Revoke();
         Client = key is null ? null : connect(key, limiter);
         KeyState = key is null ? KeyState.Missing : KeyState.Ready;
     }

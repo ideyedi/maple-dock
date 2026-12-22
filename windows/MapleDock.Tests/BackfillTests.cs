@@ -74,6 +74,34 @@ public class BackfillTests : StoreTests
     }
 
     [Fact]
+    public async Task 이미_취소했으면_한_건도_부르지_않는다()
+    {
+        var store = Open();
+        var server = new StubTransport(Body);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Loader(server, store)
+            .LoadRecordAsync(CharacterResource.Stat, "a", Last, cancellation: new CancellationToken(canceled: true)));
+        await Task.Delay(50, Cancellation);
+        Assert.Empty(server.Requests);
+    }
+
+    [Fact]
+    public async Task 수집하다_키를_버리면_멈추고_받던_것은_저장하지_않는다()
+    {
+        var store = Open();
+        OpenApiClient? client = null;
+        var server = new StubTransport(address =>
+        {
+            if (address.Resource() == "stat") client!.Revoke();
+            return Body(address);
+        });
+        client = Stub.Client(server);
+        var plan = await store.BackfillPlanAsync("a", First, Last);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new SnapshotLoader(client, store).BackfillAsync(plan, "a", cancellation: Cancellation));
+        Assert.Equal(2, server.Requests.Count);
+        Assert.Equal(plan.CallCount - 1, (await store.BackfillPlanAsync("a", First, Last)).CallCount);
+    }
+
+    [Fact]
     public async Task 요약은_원본에서_다시_만들_수_있다()
     {
         var store = Open();

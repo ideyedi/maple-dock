@@ -17,7 +17,7 @@ public sealed record CharacterList(IReadOnlyList<CharacterList.Account> Accounts
                 character.Text("character_name"),
                 character.Text("world_name"),
                 character.Text("character_class"),
-                (int)character.Integer("character_level"))))));
+                character.Integer("character_level"))))));
 }
 
 public sealed record CharacterId(string Ocid)

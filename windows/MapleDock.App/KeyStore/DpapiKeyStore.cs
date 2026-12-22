@@ -9,14 +9,15 @@ namespace MapleDock.App.KeyStore;
 [SupportedOSPlatform("windows")]
 internal sealed class DpapiKeyStore(string path) : IApiKeyStore
 {
+    private string Draft => path + ".new";
+
     public async Task SaveAsync(ApiKey key)
     {
         var sealedKey = ProtectedData.Protect(Encoding.UTF8.GetBytes(key.Value), null, DataProtectionScope.CurrentUser);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         // 쓰다가 꺼져도 앞서 저장한 키가 깨지지 않게 다 쓴 뒤에 바꾼다.
-        var draft = path + ".new";
-        await File.WriteAllBytesAsync(draft, sealedKey);
-        File.Move(draft, path, overwrite: true);
+        await File.WriteAllBytesAsync(Draft, sealedKey);
+        File.Move(Draft, path, overwrite: true);
     }
 
     public async Task<ApiKey?> LoadAsync()
@@ -29,6 +30,7 @@ internal sealed class DpapiKeyStore(string path) : IApiKeyStore
     public Task DeleteAsync()
     {
         File.Delete(path);
+        File.Delete(Draft);
         return Task.CompletedTask;
     }
 }

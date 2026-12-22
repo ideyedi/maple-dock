@@ -65,6 +65,10 @@ internal sealed partial class CharacterLibrary(ApiAccess access, SnapshotStore s
             Characters = await store.CharactersAsync();
             Error = null;
         }
+        catch (OperationCanceledException)
+        {
+            // 그 사이에 키가 바뀌었다.
+        }
         catch (Exception error)
         {
             Error = ErrorMessage.For(error);

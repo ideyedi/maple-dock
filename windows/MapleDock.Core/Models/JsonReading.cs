@@ -9,8 +9,20 @@ internal static class JsonReading
     public static T Parse<T>(byte[] body, Func<JsonElement, T> read)
     {
         using var document = JsonDocument.Parse(body);
-        return read(document.RootElement);
+        try
+        {
+            return read(document.RootElement);
+        }
+        catch (InvalidOperationException)
+        {
+            // 짝이 없는 서로게이트처럼 글자로 바꿀 수 없는 값은 꺼낼 때에야 드러난다.
+            throw new JsonException("글자로 바꿀 수 없는 값");
+        }
     }
+
+    /// <summary>오류 화면 같은 것이 정상 값을 덮지 않게 저장하기 전에 본다. 비어 온 값은 정상이라 항목까지는 보지 않는다.</summary>
+    public static void RequireObject(byte[] body) => Parse(body, json =>
+        json.ValueKind == JsonValueKind.Object ? true : throw new JsonException("묶음이 아닌 응답"));
 
     public static string Text(this JsonElement element, string name) =>
         element.OptionalText(name) ?? throw Missing(name);
@@ -22,12 +34,19 @@ internal static class JsonReading
         _ => throw new JsonException($"{name}: 글자가 아닌 값"),
     };
 
-    public static long Integer(this JsonElement element, string name) =>
+    public static int Integer(this JsonElement element, string name) =>
         element.OptionalInteger(name) ?? throw Missing(name);
 
-    public static long? OptionalInteger(this JsonElement element, string name) => element.Find(name) switch
+    public static int? OptionalInteger(this JsonElement element, string name) => element.Find(name) switch
     {
         null => null,
+        { ValueKind: JsonValueKind.Number } value when value.TryGetInt32(out var number) => number,
+        _ => throw new JsonException($"{name}: 정수가 아닌 값"),
+    };
+
+    public static long LongInteger(this JsonElement element, string name) => element.Find(name) switch
+    {
+        null => throw Missing(name),
         { ValueKind: JsonValueKind.Number } value when value.TryGetInt64(out var number) => number,
         _ => throw new JsonException($"{name}: 정수가 아닌 값"),
     };
@@ -35,7 +54,7 @@ internal static class JsonReading
     /// <summary>같은 뜻의 수치가 항목에 따라 숫자로도, 숫자 문자열로도 온다. 값이 없으면 null.</summary>
     public static int? FlexibleInteger(this JsonElement element, string name)
     {
-        if (element.Find(name) is not { ValueKind: JsonValueKind.String } value) return (int?)element.OptionalInteger(name);
+        if (element.Find(name) is not { ValueKind: JsonValueKind.String } value) return element.OptionalInteger(name);
         return int.TryParse(value.GetString(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number)
             ? number
             : throw new JsonException($"{name}: 정수가 아닌 값");
