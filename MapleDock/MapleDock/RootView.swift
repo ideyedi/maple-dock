@@ -31,6 +31,8 @@ struct RootView: View {
         switch selection {
         case .character(let ocid):
             CharacterView(ocid: ocid, services: services).id(ocid)
+        case .enhancement:
+            EnhancementView(model: services.enhancement, canFetch: services.access.client != nil)
         case .auction:
             AuctionWebView(session: services.auction)
         case nil:
