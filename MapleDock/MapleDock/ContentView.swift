@@ -1,10 +1,13 @@
-import MapleDockCore
 import SwiftUI
 
 struct ContentView: View {
     var body: some View {
-        Color.clear
-            .frame(minWidth: 800, minHeight: 500)
+        TabView {
+            Tab("웹 옥션", systemImage: "storefront") {
+                AuctionWebView()
+            }
+        }
+        .frame(minWidth: 1000, minHeight: 700)
     }
 }
 
