@@ -16,6 +16,11 @@ extension Endpoint where Response == CharacterList {
     public static var characterList: Self { Self(path: "character/list", query: []) }
 }
 
+extension Endpoint where Response == AccountID {
+    /// 키를 발급받은 계정.
+    package static var accountID: Self { Self(path: "ouid", query: []) }
+}
+
 extension Endpoint where Response == CharacterID {
     public static func characterID(name: String) -> Self {
         Self(path: "id", query: [URLQueryItem(name: "character_name", value: name)])

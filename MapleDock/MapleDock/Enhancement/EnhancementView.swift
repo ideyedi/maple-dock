@@ -33,7 +33,7 @@ struct EnhancementView: View {
         .padding(.top, 1)
         .navigationTitle("강화 통계")
         .navigationSubtitle("계정 전체의 스타포스, 큐브, 잠재능력 재설정")
-        .task { await model.load() }
+        .task(id: model.keyRevision) { await model.load() }
     }
 
     private var isComplete: Bool { model.plan?.callCount == 0 }

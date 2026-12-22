@@ -4,11 +4,21 @@ import MapleOpenAPI
 import MapleStorage
 
 extension SnapshotLoader {
+    /// 키를 발급받은 계정을 알아낸다. 계정을 구분하기 전에 받은 강화 기록이 있으면 이 계정의 것을 옮겨 온다.
+    public func loadAccount() async throws -> AccountID {
+        let account = try Endpoint.accountID.decode(await client.data(for: .accountID))
+        if try await store.hasUnownedEnhancements() {
+            let list = try Endpoint.characterList.decode(await client.data(for: .characterList))
+            try await store.claimEnhancements(for: account, characters: list.accounts.flatMap(\.characters).map(\.name))
+        }
+        return account
+    }
+
     /// 최근 날짜부터 채운다. 하루치를 다 받아야 저장하므로 멈춰도 다음에 남은 것부터 이어진다.
     public func loadEnhancements(_ plan: EnhancementPlan, onProgress: @Sendable (_ finished: Int) async -> Void) async throws {
         for (index, item) in plan.items.enumerated() {
             try Task.checkCancellation()
-            try await store.saveEnhancements(pages(of: item.kind, on: item.date), of: item.kind, on: item.date)
+            try await store.saveEnhancements(pages(of: item.kind, on: item.date), of: item, for: plan.account)
             await onProgress(index + 1)
         }
     }

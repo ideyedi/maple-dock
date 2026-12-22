@@ -9,6 +9,7 @@ public struct EnhancementPlan: Sendable, Equatable {
     }
 
     package let items: [Item]
+    public let account: AccountID
 
     /// 적어도 드는 호출 횟수. 하루에 1,000건이 넘으면 더 든다.
     public var callCount: Int { items.count }
@@ -47,33 +48,34 @@ extension SnapshotStore {
     /// 받은 원본. 하루를 다 받아야 넣으므로 0번 장이 있으면 그날은 끝난 것이다.
     static let enhancementPageTable = """
         CREATE TABLE IF NOT EXISTS enhancement_page (
-            kind TEXT NOT NULL, date TEXT NOT NULL, page INTEGER NOT NULL, body BLOB NOT NULL,
-            PRIMARY KEY (kind, date, page)
+            account TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL, date TEXT NOT NULL, page INTEGER NOT NULL, body BLOB NOT NULL,
+            PRIMARY KEY (account, kind, date, page)
         )
         """
     static let starforceTable = """
         CREATE TABLE IF NOT EXISTS starforce_try (
-            id TEXT NOT NULL PRIMARY KEY, date TEXT NOT NULL, character TEXT NOT NULL,
-            before INTEGER NOT NULL, after INTEGER NOT NULL, destroyed INTEGER NOT NULL, scroll TEXT NOT NULL
+            account TEXT NOT NULL DEFAULT '', id TEXT NOT NULL, date TEXT NOT NULL, character TEXT NOT NULL,
+            before INTEGER NOT NULL, after INTEGER NOT NULL, destroyed INTEGER NOT NULL, scroll TEXT NOT NULL,
+            PRIMARY KEY (account, id)
         )
         """
     static let potentialTable = """
         CREATE TABLE IF NOT EXISTS potential_try (
-            kind TEXT NOT NULL, id TEXT NOT NULL, date TEXT NOT NULL, character TEXT NOT NULL,
+            account TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL, id TEXT NOT NULL, date TEXT NOT NULL, character TEXT NOT NULL,
             source TEXT NOT NULL, grade_up INTEGER NOT NULL,
-            PRIMARY KEY (kind, id)
+            PRIMARY KEY (account, kind, id)
         )
         """
     /// 셀 때 쓰는 값을 모두 넣어, 표를 읽지 않고 색인만으로 기간을 센다.
     static let enhancementIndexes = [
-        "CREATE INDEX IF NOT EXISTS starforce_by_date ON starforce_try (date, character, scroll, before, after, destroyed)",
-        "CREATE INDEX IF NOT EXISTS starforce_by_character ON starforce_try (character)",
-        "CREATE INDEX IF NOT EXISTS potential_by_date ON potential_try (date, character, source, grade_up)",
-        "CREATE INDEX IF NOT EXISTS potential_by_character ON potential_try (character)",
+        "CREATE INDEX IF NOT EXISTS starforce_by_date ON starforce_try (account, date, character, scroll, before, after, destroyed)",
+        "CREATE INDEX IF NOT EXISTS starforce_by_character ON starforce_try (account, character)",
+        "CREATE INDEX IF NOT EXISTS potential_by_date ON potential_try (account, date, character, source, grade_up)",
+        "CREATE INDEX IF NOT EXISTS potential_by_character ON potential_try (account, character)",
     ]
 
-    public func enhancementPlan(from first: GameDate, through last: GameDate) throws -> EnhancementPlan {
-        let saved = Set(try database.rows("SELECT kind, date FROM enhancement_page WHERE page = 0") {
+    public func enhancementPlan(for account: AccountID, from first: GameDate, through last: GameDate) throws -> EnhancementPlan {
+        let saved = Set(try database.rows("SELECT kind, date FROM enhancement_page WHERE account = ? AND page = 0", [.text(account.ouid)]) {
             "\(SQLiteDatabase.text($0, 0)) \(SQLiteDatabase.text($0, 1))"
         })
         var items: [EnhancementPlan.Item] = []
@@ -84,53 +86,71 @@ extension SnapshotStore {
                 .map { EnhancementPlan.Item(kind: $0, date: day) }
             day = day.adding(days: -1)
         }
-        return EnhancementPlan(items: items)
+        return EnhancementPlan(items: items, account: account)
     }
 
-    package func saveEnhancements(_ pages: [(body: Data, page: EnhancementPage)], of kind: EnhancementKind, on date: GameDate) throws {
-        let day = date.description
+    package func saveEnhancements(
+        _ pages: [(body: Data, page: EnhancementPage)],
+        of item: EnhancementPlan.Item,
+        for account: AccountID
+    ) throws {
+        let day = item.date.description
+        let owner = SQLiteDatabase.Value.text(account.ouid), kind = SQLiteDatabase.Value.text(item.kind.rawValue)
         try database.transaction {
-            for (index, entry) in pages.enumerated() {
+            for (index, (body, page)) in pages.enumerated() {
                 try database.execute(
-                    "INSERT OR REPLACE INTO enhancement_page (kind, date, page, body) VALUES (?, ?, ?, ?)",
-                    [.text(kind.rawValue), .text(day), .integer(index), .blob(Self.compress(entry.body))]
+                    "INSERT OR REPLACE INTO enhancement_page (account, kind, date, page, body) VALUES (?, ?, ?, ?, ?)",
+                    [owner, kind, .text(day), .integer(index), .blob(Self.compress(body))]
                 )
                 // 다음 장이 다른 날로 넘어갈 수 있어, 물어본 날의 것만 센다.
-                for item in entry.page.starforce where item.date == day {
+                for entry in page.starforce where entry.date == day {
                     try database.execute(
-                        "INSERT OR REPLACE INTO starforce_try (id, date, character, before, after, destroyed, scroll) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        "INSERT OR REPLACE INTO starforce_try (account, id, date, character, before, after, destroyed, scroll) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                         [
-                            .text(item.id), .text(day), .text(item.character), .integer(item.before),
-                            .integer(item.after), .integer(item.isDestroyed ? 1 : 0), .text(item.scroll ?? ""),
+                            owner, .text(entry.id), .text(day), .text(entry.character), .integer(entry.before),
+                            .integer(entry.after), .integer(entry.isDestroyed ? 1 : 0), .text(entry.scroll ?? ""),
                         ]
                     )
                 }
-                for item in entry.page.potential where item.date == day {
+                for entry in page.potential where entry.date == day {
                     try database.execute(
-                        "INSERT OR REPLACE INTO potential_try (kind, id, date, character, source, grade_up) VALUES (?, ?, ?, ?, ?, ?)",
-                        [.text(kind.rawValue), .text(item.id), .text(day), .text(item.character), .text(item.source), .integer(item.isGradeUp ? 1 : 0)]
+                        "INSERT OR REPLACE INTO potential_try (account, kind, id, date, character, source, grade_up) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        [owner, kind, .text(entry.id), .text(day), .text(entry.character), .text(entry.source), .integer(entry.isGradeUp ? 1 : 0)]
                     )
                 }
             }
         }
     }
 
-    /// 강화한 적이 있는 캐릭터 이름.
-    public func enhancedCharacters() throws -> [String] {
-        try database.rows("SELECT character FROM starforce_try UNION SELECT character FROM potential_try ORDER BY 1") {
-            SQLiteDatabase.text($0, 0)
+    /// 강화한 적이 있는 캐릭터 이름. 줄을 모두 읽지 않고 색인에서 다음 이름으로 건너뛴다.
+    public func enhancedCharacters(of account: AccountID) throws -> [String] {
+        let names = try ["starforce_try", "potential_try"].flatMap { table in
+            try database.rows(
+                """
+                WITH RECURSIVE name(value) AS (
+                    SELECT MIN(character) FROM \(table) WHERE account = ?1
+                    UNION ALL
+                    SELECT (SELECT MIN(character) FROM \(table) WHERE account = ?1 AND character > value)
+                    FROM name WHERE value IS NOT NULL
+                )
+                SELECT value FROM name WHERE value IS NOT NULL
+                """,
+                [.text(account.ouid)]
+            ) { SQLiteDatabase.text($0, 0) }
         }
+        return Set(names).sorted()
     }
 
     /// `character` 가 nil 이면 계정 전체를 센다.
     public func enhancementStatistics(
+        for account: AccountID,
         from first: GameDate,
         through last: GameDate,
         character: String? = nil
     ) throws -> EnhancementStatistics {
         // `+` 를 붙여 캐릭터 색인 대신 날짜 색인을 쓰게 한다. 캐릭터로 찾으면 모든 기간의 줄을 읽는다.
-        let scope = "date BETWEEN ? AND ?" + (character == nil ? "" : " AND +character = ?")
-        let values: [SQLiteDatabase.Value] = [.text(first.description), .text(last.description)] + (character.map { [.text($0)] } ?? [])
+        let scope = "account = ? AND date BETWEEN ? AND ?" + (character == nil ? "" : " AND +character = ?")
+        let values: [SQLiteDatabase.Value] = [.text(account.ouid), .text(first.description), .text(last.description)] + (character.map { [.text($0)] } ?? [])
         return EnhancementStatistics(
             starforce: try database.rows(
                 """

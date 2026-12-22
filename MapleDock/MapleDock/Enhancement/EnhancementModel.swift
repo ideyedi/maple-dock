@@ -26,6 +26,9 @@ final class EnhancementModel {
     private(set) var progress: (finished: Int, total: Int)?
     private(set) var notice: String?
 
+    /// 키가 바뀌면 그 계정의 것으로 다시 읽는다.
+    var keyRevision: Int { access.keyRevision }
+
     private let access: APIAccess
     private let store: SnapshotStore
     private var task: Task<Void, Never>?
@@ -39,16 +42,36 @@ final class EnhancementModel {
         let last = GameDate.latestRecorded(at: .now)
         let first = last.adding(days: 1 - period.rawValue)
         do {
-            characters = try await store.enhancedCharacters()
-            plan = try await store.enhancementPlan(from: first, through: last)
-            statistics = try await store.enhancementStatistics(from: first, through: last, character: character)
+            guard let account = try await account() else { return clear() }
+            let characters = try await store.enhancedCharacters(of: account)
+            if let character, !characters.contains(character) { return self.character = nil }
+            let plan = try await store.enhancementPlan(for: account, from: first, through: last)
+            let statistics = try await store.enhancementStatistics(for: account, from: first, through: last, character: character)
+            guard account == access.account else { return }
+            (self.characters, self.plan, self.statistics) = (characters, plan, statistics)
         } catch {
+            clear()
             notice = message(for: error)
         }
     }
 
+    /// 처음 한 번만 서버에 묻는다.
+    private func account() async throws -> AccountID? {
+        if let account = access.account { return account }
+        guard let client = access.client else { return nil }
+        let account = try await SnapshotLoader(client: client, store: store).loadAccount()
+        access.confirm(account, for: client)
+        return access.account
+    }
+
+    private func clear() {
+        characters = []
+        plan = nil
+        statistics = nil
+    }
+
     func fetch() {
-        guard progress == nil, let plan, let client = access.client else { return }
+        guard progress == nil, let plan, plan.account == access.account, let client = access.client else { return }
         progress = (0, plan.callCount)
         notice = nil
         let loader = SnapshotLoader(client: client, store: store)
@@ -62,7 +85,8 @@ final class EnhancementModel {
             } catch {
                 notice = message(for: error) + " 받은 날까지는 저장했습니다."
             }
-            await load()
+            // 키를 바꿨으면 화면이 새 계정으로 이미 다시 읽는다.
+            if access.client == nil || access.client === client { await load() }
             progress = nil
         }
     }

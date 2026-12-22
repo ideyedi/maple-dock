@@ -16,7 +16,7 @@ struct EnhancementTests {
 
         func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
             let url = request.url!
-            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems ?? []
             let date = query.first { $0.name == "date" }?.value, cursor = query.first { $0.name == "cursor" }?.value
             calls.withLock { $0.append("\(url.lastPathComponent) \(cursor ?? date ?? "")") }
             let body = reply(url.lastPathComponent, date, cursor)
@@ -26,6 +26,7 @@ struct EnhancementTests {
 
     private let directory = FileManager.default.temporaryDirectory.appending(path: "MapleDock-\(UUID().uuidString)")
     private let day = GameDate("2026-12-21")!
+    private let mine = AccountID(ouid: "mine")!, other = AccountID(ouid: "other")!
 
     private static func star(
         _ id: String, _ before: Int, _ after: Int, _ result: String = "성공",
@@ -42,8 +43,13 @@ struct EnhancementTests {
         #"{"count":\#(items.count),"next_cursor":\#(next.map { "\"\($0)\"" } ?? "null"),"\#(kind)_history":[\#(items.joined(separator: ","))]}"#
     }
 
-    private func load(_ server: Server, days: Int = 1, perDay: Int = 100, into store: SnapshotStore) async throws {
-        let loader = SnapshotLoader(
+    private func load(_ server: Server, days: Int = 1, perDay: Int = 100, account: AccountID? = nil, into store: SnapshotStore) async throws {
+        let loader = try loader(server, perDay: perDay, store)
+        try await loader.loadEnhancements(store.enhancementPlan(for: account ?? mine, from: day.adding(days: 1 - days), through: day)) { _ in }
+    }
+
+    private func loader(_ server: Server, perDay: Int, _ store: SnapshotStore) throws -> SnapshotLoader {
+        SnapshotLoader(
             client: OpenAPIClient(
                 apiKey: try #require(APIKey("dummy")),
                 limiter: CallLimiter(limits: CallLimits(perSecond: 1000, perDay: perDay), usageStore: MemoryUsageStore()),
@@ -51,7 +57,6 @@ struct EnhancementTests {
             ),
             store: store
         )
-        try await loader.loadEnhancements(store.enhancementPlan(from: day.adding(days: 1 - days), through: day)) { _ in }
     }
 
     private func store() throws -> SnapshotStore { try SnapshotStore(fileURL: directory.appending(path: "s.sqlite")) }
@@ -69,15 +74,15 @@ struct EnhancementTests {
         }
         let store = try store()
         try await load(server, into: store)
-        let all = try await store.enhancementStatistics(from: day, through: day)
+        let all = try await store.enhancementStatistics(for: mine, from: day, through: day)
         #expect(all.starforce == [
             .init(star: 18, tries: 1, successes: 0, destroyed: 1), .init(star: 17, tries: 2, successes: 1, destroyed: 0),
         ])
         #expect(all.scrollTries == 1)
         #expect(all.potential == [.init(source: "블랙 큐브", tries: 2, gradeUps: 1)])
-        #expect(try await store.enhancedCharacters() == ["가", "나"])
-        #expect(try await store.enhancementStatistics(from: day, through: day, character: "나").starforce.isEmpty)
-        #expect(try await store.enhancementPlan(from: day, through: day).callCount == 0)
+        #expect(try await store.enhancedCharacters(of: mine) == ["가", "나"])
+        #expect(try await store.enhancementStatistics(for: mine, from: day, through: day, character: "나").starforce.isEmpty)
+        #expect(try await store.enhancementPlan(for: mine, from: day, through: day).callCount == 0)
         #expect(server.calls.withLock(\.count) == 3)
     }
 
@@ -94,7 +99,7 @@ struct EnhancementTests {
         let store = try store()
         try await load(server, into: store)
         #expect(server.calls.withLock { $0 }.filter { $0.hasPrefix("starforce") } == ["starforce 2026-12-21", "starforce c1"])
-        #expect(try await store.enhancementStatistics(from: day.adding(days: -1), through: day).starforce.map(\.tries) == [2])
+        #expect(try await store.enhancementStatistics(for: mine, from: day.adding(days: -1), through: day).starforce.map(\.tries) == [2])
     }
 
     @Test func 큐브와_재설정의_번호가_같아도_따로_센다() async throws {
@@ -104,7 +109,7 @@ struct EnhancementTests {
         }
         let store = try store()
         try await load(server, into: store)
-        #expect(try await store.enhancementStatistics(from: day, through: day).potential.map(\.source) == ["cube", "potential"])
+        #expect(try await store.enhancementStatistics(for: mine, from: day, through: day).potential.map(\.source) == ["cube", "potential"])
     }
 
     @Test func 날짜가_맞지_않으면_0건으로_저장하지_않는다() async throws {
@@ -112,7 +117,7 @@ struct EnhancementTests {
         let store = try store()
         let server = Server { kind, _, _ in Self.page(kind, kind == "starforce" ? [Self.star("1", 1, 2, date: "2026-12-20")] : []) }
         await #expect(throws: DecodingError.self) { try await load(server, into: store) }
-        #expect(try await store.enhancementPlan(from: day, through: day).callCount == 3)
+        #expect(try await store.enhancementPlan(for: mine, from: day, through: day).callCount == 3)
     }
 
     @Test func 한도에_걸리면_남은_것부터_이어진다() async throws {
@@ -120,6 +125,69 @@ struct EnhancementTests {
         let store = try store()
         let server = Server { kind, _, _ in Self.page(kind, []) }
         await #expect(throws: OpenAPIError.dailyLimitReached) { try await load(server, days: 2, perDay: 4, into: store) }
-        #expect(try await store.enhancementPlan(from: day.adding(days: -1), through: day).callCount == 2)
+        #expect(try await store.enhancementPlan(for: mine, from: day.adding(days: -1), through: day).callCount == 2)
+    }
+
+    @Test func 계정마다_따로_받고_따로_센다() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try store()
+        // 이력 번호가 계정끼리 겹쳐도 덮어쓰지 않아야 한다.
+        try await load(Server { kind, _, _ in Self.page(kind, kind == "starforce" ? [Self.star("1", 10, 11)] : []) }, into: store)
+        #expect(try await store.enhancementPlan(for: other, from: day, through: day).callCount == 3)
+        #expect(try await store.enhancedCharacters(of: other).isEmpty)
+
+        let second = Server { kind, _, _ in Self.page(kind, kind == "starforce" ? [Self.star("1", 20, 21, character: "나")] : []) }
+        try await load(second, account: other, into: store)
+        #expect(try await store.enhancementStatistics(for: mine, from: day, through: day).starforce.map(\.star) == [10])
+        #expect(try await store.enhancementStatistics(for: other, from: day, through: day).starforce.map(\.star) == [20])
+        #expect(try await store.enhancedCharacters(of: other) == ["나"])
+    }
+
+    /// 계정 구분이 없던 때 만든 파일을 열어, 주인을 알 수 있는 날만 옮기고 나머지는 남긴다.
+    @Test func 예전_기록은_캐릭터로_주인을_찾는다() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appending(path: "s.sqlite").path(percentEncoded: false)
+        do {
+            let old = try SQLiteDatabase(path: file)
+            for sql in [
+                "CREATE TABLE enhancement_page (kind TEXT NOT NULL, date TEXT NOT NULL, page INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY (kind, date, page))",
+                "CREATE TABLE starforce_try (id TEXT NOT NULL PRIMARY KEY, date TEXT NOT NULL, character TEXT NOT NULL, before INTEGER NOT NULL, after INTEGER NOT NULL, destroyed INTEGER NOT NULL, scroll TEXT NOT NULL)",
+                "CREATE TABLE potential_try (kind TEXT NOT NULL, id TEXT NOT NULL, date TEXT NOT NULL, character TEXT NOT NULL, source TEXT NOT NULL, grade_up INTEGER NOT NULL, PRIMARY KEY (kind, id))",
+                "CREATE INDEX starforce_by_date ON starforce_try (date, character, scroll, before, after, destroyed)",
+                "INSERT INTO enhancement_page VALUES ('starforce', '2026-12-21', 0, x'00'), ('cube', '2026-12-21', 0, x'00'), ('potential', '2026-12-21', 0, x'00'), ('starforce', '2026-12-20', 0, x'00')",
+                // 21일에는 이름이 바뀌거나 지워진 캐릭터도 있다.
+                "INSERT INTO starforce_try VALUES ('1', '2026-12-21', '가', 10, 11, 0, ''), ('2', '2026-12-21', '옛이름', 10, 11, 0, ''), ('3', '2026-12-20', '다', 10, 11, 0, '')",
+                "INSERT INTO potential_try VALUES ('cube', '1', '2026-12-21', '다', '큐브', 0)",
+            ] { try old.execute(sql) }
+        }
+        let store = try store()
+        #expect(try await store.enhancedCharacters(of: mine).isEmpty)
+
+        let server = Server { kind, _, _ in
+            kind == "ouid" ? #"{"ouid":"mine"}"#
+                : #"{"account_list":[{"account_id":"a","character_list":[]},{"account_id":"b","character_list":[{"ocid":"o","character_name":"가","world_name":"-","character_class":"-","character_level":1}]}]}"#
+        }
+        #expect(try await loader(server, perDay: 100, store).loadAccount() == mine)
+        let first = day.adding(days: -1)
+        #expect(try await store.enhancementStatistics(for: mine, from: first, through: day).starforce.map(\.tries) == [2])
+        #expect(try await store.enhancementStatistics(for: mine, from: first, through: day).potential.isEmpty)
+        #expect(try await store.enhancementPlan(for: mine, from: first, through: day).callCount == 5)
+        #expect(try await store.hasUnownedEnhancements())
+
+        // 다른 계정의 키를 넣으면 남은 기록이 제 주인에게 간다.
+        try await store.claimEnhancements(for: other, characters: ["다"])
+        #expect(try await store.enhancementStatistics(for: other, from: first, through: day).starforce.map(\.tries) == [1])
+        #expect(try await store.enhancementStatistics(for: other, from: first, through: day).potential.map(\.tries) == [1])
+        #expect(try await store.enhancementStatistics(for: mine, from: first, through: day).starforce.map(\.tries) == [2])
+    }
+
+    @Test func 예전_기록이_없으면_계정만_묻는다() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let server = Server { _, _, _ in #"{"ouid":"mine"}"# }
+        #expect(try await loader(server, perDay: 100, store()).loadAccount() == mine)
+        #expect(server.calls.withLock { $0 } == ["ouid "])
+        let empty = Server { _, _, _ in #"{"ouid":""}"# }
+        await #expect(throws: DecodingError.self) { try await loader(empty, perDay: 100, store()).loadAccount() }
     }
 }
