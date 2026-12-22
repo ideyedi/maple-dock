@@ -17,17 +17,31 @@ public sealed partial class SnapshotStore
     private static readonly string[] Backfilled =
         [CharacterResource.Basic.Name, CharacterResource.Stat.Name, CharacterResource.ItemEquipment.Name];
 
-    /// <summary>서버에 기록이 없는 날로 적어 두어 다시 부르지 않게 한다.</summary>
-    internal Task MarkAbsentAsync(string ocid, GameDate date) => Run(() => database.Execute(
-        "INSERT OR IGNORE INTO absent (ocid, date) VALUES ($ocid, $date)", ("$ocid", ocid), ("$date", date.ToString())));
+    /// <summary>확인한 날을 적지 않던 표에는 옮기는 날을 적는다. 모두 한꺼번에 다시 부르지 않게 하려는 것이다.</summary>
+    private void AddAbsentCheckDate()
+    {
+        if (database.Rows("SELECT name FROM pragma_table_info('absent')", row => row.GetString(0)).Contains("checked")) return;
+        database.Execute($"ALTER TABLE absent ADD COLUMN checked TEXT NOT NULL DEFAULT '{GameDate.Containing(DateTimeOffset.UtcNow)}'");
+    }
 
-    public Task<BackfillPlan> BackfillPlanAsync(string ocid, GameDate first, GameDate last) => Run(() =>
+    /// <summary>없는 날로 적어 둔 것을 믿는 날수.</summary>
+    private const int AbsentPeriod = 30;
+
+    /// <summary>서버에 기록이 없는 날로 적어 둔다. 서버가 잠시 잘못 답했을 수 있어 <see cref="AbsentPeriod"/> 일이 지나면 다시 부른다.</summary>
+    internal Task MarkAbsentAsync(string ocid, GameDate date, GameDate today) => Run(() => database.Execute(
+        "INSERT OR REPLACE INTO absent (ocid, date, checked) VALUES ($ocid, $date, $checked)",
+        ("$ocid", ocid), ("$date", date.ToString()), ("$checked", today.ToString())));
+
+    public Task<BackfillPlan> BackfillPlanAsync(string ocid, GameDate first, GameDate last, GameDate? today = null) => Run(() =>
     {
         var saved = database.Rows(
             $"SELECT date, COUNT(*) FROM record WHERE ocid = $ocid AND resource IN ({string.Join(", ", Backfilled.Select((_, i) => $"$r{i}"))}) GROUP BY date",
             row => (Date: row.GetString(0), Count: row.GetInt32(1)),
             [("$ocid", ocid), .. Backfilled.Select((name, i) => ($"$r{i}", (object?)name))]).ToDictionary(row => row.Date, row => row.Count);
-        var absent = database.Rows("SELECT date FROM absent WHERE ocid = $ocid", row => row.GetString(0), ("$ocid", ocid)).ToHashSet();
+        var absent = database.Rows(
+            "SELECT date FROM absent WHERE ocid = $ocid AND checked > $since",
+            row => row.GetString(0),
+            ("$ocid", ocid), ("$since", (today ?? GameDate.Containing(DateTimeOffset.UtcNow)).AddDays(-AbsentPeriod).ToString())).ToHashSet();
         var days = new List<GameDate>();
         var callCount = 0;
         for (var day = last; day >= first; day = day.AddDays(-1))

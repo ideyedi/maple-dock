@@ -39,6 +39,7 @@ public sealed partial class SnapshotStore : IDisposable
             """);
         database.Execute(CharacterTables);
         database.Execute(AbsentTable);
+        AddAbsentCheckDate();
         database.Execute(DailyTable);
         database.Execute(EnhancementTables);
     }

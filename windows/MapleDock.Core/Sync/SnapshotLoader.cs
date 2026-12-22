@@ -91,7 +91,7 @@ public sealed class SnapshotLoader(OpenApiClient client, SnapshotStore store)
         CancellationToken cancellation = default)
     {
         var current = new BackfillProgress();
-        var limit = (today ?? GameDate.Containing(DateTimeOffset.UtcNow)).AddDays(-7);
+        var now = today ?? GameDate.Containing(DateTimeOffset.UtcNow);
         foreach (var day in plan.Days)
         {
             try
@@ -104,7 +104,7 @@ public sealed class SnapshotLoader(OpenApiClient client, SnapshotStore store)
             {
                 current = current with { Skipped = current.Skipped + 1 };
                 // 갓 지난 날은 곧 준비될 수 있다. 일주일이 지나도 없으면 없는 날로 본다.
-                if (day < limit) await store.MarkAbsentAsync(ocid, day).ConfigureAwait(false);
+                if (day < now.AddDays(-7)) await store.MarkAbsentAsync(ocid, day, now).ConfigureAwait(false);
             }
             current = current with { Finished = current.Finished + 1 };
             progress?.Report(current);
