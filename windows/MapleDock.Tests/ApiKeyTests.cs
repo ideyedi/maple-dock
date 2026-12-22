@@ -12,6 +12,8 @@ public class ApiKeyTests
         Assert.Null(ApiKey.Parse(" \n"));
         Assert.Null(ApiKey.Parse("a b"));
         Assert.Null(ApiKey.Parse("키"));
+        Assert.NotNull(ApiKey.Parse(new string('a', 512)));
+        Assert.Null(ApiKey.Parse(new string('a', 513)));
     }
 
     [Fact]

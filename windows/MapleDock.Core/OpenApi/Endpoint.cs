@@ -26,6 +26,9 @@ public static class Endpoint
     /// <summary>키를 발급받은 계정의 캐릭터 목록.</summary>
     public static Endpoint<CharacterList> CharacterList { get; } = new("character/list", Models.CharacterList.Read);
 
+    /// <summary>키를 발급받은 계정.</summary>
+    internal static Endpoint<AccountId> AccountId { get; } = new("ouid", Models.AccountId.Read);
+
     public static Endpoint<CharacterId> CharacterId(string name) => new("id", Models.CharacterId.Read, ("character_name", name));
 
     /// <summary>날짜를 생략하면 최신 값이 온다. 오늘 날짜를 넣으면 오류가 난다.</summary>

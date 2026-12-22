@@ -15,6 +15,9 @@ internal sealed partial class AppSettings
     /// <summary>사이드바에서 골라 둔 월드. 비어 있으면 전체.</summary>
     public string World { get; set; } = "";
 
+    /// <summary>키를 발급받은 계정의 식별자. 아직 모르면 null.</summary>
+    public string? Account { get; set; }
+
     /// <summary>새 버전을 마지막으로 확인한 날과 그때 찾은 릴리스.</summary>
     public DateOnly? UpdateCheckedOn { get; set; }
     public string? UpdateTag { get; set; }

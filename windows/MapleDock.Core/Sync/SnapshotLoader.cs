@@ -113,13 +113,17 @@ public sealed class SnapshotLoader(OpenApiClient client, SnapshotStore store)
         }
     }
 
+    /// <summary>키를 발급받은 계정을 알아낸다.</summary>
+    public async Task<AccountId> LoadAccountAsync(CancellationToken cancellation = default) =>
+        Endpoint.AccountId.Decode(await client.GetAsync(Endpoint.AccountId, cancellation: cancellation).ConfigureAwait(false));
+
     /// <summary>최근 날짜부터 채운다. 하루치를 다 받아야 저장하므로 멈춰도 다음에 남은 것부터 이어진다.</summary>
     public async Task LoadEnhancementsAsync(EnhancementPlan plan, IProgress<int>? finished = null, CancellationToken cancellation = default)
     {
         foreach (var (index, (kind, date)) in plan.Items.Index())
         {
             var pages = await EnhancementPagesAsync(kind, date, cancellation).ConfigureAwait(false);
-            await store.SaveEnhancementsAsync(pages, kind, date).ConfigureAwait(false);
+            await store.SaveEnhancementsAsync(pages, plan.Account, kind, date).ConfigureAwait(false);
             finished?.Report(index + 1);
         }
     }
