@@ -63,6 +63,27 @@ public actor SnapshotLoader {
         return try await refreshIfStale(.linkSkills, ocid: ocid, now: now) || fetched
     }
 
+    public func refreshStaleSymbols(ocid: String, now: Date = Date()) async throws -> Bool {
+        try await refreshIfStale(.symbolEquipment, ocid: ocid, now: now)
+    }
+
+    public func refreshStaleHexa(ocid: String, now: Date = Date()) async throws -> Bool {
+        let matrix = try await refreshIfStale(.hexaMatrix, ocid: ocid, now: now)
+        let stat = try await refreshIfStale(.hexaMatrixStat, ocid: ocid, now: now)
+        return matrix || stat
+    }
+
+    public func refreshStaleExpiration(ocid: String, now: Date = Date()) async throws -> Bool {
+        let equipment = try await refreshIfStale(.itemEquipment, ocid: ocid, now: now)
+        let pets = try await refreshIfStale(.petEquipment, ocid: ocid, now: now)
+        let cash = try await refreshIfStale(.cashItemEquipment, ocid: ocid, now: now)
+        return equipment || pets || cash
+    }
+
+    public func refreshStaleScheduler(ocid: String, now: Date = Date()) async throws -> Bool {
+        try await refreshIfStale(.scheduler, ocid: ocid, now: now)
+    }
+
     private func refreshIfStale<Response>(
         _ resource: CharacterResource<Response>,
         ocid: String,

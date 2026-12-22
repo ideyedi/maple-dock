@@ -8,21 +8,51 @@
     <KeyBinding Gesture="Ctrl+R" Command="{Binding RefreshCommand}" />
   </UserControl.KeyBindings>
   <DockPanel>
-    <Border DockPanel.Dock="Top" Padding="20,12" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
-      <Grid ColumnDefinitions="*,Auto">
-        <StackPanel Orientation="Horizontal" Spacing="12">
-          <TextBlock Text="{Binding Basic?.Value.Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+    <Border DockPanel.Dock="Top" Padding="20,10" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="12">
+        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <TextBlock Text="{Binding HeaderName}" FontWeight="SemiBold" VerticalAlignment="Center" />
           <TextBlock Classes="muted number" Text="{Binding Subtitle}" VerticalAlignment="Center" />
         </StackPanel>
-        <Button Grid.Column="1" Content="새로고침" Command="{Binding RefreshCommand}" ToolTip.Tip="F5" />
+
+        <ItemsControl Grid.Column="1" ItemsSource="{Binding PageTabs}" VerticalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="characters:CharacterPageTab">
+              <Button Content="{Binding Title}"
+                      Background="{Binding Background}"
+                      BorderBrush="{Binding BorderBrush}"
+                      BorderThickness="1"
+                      Padding="12,5"
+                      FontSize="12"
+                      Tag="{Binding Page}"
+                      Click="OnSelectPage" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Button Grid.Column="2" Content="새로고침" Command="{Binding RefreshCommand}" ToolTip.Tip="F5"
+                HorizontalAlignment="Right" VerticalAlignment="Center" />
       </Grid>
     </Border>
     <Border DockPanel.Dock="Top" Padding="20,8" Background="{StaticResource RaisedBrush}"
             IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
       <TextBlock x:Name="NoticeText" Text="{Binding Notice}" TextWrapping="Wrap" />
     </Border>
-    <characters:ExperienceBar DockPanel.Dock="Bottom" DataContext="{Binding Basic?.Value}"
+    <Border DockPanel.Dock="Top" Padding="20,8" Background="{StaticResource RaisedBrush}"
+            BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1"
+            IsVisible="{Binding ShowsDayBar}">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="8">
+        <Button Content="◀" Padding="8,4" Command="{Binding ShowEarlierDayCommand}" IsEnabled="{Binding CanShowEarlierDay}" ToolTip.Tip="앞 기록" />
+        <TextBlock Grid.Column="1" Classes="number" FontWeight="SemiBold" Text="{Binding DayBarText}" VerticalAlignment="Center" />
+        <Button Grid.Column="2" Content="▶" Padding="8,4" Command="{Binding ShowLaterDayCommand}" IsEnabled="{Binding CanShowLaterDay}" ToolTip.Tip="뒤 기록" />
+        <Button Grid.Column="4" Content="최신 값 보기" Command="{Binding ShowLatestCommand}" />
+      </Grid>
+    </Border>
+    <characters:ExperienceBar DockPanel.Dock="Bottom" DataContext="{Binding ActiveBasic}"
                               IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
-    <ContentControl Content="{Binding Overview}" />
+    <ContentControl Content="{Binding PageContent}" />
   </DockPanel>
 </UserControl>

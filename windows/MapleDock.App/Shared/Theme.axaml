@@ -6,6 +6,15 @@
     <SolidColorBrush x:Key="RaisedBrush" Color="#272729" />
     <SolidColorBrush x:Key="LineBrush" Color="#17FFFFFF" />
     <SolidColorBrush x:Key="MapleBrush" Color="#F68600" />
+    <SolidColorBrush x:Key="StarBrush" Color="#FACC4D" />
+    <SolidColorBrush x:Key="ChartLineBrush" Color="#808080" />
+    <SolidColorBrush x:Key="GradeLegendaryBrush" Color="#6BCC5C" />
+    <SolidColorBrush x:Key="GradeUniqueBrush" Color="#EDC73D" />
+    <SolidColorBrush x:Key="GradeEpicBrush" Color="#A87DF0" />
+    <SolidColorBrush x:Key="GradeRareBrush" Color="#5CB3EB" />
+    <SolidColorBrush x:Key="Preset1Brush" Color="#D97600" />
+    <SolidColorBrush x:Key="Preset2Brush" Color="#3987E5" />
+    <SolidColorBrush x:Key="Preset3Brush" Color="#199E70" />
     <SolidColorBrush x:Key="SecondaryBrush" Color="#A6A6AB" />
     <SolidColorBrush x:Key="MutedBrush" Color="#8A8A90" />
     <SolidColorBrush x:Key="ErrorBrush" Color="#F2776B" />

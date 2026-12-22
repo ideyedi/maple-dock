@@ -3,6 +3,7 @@ import WebKit
 
 struct AuctionView: View {
     let session: AuctionSession
+    var showsTitle = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -21,7 +22,7 @@ struct AuctionView: View {
             AuctionWebView(session: session)
         }
         .padding(.top, 1)
-        .navigationTitle("웹 옥션")
+        .navigationTitle(showsTitle ? "웹 옥션" : "")
     }
 }
 

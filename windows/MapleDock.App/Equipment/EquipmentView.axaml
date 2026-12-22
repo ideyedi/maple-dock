@@ -1,0 +1,281 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:equipment="using:MapleDock.App.Equipment"
+             xmlns:shared="using:MapleDock.App.Shared"
+             x:Class="MapleDock.App.Equipment.EquipmentView"
+             x:DataType="equipment:EquipmentModel">
+  <Grid ColumnDefinitions="412,*" ColumnSpacing="16" Margin="20,0">
+    <!-- 왼쪽: 프리셋 + 슬롯 그리드 + 장비 요약 통계 -->
+    <ScrollViewer>
+      <StackPanel Margin="0,20" Spacing="14">
+        <StackPanel Spacing="8">
+          <ItemsControl ItemsSource="{Binding PresetTabs}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Rows="1" ColumnSpacing="6" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="equipment:PresetTab">
+                <Button Content="{Binding Title}"
+                        Background="{Binding Background}"
+                        BorderBrush="{Binding BorderBrush}"
+                        BorderThickness="1"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        FontSize="12"
+                        Padding="6,6"
+                        Tag="{Binding Number}"
+                        Click="OnSelectPreset" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="secondary" FontSize="12" Text="{Binding DifferenceText}" />
+        </StackPanel>
+
+        <ItemsControl ItemsSource="{Binding Slots}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Columns="5" RowSpacing="8" ColumnSpacing="8" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="equipment:SlotCellModel">
+              <Panel Width="76" Height="76">
+                <Button IsVisible="{Binding IsVisible}"
+                        Width="76" Height="76" Padding="0"
+                        Background="{Binding Background}"
+                        BorderBrush="{Binding BorderBrush}"
+                        BorderThickness="{Binding BorderThickness}"
+                        CornerRadius="8"
+                        ToolTip.Tip="{Binding Tooltip}"
+                        Tag="{Binding Slot}"
+                        Click="OnSelectSlot">
+                  <Grid>
+                    <shared:RemoteImage Address="{Binding Icon}" Width="44" Height="44"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        IsVisible="{Binding HasItem}"
+                                        RenderOptions.BitmapInterpolationMode="None" />
+                    <TextBlock Classes="muted" FontSize="10" Text="{Binding Slot}"
+                               TextAlignment="Center" TextWrapping="Wrap" Margin="4"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               IsVisible="{Binding ShowsPlaceholder}" />
+                    <TextBlock Classes="number" FontSize="10" Text="{Binding StarforceText}"
+                               Foreground="{StaticResource StarBrush}"
+                               HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="5"
+                               IsVisible="{Binding HasStarforce}" />
+                    <Border Width="8" Height="8" CornerRadius="4"
+                            Background="{StaticResource MapleBrush}"
+                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6"
+                            IsVisible="{Binding Differs}" />
+                  </Grid>
+                </Button>
+              </Panel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- 스타포스 구간 & 잠재능력 등급 요약 -->
+        <Border Classes="panel" Padding="16">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="section" Text="스타포스" />
+                <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding TotalStarforceText}" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding StarforceRows}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="equipment:StarforceBarModel">
+                    <Grid ColumnDefinitions="72,*,28" ColumnSpacing="10">
+                      <TextBlock Classes="secondary" FontSize="12" Text="{Binding Label}" VerticalAlignment="Center" />
+                      <ProgressBar Grid.Column="1" Minimum="0" Maximum="{Binding Most}" Value="{Binding Count}"
+                                   Height="6" MinHeight="6" Foreground="{StaticResource StarBrush}"
+                                   Background="{StaticResource LineBrush}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Classes="number" FontSize="12" Text="{Binding Count}"
+                                 Foreground="{Binding CountBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <Border Height="1" Background="{StaticResource LineBrush}" />
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,64,64">
+                <TextBlock Classes="section" Text="잠재능력 등급" />
+                <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="잠재" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="에디셔널" HorizontalAlignment="Right" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding GradeRows}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="equipment:GradeRowModel">
+                    <Grid ColumnDefinitions="*,64,64">
+                      <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" />
+                      <TextBlock Grid.Column="1" Classes="number" Text="{Binding Potential}" Foreground="{Binding PotentialBrush}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="2" Classes="number" Text="{Binding AdditionalPotential}" Foreground="{Binding AdditionalBrush}" HorizontalAlignment="Right" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- 오른쪽: 아이템 상세 툴팁 + 프리셋 비교 -->
+    <ScrollViewer Grid.Column="1">
+      <StackPanel Margin="0,20" Spacing="16">
+        <ContentControl Content="{Binding SelectedDetail}"
+                        IsVisible="{Binding SelectedDetail, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="equipment:ItemDetailModel">
+              <Border Classes="panel">
+                <StackPanel Spacing="16">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+              <Border Width="76" Height="76" Padding="8" CornerRadius="8"
+                      Background="{StaticResource BackgroundBrush}"
+                      BorderBrush="{Binding GradeBorderBrush}" BorderThickness="1">
+                <shared:RemoteImage Address="{Binding Icon}" Width="60" Height="60"
+                                    RenderOptions.BitmapInterpolationMode="None" />
+              </Border>
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasStarforce}">
+                  <ItemsControl ItemsSource="{Binding StarGroups}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" Foreground="{StaticResource StarBrush}" FontSize="13" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Classes="secondary number" FontSize="13" Text="{Binding Starforce}" />
+                </StackPanel>
+                <TextBlock Text="{Binding Name}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Classes="secondary" Text="{Binding Summary}" />
+                <TextBlock Classes="secondary" FontSize="12" Text="{Binding ExpiryText}" IsVisible="{Binding HasExpiry}" />
+              </StackPanel>
+            </Grid>
+
+            <StackPanel Spacing="8" IsVisible="{Binding HasOptions}">
+              <Border Height="1" Background="{StaticResource LineBrush}" />
+              <Grid ColumnDefinitions="96,*,*,*,*,*" ColumnSpacing="8">
+                <TextBlock Classes="secondary" FontSize="12" Text="옵션" />
+                <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="총합" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="기본" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="3" Classes="secondary" FontSize="12" Text="추가" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="4" Classes="secondary" FontSize="12" Text="주문서" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="5" Classes="secondary" FontSize="12" Text="스타포스" HorizontalAlignment="Right" />
+              </Grid>
+              <Border Height="1" Background="{StaticResource LineBrush}" />
+              <ItemsControl ItemsSource="{Binding Options}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="equipment:ItemOptionRow">
+                    <Grid ColumnDefinitions="96,*,*,*,*,*" ColumnSpacing="8">
+                      <TextBlock Text="{Binding Label}" />
+                      <TextBlock Grid.Column="1" Classes="number" FontWeight="Medium" Text="{Binding Total}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="2" Classes="secondary number" Text="{Binding Base}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="3" Classes="secondary number" Text="{Binding Additional}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="4" Classes="secondary number" Text="{Binding Scroll}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="5" Classes="secondary number" Text="{Binding StarforceBonus}" HorizontalAlignment="Right" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <StackPanel Spacing="6" IsVisible="{Binding HasPotential}">
+              <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,0,0,6" />
+              <ContentControl Content="{Binding Potential}">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate x:DataType="equipment:PotentialSectionModel">
+                    <StackPanel Spacing="4">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="section" Text="{Binding Title}" />
+                        <TextBlock Grid.Column="1" Text="{Binding Grade}" Foreground="{Binding GradeBrush}" />
+                      </Grid>
+                      <ItemsControl ItemsSource="{Binding Lines}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><StackPanel Spacing="3" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <TextBlock Text="{Binding}" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
+            </StackPanel>
+
+            <StackPanel Spacing="6" IsVisible="{Binding HasAdditionalPotential}">
+              <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,0,0,6" />
+              <ContentControl Content="{Binding AdditionalPotential}">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate x:DataType="equipment:PotentialSectionModel">
+                    <StackPanel Spacing="4">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="section" Text="{Binding Title}" />
+                        <TextBlock Grid.Column="1" Text="{Binding Grade}" Foreground="{Binding GradeBrush}" />
+                      </Grid>
+                      <ItemsControl ItemsSource="{Binding Lines}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><StackPanel Spacing="3" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <TextBlock Text="{Binding}" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
+            </StackPanel>
+
+            <StackPanel Spacing="6" IsVisible="{Binding HasSoul}">
+              <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,0,0,6" />
+              <TextBlock Classes="section" Text="{Binding SoulName}" />
+              <TextBlock Text="{Binding SoulOption}" IsVisible="{Binding HasSoulOption}" />
+            </StackPanel>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+
+        <Border Classes="panel" IsVisible="{Binding SelectedDetail, Converter={x:Static ObjectConverters.IsNull}}">
+          <TextBlock Classes="secondary" Text="{Binding EmptyDetailText}" />
+        </Border>
+
+        <StackPanel Margin="20,0" Spacing="10">
+          <TextBlock Classes="section" Text="프리셋 비교" />
+          <ItemsControl ItemsSource="{Binding Comparisons}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="equipment:PresetComparisonRow">
+                <Grid ColumnDefinitions="68,*,Auto,Auto" ColumnSpacing="12">
+                  <TextBlock Classes="secondary" Text="{Binding Label}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="2" Classes="number" Text="{Binding StarforceText}" Foreground="{StaticResource StarBrush}" IsVisible="{Binding HasStarforce}" />
+                  <TextBlock Grid.Column="3" Text="{Binding GradeText}" Foreground="{Binding GradeBrush}" IsVisible="{Binding HasGrade}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

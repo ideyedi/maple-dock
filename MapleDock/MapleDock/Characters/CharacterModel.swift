@@ -11,6 +11,13 @@ final class CharacterModel {
     private(set) var equipment: LatestSnapshot<ItemEquipment>?
     /// 스킬 화면을 열기 전이거나 아직 받지 않았으면 nil.
     private(set) var skills: [SkillGroup]?
+    private(set) var symbols: LatestSnapshot<SymbolEquipment>?
+    private(set) var hexaMatrix: LatestSnapshot<HexaMatrix>?
+    private(set) var hexaStat: LatestSnapshot<HexaMatrixStat>?
+    private(set) var pets: LatestSnapshot<PetEquipment>?
+    private(set) var cash: LatestSnapshot<CashItemEquipment>?
+    private(set) var expirationItems: [ExpirationItem]?
+    private(set) var scheduler: LatestSnapshot<CharacterScheduler>?
     private(set) var isRefreshing = false
     private(set) var error: String?
     /// 새로고침했지만 받은 지 얼마 안 돼 다시 부르지 않았다.
@@ -45,13 +52,63 @@ final class CharacterModel {
     }
 
     func refresh() async {
-        await fetch { [ocid] in try await $0.refreshStale(ocid: ocid) }
+        await fetch(read: readSaved) { [ocid] in try await $0.refreshStale(ocid: ocid) }
     }
 
     /// 뒤에서 갱신된 값을 다시 읽는다. 사용자가 부른 일이 아니라 실패해도 알리지 않는다.
     func reload() async {
         try? await readSaved()
         try? await readSkills()
+        await readPhase2Leniently()
+    }
+
+    func openSymbols() async {
+        await capture { symbols = try await store.latest(.symbolEquipment, ocid: ocid) }
+        if symbols == nil { await refreshSymbols() }
+    }
+
+    func refreshSymbols() async {
+        await fetch(read: { self.symbols = try await self.store.latest(.symbolEquipment, ocid: self.ocid) }) { [ocid] in
+            try await $0.refreshStaleSymbols(ocid: ocid)
+        }
+    }
+
+    func openHexa() async {
+        await capture {
+            hexaMatrix = try await store.latest(.hexaMatrix, ocid: ocid)
+            hexaStat = try await store.latest(.hexaMatrixStat, ocid: ocid)
+        }
+        if hexaMatrix == nil || hexaStat == nil { await refreshHexa() }
+    }
+
+    func refreshHexa() async {
+        await fetch(read: {
+            self.hexaMatrix = try await self.store.latest(.hexaMatrix, ocid: self.ocid)
+            self.hexaStat = try await self.store.latest(.hexaMatrixStat, ocid: self.ocid)
+        }) { [ocid] in try await $0.refreshStaleHexa(ocid: ocid) }
+    }
+
+    func openExpiration() async {
+        await capture { try await readExpiration() }
+        if pets == nil || cash == nil || equipment == nil { await refreshExpiration() }
+    }
+
+    func refreshExpiration() async {
+        await fetch(read: {
+            self.equipment = try await self.store.latest(.itemEquipment, ocid: self.ocid)
+            try await self.readExpiration()
+        }) { [ocid] in try await $0.refreshStaleExpiration(ocid: ocid) }
+    }
+
+    func openScheduler() async {
+        await capture { scheduler = try await store.latest(.scheduler, ocid: ocid) }
+        if scheduler == nil { await refreshScheduler() }
+    }
+
+    func refreshScheduler() async {
+        await fetch(read: { self.scheduler = try await self.store.latest(.scheduler, ocid: self.ocid) }) { [ocid] in
+            try await $0.refreshStaleScheduler(ocid: ocid)
+        }
     }
 
     func openSkills() async {
@@ -60,19 +117,18 @@ final class CharacterModel {
     }
 
     func refreshSkills() async {
-        await fetch { [ocid] in try await $0.refreshStaleSkills(ocid: ocid) }
+        await fetch(read: readSkills) { [ocid] in try await $0.refreshStaleSkills(ocid: ocid) }
     }
 
     /// `action` 은 새로 받은 것이 있으면 true 를 돌려준다.
-    private func fetch(_ action: (SnapshotLoader) async throws -> Bool) async {
+    private func fetch(read: @escaping () async throws -> Void, _ action: (SnapshotLoader) async throws -> Bool) async {
         guard let client = access.client, !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
         let loader = SnapshotLoader(client: client, store: store)
         await capture {
             isUpToDate = try await !action(loader)
-            try await readSaved()
-            try await readSkills()
+            try await read()
         }
     }
 
@@ -89,6 +145,8 @@ final class CharacterModel {
     }
 
     func dismissUpToDate() { isUpToDate = false }
+
+    func clearError() { error = nil }
 
     func show(_ date: GameDate?) async {
         guard let date else { return day = nil }
@@ -120,6 +178,28 @@ final class CharacterModel {
         basic = try await store.latest(.basic, ocid: ocid)
         stat = try await store.latest(.stat, ocid: ocid)
         equipment = try await store.latest(.itemEquipment, ocid: ocid)
+    }
+
+    private func readPhase2Leniently() async {
+        if let value = try? await store.latest(.symbolEquipment, ocid: ocid) { symbols = value }
+        if let value = try? await store.latest(.hexaMatrix, ocid: ocid) { hexaMatrix = value }
+        if let value = try? await store.latest(.hexaMatrixStat, ocid: ocid) { hexaStat = value }
+        if let value = try? await store.latest(.scheduler, ocid: ocid) { scheduler = value }
+        try? await readExpiration()
+    }
+
+    private func readExpiration() async throws {
+        pets = try await store.latest(.petEquipment, ocid: ocid)
+        cash = try await store.latest(.cashItemEquipment, ocid: ocid)
+        if equipment != nil || pets != nil || cash != nil {
+            expirationItems = ExpirationItem.collect(
+                equipment: equipment?.value,
+                pets: pets?.value,
+                cash: cash?.value
+            )
+        } else {
+            expirationItems = nil
+        }
     }
 
     private func capture(_ action: () async throws -> Void) async {

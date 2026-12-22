@@ -3,6 +3,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MapleDock.App.Auction;
 using MapleDock.App.Characters;
+using MapleDock.App.Enhancement;
+using MapleDock.App.Growth;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Update;
@@ -20,16 +22,28 @@ internal sealed partial class MainModel : ObservableObject
     private readonly SnapshotStore store;
     private readonly AppSettings settings;
     private readonly AuctionModel auction;
+    private readonly BackfillRunner backfill;
+    private readonly EnhancementModel enhancement;
     private SidebarItem? selected;
     private bool showsHidden;
     private bool isRebuilding;
 
-    public MainModel(ApiAccess access, SnapshotStore store, CharacterLibrary library, AppSettings settings, AuctionModel auction, UpdateModel update)
+    public MainModel(
+        ApiAccess access,
+        SnapshotStore store,
+        CharacterLibrary library,
+        AppSettings settings,
+        AuctionModel auction,
+        UpdateModel update,
+        BackfillRunner? backfill = null,
+        EnhancementModel? enhancement = null)
     {
         this.access = access;
         this.store = store;
         this.settings = settings;
         this.auction = auction;
+        this.backfill = backfill ?? new BackfillRunner(access, store);
+        this.enhancement = enhancement ?? new EnhancementModel(access, store);
         Library = library;
         Update = update;
         Rebuild();
@@ -191,7 +205,11 @@ internal sealed partial class MainModel : ObservableObject
             items.Add(new HiddenHeaderItem(hidden.Count, showsHidden));
             if (showsHidden) items.AddRange(hidden.Select(item => new CharacterItem(item)));
         }
-        items.AddRange([new HeaderItem("거래"), new PageItem(Destination.Auction, "웹 옥션"), new HeaderItem("앱"), new PageItem(Destination.Settings, "설정")]);
+        items.AddRange([
+            new HeaderItem("계정"), new PageItem(Destination.Enhancement, "강화 통계"),
+            new HeaderItem("거래"), new PageItem(Destination.Auction, "웹 옥션"),
+            new HeaderItem("앱"), new PageItem(Destination.Settings, "설정"),
+        ]);
         Items = items;
         KeepSelection();
         isRebuilding = false;
@@ -225,6 +243,11 @@ internal sealed partial class MainModel : ObservableObject
             IsAuctionOpen = true;
             Detail = null;
         }
+        else if (item is PageItem { Destination: Destination.Enhancement })
+        {
+            Detail = enhancement;
+            _ = enhancement.LoadAsync();
+        }
         else
         {
             Detail = new SettingsModel(access, auction, Update);
@@ -234,7 +257,7 @@ internal sealed partial class MainModel : ObservableObject
     private void Show(string ocid)
     {
         Close();
-        var model = new CharacterModel(ocid, access, store);
+        var model = new CharacterModel(ocid, access, store, backfill);
         Detail = model;
         _ = model.OpenAsync();
     }

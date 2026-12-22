@@ -3,12 +3,16 @@ import MapleStorage
 import SwiftUI
 
 struct CharacterView: View {
-    private enum Page: String, CaseIterable {
+    fileprivate enum Page: String, CaseIterable {
         case overview = "개요"
         case equipment = "장비"
         case skills = "스킬"
+        case symbols = "심볼"
+        case hexa = "HEXA"
         case growth = "성장"
         case history = "기록"
+        case expiration = "만료"
+        case scheduler = "일정"
     }
 
     let services: AppServices
@@ -28,6 +32,10 @@ struct CharacterView: View {
             case .overview: OverviewView(basic: basic, stat: model.day.map(\.stat) ?? model.stat?.value, emptyText: emptyText)
             case .equipment: EquipmentView(equipment: model.day.map(\.equipment) ?? model.equipment?.value, emptyText: emptyText)
             case .skills: SkillsView(groups: model.skills, isLoading: model.isRefreshing)
+            case .symbols: SymbolsView(equipment: model.symbols?.value, isLoading: model.isRefreshing)
+            case .hexa: HexaView(matrix: model.hexaMatrix?.value, stat: model.hexaStat?.value, isLoading: model.isRefreshing)
+            case .expiration: ExpirationView(items: model.expirationItems, isLoading: model.isRefreshing)
+            case .scheduler: SchedulerView(scheduler: model.scheduler?.value, isLoading: model.isRefreshing)
             case .history:
                 HistoryView(ocid: ocid, store: services.store, runner: services.backfill) { date in
                     Task {
@@ -55,6 +63,7 @@ struct CharacterView: View {
         .padding(.top, 1)
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
+                PageTabBar(selection: $page)
                 if let text = model.error ?? (model.isUpToDate ? "받은 지 15분이 안 돼 다시 부르지 않았습니다. 서버 값도 평균 15분마다 바뀝니다." : nil) {
                     Text(text)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -73,15 +82,18 @@ struct CharacterView: View {
         .navigationTitle(model.basic?.value.name ?? "")
         .navigationSubtitle(subtitle)
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker("화면", selection: $page) {
-                    ForEach(Page.allCases, id: \.self) { Text($0.rawValue) }
-                }
-                .pickerStyle(.segmented)
-            }
             ToolbarItem(placement: .primaryAction) {
                 Button("새로고침", systemImage: "arrow.clockwise") {
-                    Task { await page == .skills ? model.refreshSkills() : model.refresh() }
+                    Task {
+                        switch page {
+                        case .skills: await model.refreshSkills()
+                        case .symbols: await model.refreshSymbols()
+                        case .hexa: await model.refreshHexa()
+                        case .expiration: await model.refreshExpiration()
+                        case .scheduler: await model.refreshScheduler()
+                        case .overview, .equipment, .growth, .history: await model.refresh()
+                        }
+                    }
                 }
                 .disabled(model.isRefreshing || services.access.client == nil)
                 .keyboardShortcut("r")
@@ -90,7 +102,15 @@ struct CharacterView: View {
         .task { await model.open() }
         .onChange(of: services.dailyRefresh.revisions[ocid]) { Task { await model.reload() } }
         .task(id: page) {
-            if page == .skills { await model.openSkills() }
+            model.clearError()
+            switch page {
+            case .skills: await model.openSkills()
+            case .symbols: await model.openSymbols()
+            case .hexa: await model.openHexa()
+            case .expiration: await model.openExpiration()
+            case .scheduler: await model.openScheduler()
+            case .overview, .equipment, .growth, .history: break
+            }
         }
         .task(id: model.isUpToDate) {
             guard model.isUpToDate, (try? await Task.sleep(for: .seconds(5))) != nil else { return }
@@ -136,5 +156,61 @@ private struct DayBar: View {
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
             .disabled(target == nil)
+    }
+}
+
+/// 9개 탭을 툴바 세그먼트 대신 전용 막대에 두어 hover·선택·분할 뷰 폭에서도 깔끔하게 동작하게 한다.
+fileprivate struct PageTabBar: View {
+    @Binding var selection: CharacterView.Page
+    @State private var hovered: CharacterView.Page?
+    @Namespace private var indicator
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 2) {
+                    ForEach(CharacterView.Page.allCases, id: \.self) { page in
+                        let isSelected = selection == page
+                        let isHovered = hovered == page
+                        Button {
+                            selection = page
+                        } label: {
+                            VStack(spacing: 0) {
+                                Text(page.rawValue)
+                                    .font(.callout.weight(isSelected ? .semibold : .regular))
+                                    .foregroundStyle(isSelected || isHovered ? .primary : .secondary)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 9)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 6)
+                                            .fill(isHovered && !isSelected ? Theme.raised.opacity(0.8) : .clear)
+                                            .padding(.horizontal, 2)
+                                            .padding(.vertical, 4)
+                                    )
+                                ZStack {
+                                    Color.clear.frame(height: 2)
+                                    if isSelected {
+                                        Capsule()
+                                            .fill(Theme.maple)
+                                            .frame(height: 2)
+                                            .padding(.horizontal, 10)
+                                            .matchedGeometryEffect(id: "active-tab", in: indicator)
+                                    }
+                                }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .onHover { inside in
+                            hovered = inside ? page : (hovered == page ? nil : hovered)
+                        }
+                    }
+                }
+                .padding(.horizontal, 12)
+                .animation(.easeOut(duration: 0.14), value: selection)
+            }
+            Divider()
+        }
+        .background(Theme.surface)
     }
 }

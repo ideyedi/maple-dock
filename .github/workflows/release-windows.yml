@@ -1,0 +1,99 @@
+name: release-windows
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "릴리스 태그 (예: v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+    steps:
+      - name: 태그 형식 확인
+        shell: pwsh
+        run: |
+          if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+\.\d+$') {
+            throw "태그 형식이 vMAJOR.MINOR.PATCH 가 아닙니다: $env:RELEASE_TAG"
+          }
+          $version = $env:RELEASE_TAG.TrimStart('v')
+          "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: 복원 · 빌드 · 시험
+        working-directory: windows
+        run: |
+          dotnet restore MapleDock.slnx --locked-mode
+          dotnet build MapleDock.slnx --no-restore
+          dotnet run --no-build --project MapleDock.Tests
+          dotnet run --no-build --project MapleDock.WindowsTests
+
+      - name: 자체 포함 배포 묶음 생성
+        working-directory: windows
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "MapleDock-win-x64"
+          $zip = Join-Path $env:RUNNER_TEMP "MapleDock-win-x64.zip"
+          $shaFile = "$zip.sha256"
+
+          if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+
+          dotnet publish MapleDock.App -c Release -r win-x64 --self-contained `
+            -p:RestoreLockedMode=true `
+            -p:Version=$env:APP_VERSION `
+            -o $out
+
+          # WebView2 SDK BSD 라이선스 문구를 배포 묶음에 함께 넣는다.
+          $pkgsLine = dotnet nuget locals global-packages --list
+          $pkgsRoot = ($pkgsLine -replace '^global-packages:\s*', '').Trim()
+          $wvLicense = Get-ChildItem -Path (Join-Path $pkgsRoot "microsoft.web.webview2") -Filter "LICENSE.txt" -Recurse |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $wvLicense) {
+            throw "WebView2 SDK LICENSE.txt 를 찾지 못했습니다."
+          }
+          Copy-Item $wvLicense.FullName -Destination (Join-Path $out "WebView2-LICENSE.txt")
+
+          # 압축을 풀 때 파일이 흩어지지 않도록 상위 폴더(MapleDock-win-x64/)째 묶는다.
+          Compress-Archive -Path $out -DestinationPath $zip -CompressionLevel Optimal
+          $hash = (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  MapleDock-win-x64.zip" | Out-File -FilePath $shaFile -Encoding ascii
+
+          "ZIP_PATH=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "SHA_PATH=$shaFile" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "SHA-256  $hash"
+
+      - name: GitHub Release 초안 업로드
+        shell: pwsh
+        run: |
+          $exists = $true
+          gh release view $env:RELEASE_TAG 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) { $exists = $false }
+
+          if ($exists) {
+            gh release upload $env:RELEASE_TAG $env:ZIP_PATH $env:SHA_PATH --clobber
+          } else {
+            gh release create $env:RELEASE_TAG $env:ZIP_PATH $env:SHA_PATH `
+              --draft `
+              --title "MapleDock $env:RELEASE_TAG" `
+              --generate-notes
+          }

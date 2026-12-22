@@ -1,0 +1,137 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:enhancement="using:MapleDock.App.Enhancement"
+             x:Class="MapleDock.App.Enhancement.EnhancementView"
+             x:DataType="enhancement:EnhancementModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Padding="20,12" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <TextBlock Text="강화 통계" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <TextBlock Classes="muted" Text="계정 전체의 스타포스, 큐브, 잠재능력 재설정" VerticalAlignment="Center" />
+      </StackPanel>
+    </Border>
+    <ScrollViewer>
+      <StackPanel Margin="20" Spacing="16">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="12">
+          <ItemsControl ItemsSource="{Binding PeriodTabs}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="enhancement:EnhancementPeriodTab">
+                <Button Content="{Binding Title}"
+                        Background="{Binding Background}"
+                        BorderBrush="{Binding BorderBrush}"
+                        BorderThickness="1"
+                        Padding="12,6"
+                        FontSize="12"
+                        Tag="{Binding Period}"
+                        Click="OnSelectPeriod" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <ComboBox Grid.Column="1"
+                    ItemsSource="{Binding CharacterChoices}"
+                    SelectedItem="{Binding SelectedCharacterChoice}"
+                    DisplayMemberBinding="{Binding Label}"
+                    IsVisible="{Binding ShowsCharacterPicker}"
+                    MinWidth="140" />
+
+          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsFetching}">
+              <ProgressBar Minimum="0" Maximum="{Binding ProgressMaximum}" Value="{Binding ProgressValue}"
+                           Width="160" Height="8" Foreground="{StaticResource MapleBrush}"
+                           Background="{StaticResource LineBrush}" VerticalAlignment="Center" />
+              <TextBlock Classes="number" Text="{Binding ProgressText}" VerticalAlignment="Center" />
+              <Button Content="멈추기" Command="{Binding StopCommand}" />
+            </StackPanel>
+            <TextBlock Classes="secondary number" Text="{Binding StatusText}" VerticalAlignment="Center"
+                       IsVisible="{Binding StatusText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Button Content="이력 받기" Command="{Binding FetchCommand}"
+                    IsVisible="{Binding ShowsFetchButton}"
+                    IsEnabled="{Binding CanFetch}" />
+          </StackPanel>
+        </Grid>
+
+        <TextBlock Classes="secondary" Text="{Binding Notice}" TextWrapping="Wrap"
+                   IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,80" Spacing="8"
+                    IsVisible="{Binding IsEmpty}">
+          <TextBlock Text="{Binding EmptyTitle}" FontSize="18" FontWeight="SemiBold" TextAlignment="Center" />
+          <TextBlock Classes="secondary" Text="{Binding EmptyDescription}" TextAlignment="Center"
+                     IsVisible="{Binding EmptyDescription, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="16" IsVisible="{Binding HasStatistics}">
+          <Border Classes="panel" VerticalAlignment="Top">
+            <StackPanel Spacing="14">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="section" Text="스타포스" />
+                <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding StarforceSummary}" />
+              </Grid>
+              <Grid ColumnDefinitions="*,60,60,68,52" ColumnSpacing="8">
+                <TextBlock Classes="secondary" FontSize="12" Text="단계" />
+                <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="시도" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="성공" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="3" Classes="secondary" FontSize="12" Text="성공률" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="4" Classes="secondary" FontSize="12" Text="파괴" HorizontalAlignment="Right" />
+              </Grid>
+              <Border Height="1" Background="{StaticResource LineBrush}" />
+              <ItemsControl ItemsSource="{Binding StarforceRows}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="enhancement:StarforceStatRow">
+                    <Grid ColumnDefinitions="*,60,60,68,52" ColumnSpacing="8">
+                      <TextBlock Classes="number" Text="{Binding Stage}" />
+                      <TextBlock Grid.Column="1" Classes="number" Text="{Binding Tries}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="2" Classes="number" Text="{Binding Successes}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="3" Classes="number" Text="{Binding Rate}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="4" Classes="number" Text="{Binding Destroyed}" Foreground="{Binding DestroyedBrush}" HorizontalAlignment="Right" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="secondary" FontSize="12" Text="{Binding ScrollNotice}" TextWrapping="Wrap"
+                         IsVisible="{Binding ScrollNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+          </Border>
+
+          <Border Grid.Column="1" Classes="panel" VerticalAlignment="Top">
+            <StackPanel Spacing="14">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="section" Text="큐브와 잠재능력 재설정" />
+                <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding PotentialSummary}" />
+              </Grid>
+              <Grid ColumnDefinitions="*,60,72,68" ColumnSpacing="8">
+                <TextBlock Classes="secondary" FontSize="12" Text="종류" />
+                <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="사용" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="등급 상승" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="3" Classes="secondary" FontSize="12" Text="상승률" HorizontalAlignment="Right" />
+              </Grid>
+              <Border Height="1" Background="{StaticResource LineBrush}" />
+              <ItemsControl ItemsSource="{Binding PotentialRows}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="enhancement:PotentialStatRow">
+                    <Grid ColumnDefinitions="*,60,72,68" ColumnSpacing="8">
+                      <TextBlock Text="{Binding Source}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="1" Classes="number" Text="{Binding Tries}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="2" Classes="number" Text="{Binding GradeUps}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="3" Classes="number" Text="{Binding Rate}" HorizontalAlignment="Right" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

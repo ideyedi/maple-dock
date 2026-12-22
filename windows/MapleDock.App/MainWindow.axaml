@@ -3,9 +3,14 @@
         xmlns:app="using:MapleDock.App"
         xmlns:auction="using:MapleDock.App.Auction"
         xmlns:characters="using:MapleDock.App.Characters"
+        xmlns:enhancement="using:MapleDock.App.Enhancement"
+        xmlns:equipment="using:MapleDock.App.Equipment"
+        xmlns:growth="using:MapleDock.App.Growth"
+        xmlns:history="using:MapleDock.App.History"
         xmlns:overview="using:MapleDock.App.Overview"
         xmlns:settings="using:MapleDock.App.Settings"
         xmlns:shared="using:MapleDock.App.Shared"
+        xmlns:skills="using:MapleDock.App.Skills"
         x:Class="MapleDock.App.MainWindow"
         x:DataType="x:Object"
         Title="MapleDock" Width="1200" Height="800" MinWidth="1040" MinHeight="680"
@@ -14,6 +19,11 @@
     <DataTemplate DataType="app:MainModel"><characters:Shell /></DataTemplate>
     <DataTemplate DataType="characters:CharacterModel"><characters:CharacterView /></DataTemplate>
     <DataTemplate DataType="overview:OverviewModel"><overview:OverviewView /></DataTemplate>
+    <DataTemplate DataType="equipment:EquipmentModel"><equipment:EquipmentView /></DataTemplate>
+    <DataTemplate DataType="skills:SkillsModel"><skills:SkillsView /></DataTemplate>
+    <DataTemplate DataType="growth:GrowthModel"><growth:GrowthView /></DataTemplate>
+    <DataTemplate DataType="history:HistoryModel"><history:HistoryView /></DataTemplate>
+    <DataTemplate DataType="enhancement:EnhancementModel"><enhancement:EnhancementView /></DataTemplate>
     <DataTemplate DataType="settings:SettingsModel"><settings:SettingsView /></DataTemplate>
     <DataTemplate DataType="auction:AuctionModel"><auction:AuctionView /></DataTemplate>
     <DataTemplate DataType="shared:Guide">

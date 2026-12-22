@@ -4,15 +4,27 @@ import SwiftUI
 struct RootView: View {
     let services: AppServices
     @State private var selection: Destination?
+    @State private var showsAuctionSplit = false
 
     var body: some View {
         NavigationSplitView {
             Sidebar(access: services.access, library: services.library, update: services.update, selection: $selection)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 230)
         } detail: {
-            detail
+            content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.background)
+                .toolbar {
+                    if selection != .auction {
+                        ToolbarItem(placement: .automatic) {
+                            Toggle(isOn: $showsAuctionSplit) {
+                                Label("옥션 분할", systemImage: "sidebar.right")
+                            }
+                            .toggleStyle(.button)
+                            .help("웹 옥션과 나란히 보기")
+                        }
+                    }
+                }
         }
         .frame(minWidth: 1040, minHeight: 680)
         .task {
@@ -31,6 +43,21 @@ struct RootView: View {
                     selection = nil
                 }
             }
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        if selection == .auction {
+            AuctionView(session: services.auction)
+        } else if showsAuctionSplit {
+            HSplitView {
+                detail
+                    .frame(minWidth: 480, maxWidth: .infinity, maxHeight: .infinity)
+                AuctionView(session: services.auction, showsTitle: false)
+                    .frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
+            }
+        } else {
+            detail
         }
     }
 

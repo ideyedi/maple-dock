@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:skills="using:MapleDock.App.Skills"
+             xmlns:shared="using:MapleDock.App.Shared"
+             x:Class="MapleDock.App.Skills.SkillsView"
+             x:DataType="skills:SkillsModel">
+  <Grid ColumnDefinitions="468,*" ColumnSpacing="16" Margin="20,0">
+    <ScrollViewer>
+      <ItemsControl ItemsSource="{Binding Groups}" Margin="0,20">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Spacing="24" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="skills:SkillGroupModel">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="section" Text="{Binding Title}" />
+              <ItemsControl ItemsSource="{Binding Skills}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><UniformGrid Columns="7" RowSpacing="8" ColumnSpacing="8" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="skills:SkillCellModel">
+                    <Button Width="60" Height="60" Padding="0"
+                            Background="{Binding Background}"
+                            BorderBrush="{Binding BorderBrush}"
+                            BorderThickness="{Binding BorderThickness}"
+                            CornerRadius="8"
+                            ToolTip.Tip="{Binding Name}"
+                            Tag="{Binding Skill}"
+                            Click="OnSelectSkill">
+                      <Grid>
+                        <shared:RemoteImage Address="{Binding Icon}" Width="32" Height="32"
+                                            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0"
+                                            RenderOptions.BitmapInterpolationMode="None" />
+                        <TextBlock Classes="muted number" FontSize="11" Text="{Binding Level}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <ScrollViewer Grid.Column="1">
+      <Border Classes="panel" Margin="0,20" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="16">
+          <StackPanel Orientation="Horizontal" Spacing="16">
+            <Border Width="64" Height="64" Padding="8" CornerRadius="8"
+                    Background="{StaticResource BackgroundBrush}"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+              <shared:RemoteImage Address="{Binding Selected?.Icon}" Width="48" Height="48"
+                                  RenderOptions.BitmapInterpolationMode="None" />
+            </Border>
+            <StackPanel VerticalAlignment="Center" Spacing="4">
+              <TextBlock Text="{Binding Selected?.Name}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Classes="secondary number" Text="{Binding SelectedLevelText}" />
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Spacing="12" IsVisible="{Binding HasEffect}">
+            <Border Height="1" Background="{StaticResource LineBrush}" />
+            <SelectableTextBlock Text="{Binding Selected?.Effect}" TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Spacing="12" IsVisible="{Binding HasSummary}">
+            <Border Height="1" Background="{StaticResource LineBrush}" />
+            <SelectableTextBlock Classes="secondary" Text="{Binding Selected?.Summary}" TextWrapping="Wrap" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

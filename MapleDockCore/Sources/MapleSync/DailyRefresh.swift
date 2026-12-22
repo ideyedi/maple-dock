@@ -30,6 +30,12 @@ extension SnapshotLoader {
         case .stat: try await refresh(.stat, ocid: item.ocid, today: today)
         case .itemEquipment: try await refresh(.itemEquipment, ocid: item.ocid, today: today)
         case .linkSkills: try await refresh(.linkSkills, ocid: item.ocid, today: today)
+        case .symbolEquipment: try await refresh(.symbolEquipment, ocid: item.ocid, today: today)
+        case .hexaMatrix: try await refresh(.hexaMatrix, ocid: item.ocid, today: today)
+        case .hexaMatrixStat: try await refresh(.hexaMatrixStat, ocid: item.ocid, today: today)
+        case .petEquipment: try await refresh(.petEquipment, ocid: item.ocid, today: today)
+        case .cashItemEquipment: try await refresh(.cashItemEquipment, ocid: item.ocid, today: today)
+        case .scheduler: try await refresh(.scheduler, ocid: item.ocid, today: today)
         case .skills(let grade): try await refresh(.skills(grade: grade), ocid: item.ocid, today: today)
         }
     }

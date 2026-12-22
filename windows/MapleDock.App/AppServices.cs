@@ -1,6 +1,8 @@
 using System.Runtime.Versioning;
 using MapleDock.App.Auction;
 using MapleDock.App.Characters;
+using MapleDock.App.Enhancement;
+using MapleDock.App.Growth;
 using MapleDock.App.KeyStore;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
@@ -27,7 +29,15 @@ internal static class AppServices
             var store = new SnapshotStore(Path.Combine(folder, "snapshots.sqlite"));
             var version = typeof(AppServices).Assembly.GetName().Version!;
             var update = new UpdateModel(new Version(version.Major, version.Minor, version.Build), settings, new ReleaseChecker("MapleDock-win").LatestAsync);
-            return new MainModel(access, store, new CharacterLibrary(access, store), settings, new AuctionModel(Path.Combine(folder, "WebView2")), update);
+            return new MainModel(
+                access,
+                store,
+                new CharacterLibrary(access, store),
+                settings,
+                new AuctionModel(Path.Combine(folder, "WebView2")),
+                update,
+                new BackfillRunner(access, store),
+                new EnhancementModel(access, store));
         }
         catch (Exception error) when (error is SqliteException or IOException or UnauthorizedAccessException)
         {

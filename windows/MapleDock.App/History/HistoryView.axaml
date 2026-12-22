@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:history="using:MapleDock.App.History"
+             x:Class="MapleDock.App.History.HistoryView"
+             x:DataType="history:HistoryModel">
+  <Grid>
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Spacing="8"
+                IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock Classes="error" Text="{Binding Error}" FontSize="15" TextAlignment="Center" />
+    </StackPanel>
+
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Spacing="8"
+                IsVisible="{Binding IsEmpty}">
+      <TextBlock Text="저장된 과거 기록이 없습니다" FontSize="18" FontWeight="SemiBold" TextAlignment="Center" />
+      <TextBlock Classes="secondary" Text="성장 화면에서 기록 채우기를 누르면 날짜별 변화가 나옵니다." TextAlignment="Center" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <ScrollViewer IsVisible="{Binding HasRows}">
+      <Border Classes="panel" Padding="0" Margin="20">
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="history:DayRowModel">
+              <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="20,14">
+                <StackPanel Spacing="10">
+                  <Grid ColumnDefinitions="170,130,Auto,Auto,*,Auto,Auto" ColumnSpacing="14">
+                    <TextBlock Classes="number" FontWeight="SemiBold" Text="{Binding DateText}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="number" Text="{Binding LevelText}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="number" Text="{Binding PowerText}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="3" Classes="secondary number" Text="{Binding PowerChange}" VerticalAlignment="Center"
+                               IsVisible="{Binding HasPowerChange}" />
+                    <TextBlock Grid.Column="5" Classes="muted" Text="{Binding GapText}" VerticalAlignment="Center"
+                               IsVisible="{Binding HasGap}" />
+                    <Button Grid.Column="6" Content="이날 보기" Tag="{Binding Date}" Click="OnOpenDay" />
+                  </Grid>
+
+                  <Grid ColumnDefinitions="170,*" ColumnSpacing="14" IsVisible="{Binding HasPresetChange}">
+                    <TextBlock Classes="secondary" Text="적용 프리셋" />
+                    <TextBlock Grid.Column="1" Classes="number" Text="{Binding PresetChange}" />
+                  </Grid>
+
+                  <ItemsControl ItemsSource="{Binding GearChanges}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="history:ChangeLineModel">
+                        <Grid ColumnDefinitions="170,*,Auto" ColumnSpacing="14">
+                          <TextBlock Classes="secondary" Text="{Binding Label}" />
+                          <StackPanel Grid.Column="1" Spacing="3">
+                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                            <ItemsControl ItemsSource="{Binding Details}" IsVisible="{Binding HasDetails}">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Spacing="2" /></ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                  <TextBlock Classes="secondary" FontSize="12" Text="{Binding}" TextWrapping="Wrap" />
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </StackPanel>
+                          <TextBlock Grid.Column="2" Classes="muted" Text="{Binding PresetText}" IsVisible="{Binding HasPresetText}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

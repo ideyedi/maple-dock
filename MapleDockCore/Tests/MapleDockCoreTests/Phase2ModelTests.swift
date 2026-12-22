@@ -1,0 +1,152 @@
+import Foundation
+import MapleModels
+import MapleOpenAPI
+import Testing
+
+struct Phase2ModelTests {
+    @Test func decodesSymbolEquipment() throws {
+        let json = Data("""
+        {
+          "symbol": [
+            {
+              "symbol_name": "아케인심볼 : 소멸의 여로",
+              "symbol_icon": "https://example.com/a.png",
+              "symbol_force": "220",
+              "symbol_level": 20,
+              "symbol_str": "2200",
+              "symbol_dex": "0",
+              "symbol_int": "0",
+              "symbol_luk": "0",
+              "symbol_hp": "0",
+              "symbol_growth_count": 0,
+              "symbol_require_growth_count": 0
+            },
+            {
+              "symbol_name": "어센틱심볼 : 세르니움",
+              "symbol_icon": "",
+              "symbol_force": 60,
+              "symbol_level": "6",
+              "symbol_str": 1500,
+              "symbol_drop_rate": "5%",
+              "symbol_meso_rate": "10%",
+              "symbol_exp_rate": "20%",
+              "symbol_growth_count": 50,
+              "symbol_require_growth_count": 100
+            }
+          ]
+        }
+        """.utf8)
+        let decoded = try Endpoint.character(.symbolEquipment, ocid: "test").decode(json)
+        #expect(decoded.symbols.count == 2)
+        #expect(decoded.symbols[0].isAuthentic == false)
+        #expect(decoded.symbols[0].force == 220)
+        #expect(decoded.symbols[0].progress == 1)
+        #expect(decoded.symbols[1].isAuthentic == true)
+        #expect(decoded.symbols[1].level == 6)
+        #expect(decoded.symbols[1].iconURL == nil)
+        #expect(decoded.symbols[1].dropRate == 5)
+        #expect(decoded.symbols[1].mesoRate == 10)
+        #expect(decoded.symbols[1].expRate == 20)
+        #expect(decoded.symbols[1].progress == 0.5)
+    }
+
+    @Test func decodesHexaMatrixAndStat() throws {
+        let matrixJSON = Data("""
+        {
+          "character_hexa_core_equipment": [
+            {
+              "hexa_core_name": "오리진 스킬",
+              "hexa_core_level": 10,
+              "hexa_core_type": "스킬 코어",
+              "linked_skill": [{"hexa_skill_id": "스킬A"}]
+            },
+            {
+              "hexa_core_name": "강화 코어",
+              "hexa_core_level": "30",
+              "hexa_core_type": "강화 코어",
+              "linked_skill": ["스킬B"]
+            }
+          ]
+        }
+        """.utf8)
+        let matrix = try Endpoint.character(.hexaMatrix, ocid: "test").decode(matrixJSON)
+        #expect(matrix.cores.count == 2)
+        #expect(matrix.cores[0].linkedSkills == ["스킬A"])
+        #expect(matrix.cores[1].level == 30)
+        #expect(matrix.cores[1].linkedSkills == ["스킬B"])
+
+        let statJSON = Data("""
+        {
+          "character_hexa_stat_core": [
+            {
+              "slot_id": 0,
+              "main_stat_name": "공격력",
+              "main_stat_level": 8,
+              "sub_stat_name_1": "크리티컬 데미지",
+              "sub_stat_level_1": 6,
+              "sub_stat_name_2": "보스 데미지",
+              "sub_stat_level_2": 6,
+              "stat_grade": 20
+            }
+          ]
+        }
+        """.utf8)
+        let stat = try Endpoint.character(.hexaMatrixStat, ocid: "test").decode(statJSON)
+        #expect(stat.activeCores.count == 1)
+        #expect(stat.activeCores[0].mainStatName == "공격력")
+        #expect(stat.activeCores[0].statGrade == 20)
+    }
+
+    @Test func collectsExpirationItemsInOrder() throws {
+        let petJSON = Data("""
+        {
+          "pet_1_name": "시험펫",
+          "pet_1_nickname": "멍멍",
+          "pet_1_date_expire": "2027-01-10T23:59+09:00"
+        }
+        """.utf8)
+        let cashJSON = Data("""
+        {
+          "cash_item_equipment_base": [
+            {
+              "cash_item_equipment_part": "모자",
+              "cash_item_equipment_slot": "모자",
+              "cash_item_name": "만료모자",
+              "date_expire": "expired"
+            },
+            {
+              "cash_item_equipment_part": "무기",
+              "cash_item_equipment_slot": "무기",
+              "cash_item_name": "곧만료무기",
+              "date_expire": "2026-12-25T23:59+09:00"
+            }
+          ]
+        }
+        """.utf8)
+        let pets = try Endpoint.character(.petEquipment, ocid: "test").decode(petJSON)
+        let cash = try Endpoint.character(.cashItemEquipment, ocid: "test").decode(cashJSON)
+        let items = ExpirationItem.collect(equipment: nil, pets: pets, cash: cash)
+        #expect(items.count == 3)
+        #expect(items[0].name == "만료모자")
+        #expect(items[1].name == "곧만료무기")
+        #expect(items[2].name == "멍멍 (시험펫)")
+    }
+
+    @Test func decodesScheduler() throws {
+        let json = Data("""
+        {
+          "daily_contents": [{"content_name": "몬스터파크", "complete": true}],
+          "weekly_contents": [{"content_name": "에픽 던전", "is_complete": false}],
+          "boss": [{"boss_name": "스우", "boss_difficulty": "Hard", "clear": true}]
+        }
+        """.utf8)
+        let scheduler = try Endpoint.character(.scheduler, ocid: "test").decode(json)
+        #expect(scheduler.daily.count == 1)
+        #expect(scheduler.daily[0].isComplete == true)
+        #expect(scheduler.weekly.count == 1)
+        #expect(scheduler.weekly[0].isComplete == false)
+        #expect(scheduler.boss.count == 1)
+        #expect(scheduler.boss[0].difficulty == "Hard")
+        #expect(scheduler.boss[0].isComplete == true)
+    }
+}

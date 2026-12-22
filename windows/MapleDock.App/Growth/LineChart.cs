@@ -1,0 +1,234 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Media;
+using MapleDock.App.Shared;
+using MapleDock.Core.Models;
+
+namespace MapleDock.App.Growth;
+
+/// <summary>추가 패키지 없이 Avalonia 기본 도형으로 그리는 성장 차트.</summary>
+public sealed class GrowthChartCanvas : Canvas
+{
+    public static readonly StyledProperty<string> KindProperty =
+        AvaloniaProperty.Register<GrowthChartCanvas, string>(nameof(Kind), "power");
+
+    public static readonly StyledProperty<IReadOnlyList<DailyRecord>?> RecordsProperty =
+        AvaloniaProperty.Register<GrowthChartCanvas, IReadOnlyList<DailyRecord>?>(nameof(Records));
+
+    public static readonly StyledProperty<IReadOnlyList<DailyGrowth>?> GrowthProperty =
+        AvaloniaProperty.Register<GrowthChartCanvas, IReadOnlyList<DailyGrowth>?>(nameof(Growth));
+
+    public string Kind
+    {
+        get => GetValue(KindProperty);
+        set => SetValue(KindProperty, value);
+    }
+
+    public IReadOnlyList<DailyRecord>? Records
+    {
+        get => GetValue(RecordsProperty);
+        set => SetValue(RecordsProperty, value);
+    }
+
+    public IReadOnlyList<DailyGrowth>? Growth
+    {
+        get => GetValue(GrowthProperty);
+        set => SetValue(GrowthProperty, value);
+    }
+
+    static GrowthChartCanvas()
+    {
+        AffectsArrange<GrowthChartCanvas>(KindProperty, RecordsProperty, GrowthProperty);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == KindProperty || change.Property == RecordsProperty || change.Property == GrowthProperty)
+        {
+            Redraw();
+        }
+    }
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        Redraw();
+    }
+
+    private void Redraw()
+    {
+        Children.Clear();
+        var width = Bounds.Width;
+        var height = Bounds.Height;
+        if (width < 80 || height < 60) return;
+
+        const double padLeft = 12;
+        const double padRight = 12;
+        const double padTop = 14;
+        const double padBottom = 26;
+        var plotW = width - padLeft - padRight;
+        var plotH = height - padTop - padBottom;
+
+        // 가로 안내선 3개
+        for (var i = 0; i <= 2; i++)
+        {
+            var y = padTop + plotH * i / 2.0;
+            Children.Add(new Line
+            {
+                StartPoint = new Point(padLeft, y),
+                EndPoint = new Point(padLeft + plotW, y),
+                Stroke = ThemeBrushes.Line,
+                StrokeThickness = 1,
+            });
+        }
+
+        if (Kind == "daily")
+        {
+            DrawDailyGrowth(padLeft, padTop, plotW, plotH);
+        }
+        else if (Kind == "level")
+        {
+            DrawLevel(padLeft, padTop, plotW, plotH);
+        }
+        else
+        {
+            DrawPower(padLeft, padTop, plotW, plotH);
+        }
+    }
+
+    private void DrawPower(double left, double top, double w, double h)
+    {
+        if (Records is not { Count: > 0 } records) return;
+        var points = records.Where(r => r.CombatPower is not null).ToList();
+        if (points.Count == 0) return;
+
+        var first = points[0].Date.Date.DayNumber;
+        var last = points[^1].Date.Date.DayNumber;
+        var spanX = Math.Max(last - first, 1);
+
+        var minVal = points.Min(r => r.CombatPower!.Value);
+        var maxVal = points.Max(r => r.CombatPower!.Value);
+        var spanY = Math.Max(maxVal - minVal, 1);
+
+        double X(GameDate d) => points.Count == 1 ? left + w / 2 : left + (d.Date.DayNumber - first) / (double)spanX * w;
+        double Y(long v) => top + h - (v - minVal) / (double)spanY * h;
+
+        var line = new Polyline
+        {
+            Stroke = ThemeBrushes.ChartLine,
+            StrokeThickness = 1.8,
+        };
+        foreach (var p in points) line.Points.Add(new Point(X(p.Date), Y(p.CombatPower!.Value)));
+        Children.Add(line);
+
+        var step = Math.Max(points.Count / 60, 1);
+        for (var i = 0; i < points.Count; i++)
+        {
+            if (i % step != 0 && i != points.Count - 1) continue;
+            var p = points[i];
+            var dot = new Ellipse
+            {
+                Width = 6,
+                Height = 6,
+                Fill = ThemeBrushes.Preset(p.Preset),
+            };
+            SetLeft(dot, X(p.Date) - 3);
+            SetTop(dot, Y(p.CombatPower!.Value) - 3);
+            Children.Add(dot);
+        }
+
+        AddDateAxisLabels(left, top + h + 6, w, points[0].Date, points[^1].Date);
+    }
+
+    private void DrawLevel(double left, double top, double w, double h)
+    {
+        if (Records is not { Count: > 0 } records) return;
+        var points = records
+            .Select(r => (r.Date, Value: DailyGrowth.Height(r)))
+            .Where(p => p.Value is not null)
+            .Select(p => (p.Date, Value: p.Value!.Value))
+            .ToList();
+        if (points.Count == 0) return;
+
+        var first = points[0].Date.Date.DayNumber;
+        var last = points[^1].Date.Date.DayNumber;
+        var spanX = Math.Max(last - first, 1);
+
+        var minVal = points.Min(p => p.Value);
+        var maxVal = points.Max(p => p.Value);
+        var spanY = Math.Max(maxVal - minVal, 0.01);
+
+        double X(GameDate d) => points.Count == 1 ? left + w / 2 : left + (d.Date.DayNumber - first) / (double)spanX * w;
+        double Y(double v) => top + h - (v - minVal) / spanY * h;
+
+        var line = new Polyline
+        {
+            Stroke = ThemeBrushes.Maple,
+            StrokeThickness = 2,
+        };
+        foreach (var p in points) line.Points.Add(new Point(X(p.Date), Y(p.Value)));
+        Children.Add(line);
+
+        AddDateAxisLabels(left, top + h + 6, w, points[0].Date, points[^1].Date);
+    }
+
+    private void DrawDailyGrowth(double left, double top, double w, double h)
+    {
+        if (Growth is not { Count: > 0 } growth) return;
+
+        var first = growth[0].Date.Date.DayNumber;
+        var last = growth[^1].Date.Date.DayNumber;
+        var spanX = Math.Max(last - first, 1);
+        var maxVal = Math.Max(growth.Max(g => Math.Max(g.Levels, g.WeeklyAverage ?? 0)), 0.01);
+
+        var barW = Math.Clamp(w / Math.Max(growth.Count, 1) * 0.65, 2, 16);
+        double X(GameDate d) => growth.Count == 1 ? left + w / 2 : left + (d.Date.DayNumber - first) / (double)spanX * w;
+        double Y(double v) => top + h - Math.Max(v, 0) / maxVal * h;
+
+        foreach (var item in growth)
+        {
+            var barTop = Y(item.Levels);
+            var barH = Math.Max(top + h - barTop, 1);
+            var rect = new Rectangle
+            {
+                Width = barW,
+                Height = barH,
+                Fill = new SolidColorBrush(Color.FromArgb(140, 246, 134, 0)),
+                RadiusX = 2,
+                RadiusY = 2,
+            };
+            SetLeft(rect, X(item.Date) - barW / 2);
+            SetTop(rect, barTop);
+            Children.Add(rect);
+        }
+
+        var avgPoints = growth.Where(g => g.WeeklyAverage is not null).ToList();
+        if (avgPoints.Count >= 2)
+        {
+            var avgLine = new Polyline
+            {
+                Stroke = ThemeBrushes.Primary,
+                StrokeThickness = 1.8,
+            };
+            foreach (var g in avgPoints) avgLine.Points.Add(new Point(X(g.Date), Y(g.WeeklyAverage!.Value)));
+            Children.Add(avgLine);
+        }
+
+        AddDateAxisLabels(left, top + h + 6, w, growth[0].Date, growth[^1].Date);
+    }
+
+    private void AddDateAxisLabels(double left, double y, double w, GameDate start, GameDate end)
+    {
+        var startLabel = new TextBlock { Text = start.ShortText(), FontSize = 11, Foreground = ThemeBrushes.Muted };
+        SetLeft(startLabel, left);
+        SetTop(startLabel, y);
+        Children.Add(startLabel);
+
+        var endLabel = new TextBlock { Text = end.ShortText(), FontSize = 11, Foreground = ThemeBrushes.Muted };
+        SetLeft(endLabel, Math.Max(left + w - 60, left + 64));
+        SetTop(endLabel, y);
+        Children.Add(endLabel);
+    }
+}

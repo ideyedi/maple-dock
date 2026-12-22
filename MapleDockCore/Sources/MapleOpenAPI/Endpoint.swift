@@ -46,25 +46,33 @@ extension Endpoint {
     ) -> Self {
         var query = [URLQueryItem(name: "ocid", value: ocid)]
         if let date { query.append(URLQueryItem(name: "date", value: date.description)) }
-        return Self(path: "character/\(resource.kind.path)", query: query + resource.kind.query)
+        return Self(path: resource.kind.path, query: query + resource.kind.query)
     }
 }
 
 private extension CharacterResourceKind {
     var path: String {
         switch self {
-        case .basic: "basic"
-        case .stat: "stat"
-        case .itemEquipment: "item-equipment"
-        case .skills: "skill"
-        case .linkSkills: "link-skill"
+        case .basic: "character/basic"
+        case .stat: "character/stat"
+        case .itemEquipment: "character/item-equipment"
+        case .skills: "character/skill"
+        case .linkSkills: "character/link-skill"
+        case .symbolEquipment: "character/symbol-equipment"
+        case .hexaMatrix: "character/hexamatrix"
+        case .hexaMatrixStat: "character/hexamatrix-stat"
+        case .petEquipment: "character/pet-equipment"
+        case .cashItemEquipment: "character/cashitem-equipment"
+        case .scheduler: "scheduler/character-state"
         }
     }
 
     var query: [URLQueryItem] {
         switch self {
         case .skills(let grade): [URLQueryItem(name: "character_skill_grade", value: "\(grade)")]
-        case .basic, .stat, .itemEquipment, .linkSkills: []
+        case .basic, .stat, .itemEquipment, .linkSkills,
+            .symbolEquipment, .hexaMatrix, .hexaMatrixStat,
+            .petEquipment, .cashItemEquipment, .scheduler: []
         }
     }
 }

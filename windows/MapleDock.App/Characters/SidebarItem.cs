@@ -35,4 +35,4 @@ public sealed record CharacterItem(SavedCharacter Character) : SidebarItem
 
 public sealed record PageItem(Destination Destination, string Title) : SidebarItem;
 
-public enum Destination { Auction, Settings }
+public enum Destination { Enhancement, Auction, Settings }
