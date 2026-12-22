@@ -4,8 +4,11 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App;
 using MapleDock.App.Characters;
+using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Update;
+using MapleDock.Core.Models;
+using MapleDock.Core.Storage;
 using MapleDock.Core.Update;
 
 namespace MapleDock.Tests.App;
@@ -52,6 +55,72 @@ public class WindowTests : StoreTests
         Assert.Equal(("새 버전 1.1.0", new Uri(page)), (link.Content, link.NavigateUri));
         window.Close();
     }
+
+    [AvaloniaFact]
+    public async Task 켤_때_지난_값을_다시_받아_보고_있는_화면에_보인다()
+    {
+        var store = Open();
+        await SaveYesterday(store);
+        // 지난 값이 화면에 보인 뒤에 답한다.
+        using var shown = new ManualResetEventSlim();
+        var server = new StubTransport(address =>
+        {
+            Assert.True(shown.Wait(TimeSpan.FromSeconds(5), Cancellation));
+            return (200, Stub.FixtureText(address.Resource()));
+        });
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), server);
+        var threads = new List<bool>();
+        app.Main.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName != nameof(MainModel.Detail) || app.Main.Detail is not CharacterModel model) return;
+            model.PropertyChanged += (_, _) => threads.Add(Dispatcher.UIThread.CheckAccess());
+        };
+        var window = new MainWindow { DataContext = app.Main };
+        window.Show();
+        await Until(() => Find<SelectableTextBlock>(window, "CombatPowerText")?.Text == "1000");
+        shown.Set();
+        await Until(() => Find<SelectableTextBlock>(window, "CombatPowerText")?.Text == "1234만 5678");
+        Assert.Equal(["basic", "stat"], Resources(server).Order());
+        Assert.Null(Assert.IsType<CharacterModel>(app.Main.Detail).Notice);
+        Assert.NotEmpty(threads);
+        Assert.DoesNotContain(false, threads);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task 켤_때_다시_받지_못해도_알리지_않고_보이던_값을_둔다()
+    {
+        var store = Open();
+        await SaveYesterday(store);
+        var server = new StubTransport(500, "");
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), server);
+        await app.Main.OpenAsync();
+        Assert.Single(server.Requests);
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => model.Overview is OverviewModel);
+        Assert.Equal("1000", ((OverviewModel)model.Overview).CombatPower);
+        Assert.Null(model.Notice);
+    }
+
+    [AvaloniaFact]
+    public async Task 키가_없으면_켤_때_아무것도_부르지_않는다()
+    {
+        var store = Open();
+        await SaveYesterday(store);
+        var server = Server.Fixtures();
+        await new TestApp(store, new MemoryKeyStore(), server).Main.OpenAsync();
+        Assert.Empty(server.Requests);
+    }
+
+    private static async Task SaveYesterday(SnapshotStore store)
+    {
+        await store.SaveCharacterAsync(new SavedCharacter("ocid-1", "시험하나", "크로아", "비숍", 251, CharacterOrigin.Account));
+        var yesterday = DateTimeOffset.UtcNow.AddDays(-1);
+        await store.SaveLatestAsync(Stub.Fixture("basic"), CharacterResource.Basic, "ocid-1", yesterday);
+        await store.SaveLatestAsync(Stub.Utf8(Stub.FixtureText("stat").Replace("12345678", "1000")), CharacterResource.Stat, "ocid-1", yesterday);
+    }
+
+    private static IEnumerable<string> Resources(StubTransport server) => server.Requests.Select(request => request.Address.Resource());
 
     private static T? Find<T>(Window window, string name) where T : Control =>
         window.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name);

@@ -7,6 +7,7 @@ using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Update;
 using MapleDock.Core.Storage;
+using MapleDock.Core.Sync;
 
 namespace MapleDock.App;
 
@@ -102,6 +103,26 @@ internal sealed partial class MainModel : ObservableObject
         await access.LoadAsync();
         if (access.KeyState == KeyState.Ready && Library.Characters.Count == 0) await Library.SyncAccountAsync();
         if (selected is null) Selected = Items.OfType<CharacterItem>().FirstOrDefault();
+        await RefreshOutdatedAsync();
+    }
+
+    /// <summary>저장된 최신 값을 하루에 한 번 뒤에서 다시 받는다. 사용자가 부른 일이 아니라 실패해도 알리지 않는다.</summary>
+    private async Task RefreshOutdatedAsync()
+    {
+        if (access.Client is not { } client) return;
+        // 받은 소식은 화면 밖 스레드에서 온다. Progress 가 만든 곳인 화면 스레드로 넘긴다.
+        var refreshed = new Progress<string>(ocid =>
+        {
+            if (Detail is CharacterModel model && model.Ocid == ocid) _ = model.ReloadAsync();
+        });
+        try
+        {
+            await new SnapshotLoader(client, store).RefreshOutdatedAsync(refreshed);
+        }
+        catch (Exception)
+        {
+            // 남은 것은 다음에 켤 때 이어진다.
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanFetch))]

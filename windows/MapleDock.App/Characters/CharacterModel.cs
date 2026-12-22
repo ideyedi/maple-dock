@@ -15,6 +15,8 @@ internal sealed partial class CharacterModel(string ocid, ApiAccess access, Snap
     // 다른 캐릭터로 옮겨 가면 취소한다.
     private readonly CancellationTokenSource closing = new();
 
+    public string Ocid => ocid;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle), nameof(Overview))]
     public partial LatestSnapshot<CharacterBasic>? Basic { get; private set; }
@@ -47,6 +49,19 @@ internal sealed partial class CharacterModel(string ocid, ApiAccess access, Snap
     {
         await Capture(ReadSaved);
         if ((Basic is null || Stat is null) && CanRefresh) await RefreshAsync();
+    }
+
+    /// <summary>뒤에서 갱신된 값을 다시 읽는다. 사용자가 부른 일이 아니라 실패해도 알리지 않는다.</summary>
+    public async Task ReloadAsync()
+    {
+        try
+        {
+            await ReadSaved();
+        }
+        catch (Exception)
+        {
+            // 보이던 값을 그대로 둔다.
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
