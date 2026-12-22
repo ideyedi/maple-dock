@@ -42,6 +42,7 @@ public actor SnapshotStore {
                 PRIMARY KEY (ocid, resource)
             )
             """)
+        try Self.addRefreshFailureDate(in: database)
         try database.execute(Self.characterTable)
         try database.execute(Self.hiddenCharacterTable)
         try database.execute(Self.absentTable)
