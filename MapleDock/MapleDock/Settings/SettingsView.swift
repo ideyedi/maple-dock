@@ -43,7 +43,7 @@ private struct KeySection: View {
             }
         } footer: {
             HStack(spacing: 4) {
-                Text("키는 이 Mac 의 로그인 키체인에만 저장합니다.")
+                Text("키는 이 Mac의 로그인 키체인에만 저장합니다.")
                 Link("키 발급받기", destination: URL(string: "https://openapi.nexon.com/")!)
             }
             .font(.callout)

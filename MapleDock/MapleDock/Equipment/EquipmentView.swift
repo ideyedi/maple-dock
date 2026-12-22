@@ -118,11 +118,11 @@ private struct SlotCell: View {
             .frame(width: Self.size, height: Self.size)
             .overlay(alignment: .bottomTrailing) {
                 if let item, item.starforce > 0 {
-                    Text("★\(item.starforce)").font(.caption2).monospacedDigit().padding(5)
+                    Text("★\(item.starforce)").font(.caption2).monospacedDigit().foregroundStyle(Theme.star).padding(5)
                 }
             }
             .overlay(alignment: .topTrailing) {
-                if differs { Circle().fill(Color.accentColor).frame(width: 7, height: 7).padding(6) }
+                if differs { Circle().fill(Theme.maple).frame(width: 8, height: 8).padding(6) }
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 8)

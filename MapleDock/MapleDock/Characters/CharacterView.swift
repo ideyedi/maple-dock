@@ -51,6 +51,9 @@ struct CharacterView: View {
                     .background(Theme.raised)
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let basic = model.basic?.value { ExperienceBar(basic: basic) }
+        }
         .navigationTitle(model.basic?.value.name ?? "")
         .navigationSubtitle(subtitle)
         .toolbar {

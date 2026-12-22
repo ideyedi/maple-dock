@@ -11,11 +11,7 @@ struct ItemDetail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let item = item(inPreset: preset) {
-                    header(item)
-                    OptionTable(item: item)
-                    if let potential = item.potential { PotentialPanel(title: "잠재능력", potential: potential) }
-                    if let potential = item.additionalPotential { PotentialPanel(title: "에디셔널 잠재능력", potential: potential) }
-                    if let soul = item.soulName { SoulPanel(name: soul, option: item.soulOption) }
+                    ItemTooltip(item: item)
                 } else {
                     Text(slot.map { "\($0) 자리가 비어 있습니다." } ?? "장비를 고르면 옵션이 나옵니다.")
                         .foregroundStyle(.secondary)
@@ -33,24 +29,77 @@ struct ItemDetail: View {
         return presets[number - 1].first { $0.slot == slot }
     }
 
-    private func header(_ item: EquippedItem) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            ItemIcon(item: item).frame(width: 52, height: 52)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(item.name).font(.title3.weight(.semibold))
-                Text(summary(item)).foregroundStyle(.secondary)
-                if let expiry = item.expiry { Text(text(expiry)).foregroundStyle(.secondary) }
+    private var comparison: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("프리셋 비교").fontWeight(.semibold)
+            ForEach(1...3, id: \.self) { number in
+                let item = item(inPreset: number)
+                HStack(spacing: 12) {
+                    Text(number == activePreset ? "\(number) 적용 중" : "\(number)")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 60, alignment: .leading)
+                    Text(item?.name ?? "비어 있음").lineLimit(1)
+                    Spacer()
+                    if let item {
+                        if item.starforce > 0 { Text("★\(item.starforce)").monospacedDigit().foregroundStyle(Theme.star) }
+                        if let grade = item.potential?.grade { Text(grade).foregroundStyle(Theme.grade(grade)) }
+                    }
+                }
             }
-            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 20)
+    }
+}
+
+/// 게임의 아이템 툴팁처럼 별, 이름, 옵션, 잠재능력을 한 장에 잇는다.
+private struct ItemTooltip: View {
+    let item: EquippedItem
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            header
+            Divider()
+            OptionTable(item: item)
+            if let potential = item.potential {
+                Divider()
+                PotentialSection(title: "잠재능력", potential: potential)
+            }
+            if let potential = item.additionalPotential {
+                Divider()
+                PotentialSection(title: "에디셔널 잠재능력", potential: potential)
+            }
+            if let soul = item.soulName {
+                Divider()
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(soul).fontWeight(.semibold)
+                    if let option = item.soulOption { Text(option) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .panel()
     }
 
-    private func summary(_ item: EquippedItem) -> String {
+    private var header: some View {
+        HStack(alignment: .center, spacing: 16) {
+            ItemIcon(item: item)
+                .frame(width: 60, height: 60)
+                .padding(8)
+                .background(Theme.background, in: .rect(cornerRadius: 8))
+                .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.grade(item.potential?.grade)) }
+            VStack(alignment: .leading, spacing: 4) {
+                if item.starforce > 0 { StarRow(count: item.starforce) }
+                Text(item.name).font(.title3.weight(.semibold))
+                Text(summary).foregroundStyle(.secondary)
+                if let expiry = item.expiry { Text(text(expiry)).foregroundStyle(.secondary) }
+            }
+        }
+    }
+
+    private var summary: String {
         var parts = [item.part]
-        if item.starforce > 0 { parts.append("스타포스 \(item.starforce)성") }
         if item.scrollUpgrades > 0 || item.scrollUpgradesLeft > 0 {
-            parts.append("주문서 \(item.scrollUpgrades)회(남음 \(item.scrollUpgradesLeft))")
+            parts.append("주문서 \(item.scrollUpgrades)회, 남은 횟수 \(item.scrollUpgradesLeft)")
         }
         return parts.joined(separator: " · ")
     }
@@ -61,26 +110,23 @@ struct ItemDetail: View {
         case .at(let date): date.formatted(.dateTime.year().month().day().hour().minute()) + "까지"
         }
     }
+}
 
-    private var comparison: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("프리셋 비교").fontWeight(.semibold)
-            ForEach(1...3, id: \.self) { number in
-                let item = item(inPreset: number)
-                HStack(spacing: 10) {
-                    Text(number == activePreset ? "\(number) 적용 중" : "\(number)")
-                        .foregroundStyle(.secondary)
-                        .frame(width: 64, alignment: .leading)
-                    Text(item?.name ?? "비어 있음").lineLimit(1)
-                    Spacer()
-                    if let item {
-                        if item.starforce > 0 { Text("★\(item.starforce)").monospacedDigit() }
-                        if let grade = item.potential?.grade { Text(grade).foregroundStyle(Theme.grade(grade)) }
-                    }
-                }
+/// 게임처럼 다섯 개씩 끊어 늘어놓은 스타포스.
+private struct StarRow: View {
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Array(stride(from: 0, to: count, by: 5)), id: \.self) { start in
+                Text(String(repeating: "★", count: min(5, count - start)))
             }
+            Text("\(count)").monospacedDigit().foregroundStyle(.secondary)
         }
-        .panel()
+        .font(.callout)
+        .foregroundStyle(Theme.star)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("스타포스 \(count)성")
     }
 }
 
@@ -120,17 +166,16 @@ private struct OptionTable: View {
             }
             .monospacedDigit()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .panel()
         }
     }
 }
 
-private struct PotentialPanel: View {
+private struct PotentialSection: View {
     let title: String
     let potential: EquippedItem.Potential
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(title).fontWeight(.semibold)
                 Spacer()
@@ -138,21 +183,5 @@ private struct PotentialPanel: View {
             }
             ForEach(Array(potential.lines.enumerated()), id: \.offset) { Text($0.element) }
         }
-        .panel()
-    }
-}
-
-private struct SoulPanel: View {
-    let name: String
-    let option: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("소울").fontWeight(.semibold)
-            Text(name)
-            if let option { Text(option).foregroundStyle(.secondary) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .panel()
     }
 }
