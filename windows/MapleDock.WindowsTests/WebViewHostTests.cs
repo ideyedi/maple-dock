@@ -41,12 +41,16 @@ public class WebViewHostTests
         {
             AppBuilder.Configure<App.App>().UsePlatformDetect().SetupWithoutStarting();
             var host = new WebViewHost(folder, new Uri(root));
-            host.Failed += () => failed.TrySetResult("WebView2 를 만들지 못함");
+            host.Failed += error => failed.TrySetResult($"{error.GetType().Name} 0x{error.HResult:X8} {error.Message}");
             var window = new Window { Width = 800, Height = 600, Content = host };
             window.Show();
             Dispatcher.UIThread.MainLoop(closing.Token);
             window.Close();
-        });
+        })
+        {
+            // 창이 닫히지 않아도 시험은 끝나게 한다.
+            IsBackground = true,
+        };
         screen.SetApartmentState(ApartmentState.STA);
         screen.Start();
 

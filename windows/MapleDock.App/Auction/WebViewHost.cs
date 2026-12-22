@@ -20,7 +20,7 @@ internal sealed class WebViewHost(string dataFolder, Uri address) : NativeContro
     private bool isDestroyed;
 
     /// <summary>WebView2 를 만들지 못했다.</summary>
-    public event Action? Failed;
+    public event Action<Exception>? Failed;
 
     protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent)
     {
@@ -83,9 +83,9 @@ internal sealed class WebViewHost(string dataFolder, Uri address) : NativeContro
             Resize();
             controller.CoreWebView2.Navigate(address.AbsoluteUri);
         }
-        catch (Exception)
+        catch (Exception error)
         {
-            if (!isDestroyed) Failed?.Invoke();
+            if (!isDestroyed) Failed?.Invoke(error);
         }
     }
 

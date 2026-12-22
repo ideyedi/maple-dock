@@ -11,7 +11,7 @@ public sealed partial class AuctionView : UserControl
         base.OnDataContextChanged(e);
         if (DataContext is not AuctionModel model || Browser.Children.Count > 0 || !OperatingSystem.IsWindows()) return;
         var host = new WebViewHost(model.DataFolder, model.Address);
-        host.Failed += () =>
+        host.Failed += _ =>
         {
             Browser.IsVisible = false;
             Failure.IsVisible = true;
