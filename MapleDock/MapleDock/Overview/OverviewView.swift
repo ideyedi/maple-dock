@@ -27,6 +27,18 @@ private struct CharacterHeader: View {
     let combatPower: Int?
 
     var body: some View {
+        // 창이 좁으면 직업 그림을 빼서 전투력이 잘리지 않게 한다.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .bottom, spacing: 28) {
+                character
+                Spacer(minLength: 0)
+                jobImage
+            }
+            character
+        }
+    }
+
+    private var character: some View {
         HStack(alignment: .bottom, spacing: 28) {
             AsyncImage(url: basic.imageURL) { image in
                 image.resizable().interpolation(.none).scaledToFit()
@@ -40,7 +52,10 @@ private struct CharacterHeader: View {
             .clipped()
             VStack(alignment: .leading, spacing: 4) {
                 Text(basic.name).font(.title.weight(.semibold))
-                Text(affiliation).foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    WorldIcon(world: basic.world)
+                    Text(affiliation).foregroundStyle(.secondary)
+                }
                 Text("전투력").foregroundStyle(.secondary).padding(.top, 28)
                 Text(combatPower?.koreanGrouped ?? "-")
                     .font(.system(size: 48, weight: .semibold))
@@ -49,7 +64,14 @@ private struct CharacterHeader: View {
             }
             .padding(.bottom, 20)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var jobImage: some View {
+        if let url = MapleImage.job(basic.job) {
+            AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { Color.clear }
+                .frame(width: 238, height: 208)
+                .accessibilityHidden(true)
+        }
     }
 
     private var affiliation: String {
