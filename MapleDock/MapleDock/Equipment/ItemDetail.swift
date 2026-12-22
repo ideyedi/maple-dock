@@ -115,11 +115,13 @@ private struct ItemTooltip: View {
 /// 게임처럼 다섯 개씩 끊어 늘어놓은 스타포스.
 private struct StarRow: View {
     let count: Int
+    /// 서버가 엉뚱한 값을 보내도 별을 끝없이 그리지 않는다.
+    private var stars: Int { min(count, 30) }
 
     var body: some View {
         HStack(spacing: 8) {
-            ForEach(Array(stride(from: 0, to: count, by: 5)), id: \.self) { start in
-                Text(String(repeating: "★", count: min(5, count - start)))
+            ForEach(Array(stride(from: 0, to: stars, by: 5)), id: \.self) { start in
+                Text(String(repeating: "★", count: min(5, stars - start)))
             }
             Text("\(count)").monospacedDigit().foregroundStyle(.secondary)
         }

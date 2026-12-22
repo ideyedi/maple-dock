@@ -32,7 +32,7 @@ extension SnapshotLoader {
             } catch OpenAPIError.dataNotReady, OpenAPIError.invalidParameter {
                 progress.skipped += 1
                 // 갓 지난 날은 곧 준비될 수 있다. 일주일이 지나도 없으면 없는 날로 본다.
-                if day < today.adding(days: -7) { try await store.markAbsent(ocid: ocid, on: day) }
+                if day < today.adding(days: -7) { try await store.markAbsent(ocid: ocid, on: day, checkedOn: today) }
             }
             progress.finished += 1
             await onProgress(progress)

@@ -38,6 +38,8 @@ public final class OpenAPIClient: Sendable {
         guard response.statusCode == 200 else {
             throw OpenAPIError(status: response.statusCode, body: data)
         }
+        // 모든 응답은 JSON 객체다. 점검 안내 같은 것이 기록으로 저장되면 그날을 다시 받지 않게 된다.
+        guard (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else { throw OpenAPIError.malformedResponse }
         return data
     }
 
