@@ -71,7 +71,7 @@ public sealed partial class SnapshotStore
             ("$ocid", ocid), ("$first", first.ToString()));
     }
 
-    /// <summary>요약을 뽑는 방식이 바뀌었으면 원본에서 다시 만든다.</summary>
+    /// <summary>요약을 뽑는 방식이 바뀌었으면 원본에서 다시 만든다. 풀리지 않는 원본은 그대로 두고 건너뛴다.</summary>
     private void PrepareSummaries()
     {
         if (summariesReady) return;
@@ -85,11 +85,11 @@ public sealed partial class SnapshotStore
                 database.Execute(DailyTable);
                 foreach (var (ocid, resource, date) in keys)
                 {
-                    var body = database.FirstRow(
+                    var stored = database.FirstRow(
                         "SELECT body FROM record WHERE ocid = $ocid AND resource = $resource AND date = $date",
-                        row => Decompress(row.Blob(0)),
+                        row => row.Blob(0),
                         ("$ocid", ocid), ("$resource", resource), ("$date", date))!;
-                    SaveSummary(body, resource, ocid, date);
+                    if (TryDecompress(stored) is { } body) SaveSummary(body, resource, ocid, date);
                 }
                 database.Execute($"PRAGMA user_version = {SummaryVersion}");
             });

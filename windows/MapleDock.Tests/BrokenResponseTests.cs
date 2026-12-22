@@ -2,6 +2,7 @@ using System.Text.Json;
 using MapleDock.App.Shared;
 using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
+using MapleDock.Core.Storage;
 
 namespace MapleDock.Tests;
 
@@ -25,6 +26,19 @@ public class BrokenResponseTests : StoreTests
         Assert.NotNull(await store.LatestAsync(CharacterResource.Stat, "a"));
         Assert.Equal("응답을 해석하지 못했습니다.", ErrorMessage.For(new OpenApiException(OpenApiFailure.MalformedResponse)));
         Assert.False(await store.HasRecordAsync(CharacterResource.Stat, "a", Day));
+    }
+
+    [Theory]
+    [InlineData("00FF"), InlineData("FFFF"), InlineData("")]
+    public async Task 깨진_기록이_있어도_나머지_요약은_다시_만든다(string stored)
+    {
+        await Loader(new StubTransport(200, """{"character_level":250}"""), Open()).LoadRecordAsync(CharacterResource.Basic, "a", Day, cancellation: Cancellation);
+        using (var old = new SqliteDatabase(File))
+        {
+            old.Execute($"INSERT INTO record (ocid, resource, date, body) VALUES ('a', 'basic', '2026-12-20', x'{stored}')");
+            old.Execute("PRAGMA user_version = 0");
+        }
+        Assert.Equal([250], (await Open().HistoryAsync("a", Day.AddDays(-1))).Select(record => record.Level));
     }
 
     [Fact]
