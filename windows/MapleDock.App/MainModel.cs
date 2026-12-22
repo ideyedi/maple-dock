@@ -30,7 +30,16 @@ internal sealed partial class MainModel : ObservableObject
     private bool showsHidden;
     private bool isRebuilding;
     private string? lastOcid;
+    /// <summary>하루 한 번 갱신이 실패하면 이만큼 뒤에 다시 해 본다. 하루에 해 보는 횟수도 묶어 호출을 아낀다.</summary>
+    private static readonly TimeSpan RefreshRetryGap = TimeSpan.FromHours(1);
+    private const int MaxDailyRefreshAttempts = 4;
+
+    // 갱신을 끝낸 날, 그리고 마지막으로 해 본 때와 그날 해 본 횟수.
     private GameDate? refreshedOn;
+    private DateTimeOffset attemptedAt;
+    private GameDate? attemptedOn;
+    private int refreshAttempts;
+    private bool isOpened;
     private bool isRefreshingOutdated;
 
     public MainModel(
@@ -177,7 +186,8 @@ internal sealed partial class MainModel : ObservableObject
 
     private bool CanAdd => CanFetch && !string.IsNullOrWhiteSpace(NewName);
 
-    public async Task OpenAsync()
+    /// <param name="at">시험에서 시각을 정해 줄 때만 쓴다.</param>
+    public async Task OpenAsync(DateTimeOffset? at = null)
     {
         _ = Update.CheckAutomaticallyAsync();
         await Library.LoadAsync();
@@ -188,15 +198,18 @@ internal sealed partial class MainModel : ObservableObject
             Selected = Items.OfType<CharacterItem>().FirstOrDefault(item => item.Character.Ocid == settings.MainCharacterOcid)
                 ?? Items.OfType<CharacterItem>().FirstOrDefault();
         }
-        await RefreshOutdatedAsync();
+        await RefreshOutdatedAsync(at);
     }
 
-    /// <summary>켜 둔 채 날짜가 바뀌었으면 하루 한 번 갱신을 다시 한다. 창이 가끔 부른다.</summary>
-    public async Task RefreshIfDayChangedAsync(GameDate? today = null)
+    /// <summary>켜 둔 채 날짜가 바뀌었거나 오늘 갱신을 끝내지 못했으면 다시 한다. 창이 가끔 부른다.</summary>
+    public async Task RefreshIfDayChangedAsync(DateTimeOffset? at = null)
     {
-        var now = today ?? GameDate.Containing(DateTimeOffset.UtcNow);
+        var now = at ?? DateTimeOffset.UtcNow;
+        var today = GameDate.Containing(now);
         // 아직 켜는 중이면 켜는 쪽이 한다.
-        if (refreshedOn is null || refreshedOn == now) return;
+        if (!isOpened || refreshedOn == today) return;
+        // 네트워크가 끊겼거나 점검 중이었으면 한 시간 뒤에, 하루 몇 번까지만 다시 해 본다.
+        if (attemptedOn == today && (refreshAttempts >= MaxDailyRefreshAttempts || now - attemptedAt < RefreshRetryGap)) return;
         await RefreshOutdatedAsync(now);
     }
 
@@ -209,12 +222,15 @@ internal sealed partial class MainModel : ObservableObject
     }
 
     /// <summary>저장된 최신 값을 하루에 한 번 뒤에서 다시 받는다. 사용자가 부른 일이 아니라 실패해도 알리지 않는다.</summary>
-    private async Task RefreshOutdatedAsync(GameDate? today = null)
+    private async Task RefreshOutdatedAsync(DateTimeOffset? at = null)
     {
-        if (isRefreshingOutdated) return;
-        var now = today ?? GameDate.Containing(DateTimeOffset.UtcNow);
-        refreshedOn = now;
-        if (access.Client is not { } client) return;
+        isOpened = true;
+        // 키가 없으면 부를 수 없다. 해 본 것으로 세지 않아, 키를 넣은 뒤의 확인에서 받는다.
+        if (isRefreshingOutdated || access.Client is not { } client) return;
+        var now = at ?? DateTimeOffset.UtcNow;
+        var today = GameDate.Containing(now);
+        refreshAttempts = attemptedOn == today ? refreshAttempts + 1 : 1;
+        (attemptedOn, attemptedAt) = (today, now);
         isRefreshingOutdated = true;
         // 받은 소식은 화면 밖 스레드에서 온다. Progress 가 만든 곳인 화면 스레드로 넘긴다.
         var refreshed = new Progress<string>(ocid =>
@@ -223,11 +239,12 @@ internal sealed partial class MainModel : ObservableObject
         });
         try
         {
-            await new SnapshotLoader(client, store).RefreshOutdatedAsync(refreshed, now);
+            await new SnapshotLoader(client, store).RefreshOutdatedAsync(refreshed, today);
+            refreshedOn = today;
         }
         catch (Exception)
         {
-            // 남은 것은 다음에 켤 때 이어진다.
+            // 남은 것은 한 시간 뒤의 확인이나 다음에 켤 때 이어진다.
         }
         finally
         {

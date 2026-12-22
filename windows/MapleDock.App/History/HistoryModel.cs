@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using MapleDock.App.Growth;
 using MapleDock.App.Shared;
 using MapleDock.Core.Models;
@@ -151,7 +152,11 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     private readonly SnapshotStore store;
     private readonly BackfillRunner runner;
     private readonly Action<GameDate> openDay;
+    /// <summary>줄을 한꺼번에 다 그리면 몇 년치 기록에서 탭이 늦게 열린다. 이만큼씩 보인다.</summary>
+    internal const int PageSize = 60;
+
     private IReadOnlyList<DayRowModel> all = [];
+    private int shown = PageSize;
 
     [ObservableProperty]
     public partial IReadOnlyList<DayRowModel>? Rows { get; private set; }
@@ -175,6 +180,13 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial string CountText { get; private set; } = "";
+
+    /// <summary>아직 보이지 않은 앞의 날이 남았다.</summary>
+    [ObservableProperty]
+    public partial bool HasMore { get; private set; }
+
+    [ObservableProperty]
+    public partial string MoreText { get; private set; } = "";
 
     // 기록이 있는 기간의 전투력 변화.
     [ObservableProperty]
@@ -244,11 +256,25 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
 
     public void Dispose() => runner.PropertyChanged -= OnRunnerChanged;
 
-    partial void OnChangedOnlyChanged(bool value) => ApplyFilter();
+    partial void OnChangedOnlyChanged(bool value)
+    {
+        shown = PageSize;
+        ApplyFilter();
+    }
+
+    [RelayCommand]
+    private void ShowMore()
+    {
+        shown += PageSize * 2;
+        ApplyFilter();
+    }
 
     private void ApplyFilter()
     {
-        Rows = ChangedOnly ? [.. all.Where(row => row.HasChange)] : all;
+        IReadOnlyList<DayRowModel> matching = ChangedOnly ? [.. all.Where(row => row.HasChange)] : all;
+        Rows = matching.Count > shown ? [.. matching.Take(shown)] : matching;
+        HasMore = matching.Count > shown;
+        MoreText = HasMore ? $"이전 기록 더 보기 ({matching.Count - shown}일 남음)" : "";
         IsFilteredEmpty = all.Count > 0 && Rows.Count == 0;
         var changed = all.Count(row => row.HasChange);
         CountText = $"기록 {all.Count}일 중 달라진 날 {changed}일";

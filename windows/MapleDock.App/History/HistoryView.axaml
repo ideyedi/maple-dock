@@ -137,6 +137,8 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </Border>
+        <Button x:Name="More" Content="{Binding MoreText}" Command="{Binding ShowMoreCommand}" HorizontalAlignment="Center"
+                IsVisible="{Binding HasMore}" />
       </StackPanel>
     </ScrollViewer>
   </Grid>

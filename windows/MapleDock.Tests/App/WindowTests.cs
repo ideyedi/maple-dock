@@ -10,6 +10,7 @@ using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Update;
 using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
 using MapleDock.Core.Update;
 
@@ -120,11 +121,61 @@ public class WindowTests : StoreTests
 
         await app.Main.RefreshIfDayChangedAsync();
         Assert.Equal(2, server.Requests.Count);
-        var tomorrow = GameDate.Containing(DateTimeOffset.UtcNow).AddDays(1);
+        var tomorrow = DateTimeOffset.UtcNow.AddDays(1);
         await app.Main.RefreshIfDayChangedAsync(tomorrow);
         Assert.Equal(["basic", "basic", "stat", "stat"], Resources(server).Order());
         await app.Main.RefreshIfDayChangedAsync(tomorrow);
         Assert.Equal(4, server.Requests.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task 갱신이_실패한_날은_한_시간_뒤에_다시_해_보고_하루_네_번에서_그친다()
+    {
+        var store = Open();
+        await SaveYesterday(store);
+        var isDown = true;
+        var server = new StubTransport(address => isDown ? (500, "") : (200, Stub.FixtureText(address.Resource())));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), server);
+        // 날짜가 넘어가지 않게 오늘 낮 12시(한국 시간)부터 센다.
+        var korea = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(9));
+        var start = new DateTimeOffset(korea.Year, korea.Month, korea.Day, 12, 0, 0, korea.Offset);
+        await app.Main.OpenAsync(start);
+        // 뒤에서 하는 호출이라 한 번에 세 번 부르고 그만둔다.
+        Assert.Equal(3, server.Requests.Count);
+
+        await app.Main.RefreshIfDayChangedAsync(start.AddMinutes(10));
+        Assert.Equal(3, server.Requests.Count);
+        await app.Main.RefreshIfDayChangedAsync(start.AddMinutes(70));
+        await app.Main.RefreshIfDayChangedAsync(start.AddMinutes(140));
+        await app.Main.RefreshIfDayChangedAsync(start.AddMinutes(210));
+        Assert.Equal(12, server.Requests.Count);
+        await app.Main.RefreshIfDayChangedAsync(start.AddMinutes(280));
+        Assert.Equal(12, server.Requests.Count);
+
+        // 다음 날에는 다시 해 보고, 되면 그날은 더 부르지 않는다.
+        isDown = false;
+        await app.Main.RefreshIfDayChangedAsync(start.AddDays(1));
+        Assert.Equal(14, server.Requests.Count);
+        await app.Main.RefreshIfDayChangedAsync(start.AddDays(1).AddMinutes(1));
+        Assert.Equal(14, server.Requests.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task 키를_나중에_넣으면_다음_확인에서_받는다()
+    {
+        var store = Open();
+        await SaveYesterday(store);
+        var server = Server.Fixtures();
+        var keys = new MemoryKeyStore();
+        var app = new TestApp(store, keys, server);
+        await app.Main.OpenAsync();
+        await app.Main.RefreshIfDayChangedAsync();
+        Assert.Empty(server.Requests);
+
+        await app.Access.SaveAsync(ApiKey.Parse("dummy")!);
+        await app.Main.RefreshIfDayChangedAsync();
+        Assert.Contains("basic", Resources(server));
+        Assert.Contains("stat", Resources(server));
     }
 
     [AvaloniaFact]

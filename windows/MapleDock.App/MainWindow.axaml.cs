@@ -69,7 +69,7 @@ public sealed partial class MainWindow : Window
         base.OnClosing(e);
         dayCheck.Stop();
         if (DataContext is not MainModel model) return;
-        RememberNormal();
+        RememberNormalNow();
         if (normal is not { } bounds) return;
         model.Placement = new WindowPlacement(
             bounds.Position.X, bounds.Position.Y, bounds.Size.Width, bounds.Size.Height, shownState == WindowState.Maximized);
@@ -89,7 +89,13 @@ public sealed partial class MainWindow : Window
         if (saved.IsMaximized) WindowState = WindowState.Maximized;
     }
 
-    private void RememberNormal()
+    /// <summary>
+    /// 최대화·최소화할 때는 창 상태가 바뀌기 전에 자리와 크기가 먼저 바뀌었다고 온다. 그때 적으면 화면 가득한 크기가
+    /// 보통 크기로 남으므로, 상태까지 바뀐 뒤에 본다.
+    /// </summary>
+    private void RememberNormal() => Dispatcher.UIThread.Post(RememberNormalNow);
+
+    private void RememberNormalNow()
     {
         if (WindowState == WindowState.Normal && IsVisible) normal = (Position, ClientSize);
     }

@@ -155,13 +155,20 @@ internal sealed class WebViewHost(string dataFolder) : NativeControlHost, IAucti
         if (isDestroyed) return;
         var restarts = failure.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited;
         // 그 밖의 프로세스(GPU 등)는 WebView2 가 스스로 다시 띄운다.
-        if (!restarts && failure.ProcessFailedKind is not (CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)) return;
+        // 멈춘 페이지는 건드리지 않는다. 잠깐 멈춘 것일 수 있고, 새로 고치면 쓰던 내용이 사라진다. 도구 막대의 새로고침이 있다.
+        if (!restarts && failure.ProcessFailedKind != CoreWebView2ProcessFailedKind.RenderProcessExited) return;
 
         var now = DateTimeOffset.UtcNow;
         recoveries.RemoveAll(time => now - time > RecoveryWindow);
         recoveries.Add(now);
         if (recoveries.Count > MaxRecoveries)
         {
+            // 닫은 컨트롤러는 건드리면 예외가 난다. 배치나 창 이동이 다시 부르지 않게 놓는다.
+            if (restarts)
+            {
+                controller?.Close();
+                controller = null;
+            }
             Failed?.Invoke(new InvalidOperationException("WebView2 가 거듭 멈췄습니다."));
             return;
         }

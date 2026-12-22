@@ -305,6 +305,8 @@ internal sealed partial class EnhancementModel : ObservableObject
         {
             EmptyTitle = isComplete ? "이 기간에는 강화하지 않았습니다" : "받아 둔 강화 이력이 없습니다";
             EmptyDescription = isComplete ? null : "위의 이력 받기를 누르면 어제까지의 이력을 받아 옵니다.";
+            // 앞서 보던 기간의 표가 빈 안내 옆에 남지 않게 한다.
+            (Tiles, CharacterRows, DayBars, ShowsCharacterRows) = ([], [], [], false);
             return;
         }
 
