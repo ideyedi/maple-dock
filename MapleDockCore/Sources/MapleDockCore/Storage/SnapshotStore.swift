@@ -42,6 +42,7 @@ public actor SnapshotStore {
             )
             """)
         try database.execute(Self.characterTable)
+        try database.execute(Self.hiddenCharacterTable)
         try database.execute(Self.absentTable)
         try database.execute(Self.dailyTable)
         try database.execute(Self.enhancementPageTable)

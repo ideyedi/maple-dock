@@ -8,6 +8,9 @@ final class CharacterLibrary {
     private(set) var isLoading = false
     var error: String?
 
+    var visibleCharacters: [SavedCharacter] { characters.filter { !$0.isHidden } }
+    var hiddenCharacters: [SavedCharacter] { characters.filter(\.isHidden) }
+
     private let access: APIAccess
     private let store: SnapshotStore
 
@@ -35,7 +38,8 @@ final class CharacterLibrary {
         await perform { [access, store] in
             guard let client = access.client else { return }
             let ocid = try Endpoint.characterID(name: name).decode(await client.data(for: .characterID(name: name))).ocid
-            // 이미 계정 캐릭터로 있으면 그대로 둔다.
+            // 이미 계정 캐릭터로 있으면 그대로 두고, 숨겨 두었으면 다시 보인다.
+            try await store.setHidden(false, ocid: ocid)
             if try await !store.characters().contains(where: { $0.ocid == ocid }) {
                 try await SnapshotLoader(client: client, store: store).refresh(.basic, ocid: ocid)
                 guard let basic = try await store.latest(.basic, ocid: ocid)?.value else { return }
@@ -48,6 +52,10 @@ final class CharacterLibrary {
 
     func remove(_ character: SavedCharacter) async {
         await perform { [store] in try await store.removeCharacter(ocid: character.ocid) }
+    }
+
+    func setHidden(_ isHidden: Bool, _ character: SavedCharacter) async {
+        await perform { [store] in try await store.setHidden(isHidden, ocid: character.ocid) }
     }
 
     private func perform(_ action: () async throws -> Void) async {

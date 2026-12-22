@@ -19,4 +19,18 @@ struct SavedCharacterTests {
         try await store.removeCharacter(ocid: "manual")
         #expect(try await store.characters().map(\.ocid) == ["new", "low"])
     }
+
+    @Test func 숨긴_캐릭터는_계정_목록을_다시_받아도_숨겨져_있다() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "MapleDock-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try SnapshotStore(fileURL: directory.appending(path: "s.sqlite"))
+        let account = [character("shown", level: 200, .account), character("gone", level: 100, .account)]
+        try await store.replaceAccountCharacters(with: account)
+        try await store.setHidden(true, ocid: "gone")
+        try await store.replaceAccountCharacters(with: account)
+        #expect(try await store.characters().map(\.isHidden) == [false, true])
+
+        try await store.setHidden(false, ocid: "gone")
+        #expect(try await store.characters().map(\.isHidden) == [false, false])
+    }
 }

@@ -13,16 +13,19 @@ public struct SavedCharacter: Sendable, Identifiable, Hashable {
     public let job: String
     public let level: Int
     public let origin: Origin
+    /// 목록에서 숨겨 둔 캐릭터인지.
+    public let isHidden: Bool
 
     public var id: String { ocid }
 
-    public init(ocid: String, name: String, world: String, job: String, level: Int, origin: Origin) {
+    public init(ocid: String, name: String, world: String, job: String, level: Int, origin: Origin, isHidden: Bool = false) {
         self.ocid = ocid
         self.name = name
         self.world = world
         self.job = job
         self.level = level
         self.origin = origin
+        self.isHidden = isHidden
     }
 }
 
@@ -58,16 +61,23 @@ extension SnapshotStore {
         )
         """
 
+    /// 계정 목록을 새로 받으면 `character` 가 통째로 바뀌므로 따로 둔다.
+    static let hiddenCharacterTable = "CREATE TABLE IF NOT EXISTS hidden_character (ocid TEXT NOT NULL PRIMARY KEY)"
+
     /// 레벨이 높은 순서.
     public func characters() throws -> [SavedCharacter] {
-        try database.rows("SELECT ocid, name, world, job, level, origin FROM character ORDER BY level DESC, name") {
+        try database.rows("""
+            SELECT ocid, name, world, job, level, origin, ocid IN (SELECT ocid FROM hidden_character)
+            FROM character ORDER BY level DESC, name
+            """) {
             SavedCharacter(
                 ocid: SQLiteDatabase.text($0, 0),
                 name: SQLiteDatabase.text($0, 1),
                 world: SQLiteDatabase.text($0, 2),
                 job: SQLiteDatabase.text($0, 3),
                 level: SQLiteDatabase.integer($0, 4),
-                origin: .init(rawValue: SQLiteDatabase.text($0, 5)) ?? .manual
+                origin: .init(rawValue: SQLiteDatabase.text($0, 5)) ?? .manual,
+                isHidden: SQLiteDatabase.integer($0, 6) != 0
             )
         }
     }
@@ -91,6 +101,15 @@ extension SnapshotStore {
             )
             for character in characters { try save(character) }
         }
+    }
+
+    public func setHidden(_ isHidden: Bool, ocid: String) throws {
+        try database.execute(
+            isHidden
+                ? "INSERT OR IGNORE INTO hidden_character (ocid) VALUES (?)"
+                : "DELETE FROM hidden_character WHERE ocid = ?",
+            [.text(ocid)]
+        )
     }
 
     /// 목록에서만 뺀다. 받아 둔 기록은 지우지 않는다.
