@@ -9,6 +9,7 @@ using MapleDock.App.Growth;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Update;
+using MapleDock.Core.Models;
 using MapleDock.Core.Storage;
 using MapleDock.Core.Sync;
 
@@ -29,6 +30,8 @@ internal sealed partial class MainModel : ObservableObject
     private bool showsHidden;
     private bool isRebuilding;
     private string? lastOcid;
+    private GameDate? refreshedOn;
+    private bool isRefreshingOutdated;
 
     public MainModel(
         ApiAccess access,
@@ -188,10 +191,31 @@ internal sealed partial class MainModel : ObservableObject
         await RefreshOutdatedAsync();
     }
 
-    /// <summary>저장된 최신 값을 하루에 한 번 뒤에서 다시 받는다. 사용자가 부른 일이 아니라 실패해도 알리지 않는다.</summary>
-    private async Task RefreshOutdatedAsync()
+    /// <summary>켜 둔 채 날짜가 바뀌었으면 하루 한 번 갱신을 다시 한다. 창이 가끔 부른다.</summary>
+    public async Task RefreshIfDayChangedAsync(GameDate? today = null)
     {
+        var now = today ?? GameDate.Containing(DateTimeOffset.UtcNow);
+        // 아직 켜는 중이면 켜는 쪽이 한다.
+        if (refreshedOn is null || refreshedOn == now) return;
+        await RefreshOutdatedAsync(now);
+    }
+
+    /// <summary>보고 있는 캐릭터를 새로 받는다(F5). 받을 수 없는 화면이면 false.</summary>
+    public bool RefreshShown()
+    {
+        if (IsAuctionOpen || Detail is not CharacterModel model || !model.RefreshCommand.CanExecute(null)) return false;
+        model.RefreshCommand.Execute(null);
+        return true;
+    }
+
+    /// <summary>저장된 최신 값을 하루에 한 번 뒤에서 다시 받는다. 사용자가 부른 일이 아니라 실패해도 알리지 않는다.</summary>
+    private async Task RefreshOutdatedAsync(GameDate? today = null)
+    {
+        if (isRefreshingOutdated) return;
+        var now = today ?? GameDate.Containing(DateTimeOffset.UtcNow);
+        refreshedOn = now;
         if (access.Client is not { } client) return;
+        isRefreshingOutdated = true;
         // 받은 소식은 화면 밖 스레드에서 온다. Progress 가 만든 곳인 화면 스레드로 넘긴다.
         var refreshed = new Progress<string>(ocid =>
         {
@@ -199,11 +223,15 @@ internal sealed partial class MainModel : ObservableObject
         });
         try
         {
-            await new SnapshotLoader(client, store).RefreshOutdatedAsync(refreshed);
+            await new SnapshotLoader(client, store).RefreshOutdatedAsync(refreshed, now);
         }
         catch (Exception)
         {
             // 남은 것은 다음에 켤 때 이어진다.
+        }
+        finally
+        {
+            isRefreshingOutdated = false;
         }
         // 보고 있지 않은 캐릭터의 레벨도 새로 받은 값으로 맞춘다.
         await Library.ReloadQuietlyAsync();
