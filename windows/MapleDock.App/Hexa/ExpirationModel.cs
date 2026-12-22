@@ -1,4 +1,5 @@
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MapleDock.App.Shared;
@@ -14,7 +15,7 @@ internal sealed record ExpirationFilterTab(ExpirationCategory? Category, string 
 
 internal sealed class ExpirationRowModel
 {
-    private static readonly IBrush ExpiredBrush = new SolidColorBrush(Color.Parse("#F2776B"));
+    private static readonly IBrush ExpiredBrush = new ImmutableSolidColorBrush(Color.Parse("#F2776B"));
 
     public required string Name { get; init; }
     public required string Subtitle { get; init; }
@@ -73,7 +74,7 @@ internal sealed record UrgencyBadge(string Text, IBrush Foreground);
 
 internal sealed partial class ExpirationModel : ObservableObject
 {
-    private static readonly IBrush ExpiredBrush = new SolidColorBrush(Color.Parse("#F2776B"));
+    private static readonly IBrush ExpiredBrush = new ImmutableSolidColorBrush(Color.Parse("#F2776B"));
     private readonly IReadOnlyList<ExpirationItem> source;
 
     [ObservableProperty]

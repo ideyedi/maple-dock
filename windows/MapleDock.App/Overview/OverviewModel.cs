@@ -1,4 +1,5 @@
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using MapleDock.App.Shared;
 using MapleDock.Core.Models;
 
@@ -6,7 +7,7 @@ namespace MapleDock.App.Overview;
 
 public sealed record DiagnosticRowModel(string Title, string Detail, string Glyph, IBrush AccentBrush)
 {
-    private static readonly IBrush OkBrush = new SolidColorBrush(Color.Parse("#6BCC5C"));
+    private static readonly IBrush OkBrush = new ImmutableSolidColorBrush(Color.Parse("#6BCC5C"));
 
     public static DiagnosticRowModel From(DiagnosticItem item) => item.Severity switch
     {
@@ -30,7 +31,7 @@ public sealed class OverviewModel(
     public Uri? WorldImage { get; } = MapleImage.World(basic.World);
     public Uri? JobImage { get; } = MapleImage.Job(basic.Job);
     public string? SummaryText { get; } = summaryText;
-    public bool HasSummaryText => summaryText is not null;
+    public bool HasSummaryText => SummaryText is not null;
     public IReadOnlyList<DiagnosticRowModel> Diagnostics { get; } =
         diagnostics is { Count: > 0 } ? [.. diagnostics.Select(DiagnosticRowModel.From)] : [];
     public bool HasDiagnostics => Diagnostics.Count > 0;
