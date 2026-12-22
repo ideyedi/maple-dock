@@ -26,7 +26,7 @@ public class MainModelTests : StoreTests
         var (app, server) = await Ready();
         var model = Assert.IsType<CharacterModel>(app.Main.Detail);
         await Until(() => model.Overview is OverviewModel);
-        Assert.Equal("2250만 5877", ((OverviewModel)model.Overview).CombatPower);
+        Assert.Equal("1234만 5678", ((OverviewModel)model.Overview).CombatPower);
         var calls = server.Requests.Count;
 
         await model.RefreshCommand.ExecuteAsync(null);

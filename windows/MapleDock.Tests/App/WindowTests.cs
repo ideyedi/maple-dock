@@ -18,7 +18,7 @@ public class WindowTests : StoreTests
         window.Show();
         await Until(() => app.Names.Any() && !app.Library.IsLoading);
         app.Main.Selected = app.Row("시험하나");
-        await Until(() => Find<SelectableTextBlock>(window, "CombatPowerText")?.Text == "2250만 5877");
+        await Until(() => Find<SelectableTextBlock>(window, "CombatPowerText")?.Text == "1234만 5678");
         Assert.True(window.GetVisualDescendants().OfType<ExperienceBar>().Single().IsEffectivelyVisible);
         Assert.Equal(app.Main.Selected, Find<ListBox>(window, "List")?.SelectedItem);
 

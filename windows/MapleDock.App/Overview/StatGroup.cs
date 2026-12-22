@@ -35,7 +35,7 @@ public sealed record StatGroup(string Title, IReadOnlyList<StatLine> Lines)
         if (value is null) return "-";
         // 큰 수는 전투력과 같은 표기로 맞춘다.
         if (long.TryParse(value, out var integer) && integer >= 1_000_000) return integer.ToKoreanGrouped();
-        // "85.00" 처럼 뒤에 붙는 0 은 뗀다.
+        // "75.00" 처럼 뒤에 붙는 0 은 뗀다.
         return decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var number)
             ? number.ToString("#,0.##", CultureInfo.InvariantCulture) + unit
             : value + unit;

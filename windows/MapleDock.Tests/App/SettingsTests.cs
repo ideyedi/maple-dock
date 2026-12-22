@@ -59,7 +59,7 @@ public class SettingsTests : StoreTests
     }
 
     [Theory]
-    [InlineData("85.00", "%", "85%"), InlineData("12.34", "%", "12.34%"), InlineData("22505877", "", "2250만 5877")]
+    [InlineData("75.00", "%", "75%"), InlineData("12.34", "%", "12.34%"), InlineData("12345678", "", "1234만 5678")]
     [InlineData("50000", "", "50,000"), InlineData(null, "%", "-"), InlineData("없음", "", "없음")]
     public void 스탯_표기(string? value, string unit, string expected) => Assert.Equal(expected, StatGroup.Text(value, unit));
 }

@@ -18,7 +18,7 @@ public class SnapshotTests : StoreTests
         var reopened = Open();
         await Loader(transport, reopened).LoadRecordAsync(CharacterResource.Stat, "a", Date, cancellation: Cancellation);
         Assert.Single(transport.Requests);
-        Assert.Equal(22_505_877, (await reopened.RecordIfCompleteAsync(CharacterResource.Stat, "a", Date))?.CombatPower);
+        Assert.Equal(12_345_678, (await reopened.RecordIfCompleteAsync(CharacterResource.Stat, "a", Date))?.CombatPower);
     }
 
     [Fact]

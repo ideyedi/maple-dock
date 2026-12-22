@@ -1,6 +1,6 @@
 namespace MapleDock.Core.Models;
 
-/// <summary>하루 동안 오른 레벨. 경험치 비율까지 넣어 272 레벨 50% 를 272.5 로 센다.</summary>
+/// <summary>하루 동안 오른 레벨. 경험치 비율까지 넣어 250 레벨 50% 를 250.5 로 센다.</summary>
 /// <param name="WeeklyAverage">이날까지 7일의 하루 평균. 그중 값이 있는 날이 나흘이 안 되면 null.</param>
 public sealed record DailyGrowth(GameDate Date, double Levels, double? WeeklyAverage)
 {
@@ -18,6 +18,6 @@ public sealed record DailyGrowth(GameDate Date, double Levels, double? WeeklyAve
         })];
     }
 
-    /// <summary>레벨과 경험치 비율을 이은 값. 272 레벨 50% 는 272.5.</summary>
+    /// <summary>레벨과 경험치 비율을 이은 값. 250 레벨 50% 는 250.5.</summary>
     public static double? Height(DailyRecord record) => record.Level + (record.ExperienceRate ?? 0) / 100;
 }

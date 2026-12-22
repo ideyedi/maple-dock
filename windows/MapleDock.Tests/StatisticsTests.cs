@@ -17,7 +17,7 @@ public class StatisticsTests
     [Fact]
     public void 빈_날과_빈_값은_뺀다() => Assert.Equal(
         [First.AddDays(5)],
-        DailyGrowth.From([Record(0, 270), Record(2, 271), Record(3, null), Record(4, 272), Record(5, 272.5)]).Select(day => day.Date));
+        DailyGrowth.From([Record(0, 248), Record(2, 249), Record(3, null), Record(4, 250), Record(5, 250.5)]).Select(day => day.Date));
 
     [Fact]
     public void 평균은_최근_7일만_본다()

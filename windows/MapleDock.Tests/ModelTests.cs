@@ -4,7 +4,7 @@ using MapleDock.Core.OpenApi;
 
 namespace MapleDock.Tests;
 
-/// <summary>basic, stat, item-equipment 는 실제 응답에서 개인 정보를 지운 것이고, character-list 는 스펙을 보고 만든 것이다.</summary>
+/// <summary>시험 자료는 응답 형식만 맞추고 값은 모두 지어냈다.</summary>
 public class ModelTests
 {
     private static ItemEquipment Equipment => Endpoint.Character(CharacterResource.ItemEquipment, "x").Decode(Stub.Fixture("item-equipment"));
@@ -14,7 +14,7 @@ public class ModelTests
     {
         var character = Endpoint.CharacterList.Decode(Stub.Fixture("character-list")).Accounts[0].Characters[0];
         Assert.Equal("ocid-1", character.Ocid);
-        Assert.Equal(272, character.Level);
+        Assert.Equal(251, character.Level);
     }
 
     [Fact]
@@ -22,11 +22,11 @@ public class ModelTests
     {
         var basic = Endpoint.Character(CharacterResource.Basic, "x").Decode(Stub.Fixture("basic"));
         Assert.Equal("시험캐릭터", basic.Name);
-        Assert.Equal("챌린저스3", basic.World);
-        Assert.Equal(272, basic.Level);
-        Assert.Equal(4_932_334_471_545, basic.Experience);
-        Assert.Equal("89.334", basic.ExperienceRate);
-        Assert.Equal(Stub.Day("2026-12-17"), basic.CreatedOn);
+        Assert.Equal("스카니아", basic.World);
+        Assert.Equal(251, basic.Level);
+        Assert.Equal(1_234_567_890_123, basic.Experience);
+        Assert.Equal("45.678", basic.ExperienceRate);
+        Assert.Equal(Stub.Day("2024-02-03"), basic.CreatedOn);
     }
 
     [Fact]
@@ -34,8 +34,8 @@ public class ModelTests
     {
         var stat = Endpoint.Character(CharacterResource.Stat, "x").Decode(Stub.Fixture("stat"));
         Assert.Equal(44, stat.Stats.Count);
-        Assert.Equal(22_505_877, stat.CombatPower);
-        Assert.Equal("328.00", stat["보스 몬스터 데미지"]);
+        Assert.Equal(12_345_678, stat.CombatPower);
+        Assert.Equal("200.00", stat["보스 몬스터 데미지"]);
         Assert.Null(stat["없는 스탯"]);
     }
 
@@ -51,14 +51,14 @@ public class ModelTests
     public void 장비_옵션과_잠재능력()
     {
         var hat = Equipment.Equipped.Single(item => item.Slot == "모자");
-        Assert.Equal(18, hat.Starforce);
-        Assert.Equal(293, hat.Total[ItemOption.Int]);
+        Assert.Equal(11, hat.Starforce);
+        Assert.Equal(100, hat.Total[ItemOption.Luk]);
         Assert.Equal(
-            hat.Total[ItemOption.Int],
-            hat.Base[ItemOption.Int] + hat.Additional[ItemOption.Int] + hat.Scroll[ItemOption.Int] + hat.StarforceBonus[ItemOption.Int]);
-        Assert.Equal(new Potential("레전드리", ["스킬 재사용 대기시간 -2초", "INT +9%"]), hat.Potential);
-        Assert.Equal(12, hat.ScrollUpgrades);
-        Assert.Equal(DateTimeOffset.Parse("2027-05-26T23:59:00+09:00"), hat.Expiry?.At);
+            hat.Total[ItemOption.Luk],
+            hat.Base[ItemOption.Luk] + hat.Additional[ItemOption.Luk] + hat.Scroll[ItemOption.Luk] + hat.StarforceBonus[ItemOption.Luk]);
+        Assert.Equal(new Potential("유니크", ["LUK +5%", "공격력 +7%"]), hat.Potential);
+        Assert.Equal(4, hat.ScrollUpgrades);
+        Assert.Equal(DateTimeOffset.Parse("2030-01-02T23:59:00+09:00"), hat.Expiry?.At);
         Assert.Null(Equipment.Equipped.Single(item => item.Slot == "반지1").Potential);
     }
 
@@ -70,7 +70,7 @@ public class ModelTests
     }
 
     [Theory]
-    [InlineData(0, "0"), InlineData(9_999, "9999"), InlineData(22_505_877, "2250만 5877"), InlineData(100_000_000, "1억"), InlineData(-10_001, "-1만 1")]
+    [InlineData(0, "0"), InlineData(9_999, "9999"), InlineData(12_345_678, "1234만 5678"), InlineData(100_000_000, "1억"), InlineData(-10_001, "-1만 1")]
     [InlineData(long.MinValue, "-922경 3372조 368억 5477만 5808")]
     public void 만_단위로_끊는다(long number, string expected) => Assert.Equal(expected, number.ToKoreanGrouped());
 

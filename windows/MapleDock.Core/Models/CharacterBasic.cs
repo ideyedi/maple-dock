@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace MapleDock.Core.Models;
 
 /// <param name="ExperienceRate">현재 레벨에서 채운 경험치 비율(%). 응답 그대로의 문자열이다.</param>
-/// <param name="CreatedOn">생성일. 응답은 `2026-12-17T00:00+09:00` 형식이다.</param>
+/// <param name="CreatedOn">생성일. 응답은 `2024-02-03T00:00+09:00` 형식이다.</param>
 public sealed record CharacterBasic(
     string Name,
     string World,

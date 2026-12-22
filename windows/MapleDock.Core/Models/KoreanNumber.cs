@@ -2,7 +2,7 @@ namespace MapleDock.Core.Models;
 
 public static class KoreanNumber
 {
-    /// <summary>게임처럼 만 단위로 끊어 쓴다. 22505877 → "2250만 5877"</summary>
+    /// <summary>게임처럼 만 단위로 끊어 쓴다. 12345678 → "1234만 5678"</summary>
     public static string ToKoreanGrouped(this long number)
     {
         var rest = decimal.ToUInt64(Math.Abs((decimal)number));

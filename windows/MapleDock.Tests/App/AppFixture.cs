@@ -73,8 +73,8 @@ internal static class Server
     {
         "character/list" => """
             {"account_list":[{"account_id":"account","character_list":[
-              {"ocid":"ocid-1","character_name":"시험하나","world_name":"챌린저스3","character_class":"비숍","character_level":272},
-              {"ocid":"ocid-2","character_name":"시험둘","world_name":"스카니아","character_class":"은월","character_level":261},
+              {"ocid":"ocid-1","character_name":"시험하나","world_name":"크로아","character_class":"비숍","character_level":251},
+              {"ocid":"ocid-2","character_name":"시험둘","world_name":"스카니아","character_class":"은월","character_level":240},
               {"ocid":"ocid-3","character_name":"시험셋","world_name":"스카니아","character_class":"아란","character_level":200}]}]}
             """,
         "id" => """{"ocid":"ocid-9"}""",
