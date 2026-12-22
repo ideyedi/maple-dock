@@ -7,6 +7,7 @@ final class AppServices {
     let store: SnapshotStore
     let library: CharacterLibrary
     let backfill: BackfillRunner
+    let enhancement: EnhancementModel
     let auction = AuctionSession()
 
     init(access: APIAccess, store: SnapshotStore) {
@@ -14,6 +15,7 @@ final class AppServices {
         self.store = store
         library = CharacterLibrary(access: access, store: store)
         backfill = BackfillRunner(access: access, store: store)
+        enhancement = EnhancementModel(access: access, store: store)
     }
 
     static func live() throws -> AppServices {

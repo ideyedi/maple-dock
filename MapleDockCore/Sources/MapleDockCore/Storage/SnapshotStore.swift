@@ -44,6 +44,9 @@ public actor SnapshotStore {
         try database.execute(Self.characterTable)
         try database.execute(Self.absentTable)
         try database.execute(Self.dailyTable)
+        try database.execute(Self.enhancementPageTable)
+        try database.execute(Self.starforceTable)
+        try database.execute(Self.potentialTable)
     }
 
     public func record<Response>(
@@ -120,7 +123,7 @@ public actor SnapshotStore {
         decodedLatest[LatestKey(ocid: ocid, resource: resource.name)] = nil
     }
 
-    private static func compress(_ body: Data) throws -> Data {
+    static func compress(_ body: Data) throws -> Data {
         try (body as NSData).compressed(using: .zlib) as Data
     }
 

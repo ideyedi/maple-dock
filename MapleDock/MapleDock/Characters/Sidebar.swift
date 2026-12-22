@@ -3,6 +3,7 @@ import SwiftUI
 
 enum Destination: Hashable {
     case character(ocid: String)
+    case enhancement
     case auction
 }
 
@@ -25,6 +26,10 @@ struct Sidebar: View {
                             }
                         }
                 }
+            }
+            Section("계정") {
+                Label("강화 통계", systemImage: "star")
+                    .tag(Destination.enhancement)
             }
             Section("거래") {
                 Label("웹 옥션", systemImage: "storefront")

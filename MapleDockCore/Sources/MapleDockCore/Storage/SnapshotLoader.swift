@@ -8,8 +8,8 @@ public actor SnapshotLoader {
         let date: GameDate
     }
 
-    private let client: OpenAPIClient
-    private let store: SnapshotStore
+    let client: OpenAPIClient
+    let store: SnapshotStore
     private var loading: [RecordKey: Task<Void, any Error>] = [:]
 
     public init(client: OpenAPIClient, store: SnapshotStore) {
