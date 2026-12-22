@@ -1,4 +1,5 @@
 using MapleDock.App.Characters;
+using MapleDock.App.Equipment;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
@@ -25,7 +26,8 @@ public class MainModelTests : StoreTests
     {
         var (app, server) = await Ready();
         var model = Assert.IsType<CharacterModel>(app.Main.Detail);
-        await Until(() => model.Overview is OverviewModel);
+        // 처음 받기가 끝나기 전에 다시 부르면 아무 일도 하지 않으므로 끝날 때까지 기다린다.
+        await Until(() => model.Overview is OverviewModel && !model.IsRefreshing);
         Assert.Equal("1234만 5678", ((OverviewModel)model.Overview).CombatPower);
         var calls = server.Requests.Count;
 
@@ -139,6 +141,46 @@ public class MainModelTests : StoreTests
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetAsync(Core.OpenApi.Endpoint.CharacterList, cancellation: Cancellation));
         }
         Assert.Equal(calls, server.Requests.Count);
+    }
+
+    [Fact]
+    public async Task 옥션은_보던_캐릭터를_이어_가고_캐릭터_옆에_나란히_연다()
+    {
+        var (app, _) = await Ready();
+        app.Main.Selected = app.Row("시험둘");
+        app.Main.Selected = app.PageRow(Destination.Auction);
+        Assert.Equal("시험둘", app.Main.SwitcherName);
+        Assert.Equal("시험둘 · 스카니아 · Lv.240", app.Main.Auction?.Character?.Text);
+
+        app.Main.ToggleAuctionSplitCommand.Execute(null);
+        Assert.Equal((false, true), (app.Main.IsAuctionOpen, app.Main.IsSplitActive));
+        Assert.Equal(app.Row("시험둘"), app.Main.Selected);
+        app.Main.Selected = app.Row("시험셋");
+        Assert.Equal("시험셋 · 스카니아 · Lv.200", app.Main.Auction?.Character?.Text);
+    }
+
+    [Fact]
+    public async Task 값이_그대로면_탭_화면을_다시_만들지_않아_고른_것이_남는다()
+    {
+        var store = Open();
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        await app.Main.OpenAsync();
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => model.Overview is OverviewModel && !model.IsRefreshing);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Equipment);
+        var page = Assert.IsType<EquipmentModel>(model.PageContent);
+
+        // 15분 안이라 다시 받지 않는다. 뒤에서 다시 읽거나 다른 탭에 다녀와도 같은 화면이다.
+        await model.RefreshCommand.ExecuteAsync(null);
+        await model.ReloadAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Equipment);
+        Assert.Same(page, model.PageContent);
+
+        // 새로 받은 값이 오면 그 값으로 다시 만든다.
+        await store.SaveLatestAsync(Stub.Utf8(Stub.FixtureText("item-equipment")), Core.Models.CharacterResource.ItemEquipment, model.Ocid, DateTimeOffset.UtcNow.AddMinutes(1));
+        await model.ReloadAsync();
+        Assert.NotSame(page, Assert.IsType<EquipmentModel>(model.PageContent));
     }
 
     private async Task<(TestApp App, StubTransport Server)> Ready()

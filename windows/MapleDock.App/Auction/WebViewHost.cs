@@ -38,6 +38,13 @@ internal sealed class WebViewHost(string dataFolder) : NativeControlHost, IAucti
         }
     }
 
+    public void Back()
+    {
+        if (controller?.CoreWebView2 is { CanGoBack: true } web) web.GoBack();
+    }
+
+    public void Reload() => controller?.CoreWebView2.Reload();
+
     public async Task ClearDataAsync() => await (await ready.Task).Profile.ClearBrowsingDataAsync();
 
     protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent)

@@ -8,35 +8,52 @@
     <KeyBinding Gesture="Ctrl+R" Command="{Binding RefreshCommand}" />
   </UserControl.KeyBindings>
   <DockPanel>
-    <Border DockPanel.Dock="Top" Padding="20,10" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
-      <Grid ColumnDefinitions="*,Auto">
+    <Border DockPanel.Dock="Top" Padding="20,14,12,6">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
         <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-          <TextBlock Text="{Binding HeaderName}" FontWeight="SemiBold" VerticalAlignment="Center" />
-          <TextBlock Classes="muted number" Text="{Binding Subtitle}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding HeaderName}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="muted number" Text="{Binding Subtitle}" VerticalAlignment="Center" Margin="0,3,0,0" />
         </StackPanel>
-        <Button Grid.Column="1" Content="새로고침" Command="{Binding RefreshCommand}" ToolTip.Tip="F5"
-                HorizontalAlignment="Right" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <!-- 웹 옥션은 캐릭터를 골라 들어가므로 캐릭터 화면에서 바로 옆에 연다. -->
+          <Button x:Name="AuctionButton" Classes="ghost" Command="{Binding AuctionCommand}" IsVisible="{Binding HasAuction}"
+                  ToolTip.Tip="이 캐릭터 옆에 웹 옥션 열기 · 닫기">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Classes="icon" Text="&#xE719;" FontSize="13" />
+              <TextBlock Text="옥션" />
+            </StackPanel>
+          </Button>
+          <Button Classes="ghost" Command="{Binding RefreshCommand}" ToolTip.Tip="최신 값 다시 받기 (F5)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Classes="icon" Text="&#xE72C;" FontSize="13" />
+              <TextBlock Text="새로고침" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
       </Grid>
     </Border>
     <!-- 전용 탭 막대: 9개 탭이 좁은 분할 뷰에서도 겹치지 않고 가로 스크롤되도록 한다. -->
-    <Border DockPanel.Dock="Top" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
       <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-        <ItemsControl ItemsSource="{Binding PageTabs}" Margin="12,0">
+        <ItemsControl ItemsSource="{Binding PageTabs}" Margin="8,0">
           <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="characters:CharacterPageTab">
-              <Button Background="Transparent" BorderThickness="0" Padding="0" CornerRadius="0"
+              <Button Classes="ghost" Padding="0" CornerRadius="6,6,0,0"
                       Tag="{Binding Page}" Click="OnSelectPage">
                 <StackPanel>
-                  <StackPanel Orientation="Horizontal" Spacing="4" Margin="14,9">
-                    <TextBlock Text="{Binding Title}" Foreground="{Binding Foreground}" FontSize="13" />
-                    <TextBlock Text="{Binding Badge}" Foreground="{StaticResource MapleBrush}"
-                               FontSize="11" FontWeight="SemiBold" Classes="number"
-                               VerticalAlignment="Center" IsVisible="{Binding HasBadge}" />
+                  <StackPanel Orientation="Horizontal" Spacing="5" Margin="12,9,12,8">
+                    <TextBlock Text="{Binding Title}" Foreground="{Binding Foreground}" FontSize="14" />
+                    <Border Background="{StaticResource MapleBrush}" CornerRadius="8" Padding="5,0" MinWidth="16" Height="16"
+                            VerticalAlignment="Center" IsVisible="{Binding HasBadge}">
+                      <TextBlock Text="{Binding Badge}" Foreground="{StaticResource OnMapleBrush}"
+                                 FontSize="11" FontWeight="SemiBold" Classes="number"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
                   </StackPanel>
-                  <Border Height="2" Margin="10,0" CornerRadius="1" Background="{Binding IndicatorBrush}" />
+                  <Border Height="2" Margin="12,0" CornerRadius="1" Background="{Binding IndicatorBrush}" />
                 </StackPanel>
               </Button>
             </DataTemplate>
@@ -44,17 +61,17 @@
         </ItemsControl>
       </ScrollViewer>
     </Border>
-    <Border DockPanel.Dock="Top" Padding="20,8" Background="{StaticResource RaisedBrush}"
+    <Border DockPanel.Dock="Top" Classes="banner"
             IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <TextBlock x:Name="NoticeText" Text="{Binding Notice}" TextWrapping="Wrap" />
+      <TextBlock x:Name="NoticeText" FontSize="13" Text="{Binding Notice}" TextWrapping="Wrap" />
     </Border>
-    <Border DockPanel.Dock="Top" Padding="20,8" Background="{StaticResource RaisedBrush}"
+    <Border DockPanel.Dock="Top" Padding="12,8,12,8" Background="{StaticResource SurfaceBrush}"
             BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1"
             IsVisible="{Binding ShowsDayBar}">
       <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="8">
-        <Button Content="◀" Padding="8,4" Command="{Binding ShowEarlierDayCommand}" IsEnabled="{Binding CanShowEarlierDay}" ToolTip.Tip="앞 기록" />
+        <Button Classes="ghost icon" Content="&#xE76B;" Command="{Binding ShowEarlierDayCommand}" IsEnabled="{Binding CanShowEarlierDay}" ToolTip.Tip="앞 기록" />
         <TextBlock Grid.Column="1" Classes="number" FontWeight="SemiBold" Text="{Binding DayBarText}" VerticalAlignment="Center" />
-        <Button Grid.Column="2" Content="▶" Padding="8,4" Command="{Binding ShowLaterDayCommand}" IsEnabled="{Binding CanShowLaterDay}" ToolTip.Tip="뒤 기록" />
+        <Button Grid.Column="2" Classes="ghost icon" Content="&#xE76C;" Command="{Binding ShowLaterDayCommand}" IsEnabled="{Binding CanShowLaterDay}" ToolTip.Tip="뒤 기록" />
         <Button Grid.Column="4" Content="최신 값 보기" Command="{Binding ShowLatestCommand}" />
       </Grid>
     </Border>

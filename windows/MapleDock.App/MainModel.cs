@@ -28,6 +28,7 @@ internal sealed partial class MainModel : ObservableObject
     private SidebarItem? selected;
     private bool showsHidden;
     private bool isRebuilding;
+    private string? lastOcid;
 
     public MainModel(
         ApiAccess access,
@@ -81,18 +82,14 @@ internal sealed partial class MainModel : ObservableObject
     public partial AuctionModel? Auction { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsSplitButton), nameof(IsSplitActive))]
+    [NotifyPropertyChangedFor(nameof(IsSplitActive))]
     public partial bool IsAuctionOpen { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSplitActive), nameof(SplitButtonText))]
+    [NotifyPropertyChangedFor(nameof(IsSplitActive))]
     public partial bool IsAuctionSplit { get; private set; }
 
-    public bool ShowsSplitButton => !IsAuctionOpen;
-
     public bool IsSplitActive => IsAuctionSplit && !IsAuctionOpen;
-
-    public string SplitButtonText => IsAuctionSplit ? "분할 닫기" : "옥션 분할";
 
     public string MainCharacterOcid => settings.MainCharacterOcid;
 
@@ -101,8 +98,11 @@ internal sealed partial class MainModel : ObservableObject
         get
         {
             if (selected is CharacterItem item) return item.Character;
-            return SortedVisible().FirstOrDefault(character => character.Ocid == settings.MainCharacterOcid)
-                ?? SortedVisible().FirstOrDefault();
+            // 옥션이나 설정을 보는 동안에는 마지막으로 보던 캐릭터를 이어 간다.
+            var visible = SortedVisible();
+            return visible.FirstOrDefault(character => character.Ocid == lastOcid)
+                ?? visible.FirstOrDefault(character => character.Ocid == settings.MainCharacterOcid)
+                ?? visible.FirstOrDefault();
         }
     }
 
@@ -199,10 +199,18 @@ internal sealed partial class MainModel : ObservableObject
         Rebuild();
     }
 
+    /// <summary>캐릭터 화면 옆에 웹 옥션을 나란히 연다.</summary>
     [RelayCommand]
     private void ToggleAuctionSplit()
     {
-        if (IsAuctionOpen) return;
+        if (IsAuctionOpen)
+        {
+            // 옥션만 보고 있었으면 보던 캐릭터 옆으로 옮긴다.
+            if (ActiveCharacter is not { } active || Items.OfType<CharacterItem>().FirstOrDefault(item => item.Character.Ocid == active.Ocid) is not { } row) return;
+            IsAuctionSplit = true;
+            Selected = row;
+            return;
+        }
         if (!IsAuctionSplit) Auction = auction;
         IsAuctionSplit = !IsAuctionSplit;
     }
@@ -295,6 +303,7 @@ internal sealed partial class MainModel : ObservableObject
         OnPropertyChanged(nameof(SwitcherIsMain));
         OnPropertyChanged(nameof(HasCharacters));
         OnPropertyChanged(nameof(MainCharacterOcid));
+        auction.Character = ActiveCharacter is { } active ? new AuctionCharacter(active.Name, active.World, active.Level) : null;
     }
 
     private void Rebuild()
@@ -390,7 +399,8 @@ internal sealed partial class MainModel : ObservableObject
     private void Show(string ocid)
     {
         Close();
-        var model = new CharacterModel(ocid, access, store, backfill);
+        lastOcid = ocid;
+        var model = new CharacterModel(ocid, access, store, backfill) { AuctionCommand = ToggleAuctionSplitCommand };
         Detail = model;
         _ = model.OpenAsync();
     }

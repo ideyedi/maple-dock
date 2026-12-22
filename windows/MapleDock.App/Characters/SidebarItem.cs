@@ -7,11 +7,15 @@ namespace MapleDock.App.Characters;
 public abstract record SidebarItem
 {
     public virtual bool IsSelectable => true;
+
+    /// <summary>누를 것이 없는 줄은 마우스를 올려도 반응하지 않는다.</summary>
+    public virtual bool IsClickable => true;
 }
 
 public sealed record HeaderItem(string Title) : SidebarItem
 {
     public override bool IsSelectable => false;
+    public override bool IsClickable => false;
 }
 
 /// <summary>누르면 숨긴 캐릭터를 펼치거나 접는다.</summary>
@@ -34,6 +38,17 @@ public sealed record CharacterItem(SavedCharacter Character, bool IsMain = false
     };
 }
 
-public sealed record PageItem(Destination Destination, string Title) : SidebarItem;
+public sealed record PageItem(Destination Destination, string Title) : SidebarItem
+{
+    /// <summary>Segoe Fluent Icons 의 그림 글자.</summary>
+    public string Glyph => Destination switch
+    {
+        Destination.Enhancement => "\uE9D2",
+        Destination.Auction => "\uE719",
+        _ => "\uE713",
+    };
+
+    public bool IsAuction => Destination == Destination.Auction;
+}
 
 public enum Destination { Enhancement, Auction, Settings }

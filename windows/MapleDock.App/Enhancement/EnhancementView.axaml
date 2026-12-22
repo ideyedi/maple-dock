@@ -4,9 +4,9 @@
              x:Class="MapleDock.App.Enhancement.EnhancementView"
              x:DataType="enhancement:EnhancementModel">
   <DockPanel>
-    <Border DockPanel.Dock="Top" Padding="20,12" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+    <Border DockPanel.Dock="Top" Padding="20,14" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
       <StackPanel Orientation="Horizontal" Spacing="12">
-        <TextBlock Text="강화 통계" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <TextBlock Text="강화 통계" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
         <TextBlock Classes="muted" Text="계정 전체의 스타포스, 큐브, 잠재능력 재설정" VerticalAlignment="Center" />
       </StackPanel>
     </Border>

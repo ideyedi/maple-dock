@@ -27,6 +27,33 @@ public class AuctionTests : StoreTests
         Assert.Equal((true, 3, "지웠습니다"), (browser.IsCleared, browser.Opened.Count, model.ClearResult));
     }
 
+    [Fact]
+    public void 로그인_화면에서는_로그인_유지를_안내하고_캐릭터_선택_화면을_연다()
+    {
+        var browser = new FakeBrowser();
+        var model = new AuctionModel("unused");
+        model.Attach(browser);
+        Assert.False(model.IsSigningIn);
+        browser.Move("https://nxlogin.nexon.com/auth/login?accesscode=1");
+        Assert.True(model.IsSigningIn);
+        browser.Move(Home + "buy");
+        Assert.False(model.IsSigningIn);
+        model.GoCharacterSelectCommand.Execute(null);
+        Assert.Equal(Home + "character-select", browser.Opened[^1]);
+    }
+
+    [Fact]
+    public void 보고_있는_캐릭터가_옥션을_쓸_수_있는지_알린다()
+    {
+        var model = new AuctionModel("unused");
+        Assert.False(model.HasCharacter);
+        model.Character = new AuctionCharacter("시험하나", "크로아", 251);
+        Assert.Equal(("시험하나 · 크로아 · Lv.251", false), (model.Character.Text, model.IsCharacterBlocked));
+        model.Character = new AuctionCharacter("시험넷", "크로아", 199);
+        Assert.True(model.IsCharacterBlocked);
+        Assert.Equal("웹 옥션은 200레벨부터 쓸 수 있습니다", model.CharacterHint);
+    }
+
     [Theory]
     [InlineData("https://nexon.com.example.org/a", "nexon.com.example.org"), InlineData("http://nexon.com/", "http://nexon.com")]
     [InlineData("https://nexon.com@example.org/", "example.org"), InlineData("https://nex\u043En.com/", "xn--nexn-75d.com")]
@@ -63,6 +90,8 @@ public class AuctionTests : StoreTests
 
         public void Move(string address) => Moved?.Invoke(new Uri(address));
         public void Open(Uri address) => Opened.Add(address.AbsoluteUri);
+        public void Back() { }
+        public void Reload() { }
         public Task ClearDataAsync()
         {
             IsCleared = !IsBroken;
