@@ -26,6 +26,7 @@ private struct EquipmentBoard: View {
                 VStack(alignment: .leading, spacing: 14) {
                     presetPicker
                     grid
+                    EquipmentSummary(statistics: EquipmentStatistics(items: equipment.items(inPreset: preset)))
                 }
                 .padding(.vertical, 20)
             }
