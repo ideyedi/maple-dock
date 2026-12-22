@@ -21,29 +21,32 @@ extension Endpoint where Response == CharacterID {
     }
 }
 
-// date 를 생략하면 최신 값이 온다. 오늘 날짜를 넣으면 오류가 난다.
-extension Endpoint where Response == CharacterBasic {
-    public static func basic(ocid: String, on date: GameDate? = nil) -> Self {
-        character("basic", ocid: ocid, on: date)
-    }
+/// 캐릭터별로 조회하는 정보. 날짜별 기록을 남기는 단위이기도 하다.
+public struct CharacterResource<Response: Decodable & Sendable>: Sendable {
+    let name: String
 }
 
-extension Endpoint where Response == CharacterStat {
-    public static func stat(ocid: String, on date: GameDate? = nil) -> Self {
-        character("stat", ocid: ocid, on: date)
-    }
+extension CharacterResource where Response == CharacterBasic {
+    public static var basic: Self { Self(name: "basic") }
 }
 
-extension Endpoint where Response == ItemEquipment {
-    public static func itemEquipment(ocid: String, on date: GameDate? = nil) -> Self {
-        character("item-equipment", ocid: ocid, on: date)
-    }
+extension CharacterResource where Response == CharacterStat {
+    public static var stat: Self { Self(name: "stat") }
+}
+
+extension CharacterResource where Response == ItemEquipment {
+    public static var itemEquipment: Self { Self(name: "item-equipment") }
 }
 
 extension Endpoint {
-    private static func character(_ name: String, ocid: String, on date: GameDate?) -> Self {
+    /// 날짜를 생략하면 최신 값이 온다. 오늘 날짜를 넣으면 오류가 난다.
+    public static func character(
+        _ resource: CharacterResource<Response>,
+        ocid: String,
+        on date: GameDate? = nil
+    ) -> Self {
         var query = [URLQueryItem(name: "ocid", value: ocid)]
         if let date { query.append(URLQueryItem(name: "date", value: date.description)) }
-        return Self(path: "character/\(name)", query: query)
+        return Self(path: "character/\(resource.name)", query: query)
     }
 }

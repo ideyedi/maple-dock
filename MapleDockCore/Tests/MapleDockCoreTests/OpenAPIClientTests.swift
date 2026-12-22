@@ -3,21 +3,6 @@ import Synchronization
 import Testing
 @testable import MapleDockCore
 
-private final class StubTransport: HTTPTransport {
-    let requests = Mutex<[URLRequest]>([])
-    private let result: Result<(Int, String), URLError>
-
-    init(_ status: Int, _ body: String) { result = .success((status, body)) }
-    init(_ error: URLError) { result = .failure(error) }
-
-    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        requests.withLock { $0.append(request) }
-        let (status, body) = try result.get()
-        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
-        return (Data(body.utf8), response)
-    }
-}
-
 struct OpenAPIClientTests {
     private func client(_ transport: StubTransport, perDay: Int = 10) throws -> OpenAPIClient {
         OpenAPIClient(
@@ -29,7 +14,7 @@ struct OpenAPIClientTests {
 
     @Test func 주소와_키_헤더() async throws {
         let transport = StubTransport(200, "{}")
-        _ = try await client(transport).data(for: .stat(ocid: "abc", on: GameDate("2026-12-21")))
+        _ = try await client(transport).data(for: .character(.stat, ocid: "abc", on: GameDate("2026-12-21")))
         let request = try #require(transport.requests.withLock { $0.first })
         #expect(request.url?.absoluteString
             == "https://open.api.nexon.com/maplestory/v1/character/stat?ocid=abc&date=2026-12-21")
@@ -38,7 +23,7 @@ struct OpenAPIClientTests {
 
     @Test func 최신_값은_날짜를_넣지_않는다() async throws {
         let transport = StubTransport(200, "{}")
-        _ = try await client(transport).data(for: .basic(ocid: "abc"))
+        _ = try await client(transport).data(for: .character(.basic, ocid: "abc"))
         #expect(transport.requests.withLock { $0.first?.url?.query() } == "ocid=abc")
     }
 
@@ -75,7 +60,7 @@ struct OpenAPIClientTests {
     @Test func 네트워크_오류에_주소를_싣지_않는다() async throws {
         let failure = URLError(.timedOut, userInfo: [NSURLErrorFailingURLErrorKey: URL(string: "https://host/?ocid=secret")!])
         let client = try client(StubTransport(failure))
-        let error = await #expect(throws: OpenAPIError.self) { try await client.data(for: .basic(ocid: "secret")) }
+        let error = await #expect(throws: OpenAPIError.self) { try await client.data(for: .character(.basic, ocid: "secret")) }
         #expect(error == .network(.timedOut))
         #expect(!String(reflecting: error).contains("secret"))
     }

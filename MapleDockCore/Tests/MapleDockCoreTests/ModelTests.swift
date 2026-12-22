@@ -17,7 +17,7 @@ struct ModelTests {
     }
 
     @Test func 기본_정보() throws {
-        let basic = try Endpoint.basic(ocid: "x").decode(fixture("basic"))
+        let basic = try Endpoint.character(.basic, ocid: "x").decode(fixture("basic"))
         #expect(basic.name == "시험캐릭터")
         #expect(basic.world == "챌린저스3")
         #expect(basic.level == 272)
@@ -26,7 +26,7 @@ struct ModelTests {
     }
 
     @Test func 스탯() throws {
-        let stat = try Endpoint.stat(ocid: "x").decode(fixture("stat"))
+        let stat = try Endpoint.character(.stat, ocid: "x").decode(fixture("stat"))
         #expect(stat.stats.count == 44)
         #expect(stat.combatPower == 22_505_877)
         #expect(stat["보스 몬스터 데미지"] == "328.00")
@@ -34,14 +34,14 @@ struct ModelTests {
     }
 
     @Test func 장비_슬롯과_프리셋() throws {
-        let equipment = try Endpoint.itemEquipment(ocid: "x").decode(fixture("item-equipment"))
+        let equipment = try Endpoint.character(.itemEquipment, ocid: "x").decode(fixture("item-equipment"))
         #expect(equipment.activePreset == 1)
         #expect(equipment.presets.map(\.count) == [25, 25, 25])
         #expect(Set(equipment.equipped.map(\.slot)).count == 25)
     }
 
     @Test func 장비_옵션과_잠재능력() throws {
-        let equipment = try Endpoint.itemEquipment(ocid: "x").decode(fixture("item-equipment"))
+        let equipment = try Endpoint.character(.itemEquipment, ocid: "x").decode(fixture("item-equipment"))
         let hat = try #require(equipment.equipped.first { $0.slot == "모자" })
         #expect(hat.starforce == 18)
         #expect(hat.total[.int] == 293)
