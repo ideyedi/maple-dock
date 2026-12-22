@@ -47,6 +47,25 @@ public class CallLimiterTests
     }
 
     [Fact]
+    public async Task 파일에_쓰지_못해도_켜_둔_동안에는_이어서_센다()
+    {
+        // 폴더가 있어야 할 자리에 파일이 있어 만들 수 없다.
+        var blocker = Path.Combine(Path.GetTempPath(), $"MapleDock-{Guid.NewGuid()}");
+        await File.WriteAllTextAsync(blocker, "", Cancellation);
+        try
+        {
+            var limiter = new CallLimiter(new CallLimits(1000, 10), new FileCallUsageStore(Path.Combine(blocker, "usage.json")));
+            await limiter.AcquireAsync(cancellation: Cancellation);
+            await limiter.AcquireAsync(cancellation: Cancellation);
+            Assert.Equal(2, limiter.UsedToday);
+        }
+        finally
+        {
+            File.Delete(blocker);
+        }
+    }
+
+    [Fact]
     public async Task 다시_켜도_쓴_횟수가_이어지고_깨진_파일은_새로_센다()
     {
         var path = Path.Combine(Path.GetTempPath(), $"MapleDock-{Guid.NewGuid()}", "usage.json");
@@ -55,6 +74,8 @@ public class CallLimiterTests
             CallLimiter Open() => new(new CallLimits(1000, 10), new FileCallUsageStore(path));
             await Open().AcquireAsync(cancellation: Cancellation);
             Assert.Equal(1, Open().UsedToday);
+            // 다 쓴 뒤에 바꿔치기하므로 쓰던 파일이 남지 않는다.
+            Assert.Equal(["usage.json"], Directory.GetFiles(Path.GetDirectoryName(path)!).Select(Path.GetFileName));
             await File.WriteAllTextAsync(path, "{", Cancellation);
             Assert.Equal(0, Open().UsedToday);
         }

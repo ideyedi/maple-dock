@@ -96,7 +96,8 @@ public class WindowTests : StoreTests
         var server = new StubTransport(500, "");
         var app = new TestApp(store, new MemoryKeyStore("dummy"), server);
         await app.Main.OpenAsync();
-        Assert.Single(server.Requests);
+        // 뒤에서 하는 갱신이라 두 번 더 불러 보고 그만둔다.
+        Assert.Equal(3, server.Requests.Count);
         var model = Assert.IsType<CharacterModel>(app.Main.Detail);
         await Until(() => model.Overview is OverviewModel);
         Assert.Equal("1000", ((OverviewModel)model.Overview).CombatPower);

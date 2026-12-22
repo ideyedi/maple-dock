@@ -62,8 +62,12 @@ internal static class Stub
 {
     public static OpenApiClient Client(StubTransport transport, int perDay = 100) => new(
         ApiKey.Parse("dummy-key")!,
-        new CallLimiter(new CallLimits(perSecond: 1000, perDay), new MemoryUsageStore()),
-        transport);
+        new CallLimiter(new CallLimits(perSecond: 1000, perDay), new MemoryUsageStore()) { Cooldown = TimeSpan.Zero },
+        transport)
+    {
+        // 기다리지 않고 다시 부른다.
+        RetryWaits = [TimeSpan.Zero, TimeSpan.Zero],
+    };
 
     public static byte[] Fixture(string name) =>
         System.IO.File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", $"{name}.json"));

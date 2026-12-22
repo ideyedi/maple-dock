@@ -91,6 +91,36 @@ public class OpenApiClientTests
         Assert.Single(transport.Requests);
     }
 
+    [Fact]
+    public async Task 뒤에서_하는_호출만_잠깐의_오류에_다시_부른다()
+    {
+        var failures = 2;
+        var transport = new StubTransport(_ => failures-- > 0 ? throw new HttpRequestException() : (200, "{}"));
+        var client = Stub.Client(transport);
+        await client.GetAsync(Endpoint.CharacterList, CallPriority.Background, Cancellation);
+        Assert.Equal(3, transport.Requests.Count);
+
+        // 사용자가 기다리는 호출은 바로 알린다. 고쳐지지 않는 오류는 뒤에서도 다시 부르지 않는다.
+        failures = 1;
+        Assert.Equal(OpenApiFailure.Network, (await Failure(transport)).Failure);
+        Assert.Equal(4, transport.Requests.Count);
+        var broken = new StubTransport(400, Stub.Error("OPENAPI00005"));
+        await Assert.ThrowsAsync<OpenApiException>(() => Stub.Client(broken).GetAsync(Endpoint.CharacterList, CallPriority.Background, Cancellation));
+        Assert.Single(broken.Requests);
+    }
+
+    [Fact]
+    public async Task 서버가_호출량_초과로_거절하면_다음_호출을_미룬다()
+    {
+        var limiter = new CallLimiter(new CallLimits(1000, 100), new MemoryUsageStore()) { Cooldown = TimeSpan.FromMilliseconds(300) };
+        var replies = new Queue<(int, string)>([(429, ""), (200, "{}")]);
+        var client = new OpenApiClient(ApiKey.Parse("dummy-key")!, limiter, new StubTransport(_ => replies.Dequeue()));
+        await Assert.ThrowsAsync<OpenApiException>(() => client.GetAsync(Endpoint.CharacterList, cancellation: Cancellation));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        await client.GetAsync(Endpoint.CharacterList, cancellation: Cancellation);
+        Assert.True(watch.ElapsedMilliseconds >= 280, $"{watch.ElapsedMilliseconds}ms");
+    }
+
     /// <summary>제한기는 차례를 기다리기 직전에 횟수를 저장한다. 그때 폐기해 기다리던 중에 폐기된 것과 같게 만든다.</summary>
     [Fact]
     public async Task 차례를_기다리는_사이에_키를_버려도_보내지_않는다()

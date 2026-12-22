@@ -64,7 +64,7 @@ internal sealed class TestApp
 {
     public TestApp(SnapshotStore store, MemoryKeyStore keys, StubTransport server, AppSettings? settings = null, UpdateModel? update = null)
     {
-        Access = new ApiAccess(keys, new MemoryUsageStore(), settings ?? new AppSettings(), (key, limiter) => new OpenApiClient(key, limiter, server));
+        Access = new ApiAccess(keys, new MemoryUsageStore(), settings ?? new AppSettings(), (key, limiter) => new OpenApiClient(key, limiter, server) { RetryWaits = [TimeSpan.Zero, TimeSpan.Zero] });
         Library = new CharacterLibrary(Access, store);
         Main = new MainModel(Access, store, Library, settings ?? new AppSettings(), new AuctionModel("unused"),
             update ?? NoUpdate());

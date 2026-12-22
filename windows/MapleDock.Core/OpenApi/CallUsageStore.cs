@@ -1,5 +1,7 @@
+using System.Text;
 using System.Text.Json;
 using MapleDock.Core.Models;
+using MapleDock.Core.Storage;
 
 namespace MapleDock.Core.OpenApi;
 
@@ -21,9 +23,9 @@ public sealed class FileCallUsageStore(string path) : ICallUsageStore
 
     public void Save(DailyUsage usage)
     {
+        // 파일에 쓰지 못해도 켜 둔 동안에는 들고 있는 값으로 센다.
         cached = usage;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, $$"""{"day":"{{usage.Day}}","count":{{usage.Count}}}""");
+        SafeFile.TryWrite(path, Encoding.UTF8.GetBytes($$"""{"day":"{{usage.Day}}","count":{{usage.Count}}}"""));
     }
 
     private DailyUsage? Read()
@@ -36,7 +38,7 @@ public sealed class FileCallUsageStore(string path) : ICallUsageStore
         }
         catch (JsonException)
         {
-            // 쓰다가 꺼져 깨진 파일은 없는 것으로 본다.
+            // 깨진 파일은 없는 것으로 본다. 잠겨서 읽지 못한 것은 덮어쓰지 않게 오류로 둔다.
             return null;
         }
     }

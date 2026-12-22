@@ -17,11 +17,14 @@ namespace MapleDock.App;
 /// <summary>앱이 떠 있는 동안 함께 쓰는 것들을 한곳에서 만든다.</summary>
 internal static class AppServices
 {
+    /// <summary>설정·기록·오류 기록이 놓이는 곳.</summary>
+    public static string Folder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MapleDock");
+
     /// <summary>저장소를 열지 못하면 안내만 보인다.</summary>
     [SupportedOSPlatform("windows")]
     public static object OpenMain()
     {
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MapleDock");
+        var folder = Folder;
         try
         {
             var settings = AppSettings.Load(Path.Combine(folder, "settings.json"));

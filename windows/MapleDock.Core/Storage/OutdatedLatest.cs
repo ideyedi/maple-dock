@@ -8,15 +8,28 @@ internal sealed record OutdatedLatest(string Ocid, string Resource);
 
 public sealed partial class SnapshotStore
 {
+    /// <summary>
+    /// 목록에 보이지 않는 캐릭터의 값은 이만큼 묵은 뒤에야 다시 받는다.
+    /// 넥슨의 30일 갱신 고지는 지키되, 보지 않는 캐릭터에 매일 호출을 쓰지 않는다.
+    /// </summary>
+    internal const int UnlistedRefreshDays = 25;
+
     /// <summary>저장해 둔 최신 값 중 받은 날이 <paramref name="today"/> 가 아닌 것을 오래된 것부터 고른다. 오늘 받지 못한 캐릭터는 뺀다.</summary>
-    /// <remarks>받은 시각만 보므로 숨기거나 목록에서 뺀 캐릭터도 들어가고, 한 번도 조회하지 않은 것은 들어가지 않는다.</remarks>
+    /// <remarks>
+    /// 목록에 보이는 캐릭터는 매일 들어간다. 숨기거나 목록에서 뺀 캐릭터, 이전 계정의 캐릭터는
+    /// 받은 지 <see cref="UnlistedRefreshDays"/>일이 넘었을 때만 들어간다. 한 번도 조회하지 않은 것은 들어가지 않는다.
+    /// </remarks>
     internal Task<List<OutdatedLatest>> OutdatedLatestAsync(GameDate today) => Run(() => database.Rows(
         """
-        SELECT ocid, resource FROM latest WHERE (fetched_at < $start OR fetched_at >= $end) AND failed IS NOT $today
+        SELECT ocid, resource FROM latest
+        WHERE (fetched_at < $start OR fetched_at >= $end) AND failed IS NOT $today
+          AND (fetched_at < $overdue OR fetched_at >= $end
+               OR ocid IN (SELECT ocid FROM character WHERE ocid NOT IN (SELECT ocid FROM hidden_character)))
         ORDER BY fetched_at, ocid, resource
         """,
         row => new OutdatedLatest(row.GetString(0), row.GetString(1)),
-        ("$start", today.Start.ToUnixTimeSeconds()), ("$end", today.AddDays(1).Start.ToUnixTimeSeconds()), ("$today", today.ToString())));
+        ("$start", today.Start.ToUnixTimeSeconds()), ("$end", today.AddDays(1).Start.ToUnixTimeSeconds()),
+        ("$overdue", today.AddDays(1 - UnlistedRefreshDays).Start.ToUnixTimeSeconds()), ("$today", today.ToString())));
 
     /// <summary>이 캐릭터는 오늘 받지 못했다고 적어, 같은 날 다시 켜도 부르지 않게 한다.</summary>
     internal Task MarkRefreshFailedAsync(string ocid, GameDate today) => Run(() => database.Execute(

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MapleDock.Core.OpenApi;
+using MapleDock.Core.Storage;
 
 namespace MapleDock.App.Settings;
 
@@ -33,11 +34,11 @@ internal sealed partial class AppSettings
         return settings;
     }
 
+    /// <summary>쓰지 못해도 앱은 계속 돈다. 바뀐 값은 켜 둔 동안 남고 다음에 저장할 때 다시 쓴다.</summary>
     public void Save()
     {
         if (path is null) return;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllBytes(path, JsonSerializer.SerializeToUtf8Bytes(this, Json.Default.AppSettings));
+        SafeFile.TryWrite(path, JsonSerializer.SerializeToUtf8Bytes(this, Json.Default.AppSettings));
     }
 
     private static AppSettings? Read(string path)
@@ -49,7 +50,7 @@ internal sealed partial class AppSettings
         }
         catch (JsonException)
         {
-            // 쓰다가 꺼져 깨진 파일은 없는 것으로 본다.
+            // 깨진 파일은 없는 것으로 본다. 잠겨서 읽지 못한 것은 덮어쓰지 않게 오류로 둔다.
             return null;
         }
     }
