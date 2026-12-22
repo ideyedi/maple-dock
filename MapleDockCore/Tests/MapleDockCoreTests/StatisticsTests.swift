@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MapleDockCore
+@testable import MapleModels
 
 struct StatisticsTests {
     private let first = GameDate("2026-12-01")!

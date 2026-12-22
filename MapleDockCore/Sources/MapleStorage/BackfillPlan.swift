@@ -1,4 +1,5 @@
 import Foundation
+import MapleModels
 
 /// 비어 있는 과거 기록. 최근 날짜부터 채운다.
 public struct BackfillPlan: Sendable, Equatable {
@@ -19,7 +20,7 @@ extension SnapshotStore {
         """
 
     /// 서버에 기록이 없는 날로 적어 두어 다시 부르지 않게 한다.
-    func markAbsent(ocid: String, on date: GameDate) throws {
+    package func markAbsent(ocid: String, on date: GameDate) throws {
         try database.execute("INSERT OR IGNORE INTO absent (ocid, date) VALUES (?, ?)", [.text(ocid), .text(date.description)])
     }
 

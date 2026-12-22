@@ -1,3 +1,5 @@
+import MapleModels
+
 /// 목록에 올려 둔 캐릭터.
 public struct SavedCharacter: Sendable, Identifiable, Hashable {
     public enum Origin: String, Sendable {

@@ -1,4 +1,7 @@
 import Foundation
+import MapleModels
+import MapleOpenAPI
+import MapleStorage
 
 extension SnapshotLoader {
     /// 최근 날짜부터 채운다. 하루치를 다 받아야 저장하므로 멈춰도 다음에 남은 것부터 이어진다.

@@ -1,7 +1,10 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import MapleDockCore
+@testable import MapleModels
+@testable import MapleOpenAPI
+@testable import MapleStorage
+@testable import MapleSync
 
 struct EnhancementTests {
     /// 종류, 날짜, cursor 를 보고 응답을 정하는 가짜 서버.

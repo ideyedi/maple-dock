@@ -1,4 +1,7 @@
 import Foundation
+import MapleModels
+import MapleOpenAPI
+import MapleStorage
 
 public struct BackfillProgress: Sendable, Equatable {
     /// 지나온 날짜 수. 건너뛴 날도 들어간다.

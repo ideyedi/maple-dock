@@ -1,4 +1,4 @@
-import MapleDockCore
+import MapleModels
 import SwiftUI
 
 /// 보고 있는 프리셋의 스타포스 구간과 잠재능력 등급을 센 표.

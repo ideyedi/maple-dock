@@ -1,5 +1,5 @@
 import Charts
-import MapleDockCore
+import MapleModels
 import SwiftUI
 
 /// 하루에 오른 레벨을 막대로, 7일 평균을 선으로 보인다.

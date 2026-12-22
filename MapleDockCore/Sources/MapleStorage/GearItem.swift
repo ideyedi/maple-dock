@@ -1,3 +1,5 @@
+import MapleModels
+
 /// 하루치 장비에서 변화를 찾는 데 쓰는 값. 여러 프리셋이 같은 장비를 쓰면 하나로 묶는다.
 struct GearItem: Codable, Equatable {
     struct Potential: Codable, Hashable, Sendable {

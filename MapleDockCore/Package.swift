@@ -1,18 +1,25 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
+let settings: [SwiftSetting] = [.enableUpcomingFeature("MemberImportVisibility")]
+
 let package = Package(
     name: "MapleDockCore",
     platforms: [.macOS(.v26), .iOS(.v26)],
     products: [
-        .library(name: "MapleDockCore", targets: ["MapleDockCore"])
+        .library(name: "MapleDockCore", targets: ["MapleModels", "MapleOpenAPI", "MapleStorage", "MapleSync"])
     ],
     targets: [
-        .target(name: "MapleDockCore"),
+        // 호출과 저장은 서로 모른다. 둘을 잇는 일은 MapleSync 만 한다.
+        .target(name: "MapleModels", swiftSettings: settings),
+        .target(name: "MapleOpenAPI", dependencies: ["MapleModels"], swiftSettings: settings),
+        .target(name: "MapleStorage", dependencies: ["MapleModels"], swiftSettings: settings),
+        .target(name: "MapleSync", dependencies: ["MapleModels", "MapleOpenAPI", "MapleStorage"], swiftSettings: settings),
         .testTarget(
             name: "MapleDockCoreTests",
-            dependencies: ["MapleDockCore"],
-            resources: [.copy("Fixtures")]
+            dependencies: ["MapleModels", "MapleOpenAPI", "MapleStorage", "MapleSync"],
+            resources: [.copy("Fixtures")],
+            swiftSettings: settings
         ),
     ]
 )

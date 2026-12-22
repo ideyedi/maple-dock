@@ -1,4 +1,4 @@
-import MapleDockCore
+import MapleStorage
 import Observation
 
 /// 한 캐릭터의 날짜별 변화.

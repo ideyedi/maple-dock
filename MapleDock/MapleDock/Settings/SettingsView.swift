@@ -1,4 +1,4 @@
-import MapleDockCore
+import MapleOpenAPI
 import SwiftUI
 
 struct SettingsView: View {

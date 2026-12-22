@@ -1,4 +1,7 @@
 import Foundation
+import MapleModels
+import MapleOpenAPI
+import MapleStorage
 
 /// 서버에서 받아 저장소에 넣는다. 저장된 것을 읽을 때는 키가 필요 없으므로 `SnapshotStore` 를 바로 쓴다.
 public actor SnapshotLoader {

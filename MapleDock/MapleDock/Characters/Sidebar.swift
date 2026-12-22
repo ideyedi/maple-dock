@@ -1,4 +1,4 @@
-import MapleDockCore
+import MapleStorage
 import SwiftUI
 
 enum Destination: Hashable {

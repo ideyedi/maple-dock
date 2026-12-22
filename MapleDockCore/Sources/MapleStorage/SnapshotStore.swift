@@ -1,4 +1,5 @@
 import Foundation
+import MapleModels
 import SQLite3
 
 /// 새로고침해 받은 최신 값과 받은 시각.
@@ -81,21 +82,21 @@ public actor SnapshotStore {
         return snapshot
     }
 
-    func latestFetchDate<Response>(_ resource: CharacterResource<Response>, ocid: String) throws -> Date? {
+    package func latestFetchDate<Response>(_ resource: CharacterResource<Response>, ocid: String) throws -> Date? {
         try database.firstRow(
             "SELECT fetched_at FROM latest WHERE ocid = ? AND resource = ?",
             [.text(ocid), .text(resource.name)]
         ) { Date(timeIntervalSince1970: sqlite3_column_double($0, 0)) }
     }
 
-    func hasRecord<Response>(_ resource: CharacterResource<Response>, ocid: String, on date: GameDate) throws -> Bool {
+    package func hasRecord<Response>(_ resource: CharacterResource<Response>, ocid: String, on date: GameDate) throws -> Bool {
         try database.firstRow(
             "SELECT 1 FROM record WHERE ocid = ? AND resource = ? AND date = ?",
             [.text(ocid), .text(resource.name), .text(date.description)]
         ) { _ in true } ?? false
     }
 
-    func saveRecord<Response>(
+    package func saveRecord<Response>(
         _ body: Data,
         for resource: CharacterResource<Response>,
         ocid: String,
@@ -112,7 +113,7 @@ public actor SnapshotStore {
         }
     }
 
-    func saveLatest<Response>(
+    package func saveLatest<Response>(
         _ body: Data,
         for resource: CharacterResource<Response>,
         ocid: String,

@@ -1,15 +1,15 @@
 /// 캐릭터별로 조회하는 정보. 날짜별 기록을 남기는 단위이기도 하다.
 public struct CharacterResource<Response: Decodable & Sendable>: Sendable {
-    let kind: CharacterResourceKind
+    package let kind: CharacterResourceKind
 }
 
-enum CharacterResourceKind: Sendable {
+package enum CharacterResourceKind: Sendable {
     case basic, stat, itemEquipment, linkSkills
     /// 전직 차수(4, 5, 6)마다 따로 조회한다.
     case skills(grade: Int)
 
     /// 저장할 때 구분하는 이름. 바꾸면 저장해 둔 기록을 찾지 못한다.
-    var name: String {
+    package var name: String {
         switch self {
         case .basic: "basic"
         case .stat: "stat"
@@ -21,7 +21,7 @@ enum CharacterResourceKind: Sendable {
 }
 
 extension CharacterResource {
-    var name: String { kind.name }
+    package var name: String { kind.name }
 }
 
 extension CharacterResource where Response == CharacterBasic {

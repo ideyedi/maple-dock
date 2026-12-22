@@ -1,4 +1,5 @@
 import Foundation
+import MapleModels
 
 public struct CallLimits: Sendable, Equatable {
     public let perSecond: Int

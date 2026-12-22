@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MapleDockCore
+@testable import MapleStorage
 
 struct SavedCharacterTests {
     private func character(_ ocid: String, level: Int, _ origin: SavedCharacter.Origin) -> SavedCharacter {

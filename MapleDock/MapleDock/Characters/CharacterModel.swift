@@ -1,4 +1,6 @@
-import MapleDockCore
+import MapleModels
+import MapleStorage
+import MapleSync
 import Observation
 
 /// 한 캐릭터의 최신 값. 저장된 것을 먼저 보여 주고, 없을 때만 저절로 받아 온다.

@@ -1,4 +1,5 @@
 import Foundation
+import MapleModels
 
 public struct DailyUsage: Sendable, Equatable {
     public let day: GameDate

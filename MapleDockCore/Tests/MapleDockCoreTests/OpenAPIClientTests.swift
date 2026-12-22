@@ -1,7 +1,8 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import MapleDockCore
+@testable import MapleModels
+@testable import MapleOpenAPI
 
 struct OpenAPIClientTests {
     private func client(_ transport: StubTransport, perDay: Int = 10) throws -> OpenAPIClient {

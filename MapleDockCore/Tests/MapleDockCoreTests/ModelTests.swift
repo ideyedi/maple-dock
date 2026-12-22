@@ -1,6 +1,7 @@
 import Foundation
 import Testing
-@testable import MapleDockCore
+@testable import MapleModels
+@testable import MapleOpenAPI
 
 /// basic, stat, item-equipment 는 실제 응답에서 개인 정보를 지운 것이고, character-list 는 스펙을 보고 만든 것이다.
 func fixture(_ name: String) throws -> Data {

@@ -1,7 +1,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import MapleDockCore
+@testable import MapleOpenAPI
 
 final class MemoryUsageStore: CallUsageStore {
     private let usage = Mutex<DailyUsage?>(nil)

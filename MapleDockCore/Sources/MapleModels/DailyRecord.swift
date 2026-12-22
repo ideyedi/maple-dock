@@ -9,4 +9,12 @@ public struct DailyRecord: Sendable, Equatable, Identifiable {
     public let preset: Int?
 
     public var id: GameDate { date }
+
+    package init(date: GameDate, level: Int?, experienceRate: Double?, combatPower: Int?, preset: Int?) {
+        self.date = date
+        self.level = level
+        self.experienceRate = experienceRate
+        self.combatPower = combatPower
+        self.preset = preset
+    }
 }

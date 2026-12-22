@@ -1,4 +1,5 @@
 import Foundation
+import MapleModels
 
 /// 요청 하나와 그 응답 형식. 응답은 원본으로 저장하고 읽을 때 풀기 때문에 호출과 해석을 나눠 둔다.
 public struct Endpoint<Response: Decodable & Sendable>: Sendable {
@@ -23,7 +24,7 @@ extension Endpoint where Response == CharacterID {
 
 extension Endpoint where Response == EnhancementPage {
     /// 키를 발급받은 계정의 강화 이력. 다음 장은 cursor 로만 부른다.
-    static func enhancements(_ kind: EnhancementKind, on date: GameDate, cursor: String?) -> Self {
+    package static func enhancements(_ kind: EnhancementKind, on date: GameDate, cursor: String?) -> Self {
         Self(path: "history/\(kind.rawValue)", query: [
             URLQueryItem(name: "count", value: "1000"),
             cursor.map { URLQueryItem(name: "cursor", value: $0) } ?? URLQueryItem(name: "date", value: date.description),

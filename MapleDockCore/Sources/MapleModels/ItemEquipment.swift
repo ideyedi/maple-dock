@@ -67,6 +67,11 @@ public struct EquippedItem: Sendable, Equatable, Decodable {
     public struct Potential: Sendable, Equatable {
         public let grade: String
         public let lines: [String]
+
+        package init(grade: String, lines: [String]) {
+            self.grade = grade
+            self.lines = lines
+        }
     }
 
     enum CodingKeys: String, CodingKey {

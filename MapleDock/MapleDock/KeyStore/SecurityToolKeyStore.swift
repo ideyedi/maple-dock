@@ -1,5 +1,5 @@
 import Foundation
-import MapleDockCore
+import MapleOpenAPI
 
 /// `/usr/bin/security` 를 거쳐 로그인 키체인에 키를 둔다.
 ///

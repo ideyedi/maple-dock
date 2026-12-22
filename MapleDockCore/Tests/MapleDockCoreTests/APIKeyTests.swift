@@ -1,5 +1,5 @@
 import Testing
-@testable import MapleDockCore
+@testable import MapleOpenAPI
 
 struct APIKeyTests {
     @Test func 앞뒤_공백을_버리고_잘못된_값은_받지_않는다() {

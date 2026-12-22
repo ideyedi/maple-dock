@@ -1,13 +1,14 @@
 import Foundation
+import MapleModels
 
 /// 강화 이력을 받지 않은 날.
 public struct EnhancementPlan: Sendable, Equatable {
-    struct Item: Sendable, Equatable {
-        let kind: EnhancementKind
-        let date: GameDate
+    package struct Item: Sendable, Equatable {
+        package let kind: EnhancementKind
+        package let date: GameDate
     }
 
-    let items: [Item]
+    package let items: [Item]
 
     /// 적어도 드는 호출 횟수. 하루에 1,000건이 넘으면 더 든다.
     public var callCount: Int { items.count }
@@ -86,7 +87,7 @@ extension SnapshotStore {
         return EnhancementPlan(items: items)
     }
 
-    func saveEnhancements(_ pages: [(body: Data, page: EnhancementPage)], of kind: EnhancementKind, on date: GameDate) throws {
+    package func saveEnhancements(_ pages: [(body: Data, page: EnhancementPage)], of kind: EnhancementKind, on date: GameDate) throws {
         let day = date.description
         try database.transaction {
             for (index, entry) in pages.enumerated() {

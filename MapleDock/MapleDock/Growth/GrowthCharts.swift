@@ -1,5 +1,5 @@
 import Charts
-import MapleDockCore
+import MapleModels
 import SwiftUI
 
 /// 전투력은 그날 적용된 프리셋 기준이라, 프리셋이 바뀌어 생긴 변화를 알아볼 수 있게 점으로 구분한다.

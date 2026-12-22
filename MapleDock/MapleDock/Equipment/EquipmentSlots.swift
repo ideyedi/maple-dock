@@ -1,4 +1,4 @@
-import MapleDockCore
+import MapleModels
 
 /// 게임 장비창과 같은 자리 배치. nil 은 빈 자리.
 enum EquipmentSlots {

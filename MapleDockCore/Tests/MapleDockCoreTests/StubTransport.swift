@@ -1,6 +1,6 @@
 import Foundation
 import Synchronization
-@testable import MapleDockCore
+@testable import MapleOpenAPI
 
 final class StubTransport: HTTPTransport {
     let requests = Mutex<[URLRequest]>([])

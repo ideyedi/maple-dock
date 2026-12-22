@@ -1,5 +1,6 @@
 import Foundation
-import MapleDockCore
+import MapleModels
+import MapleStorage
 import Observation
 
 /// 한 캐릭터의 저장된 기록과 비어 있는 날.
