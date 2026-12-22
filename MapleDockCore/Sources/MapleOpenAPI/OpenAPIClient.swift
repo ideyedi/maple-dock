@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// NEXON Open API 호출. 응답 원본을 그대로 돌려주고, 해석은 `Endpoint.decode` 가 한다.
 ///
@@ -9,6 +10,7 @@ public final class OpenAPIClient: Sendable {
     private let apiKey: APIKey
     private let limiter: CallLimiter
     private let transport: any HTTPTransport
+    private let isRevoked = Atomic(false)
 
     public convenience init(apiKey: APIKey, limiter: CallLimiter) {
         self.init(apiKey: apiKey, limiter: limiter, transport: URLSessionTransport())
@@ -20,9 +22,19 @@ public final class OpenAPIClient: Sendable {
         self.transport = transport
     }
 
+    /// 키를 지우거나 바꾼 뒤에 부른다. 진행 중이던 수집도 다음 호출에서 멈추고, 이미 보낸 요청의 응답은 버린다.
+    public func revoke() { isRevoked.store(true, ordering: .relaxed) }
+
+    private func checkRevoked() throws {
+        if isRevoked.load(ordering: .relaxed) { throw OpenAPIError.keyRevoked }
+    }
+
     public func data<Response>(for endpoint: Endpoint<Response>, priority: CallPriority = .userInitiated) async throws -> Data {
+        try checkRevoked()
         try await limiter.acquire(priority)
+        try checkRevoked()
         let (data, response) = try await send(request(for: endpoint))
+        try checkRevoked()
         guard response.statusCode == 200 else {
             throw OpenAPIError(status: response.statusCode, body: data)
         }

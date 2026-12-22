@@ -49,6 +49,45 @@ struct OpenAPIClientTests {
         await #expect(throws: expected) { try await client.data(for: .characterList) }
     }
 
+    @Test func 폐기한_키로는_부르지_않는다() async throws {
+        let transport = StubTransport(200, "{}")
+        let client = try client(transport)
+        client.revoke()
+        await #expect(throws: OpenAPIError.keyRevoked) { try await client.data(for: .characterList) }
+        #expect(transport.requests.withLock { $0.isEmpty })
+    }
+
+    /// 차례를 기다리던 요청은 보내지 않고, 이미 보낸 요청의 응답은 버린다.
+    @Test(arguments: [false, true]) func 진행_중이던_호출도_멈춘다(sent: Bool) async throws {
+        let gate = Gate()
+        let client = OpenAPIClient(
+            apiKey: try #require(APIKey("dummy-key")),
+            limiter: CallLimiter(limits: CallLimits(perSecond: sent ? 1000 : 2, perDay: 10), usageStore: MemoryUsageStore()),
+            transport: gate
+        )
+        if !sent { gate.open(); _ = try await client.data(for: .characterList) }
+        let before = gate.count
+        let call = Task { try await client.data(for: .characterList) }
+        if sent { while gate.count == before { await Task.yield() } } else { try await Task.sleep(for: .milliseconds(100)) }
+        client.revoke()
+        gate.open()
+        await #expect(throws: OpenAPIError.keyRevoked) { try await call.value }
+        #expect(gate.count == before + (sent ? 1 : 0))
+    }
+
+    /// 열어 줄 때까지 응답을 미루는 가짜 서버.
+    private final class Gate: HTTPTransport {
+        private let state = Mutex((count: 0, isOpen: false))
+        var count: Int { state.withLock(\.count) }
+        func open() { state.withLock { $0.isOpen = true } }
+
+        func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+            state.withLock { $0.count += 1 }
+            while !state.withLock(\.isOpen) { try await Task.sleep(for: .milliseconds(1)) }
+            return (Data("{}".utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+    }
+
     @Test func 본문이_없는_오류() async throws {
         let limited = try client(StubTransport(429, ""))
         await #expect(throws: OpenAPIError.callLimitExceeded) { try await limited.data(for: .characterList) }

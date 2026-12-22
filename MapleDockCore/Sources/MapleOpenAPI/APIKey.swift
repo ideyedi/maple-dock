@@ -4,10 +4,10 @@ import Foundation
 public struct APIKey: Sendable, Equatable {
     public let value: String
 
-    /// 붙여 넣을 때 딸려 온 앞뒤 공백은 버린다. 비었거나 헤더에 실을 수 없는 문자가 있으면 nil.
+    /// 붙여 넣을 때 딸려 온 앞뒤 공백은 버린다. 비었거나, 너무 길거나, 헤더에 실을 수 없는 문자가 있으면 nil.
     public init?(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed.utf8.allSatisfy({ (0x21...0x7E).contains($0) }) else { return nil }
+        guard (1...512).contains(trimmed.utf8.count), trimmed.utf8.allSatisfy({ (0x21...0x7E).contains($0) }) else { return nil }
         value = trimmed
     }
 }

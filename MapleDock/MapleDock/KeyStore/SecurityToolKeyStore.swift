@@ -8,7 +8,7 @@ import MapleOpenAPI
 nonisolated struct SecurityToolKeyStore: APIKeyStore {
     enum Failure: Error, Equatable {
         case timedOut
-        case commandFailed(status: Int32, message: String)
+        case commandFailed(status: Int32)
     }
 
     private static let service = "com.ideyedi.MapleDock.openapi"
@@ -42,15 +42,12 @@ nonisolated struct SecurityToolKeyStore: APIKeyStore {
     private struct Result {
         var status: Int32
         var output: String
-        var error: String
         var timedOut: Bool
     }
 
     private func check(_ result: Result) throws {
         if result.timedOut { throw Failure.timedOut }
-        guard result.status == 0 else {
-            throw Failure.commandFailed(status: result.status, message: result.error)
-        }
+        guard result.status == 0 else { throw Failure.commandFailed(status: result.status) }
     }
 
     /// 키체인 창이 뜨면 `security` 가 응답을 기다리며 멈추므로 제한 시간을 둔다.
@@ -68,10 +65,10 @@ nonisolated struct SecurityToolKeyStore: APIKeyStore {
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/security")
         process.arguments = arguments
-        let stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
+        let stdin = Pipe(), stdout = Pipe()
         process.standardInput = stdin
         process.standardOutput = stdout
-        process.standardError = stderr
+        process.standardError = FileHandle.nullDevice
         let finished = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in finished.signal() }
 
@@ -79,18 +76,16 @@ nonisolated struct SecurityToolKeyStore: APIKeyStore {
         if let input { try stdin.fileHandleForWriting.write(contentsOf: Data(input.utf8)) }
         try stdin.fileHandleForWriting.close()
 
-        // 출력은 키 한 줄이나 짧은 오류라 파이프 버퍼를 넘지 않는다.
+        // 출력은 키 한 줄이라 파이프 버퍼를 넘지 않는다.
         let timedOut = finished.wait(timeout: .now() + timeout) == .timedOut
         if timedOut {
             process.terminate()
             finished.wait()
         }
         let output = try stdout.fileHandleForReading.readToEnd() ?? Data()
-        let error = try stderr.fileHandleForReading.readToEnd() ?? Data()
         return Result(
             status: process.terminationStatus,
             output: String(decoding: output, as: UTF8.self),
-            error: String(decoding: error, as: UTF8.self),
             timedOut: timedOut
         )
     }
