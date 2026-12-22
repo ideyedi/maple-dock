@@ -57,7 +57,7 @@ public class BackfillTests : StoreTests
         // 갓 지난 날은 나중에 나올 수 있어 다시 부르고, 일주일이 지나면 없는 날로 본다.
         Assert.Equal([Stub.Day("2026-12-20")], (await store.BackfillPlanAsync("a", First, Last)).Days);
         await Loader(server, store).BackfillAsync(plan, "a", today: Last.AddDays(30), cancellation: Cancellation);
-        Assert.Empty((await store.BackfillPlanAsync("a", First, Last)).Days);
+        Assert.Empty((await store.BackfillPlanAsync("a", First, Last, Last.AddDays(30))).Days);
     }
 
     [Fact]
@@ -128,4 +128,32 @@ public class BackfillTests : StoreTests
     [Fact]
     public async Task 시작일이_끝보다_늦으면_채울_것이_없다() =>
         Assert.Empty((await Open().BackfillPlanAsync("a", Last, First)).Days);
+
+    [Fact]
+    public async Task 없는_날은_한_달_뒤에_다시_부른다()
+    {
+        var store = Open();
+        await store.MarkAbsentAsync("a", First, Last);
+        async Task<bool> Planned(int days) => (await store.BackfillPlanAsync("a", First, Last, Last.AddDays(days))).Days.Contains(First);
+        Assert.False(await Planned(29));
+        Assert.True(await Planned(30));
+        await store.MarkAbsentAsync("a", First, Last.AddDays(30));
+        Assert.False(await Planned(31));
+    }
+
+    [Fact]
+    public async Task 확인한_날이_없던_표를_옮긴다()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(File)!);
+        using (var old = new SqliteDatabase(File))
+        {
+            old.Execute("CREATE TABLE absent (ocid TEXT NOT NULL, date TEXT NOT NULL, PRIMARY KEY (ocid, date))");
+            old.Execute("INSERT INTO absent VALUES ('a', '2026-12-19')");
+        }
+        var store = Open();
+        Assert.Empty((await store.BackfillPlanAsync("a", First, First)).Days);
+        var later = GameDate.Containing(DateTimeOffset.UtcNow).AddDays(30);
+        Assert.Equal([First], (await store.BackfillPlanAsync("a", First, First, later)).Days);
+        Assert.Empty((await Open().BackfillPlanAsync("a", First, First)).Days);
+    }
 }

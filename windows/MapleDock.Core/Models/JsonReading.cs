@@ -20,9 +20,19 @@ internal static class JsonReading
         }
     }
 
-    /// <summary>오류 화면 같은 것이 정상 값을 덮지 않게 저장하기 전에 본다. 비어 온 값은 정상이라 항목까지는 보지 않는다.</summary>
-    public static void RequireObject(byte[] body) => Parse(body, json =>
-        json.ValueKind == JsonValueKind.Object ? true : throw new JsonException("묶음이 아닌 응답"));
+    /// <summary>비어 온 값은 정상이라 항목까지는 보지 않는다.</summary>
+    public static bool IsObject(byte[] body)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return document.RootElement.ValueKind == JsonValueKind.Object;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
 
     public static string Text(this JsonElement element, string name) =>
         element.OptionalText(name) ?? throw Missing(name);
@@ -51,13 +61,18 @@ internal static class JsonReading
         _ => throw new JsonException($"{name}: 정수가 아닌 값"),
     };
 
+    /// <summary>게임에 나올 수 없는 크기라 이보다 크면 받지 않는다.</summary>
+    private const int FlexibleLimit = 1_000_000_000;
+
     /// <summary>같은 뜻의 수치가 항목에 따라 숫자로도, 숫자 문자열로도 온다. 값이 없으면 null.</summary>
     public static int? FlexibleInteger(this JsonElement element, string name)
     {
-        if (element.Find(name) is not { ValueKind: JsonValueKind.String } value) return element.OptionalInteger(name);
-        return int.TryParse(value.GetString(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number)
-            ? number
-            : throw new JsonException($"{name}: 정수가 아닌 값");
+        int? number = element.Find(name) is { ValueKind: JsonValueKind.String } value
+            ? int.TryParse(value.GetString(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var parsed)
+                ? parsed
+                : throw new JsonException($"{name}: 정수가 아닌 값")
+            : element.OptionalInteger(name);
+        return number is null or (>= -FlexibleLimit and <= FlexibleLimit) ? number : throw new JsonException($"{name}: 너무 큰 값");
     }
 
     public static Uri? OptionalUri(this JsonElement element, string name) =>

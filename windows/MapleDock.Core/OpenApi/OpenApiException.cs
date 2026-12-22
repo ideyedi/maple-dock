@@ -15,6 +15,8 @@ public enum OpenApiFailure
     DailyLimitReached,
     DataNotReady,
     UnderMaintenance,
+    /// <summary>200 으로 왔지만 약속한 형식이 아니다.</summary>
+    MalformedResponse,
     Network,
     Unexpected,
 }

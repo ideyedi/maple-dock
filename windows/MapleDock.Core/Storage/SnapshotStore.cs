@@ -39,6 +39,7 @@ public sealed partial class SnapshotStore : IDisposable
             """);
         database.Execute(CharacterTables);
         database.Execute(AbsentTable);
+        AddAbsentCheckDate();
         database.Execute(DailyTable);
         database.Execute(EnhancementTables);
     }
@@ -129,6 +130,19 @@ public sealed partial class SnapshotStore : IDisposable
         using var output = new MemoryStream();
         using (var deflate = new DeflateStream(output, CompressionLevel.Optimal)) deflate.Write(body);
         return output.ToArray();
+    }
+
+    /// <summary>풀어서 읽을 수 있는 원본만 돌려준다. 잘린 deflate 는 오류 없이 빈 값으로 풀리기도 해 내용까지 본다.</summary>
+    private static byte[]? TryDecompress(byte[] stored)
+    {
+        try
+        {
+            return Decompress(stored) is var body && JsonReading.IsObject(body) ? body : null;
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
     }
 
     private static byte[] Decompress(byte[] stored)

@@ -14,7 +14,7 @@ public sealed record DayLog(DailyRecord Record, DailyRecord? Previous, IReadOnly
 /// </remarks>
 public sealed partial class SnapshotStore
 {
-    private const int SummaryVersion = 2;
+    private const int SummaryVersion = 3;
 
     private const string DailyTable = """
         CREATE TABLE IF NOT EXISTS daily (
@@ -71,7 +71,7 @@ public sealed partial class SnapshotStore
             ("$ocid", ocid), ("$first", first.ToString()));
     }
 
-    /// <summary>요약을 뽑는 방식이 바뀌었으면 원본에서 다시 만든다.</summary>
+    /// <summary>요약을 뽑는 방식이 바뀌었으면 원본에서 다시 만든다. 풀리지 않는 원본은 그대로 두고 건너뛴다.</summary>
     private void PrepareSummaries()
     {
         if (summariesReady) return;
@@ -85,11 +85,11 @@ public sealed partial class SnapshotStore
                 database.Execute(DailyTable);
                 foreach (var (ocid, resource, date) in keys)
                 {
-                    var body = database.FirstRow(
+                    var stored = database.FirstRow(
                         "SELECT body FROM record WHERE ocid = $ocid AND resource = $resource AND date = $date",
-                        row => Decompress(row.Blob(0)),
+                        row => row.Blob(0),
                         ("$ocid", ocid), ("$resource", resource), ("$date", date))!;
-                    SaveSummary(body, resource, ocid, date);
+                    if (TryDecompress(stored) is { } body) SaveSummary(body, resource, ocid, date);
                 }
                 database.Execute($"PRAGMA user_version = {SummaryVersion}");
             });
@@ -97,20 +97,20 @@ public sealed partial class SnapshotStore
         summariesReady = true;
     }
 
-    /// <summary>접속하지 않은 날 등은 값이 비어 올 수 있다. 원본은 따로 남으므로, 풀지 못한 값은 비워 둔다.</summary>
+    /// <summary>접속하지 않은 날 등은 값이 비어 올 수 있다. 원본은 따로 남으므로, 풀지 못했거나 게임에 나올 수 없는 값은 비워 둔다.</summary>
     private void SaveSummary(byte[] body, string resource, string ocid, string date)
     {
         if (resource == CharacterResource.Basic.Name)
         {
             var (level, rate) = ReadOrDefault(body, json => (json.OptionalInteger("character_level"), json.OptionalText("character_exp_rate")));
-            UpdateDaily(ocid, date, ("level", level), ("experience_rate", ParseRate(rate)));
+            UpdateDaily(ocid, date, ("level", level is >= 0 and <= 1_000 ? level : null), ("experience_rate", ParseRate(rate)));
         }
         else if (resource == CharacterResource.Stat.Name)
         {
             var power = ReadOrDefault(body, json => json
                 .OptionalItems("final_stat", stat => (Name: stat.OptionalText("stat_name"), Value: stat.OptionalText("stat_value")))
                 ?.FirstOrDefault(stat => stat.Name == "전투력").Value);
-            UpdateDaily(ocid, date, ("combat_power", long.TryParse(power, out var number) ? number : null));
+            UpdateDaily(ocid, date, ("combat_power", long.TryParse(power, out var number) && number is >= 0 and <= 1_000_000_000_000_000 ? number : null));
         }
         else if (resource == CharacterResource.ItemEquipment.Name)
         {
@@ -122,7 +122,7 @@ public sealed partial class SnapshotStore
     }
 
     private static double? ParseRate(string? text) =>
-        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var rate) ? rate : null;
+        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var rate) && rate is >= 0 and <= 100 ? rate : null;
 
     private static T? ReadOrDefault<T>(byte[] body, Func<JsonElement, T> read)
     {
