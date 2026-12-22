@@ -190,4 +190,24 @@ struct EnhancementTests {
         let empty = Server { _, _, _ in #"{"ouid":""}"# }
         await #expect(throws: DecodingError.self) { try await loader(empty, perDay: 100, store()).loadAccount() }
     }
+
+    @Test(arguments: ["{}", #"{"count":null}"#, #"{"message":"점검"}"#]) func 건수가_없는_응답은_0건으로_저장하지_않는다(body: String) async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try store()
+        await #expect(throws: DecodingError.self) { try await load(Server { _, _, _ in body }, into: store) }
+        #expect(try await store.enhancementPlan(for: mine, from: day, through: day).callCount == 3)
+    }
+
+    /// 앞에서 본 cursor 로 돌아가거나 끝없이 이어지면 그날은 저장하지 않고 멈춘다.
+    @Test(arguments: [(1, 2), (3, 4), (1000, 50)]) func cursor_가_끝나지_않으면_멈춘다(period: Int, calls: Int) async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let server = Server { kind, _, cursor in
+            let step = Int(cursor?.dropFirst() ?? "0")!
+            return Self.page(kind, [Self.star("\(step)", 10, 11)], next: "c\(step % period + 1)")
+        }
+        let store = try store()
+        await #expect(throws: OpenAPIError.malformedResponse) { try await load(server, perDay: 500, into: store) }
+        #expect(server.calls.withLock(\.count) == calls)
+        #expect(try await store.enhancementPlan(for: mine, from: day, through: day).callCount == 3)
+    }
 }

@@ -5,7 +5,7 @@ package enum EnhancementKind: String, CaseIterable, Sendable {
 
 /// 강화 이력 한 장. 종류마다 목록의 이름만 다르고 나머지 구조는 같다.
 package struct EnhancementPage: Sendable, Decodable {
-    package let count: Int?
+    package let count: Int
     package let nextCursor: String?
     package let starforce: [StarforceTry]
     package let potential: [PotentialTry]
@@ -20,7 +20,11 @@ package struct EnhancementPage: Sendable, Decodable {
 
     package init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        count = try container.decodeFlexibleInt(forKey: .count)
+        // 이력이 없는 날도 0 으로 온다. 없으면 강화 이력이 아닌 응답이라 0건으로 보면 안 된다.
+        guard let count = try container.decodeFlexibleInt(forKey: .count) else {
+            throw DecodingError.valueNotFound(Int.self, .init(codingPath: [CodingKeys.count], debugDescription: "건수가 없음"))
+        }
+        self.count = count
         // 마지막 장은 null 이나 빈 글자로 온다고 보고 둘 다 끝으로 다룬다.
         nextCursor = try container.decodeIfPresent(String.self, forKey: .nextCursor).flatMap { $0.isEmpty ? nil : $0 }
         starforce = try container.decodeIfPresent([StarforceTry].self, forKey: .starforce) ?? []
