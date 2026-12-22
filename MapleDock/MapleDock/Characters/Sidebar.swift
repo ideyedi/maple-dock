@@ -1,4 +1,5 @@
 import MapleStorage
+import MapleUpdate
 import SwiftUI
 
 enum Destination: Hashable {
@@ -10,6 +11,7 @@ enum Destination: Hashable {
 struct Sidebar: View {
     let access: APIAccess
     let library: CharacterLibrary
+    let update: UpdateModel
     @Binding var selection: Destination?
     @State private var isAdding = false
     @AppStorage("sidebar.world") private var world = ""
@@ -99,6 +101,12 @@ struct Sidebar: View {
         VStack(alignment: .leading, spacing: 6) {
             if let error = library.error {
                 Text(error).foregroundStyle(.red)
+            }
+            if let release = update.available {
+                Link(destination: release.page) {
+                    Label("새 버전 \(release.version.description)", systemImage: "arrow.up.forward.square")
+                }
+                .foregroundStyle(Theme.maple)
             }
             Group {
                 Text("Data based on NEXON Open API")

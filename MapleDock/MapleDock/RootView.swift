@@ -7,7 +7,7 @@ struct RootView: View {
 
     var body: some View {
         NavigationSplitView {
-            Sidebar(access: services.access, library: services.library, selection: $selection)
+            Sidebar(access: services.access, library: services.library, update: services.update, selection: $selection)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 230)
         } detail: {
             detail
@@ -20,6 +20,7 @@ struct RootView: View {
             await services.access.load()
             selection = services.library.visibleCharacters.first.map { .character(ocid: $0.ocid) }
         }
+        .task { await services.update.checkAutomatically() }
         // 키를 처음 넣으면 계정 캐릭터를 바로 불러온다.
         .onChange(of: services.access.keyState) {
             guard services.access.keyState == .ready, services.library.characters.isEmpty else { return }
