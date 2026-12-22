@@ -120,4 +120,13 @@ public class EnhancementTests : StoreTests
         Assert.Equal("/maplestory/v1/ouid", Assert.Single(server.Requests).Address.PathAndQuery);
         await Assert.ThrowsAnyAsync<JsonException>(() => Loader(new StubTransport(200, """{"ouid":""}"""), Open()).LoadAccountAsync(Cancellation));
     }
+
+    [Theory]
+    [InlineData("{}"), InlineData("""{"count":null}"""), InlineData("""{"message":"점검"}""")]
+    public async Task 건수가_없는_응답은_0건으로_저장하지_않는다(string body)
+    {
+        var store = Open();
+        await Assert.ThrowsAnyAsync<JsonException>(() => Load(Server((_, _) => body), store));
+        Assert.Equal(3, (await store.EnhancementPlanAsync(Mine, Day, Day)).CallCount);
+    }
 }

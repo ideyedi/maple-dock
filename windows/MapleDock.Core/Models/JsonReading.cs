@@ -61,13 +61,18 @@ internal static class JsonReading
         _ => throw new JsonException($"{name}: 정수가 아닌 값"),
     };
 
+    /// <summary>게임에 나올 수 없는 크기라 이보다 크면 받지 않는다.</summary>
+    private const int FlexibleLimit = 1_000_000_000;
+
     /// <summary>같은 뜻의 수치가 항목에 따라 숫자로도, 숫자 문자열로도 온다. 값이 없으면 null.</summary>
     public static int? FlexibleInteger(this JsonElement element, string name)
     {
-        if (element.Find(name) is not { ValueKind: JsonValueKind.String } value) return element.OptionalInteger(name);
-        return int.TryParse(value.GetString(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number)
-            ? number
-            : throw new JsonException($"{name}: 정수가 아닌 값");
+        int? number = element.Find(name) is { ValueKind: JsonValueKind.String } value
+            ? int.TryParse(value.GetString(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var parsed)
+                ? parsed
+                : throw new JsonException($"{name}: 정수가 아닌 값")
+            : element.OptionalInteger(name);
+        return number is null or (>= -FlexibleLimit and <= FlexibleLimit) ? number : throw new JsonException($"{name}: 너무 큰 값");
     }
 
     public static Uri? OptionalUri(this JsonElement element, string name) =>

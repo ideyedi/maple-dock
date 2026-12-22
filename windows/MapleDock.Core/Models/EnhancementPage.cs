@@ -15,16 +15,17 @@ internal static class EnhancementKinds
 
 /// <summary>강화 이력 한 장. 종류마다 목록의 이름만 다르고 나머지 구조는 같다.</summary>
 internal sealed record EnhancementPage(
-    int? Count,
+    int Count,
     string? NextCursor,
     IReadOnlyList<StarforceTry> Starforce,
     IReadOnlyList<PotentialTry> Potential)
 {
     public IEnumerable<string> Dates => Starforce.Select(item => item.Date).Concat(Potential.Select(item => item.Date));
 
+    // 이력이 없는 날도 건수는 0 으로 온다. 없으면 강화 이력이 아닌 응답이라 0건으로 보면 안 된다.
     // 마지막 장은 null 이나 빈 글자로 온다고 보고 둘 다 끝으로 다룬다.
     public static EnhancementPage Read(JsonElement json) => new(
-        json.FlexibleInteger("count"),
+        json.FlexibleInteger("count") ?? throw new JsonException("count: 값이 없음"),
         json.OptionalText("next_cursor") is { Length: > 0 } cursor ? cursor : null,
         json.OptionalItems("starforce_history", StarforceTry.Read) ?? [],
         json.OptionalItems("cube_history", PotentialTry.Read) ?? json.OptionalItems("potential_history", PotentialTry.Read) ?? []);
