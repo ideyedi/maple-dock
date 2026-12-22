@@ -13,6 +13,7 @@ struct Sidebar: View {
     @Binding var selection: Destination?
     @State private var isAdding = false
     @AppStorage("sidebar.world") private var world = ""
+    @State private var showsHidden = false
 
     var body: some View {
         List(selection: $selection) {
@@ -21,10 +22,22 @@ struct Sidebar: View {
                     CharacterRow(character: character)
                         .tag(Destination.character(ocid: character.ocid))
                         .contextMenu {
-                            if character.origin == .manual {
-                                Button("목록에서 빼기") { remove(character) }
+                            switch character.origin {
+                            case .account: Button("숨기기") { hide(character) }
+                            case .manual: Button("목록에서 빼기") { remove(character) }
                             }
                         }
+                }
+            }
+            if !library.hiddenCharacters.isEmpty {
+                Section("숨긴 캐릭터 (\(library.hiddenCharacters.count))", isExpanded: $showsHidden) {
+                    ForEach(library.hiddenCharacters) { character in
+                        CharacterRow(character: character)
+                            .tag(Destination.character(ocid: character.ocid))
+                            .contextMenu {
+                                Button("다시 보이기") { Task { await library.setHidden(false, character) } }
+                            }
+                    }
                 }
             }
             Section("계정") {
@@ -55,21 +68,23 @@ struct Sidebar: View {
         }
     }
 
-    private var worlds: [String] { Set(library.characters.map(\.world)).sorted() }
+    private var characters: [SavedCharacter] { library.visibleCharacters }
+
+    private var worlds: [String] { Set(characters.map(\.world)).sorted() }
 
     /// 골라 둔 월드의 캐릭터가 모두 없어졌으면 전체를 보인다.
     private var chosenWorld: String { worlds.contains(world) ? world : "" }
 
     private var shownCharacters: [SavedCharacter] {
-        chosenWorld.isEmpty ? library.characters : library.characters.filter { $0.world == chosenWorld }
+        chosenWorld.isEmpty ? characters : characters.filter { $0.world == chosenWorld }
     }
 
     private var worldPicker: some View {
         Picker("월드", selection: Binding(get: { chosenWorld }, set: { world = $0 })) {
-            Text("전체 월드 (\(library.characters.count))").tag("")
+            Text("전체 월드 (\(characters.count))").tag("")
             Divider()
             ForEach(worlds, id: \.self) { name in
-                Text("\(name) (\(library.characters.count { $0.world == name }))").tag(name)
+                Text("\(name) (\(characters.count { $0.world == name }))").tag(name)
             }
         }
         .labelsHidden()
@@ -94,6 +109,11 @@ struct Sidebar: View {
         .font(.caption)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
+    }
+
+    private func hide(_ character: SavedCharacter) {
+        if selection == .character(ocid: character.ocid) { selection = nil }
+        Task { await library.setHidden(true, character) }
     }
 
     private func remove(_ character: SavedCharacter) {

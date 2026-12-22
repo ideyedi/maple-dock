@@ -18,7 +18,7 @@ struct RootView: View {
         .task {
             await services.library.load()
             await services.access.load()
-            selection = services.library.characters.first.map { .character(ocid: $0.ocid) }
+            selection = services.library.visibleCharacters.first.map { .character(ocid: $0.ocid) }
         }
         // 키를 처음 넣으면 계정 캐릭터를 바로 불러온다.
         .onChange(of: services.access.keyState) {
