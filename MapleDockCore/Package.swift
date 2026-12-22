@@ -8,6 +8,7 @@ let package = Package(
         .library(name: "MapleDockCore", targets: ["MapleDockCore"])
     ],
     targets: [
-        .target(name: "MapleDockCore")
+        .target(name: "MapleDockCore"),
+        .testTarget(name: "MapleDockCoreTests", dependencies: ["MapleDockCore"]),
     ]
 )
