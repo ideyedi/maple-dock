@@ -36,7 +36,14 @@ internal sealed class MemoryKeyStore(string? key = null) : IApiKeyStore
     /// <summary>true 면 읽기와 쓰기가 모두 실패한다.</summary>
     public bool IsBroken { get; set; }
 
-    public Task SaveAsync(ApiKey key) => Do(() => saved = key);
+    /// <summary>키를 쓰기 바로 전에 부른다.</summary>
+    public Action? Saving { get; set; }
+
+    public Task SaveAsync(ApiKey key) => Do(() =>
+    {
+        Saving?.Invoke();
+        saved = key;
+    });
     public async Task<ApiKey?> LoadAsync()
     {
         await Do(() => { });

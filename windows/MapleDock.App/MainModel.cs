@@ -100,6 +100,7 @@ internal sealed partial class MainModel : ObservableObject
         _ = Update.CheckAutomaticallyAsync();
         await Library.LoadAsync();
         await access.LoadAsync();
+        if (access.KeyState == KeyState.Ready && Library.Characters.Count == 0) await Library.SyncAccountAsync();
         if (selected is null) Selected = Items.OfType<CharacterItem>().FirstOrDefault();
     }
 
@@ -140,8 +141,8 @@ internal sealed partial class MainModel : ObservableObject
         NotifyCommands();
         (Detail as CharacterModel)?.RefreshCommand.NotifyCanExecuteChanged();
         if (selected is null) Detail = EmptyGuide();
-        // 키를 처음 넣으면 계정 캐릭터를 바로 불러온다.
-        if (access.KeyState == KeyState.Ready && Library.Characters.Count == 0) await Library.SyncAccountAsync();
+        // 키를 넣거나 바꾸면 그 계정의 캐릭터로 다시 불러온다.
+        if (change.PropertyName == nameof(ApiAccess.KeyRevision)) await Library.SyncAccountAsync();
     }
 
     private void NotifyCommands()

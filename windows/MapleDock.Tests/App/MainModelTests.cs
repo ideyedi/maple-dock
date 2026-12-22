@@ -86,15 +86,43 @@ public class MainModelTests : StoreTests
     {
         var store = Open();
         var first = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
-        await first.Library.SyncAccountAsync();
         await first.Main.OpenAsync();
-        await first.Library.SyncAccountAsync();
 
         var app = new TestApp(store, new MemoryKeyStore("dummy"), new StubTransport(429, ""));
         await app.Main.OpenAsync();
         await app.Main.SyncCommand.ExecuteAsync(null);
         Assert.Equal("넥슨 API 호출량을 넘었습니다. 잠시 뒤 다시 시도해 주세요.", app.Library.Error);
         Assert.Equal(3, app.Names.Count());
+    }
+
+    [Fact]
+    public async Task 키를_바꾸면_그_계정의_캐릭터로_다시_불러온다()
+    {
+        var name = "시험하나";
+        var server = new StubTransport(address => (200, address.Resource() == "list"
+            ? $$"""{"account_list":[{"account_id":"-","character_list":[{"ocid":"{{name}}","character_name":"{{name}}","world_name":"-","character_class":"-","character_level":1}]}]}"""
+            : Stub.FixtureText(address.Resource())));
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server);
+        await app.Main.OpenAsync();
+        Assert.IsType<CharacterModel>(app.Main.Detail);
+
+        name = "시험둘";
+        await app.Access.SaveAsync(Core.OpenApi.ApiKey.Parse("other")!);
+        await Until(() => app.Names.SequenceEqual(["시험둘"]));
+        Assert.Null(app.Main.Selected);
+        Assert.IsType<Guide>(app.Main.Detail);
+    }
+
+    [Fact]
+    public async Task 저장된_목록이_있으면_켤_때_다시_받지_않는다()
+    {
+        var store = Open();
+        await new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures()).Main.OpenAsync();
+        var server = Server.Fixtures();
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), server);
+        await app.Main.OpenAsync();
+        Assert.Equal(3, app.Names.Count());
+        Assert.DoesNotContain(server.Requests, request => request.Address.Resource() == "list");
     }
 
     [Fact]
@@ -117,8 +145,6 @@ public class MainModelTests : StoreTests
     {
         var server = Server.Fixtures();
         var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server);
-        await app.Access.LoadAsync();
-        await Until(() => app.Names.Any() && !app.Library.IsLoading);
         await app.Main.OpenAsync();
         return (app, server);
     }
