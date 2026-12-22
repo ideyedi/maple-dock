@@ -2,4 +2,5 @@
   <Project Path="MapleDock.App/MapleDock.App.csproj" />
   <Project Path="MapleDock.Core/MapleDock.Core.csproj" />
   <Project Path="MapleDock.Tests/MapleDock.Tests.csproj" />
+  <Project Path="MapleDock.WindowsTests/MapleDock.WindowsTests.csproj" />
 </Solution>

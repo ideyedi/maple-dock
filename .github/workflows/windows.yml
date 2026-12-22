@@ -1,0 +1,29 @@
+name: windows
+
+on:
+  pull_request:
+    paths: ["windows/**", "MapleDockCore/Tests/MapleDockCoreTests/Fixtures/**", ".github/workflows/windows.yml"]
+  push:
+    branches: [main]
+    paths: ["windows/**", "MapleDockCore/Tests/MapleDockCoreTests/Fixtures/**", ".github/workflows/windows.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build MapleDock.slnx
+      - run: dotnet run --no-build --project MapleDock.Tests
+      - run: dotnet run --no-build --project MapleDock.WindowsTests
+      # 전달용 실행 파일이 만들어지는지만 본다.
+      - run: dotnet publish MapleDock.App -c Release -r win-x64 --self-contained
