@@ -91,16 +91,30 @@ public class OpenApiClientTests
         Assert.Single(transport.Requests);
     }
 
+    /// <summary>제한기는 차례를 기다리기 직전에 횟수를 저장한다. 그때 폐기해 기다리던 중에 폐기된 것과 같게 만든다.</summary>
     [Fact]
     public async Task 차례를_기다리는_사이에_키를_버려도_보내지_않는다()
     {
+        OpenApiClient? client = null;
         var transport = new StubTransport(200, "{}");
-        var client = new OpenApiClient(ApiKey.Parse("dummy-key")!, new CallLimiter(new CallLimits(perSecond: 5, perDay: 100), new MemoryUsageStore()), transport);
-        await client.GetAsync(Endpoint.CharacterList, cancellation: Cancellation);
-        var waiting = client.GetAsync(Endpoint.CharacterList, cancellation: Cancellation);
-        client.Revoke();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
-        Assert.Single(transport.Requests);
+        var usage = new NotifyingUsageStore(() => client!.Revoke());
+        client = new OpenApiClient(ApiKey.Parse("dummy-key")!, new CallLimiter(new CallLimits(perSecond: 1000, perDay: 100), usage), transport);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetAsync(Endpoint.CharacterList, cancellation: Cancellation));
+        Assert.Equal(1, usage.Load()?.Count);
+        Assert.Empty(transport.Requests);
+    }
+
+    private sealed class NotifyingUsageStore(Action saved) : ICallUsageStore
+    {
+        private readonly MemoryUsageStore store = new();
+
+        public DailyUsage? Load() => store.Load();
+
+        public void Save(DailyUsage usage)
+        {
+            store.Save(usage);
+            saved();
+        }
     }
 
     [Fact]
