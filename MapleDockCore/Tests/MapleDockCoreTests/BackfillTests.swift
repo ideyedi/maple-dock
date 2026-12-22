@@ -74,12 +74,18 @@ struct BackfillTests {
         let server = Server { resource, date in date == "2026-12-20" ? Self.error(code) : (200, Self.bodies[resource]!) }
         let progress = Mutex(BackfillProgress())
         let plan = try await store.backfillPlan(ocid: "a", from: first, through: last)
-        try await loader(server, store).backfill(plan, ocid: "a") { value in progress.withLock { $0 = value } }
+        try await loader(server, store).backfill(plan, ocid: "a", today: last) { value in progress.withLock { $0 = value } }
         let result = progress.withLock { $0 }
         #expect(result.finished == 3)
         #expect(result.skipped == 1)
         #expect(server.calls.withLock(\.count) == 7)
         #expect(try await store.history(ocid: "a", from: first).map(\.date) == [first, last])
+
+        // 없는 날은 다시 부르지 않는다. 준비 중이라고 한 날은 일주일이 지나야 없는 날로 본다.
+        let missing = GameDate("2026-12-20")!
+        #expect(try await store.backfillPlan(ocid: "a", from: first, through: last).days == (code == "OPENAPI00009" ? [missing] : []))
+        try await loader(server, store).backfill(plan, ocid: "a", today: last.adding(days: 30)) { _ in }
+        #expect(try await store.backfillPlan(ocid: "a", from: first, through: last).days.isEmpty)
     }
 
     @Test func 한도에_걸리면_멈추고_남은_날부터_이어진다() async throws {
@@ -92,6 +98,19 @@ struct BackfillTests {
         }
         #expect(try await store.backfillPlan(ocid: "a", from: first, through: last)
             == BackfillPlan(days: [last.adding(days: -1), first], callCount: 5))
+    }
+
+    @Test func 요약은_원본에서_다시_만들_수_있다() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let server = Server { resource, _ in (200, Self.bodies[resource]!) }
+        let plan = try await store().backfillPlan(ocid: "a", from: last, through: last)
+        try await loader(server, store()).backfill(plan, ocid: "a") { _ in }
+        let old = try SQLiteDatabase(path: directory.appending(path: "s.sqlite").path())
+        try old.execute("DROP TABLE daily")
+        try old.execute("PRAGMA user_version = 0")
+        #expect(try await store().history(ocid: "a", from: last) == [
+            DailyRecord(date: last, level: 270, experienceRate: 12.5, combatPower: 1000, preset: 2),
+        ])
     }
 
     @Test func 비어_온_값은_오류가_아니라_nil() async throws {

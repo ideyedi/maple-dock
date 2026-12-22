@@ -38,6 +38,14 @@ struct CallLimiterTests {
         #expect(await limiter.usedToday == 1)
     }
 
+    @Test func 한꺼번에_부를_때는_바로_볼_몫을_남긴다() async throws {
+        let limiter = CallLimiter(limits: CallLimits(perSecond: 1000, perDay: 20), usageStore: MemoryUsageStore())
+        for _ in 0..<18 { try await limiter.acquire(.background) }
+        await #expect(throws: OpenAPIError.dailyLimitReached) { try await limiter.acquire(.background) }
+        try await limiter.acquire()
+        #expect(await limiter.usedToday == 19)
+    }
+
     @Test func 다시_켜도_쓴_횟수가_이어진다() async throws {
         let suite = "MapleDockCoreTests.\(UUID().uuidString)"
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }

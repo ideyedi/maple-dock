@@ -9,6 +9,8 @@ final class CharacterModel {
     private(set) var equipment: LatestSnapshot<ItemEquipment>?
     private(set) var isRefreshing = false
     private(set) var error: String?
+    /// 새로고침했지만 받은 지 얼마 안 돼 다시 부르지 않았다.
+    private(set) var isUpToDate = false
 
     private let ocid: String
     private let access: APIAccess
@@ -31,9 +33,7 @@ final class CharacterModel {
         defer { isRefreshing = false }
         let loader = SnapshotLoader(client: client, store: store)
         await capture {
-            try await loader.refresh(.basic, ocid: ocid)
-            try await loader.refresh(.stat, ocid: ocid)
-            try await loader.refresh(.itemEquipment, ocid: ocid)
+            isUpToDate = try await !loader.refreshStale(ocid: ocid)
             try await readSaved()
         }
     }

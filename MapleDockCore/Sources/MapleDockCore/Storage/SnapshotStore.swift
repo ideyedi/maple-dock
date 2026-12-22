@@ -12,6 +12,14 @@ public struct LatestSnapshot<Response: Sendable>: Sendable {
 /// 날짜별 기록은 한 번 넣으면 바뀌지 않는다. 최신 값은 덮어쓰며 그날의 기록을 대신하지 않는다.
 public actor SnapshotStore {
     let database: SQLiteDatabase
+    /// 장비처럼 큰 응답은 푸는 데 10ms 를 넘어, 한 번 푼 최신 값을 들고 있는다.
+    private var decodedLatest: [LatestKey: any Sendable] = [:]
+    var summariesReady = false
+
+    private struct LatestKey: Hashable {
+        let ocid: String
+        let resource: String
+    }
 
     public init(fileURL: URL) throws {
         try FileManager.default.createDirectory(
@@ -34,6 +42,8 @@ public actor SnapshotStore {
             )
             """)
         try database.execute(Self.characterTable)
+        try database.execute(Self.absentTable)
+        try database.execute(Self.dailyTable)
     }
 
     public func record<Response>(
@@ -51,7 +61,9 @@ public actor SnapshotStore {
         _ resource: CharacterResource<Response>,
         ocid: String
     ) throws -> LatestSnapshot<Response>? {
-        try database.firstRow(
+        let key = LatestKey(ocid: ocid, resource: resource.name)
+        if let decoded = decodedLatest[key] as? LatestSnapshot<Response> { return decoded }
+        let snapshot = try database.firstRow(
             "SELECT body, fetched_at FROM latest WHERE ocid = ? AND resource = ?",
             [.text(ocid), .text(resource.name)]
         ) {
@@ -60,6 +72,15 @@ public actor SnapshotStore {
                 fetchedAt: Date(timeIntervalSince1970: sqlite3_column_double($0, 1))
             )
         }
+        decodedLatest[key] = snapshot
+        return snapshot
+    }
+
+    func latestFetchDate<Response>(_ resource: CharacterResource<Response>, ocid: String) throws -> Date? {
+        try database.firstRow(
+            "SELECT fetched_at FROM latest WHERE ocid = ? AND resource = ?",
+            [.text(ocid), .text(resource.name)]
+        ) { Date(timeIntervalSince1970: sqlite3_column_double($0, 0)) }
     }
 
     func hasRecord<Response>(_ resource: CharacterResource<Response>, ocid: String, on date: GameDate) throws -> Bool {
@@ -75,10 +96,15 @@ public actor SnapshotStore {
         ocid: String,
         on date: GameDate
     ) throws {
-        try database.execute(
-            "INSERT OR IGNORE INTO record (ocid, resource, date, body) VALUES (?, ?, ?, ?)",
-            [.text(ocid), .text(resource.name), .text(date.description), .blob(Self.compress(body))]
-        )
+        try prepareSummaries()
+        let compressed = try Self.compress(body)
+        try database.transaction {
+            try database.execute(
+                "INSERT OR IGNORE INTO record (ocid, resource, date, body) VALUES (?, ?, ?, ?)",
+                [.text(ocid), .text(resource.name), .text(date.description), .blob(compressed)]
+            )
+            try saveSummary(of: body, resource: resource.name, ocid: ocid, date: date.description)
+        }
     }
 
     func saveLatest<Response>(
@@ -91,6 +117,7 @@ public actor SnapshotStore {
             "INSERT OR REPLACE INTO latest (ocid, resource, body, fetched_at) VALUES (?, ?, ?, ?)",
             [.text(ocid), .text(resource.name), .blob(Self.compress(body)), .real(fetchedAt.timeIntervalSince1970)]
         )
+        decodedLatest[LatestKey(ocid: ocid, resource: resource.name)] = nil
     }
 
     private static func compress(_ body: Data) throws -> Data {
@@ -98,6 +125,10 @@ public actor SnapshotStore {
     }
 
     static func decode<Response: Decodable>(_ type: Response.Type, from stored: Data) throws -> Response {
-        try JSONDecoder().decode(type, from: (stored as NSData).decompressed(using: .zlib) as Data)
+        try JSONDecoder().decode(type, from: decompress(stored))
+    }
+
+    static func decompress(_ stored: Data) throws -> Data {
+        try (stored as NSData).decompressed(using: .zlib) as Data
     }
 }

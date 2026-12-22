@@ -20,8 +20,8 @@ public final class OpenAPIClient: Sendable {
         self.transport = transport
     }
 
-    public func data<Response>(for endpoint: Endpoint<Response>) async throws -> Data {
-        try await limiter.acquire()
+    public func data<Response>(for endpoint: Endpoint<Response>, priority: CallPriority = .userInitiated) async throws -> Data {
+        try await limiter.acquire(priority)
         let (data, response) = try await send(request(for: endpoint))
         guard response.statusCode == 200 else {
             throw OpenAPIError(status: response.statusCode, body: data)
