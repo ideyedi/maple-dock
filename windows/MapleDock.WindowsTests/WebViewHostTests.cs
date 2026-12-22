@@ -17,4 +17,14 @@ public class WebViewHostTests(BrowserFixture browser) : IClassFixture<BrowserFix
         await browser.Clear();
         Assert.Equal("?cookie=&storage=undefined", await browser.Open("state"));
     }
+
+    [Fact]
+    public async Task 브라우저가_죽으면_보던_페이지로_되살아난다()
+    {
+        Assert.Equal("?saved", await browser.Open("login"));
+        // 죽은 뒤에는 새로 만든 브라우저가 같은 페이지를 다시 연다.
+        Assert.Equal("?saved", await browser.Crash());
+        Assert.Equal("?cookie=login=yes&storage=yes", await browser.Open("state"));
+        await browser.Clear();
+    }
 }

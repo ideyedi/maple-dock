@@ -15,14 +15,21 @@ namespace MapleDock.App.Auction;
 [SupportedOSPlatform("windows")]
 internal sealed class WebViewHost(string dataFolder) : NativeControlHost, IAuctionBrowser
 {
-    private readonly TaskCompletionSource<CoreWebView2> ready = new();
+    /// <summary>이 시간 안에 이만큼 넘게 되살려야 하면 그만두고 알린다.</summary>
+    private static readonly TimeSpan RecoveryWindow = TimeSpan.FromMinutes(1);
+    private const int MaxRecoveries = 3;
+
+    private readonly List<DateTimeOffset> recoveries = [];
+    private TaskCompletionSource<CoreWebView2> ready = new();
     private CoreWebView2Controller? controller;
+    private IntPtr parent;
+    private Uri? current;
     private Window? window;
     private bool isDestroyed;
 
     public event Action<Uri>? Moved;
 
-    /// <summary>WebView2 를 만들지 못했다.</summary>
+    /// <summary>WebView2 를 만들지 못했거나, 되살려도 거듭 멈춘다.</summary>
     public event Action<Exception>? Failed;
 
     /// <summary>아직 준비 중이면 준비되는 대로 연다.</summary>
@@ -45,12 +52,16 @@ internal sealed class WebViewHost(string dataFolder) : NativeControlHost, IAucti
 
     public void Reload() => controller?.CoreWebView2.Reload();
 
+    /// <summary>브라우저 프로세스. 시험에서 멈춘 상황을 만들 때 쓴다.</summary>
+    internal uint? BrowserProcessId => controller?.CoreWebView2.BrowserProcessId;
+
     public async Task ClearDataAsync() => await (await ready.Task).Profile.ClearBrowsingDataAsync();
 
     protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent)
     {
         var handle = base.CreateNativeControlCore(parent);
-        _ = PrepareAsync(handle.Handle);
+        this.parent = handle.Handle;
+        _ = PrepareAsync(ready);
         return handle;
     }
 
@@ -90,12 +101,26 @@ internal sealed class WebViewHost(string dataFolder) : NativeControlHost, IAucti
         if (change.Property == BoundsProperty) Resize();
     }
 
-    private async Task PrepareAsync(IntPtr parent)
+    /// <param name="ready">이번에 만드는 것을 기다리는 쪽. 되살릴 때마다 새것이다.</param>
+    /// <param name="attempts">멈춘 브라우저가 자료 폴더를 아직 놓지 않았으면 잠깐 뒤에 다시 만든다.</param>
+    private async Task PrepareAsync(TaskCompletionSource<CoreWebView2> ready, int attempts = 1)
     {
         try
         {
-            var environment = await CoreWebView2Environment.CreateAsync(null, dataFolder);
-            var created = await environment.CreateCoreWebView2ControllerAsync(parent);
+            CoreWebView2Controller created;
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    var environment = await CoreWebView2Environment.CreateAsync(null, dataFolder);
+                    created = await environment.CreateCoreWebView2ControllerAsync(parent);
+                    break;
+                }
+                catch (Exception) when (attempt < attempts && !isDestroyed)
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(400 * attempt));
+                }
+            }
             if (isDestroyed)
             {
                 created.Close();
@@ -108,7 +133,12 @@ internal sealed class WebViewHost(string dataFolder) : NativeControlHost, IAucti
             web.Settings.IsGeneralAutofillEnabled = false;
             // 페이지가 웹 주소가 아닌 링크로 다른 프로그램을 켜지 못하게 한다.
             web.LaunchingExternalUriScheme += (_, launch) => launch.Cancel = true;
-            web.SourceChanged += (_, _) => Moved?.Invoke(new Uri(web.Source));
+            web.SourceChanged += (_, _) =>
+            {
+                current = new Uri(web.Source);
+                Moved?.Invoke(current);
+            };
+            web.ProcessFailed += OnProcessFailed;
             created.IsVisible = IsEffectivelyVisible;
             Resize();
             ready.TrySetResult(web);
@@ -117,6 +147,37 @@ internal sealed class WebViewHost(string dataFolder) : NativeControlHost, IAucti
         {
             ready.TrySetException(error);
         }
+    }
+
+    /// <summary>브라우저나 페이지 프로세스가 죽으면 화면이 빈 채로 남는다. 보던 주소로 되살린다.</summary>
+    private void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs failure)
+    {
+        if (isDestroyed) return;
+        var restarts = failure.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited;
+        // 그 밖의 프로세스(GPU 등)는 WebView2 가 스스로 다시 띄운다.
+        if (!restarts && failure.ProcessFailedKind is not (CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)) return;
+
+        var now = DateTimeOffset.UtcNow;
+        recoveries.RemoveAll(time => now - time > RecoveryWindow);
+        recoveries.Add(now);
+        if (recoveries.Count > MaxRecoveries)
+        {
+            Failed?.Invoke(new InvalidOperationException("WebView2 가 거듭 멈췄습니다."));
+            return;
+        }
+        if (!restarts)
+        {
+            controller?.CoreWebView2.Reload();
+            return;
+        }
+
+        // 브라우저가 죽으면 컨트롤러를 닫고 새로 만들어야 한다. 로그인은 자료 폴더에 남아 있다.
+        var address = current;
+        controller?.Close();
+        controller = null;
+        ready = new();
+        _ = PrepareAsync(ready, attempts: 4);
+        if (address is not null) Open(address);
     }
 
     private void Resize()
