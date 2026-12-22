@@ -9,11 +9,16 @@ public sealed class RemoteImage : Image
 {
     public static readonly StyledProperty<Uri?> AddressProperty = AvaloniaProperty.Register<RemoteImage, Uri?>(nameof(Address));
 
-    private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private const int MaxBody = 5 * 1024 * 1024;
+    private const int MaxCached = 200;
+
     private static readonly Dictionary<Uri, Task<Bitmap?>> Cache = [];
 
     /// <summary>시험할 때 네트워크를 쓰지 않도록 바꿔 끼운다.</summary>
-    internal static Func<Uri, Task<byte[]>> Fetch { get; set; } = address => Client.GetByteArrayAsync(address);
+    internal static HttpClient Client { get; set; } = CreateClient(new SocketsHttpHandler { UseCookies = false });
+
+    internal static HttpClient CreateClient(HttpMessageHandler handler) =>
+        new(handler) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = MaxBody };
 
     public Uri? Address
     {
@@ -37,18 +42,25 @@ public sealed class RemoteImage : Image
 
     private static async Task<Bitmap?> Load(Uri address)
     {
-        if (!Cache.TryGetValue(address, out var loading)) Cache[address] = loading = FetchBitmap(address);
+        if (!Cache.TryGetValue(address, out var loading))
+        {
+            // 화면에 떠 있는 그림은 화면이 들고 있어 비워도 사라지지 않는다.
+            if (Cache.Count >= MaxCached) Cache.Clear();
+            Cache[address] = loading = FetchBitmap(address);
+        }
         var bitmap = await loading;
         // 실패한 것은 다음에 다시 받는다.
         if (bitmap is null) Cache.Remove(address);
         return bitmap;
     }
 
-    private static async Task<Bitmap?> FetchBitmap(Uri address)
+    /// <summary>https 만 받는다. https 에서 http 로 돌리는 응답은 HttpClient 가 따라가지 않는다.</summary>
+    internal static async Task<Bitmap?> FetchBitmap(Uri address)
     {
+        if (address.Scheme != Uri.UriSchemeHttps) return null;
         try
         {
-            return new Bitmap(new MemoryStream(await Fetch(address)));
+            return new Bitmap(new MemoryStream(await Client.GetByteArrayAsync(address)));
         }
         catch (Exception)
         {

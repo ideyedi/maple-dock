@@ -16,9 +16,15 @@ public static class TestApplication
 {
     public static AppBuilder BuildAvaloniaApp()
     {
-        RemoteImage.Fetch = _ => Task.FromException<byte[]>(new HttpRequestException());
+        RemoteImage.Client = RemoteImage.CreateClient(new NoNetwork());
         return AppBuilder.Configure<MapleDock.App.App>().UseHeadless(new AvaloniaHeadlessPlatformOptions());
     }
+}
+
+internal sealed class NoNetwork : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        Task.FromException<HttpResponseMessage>(new HttpRequestException());
 }
 
 internal sealed class MemoryKeyStore(string? key = null) : IApiKeyStore
