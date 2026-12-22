@@ -1,0 +1,42 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- 바탕은 무채색으로 두고, 메이플 주황은 경험치 바와 선택처럼 눈이 가야 할 곳에만 쓴다. -->
+  <Styles.Resources>
+    <SolidColorBrush x:Key="BackgroundBrush" Color="#141415" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#1B1B1D" />
+    <SolidColorBrush x:Key="RaisedBrush" Color="#272729" />
+    <SolidColorBrush x:Key="LineBrush" Color="#17FFFFFF" />
+    <SolidColorBrush x:Key="MapleBrush" Color="#F68600" />
+    <SolidColorBrush x:Key="SecondaryBrush" Color="#A6A6AB" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#8A8A90" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="#F2776B" />
+    <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#33FFFFFF" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#33FFFFFF" />
+  </Styles.Resources>
+
+  <Style Selector="Window">
+    <Setter Property="Background" Value="{StaticResource BackgroundBrush}" />
+    <Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic" />
+    <Setter Property="FontSize" Value="14" />
+  </Style>
+  <Style Selector="TextBlock.secondary"><Setter Property="Foreground" Value="{StaticResource SecondaryBrush}" /></Style>
+  <Style Selector="TextBlock.muted">
+    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="TextBlock.error">
+    <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.section"><Setter Property="FontWeight" Value="SemiBold" /></Style>
+  <Style Selector=":is(TextBlock).number"><Setter Property="FontFeatures" Value="+tnum" /></Style>
+  <Style Selector="ListBoxItem:selected TextBlock.secondary"><Setter Property="Foreground" Value="#E6E6E8" /></Style>
+  <Style Selector="HyperlinkButton"><Setter Property="Foreground" Value="{StaticResource MapleBrush}" /></Style>
+  <Style Selector="Border.panel">
+    <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="20" />
+  </Style>
+</Styles>

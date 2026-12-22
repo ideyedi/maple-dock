@@ -1,0 +1,27 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="using:MapleDock.App"
+        xmlns:auction="using:MapleDock.App.Auction"
+        xmlns:characters="using:MapleDock.App.Characters"
+        xmlns:overview="using:MapleDock.App.Overview"
+        xmlns:settings="using:MapleDock.App.Settings"
+        xmlns:shared="using:MapleDock.App.Shared"
+        x:Class="MapleDock.App.MainWindow"
+        x:DataType="x:Object"
+        Title="MapleDock" Width="1200" Height="800" MinWidth="1040" MinHeight="680"
+        WindowStartupLocation="CenterScreen">
+  <Window.DataTemplates>
+    <DataTemplate DataType="app:MainModel"><characters:Shell /></DataTemplate>
+    <DataTemplate DataType="characters:CharacterModel"><characters:CharacterView /></DataTemplate>
+    <DataTemplate DataType="overview:OverviewModel"><overview:OverviewView /></DataTemplate>
+    <DataTemplate DataType="settings:SettingsModel"><settings:SettingsView /></DataTemplate>
+    <DataTemplate DataType="auction:AuctionModel"><auction:AuctionView /></DataTemplate>
+    <DataTemplate DataType="shared:Guide">
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Spacing="8">
+        <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextAlignment="Center" />
+        <TextBlock Classes="secondary" Text="{Binding Text}" TextAlignment="Center" TextWrapping="Wrap" />
+      </StackPanel>
+    </DataTemplate>
+  </Window.DataTemplates>
+  <ContentControl Content="{Binding}" />
+</Window>

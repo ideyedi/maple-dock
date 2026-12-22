@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MapleDock.App.Auction.AuctionView">
+  <Panel>
+    <Panel x:Name="Browser" />
+    <StackPanel x:Name="Failure" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Spacing="8">
+      <TextBlock Text="웹 옥션을 열지 못했습니다" FontSize="18" FontWeight="SemiBold" TextAlignment="Center" />
+      <TextBlock Classes="secondary" TextAlignment="Center" TextWrapping="Wrap"
+                 Text="Microsoft Edge WebView2 런타임이 필요합니다. 설치한 뒤 앱을 다시 켜 주세요." />
+      <HyperlinkButton Content="WebView2 런타임 받기" HorizontalAlignment="Center"
+                       NavigateUri="https://developer.microsoft.com/microsoft-edge/webview2/" />
+    </StackPanel>
+  </Panel>
+</UserControl>

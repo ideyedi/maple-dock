@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>MapleDock</AssemblyName>
+    <RootNamespace>MapleDock.App</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
+    <!-- 패키지의 빌드 설정은 쓰지 않는 WPF·WinForms 까지 참조하므로 필요한 것만 직접 잇는다. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" GeneratePathProperty="true" ExcludeAssets="build;buildTransitive" />
+    <Reference Include="$(PkgMicrosoft_Web_WebView2)/lib_manual/netcoreapp3.0/Microsoft.Web.WebView2.Core.dll" />
+    <ProjectReference Include="../MapleDock.Core/MapleDock.Core.csproj" />
+    <InternalsVisibleTo Include="MapleDock.Tests" />
+    <InternalsVisibleTo Include="MapleDock.WindowsTests" />
+  </ItemGroup>
+</Project>

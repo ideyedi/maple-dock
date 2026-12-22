@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:characters="using:MapleDock.App.Characters"
+             x:Class="MapleDock.App.Characters.CharacterView"
+             x:DataType="characters:CharacterModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="F5" Command="{Binding RefreshCommand}" />
+    <KeyBinding Gesture="Ctrl+R" Command="{Binding RefreshCommand}" />
+  </UserControl.KeyBindings>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Padding="20,12" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <TextBlock Text="{Binding Basic?.Value.Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <TextBlock Classes="muted number" Text="{Binding Subtitle}" VerticalAlignment="Center" />
+        </StackPanel>
+        <Button Grid.Column="1" Content="새로고침" Command="{Binding RefreshCommand}" ToolTip.Tip="F5" />
+      </Grid>
+    </Border>
+    <Border DockPanel.Dock="Top" Padding="20,8" Background="{StaticResource RaisedBrush}"
+            IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock x:Name="NoticeText" Text="{Binding Notice}" TextWrapping="Wrap" />
+    </Border>
+    <characters:ExperienceBar DockPanel.Dock="Bottom" DataContext="{Binding Basic?.Value}"
+                              IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <ContentControl Content="{Binding Overview}" />
+  </DockPanel>
+</UserControl>

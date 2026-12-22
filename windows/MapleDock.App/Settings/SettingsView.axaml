@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:MapleDock.App.Settings"
+             x:Class="MapleDock.App.Settings.SettingsView"
+             x:DataType="settings:SettingsModel">
+  <ScrollViewer>
+    <StackPanel MaxWidth="560" HorizontalAlignment="Left" Margin="20" Spacing="20">
+      <TextBlock Text="설정" FontSize="24" FontWeight="SemiBold" />
+      <Border Classes="panel">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="section" Text="API 키" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox x:Name="KeyBox" Text="{Binding KeyText}" PasswordChar="●" PlaceholderText="{Binding KeyPrompt}">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding SaveCommand}" />
+              </TextBox.KeyBindings>
+            </TextBox>
+            <Button Grid.Column="1" Content="저장" Command="{Binding SaveCommand}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasKey}">
+            <TextBlock Text="키가 저장되어 있습니다" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="삭제" Command="{Binding AskDeleteCommand}" IsVisible="{Binding !IsConfirmingDelete}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding IsConfirmingDelete}">
+            <TextBlock Classes="secondary" TextWrapping="Wrap" VerticalAlignment="Center"
+                       Text="저장된 API 키를 삭제할까요? 받아 둔 캐릭터 기록은 남습니다." />
+            <Button Grid.Column="1" Content="취소" Command="{Binding CancelDeleteCommand}" />
+            <Button Grid.Column="2" Content="키 삭제" Command="{Binding DeleteCommand}" />
+          </Grid>
+          <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="키는 이 PC에 암호화해 저장하고, 지금 윈도우 사용자만 읽을 수 있습니다." />
+          <HyperlinkButton Content="키 발급받기" NavigateUri="{Binding IssueAddress}" Padding="0" />
+        </StackPanel>
+      </Border>
+      <Border Classes="panel">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="section" Text="호출 한도" />
+          <Grid ColumnDefinitions="*,160" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+            <TextBlock Text="초당" VerticalAlignment="Center" />
+            <NumericUpDown Grid.Column="1" Value="{Binding PerSecond}" Minimum="1" Maximum="1000" FormatString="0" />
+            <TextBlock Grid.Row="1" Text="하루" VerticalAlignment="Center" />
+            <NumericUpDown Grid.Row="1" Grid.Column="1" Value="{Binding PerDay}" Minimum="0" Maximum="100000000" Increment="100" FormatString="0" />
+            <TextBlock Grid.Row="2" Text="오늘 쓴 횟수" VerticalAlignment="Center" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Classes="number" Text="{Binding UsedToday}" HorizontalAlignment="Right" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Classes="secondary" TextWrapping="Wrap" VerticalAlignment="Center" Text="개발 단계 키는 초당 5건, 하루 1,000건입니다." />
+            <Button Grid.Column="1" Content="한도 적용" Command="{Binding ApplyCommand}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
