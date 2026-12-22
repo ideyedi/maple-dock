@@ -3,11 +3,13 @@ import SwiftUI
 
 struct SettingsView: View {
     let access: APIAccess
+    let update: UpdateModel
 
     var body: some View {
         Form {
             KeySection(access: access)
             LimitSection(access: access)
+            UpdateSection(update: update)
             Section {
                 Text("Data based on NEXON Open API")
                     .foregroundStyle(.secondary)

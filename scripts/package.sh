@@ -1,5 +1,5 @@
 #!/bin/zsh
-# 다른 Mac에 줄 MapleDock.app 을 만들어 dist/MapleDock.zip 으로 묶는다.
+# 다른 Mac에 줄 MapleDock.app 을 만들어 dist/MapleDock-mac.zip 으로 묶는다.
 set -euo pipefail
 
 root=${0:A:h:h}
@@ -26,5 +26,5 @@ codesign --verify --deep --strict "$app"
 
 mkdir -p "$root/dist"
 # zip 명령은 앱 꾸러미의 확장 속성을 잃을 수 있어 ditto 를 쓴다.
-ditto -c -k --keepParent "$app" "$root/dist/MapleDock.zip"
-echo "$root/dist/MapleDock.zip"
+ditto -c -k --keepParent "$app" "$root/dist/MapleDock-mac.zip"
+echo "$root/dist/MapleDock-mac.zip"

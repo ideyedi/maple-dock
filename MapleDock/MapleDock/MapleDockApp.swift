@@ -28,7 +28,7 @@ struct MapleDockApp: App {
         }
         Settings {
             if case .success(let services) = services {
-                SettingsView(access: services.access).preferredColorScheme(.dark)
+                SettingsView(access: services.access, update: services.update).preferredColorScheme(.dark)
             }
         }
     }
