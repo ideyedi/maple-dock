@@ -14,6 +14,7 @@ public struct PetEquipment: Sendable, Decodable {
     private struct PetGear: Decodable {
         let item_name: String?
         let item_icon: String?
+        let item_date_expire: String?
 
         var iconURL: URL? {
             guard let item_icon, !item_icon.isEmpty else { return nil }
@@ -44,7 +45,8 @@ public struct PetEquipment: Sendable, Decodable {
                 iconURL: icon,
                 expiry: expiryText.flatMap(EquippedItem.Expiry.init),
                 equipmentName: gear?.item_name,
-                equipmentIconURL: gear?.iconURL
+                equipmentIconURL: gear?.iconURL,
+                equipmentExpiry: gear?.item_date_expire.flatMap(EquippedItem.Expiry.init)
             ))
         }
         pets = result
@@ -60,6 +62,7 @@ public struct EquippedPet: Sendable, Equatable, Identifiable {
     public let expiry: EquippedItem.Expiry?
     public let equipmentName: String?
     public let equipmentIconURL: URL?
+    public let equipmentExpiry: EquippedItem.Expiry?
 }
 
 /// 장착한 캐시 장비 정보 (`character/cashitem-equipment`).
@@ -161,15 +164,26 @@ public struct ExpirationItem: Sendable, Equatable, Identifiable {
 
         if let pets {
             for pet in pets.pets {
-                guard let expiry = pet.expiry else { continue }
-                items.append(ExpirationItem(
-                    id: "pet:\(pet.slot):\(pet.name)",
-                    category: .pet,
-                    slot: pet.slot,
-                    name: pet.nickname.map { "\($0) (\(pet.name))" } ?? pet.name,
-                    iconURL: pet.iconURL,
-                    expiry: expiry
-                ))
+                if let expiry = pet.expiry {
+                    items.append(ExpirationItem(
+                        id: "pet:\(pet.slot):\(pet.name)",
+                        category: .pet,
+                        slot: pet.slot,
+                        name: pet.nickname.map { "\($0) (\(pet.name))" } ?? pet.name,
+                        iconURL: pet.iconURL,
+                        expiry: expiry
+                    ))
+                }
+                if let gearExpiry = pet.equipmentExpiry, let gearName = pet.equipmentName, !gearName.isEmpty {
+                    items.append(ExpirationItem(
+                        id: "pet-eq:\(pet.slot):\(gearName)",
+                        category: .pet,
+                        slot: "\(pet.slot) 장비",
+                        name: gearName,
+                        iconURL: pet.equipmentIconURL,
+                        expiry: gearExpiry
+                    ))
+                }
             }
         }
 

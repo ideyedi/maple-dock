@@ -135,18 +135,36 @@ struct Phase2ModelTests {
     @Test func decodesScheduler() throws {
         let json = Data("""
         {
-          "daily_contents": [{"content_name": "몬스터파크", "complete": true}],
-          "weekly_contents": [{"content_name": "에픽 던전", "is_complete": false}],
-          "boss": [{"boss_name": "스우", "boss_difficulty": "Hard", "clear": true}]
+          "daily_contents": [
+            {"content_name": "몬스터파크", "type": "contents", "registration_flag": "true", "now_count": 7, "max_count": 7},
+            {"content_name": "일일 퀘스트", "type": "quest", "registration_flag": "false", "now_count": 0, "max_count": 1, "quest_state": "1"}
+          ],
+          "weekly_contents": [
+            {"content_name": "에픽 던전", "type": "quest", "registration_flag": "true", "now_count": 1, "max_count": 1, "quest_state": "2"}
+          ],
+          "boss_contents": [
+            {"content_name": "데미안", "difficulty": "하드", "cycle": "주간", "list_order_no": 2, "registration_flag": "true", "complete_flag": "false"},
+            {"content_name": "스우", "difficulty": "하드", "cycle": "주간", "list_order_no": 1, "registration_flag": "true", "complete_flag": "true"}
+          ],
+          "weekly_boss_clear_count": 1,
+          "weekly_boss_clear_limit_count": 12
         }
         """.utf8)
         let scheduler = try Endpoint.character(.scheduler, ocid: "test").decode(json)
-        #expect(scheduler.daily.count == 1)
+        #expect(scheduler.daily.count == 2)
         #expect(scheduler.daily[0].isComplete == true)
+        #expect(scheduler.daily[0].countText == "7 / 7")
+        #expect(scheduler.daily[1].isComplete == false)
+        #expect(scheduler.daily[1].isRegistered == false)
         #expect(scheduler.weekly.count == 1)
-        #expect(scheduler.weekly[0].isComplete == false)
-        #expect(scheduler.boss.count == 1)
-        #expect(scheduler.boss[0].difficulty == "Hard")
+        #expect(scheduler.weekly[0].isComplete == true)
+        #expect(scheduler.boss.count == 2)
+        #expect(scheduler.boss[0].name == "스우")
+        #expect(scheduler.boss[0].difficulty == "하드")
         #expect(scheduler.boss[0].isComplete == true)
+        #expect(scheduler.boss[1].name == "데미안")
+        #expect(scheduler.boss[1].isComplete == false)
+        #expect(scheduler.weeklyBossClearCount == 1)
+        #expect(scheduler.weeklyBossClearLimitCount == 12)
     }
 }

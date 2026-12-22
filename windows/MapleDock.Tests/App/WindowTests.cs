@@ -27,7 +27,8 @@ public class WindowTests : StoreTests
         Assert.True(window.GetVisualDescendants().OfType<ExperienceBar>().Single().IsEffectivelyVisible);
         Assert.Equal(app.Main.Selected, Find<ListBox>(window, "List")?.SelectedItem);
 
-        Assert.Equal("전체 월드 (3)", (Find<ComboBox>(window, "WorldBox")?.SelectedItem as WorldChoice)?.Label);
+        Assert.Equal("시험하나", app.Main.SwitcherName);
+        Assert.NotNull(Find<Button>(window, "SwitcherButton"));
 
         // 머리글을 눌러도, 목록을 새로 받아도 선택 표시는 그대로다.
         Find<ListBox>(window, "List")!.SelectedIndex = 0;

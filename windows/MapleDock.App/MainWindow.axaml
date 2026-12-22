@@ -6,6 +6,7 @@
         xmlns:enhancement="using:MapleDock.App.Enhancement"
         xmlns:equipment="using:MapleDock.App.Equipment"
         xmlns:growth="using:MapleDock.App.Growth"
+        xmlns:hexa="using:MapleDock.App.Hexa"
         xmlns:history="using:MapleDock.App.History"
         xmlns:overview="using:MapleDock.App.Overview"
         xmlns:settings="using:MapleDock.App.Settings"
@@ -21,6 +22,10 @@
     <DataTemplate DataType="overview:OverviewModel"><overview:OverviewView /></DataTemplate>
     <DataTemplate DataType="equipment:EquipmentModel"><equipment:EquipmentView /></DataTemplate>
     <DataTemplate DataType="skills:SkillsModel"><skills:SkillsView /></DataTemplate>
+    <DataTemplate DataType="hexa:SymbolsModel"><hexa:SymbolsView /></DataTemplate>
+    <DataTemplate DataType="hexa:HexaModel"><hexa:HexaView /></DataTemplate>
+    <DataTemplate DataType="hexa:ExpirationModel"><hexa:ExpirationView /></DataTemplate>
+    <DataTemplate DataType="hexa:SchedulerModel"><hexa:SchedulerView /></DataTemplate>
     <DataTemplate DataType="growth:GrowthModel"><growth:GrowthView /></DataTemplate>
     <DataTemplate DataType="history:HistoryModel"><history:HistoryView /></DataTemplate>
     <DataTemplate DataType="enhancement:EnhancementModel"><enhancement:EnhancementView /></DataTemplate>

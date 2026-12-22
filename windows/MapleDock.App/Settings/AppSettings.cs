@@ -15,6 +15,9 @@ internal sealed partial class AppSettings
     /// <summary>사이드바에서 골라 둔 월드. 비어 있으면 전체.</summary>
     public string World { get; set; } = "";
 
+    /// <summary>대표 캐릭터의 ocid. 설정하지 않았으면 비어 있다.</summary>
+    public string MainCharacterOcid { get; set; } = "";
+
     /// <summary>키를 발급받은 계정의 식별자. 아직 모르면 null.</summary>
     public string? Account { get; set; }
 

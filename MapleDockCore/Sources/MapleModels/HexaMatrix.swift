@@ -54,17 +54,19 @@ public struct HexaMatrixStat: Sendable, Decodable {
         case core1 = "character_hexa_stat_core"
         case core2 = "character_hexa_stat_core_2"
         case core3 = "character_hexa_stat_core_3"
+        case core4 = "character_hexa_stat_core_4"
         case preset1 = "preset_hexa_stat_core"
         case preset2 = "preset_hexa_stat_core_2"
         case preset3 = "preset_hexa_stat_core_3"
+        case preset4 = "preset_hexa_stat_core_4"
     }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        activeCores = try [CodingKeys.core1, .core2, .core3].flatMap {
+        activeCores = try [CodingKeys.core1, .core2, .core3, .core4].flatMap {
             try container.decodeIfPresent([HexaStatCore].self, forKey: $0) ?? []
         }
-        presetCores = try [CodingKeys.preset1, .preset2, .preset3].flatMap {
+        presetCores = try [CodingKeys.preset1, .preset2, .preset3, .preset4].flatMap {
             try container.decodeIfPresent([HexaStatCore].self, forKey: $0) ?? []
         }
     }

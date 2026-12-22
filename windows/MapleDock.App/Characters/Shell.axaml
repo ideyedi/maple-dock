@@ -8,7 +8,7 @@
   <Grid ColumnDefinitions="248,*">
     <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
       <DockPanel>
-        <StackPanel DockPanel.Dock="Top" Margin="12,12,12,4" Spacing="8">
+        <StackPanel DockPanel.Dock="Top" Margin="12,12,12,6" Spacing="8">
           <UniformGrid Rows="1" ColumnSpacing="8">
             <Button Content="불러오기" Command="{Binding SyncCommand}" ToolTip.Tip="계정 캐릭터 불러오기"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
@@ -32,10 +32,101 @@
               </Button.Flyout>
             </Button>
           </UniformGrid>
-          <ComboBox x:Name="WorldBox" ItemsSource="{Binding Worlds}" SelectionChanged="OnSelectWorld" IsVisible="{Binding ShowsWorlds}"
-                    HorizontalAlignment="Stretch" DisplayMemberBinding="{Binding Label}" />
+
+          <!-- 메이플 핸즈 스타일의 서버·캐릭터 선택기 -->
+          <Button x:Name="SwitcherButton"
+                  IsVisible="{Binding HasCharacters}"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                  Padding="10,8" Background="{StaticResource RaisedBrush}"
+                  BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedLeft">
+                <StackPanel Width="320" Spacing="10">
+                  <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                                IsVisible="{Binding ShowsWorlds}">
+                    <ItemsControl ItemsSource="{Binding PickerWorlds}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="app:PickerWorldChip">
+                          <Button Padding="10,5" CornerRadius="14"
+                                  Background="{Binding Background}"
+                                  BorderBrush="{Binding BorderBrush}" BorderThickness="1"
+                                  Tag="{Binding Name}" Click="OnSelectWorldChip">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                              <shared:RemoteImage Address="{Binding Icon}" Width="14" Height="14"
+                                                  IsVisible="{Binding HasIcon}"
+                                                  RenderOptions.BitmapInterpolationMode="None" />
+                              <TextBlock FontSize="12" Text="{Binding Label}" Foreground="{Binding Foreground}" />
+                            </StackPanel>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                  <Border Height="1" Background="{StaticResource LineBrush}" IsVisible="{Binding ShowsWorlds}" />
+                  <ScrollViewer MaxHeight="320">
+                    <ItemsControl ItemsSource="{Binding PickerCharacters}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="app:PickerCharacterRow">
+                          <Border Background="{Binding Background}" CornerRadius="8" Padding="6,4">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                              <Button Background="Transparent" BorderThickness="0" Padding="4"
+                                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                      Tag="{Binding Ocid}" Click="OnPickCharacter">
+                                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                                  <shared:RemoteImage Address="{Binding WorldImage}" Width="16" Height="16"
+                                                      VerticalAlignment="Center"
+                                                      IsVisible="{Binding WorldImage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                      RenderOptions.BitmapInterpolationMode="None" />
+                                  <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="secondary" FontSize="11" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
+                                  </StackPanel>
+                                  <TextBlock Grid.Column="2" Classes="secondary number" FontSize="11" Text="{Binding LevelText}" VerticalAlignment="Center" />
+                                  <TextBlock Grid.Column="3" Text="✓" Foreground="{StaticResource MapleBrush}" FontWeight="Bold"
+                                             VerticalAlignment="Center" IsVisible="{Binding IsActive}" />
+                                </Grid>
+                              </Button>
+                              <Button Grid.Column="1" Content="{Binding StarGlyph}" Foreground="{Binding StarBrush}"
+                                      Background="Transparent" BorderThickness="0" Padding="6,4"
+                                      ToolTip.Tip="{Binding StarTip}"
+                                      Tag="{Binding Ocid}" Click="OnToggleMain" />
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+              <shared:RemoteImage Address="{Binding SwitcherWorldImage}" Width="18" Height="18"
+                                  VerticalAlignment="Center"
+                                  IsVisible="{Binding SwitcherWorldImage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                  RenderOptions.BitmapInterpolationMode="None" />
+              <StackPanel Grid.Column="1" Spacing="2">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <TextBlock Text="★" FontSize="12" Foreground="{StaticResource MapleBrush}"
+                             IsVisible="{Binding SwitcherIsMain}" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding SwitcherName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <TextBlock Classes="secondary number" FontSize="11" Text="{Binding SwitcherSubtitle}" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <TextBlock Grid.Column="2" Classes="secondary" Text="▾" VerticalAlignment="Center" />
+            </Grid>
+          </Button>
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom" Margin="12" Spacing="4">
+          <Button Content="{Binding SplitButtonText}" Command="{Binding ToggleAuctionSplitCommand}"
+                  IsVisible="{Binding ShowsSplitButton}"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  Margin="0,0,0,6" />
           <TextBlock Classes="error" FontSize="12" Text="{Binding Library.Error}"
                      IsVisible="{Binding Library.Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <HyperlinkButton x:Name="UpdateLink" Padding="0" Content="{Binding Update.AvailableText}" NavigateUri="{Binding Update.Available?.Page}"
@@ -68,11 +159,17 @@
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Background="Transparent">
                 <Grid.ContextMenu>
                   <ContextMenu>
+                    <MenuItem Header="{Binding MainMenuText}" CommandParameter="{Binding}" Click="OnToggleMainMenu" />
+                    <Separator />
                     <MenuItem Header="{Binding MenuText}" CommandParameter="{Binding}" Click="OnToggleListed" />
                   </ContextMenu>
                 </Grid.ContextMenu>
                 <StackPanel Spacing="2">
-                  <TextBlock Text="{Binding Character.Name}" TextTrimming="CharacterEllipsis" />
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="★" FontSize="11" Foreground="{StaticResource MapleBrush}"
+                               IsVisible="{Binding IsMain}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Character.Name}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
                   <Grid ColumnDefinitions="Auto,*">
                     <shared:RemoteImage Address="{Binding WorldImage}" Width="14" Height="14" Margin="0,0,4,0"
                                         IsVisible="{Binding WorldImage, Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -87,8 +184,15 @@
         </ListBox>
       </DockPanel>
     </Border>
-    <ContentControl Grid.Column="1" Content="{Binding Detail}" IsVisible="{Binding !IsAuctionOpen}" />
-    <!-- 감추기만 하고 떼지 않아야 옥션의 상태가 남는다. -->
-    <ContentControl Grid.Column="1" Content="{Binding Auction}" IsVisible="{Binding IsAuctionOpen}" />
+
+    <!-- 감추기만 하고 떼지 않아야 옥션의 상태가 남는다. 분할 뷰에서도 같은 AuctionHost 를 재배치해 재사용한다. -->
+    <Grid x:Name="PaneGrid" Grid.Column="1" ColumnDefinitions="*,*">
+      <ContentControl x:Name="DetailHost" Grid.Column="0" Grid.ColumnSpan="2" Content="{Binding Detail}"
+                      IsVisible="{Binding !IsAuctionOpen}" />
+      <Border x:Name="AuctionHost" Grid.Column="0" Grid.ColumnSpan="2"
+              BorderBrush="{StaticResource LineBrush}" BorderThickness="0">
+        <ContentControl Content="{Binding Auction}" />
+      </Border>
+    </Grid>
   </Grid>
 </UserControl>

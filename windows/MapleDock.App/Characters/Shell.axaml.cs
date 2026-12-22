@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -18,20 +19,50 @@ public sealed partial class Shell : UserControl
         if (model is not null)
         {
             model.Added -= CloseAddForm;
+            model.CharacterPicked -= CloseSwitcher;
             model.PropertyChanged -= OnModelChanged;
         }
         model = DataContext as MainModel;
         if (model is null) return;
         model.Added += CloseAddForm;
+        model.CharacterPicked += CloseSwitcher;
         model.PropertyChanged += OnModelChanged;
         ShowSelection();
-        ShowWorld();
+        ApplyPaneLayout();
     }
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs change)
     {
         if (change.PropertyName == nameof(MainModel.Selected)) ShowSelection();
-        if (change.PropertyName == nameof(MainModel.World)) ShowWorld();
+        if (change.PropertyName is nameof(MainModel.IsAuctionOpen) or nameof(MainModel.IsAuctionSplit)) ApplyPaneLayout();
+    }
+
+    private void ApplyPaneLayout()
+    {
+        if (model is null) return;
+        if (model.IsAuctionOpen)
+        {
+            AuctionHost.IsVisible = true;
+            Grid.SetColumn(AuctionHost, 0);
+            Grid.SetColumnSpan(AuctionHost, 2);
+            AuctionHost.BorderThickness = new Thickness(0);
+        }
+        else if (model.IsAuctionSplit)
+        {
+            Grid.SetColumn(DetailHost, 0);
+            Grid.SetColumnSpan(DetailHost, 1);
+            AuctionHost.IsVisible = true;
+            Grid.SetColumn(AuctionHost, 1);
+            Grid.SetColumnSpan(AuctionHost, 1);
+            AuctionHost.BorderThickness = new Thickness(1, 0, 0, 0);
+        }
+        else
+        {
+            Grid.SetColumn(DetailHost, 0);
+            Grid.SetColumnSpan(DetailHost, 2);
+            AuctionHost.IsVisible = false;
+            AuctionHost.BorderThickness = new Thickness(0);
+        }
     }
 
     private void OnSelect(object? sender, SelectionChangedEventArgs e)
@@ -45,16 +76,31 @@ public sealed partial class Shell : UserControl
 
     private void ShowSelection() => List.SelectedItem = model?.Selected;
 
-    private void OnSelectWorld(object? sender, SelectionChangedEventArgs e)
-    {
-        if (model is not null && WorldBox.SelectedItem is WorldChoice world) model.World = world;
-    }
-
-    private void ShowWorld() => WorldBox.SelectedItem = model?.World;
-
     private void OnToggleHidden(object? sender, RoutedEventArgs e) => model?.ToggleHiddenCommand.Execute(null);
 
     private void CloseAddForm() => AddButton.Flyout?.Hide();
+
+    private void CloseSwitcher() => SwitcherButton.Flyout?.Hide();
+
+    private void OnSelectWorldChip(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string worldName }) model?.SelectWorldCommand.Execute(worldName);
+    }
+
+    private void OnPickCharacter(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string ocid }) model?.PickCharacterCommand.Execute(ocid);
+    }
+
+    private void OnToggleMain(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string ocid }) model?.ToggleMainCharacterCommand.Execute(ocid);
+    }
+
+    private void OnToggleMainMenu(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: CharacterItem item }) model?.ToggleMainCharacterCommand.Execute(item.Character.Ocid);
+    }
 
     private void OnToggleListed(object? sender, RoutedEventArgs e)
     {

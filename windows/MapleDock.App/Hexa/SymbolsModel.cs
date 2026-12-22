@@ -1,0 +1,62 @@
+using MapleDock.Core.Models;
+
+namespace MapleDock.App.Hexa;
+
+internal sealed class SymbolCardModel
+{
+    public required string DisplayName { get; init; }
+    public required Uri? Icon { get; init; }
+    public required string LevelForceText { get; init; }
+    public required string? StatText { get; init; }
+    public required double Progress { get; init; }
+    public required string ProgressText { get; init; }
+    public required string PercentText { get; init; }
+
+    public bool HasStats => StatText is not null;
+
+    public static SymbolCardModel From(EquippedSymbol symbol)
+    {
+        var parts = new List<string>();
+        if (symbol.Str > 0) parts.Add($"STR +{symbol.Str}");
+        if (symbol.Dex > 0) parts.Add($"DEX +{symbol.Dex}");
+        if (symbol.Int > 0) parts.Add($"INT +{symbol.Int}");
+        if (symbol.Luk > 0) parts.Add($"LUK +{symbol.Luk}");
+        if (symbol.Hp > 0) parts.Add($"HP +{symbol.Hp}");
+        if (symbol.DropRate > 0) parts.Add($"드롭 +{symbol.DropRate}%");
+        if (symbol.MesoRate > 0) parts.Add($"메소 +{symbol.MesoRate}%");
+        if (symbol.ExpRate > 0) parts.Add($"경험치 +{symbol.ExpRate}%");
+
+        return new SymbolCardModel
+        {
+            DisplayName = symbol.Name.Replace("아케인심볼 : ", "", StringComparison.Ordinal).Replace("어센틱심볼 : ", "", StringComparison.Ordinal),
+            Icon = symbol.Icon,
+            LevelForceText = $"Lv. {symbol.Level} · 포스 +{symbol.Force}",
+            StatText = parts.Count > 0 ? string.Join(" · ", parts) : null,
+            Progress = symbol.Progress,
+            ProgressText = symbol.RequireGrowthCount > 0 ? $"성장 {symbol.GrowthCount} / {symbol.RequireGrowthCount}" : "최대 레벨",
+            PercentText = symbol.RequireGrowthCount > 0 ? $"{(int)Math.Round(symbol.Progress * 100)}%" : "",
+        };
+    }
+}
+
+internal sealed record SymbolSectionModel(string Title, string ForceText, IReadOnlyList<SymbolCardModel> Items);
+
+internal sealed class SymbolsModel
+{
+    public IReadOnlyList<SymbolSectionModel> Sections { get; }
+
+    public SymbolsModel(SymbolEquipment equipment)
+    {
+        var sections = new List<SymbolSectionModel>();
+        AddSection(sections, "어센틱심볼", [.. equipment.Symbols.Where(symbol => symbol.IsAuthentic)]);
+        AddSection(sections, "아케인심볼", [.. equipment.Symbols.Where(symbol => !symbol.IsAuthentic)]);
+        Sections = sections;
+    }
+
+    private static void AddSection(List<SymbolSectionModel> sections, string title, List<EquippedSymbol> items)
+    {
+        if (items.Count == 0) return;
+        var total = items.Sum(item => item.Force);
+        sections.Add(new SymbolSectionModel(title, $"포스 +{total}", [.. items.Select(SymbolCardModel.From)]));
+    }
+}

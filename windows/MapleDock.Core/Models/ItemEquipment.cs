@@ -35,9 +35,15 @@ public sealed record ItemExpiry(DateTimeOffset? At)
 {
     internal static ItemExpiry? Parse(string text)
     {
-        if (text == "expired") return new ItemExpiry((DateTimeOffset?)null);
-        return DateTimeOffset.TryParseExact(text, "yyyy-MM-dd'T'HH:mmzzz", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)
-            ? new ItemExpiry(at)
+        var trimmed = text.Trim();
+        if (trimmed.Length == 0) return null;
+        if (trimmed == "expired") return new ItemExpiry((DateTimeOffset?)null);
+        if (DateTimeOffset.TryParseExact(trimmed, "yyyy-MM-dd'T'HH:mmzzz", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at))
+        {
+            return new ItemExpiry(at);
+        }
+        return DateTimeOffset.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var iso)
+            ? new ItemExpiry(iso)
             : null;
     }
 }

@@ -36,7 +36,7 @@ public static class Endpoint
     {
         List<(string, string)> query = [("ocid", ocid)];
         if (date is { } day) query.Add(("date", day.ToString()));
-        return new($"character/{resource.Path}", resource.Read, [.. query, .. resource.Query]);
+        return new(resource.FullPath, resource.Read, [.. query, .. resource.Query]);
     }
 
     /// <summary>키를 발급받은 계정의 강화 이력. 다음 장은 cursor 로만 부른다.</summary>

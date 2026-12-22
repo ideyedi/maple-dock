@@ -21,10 +21,11 @@ public sealed record HiddenHeaderItem(int Count, bool IsExpanded) : SidebarItem
     public string Title => $"숨긴 캐릭터 ({Count}) {(IsExpanded ? "접기" : "펼치기")}";
 }
 
-public sealed record CharacterItem(SavedCharacter Character) : SidebarItem
+public sealed record CharacterItem(SavedCharacter Character, bool IsMain = false) : SidebarItem
 {
     public string Affiliation => $"{Character.World} · {Character.Job}";
     public Uri? WorldImage => MapleImage.World(Character.World);
+    public string MainMenuText => IsMain ? "대표 캐릭터 해제" : "대표 캐릭터로 설정";
     public string MenuText => Character switch
     {
         { Origin: CharacterOrigin.Manual } => "목록에서 빼기",

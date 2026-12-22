@@ -1,0 +1,153 @@
+using System.Text;
+using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
+
+namespace MapleDock.Tests;
+
+public class Phase2ModelTests
+{
+    [Fact]
+    public void 심볼_퍼센트_문자열과_빈_아이콘을_해석한다()
+    {
+        var json = Encoding.UTF8.GetBytes("""
+        {
+          "symbol": [
+            {
+              "symbol_name": "아케인심볼 : 소멸의 여로",
+              "symbol_icon": "https://example.com/a.png",
+              "symbol_force": "220",
+              "symbol_level": 20,
+              "symbol_str": "2200",
+              "symbol_growth_count": 0,
+              "symbol_require_growth_count": 0
+            },
+            {
+              "symbol_name": "어센틱심볼 : 세르니움",
+              "symbol_icon": "",
+              "symbol_force": 60,
+              "symbol_level": "6",
+              "symbol_str": 1500,
+              "symbol_drop_rate": "5%",
+              "symbol_meso_rate": "10%",
+              "symbol_exp_rate": "20%",
+              "symbol_growth_count": 50,
+              "symbol_require_growth_count": 100
+            }
+          ]
+        }
+        """);
+        var decoded = Endpoint.Character(CharacterResource.SymbolEquipment, "test").Decode(json);
+        Assert.Equal(2, decoded.Symbols.Count);
+        Assert.False(decoded.Symbols[0].IsAuthentic);
+        Assert.Equal(220, decoded.Symbols[0].Force);
+        Assert.Equal(1.0, decoded.Symbols[0].Progress);
+        Assert.True(decoded.Symbols[1].IsAuthentic);
+        Assert.Null(decoded.Symbols[1].Icon);
+        Assert.Equal(5, decoded.Symbols[1].DropRate);
+        Assert.Equal(10, decoded.Symbols[1].MesoRate);
+        Assert.Equal(20, decoded.Symbols[1].ExpRate);
+        Assert.Equal(0.5, decoded.Symbols[1].Progress);
+    }
+
+    [Fact]
+    public void HEXA_코어와_4슬롯_스탯을_해석한다()
+    {
+        var matrixJson = Encoding.UTF8.GetBytes("""
+        {
+          "character_hexa_core_equipment": [
+            { "hexa_core_name": "오리진 스킬", "hexa_core_level": 10, "hexa_core_type": "스킬 코어", "linked_skill": [{"hexa_skill_id": "스킬A"}] },
+            { "hexa_core_name": "강화 코어", "hexa_core_level": "30", "hexa_core_type": "강화 코어", "linked_skill": ["스킬B"] }
+          ]
+        }
+        """);
+        var matrix = Endpoint.Character(CharacterResource.HexaMatrix, "test").Decode(matrixJson);
+        Assert.Equal(2, matrix.Cores.Count);
+        Assert.Equal(["스킬A"], matrix.Cores[0].LinkedSkills);
+        Assert.Equal(30, matrix.Cores[1].Level);
+        Assert.Equal(["스킬B"], matrix.Cores[1].LinkedSkills);
+
+        var statJson = Encoding.UTF8.GetBytes("""
+        {
+          "character_hexa_stat_core_4": [
+            {
+              "slot_id": 3,
+              "main_stat_name": "공격력",
+              "main_stat_level": 8,
+              "sub_stat_name_1": "크리티컬 데미지",
+              "sub_stat_level_1": 6,
+              "sub_stat_name_2": "보스 데미지",
+              "sub_stat_level_2": 6,
+              "stat_grade": 20
+            }
+          ]
+        }
+        """);
+        var stat = Endpoint.Character(CharacterResource.HexaMatrixStat, "test").Decode(statJson);
+        Assert.Single(stat.ActiveCores);
+        Assert.Equal("3", stat.ActiveCores[0].SlotId);
+        Assert.Equal(20, stat.ActiveCores[0].StatGrade);
+    }
+
+    [Fact]
+    public void 만료일_보드는_만료된_항목을_앞에_두고_펫장비도_포함한다()
+    {
+        var petJson = Encoding.UTF8.GetBytes("""
+        {
+          "pet_1_name": "시험펫",
+          "pet_1_nickname": "멍멍",
+          "pet_1_date_expire": "2027-01-10T23:59+09:00",
+          "pet_1_equipment": {
+            "item_name": "시험펫장비",
+            "item_date_expire": "2026-12-28T23:59+09:00"
+          }
+        }
+        """);
+        var cashJson = Encoding.UTF8.GetBytes("""
+        {
+          "cash_item_equipment_base": [
+            { "cash_item_equipment_part": "모자", "cash_item_equipment_slot": "모자", "cash_item_name": "만료모자", "date_expire": "expired" },
+            { "cash_item_equipment_part": "무기", "cash_item_equipment_slot": "무기", "cash_item_name": "곧만료무기", "date_option_expire": "2026-12-25T23:59+09:00" }
+          ]
+        }
+        """);
+        var pets = Endpoint.Character(CharacterResource.PetEquipment, "test").Decode(petJson);
+        var cash = Endpoint.Character(CharacterResource.CashItemEquipment, "test").Decode(cashJson);
+        var items = ExpirationItem.Collect(null, pets, cash);
+        Assert.Equal(4, items.Count);
+        Assert.Equal(["만료모자", "곧만료무기", "시험펫장비", "멍멍 (시험펫)"], items.Select(item => item.Name));
+    }
+
+    [Fact]
+    public void 스케줄러_공식_스키마를_해석한다()
+    {
+        var json = Encoding.UTF8.GetBytes("""
+        {
+          "daily_contents": [
+            {"content_name": "몬스터파크", "type": "contents", "registration_flag": "true", "now_count": 7, "max_count": 7},
+            {"content_name": "일일 퀘스트", "type": "quest", "registration_flag": "false", "now_count": 0, "max_count": 1, "quest_state": "1"}
+          ],
+          "weekly_contents": [
+            {"content_name": "에픽 던전", "type": "quest", "registration_flag": "true", "now_count": 1, "max_count": 1, "quest_state": "2"}
+          ],
+          "boss_contents": [
+            {"content_name": "데미안", "difficulty": "하드", "cycle": "bossWeekly", "list_order_no": 2, "registration_flag": "false", "complete_flag": "false"},
+            {"content_name": "스우", "difficulty": "하드", "cycle": "bossWeekly", "list_order_no": 1, "registration_flag": "false", "complete_flag": "true"}
+          ],
+          "weekly_boss_clear_count": 1,
+          "weekly_boss_clear_limit_count": 12
+        }
+        """);
+        var scheduler = Endpoint.Character(CharacterResource.Scheduler, "test").Decode(json);
+        Assert.True(scheduler.Daily[0].IsComplete);
+        Assert.Equal("7 / 7", scheduler.Daily[0].CountText);
+        Assert.False(scheduler.Daily[1].IsComplete);
+        Assert.False(scheduler.Daily[1].IsRegistered);
+        Assert.True(scheduler.Weekly[0].IsComplete);
+        Assert.Equal("스우", scheduler.Boss[0].Name);
+        Assert.True(scheduler.Boss[0].IsComplete);
+        Assert.Equal("주간", scheduler.Boss[0].CycleLabel);
+        Assert.False(scheduler.Boss[1].IsComplete);
+        Assert.Equal(1, scheduler.WeeklyBossClearCount);
+        Assert.Equal(12, scheduler.WeeklyBossClearLimitCount);
+    }
+}

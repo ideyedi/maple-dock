@@ -5,6 +5,7 @@ struct RootView: View {
     let services: AppServices
     @State private var selection: Destination?
     @State private var showsAuctionSplit = false
+    @AppStorage("character.mainOcid") private var mainCharacterOcid = ""
 
     var body: some View {
         NavigationSplitView {
@@ -31,7 +32,9 @@ struct RootView: View {
             await services.library.load()
             await services.access.load()
             if services.access.keyState == .ready, services.library.characters.isEmpty { await services.library.syncAccount() }
-            selection = services.library.visibleCharacters.first.map { .character(ocid: $0.ocid) }
+            let preferred = services.library.visibleCharacters.first { $0.ocid == mainCharacterOcid }
+                ?? services.library.visibleCharacters.first
+            selection = preferred.map { .character(ocid: $0.ocid) }
             await services.dailyRefresh.run()
         }
         .task { await services.update.checkAutomatically() }

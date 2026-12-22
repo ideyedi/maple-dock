@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:hexa="using:MapleDock.App.Hexa"
+             xmlns:shared="using:MapleDock.App.Shared"
+             x:Class="MapleDock.App.Hexa.SymbolsView"
+             x:DataType="hexa:SymbolsModel">
+  <ScrollViewer>
+    <ItemsControl ItemsSource="{Binding Sections}" Margin="20">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Spacing="24" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="hexa:SymbolSectionModel">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="section" Text="{Binding Title}" />
+              <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding ForceText}" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Items}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="hexa:SymbolCardModel">
+                  <Border Classes="panel" Padding="14" Width="250" Margin="0,0,12,12">
+                    <StackPanel Spacing="10">
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border Width="52" Height="52" Padding="6" CornerRadius="8"
+                                Background="{StaticResource BackgroundBrush}"
+                                BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                          <shared:RemoteImage Address="{Binding Icon}" Width="40" Height="40"
+                                              RenderOptions.BitmapInterpolationMode="None" />
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                          <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="secondary number" FontSize="12" Text="{Binding LevelForceText}" />
+                        </StackPanel>
+                      </Grid>
+                      <TextBlock Classes="secondary number" FontSize="12" Text="{Binding StatText}" TextWrapping="Wrap"
+                                 IsVisible="{Binding HasStats}" />
+                      <StackPanel Spacing="4">
+                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}"
+                                     Height="6" MinHeight="6" Foreground="{StaticResource MapleBrush}"
+                                     Background="{StaticResource LineBrush}" />
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Classes="muted number" FontSize="11" Text="{Binding ProgressText}" />
+                          <TextBlock Grid.Column="1" Classes="secondary number" FontSize="11" Text="{Binding PercentText}" />
+                        </Grid>
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </ScrollViewer>
+</UserControl>

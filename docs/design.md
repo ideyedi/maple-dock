@@ -27,8 +27,9 @@ Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 
 - 응답은 URL 캐시에 남기지 않고, 키가 든 헤더가 넘어가지 않게 리다이렉트를 따라가지 않는다
 - 모델에는 1차 화면에 쓰는 항목만 둔다. 원본이 저장돼 있어 항목을 늘려도 다시 받지 않는다
 - 화면은 기능별 폴더(`Characters`, `Overview`, `Equipment`, `Skills`, `Hexa`, `Growth`, `History`, `Enhancement`, `Auction`, `Settings`, `Update`)로 나누고, 함께 쓰는 객체는 `AppServices` 한곳에서 만든다
-- 2차 화면(Mac): `Hexa/` 에 심볼(`SymbolsView`), HEXA(`HexaView`), 만료일 보드(`ExpirationView`), 스케줄러 현황(`SchedulerView`)을 둔다. 각 탭을 처음 열 때만 해당 API(`symbol-equipment`, `hexamatrix`, `hexamatrix-stat`, `pet-equipment`, `cashitem-equipment`, `scheduler/character-state`)를 받으며, 만료일 보드는 `item-equipment`·`pet-equipment`·`cashitem-equipment` 응답을 모아 만료순으로 보여 준다
-- 웹 옥션 분할 뷰(Mac): `RootView` 도구 막대의 "옥션 분할" 토글로 다른 화면과 `AuctionView` 를 `HSplitView` 로 나란히 띄운다. 단일 `AuctionSession.webView` 를 그대로 재사용해 로그인·검색 상태를 유지한다
+- 2차 화면(Mac·윈도우): `Hexa/` 에 심볼(`SymbolsView`), HEXA(`HexaView`, 스탯 1~4슬롯), 만료일 보드(`ExpirationView`), 스케줄러 현황(`SchedulerView`)을 둔다. 각 탭을 처음 열 때만 해당 API(`symbol-equipment`, `hexamatrix`, `hexamatrix-stat`, `pet-equipment`, `cashitem-equipment`, `scheduler/character-state`)를 받는다. 실제 응답 확인 결과 심볼 `*_rate` 는 `"5%"` 같은 `%` 문자열, 스케줄러 보스 완료 여부는 `complete_flag`, 주기는 `bossDaily`/`bossWeekly`/`bossMonthly` 로 온다
+- 대표 캐릭터와 캐릭터 선택기(Mac·윈도우): 대표 캐릭터는 `@AppStorage("character.mainOcid")` / `AppSettings.MainCharacterOcid` 에 저장하고 목록 최상단 고정·주황 별 표시·시작 시 기본 선택으로 동작한다. 사이드바 상단 버튼의 팝오버/플라이아웃에서 월드 칩과 캐릭터를 함께 고르고 바로 해당 캐릭터를 연다
+- 웹 옥션 분할 뷰(Mac·윈도우): Mac 은 `RootView` 도구 막대의 "옥션 분할" 토글로 `HSplitView`, 윈도우는 `Shell` 의 "옥션 분할" 버튼으로 단일 WebView2 `AuctionHost` 를 `Grid` 우측에 재배치해 로그인·검색 상태를 유지한다
 - 캐릭터를 열면 저장된 최신 값을 먼저 보여 주고, 없을 때만 자동으로 받는다. 그 밖에는 새로고침(⌘R)할 때와, 켤 때 하루 한 번 뒤에서 갱신할 때 호출한다. 새로고침 한 번은 3건
 - 캐릭터 목록도 SQLite 에 둔다. 계정 목록을 다시 불러와도 닉네임으로 추가한 캐릭터는 남고, 목록에서 빼도 받아 둔 기록은 지우지 않는다
 - 옥션 웹뷰는 앱이 떠 있는 동안 하나를 계속 쓴다. 다른 화면에 다녀와도 하던 상태가 남게 하려는 것이다
@@ -47,7 +48,7 @@ Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 
 - 데이터는 `%LocalAppData%\MapleDock`: `snapshots.sqlite`, `usage.json`, `settings.json`, `key.bin`(DPAPI), `WebView2`(옥션 로그인 상태). 같은 사용자로 도는 다른 프로그램은 `key.bin` 을 풀 수 있다
 - 하루 호출 횟수를 서로 덮어쓰지 않게 앱은 하나만 실행된다
 - 켤 때 하루 한 번 갱신은 `MainModel` 이 부르고, 보고 있는 캐릭터가 갱신되면 저장된 값을 다시 읽는다. 갱신 소식은 화면 밖 스레드에서 오므로 `Progress` 로 화면 스레드에 넘긴다
-- 화면은 개요, 장비, 스킬, 성장(+과거 기록 채우기, 기본 도형 `Canvas` 차트), 기록(+과거 날짜 보기), 강화 통계, 웹 옥션, 설정을 구현했다. 장비는 개요 진입 시 자동 호출하지 않고 장비 탭 진입이나 새로고침 시 받아 기존 시험의 호출 수 가정을 지킨다. 2차 기능(웹 옥션 분할 뷰, 심볼, HEXA, 만료일 보드, 스케줄러 현황)은 아직 Mac 에만 있다
+- 화면은 개요, 장비, 스킬, 심볼, HEXA, 성장(+과거 기록 채우기, 기본 도형 `Canvas` 차트), 기록(+과거 날짜 보기), 만료, 일정, 강화 통계, 웹 옥션(분할 뷰 포함), 설정을 모두 구현했다. 장비는 개요 진입 시 자동 호출하지 않고 장비 탭 진입이나 새로고침 시 받아 기존 시험의 호출 수 가정을 지킨다
 - Mac 과 규칙이 다른 곳
   - 16MB 를 넘는 응답은 형식 오류가 아니라 네트워크 오류로 알린다. 압축된 응답을 요청하지 않아 받은 크기로 센다
   - 숫자로만 오는 정수(레벨 등)는 32비트를 넘으면 오류로 본다. 경험치와 전투력은 64비트다

@@ -41,6 +41,27 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
         return await RefreshIfStaleAsync(CharacterResource.LinkSkills, ocid, now, cancellation).ConfigureAwait(false) || fetched;
     }
 
+    public Task<bool> RefreshStaleSymbolsAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) =>
+        RefreshIfStaleAsync(CharacterResource.SymbolEquipment, ocid, now, cancellation);
+
+    public async Task<bool> RefreshStaleHexaAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default)
+    {
+        var matrix = await RefreshIfStaleAsync(CharacterResource.HexaMatrix, ocid, now, cancellation).ConfigureAwait(false);
+        var stat = await RefreshIfStaleAsync(CharacterResource.HexaMatrixStat, ocid, now, cancellation).ConfigureAwait(false);
+        return matrix || stat;
+    }
+
+    public async Task<bool> RefreshStaleExpirationAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default)
+    {
+        var equipment = await RefreshIfStaleAsync(CharacterResource.ItemEquipment, ocid, now, cancellation).ConfigureAwait(false);
+        var pets = await RefreshIfStaleAsync(CharacterResource.PetEquipment, ocid, now, cancellation).ConfigureAwait(false);
+        var cash = await RefreshIfStaleAsync(CharacterResource.CashItemEquipment, ocid, now, cancellation).ConfigureAwait(false);
+        return equipment || pets || cash;
+    }
+
+    public Task<bool> RefreshStaleSchedulerAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) =>
+        RefreshIfStaleAsync(CharacterResource.Scheduler, ocid, now, cancellation);
+
     /// <summary>최신 값을 받아 덮어쓴다.</summary>
     public async Task RefreshAsync<T>(CharacterResource<T> resource, string ocid, CancellationToken cancellation = default)
     {

@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MapleDock.App.Equipment;
 using MapleDock.App.Growth;
+using MapleDock.App.Hexa;
 using MapleDock.App.History;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
@@ -18,14 +19,18 @@ public enum CharacterPage
     Overview,
     Equipment,
     Skills,
+    Symbols,
+    Hexa,
     Growth,
     History,
+    Expiration,
+    Scheduler,
 }
 
 internal sealed record CharacterPageTab(CharacterPage Page, string Title, bool IsSelected)
 {
-    public Avalonia.Media.IBrush Background => IsSelected ? ThemeBrushes.Raised : ThemeBrushes.Surface;
-    public Avalonia.Media.IBrush BorderBrush => IsSelected ? ThemeBrushes.Maple : ThemeBrushes.Line;
+    public Avalonia.Media.IBrush Foreground => IsSelected ? ThemeBrushes.Primary : ThemeBrushes.Secondary;
+    public Avalonia.Media.IBrush IndicatorBrush => IsSelected ? ThemeBrushes.Maple : Avalonia.Media.Brushes.Transparent;
 }
 
 internal sealed record DayValues(GameDate Date, CharacterBasic? Basic, CharacterStat? Stat, ItemEquipment? Equipment);
@@ -70,6 +75,34 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PageContent))]
     public partial IReadOnlyList<(string Title, IReadOnlyList<Skill> Skills)>? Skills { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageContent))]
+    public partial LatestSnapshot<SymbolEquipment>? Symbols { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageContent))]
+    public partial LatestSnapshot<HexaMatrix>? HexaMatrix { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageContent))]
+    public partial LatestSnapshot<HexaMatrixStat>? HexaStat { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageContent))]
+    public partial LatestSnapshot<PetEquipment>? Pets { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageContent))]
+    public partial LatestSnapshot<CashItemEquipment>? Cash { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageContent))]
+    public partial IReadOnlyList<ExpirationItem>? ExpirationItems { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageContent))]
+    public partial LatestSnapshot<CharacterScheduler>? Scheduler { get; private set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ActiveBasic), nameof(Overview), nameof(PageContent), nameof(ShowsDayBar), nameof(DayBarText), nameof(CanShowEarlierDay), nameof(CanShowLaterDay))]
@@ -130,6 +163,26 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             : IsRefreshing
                 ? new Guide("스킬을 불러오는 중")
                 : new Guide(Skills is null ? "아직 불러온 스킬이 없습니다" : "배운 4차 이상 스킬이 없습니다"),
+        CharacterPage.Symbols => Symbols?.Value is { Symbols.Count: > 0 } symbols
+            ? new SymbolsModel(symbols)
+            : IsRefreshing
+                ? new Guide("심볼을 불러오는 중")
+                : new Guide(Symbols is null ? "아직 불러온 심볼이 없습니다" : "장착한 심볼이 없습니다"),
+        CharacterPage.Hexa => (HexaMatrix?.Value is { Cores.Count: > 0 } || HexaStat?.Value is { } hs && (hs.ActiveCores.Count > 0 || hs.PresetCores.Count > 0))
+            ? new HexaModel(HexaMatrix?.Value, HexaStat?.Value)
+            : IsRefreshing
+                ? new Guide("HEXA 정보를 불러오는 중")
+                : new Guide(HexaMatrix is null && HexaStat is null ? "아직 불러온 HEXA 정보가 없습니다" : "활성화된 HEXA 코어가 없습니다"),
+        CharacterPage.Expiration => ExpirationItems is { } items
+            ? new ExpirationModel(items)
+            : IsRefreshing
+                ? new Guide("만료일 정보를 불러오는 중")
+                : new Guide("아직 불러온 만료일 정보가 없습니다"),
+        CharacterPage.Scheduler => Scheduler?.Value is { IsEmpty: false } sched
+            ? new SchedulerModel(sched)
+            : IsRefreshing
+                ? new Guide("스케줄러 정보를 불러오는 중")
+                : new Guide(Scheduler is null ? "아직 불러온 스케줄러 정보가 없습니다" : "등록된 스케줄러 항목이 없습니다"),
         CharacterPage.Growth => EnsureGrowthModel() ?? (object)new Guide("아직 불러온 정보가 없습니다"),
         CharacterPage.History => EnsureHistoryModel(),
         _ => Overview,
@@ -161,42 +214,63 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         {
             // 보이던 값을 그대로 둔다.
         }
+        await ReadPhase2Leniently();
     }
 
     [RelayCommand]
     private async Task SelectPage(CharacterPage page)
     {
         if (ActivePage == page) return;
+        Notice = null;
         ActivePage = page;
         BuildPageTabs();
-        if (page == CharacterPage.Equipment && Equipment is null && Day is null && CanRefresh)
+        switch (page)
         {
-            await Capture(async () =>
-            {
-                if (access.Client is not { } client) return;
-                IsRefreshing = true;
-                try
+            case CharacterPage.Equipment when Equipment is null && Day is null && CanRefresh:
+                await Capture(async () =>
                 {
-                    await new SnapshotLoader(client, store).RefreshAsync(CharacterResource.ItemEquipment, ocid, closing.Token);
-                    await ReadSaved();
-                }
-                finally
+                    if (access.Client is not { } client) return;
+                    IsRefreshing = true;
+                    try
+                    {
+                        await new SnapshotLoader(client, store).RefreshAsync(CharacterResource.ItemEquipment, ocid, closing.Token);
+                        await ReadSaved();
+                    }
+                    finally
+                    {
+                        IsRefreshing = false;
+                    }
+                });
+                break;
+            case CharacterPage.Skills:
+                await OpenSkillsAsync();
+                break;
+            case CharacterPage.Symbols:
+                await Capture(async () => Symbols = await store.LatestAsync(CharacterResource.SymbolEquipment, ocid));
+                if (Symbols is null && CanRefresh) await RefreshSymbolsAsync();
+                break;
+            case CharacterPage.Hexa:
+                await Capture(async () =>
                 {
-                    IsRefreshing = false;
-                }
-            });
-        }
-        else if (page == CharacterPage.Skills)
-        {
-            await OpenSkillsAsync();
-        }
-        else if (page == CharacterPage.Growth && EnsureGrowthModel() is { } growth)
-        {
-            await growth.LoadAsync();
-        }
-        else if (page == CharacterPage.History)
-        {
-            await EnsureHistoryModel().LoadAsync();
+                    HexaMatrix = await store.LatestAsync(CharacterResource.HexaMatrix, ocid);
+                    HexaStat = await store.LatestAsync(CharacterResource.HexaMatrixStat, ocid);
+                });
+                if ((HexaMatrix is null || HexaStat is null) && CanRefresh) await RefreshHexaAsync();
+                break;
+            case CharacterPage.Expiration:
+                await Capture(ReadExpiration);
+                if ((Pets is null || Cash is null || Equipment is null) && CanRefresh) await RefreshExpirationAsync();
+                break;
+            case CharacterPage.Scheduler:
+                await Capture(async () => Scheduler = await store.LatestAsync(CharacterResource.Scheduler, ocid));
+                if (Scheduler is null && CanRefresh) await RefreshSchedulerAsync();
+                break;
+            case CharacterPage.Growth when EnsureGrowthModel() is { } growth:
+                await growth.LoadAsync();
+                break;
+            case CharacterPage.History:
+                await EnsureHistoryModel().LoadAsync();
+                break;
         }
     }
 
@@ -207,28 +281,49 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
-    private async Task RefreshAsync()
+    private Task RefreshAsync() => ActivePage switch
     {
-        if (ActivePage == CharacterPage.Skills)
-        {
-            await RefreshSkillsAsync();
-            return;
-        }
-        await FetchAsync(loader => loader.RefreshStaleAsync(ocid, cancellation: closing.Token));
-    }
+        CharacterPage.Skills => RefreshSkillsAsync(),
+        CharacterPage.Symbols => RefreshSymbolsAsync(),
+        CharacterPage.Hexa => RefreshHexaAsync(),
+        CharacterPage.Expiration => RefreshExpirationAsync(),
+        CharacterPage.Scheduler => RefreshSchedulerAsync(),
+        _ => FetchAsync(ReadSaved, loader => loader.RefreshStaleAsync(ocid, cancellation: closing.Token)),
+    };
 
     private Task RefreshSkillsAsync() =>
-        FetchAsync(loader => loader.RefreshStaleSkillsAsync(ocid, cancellation: closing.Token));
+        FetchAsync(ReadSkills, loader => loader.RefreshStaleSkillsAsync(ocid, cancellation: closing.Token));
 
-    private async Task FetchAsync(Func<SnapshotLoader, Task<bool>> action)
+    private Task RefreshSymbolsAsync() =>
+        FetchAsync(async () => Symbols = await store.LatestAsync(CharacterResource.SymbolEquipment, ocid),
+            loader => loader.RefreshStaleSymbolsAsync(ocid, cancellation: closing.Token));
+
+    private Task RefreshHexaAsync() =>
+        FetchAsync(async () =>
+        {
+            HexaMatrix = await store.LatestAsync(CharacterResource.HexaMatrix, ocid);
+            HexaStat = await store.LatestAsync(CharacterResource.HexaMatrixStat, ocid);
+        }, loader => loader.RefreshStaleHexaAsync(ocid, cancellation: closing.Token));
+
+    private Task RefreshExpirationAsync() =>
+        FetchAsync(async () =>
+        {
+            Equipment = await store.LatestAsync(CharacterResource.ItemEquipment, ocid);
+            await ReadExpiration();
+        }, loader => loader.RefreshStaleExpirationAsync(ocid, cancellation: closing.Token));
+
+    private Task RefreshSchedulerAsync() =>
+        FetchAsync(async () => Scheduler = await store.LatestAsync(CharacterResource.Scheduler, ocid),
+            loader => loader.RefreshStaleSchedulerAsync(ocid, cancellation: closing.Token));
+
+    private async Task FetchAsync(Func<Task> read, Func<SnapshotLoader, Task<bool>> action)
     {
         if (access.Client is not { } client || IsRefreshing) return;
         IsRefreshing = true;
         await Capture(async () =>
         {
             var fetched = await action(new SnapshotLoader(client, store));
-            await ReadSaved();
-            await ReadSkills();
+            await read();
             if (!fetched) _ = ShowBriefly("받은 지 15분이 안 돼 다시 부르지 않았습니다. 서버 값도 평균 15분마다 바뀝니다.");
         });
         IsRefreshing = false;
@@ -324,6 +419,29 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         Skills = groups;
     }
 
+    private async Task ReadExpiration()
+    {
+        Pets = await store.LatestAsync(CharacterResource.PetEquipment, ocid);
+        Cash = await store.LatestAsync(CharacterResource.CashItemEquipment, ocid);
+        if (Equipment is not null || Pets is not null || Cash is not null)
+        {
+            ExpirationItems = ExpirationItem.Collect(Equipment?.Value, Pets?.Value, Cash?.Value);
+        }
+        else
+        {
+            ExpirationItems = null;
+        }
+    }
+
+    private async Task ReadPhase2Leniently()
+    {
+        try { Symbols = await store.LatestAsync(CharacterResource.SymbolEquipment, ocid); } catch (Exception) { }
+        try { HexaMatrix = await store.LatestAsync(CharacterResource.HexaMatrix, ocid); } catch (Exception) { }
+        try { HexaStat = await store.LatestAsync(CharacterResource.HexaMatrixStat, ocid); } catch (Exception) { }
+        try { Scheduler = await store.LatestAsync(CharacterResource.Scheduler, ocid); } catch (Exception) { }
+        try { await ReadExpiration(); } catch (Exception) { }
+    }
+
     private GrowthModel? EnsureGrowthModel()
     {
         if (growthModel is not null) return growthModel;
@@ -355,8 +473,12 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             new CharacterPageTab(CharacterPage.Overview, "개요", ActivePage == CharacterPage.Overview),
             new CharacterPageTab(CharacterPage.Equipment, "장비", ActivePage == CharacterPage.Equipment),
             new CharacterPageTab(CharacterPage.Skills, "스킬", ActivePage == CharacterPage.Skills),
+            new CharacterPageTab(CharacterPage.Symbols, "심볼", ActivePage == CharacterPage.Symbols),
+            new CharacterPageTab(CharacterPage.Hexa, "HEXA", ActivePage == CharacterPage.Hexa),
             new CharacterPageTab(CharacterPage.Growth, "성장", ActivePage == CharacterPage.Growth),
             new CharacterPageTab(CharacterPage.History, "기록", ActivePage == CharacterPage.History),
+            new CharacterPageTab(CharacterPage.Expiration, "만료", ActivePage == CharacterPage.Expiration),
+            new CharacterPageTab(CharacterPage.Scheduler, "일정", ActivePage == CharacterPage.Scheduler),
         ];
     }
 

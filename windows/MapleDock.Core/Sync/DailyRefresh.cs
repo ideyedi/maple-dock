@@ -39,6 +39,12 @@ public sealed partial class SnapshotLoader
             ?? Match(CharacterResource.Stat)
             ?? Match(CharacterResource.ItemEquipment)
             ?? Match(CharacterResource.LinkSkills)
+            ?? Match(CharacterResource.SymbolEquipment)
+            ?? Match(CharacterResource.HexaMatrix)
+            ?? Match(CharacterResource.HexaMatrixStat)
+            ?? Match(CharacterResource.PetEquipment)
+            ?? Match(CharacterResource.CashItemEquipment)
+            ?? Match(CharacterResource.Scheduler)
             ?? SkillGrades.Select(grade => Match(CharacterResource.Skills(grade))).FirstOrDefault(task => task is not null)
             ?? Task.FromResult(false);
 

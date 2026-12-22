@@ -1,0 +1,85 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:hexa="using:MapleDock.App.Hexa"
+             x:Class="MapleDock.App.Hexa.SchedulerView"
+             x:DataType="hexa:SchedulerModel">
+  <ScrollViewer>
+    <StackPanel Margin="20" Spacing="16">
+      <Grid ColumnDefinitions="*,Auto">
+        <CheckBox Content="인게임 등록 항목만 보기" IsChecked="{Binding RegisteredOnly}" />
+        <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding CrystalSummary}"
+                   VerticalAlignment="Center" IsVisible="{Binding HasCrystalSummary}" />
+      </Grid>
+
+      <TextBlock Classes="secondary" Text="조건에 맞는 스케줄러 항목이 없습니다."
+                 HorizontalAlignment="Center" Margin="0,40" IsVisible="{Binding IsEmpty}" />
+
+      <ItemsControl ItemsSource="{Binding Sections}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Spacing="16" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="hexa:SchedulerSectionModel">
+            <Border Classes="panel">
+              <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                  <TextBlock Classes="section" Text="{Binding Title}" VerticalAlignment="Center" />
+                  <ItemsControl Grid.Column="1" ItemsSource="{Binding BossFilters}" IsVisible="{Binding ShowsBossFilters}" VerticalAlignment="Center">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="hexa:BossFilterTab">
+                        <Button Content="{Binding Title}"
+                                Background="{Binding Background}"
+                                BorderBrush="{Binding BorderBrush}"
+                                BorderThickness="1"
+                                Padding="8,3"
+                                FontSize="11"
+                                Tag="{Binding Filter}"
+                                Click="OnSelectBossFilter" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Grid.Column="2" Classes="number" Text="{Binding Summary}"
+                             Foreground="{Binding SummaryBrush}" VerticalAlignment="Center" />
+                </Grid>
+
+                <ProgressBar Minimum="0" Maximum="{Binding ProgressMaximum}" Value="{Binding ProgressValue}"
+                             Height="6" MinHeight="6" Foreground="{StaticResource MapleBrush}"
+                             Background="{StaticResource LineBrush}" />
+
+                <Border Height="1" Background="{StaticResource LineBrush}" />
+
+                <TextBlock Classes="secondary" FontSize="12" Text="해당 조건의 항목이 없습니다."
+                           IsVisible="{Binding IsEmpty}" />
+
+                <ItemsControl ItemsSource="{Binding Entries}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="hexa:SchedulerEntryRow">
+                      <Border Background="{StaticResource BackgroundBrush}" CornerRadius="8"
+                              Padding="10,8" Width="230" Margin="0,0,10,10">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                          <TextBlock Text="{Binding IconGlyph}" Foreground="{Binding IconBrush}" FontWeight="Bold" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="muted" FontSize="11" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+                          </StackPanel>
+                          <TextBlock Grid.Column="2" Classes="number" FontSize="11" Text="{Binding CountText}"
+                                     Foreground="{Binding CountBrush}" VerticalAlignment="Center" IsVisible="{Binding HasCount}" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
