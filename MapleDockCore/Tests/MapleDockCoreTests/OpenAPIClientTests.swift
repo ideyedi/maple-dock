@@ -57,22 +57,44 @@ struct OpenAPIClientTests {
         #expect(transport.requests.withLock { $0.isEmpty })
     }
 
-    /// 차례를 기다리던 요청은 보내지 않고, 이미 보낸 요청의 응답은 버린다.
-    @Test(arguments: [false, true]) func 진행_중이던_호출도_멈춘다(sent: Bool) async throws {
+    /// 제한기는 차례를 기다리기 직전에 횟수를 저장한다. 그때 폐기해 기다리던 중에 폐기된 것과 같게 만든다.
+    @Test func 차례를_기다리던_요청은_보내지_않는다() async throws {
+        let transport = StubTransport(200, "{}")
+        let usageStore = NotifyingUsageStore()
+        let client = OpenAPIClient(
+            apiKey: try #require(APIKey("dummy-key")),
+            limiter: CallLimiter(limits: CallLimits(perSecond: 1000, perDay: 10), usageStore: usageStore),
+            transport: transport
+        )
+        usageStore.onSave.withLock { $0 = { client.revoke() } }
+        await #expect(throws: OpenAPIError.keyRevoked) { try await client.data(for: .characterList) }
+        #expect(usageStore.load()?.count == 1)
+        #expect(transport.requests.withLock { $0.isEmpty })
+    }
+
+    private final class NotifyingUsageStore: CallUsageStore {
+        let onSave = Mutex<(@Sendable () -> Void)?>(nil)
+        private let store = MemoryUsageStore()
+        func load() -> DailyUsage? { store.load() }
+        func save(_ usage: DailyUsage) {
+            store.save(usage)
+            onSave.withLock { $0 }?()
+        }
+    }
+
+    @Test func 이미_보낸_요청의_응답은_버린다() async throws {
         let gate = Gate()
         let client = OpenAPIClient(
             apiKey: try #require(APIKey("dummy-key")),
-            limiter: CallLimiter(limits: CallLimits(perSecond: sent ? 1000 : 2, perDay: 10), usageStore: MemoryUsageStore()),
+            limiter: CallLimiter(limits: CallLimits(perSecond: 1000, perDay: 10), usageStore: MemoryUsageStore()),
             transport: gate
         )
-        if !sent { gate.open(); _ = try await client.data(for: .characterList) }
-        let before = gate.count
         let call = Task { try await client.data(for: .characterList) }
-        if sent { while gate.count == before { await Task.yield() } } else { try await Task.sleep(for: .milliseconds(100)) }
+        while gate.count == 0 { await Task.yield() }
         client.revoke()
         gate.open()
         await #expect(throws: OpenAPIError.keyRevoked) { try await call.value }
-        #expect(gate.count == before + (sent ? 1 : 0))
+        #expect(gate.count == 1)
     }
 
     /// 열어 줄 때까지 응답을 미루는 가짜 서버.
