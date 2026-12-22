@@ -1,14 +1,25 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="MapleDock.App.Auction.AuctionView">
-  <Panel>
-    <Panel x:Name="Browser" />
-    <StackPanel x:Name="Failure" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Spacing="8">
-      <TextBlock Text="웹 옥션을 열지 못했습니다" FontSize="18" FontWeight="SemiBold" TextAlignment="Center" />
-      <TextBlock Classes="secondary" TextAlignment="Center" TextWrapping="Wrap"
-                 Text="Microsoft Edge WebView2 런타임이 필요합니다. 설치한 뒤 앱을 다시 켜 주세요." />
-      <HyperlinkButton Content="WebView2 런타임 받기" HorizontalAlignment="Center"
-                       NavigateUri="https://developer.microsoft.com/microsoft-edge/webview2/" />
-    </StackPanel>
-  </Panel>
+             xmlns:auction="using:MapleDock.App.Auction"
+             x:Class="MapleDock.App.Auction.AuctionView"
+             x:DataType="auction:AuctionModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Padding="20,12" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <!-- 이름이 길면 앞을 줄여 어느 사이트인지 알 수 있는 뒤쪽을 남긴다. -->
+        <TextBlock x:Name="HostText" Text="{Binding CurrentHost}" TextTrimming="LeadingCharacterEllipsis" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="옥션 처음으로" Command="{Binding GoHomeCommand}" />
+      </Grid>
+    </Border>
+    <Panel>
+      <Panel x:Name="Browser" />
+      <StackPanel x:Name="Failure" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Spacing="8">
+        <TextBlock Text="웹 옥션을 열지 못했습니다" FontSize="18" FontWeight="SemiBold" TextAlignment="Center" />
+        <TextBlock Classes="secondary" TextAlignment="Center" TextWrapping="Wrap"
+                   Text="Microsoft Edge WebView2 런타임이 필요합니다. 설치한 뒤 앱을 다시 켜 주세요." />
+        <HyperlinkButton Content="WebView2 런타임 받기" HorizontalAlignment="Center"
+                         NavigateUri="https://developer.microsoft.com/microsoft-edge/webview2/" />
+      </StackPanel>
+    </Panel>
+  </DockPanel>
 </UserControl>

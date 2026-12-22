@@ -10,12 +10,13 @@ public sealed partial class AuctionView : UserControl
     {
         base.OnDataContextChanged(e);
         if (DataContext is not AuctionModel model || Browser.Children.Count > 0 || !OperatingSystem.IsWindows()) return;
-        var host = new WebViewHost(model.DataFolder, model.Address);
+        var host = new WebViewHost(model.DataFolder);
         host.Failed += _ =>
         {
             Browser.IsVisible = false;
             Failure.IsVisible = true;
         };
         Browser.Children.Add(host);
+        model.Attach(host);
     }
 }

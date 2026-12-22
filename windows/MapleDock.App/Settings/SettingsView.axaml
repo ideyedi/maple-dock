@@ -28,7 +28,7 @@
             <Button Grid.Column="2" Content="키 삭제" Command="{Binding DeleteCommand}" />
           </Grid>
           <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="키는 이 PC에 암호화해 저장하고, 지금 윈도우 사용자만 읽을 수 있습니다." />
+          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="키는 이 PC에 암호화해 저장합니다. 다른 윈도우 사용자는 읽을 수 없지만, 같은 사용자로 실행되는 다른 프로그램은 읽을 수 있습니다." />
           <HyperlinkButton Content="키 발급받기" NavigateUri="{Binding IssueAddress}" Padding="0" />
         </StackPanel>
       </Border>
@@ -46,6 +46,22 @@
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock Classes="secondary" TextWrapping="Wrap" VerticalAlignment="Center" Text="개발 단계 키는 초당 5건, 하루 1,000건입니다." />
             <Button Grid.Column="1" Content="한도 적용" Command="{Binding ApplyCommand}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+      <Border Classes="panel">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="section" Text="웹 옥션" />
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding !Auction.IsConfirmingClear}">
+            <TextBlock Classes="secondary" TextWrapping="Wrap" VerticalAlignment="Center" Text="로그인 상태는 이 PC에 남습니다." />
+            <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding Auction.ClearResult}" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Content="옥션 로그인 지우기" Command="{Binding Auction.AskClearCommand}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding Auction.IsConfirmingClear}">
+            <TextBlock Classes="secondary" TextWrapping="Wrap" VerticalAlignment="Center"
+                       Text="웹 옥션 화면에 저장된 로그인, 쿠키, 방문 기록을 모두 지울까요? 다시 로그인해야 합니다." />
+            <Button Grid.Column="1" Content="취소" Command="{Binding Auction.CancelClearCommand}" />
+            <Button Grid.Column="2" Content="모두 지우기" Command="{Binding Auction.ClearCommand}" />
           </Grid>
         </StackPanel>
       </Border>

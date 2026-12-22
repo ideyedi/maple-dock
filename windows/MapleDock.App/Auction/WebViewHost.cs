@@ -13,19 +13,37 @@ namespace MapleDock.App.Auction;
 /// 원래 창과 이어 주므로 그대로 둔다. Avalonia 의 NativeWebView 는 문서마다 자기 스크립트를 넣어 쓰지 않는다.
 /// </remarks>
 [SupportedOSPlatform("windows")]
-internal sealed class WebViewHost(string dataFolder, Uri address) : NativeControlHost
+internal sealed class WebViewHost(string dataFolder) : NativeControlHost, IAuctionBrowser
 {
+    private readonly TaskCompletionSource<CoreWebView2> ready = new();
     private CoreWebView2Controller? controller;
     private Window? window;
     private bool isDestroyed;
 
+    public event Action<Uri>? Moved;
+
     /// <summary>WebView2 를 만들지 못했다.</summary>
     public event Action<Exception>? Failed;
+
+    /// <summary>아직 준비 중이면 준비되는 대로 연다.</summary>
+    public async void Open(Uri address)
+    {
+        try
+        {
+            (await ready.Task).Navigate(address.AbsoluteUri);
+        }
+        catch (Exception error)
+        {
+            if (!isDestroyed) Failed?.Invoke(error);
+        }
+    }
+
+    public async Task ClearDataAsync() => await (await ready.Task).Profile.ClearBrowsingDataAsync();
 
     protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent)
     {
         var handle = base.CreateNativeControlCore(parent);
-        _ = OpenAsync(handle.Handle);
+        _ = PrepareAsync(handle.Handle);
         return handle;
     }
 
@@ -65,7 +83,7 @@ internal sealed class WebViewHost(string dataFolder, Uri address) : NativeContro
         if (change.Property == BoundsProperty) Resize();
     }
 
-    private async Task OpenAsync(IntPtr parent)
+    private async Task PrepareAsync(IntPtr parent)
     {
         try
         {
@@ -74,18 +92,23 @@ internal sealed class WebViewHost(string dataFolder, Uri address) : NativeContro
             if (isDestroyed)
             {
                 created.Close();
+                ready.TrySetCanceled();
                 return;
             }
             controller = created;
+            var web = created.CoreWebView2;
             // 입력한 주소나 이름을 기억했다가 채워 넣지 않게 한다.
-            controller.CoreWebView2.Settings.IsGeneralAutofillEnabled = false;
-            controller.IsVisible = IsEffectivelyVisible;
+            web.Settings.IsGeneralAutofillEnabled = false;
+            // 페이지가 웹 주소가 아닌 링크로 다른 프로그램을 켜지 못하게 한다.
+            web.LaunchingExternalUriScheme += (_, launch) => launch.Cancel = true;
+            web.SourceChanged += (_, _) => Moved?.Invoke(new Uri(web.Source));
+            created.IsVisible = IsEffectivelyVisible;
             Resize();
-            controller.CoreWebView2.Navigate(address.AbsoluteUri);
+            ready.TrySetResult(web);
         }
         catch (Exception error)
         {
-            if (!isDestroyed) Failed?.Invoke(error);
+            ready.TrySetException(error);
         }
     }
 

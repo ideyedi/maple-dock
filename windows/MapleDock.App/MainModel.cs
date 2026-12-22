@@ -200,7 +200,7 @@ internal sealed partial class MainModel : ObservableObject
         }
         else
         {
-            Detail = new SettingsModel(access);
+            Detail = new SettingsModel(access, auction);
         }
     }
 
