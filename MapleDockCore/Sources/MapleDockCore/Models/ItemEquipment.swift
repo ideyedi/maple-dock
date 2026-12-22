@@ -25,7 +25,7 @@ public struct ItemEquipment: Sendable, Decodable {
     }
 }
 
-public struct EquippedItem: Sendable, Decodable {
+public struct EquippedItem: Sendable, Equatable, Decodable {
     public let slot: String
     public let part: String
     public let name: String
@@ -40,6 +40,29 @@ public struct EquippedItem: Sendable, Decodable {
     public let starforceBonus: ItemOptions
     public let potential: Potential?
     public let additionalPotential: Potential?
+    /// 주문서로 강화한 횟수와 남은 횟수.
+    public let scrollUpgrades: Int
+    public let scrollUpgradesLeft: Int
+    public let soulName: String?
+    public let soulOption: String?
+    /// 기간제 장비가 아니면 nil.
+    public let expiry: Expiry?
+
+    public enum Expiry: Sendable, Equatable {
+        case expired
+        case at(Date)
+
+        // 초가 빠진 `2027-05-26T23:59+09:00` 형식으로 온다.
+        init?(_ text: String) {
+            if text == "expired" {
+                self = .expired
+            } else if let date = try? Date(text.prefix(16) + ":00" + text.dropFirst(16), strategy: .iso8601) {
+                self = .at(date)
+            } else {
+                return nil
+            }
+        }
+    }
 
     public struct Potential: Sendable, Equatable {
         public let grade: String
@@ -65,6 +88,11 @@ public struct EquippedItem: Sendable, Decodable {
         case additionalPotential1 = "additional_potential_option_1"
         case additionalPotential2 = "additional_potential_option_2"
         case additionalPotential3 = "additional_potential_option_3"
+        case scrollUpgrades = "scroll_upgrade"
+        case scrollUpgradesLeft = "scroll_upgradeable_count"
+        case soulName = "soul_name"
+        case soulOption = "soul_option"
+        case expiry = "date_expire"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -96,5 +124,10 @@ public struct EquippedItem: Sendable, Decodable {
             .additionalPotentialGrade,
             [.additionalPotential1, .additionalPotential2, .additionalPotential3]
         )
+        scrollUpgrades = try container.decodeFlexibleInt(forKey: .scrollUpgrades) ?? 0
+        scrollUpgradesLeft = try container.decodeFlexibleInt(forKey: .scrollUpgradesLeft) ?? 0
+        soulName = try container.decodeIfPresent(String.self, forKey: .soulName)
+        soulOption = try container.decodeIfPresent(String.self, forKey: .soulOption)
+        expiry = try container.decodeIfPresent(String.self, forKey: .expiry).flatMap(Expiry.init)
     }
 }
