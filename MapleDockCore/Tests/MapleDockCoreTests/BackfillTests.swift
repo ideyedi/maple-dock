@@ -132,4 +132,29 @@ struct BackfillTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         #expect(try await store().backfillPlan(ocid: "a", from: last, through: first).days.isEmpty)
     }
+
+    @Test func 없는_날은_한_달_뒤에_다시_부른다() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try store()
+        try await store.markAbsent(ocid: "a", on: first, checkedOn: last)
+        func planned(after days: Int) async throws -> Bool {
+            try await store.backfillPlan(ocid: "a", from: first, through: last, today: last.adding(days: days)).days.contains(first)
+        }
+        #expect(try await !planned(after: 29))
+        #expect(try await planned(after: 30))
+        try await store.markAbsent(ocid: "a", on: first, checkedOn: last.adding(days: 30))
+        #expect(try await !planned(after: 31))
+    }
+
+    @Test func 확인한_날이_없던_표를_옮긴다() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let old = try SQLiteDatabase(path: directory.appending(path: "s.sqlite").path())
+        try old.execute("CREATE TABLE absent (ocid TEXT NOT NULL, date TEXT NOT NULL, PRIMARY KEY (ocid, date))")
+        try old.execute("INSERT INTO absent VALUES ('a', '2026-12-19')")
+        let store = try store()
+        #expect(try await store.backfillPlan(ocid: "a", from: first, through: first).days.isEmpty)
+        let later = GameDate(containing: Date()).adding(days: 30)
+        #expect(try await store.backfillPlan(ocid: "a", from: first, through: first, today: later).days == [first])
+    }
 }

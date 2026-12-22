@@ -45,6 +45,7 @@ public actor SnapshotStore {
         try database.execute(Self.characterTable)
         try database.execute(Self.hiddenCharacterTable)
         try database.execute(Self.absentTable)
+        try Self.addAbsentCheckDate(in: database)
         try database.execute(Self.dailyTable)
         try Self.separateEnhancementsByAccount(in: database)
         try database.execute(Self.enhancementPageTable)
