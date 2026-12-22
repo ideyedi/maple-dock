@@ -5,6 +5,7 @@ struct CharacterView: View {
     private enum Page: String, CaseIterable {
         case overview = "개요"
         case equipment = "장비"
+        case skills = "스킬"
         case growth = "성장"
         case history = "기록"
     }
@@ -25,6 +26,7 @@ struct CharacterView: View {
             switch page {
             case .overview: OverviewView(basic: basic, stat: model.day.map(\.stat) ?? model.stat?.value, emptyText: emptyText)
             case .equipment: EquipmentView(equipment: model.day.map(\.equipment) ?? model.equipment?.value, emptyText: emptyText)
+            case .skills: SkillsView(groups: model.skills, isLoading: model.isRefreshing)
             case .history:
                 HistoryView(ocid: ocid, store: services.store, runner: services.backfill) { date in
                     Task {
@@ -78,13 +80,16 @@ struct CharacterView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button("새로고침", systemImage: "arrow.clockwise") {
-                    Task { await model.refresh() }
+                    Task { await page == .skills ? model.refreshSkills() : model.refresh() }
                 }
                 .disabled(model.isRefreshing || services.access.client == nil)
                 .keyboardShortcut("r")
             }
         }
         .task { await model.open() }
+        .task(id: page) {
+            if page == .skills { await model.openSkills() }
+        }
         .task(id: model.isUpToDate) {
             guard model.isUpToDate, (try? await Task.sleep(for: .seconds(5))) != nil else { return }
             model.dismissUpToDate()

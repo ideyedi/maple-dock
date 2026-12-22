@@ -76,6 +76,20 @@ struct SnapshotTests {
         #expect(transport.requests.withLock(\.count) == 6)
     }
 
+    @Test func 스킬은_차수를_나눠_받고_따로_저장한다() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let transport = StubTransport(200, #"{"character_skill":[{"skill_name":"불","skill_level":30,"skill_icon":"https://a/b"}],"character_link_skill":null,"character_owned_link_skill":null}"#)
+        let store = try SnapshotStore(fileURL: file)
+        #expect(try await loader(transport, store).refreshStaleSkills(ocid: "a"))
+        let paths = transport.requests.withLock { $0 }.map { $0.url!.absoluteString.components(separatedBy: "character/")[1] }
+        #expect(paths == [
+            "skill?ocid=a&character_skill_grade=6", "skill?ocid=a&character_skill_grade=5",
+            "skill?ocid=a&character_skill_grade=4", "link-skill?ocid=a",
+        ])
+        #expect(try await store.latest(.skills(grade: 5), ocid: "a")?.value.skills.map(\.level) == [30])
+        #expect(try await store.latest(.linkSkills, ocid: "a")?.value.received.isEmpty == true)
+    }
+
     @Test func 실패한_응답은_남기지_않고_다시_받을_수_있다() async throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try SnapshotStore(fileURL: file)

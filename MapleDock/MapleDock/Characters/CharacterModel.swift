@@ -7,6 +7,8 @@ final class CharacterModel {
     private(set) var basic: LatestSnapshot<CharacterBasic>?
     private(set) var stat: LatestSnapshot<CharacterStat>?
     private(set) var equipment: LatestSnapshot<ItemEquipment>?
+    /// 스킬 화면을 열기 전이거나 아직 받지 않았으면 nil.
+    private(set) var skills: [SkillGroup]?
     private(set) var isRefreshing = false
     private(set) var error: String?
     /// 새로고침했지만 받은 지 얼마 안 돼 다시 부르지 않았다.
@@ -39,14 +41,41 @@ final class CharacterModel {
     }
 
     func refresh() async {
+        await fetch { [ocid] in try await $0.refreshStale(ocid: ocid) }
+    }
+
+    func openSkills() async {
+        await capture { try await readSkills() }
+        if skills == nil { await refreshSkills() }
+    }
+
+    func refreshSkills() async {
+        await fetch { [ocid] in try await $0.refreshStaleSkills(ocid: ocid) }
+    }
+
+    /// `action` 은 새로 받은 것이 있으면 true 를 돌려준다.
+    private func fetch(_ action: (SnapshotLoader) async throws -> Bool) async {
         guard let client = access.client, !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
         let loader = SnapshotLoader(client: client, store: store)
         await capture {
-            isUpToDate = try await !loader.refreshStale(ocid: ocid)
+            isUpToDate = try await !action(loader)
             try await readSaved()
+            try await readSkills()
         }
+    }
+
+    /// 하나라도 받지 않았으면 nil 로 둔다.
+    private func readSkills() async throws {
+        var groups: [SkillGroup] = []
+        for grade in SnapshotLoader.skillGrades {
+            guard let saved = try await store.latest(.skills(grade: grade), ocid: ocid) else { return skills = nil }
+            groups.append(SkillGroup(title: "\(grade)차 스킬", skills: saved.value.skills.filter { $0.level > 0 }))
+        }
+        guard let links = try await store.latest(.linkSkills, ocid: ocid)?.value else { return skills = nil }
+        groups.append(SkillGroup(title: "링크 스킬", skills: [links.own].compactMap(\.self) + links.received))
+        skills = groups.filter { !$0.skills.isEmpty }
     }
 
     func dismissUpToDate() { isUpToDate = false }
