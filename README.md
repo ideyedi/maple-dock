@@ -5,5 +5,6 @@
 - `MapleDock/`: Mac 앱
 - `MapleDockCore/`: 플랫폼에 기대지 않는 공용 패키지
 - `windows/`: 윈도우 앱
+- `docs/`: 기획, 설계, 작업에 쓴 프롬프트
 
 Data based on NEXON Open API
