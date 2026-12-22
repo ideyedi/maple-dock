@@ -48,7 +48,34 @@ final class CharacterModel {
 
     func open() async {
         await capture { try await readSaved() }
+        await readPhase2Leniently()
         if basic == nil || stat == nil || equipment == nil { await refresh() }
+    }
+
+    var urgentExpirationCount: Int {
+        expirationItems.map { ExpirationItem.Summary(items: $0).urgentCount } ?? 0
+    }
+
+    var diagnostics: [DiagnosticItem] {
+        DiagnosticItem.evaluate(
+            basic: basic?.value,
+            equipment: equipment?.value,
+            symbols: symbols?.value,
+            hexaMatrix: hexaMatrix?.value,
+            expirationItems: expirationItems,
+            scheduler: scheduler?.value
+        )
+    }
+
+    var summaryText: String? {
+        guard let basic = basic?.value, let stat = stat?.value else { return nil }
+        return CharacterSummaryText.make(
+            basic: basic,
+            stat: stat,
+            equipment: equipment?.value,
+            symbols: symbols?.value,
+            scheduler: scheduler?.value
+        )
     }
 
     func refresh() async {

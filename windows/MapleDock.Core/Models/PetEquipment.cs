@@ -17,19 +17,13 @@ public sealed record PetEquipment(IReadOnlyList<EquippedPet> Pets)
                 Slot: $"펫 {index}",
                 Name: name,
                 Nickname: json.OptionalText($"pet_{index}_nickname"),
-                Icon: ParseOptionalUri(json, $"pet_{index}_icon"),
+                Icon: json.OptionalNonEmptyUri($"pet_{index}_icon"),
                 Expiry: json.OptionalText($"pet_{index}_date_expire") is { } exp ? ItemExpiry.Parse(exp) : null,
                 EquipmentName: gear is { } g1 ? g1.OptionalText("item_name") : null,
-                EquipmentIcon: gear is { } g2 ? ParseOptionalUri(g2, "item_icon") : null,
+                EquipmentIcon: gear is { } g2 ? g2.OptionalNonEmptyUri("item_icon") : null,
                 EquipmentExpiry: gear is { } g3 && g3.OptionalText("item_date_expire") is { } eqExp ? ItemExpiry.Parse(eqExp) : null));
         }
         return new PetEquipment(pets);
-    }
-
-    internal static Uri? ParseOptionalUri(JsonElement json, string name)
-    {
-        var text = json.OptionalText(name);
-        return string.IsNullOrWhiteSpace(text) ? null : Uri.TryCreate(text, UriKind.Absolute, out var uri) ? uri : null;
     }
 }
 
@@ -71,7 +65,7 @@ public sealed record CashItem(
             Part: part,
             Slot: json.OptionalText("cash_item_equipment_slot") ?? part,
             Name: json.OptionalText("cash_item_name") ?? "",
-            Icon: PetEquipment.ParseOptionalUri(json, "cash_item_icon"),
+            Icon: json.OptionalNonEmptyUri("cash_item_icon"),
             Expiry: json.OptionalText("date_expire") is { } exp ? ItemExpiry.Parse(exp) : null,
             OptionExpiry: json.OptionalText("date_option_expire") is { } optExp ? ItemExpiry.Parse(optExp) : null,
             Label: json.OptionalText("cash_item_label"));
@@ -85,6 +79,37 @@ public enum ExpirationCategory
     Cash,
 }
 
+public enum ExpirationUrgency
+{
+    Expired,
+    Soon,
+    Upcoming,
+    Later,
+}
+
+public sealed record ExpirationSummary(int Expired, int WithinWeek, int WithinMonth)
+{
+    public int UrgentCount => Expired + WithinWeek;
+
+    public static ExpirationSummary From(IEnumerable<ExpirationItem> items, DateTimeOffset? now = null)
+    {
+        var today = DateOnly.FromDateTime((now ?? DateTimeOffset.Now).ToLocalTime().DateTime);
+        var expired = 0;
+        var week = 0;
+        var month = 0;
+        foreach (var item in items)
+        {
+            switch (item.Urgency(today))
+            {
+                case ExpirationUrgency.Expired: expired++; break;
+                case ExpirationUrgency.Soon: week++; break;
+                case ExpirationUrgency.Upcoming: month++; break;
+            }
+        }
+        return new ExpirationSummary(expired, week, month);
+    }
+}
+
 /// <summary>장비·펫·캐시 응답에서 모은 기간 만료 항목.</summary>
 public sealed record ExpirationItem(
     string Id,
@@ -94,6 +119,15 @@ public sealed record ExpirationItem(
     Uri? Icon,
     ItemExpiry Expiry)
 {
+    public ExpirationUrgency Urgency(DateOnly today)
+    {
+        if (Expiry.At is not { } at) return ExpirationUrgency.Expired;
+        var days = DateOnly.FromDateTime(at.ToLocalTime().DateTime).DayNumber - today.DayNumber;
+        if (days < 0) return ExpirationUrgency.Expired;
+        if (days <= 7) return ExpirationUrgency.Soon;
+        if (days <= 30) return ExpirationUrgency.Upcoming;
+        return ExpirationUrgency.Later;
+    }
     public string CategoryLabel => Category switch
     {
         ExpirationCategory.Equipment => "장비",

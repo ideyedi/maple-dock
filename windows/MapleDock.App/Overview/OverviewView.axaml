@@ -31,6 +31,8 @@
             </Grid>
             <TextBlock Classes="secondary" Text="전투력" Margin="0,24,0,0" />
             <SelectableTextBlock x:Name="CombatPowerText" Classes="number" Text="{Binding CombatPower}" FontSize="44" FontWeight="SemiBold" />
+            <Button x:Name="CopySummaryButton" Content="요약 복사" FontSize="12" Padding="10,4" Margin="0,4,0,0"
+                    IsVisible="{Binding HasSummaryText}" Click="OnCopySummary" />
           </StackPanel>
           <shared:RemoteImage Grid.Column="2" Classes="job" Address="{Binding JobImage}" Width="238" Height="208" />
         </Grid>
@@ -70,6 +72,32 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+        </Border>
+
+        <!-- 이미 불러온 정보로 바로 보여 주는 캐릭터 점검 카드. -->
+        <Border Classes="panel" IsVisible="{Binding HasDiagnostics}">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="section" Text="캐릭터 점검" />
+            <ItemsControl ItemsSource="{Binding Diagnostics}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="overview:DiagnosticRowModel">
+                  <Border Background="{StaticResource BackgroundBrush}" CornerRadius="8"
+                          Padding="10,8" Width="250" Margin="0,0,10,10">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                      <TextBlock Text="{Binding Glyph}" Foreground="{Binding AccentBrush}" FontWeight="Bold" />
+                      <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Text="{Binding Title}" FontWeight="Medium" TextWrapping="Wrap" />
+                        <TextBlock Classes="secondary" FontSize="12" Text="{Binding Detail}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
         </Border>
       </StackPanel>
     </ScrollViewer>

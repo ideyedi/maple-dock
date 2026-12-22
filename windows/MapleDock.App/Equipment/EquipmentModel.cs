@@ -36,6 +36,12 @@ internal sealed partial class EquipmentModel : ObservableObject
     public partial IReadOnlyList<GradeRowModel> GradeRows { get; private set; } = [];
 
     [ObservableProperty]
+    public partial IReadOnlyList<OptionTotalRowModel> OptionTotalRows { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial bool HasOptionTotals { get; private set; }
+
+    [ObservableProperty]
     public partial ItemDetailModel? SelectedDetail { get; private set; }
 
     [ObservableProperty]
@@ -116,7 +122,7 @@ internal sealed partial class EquipmentModel : ObservableObject
             }),
         ];
 
-        var stats = EquipmentStatistics.From([.. items]);
+        var stats = EquipmentStatistics.From([.. items], equipment.ActivePreset is not null ? [.. active] : null);
         TotalStarforceText = $"합계 {stats.TotalStarforce}";
         var most = Math.Max(stats.Starforce.Select(row => row.Count).DefaultIfEmpty(0).Max(), 1);
         StarforceRows =
@@ -133,6 +139,15 @@ internal sealed partial class EquipmentModel : ObservableObject
                 row.AdditionalPotential,
                 ThemeBrushes.CountBrush(row.AdditionalPotential))),
         ];
+        OptionTotalRows =
+        [
+            .. stats.OptionTotals.Select(row => new OptionTotalRowModel(
+                row.Label,
+                $"+{row.Value}{row.Unit}",
+                row.Delta != 0 ? $"({(row.Delta > 0 ? "+" : "")}{row.Delta}{row.Unit})" : "",
+                row.Delta > 0 ? ThemeBrushes.Maple : ThemeBrushes.Secondary)),
+        ];
+        HasOptionTotals = OptionTotalRows.Count > 0;
 
         var selectedItem = items.FirstOrDefault(candidate => candidate.Slot == SelectedSlot);
         SelectedDetail = selectedItem is null ? null : ItemDetailModel.From(selectedItem);
@@ -207,6 +222,11 @@ internal sealed record GradeRowModel(
     IBrush PotentialBrush,
     int AdditionalPotential,
     IBrush AdditionalBrush);
+
+internal sealed record OptionTotalRowModel(string Label, string Value, string DeltaText, IBrush DeltaBrush)
+{
+    public bool HasDelta => DeltaText.Length > 0;
+}
 
 internal sealed record PresetComparisonRow(string Label, string Name, string StarforceText, string GradeText, IBrush GradeBrush)
 {

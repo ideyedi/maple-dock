@@ -96,13 +96,7 @@ public struct HexaStatCore: Sendable, Equatable, Decodable, Identifiable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        if let text = try? container.decodeIfPresent(String.self, forKey: .slotID) {
-            slotID = text
-        } else if let number = try? container.decodeIfPresent(Int.self, forKey: .slotID) {
-            slotID = String(number)
-        } else {
-            slotID = "0"
-        }
+        slotID = try container.decodeStringOrInt(forKey: .slotID, default: "0")
         mainStatName = try container.decodeIfPresent(String.self, forKey: .mainStatName) ?? ""
         mainStatLevel = try container.decodeFlexibleInt(forKey: .mainStatLevel) ?? 0
         subStatName1 = try container.decodeIfPresent(String.self, forKey: .subStatName1) ?? ""

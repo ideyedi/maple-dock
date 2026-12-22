@@ -167,4 +167,39 @@ struct Phase2ModelTests {
         #expect(scheduler.weeklyBossClearCount == 1)
         #expect(scheduler.weeklyBossClearLimitCount == 12)
     }
+
+    @Test func buildsDiagnosticsAndSummary() throws {
+        let basic = try Endpoint.character(.basic, ocid: "test").decode(Data("""
+        {
+          "character_name": "시험캐릭",
+          "world_name": "스카니아",
+          "character_class": "비숍",
+          "character_level": 270,
+          "character_exp": 1000,
+          "character_exp_rate": "50.0",
+          "character_image": "https://example.com/c.png"
+        }
+        """.utf8))
+        let stat = try Endpoint.character(.stat, ocid: "test").decode(Data("""
+        {
+          "final_stat": [
+            {"stat_name": "전투력", "stat_value": "12345678"},
+            {"stat_name": "보스 몬스터 데미지", "stat_value": "300.00"}
+          ]
+        }
+        """.utf8))
+        let items = DiagnosticItem.evaluate(
+            basic: basic,
+            equipment: nil,
+            symbols: nil,
+            hexaMatrix: nil,
+            expirationItems: nil,
+            scheduler: nil
+        )
+        #expect(!items.isEmpty)
+        let text = CharacterSummaryText.make(basic: basic, stat: stat, equipment: nil, symbols: nil, scheduler: nil)
+        #expect(text.contains("시험캐릭"))
+        #expect(text.contains("1234만 5678"))
+        #expect(text.contains("보공 300.00%"))
+    }
 }

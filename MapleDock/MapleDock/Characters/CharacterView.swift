@@ -29,7 +29,14 @@ struct CharacterView: View {
     var body: some View {
         Group {
             switch page {
-            case .overview: OverviewView(basic: basic, stat: model.day.map(\.stat) ?? model.stat?.value, emptyText: emptyText)
+            case .overview:
+                OverviewView(
+                    basic: basic,
+                    stat: model.day.map(\.stat) ?? model.stat?.value,
+                    emptyText: emptyText,
+                    diagnostics: model.day == nil ? model.diagnostics : [],
+                    summaryText: model.day == nil ? model.summaryText : nil
+                )
             case .equipment: EquipmentView(equipment: model.day.map(\.equipment) ?? model.equipment?.value, emptyText: emptyText)
             case .skills: SkillsView(groups: model.skills, isLoading: model.isRefreshing)
             case .symbols: SymbolsView(equipment: model.symbols?.value, isLoading: model.isRefreshing)
@@ -63,7 +70,7 @@ struct CharacterView: View {
         .padding(.top, 1)
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
-                PageTabBar(selection: $page)
+                PageTabBar(selection: $page, urgentExpirationCount: model.urgentExpirationCount)
                 if let text = model.error ?? (model.isUpToDate ? "받은 지 15분이 안 돼 다시 부르지 않았습니다. 서버 값도 평균 15분마다 바뀝니다." : nil) {
                     Text(text)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -162,6 +169,7 @@ private struct DayBar: View {
 /// 9개 탭을 툴바 세그먼트 대신 전용 막대에 두어 hover·선택·분할 뷰 폭에서도 깔끔하게 동작하게 한다.
 fileprivate struct PageTabBar: View {
     @Binding var selection: CharacterView.Page
+    let urgentExpirationCount: Int
     @State private var hovered: CharacterView.Page?
     @Namespace private var indicator
 
@@ -176,11 +184,19 @@ fileprivate struct PageTabBar: View {
                             selection = page
                         } label: {
                             VStack(spacing: 0) {
-                                Text(page.rawValue)
-                                    .font(.callout.weight(isSelected ? .semibold : .regular))
-                                    .foregroundStyle(isSelected || isHovered ? .primary : .secondary)
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 9)
+                                HStack(spacing: 4) {
+                                    Text(page.rawValue)
+                                        .font(.callout.weight(isSelected ? .semibold : .regular))
+                                        .foregroundStyle(isSelected || isHovered ? .primary : .secondary)
+                                    if page == .expiration && urgentExpirationCount > 0 {
+                                        Text("\(urgentExpirationCount)")
+                                            .font(.caption2.weight(.semibold))
+                                            .monospacedDigit()
+                                            .foregroundStyle(Theme.maple)
+                                    }
+                                }
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 9)
                                     .background(
                                         RoundedRectangle(cornerRadius: 6)
                                             .fill(isHovered && !isSelected ? Theme.raised.opacity(0.8) : .clear)

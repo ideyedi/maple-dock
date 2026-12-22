@@ -58,22 +58,13 @@ public sealed record HexaStatCore(
     int SubStatLevel2,
     int StatGrade)
 {
-    internal static HexaStatCore Read(JsonElement json)
-    {
-        var slotId = "0";
-        if (json.TryGetProperty("slot_id", out var slot))
-        {
-            if (slot.ValueKind == JsonValueKind.String && slot.GetString() is { } text) slotId = text;
-            else if (slot.ValueKind == JsonValueKind.Number && slot.TryGetInt32(out var num)) slotId = num.ToString();
-        }
-        return new HexaStatCore(
-            slotId,
-            json.OptionalText("main_stat_name") ?? "",
-            json.FlexibleInteger("main_stat_level") ?? 0,
-            json.OptionalText("sub_stat_name_1") ?? "",
-            json.FlexibleInteger("sub_stat_level_1") ?? 0,
-            json.OptionalText("sub_stat_name_2") ?? "",
-            json.FlexibleInteger("sub_stat_level_2") ?? 0,
-            json.FlexibleInteger("stat_grade") ?? 0);
-    }
+    internal static HexaStatCore Read(JsonElement json) => new(
+        json.StringOrInt("slot_id", "0"),
+        json.OptionalText("main_stat_name") ?? "",
+        json.FlexibleInteger("main_stat_level") ?? 0,
+        json.OptionalText("sub_stat_name_1") ?? "",
+        json.FlexibleInteger("sub_stat_level_1") ?? 0,
+        json.OptionalText("sub_stat_name_2") ?? "",
+        json.FlexibleInteger("sub_stat_level_2") ?? 0,
+        json.FlexibleInteger("stat_grade") ?? 0);
 }

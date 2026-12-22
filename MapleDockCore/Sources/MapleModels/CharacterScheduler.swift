@@ -100,16 +100,16 @@ public struct SchedulerEntry: Sendable, Equatable, Decodable, Identifiable {
             ?? container.decodeIfPresent(String.self, forKey: .bossDifficulty)
         cycle = try container.decodeIfPresent(String.self, forKey: .cycle)
         listOrderNo = try container.decodeFlexibleInt(forKey: .listOrderNo)
-        isRegistered = Self.decodeFlag(container, forKey: .registrationFlag) ?? true
+        isRegistered = container.decodeFlag(forKey: .registrationFlag) ?? true
         nowCount = try container.decodeFlexibleInt(forKey: .nowCount)
         maxCount = try container.decodeFlexibleInt(forKey: .maxCount)
         questState = try container.decodeIfPresent(String.self, forKey: .questState)
 
         // 공식 스펙: 보스는 `complete_flag`("true"/"false"), 퀘스트는 `quest_state`("2": 완료), 콘텐츠는 `now_count >= max_count`.
-        if let flagged = Self.decodeFlag(container, forKey: .completeFlag)
-            ?? Self.decodeFlag(container, forKey: .complete)
-            ?? Self.decodeFlag(container, forKey: .isComplete)
-            ?? Self.decodeFlag(container, forKey: .clear) {
+        if let flagged = container.decodeFlag(forKey: .completeFlag)
+            ?? container.decodeFlag(forKey: .complete)
+            ?? container.decodeFlag(forKey: .isComplete)
+            ?? container.decodeFlag(forKey: .clear) {
             isComplete = flagged
         } else if type == "quest", let questState {
             isComplete = questState == "2"
@@ -120,19 +120,5 @@ public struct SchedulerEntry: Sendable, Equatable, Decodable, Identifiable {
         } else {
             isComplete = false
         }
-    }
-
-    private static func decodeFlag(_ container: KeyedDecodingContainer<CodingKeys>, forKey key: CodingKeys) -> Bool? {
-        guard container.contains(key), (try? container.decodeNil(forKey: key)) == false else { return nil }
-        if let value = try? container.decode(Bool.self, forKey: key) { return value }
-        if let value = try? container.decode(Int.self, forKey: key) { return value != 0 }
-        if let text = try? container.decode(String.self, forKey: key) {
-            switch text.trimmingCharacters(in: .whitespaces).lowercased() {
-            case "true", "1", "y", "yes": return true
-            case "false", "0", "n", "no": return false
-            default: return nil
-            }
-        }
-        return nil
     }
 }

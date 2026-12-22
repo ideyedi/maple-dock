@@ -10,6 +10,7 @@ struct ExpirationView: View {
     var body: some View {
         if let items {
             let filtered = category.map { selected in items.filter { $0.category == selected } } ?? items
+            let summary = ExpirationItem.Summary(items: items)
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
                     filterButton("전체 (\(items.count))", target: nil)
@@ -18,6 +19,15 @@ struct ExpirationView: View {
                         filterButton("\(kind.rawValue) (\(count))", target: kind)
                     }
                     Spacer()
+                    if summary.expired > 0 {
+                        summaryBadge("만료 \(summary.expired)", color: .red)
+                    }
+                    if summary.withinWeek > 0 {
+                        summaryBadge("7일 내 \(summary.withinWeek)", color: Theme.maple)
+                    }
+                    if summary.withinMonth > 0 {
+                        summaryBadge("30일 내 \(summary.withinMonth)", color: .secondary)
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
@@ -50,6 +60,17 @@ struct ExpirationView: View {
         Button(title) { category = target }
             .buttonStyle(.bordered)
             .tint(category == target ? Theme.maple : .secondary)
+    }
+
+    private func summaryBadge(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.caption.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(color)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Theme.surface, in: Capsule())
+            .overlay { Capsule().strokeBorder(Theme.line) }
     }
 }
 
@@ -90,28 +111,23 @@ private struct ExpirationRow: View {
         .padding(.vertical, 12)
     }
 
-    private var daysLeft: Int? {
-        guard case .at(let date) = item.expiry else { return nil }
-        return Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: .now), to: Calendar.current.startOfDay(for: date)).day
+    private var urgency: ExpirationItem.Urgency {
+        ExpirationItem.Urgency.from(item.expiry)
     }
 
     private var badgeText: String {
-        switch item.expiry {
-        case .expired: return "만료됨"
-        case .at:
-            guard let days = daysLeft else { return "" }
-            if days < 0 { return "만료됨" }
-            if days == 0 { return "오늘 만료" }
-            return "D-\(days)"
+        switch urgency {
+        case .expired: "만료됨"
+        case .soon(let days): days == 0 ? "오늘 만료" : "D-\(days)"
+        case .upcoming(let days), .later(let days): "D-\(days)"
         }
     }
 
     private var badgeColor: Color {
-        switch item.expiry {
+        switch urgency {
         case .expired: .red
-        case .at:
-            if let days = daysLeft, days <= 7 { Theme.maple }
-            else { .primary }
+        case .soon: Theme.maple
+        case .upcoming, .later: .primary
         }
     }
 

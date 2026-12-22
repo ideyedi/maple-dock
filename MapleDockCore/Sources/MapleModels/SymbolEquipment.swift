@@ -60,48 +60,20 @@ public struct EquippedSymbol: Sendable, Equatable, Decodable, Identifiable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
-        if let rawURL = try container.decodeIfPresent(String.self, forKey: .iconURL), !rawURL.isEmpty {
-            iconURL = URL(string: rawURL)
-        } else {
-            iconURL = nil
-        }
+        iconURL = try container.decodeOptionalURL(forKey: .iconURL)
         description = try container.decodeIfPresent(String.self, forKey: .description)
-        force = try Self.decodeStatInt(container, forKey: .force)
-        level = try Self.decodeStatInt(container, forKey: .level)
-        str = try Self.decodeStatInt(container, forKey: .str)
-        dex = try Self.decodeStatInt(container, forKey: .dex)
-        int = try Self.decodeStatInt(container, forKey: .int)
-        luk = try Self.decodeStatInt(container, forKey: .luk)
-        hp = try Self.decodeStatInt(container, forKey: .hp)
+        force = try container.decodeLenientInt(forKey: .force)
+        level = try container.decodeLenientInt(forKey: .level)
+        str = try container.decodeLenientInt(forKey: .str)
+        dex = try container.decodeLenientInt(forKey: .dex)
+        int = try container.decodeLenientInt(forKey: .int)
+        luk = try container.decodeLenientInt(forKey: .luk)
+        hp = try container.decodeLenientInt(forKey: .hp)
         // 실제 응답에서 `"5%"`, `"0%"`, `""`, `null` 등으로 온다.
-        dropRate = try Self.decodePercentInt(container, forKey: .dropRate)
-        mesoRate = try Self.decodePercentInt(container, forKey: .mesoRate)
-        expRate = try Self.decodePercentInt(container, forKey: .expRate)
-        growthCount = try Self.decodeStatInt(container, forKey: .growthCount)
-        requireGrowthCount = try Self.decodeStatInt(container, forKey: .requireGrowthCount)
-    }
-
-    private static func decodeStatInt(_ container: KeyedDecodingContainer<CodingKeys>, forKey key: CodingKeys) throws -> Int {
-        guard container.contains(key), try !container.decodeNil(forKey: key) else { return 0 }
-        if let number = try? container.decode(Int.self, forKey: key) { return number }
-        if let text = try? container.decode(String.self, forKey: key) {
-            let trimmed = text.trimmingCharacters(in: .whitespaces)
-            if trimmed.isEmpty { return 0 }
-            if let number = Int(trimmed) { return number }
-        }
-        return 0
-    }
-
-    private static func decodePercentInt(_ container: KeyedDecodingContainer<CodingKeys>, forKey key: CodingKeys) throws -> Int {
-        guard container.contains(key), try !container.decodeNil(forKey: key) else { return 0 }
-        if let number = try? container.decode(Int.self, forKey: key) { return number }
-        if let number = try? container.decode(Double.self, forKey: key), number.isFinite { return Int(number.rounded()) }
-        if let text = try? container.decode(String.self, forKey: key) {
-            let cleaned = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "%", with: "")
-            if cleaned.isEmpty { return 0 }
-            if let number = Int(cleaned) { return number }
-            if let number = Double(cleaned), number.isFinite { return Int(number.rounded()) }
-        }
-        return 0
+        dropRate = try container.decodePercentInt(forKey: .dropRate)
+        mesoRate = try container.decodePercentInt(forKey: .mesoRate)
+        expRate = try container.decodePercentInt(forKey: .expRate)
+        growthCount = try container.decodeLenientInt(forKey: .growthCount)
+        requireGrowthCount = try container.decodeLenientInt(forKey: .requireGrowthCount)
     }
 }

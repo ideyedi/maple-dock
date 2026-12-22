@@ -27,8 +27,9 @@ public enum CharacterPage
     Scheduler,
 }
 
-internal sealed record CharacterPageTab(CharacterPage Page, string Title, bool IsSelected)
+internal sealed record CharacterPageTab(CharacterPage Page, string Title, bool IsSelected, string Badge = "")
 {
+    public bool HasBadge => Badge.Length > 0;
     public Avalonia.Media.IBrush Foreground => IsSelected ? ThemeBrushes.Primary : ThemeBrushes.Secondary;
     public Avalonia.Media.IBrush IndicatorBrush => IsSelected ? ThemeBrushes.Maple : Avalonia.Media.Brushes.Transparent;
 }
@@ -149,7 +150,11 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     /// <summary>개요 화면. 아직 받지 않았으면 안내.</summary>
     public object Overview => ActiveBasic is { } basic && (Day is { } day ? day.Stat : Stat?.Value) is { } stat
-        ? new OverviewModel(basic, stat)
+        ? new OverviewModel(
+            basic,
+            stat,
+            Day is null ? DiagnosticItem.Evaluate(Basic?.Value, Equipment?.Value, Symbols?.Value, HexaMatrix?.Value, ExpirationItems, Scheduler?.Value) : null,
+            Day is null ? CharacterSummaryText.Make(basic, stat, Equipment?.Value, Symbols?.Value, Scheduler?.Value) : null)
         : new Guide(EmptyText);
 
     public object PageContent => ActivePage switch
@@ -199,6 +204,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     public async Task OpenAsync()
     {
         await Capture(ReadSaved);
+        await ReadPhase2Leniently();
+        BuildPageTabs();
         if ((Basic is null || Stat is null) && CanRefresh) await RefreshAsync();
     }
 
@@ -468,6 +475,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     private void BuildPageTabs()
     {
+        var urgent = ExpirationItems is { } items ? ExpirationSummary.From(items).UrgentCount : 0;
         PageTabs =
         [
             new CharacterPageTab(CharacterPage.Overview, "개요", ActivePage == CharacterPage.Overview),
@@ -477,7 +485,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             new CharacterPageTab(CharacterPage.Hexa, "HEXA", ActivePage == CharacterPage.Hexa),
             new CharacterPageTab(CharacterPage.Growth, "성장", ActivePage == CharacterPage.Growth),
             new CharacterPageTab(CharacterPage.History, "기록", ActivePage == CharacterPage.History),
-            new CharacterPageTab(CharacterPage.Expiration, "만료", ActivePage == CharacterPage.Expiration),
+            new CharacterPageTab(CharacterPage.Expiration, "만료", ActivePage == CharacterPage.Expiration, urgent > 0 ? urgent.ToString() : ""),
             new CharacterPageTab(CharacterPage.Scheduler, "일정", ActivePage == CharacterPage.Scheduler),
         ];
     }

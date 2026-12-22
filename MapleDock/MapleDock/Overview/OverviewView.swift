@@ -1,3 +1,4 @@
+import AppKit
 import MapleModels
 import SwiftUI
 
@@ -5,13 +6,18 @@ struct OverviewView: View {
     let basic: CharacterBasic?
     let stat: CharacterStat?
     let emptyText: String
+    var diagnostics: [DiagnosticItem] = []
+    var summaryText: String?
 
     var body: some View {
         if let basic, let stat {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    CharacterHeader(basic: basic, combatPower: stat.combatPower)
+                    CharacterHeader(basic: basic, combatPower: stat.combatPower, summaryText: summaryText)
                     StatSheet(stat: stat)
+                    if !diagnostics.isEmpty {
+                        DiagnosticsPanel(items: diagnostics)
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 20)
@@ -25,6 +31,8 @@ struct OverviewView: View {
 private struct CharacterHeader: View {
     let basic: CharacterBasic
     let combatPower: Int?
+    let summaryText: String?
+    @State private var copied = false
 
     var body: some View {
         // 창이 좁으면 직업 그림을 빼서 전투력이 잘리지 않게 한다.
@@ -56,11 +64,29 @@ private struct CharacterHeader: View {
                     WorldIcon(world: basic.world)
                     Text(affiliation).foregroundStyle(.secondary)
                 }
-                Text("전투력").foregroundStyle(.secondary).padding(.top, 28)
+                Text("전투력").foregroundStyle(.secondary).padding(.top, 24)
                 Text(combatPower?.koreanGrouped ?? "-")
                     .font(.system(size: 48, weight: .semibold))
                     .monospacedDigit()
                     .textSelection(.enabled)
+                if let summaryText {
+                    Button {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(summaryText, forType: .string)
+                        copied = true
+                        Task {
+                            try? await Task.sleep(for: .seconds(1.5))
+                            copied = false
+                        }
+                    } label: {
+                        Label(copied ? "요약 복사됨" : "요약 복사", systemImage: copied ? "checkmark" : "doc.on.doc")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .tint(copied ? Theme.maple : .secondary)
+                    .padding(.top, 4)
+                }
             }
             .padding(.bottom, 20)
         }
@@ -76,6 +102,50 @@ private struct CharacterHeader: View {
 
     private var affiliation: String {
         [basic.world, basic.job, basic.guild.map { "\($0) 길드" }].compactMap(\.self).joined(separator: " · ")
+    }
+}
+
+/// 이미 불러온 정보로 바로 보여 주는 캐릭터 점검 카드.
+private struct DiagnosticsPanel: View {
+    let items: [DiagnosticItem]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("캐릭터 점검").fontWeight(.semibold)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 10)], spacing: 10) {
+                ForEach(items) { item in
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: icon(for: item.severity))
+                            .foregroundStyle(color(for: item.severity))
+                            .padding(.top, 2)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title).fontWeight(.medium)
+                            Text(item.detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(10)
+                    .background(Theme.background, in: .rect(cornerRadius: 8))
+                }
+            }
+        }
+        .panel()
+    }
+
+    private func icon(for severity: DiagnosticItem.Severity) -> String {
+        switch severity {
+        case .warning: "exclamationmark.triangle.fill"
+        case .info: "info.circle.fill"
+        case .ok: "checkmark.circle.fill"
+        }
+    }
+
+    private func color(for severity: DiagnosticItem.Severity) -> Color {
+        switch severity {
+        case .warning: Theme.maple
+        case .info: .secondary
+        case .ok: Color(red: 0.42, green: 0.80, blue: 0.36)
+        }
     }
 }
 

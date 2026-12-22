@@ -114,11 +114,7 @@ public struct CashItem: Sendable, Equatable, Decodable, Identifiable {
         part = try container.decodeIfPresent(String.self, forKey: .part) ?? ""
         slot = try container.decodeIfPresent(String.self, forKey: .slot) ?? part
         name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
-        if let rawURL = try container.decodeIfPresent(String.self, forKey: .iconURL), !rawURL.isEmpty {
-            iconURL = URL(string: rawURL)
-        } else {
-            iconURL = nil
-        }
+        iconURL = try container.decodeOptionalURL(forKey: .iconURL)
         expiry = try container.decodeIfPresent(String.self, forKey: .expiry).flatMap(EquippedItem.Expiry.init)
         optionExpiry = try container.decodeIfPresent(String.self, forKey: .optionExpiry).flatMap(EquippedItem.Expiry.init)
         label = try container.decodeIfPresent(String.self, forKey: .label)
@@ -139,6 +135,51 @@ public struct ExpirationItem: Sendable, Equatable, Identifiable {
     public let name: String
     public let iconURL: URL?
     public let expiry: EquippedItem.Expiry
+
+    public enum Urgency: Sendable, Equatable {
+        case expired
+        case soon(days: Int)
+        case upcoming(days: Int)
+        case later(days: Int)
+
+        public static func from(_ expiry: EquippedItem.Expiry, now: Date = .now, calendar: Calendar = .current) -> Urgency {
+            switch expiry {
+            case .expired:
+                return .expired
+            case .at(let date):
+                let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
+                if days < 0 { return .expired }
+                if days <= 7 { return .soon(days: days) }
+                if days <= 30 { return .upcoming(days: days) }
+                return .later(days: days)
+            }
+        }
+    }
+
+    public struct Summary: Sendable, Equatable {
+        public let expired: Int
+        public let withinWeek: Int
+        public let withinMonth: Int
+
+        public var urgentCount: Int { expired + withinWeek }
+
+        public init(items: [ExpirationItem], now: Date = .now) {
+            var expiredCount = 0
+            var weekCount = 0
+            var monthCount = 0
+            for item in items {
+                switch Urgency.from(item.expiry, now: now) {
+                case .expired: expiredCount += 1
+                case .soon: weekCount += 1
+                case .upcoming: monthCount += 1
+                case .later: break
+                }
+            }
+            expired = expiredCount
+            withinWeek = weekCount
+            withinMonth = monthCount
+        }
+    }
 
     /// 만료된 것을 앞에, 남은 기간이 짧은 순으로 정렬한다.
     public static func collect(

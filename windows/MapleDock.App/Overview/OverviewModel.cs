@@ -1,9 +1,26 @@
+using Avalonia.Media;
 using MapleDock.App.Shared;
 using MapleDock.Core.Models;
 
 namespace MapleDock.App.Overview;
 
-public sealed class OverviewModel(CharacterBasic basic, CharacterStat stat)
+public sealed record DiagnosticRowModel(string Title, string Detail, string Glyph, IBrush AccentBrush)
+{
+    private static readonly IBrush OkBrush = new SolidColorBrush(Color.Parse("#6BCC5C"));
+
+    public static DiagnosticRowModel From(DiagnosticItem item) => item.Severity switch
+    {
+        DiagnosticSeverity.Warning => new(item.Title, item.Detail, "!", ThemeBrushes.Maple),
+        DiagnosticSeverity.Ok => new(item.Title, item.Detail, "✓", OkBrush),
+        _ => new(item.Title, item.Detail, "i", ThemeBrushes.Secondary),
+    };
+}
+
+public sealed class OverviewModel(
+    CharacterBasic basic,
+    CharacterStat stat,
+    IReadOnlyList<DiagnosticItem>? diagnostics = null,
+    string? summaryText = null)
 {
     public CharacterBasic Basic { get; } = basic;
     public string Affiliation { get; } = string.Join(
@@ -12,4 +29,9 @@ public sealed class OverviewModel(CharacterBasic basic, CharacterStat stat)
     public IReadOnlyList<IReadOnlyList<StatGroup>> Columns { get; } = StatGroup.Columns(stat);
     public Uri? WorldImage { get; } = MapleImage.World(basic.World);
     public Uri? JobImage { get; } = MapleImage.Job(basic.Job);
+    public string? SummaryText { get; } = summaryText;
+    public bool HasSummaryText => summaryText is not null;
+    public IReadOnlyList<DiagnosticRowModel> Diagnostics { get; } =
+        diagnostics is { Count: > 0 } ? [.. diagnostics.Select(DiagnosticRowModel.From)] : [];
+    public bool HasDiagnostics => Diagnostics.Count > 0;
 }

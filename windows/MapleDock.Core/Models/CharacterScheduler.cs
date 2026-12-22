@@ -66,16 +66,16 @@ public sealed record SchedulerEntry(
         var difficulty = json.OptionalText("difficulty") ?? json.OptionalText("boss_difficulty");
         var cycle = json.OptionalText("cycle");
         var listOrderNo = json.FlexibleInteger("list_order_no");
-        var isRegistered = ReadFlag(json, "registration_flag") ?? true;
+        var isRegistered = json.Flag("registration_flag") ?? true;
         var nowCount = json.FlexibleInteger("now_count");
         var maxCount = json.FlexibleInteger("max_count");
         var questState = json.OptionalText("quest_state");
 
         bool isComplete;
-        if ((ReadFlag(json, "complete_flag")
-            ?? ReadFlag(json, "complete")
-            ?? ReadFlag(json, "is_complete")
-            ?? ReadFlag(json, "clear")) is { } flagged)
+        if ((json.Flag("complete_flag")
+            ?? json.Flag("complete")
+            ?? json.Flag("is_complete")
+            ?? json.Flag("clear")) is { } flagged)
         {
             isComplete = flagged;
         }
@@ -97,23 +97,5 @@ public sealed record SchedulerEntry(
         }
 
         return new SchedulerEntry(name, type, difficulty, cycle, listOrderNo, isRegistered, nowCount, maxCount, questState, isComplete);
-    }
-
-    private static bool? ReadFlag(JsonElement json, string name)
-    {
-        if (!json.TryGetProperty(name, out var value) || value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return null;
-        if (value.ValueKind == JsonValueKind.True) return true;
-        if (value.ValueKind == JsonValueKind.False) return false;
-        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var num)) return num != 0;
-        if (value.ValueKind == JsonValueKind.String)
-        {
-            return value.GetString()?.Trim().ToLowerInvariant() switch
-            {
-                "true" or "1" or "y" or "yes" => true,
-                "false" or "0" or "n" or "no" => false,
-                _ => null,
-            };
-        }
-        return null;
     }
 }

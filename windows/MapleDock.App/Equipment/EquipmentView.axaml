@@ -119,6 +119,25 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
+            <StackPanel Spacing="8" IsVisible="{Binding HasOptionTotals}">
+              <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,0,0,6" />
+              <TextBlock Classes="section" Text="주요 옵션 합계" />
+              <ItemsControl ItemsSource="{Binding OptionTotalRows}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><UniformGrid Columns="2" ColumnSpacing="14" RowSpacing="6" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="equipment:OptionTotalRowModel">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                      <TextBlock Classes="secondary" FontSize="12" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="1" Classes="number" FontSize="12" Text="{Binding Value}" />
+                      <TextBlock Grid.Column="2" Classes="number" FontSize="11" Text="{Binding DeltaText}"
+                                 Foreground="{Binding DeltaBrush}" IsVisible="{Binding HasDelta}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
           </StackPanel>
         </Border>
       </StackPanel>

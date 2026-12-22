@@ -69,8 +69,11 @@ internal sealed class ExpirationRowModel
     }
 }
 
+internal sealed record UrgencyBadge(string Text, IBrush Foreground);
+
 internal sealed partial class ExpirationModel : ObservableObject
 {
+    private static readonly IBrush ExpiredBrush = new SolidColorBrush(Color.Parse("#F2776B"));
     private readonly IReadOnlyList<ExpirationItem> source;
 
     [ObservableProperty]
@@ -78,6 +81,9 @@ internal sealed partial class ExpirationModel : ObservableObject
 
     [ObservableProperty]
     public partial IReadOnlyList<ExpirationFilterTab> FilterTabs { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<UrgencyBadge> UrgencyBadges { get; private set; } = [];
 
     [ObservableProperty]
     public partial IReadOnlyList<ExpirationRowModel> Rows { get; private set; } = [];
@@ -110,6 +116,13 @@ internal sealed partial class ExpirationModel : ObservableObject
             new ExpirationFilterTab(ExpirationCategory.Pet, $"펫 ({source.Count(item => item.Category == ExpirationCategory.Pet)})", Category == ExpirationCategory.Pet),
             new ExpirationFilterTab(ExpirationCategory.Cash, $"캐시 ({source.Count(item => item.Category == ExpirationCategory.Cash)})", Category == ExpirationCategory.Cash),
         ];
+
+        var summary = ExpirationSummary.From(source);
+        var badges = new List<UrgencyBadge>();
+        if (summary.Expired > 0) badges.Add(new($"만료 {summary.Expired}", ExpiredBrush));
+        if (summary.WithinWeek > 0) badges.Add(new($"7일 내 {summary.WithinWeek}", ThemeBrushes.Maple));
+        if (summary.WithinMonth > 0) badges.Add(new($"30일 내 {summary.WithinMonth}", ThemeBrushes.Secondary));
+        UrgencyBadges = badges;
 
         var filtered = Category is { } selected
             ? source.Where(item => item.Category == selected).ToList()

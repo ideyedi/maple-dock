@@ -150,4 +150,34 @@ public class Phase2ModelTests
         Assert.Equal(1, scheduler.WeeklyBossClearCount);
         Assert.Equal(12, scheduler.WeeklyBossClearLimitCount);
     }
+
+    [Fact]
+    public void 진단과_요약_텍스트를_만든다()
+    {
+        var basic = Endpoint.Character(CharacterResource.Basic, "test").Decode(Encoding.UTF8.GetBytes("""
+        {
+          "character_name": "시험캐릭",
+          "world_name": "스카니아",
+          "character_class": "비숍",
+          "character_level": 270,
+          "character_exp": 1000,
+          "character_exp_rate": "50.0",
+          "character_image": "https://example.com/c.png"
+        }
+        """));
+        var stat = Endpoint.Character(CharacterResource.Stat, "test").Decode(Encoding.UTF8.GetBytes("""
+        {
+          "final_stat": [
+            {"stat_name": "전투력", "stat_value": "12345678"},
+            {"stat_name": "보스 몬스터 데미지", "stat_value": "300.00"}
+          ]
+        }
+        """));
+        var items = DiagnosticItem.Evaluate(basic, null, null, null, null, null);
+        Assert.NotEmpty(items);
+        var text = CharacterSummaryText.Make(basic, stat, null, null, null);
+        Assert.Contains("시험캐릭", text);
+        Assert.Contains("1234만 5678", text);
+        Assert.Contains("보공 300.00%", text);
+    }
 }

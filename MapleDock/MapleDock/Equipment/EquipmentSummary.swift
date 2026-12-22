@@ -32,6 +32,27 @@ struct EquipmentSummary: View {
                     }
                 }
             }
+            if !statistics.optionTotals.isEmpty {
+                Divider()
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("주요 옵션 합계").fontWeight(.semibold)
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
+                        ForEach(statistics.optionTotals) { option in
+                            HStack(spacing: 4) {
+                                Text(option.label).foregroundStyle(.secondary).lineLimit(1)
+                                Spacer(minLength: 4)
+                                Text("+\(option.value)\(option.unit)")
+                                if option.delta != 0 {
+                                    Text("(\(option.delta > 0 ? "+" : "")\(option.delta)\(option.unit))")
+                                        .font(.caption)
+                                        .foregroundStyle(option.delta > 0 ? Theme.maple : .secondary)
+                                }
+                            }
+                            .font(.callout)
+                        }
+                    }
+                }
+            }
         }
         .monospacedDigit()
         .panel(padding: 16)

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 
 namespace MapleDock.Core.Models;
@@ -35,59 +34,19 @@ public sealed record EquippedSymbol(
 
     internal static EquippedSymbol Read(JsonElement json) => new(
         Name: json.OptionalText("symbol_name") ?? "",
-        Icon: ParseOptionalUri(json, "symbol_icon"),
+        Icon: json.OptionalNonEmptyUri("symbol_icon"),
         Description: json.OptionalText("symbol_description"),
-        Force: ParseStatInt(json, "symbol_force"),
-        Level: ParseStatInt(json, "symbol_level"),
-        Str: ParseStatInt(json, "symbol_str"),
-        Dex: ParseStatInt(json, "symbol_dex"),
-        Int: ParseStatInt(json, "symbol_int"),
-        Luk: ParseStatInt(json, "symbol_luk"),
-        Hp: ParseStatInt(json, "symbol_hp"),
+        Force: json.LenientInt("symbol_force"),
+        Level: json.LenientInt("symbol_level"),
+        Str: json.LenientInt("symbol_str"),
+        Dex: json.LenientInt("symbol_dex"),
+        Int: json.LenientInt("symbol_int"),
+        Luk: json.LenientInt("symbol_luk"),
+        Hp: json.LenientInt("symbol_hp"),
         // 실제 응답에서 `"5%"`, `"0%"`, `""`, `null` 등으로 온다.
-        DropRate: ParsePercentInt(json, "symbol_drop_rate"),
-        MesoRate: ParsePercentInt(json, "symbol_meso_rate"),
-        ExpRate: ParsePercentInt(json, "symbol_exp_rate"),
-        GrowthCount: ParseStatInt(json, "symbol_growth_count"),
-        RequireGrowthCount: ParseStatInt(json, "symbol_require_growth_count"));
-
-    private static Uri? ParseOptionalUri(JsonElement json, string name)
-    {
-        var text = json.OptionalText(name);
-        return string.IsNullOrWhiteSpace(text) ? null : Uri.TryCreate(text, UriKind.Absolute, out var uri) ? uri : null;
-    }
-
-    private static int ParseStatInt(JsonElement json, string name)
-    {
-        if (!json.TryGetProperty(name, out var value) || value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return 0;
-        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)) return number;
-        if (value.ValueKind == JsonValueKind.String)
-        {
-            var text = value.GetString()?.Trim();
-            if (string.IsNullOrEmpty(text)) return 0;
-            if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)) return parsed;
-        }
-        return 0;
-    }
-
-    private static int ParsePercentInt(JsonElement json, string name)
-    {
-        if (!json.TryGetProperty(name, out var value) || value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return 0;
-        if (value.ValueKind == JsonValueKind.Number)
-        {
-            if (value.TryGetInt32(out var number)) return number;
-            if (value.TryGetDouble(out var d) && double.IsFinite(d)) return (int)Math.Round(d);
-        }
-        if (value.ValueKind == JsonValueKind.String)
-        {
-            var cleaned = value.GetString()?.Trim().Replace("%", "", StringComparison.Ordinal);
-            if (string.IsNullOrEmpty(cleaned)) return 0;
-            if (int.TryParse(cleaned, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)) return parsed;
-            if (double.TryParse(cleaned, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && double.IsFinite(d))
-            {
-                return (int)Math.Round(d);
-            }
-        }
-        return 0;
-    }
+        DropRate: json.PercentInt("symbol_drop_rate"),
+        MesoRate: json.PercentInt("symbol_meso_rate"),
+        ExpRate: json.PercentInt("symbol_exp_rate"),
+        GrowthCount: json.LenientInt("symbol_growth_count"),
+        RequireGrowthCount: json.LenientInt("symbol_require_growth_count"));
 }
