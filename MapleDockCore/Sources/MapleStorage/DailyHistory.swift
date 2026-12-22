@@ -4,7 +4,7 @@ import MapleModels
 /// 추이는 며칠치를 한꺼번에 읽는다. 그때마다 원본을 풀면 1년에 1초 가까이 걸려, 쓰는 값만 기록할 때 뽑아 둔다.
 /// 원본에서 언제든 다시 만들 수 있으므로 뽑는 값이 바뀌면 `summaryVersion` 을 올린다.
 extension SnapshotStore {
-    private static let summaryVersion = 2
+    private static let summaryVersion = 3
 
     static let dailyTable = """
         CREATE TABLE IF NOT EXISTS daily (
@@ -36,7 +36,7 @@ extension SnapshotStore {
         }.compactMap(\.self)
     }
 
-    /// 요약을 뽑는 방식이 바뀌었으면 원본에서 다시 만든다.
+    /// 요약을 뽑는 방식이 바뀌었으면 원본에서 다시 만든다. 풀리지 않는 원본은 그대로 두고 건너뛴다.
     func prepareSummaries() throws {
         guard !summariesReady else { return }
         let saved = try database.firstRow("PRAGMA user_version", []) { SQLiteDatabase.integer($0, 0) }
@@ -51,8 +51,8 @@ extension SnapshotStore {
                     let body = try database.firstRow(
                         "SELECT body FROM record WHERE ocid = ? AND resource = ? AND date = ?",
                         [.text(ocid), .text(resource), .text(date)]
-                    ) { try Self.decompress(SQLiteDatabase.blob($0, 0)) }
-                    if let body { try saveSummary(of: body, resource: resource, ocid: ocid, date: date) }
+                    ) { SQLiteDatabase.blob($0, 0) }
+                    if let body = body.flatMap({ try? Self.decompress($0) }) { try saveSummary(of: body, resource: resource, ocid: ocid, date: date) }
                 }
                 try database.execute("PRAGMA user_version = \(Self.summaryVersion)")
             }
@@ -60,19 +60,19 @@ extension SnapshotStore {
         summariesReady = true
     }
 
-    /// 원본은 따로 남으므로, 풀지 못한 값은 비워 둔다.
+    /// 원본은 따로 남으므로, 풀지 못했거나 게임에 나올 수 없는 값은 비워 둔다.
     func saveSummary(of body: Data, resource: String, ocid: String, date: String) throws {
         let decoder = JSONDecoder()
         switch resource {
         case CharacterResource.basic.name:
             let basic = try? decoder.decode(HistoryBasic.self, from: body)
             try updateDaily(ocid, date, [
-                ("level", .optional(basic?.level)),
-                ("experience_rate", .optional(basic?.experienceRate.flatMap(Double.init))),
+                ("level", .optional(basic?.level.flatMap { (0...1_000).contains($0) ? $0 : nil })),
+                ("experience_rate", .optional(basic?.experienceRate.flatMap(Double.init).flatMap { (0...100).contains($0) ? $0 : nil })),
             ])
         case CharacterResource.stat.name:
             let stat = try? decoder.decode(HistoryStat.self, from: body)
-            try updateDaily(ocid, date, [("combat_power", .optional(stat?.combatPower))])
+            try updateDaily(ocid, date, [("combat_power", .optional(stat?.combatPower.flatMap { (0...1_000_000_000_000_000).contains($0) ? $0 : nil }))])
         case CharacterResource.itemEquipment.name:
             let equipment = try? decoder.decode(HistoryEquipment.self, from: body)
             let encoder = JSONEncoder()

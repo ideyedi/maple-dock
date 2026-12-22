@@ -86,7 +86,7 @@ struct LevelChart: View {
             .chartYAxis {
                 AxisMarks { value in
                     AxisGridLine().foregroundStyle(Theme.line)
-                    AxisValueLabel { if let number = value.as(Double.self) { AxisText(axisText(number)) } }
+                    AxisValueLabel { if let number = value.as(Double.self), let text = axisText(number) { AxisText(text) } }
                 }
             }
             .historyAxis(points.map(\.date.start), selection: $selection)
@@ -101,8 +101,8 @@ struct LevelChart: View {
         return ("Lv. \(level)\(rate)", record.date.shortText)
     }
 
-    private func axisText(_ value: Double) -> String {
-        let level = Int(value.rounded(.down))
+    private func axisText(_ value: Double) -> String? {
+        guard let level = Int(exactly: value.rounded(.down)) else { return nil }
         let rate = Int(((value - Double(level)) * 100).rounded())
         return rate == 0 ? "\(level)" : "\(level) \(rate)%"
     }
