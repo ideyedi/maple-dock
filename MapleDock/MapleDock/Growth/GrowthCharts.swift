@@ -9,7 +9,7 @@ struct CombatPowerChart: View {
 
     var body: some View {
         let points = records.filter { $0.combatPower != nil }
-        ChartPanel(title: "전투력", detail: detail(selected(in: points) ?? points.last)) {
+        ChartPanel(title: "전투력", height: 280, detail: detail(selected(in: points) ?? points.last)) {
             Chart {
                 ForEach(points) { record in
                     LineMark(x: .value("날짜", record.date.start), y: .value("전투력", record.combatPower ?? 0))
@@ -34,7 +34,7 @@ struct CombatPowerChart: View {
                     AxisValueLabel { if let number = value.as(Int.self) { AxisText(number.koreanRounded) } }
                 }
             }
-            .historyAxis(selection: $selection)
+            .historyAxis(points.map(\.date.start), selection: $selection)
         }
     }
 
@@ -68,15 +68,18 @@ struct LevelChart: View {
 
     var body: some View {
         let points = records.filter { $0.level != nil }
-        ChartPanel(title: "레벨", detail: detail(selected(in: points) ?? points.last)) {
+        ChartPanel(title: "레벨", height: 150, detail: detail(selected(in: points) ?? points.last)) {
             Chart {
                 ForEach(points) { record in
                     LineMark(x: .value("날짜", record.date.start), y: .value("레벨", height(record)))
                         .lineStyle(StrokeStyle(lineWidth: 2))
-                    PointMark(x: .value("날짜", record.date.start), y: .value("레벨", height(record)))
-                        .symbolSize(pointSize(points.count))
+                    // 날이 많으면 선만으로 충분하다. 하루뿐일 때는 선이 그려지지 않아 점이 필요하다.
+                    if points.count <= 31 {
+                        PointMark(x: .value("날짜", record.date.start), y: .value("레벨", height(record)))
+                            .symbolSize(pointSize(points.count))
+                    }
                 }
-                .foregroundStyle(Theme.chartLine)
+                .foregroundStyle(Theme.maple)
                 if let record = selected(in: points) { SelectionRule(date: record.date) }
             }
             .chartYScale(domain: .automatic(includesZero: false))
@@ -86,7 +89,7 @@ struct LevelChart: View {
                     AxisValueLabel { if let number = value.as(Double.self) { AxisText(axisText(number)) } }
                 }
             }
-            .historyAxis(selection: $selection)
+            .historyAxis(points.map(\.date.start), selection: $selection)
         }
     }
 
@@ -111,6 +114,7 @@ struct LevelChart: View {
 
 private struct ChartPanel<Content: View>: View {
     let title: String
+    let height: CGFloat
     /// 고른 날의 값과 날짜. 고르지 않았으면 마지막 날.
     let detail: (value: String, caption: String)?
     @ViewBuilder let chart: Content
@@ -125,7 +129,7 @@ private struct ChartPanel<Content: View>: View {
                     Text(detail.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
-            chart.frame(height: 230)
+            chart.frame(height: height)
         }
         .panel()
     }
@@ -152,17 +156,28 @@ private struct SelectionRule: ChartContent {
     }
 }
 
-private func pointSize(_ count: Int) -> CGFloat { count > 120 ? 14 : 50 }
+@AxisMarkBuilder
+private func dateMark(_ value: AxisValue) -> some AxisMark {
+    AxisGridLine().foregroundStyle(Theme.line)
+    AxisValueLabel(anchor: .top, verticalSpacing: 8) {
+        if let date = value.as(Date.self) { Text(GameDate(containing: date).shortText) }
+    }
+}
+
+private func pointSize(_ count: Int) -> CGFloat { count > 120 ? 12 : count > 31 ? 28 : 50 }
 
 private extension View {
     /// 날짜 축은 기기의 시간대와 상관없이 한국 날짜로 보인다.
-    func historyAxis(selection: Binding<Date?>) -> some View {
+    func historyAxis(_ dates: [Date], selection: Binding<Date?>) -> some View {
         chartXAxis {
-            AxisMarks(preset: .aligned) { value in
-                AxisGridLine().foregroundStyle(Theme.line)
-                AxisValueLabel { if let date = value.as(Date.self) { Text(GameDate(containing: date).shortText) } }
+            // 며칠뿐일 때 자동 눈금은 시간 단위로 나뉘어 같은 날짜가 되풀이된다.
+            if dates.count <= 7 {
+                AxisMarks(values: dates) { dateMark($0) }
+            } else {
+                AxisMarks { dateMark($0) }
             }
         }
+        .chartXScale(range: .plotDimension(padding: 28))
         .chartXSelection(value: selection)
         .environment(\.calendar, GameDate.calendar)
         .environment(\.timeZone, GameDate.calendar.timeZone)
@@ -181,10 +196,10 @@ private extension GameDate {
 }
 
 private extension Int {
-    /// 축에 쓰는 짧은 표기. 22505877 → "2,251만"
+    /// 축에 쓰는 짧은 표기. 22505877 → "2251만"
     var koreanRounded: String {
         let (unit, name) = magnitude >= 100_000_000 ? (100_000_000.0, "억") : magnitude >= 10_000 ? (10_000.0, "만") : (1.0, "")
         let digits = name == "억" ? 0...2 : 0...0
-        return (Double(self) / unit).formatted(.number.precision(.fractionLength(digits))) + name
+        return (Double(self) / unit).formatted(.number.precision(.fractionLength(digits)).grouping(.never)) + name
     }
 }

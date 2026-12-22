@@ -71,6 +71,7 @@ private struct BackfillControl: View {
                 if run.ocid == model.ocid {
                     ProgressView(value: Double(run.progress.finished), total: Double(max(run.plan.days.count, 1)))
                         .frame(width: 160)
+                        .tint(Theme.maple)
                     Text("\(run.progress.finished) / \(run.plan.days.count)일").monospacedDigit()
                     Button("멈추기") { runner.stop() }
                 } else {
