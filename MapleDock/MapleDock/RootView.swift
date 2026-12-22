@@ -20,6 +20,7 @@ struct RootView: View {
             await services.access.load()
             if services.access.keyState == .ready, services.library.characters.isEmpty { await services.library.syncAccount() }
             selection = services.library.visibleCharacters.first.map { .character(ocid: $0.ocid) }
+            await services.dailyRefresh.run()
         }
         .task { await services.update.checkAutomatically() }
         // 키를 넣거나 바꾸면 그 계정의 캐릭터로 다시 불러온다.

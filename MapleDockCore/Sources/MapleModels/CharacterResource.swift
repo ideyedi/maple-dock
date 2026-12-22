@@ -3,7 +3,7 @@ public struct CharacterResource<Response: Decodable & Sendable>: Sendable {
     package let kind: CharacterResourceKind
 }
 
-package enum CharacterResourceKind: Sendable {
+package enum CharacterResourceKind: Sendable, Equatable {
     case basic, stat, itemEquipment, linkSkills
     /// 전직 차수(4, 5, 6)마다 따로 조회한다.
     case skills(grade: Int)
@@ -17,6 +17,13 @@ package enum CharacterResourceKind: Sendable {
         case .linkSkills: "link-skill"
         case .skills(let grade): "skill-\(grade)"
         }
+    }
+
+    /// 저장할 때 쓴 이름에서 되돌린다. 모르는 이름은 nil.
+    package init?(name: String) {
+        let kinds: [Self] = [.basic, .stat, .itemEquipment, .linkSkills, .skills(grade: 4), .skills(grade: 5), .skills(grade: 6)]
+        guard let kind = kinds.first(where: { $0.name == name }) else { return nil }
+        self = kind
     }
 }
 
