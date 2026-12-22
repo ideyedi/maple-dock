@@ -3,24 +3,27 @@ import SwiftUI
 
 /// 날짜마다 무엇이 달라졌는지 최근 날짜부터 늘어놓는다.
 struct HistoryView: View {
-    let ocid: String
-    let store: SnapshotStore
     let runner: BackfillRunner
     let open: (GameDate) -> Void
-    @State private var logs: [DayLog]?
-    @State private var error: String?
+    @State private var model: HistoryModel
+
+    init(ocid: String, store: SnapshotStore, runner: BackfillRunner, open: @escaping (GameDate) -> Void) {
+        self.runner = runner
+        self.open = open
+        _model = State(initialValue: HistoryModel(ocid: ocid, store: store))
+    }
 
     var body: some View {
         Group {
-            if let error {
+            if let error = model.error {
                 ContentUnavailableView(error, systemImage: "clock")
-            } else if let logs, logs.isEmpty {
+            } else if let logs = model.logs, logs.isEmpty {
                 ContentUnavailableView(
                     "저장된 과거 기록이 없습니다",
                     systemImage: "clock",
                     description: Text("성장 화면에서 기록 채우기를 누르면 날짜별 변화가 나옵니다.")
                 )
-            } else if let logs {
+            } else if let logs = model.logs {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(logs) { log in
@@ -35,18 +38,9 @@ struct HistoryView: View {
                 ProgressView()
             }
         }
-        .task { await load() }
+        .task { await model.load() }
         .onChange(of: runner.run == nil) {
-            if runner.run == nil { Task { await load() } }
-        }
-    }
-
-    private func load() async {
-        do {
-            logs = try await store.dayLogs(ocid: ocid)
-            error = nil
-        } catch {
-            self.error = message(for: error)
+            if runner.run == nil { Task { await model.load() } }
         }
     }
 }
