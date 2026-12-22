@@ -94,6 +94,16 @@ struct EnhancementTests {
         #expect(try await store.enhancementStatistics(from: day.adding(days: -1), through: day).starforce.map(\.tries) == [2])
     }
 
+    @Test func 큐브와_재설정의_번호가_같아도_따로_센다() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let server = Server { kind, _, _ in
+            kind == "starforce" ? Self.page(kind, []) : Self.page(kind, [Self.cube("1", kind, "에픽", "에픽")])
+        }
+        let store = try store()
+        try await load(server, into: store)
+        #expect(try await store.enhancementStatistics(from: day, through: day).potential.map(\.source) == ["cube", "potential"])
+    }
+
     @Test func 날짜가_맞지_않으면_0건으로_저장하지_않는다() async throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try store()

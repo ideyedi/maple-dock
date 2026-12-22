@@ -58,10 +58,18 @@ extension SnapshotStore {
         """
     static let potentialTable = """
         CREATE TABLE IF NOT EXISTS potential_try (
-            id TEXT NOT NULL PRIMARY KEY, date TEXT NOT NULL, character TEXT NOT NULL,
-            source TEXT NOT NULL, grade_up INTEGER NOT NULL
+            kind TEXT NOT NULL, id TEXT NOT NULL, date TEXT NOT NULL, character TEXT NOT NULL,
+            source TEXT NOT NULL, grade_up INTEGER NOT NULL,
+            PRIMARY KEY (kind, id)
         )
         """
+    /// 셀 때 쓰는 값을 모두 넣어, 표를 읽지 않고 색인만으로 기간을 센다.
+    static let enhancementIndexes = [
+        "CREATE INDEX IF NOT EXISTS starforce_by_date ON starforce_try (date, character, scroll, before, after, destroyed)",
+        "CREATE INDEX IF NOT EXISTS starforce_by_character ON starforce_try (character)",
+        "CREATE INDEX IF NOT EXISTS potential_by_date ON potential_try (date, character, source, grade_up)",
+        "CREATE INDEX IF NOT EXISTS potential_by_character ON potential_try (character)",
+    ]
 
     public func enhancementPlan(from first: GameDate, through last: GameDate) throws -> EnhancementPlan {
         let saved = Set(try database.rows("SELECT kind, date FROM enhancement_page WHERE page = 0") {
@@ -98,8 +106,8 @@ extension SnapshotStore {
                 }
                 for item in entry.page.potential where item.date == day {
                     try database.execute(
-                        "INSERT OR REPLACE INTO potential_try (id, date, character, source, grade_up) VALUES (?, ?, ?, ?, ?)",
-                        [.text(item.id), .text(day), .text(item.character), .text(item.source), .integer(item.isGradeUp ? 1 : 0)]
+                        "INSERT OR REPLACE INTO potential_try (kind, id, date, character, source, grade_up) VALUES (?, ?, ?, ?, ?, ?)",
+                        [.text(kind.rawValue), .text(item.id), .text(day), .text(item.character), .text(item.source), .integer(item.isGradeUp ? 1 : 0)]
                     )
                 }
             }
@@ -119,7 +127,8 @@ extension SnapshotStore {
         through last: GameDate,
         character: String? = nil
     ) throws -> EnhancementStatistics {
-        let scope = "date BETWEEN ? AND ?" + (character == nil ? "" : " AND character = ?")
+        // `+` 를 붙여 캐릭터 색인 대신 날짜 색인을 쓰게 한다. 캐릭터로 찾으면 모든 기간의 줄을 읽는다.
+        let scope = "date BETWEEN ? AND ?" + (character == nil ? "" : " AND +character = ?")
         let values: [SQLiteDatabase.Value] = [.text(first.description), .text(last.description)] + (character.map { [.text($0)] } ?? [])
         return EnhancementStatistics(
             starforce: try database.rows(

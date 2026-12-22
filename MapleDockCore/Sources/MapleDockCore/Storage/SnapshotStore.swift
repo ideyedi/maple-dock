@@ -47,6 +47,7 @@ public actor SnapshotStore {
         try database.execute(Self.enhancementPageTable)
         try database.execute(Self.starforceTable)
         try database.execute(Self.potentialTable)
+        for index in Self.enhancementIndexes { try database.execute(index) }
     }
 
     public func record<Response>(
