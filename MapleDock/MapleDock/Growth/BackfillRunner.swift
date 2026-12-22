@@ -35,6 +35,8 @@ final class BackfillRunner {
                 if let skipped = run?.progress.skipped, skipped > 0 { text = "\(skipped)일은 서버에 기록이 없어 건너뛰었습니다." }
             } catch is CancellationError {
                 text = "멈췄습니다. 다시 누르면 남은 날부터 이어집니다."
+            } catch OpenAPIError.dailyLimitReached {
+                text = "새로고침에 쓸 몫을 남기고 오늘의 호출을 다 썼습니다. 내일 남은 날부터 이어서 채울 수 있습니다."
             } catch {
                 text = message(for: error) + " 받은 기록은 저장했고, 남은 날부터 이어서 채울 수 있습니다."
             }

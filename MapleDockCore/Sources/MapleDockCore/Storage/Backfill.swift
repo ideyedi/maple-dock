@@ -1,3 +1,5 @@
+import Foundation
+
 /// 비어 있는 과거 기록. 최근 날짜부터 채운다.
 public struct BackfillPlan: Sendable, Equatable {
     public let days: [GameDate]
@@ -19,6 +21,17 @@ extension SnapshotStore {
         CharacterResource.basic.name, CharacterResource.stat.name, CharacterResource.itemEquipment.name,
     ]
 
+    static let absentTable = """
+        CREATE TABLE IF NOT EXISTS absent (
+            ocid TEXT NOT NULL, date TEXT NOT NULL, PRIMARY KEY (ocid, date)
+        )
+        """
+
+    /// 서버에 기록이 없는 날로 적어 두어 다시 부르지 않게 한다.
+    func markAbsent(ocid: String, on date: GameDate) throws {
+        try database.execute("INSERT OR IGNORE INTO absent (ocid, date) VALUES (?, ?)", [.text(ocid), .text(date.description)])
+    }
+
     public func backfillPlan(ocid: String, from first: GameDate, through last: GameDate) throws -> BackfillPlan {
         let marks = Self.backfilled.map { _ in "?" }.joined(separator: ", ")
         let saved = Dictionary(
@@ -27,12 +40,15 @@ extension SnapshotStore {
                 [.text(ocid)] + Self.backfilled.map { .text($0) }
             ) { (SQLiteDatabase.text($0, 0), SQLiteDatabase.integer($0, 1)) }
         )
+        let absent = Set(try database.rows("SELECT date FROM absent WHERE ocid = ?", [.text(ocid)]) {
+            SQLiteDatabase.text($0, 0)
+        })
         var days: [GameDate] = []
         var callCount = 0
         var day = last
         while day >= first {
             let missing = Self.backfilled.count - saved[day.description, default: 0]
-            if missing > 0 {
+            if missing > 0, !absent.contains(day.description) {
                 days.append(day)
                 callCount += missing
             }
@@ -49,17 +65,23 @@ extension SnapshotLoader {
     public func backfill(
         _ plan: BackfillPlan,
         ocid: String,
+        today: GameDate = GameDate(containing: Date()),
         onProgress: @Sendable (BackfillProgress) async -> Void
     ) async throws {
         var progress = BackfillProgress()
         for day in plan.days {
             try Task.checkCancellation()
             do {
-                try await loadRecord(.basic, ocid: ocid, on: day)
-                try await loadRecord(.stat, ocid: ocid, on: day)
-                try await loadRecord(.itemEquipment, ocid: ocid, on: day)
-            } catch OpenAPIError.dataNotReady, OpenAPIError.invalidParameter {
+                try await loadRecord(.basic, ocid: ocid, on: day, priority: .background)
+                try await loadRecord(.stat, ocid: ocid, on: day, priority: .background)
+                try await loadRecord(.itemEquipment, ocid: ocid, on: day, priority: .background)
+            } catch OpenAPIError.invalidParameter {
                 progress.skipped += 1
+                try await markAbsent(ocid: ocid, on: day)
+            } catch OpenAPIError.dataNotReady {
+                progress.skipped += 1
+                // 갓 지난 날은 곧 준비될 수 있다. 일주일이 지나도 없으면 없는 날로 본다.
+                if day < today.adding(days: -7) { try await markAbsent(ocid: ocid, on: day) }
             }
             progress.finished += 1
             await onProgress(progress)

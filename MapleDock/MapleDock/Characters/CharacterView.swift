@@ -43,8 +43,8 @@ struct CharacterView: View {
         // 스크롤 영역이 막대에 닿으면 영역마다 막대 배경이 따로 생겨 끊겨 보인다.
         .padding(.top, 1)
         .safeAreaInset(edge: .top, spacing: 0) {
-            if let error = model.error {
-                Text(error)
+            if let text = model.error ?? (model.isUpToDate ? "받은 지 15분이 안 됐습니다. 서버 값도 평균 15분마다 바뀌어 다시 부르지 않았습니다." : nil) {
+                Text(text)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 10)

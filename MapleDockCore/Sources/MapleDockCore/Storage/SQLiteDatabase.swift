@@ -13,6 +13,10 @@ final class SQLiteDatabase {
         case blob(Data)
         case real(Double)
         case integer(Int)
+        case null
+
+        static func optional(_ number: Int?) -> Value { number.map(Value.integer) ?? .null }
+        static func optional(_ number: Double?) -> Value { number.map(Value.real) ?? .null }
     }
 
     private var handle: OpaquePointer?
@@ -75,6 +79,14 @@ final class SQLiteDatabase {
         Int(sqlite3_column_int64(statement, column))
     }
 
+    static func optionalInteger(_ statement: OpaquePointer, _ column: Int32) -> Int? {
+        sqlite3_column_type(statement, column) == SQLITE_NULL ? nil : integer(statement, column)
+    }
+
+    static func optionalReal(_ statement: OpaquePointer, _ column: Int32) -> Double? {
+        sqlite3_column_type(statement, column) == SQLITE_NULL ? nil : sqlite3_column_double(statement, column)
+    }
+
     static func text(_ statement: OpaquePointer, _ column: Int32) -> String {
         sqlite3_column_text(statement, column).map { String(cString: $0) } ?? ""
     }
@@ -110,6 +122,7 @@ final class SQLiteDatabase {
         }
         case .real(let number): sqlite3_bind_double(statement, index, number)
         case .integer(let number): sqlite3_bind_int64(statement, index, Int64(number))
+        case .null: sqlite3_bind_null(statement, index)
         }
     }
 

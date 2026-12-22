@@ -65,6 +65,17 @@ struct SnapshotTests {
         #expect(try await store.latest(.itemEquipment, ocid: "a")?.value.activePreset == 2)
     }
 
+    @Test func 오래된_최신_값만_다시_받는다() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let transport = StubTransport(200, "{}")
+        let loader = try loader(transport, SnapshotStore(fileURL: file))
+        #expect(try await loader.refreshStale(ocid: "a"))
+        #expect(try await !loader.refreshStale(ocid: "a", now: Date() + 14 * 60))
+        #expect(transport.requests.withLock(\.count) == 3)
+        #expect(try await loader.refreshStale(ocid: "a", now: Date() + 16 * 60))
+        #expect(transport.requests.withLock(\.count) == 6)
+    }
+
     @Test func 실패한_응답은_남기지_않고_다시_받을_수_있다() async throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try SnapshotStore(fileURL: file)

@@ -1,3 +1,5 @@
+import Foundation
+
 /// 하루치 기록에서 추이를 그리는 데 쓰는 값. 서버가 비워 보낸 값은 nil 이다.
 public struct DailyRecord: Sendable, Equatable, Identifiable {
     public let date: GameDate
@@ -11,34 +13,96 @@ public struct DailyRecord: Sendable, Equatable, Identifiable {
     public var id: GameDate { date }
 }
 
+/// 추이는 며칠치를 한꺼번에 읽는다. 그때마다 원본을 풀면 1년에 1초 가까이 걸려, 쓰는 값만 기록할 때 뽑아 둔다.
+/// 원본에서 언제든 다시 만들 수 있으므로 뽑는 값이 바뀌면 `summaryVersion` 을 올린다.
 extension SnapshotStore {
+    private static let summaryVersion = 1
+
+    static let dailyTable = """
+        CREATE TABLE IF NOT EXISTS daily (
+            ocid TEXT NOT NULL, date TEXT NOT NULL,
+            level INTEGER, experience_rate REAL, combat_power INTEGER, preset INTEGER,
+            PRIMARY KEY (ocid, date)
+        )
+        """
+
     /// 저장된 기록을 날짜순으로 읽는다. 서버를 부르지 않는다.
     public func history(ocid: String, from first: GameDate) throws -> [DailyRecord] {
-        let basics = try records(HistoryBasic.self, CharacterResource.basic.name, ocid: ocid, from: first)
-        let stats = try records(HistoryStat.self, CharacterResource.stat.name, ocid: ocid, from: first)
-        let presets = try records(HistoryPreset.self, CharacterResource.itemEquipment.name, ocid: ocid, from: first)
-        return Set(basics.keys).union(stats.keys).sorted().map { date in
-            DailyRecord(
-                date: date,
-                level: basics[date]?.level,
-                experienceRate: basics[date]?.experienceRate.flatMap(Double.init),
-                combatPower: stats[date]?.combatPower,
-                preset: presets[date]?.number
-            )
+        try prepareSummaries()
+        return try database.rows(
+            """
+            SELECT date, level, experience_rate, combat_power, preset FROM daily
+            WHERE ocid = ? AND date >= ? ORDER BY date
+            """,
+            [.text(ocid), .text(first.description)]
+        ) { row -> DailyRecord? in
+            GameDate(SQLiteDatabase.text(row, 0)).map {
+                DailyRecord(
+                    date: $0,
+                    level: SQLiteDatabase.optionalInteger(row, 1),
+                    experienceRate: SQLiteDatabase.optionalReal(row, 2),
+                    combatPower: SQLiteDatabase.optionalInteger(row, 3),
+                    preset: SQLiteDatabase.optionalInteger(row, 4)
+                )
+            }
+        }.compactMap(\.self)
+    }
+
+    /// 요약을 뽑는 방식이 바뀌었으면 원본에서 다시 만든다.
+    func prepareSummaries() throws {
+        guard !summariesReady else { return }
+        let saved = try database.firstRow("PRAGMA user_version", []) { SQLiteDatabase.integer($0, 0) }
+        if saved != Self.summaryVersion {
+            let keys = try database.rows("SELECT ocid, resource, date FROM record") {
+                (SQLiteDatabase.text($0, 0), SQLiteDatabase.text($0, 1), SQLiteDatabase.text($0, 2))
+            }
+            try database.transaction {
+                try database.execute("DROP TABLE daily")
+                try database.execute(Self.dailyTable)
+                for (ocid, resource, date) in keys {
+                    let body = try database.firstRow(
+                        "SELECT body FROM record WHERE ocid = ? AND resource = ? AND date = ?",
+                        [.text(ocid), .text(resource), .text(date)]
+                    ) { try Self.decompress(SQLiteDatabase.blob($0, 0)) }
+                    if let body { try saveSummary(of: body, resource: resource, ocid: ocid, date: date) }
+                }
+                try database.execute("PRAGMA user_version = \(Self.summaryVersion)")
+            }
+        }
+        summariesReady = true
+    }
+
+    /// 원본은 따로 남으므로, 풀지 못한 값은 비워 둔다.
+    func saveSummary(of body: Data, resource: String, ocid: String, date: String) throws {
+        let decoder = JSONDecoder()
+        switch resource {
+        case CharacterResource.basic.name:
+            let basic = try? decoder.decode(HistoryBasic.self, from: body)
+            try updateDaily(ocid, date, [
+                ("level", .optional(basic?.level)),
+                ("experience_rate", .optional(basic?.experienceRate.flatMap(Double.init))),
+            ])
+        case CharacterResource.stat.name:
+            let stat = try? decoder.decode(HistoryStat.self, from: body)
+            try updateDaily(ocid, date, [("combat_power", .optional(stat?.combatPower))])
+        case CharacterResource.itemEquipment.name:
+            let preset = try? decoder.decode(HistoryPreset.self, from: body)
+            try updateDaily(ocid, date, [("preset", .optional(preset?.number))])
+        default:
+            break
         }
     }
 
-    private func records<Value: Decodable>(
-        _ type: Value.Type,
-        _ resource: String,
-        ocid: String,
-        from first: GameDate
-    ) throws -> [GameDate: Value] {
-        let rows = try database.rows(
-            "SELECT date, body FROM record WHERE ocid = ? AND resource = ? AND date >= ?",
-            [.text(ocid), .text(resource), .text(first.description)]
-        ) { (GameDate(SQLiteDatabase.text($0, 0)), try Self.decode(type, from: SQLiteDatabase.blob($0, 1))) }
-        return Dictionary(uniqueKeysWithValues: rows.compactMap { date, value in date.map { ($0, value) } })
+    private func updateDaily(_ ocid: String, _ date: String, _ values: [(column: String, value: SQLiteDatabase.Value)]) throws {
+        let columns = values.map(\.column)
+        try database.execute(
+            """
+            INSERT INTO daily (ocid, date, \(columns.joined(separator: ", ")))
+            VALUES (?, ?, \(columns.map { _ in "?" }.joined(separator: ", ")))
+            ON CONFLICT (ocid, date) DO UPDATE SET \(columns.map { "\($0) = excluded.\($0)" }.joined(separator: ", "))
+            """,
+            [.text(ocid), .text(date)] + values.map(\.value)
+        )
     }
 }
 
