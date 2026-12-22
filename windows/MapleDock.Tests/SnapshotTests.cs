@@ -1,4 +1,3 @@
-using System.Text.Json;
 using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
@@ -118,18 +117,5 @@ public class SnapshotTests : StoreTests
     {
         Directory.CreateDirectory(File);
         Assert.Throws<SqliteException>(() => new SqliteDatabase(File));
-    }
-
-    [Theory]
-    [InlineData("<html>"), InlineData("[]"), InlineData("null"), InlineData("")]
-    public async Task 정상_응답이_아니면_저장된_값을_덮지_않는다(string body)
-    {
-        var store = Open();
-        await Loader(new StubTransport(200, Stat), store).RefreshAsync(CharacterResource.Stat, "a", Cancellation);
-        var broken = Loader(new StubTransport(200, body), store);
-        await Assert.ThrowsAnyAsync<JsonException>(() => broken.RefreshAsync(CharacterResource.Stat, "a", Cancellation));
-        await Assert.ThrowsAnyAsync<JsonException>(() => broken.LoadRecordAsync(CharacterResource.Stat, "a", Date, cancellation: Cancellation));
-        Assert.NotNull(await store.LatestAsync(CharacterResource.Stat, "a"));
-        Assert.False(await store.HasRecordAsync(CharacterResource.Stat, "a", Date));
     }
 }

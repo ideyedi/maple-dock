@@ -1,3 +1,5 @@
+using MapleDock.Core.Models;
+
 namespace MapleDock.Core.OpenApi;
 
 /// <summary>NEXON Open API 호출. 응답 원본을 그대로 돌려주고, 해석은 <see cref="Endpoint{T}.Decode"/> 가 한다.</summary>
@@ -37,7 +39,9 @@ public sealed class OpenApiClient
         request.Headers.Add("accept", "application/json");
         var (status, body) = await SendAsync(request, cancellation).ConfigureAwait(false);
         ThrowIfRevoked();
-        return status == 200 ? body : throw OpenApiException.From(status, body);
+        if (status != 200) throw OpenApiException.From(status, body);
+        // 모든 응답은 JSON 객체다. 점검 안내 같은 것이 기록으로 저장되면 그날을 다시 받지 않게 된다.
+        return JsonReading.IsObject(body) ? body : throw new OpenApiException(OpenApiFailure.MalformedResponse);
     }
 
     private void ThrowIfRevoked()
