@@ -69,6 +69,15 @@ public sealed class BrowserFixture : IDisposable
         return await results.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(TimeSpan.FromSeconds(40));
     }
 
+    /// <summary>브라우저 프로세스를 죽이고, 되살아난 페이지가 알려 온 결과를 돌려준다.</summary>
+    public async Task<string> Crash()
+    {
+        var host = await shown.Task;
+        var id = await Dispatcher.UIThread.InvokeAsync(() => host.BrowserProcessId);
+        using (var process = System.Diagnostics.Process.GetProcessById((int)id!.Value)) process.Kill();
+        return await results.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(TimeSpan.FromSeconds(40));
+    }
+
     public async Task Clear()
     {
         var host = await shown.Task;

@@ -1,10 +1,19 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MapleDock.Core.OpenApi;
+using MapleDock.Core.Storage;
 
 namespace MapleDock.App.Settings;
 
 /// <summary>앱을 껐다 켜도 남는 설정. API 키는 여기에 두지 않는다.</summary>
+/// <summary>최대화하지 않았을 때의 창 자리(화면 픽셀)와 크기, 그리고 최대화 여부.</summary>
+internal sealed record WindowPlacement(int X, int Y, double Width, double Height, bool IsMaximized)
+{
+    /// <summary>제목 표시줄을 잡을 수 있을 만큼 화면 안에 걸쳐 있는지. 모니터를 뗀 뒤 창이 화면 밖에 뜨지 않게 한다.</summary>
+    public bool IsReachable(IEnumerable<(int X, int Y, int Width, int Height)> screens) => screens.Any(screen =>
+        X + 120 <= screen.X + screen.Width && X + Width - 120 >= screen.X && Y >= screen.Y - 8 && Y + 40 <= screen.Y + screen.Height);
+}
+
 internal sealed partial class AppSettings
 {
     private string? path;
@@ -21,6 +30,12 @@ internal sealed partial class AppSettings
     /// <summary>키를 발급받은 계정의 식별자. 아직 모르면 null.</summary>
     public string? Account { get; set; }
 
+    /// <summary>창을 닫을 때의 자리와 크기. 처음 켜면 null.</summary>
+    public WindowPlacement? Window { get; set; }
+
+    /// <summary>캐릭터 옆에 웹 옥션을 나란히 열어 두었는지.</summary>
+    public bool IsAuctionSplit { get; set; }
+
     /// <summary>새 버전을 마지막으로 확인한 날과 그때 찾은 릴리스.</summary>
     public DateOnly? UpdateCheckedOn { get; set; }
     public string? UpdateTag { get; set; }
@@ -33,11 +48,11 @@ internal sealed partial class AppSettings
         return settings;
     }
 
+    /// <summary>쓰지 못해도 앱은 계속 돈다. 바뀐 값은 켜 둔 동안 남고 다음에 저장할 때 다시 쓴다.</summary>
     public void Save()
     {
         if (path is null) return;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllBytes(path, JsonSerializer.SerializeToUtf8Bytes(this, Json.Default.AppSettings));
+        SafeFile.TryWrite(path, JsonSerializer.SerializeToUtf8Bytes(this, Json.Default.AppSettings));
     }
 
     private static AppSettings? Read(string path)
@@ -49,7 +64,7 @@ internal sealed partial class AppSettings
         }
         catch (JsonException)
         {
-            // 쓰다가 꺼져 깨진 파일은 없는 것으로 본다.
+            // 깨진 파일은 없는 것으로 본다. 잠겨서 읽지 못한 것은 덮어쓰지 않게 오류로 둔다.
             return null;
         }
     }

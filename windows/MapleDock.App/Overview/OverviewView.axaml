@@ -5,15 +5,31 @@
              x:Class="MapleDock.App.Overview.OverviewView"
              x:DataType="overview:OverviewModel">
   <UserControl.Styles>
-    <!-- 창이 좁으면 직업 그림을 빼서 전투력이 잘리지 않게 한다. -->
-    <ContainerQuery Name="overview" Query="max-width:820">
-      <Style Selector="Image.job"><Setter Property="IsVisible" Value="False" /></Style>
+    <Style Selector="UniformGrid.stats"><Setter Property="Rows" Value="1" /></Style>
+    <Style Selector="StackPanel.hero">
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Margin" Value="0,0,0,20" />
+    </Style>
+    <Style Selector="SelectableTextBlock.power"><Setter Property="FontSize" Value="44" /></Style>
+    <!-- 옥션과 나란히 볼 때처럼 더 좁으면 이름과 전투력을 그림 아래로 내리고 스탯을 세로로 쌓는다. -->
+    <ContainerQuery Name="overview" Query="max-width:600">
+      <Style Selector="UniformGrid.stats">
+        <Setter Property="Rows" Value="0" />
+        <Setter Property="Columns" Value="1" />
+      </Style>
+      <Style Selector="StackPanel.hero">
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+        <Setter Property="Margin" Value="0" />
+      </Style>
+      <Style Selector="SelectableTextBlock.power"><Setter Property="FontSize" Value="36" /></Style>
     </ContainerQuery>
   </UserControl.Styles>
   <Panel Container.Name="overview" Container.Sizing="Width">
     <ScrollViewer>
       <StackPanel Margin="20" Spacing="24">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="28">
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="28">
           <!-- 원본은 캐릭터 둘레의 여백이 넓어 키운 뒤 잘라 낸다. -->
           <Panel Width="232" Height="208" ClipToBounds="True">
             <Canvas>
@@ -21,26 +37,32 @@
                                   RenderOptions.BitmapInterpolationMode="None" />
             </Canvas>
           </Panel>
-          <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Margin="0,0,0,20" Spacing="4">
-            <TextBlock Text="{Binding Basic.Name}" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-            <Grid ColumnDefinitions="Auto,*">
-              <shared:RemoteImage Address="{Binding WorldImage}" Width="14" Height="14" Margin="0,0,6,0"
-                                  IsVisible="{Binding WorldImage, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                  RenderOptions.BitmapInterpolationMode="None" />
-              <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding Affiliation}" TextTrimming="CharacterEllipsis" />
-            </Grid>
-            <TextBlock Classes="secondary" Text="전투력" Margin="0,24,0,0" />
-            <SelectableTextBlock x:Name="CombatPowerText" Classes="number" Text="{Binding CombatPower}" FontSize="44" FontWeight="SemiBold" />
+          <StackPanel Classes="hero" VerticalAlignment="Bottom" Spacing="4">
+            <TextBlock Classes="title" Text="{Binding Basic.Name}" TextTrimming="CharacterEllipsis" />
+            <!-- 월드·직업·길드. 홈페이지의 직업 카드 그림은 밝은 바탕에 글자가 박혀 있어 쓰지 않는다. -->
+            <WrapPanel x:Name="Tags" Margin="0,4,0,0">
+              <Border Classes="chip" Margin="0,0,6,6">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <shared:RemoteImage Address="{Binding WorldImage}" Width="14" Height="14" VerticalAlignment="Center"
+                                      IsVisible="{Binding WorldImage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                      RenderOptions.BitmapInterpolationMode="None" />
+                  <TextBlock Text="{Binding Basic.World}" />
+                </StackPanel>
+              </Border>
+              <Border Classes="chip" Margin="0,0,6,6"><TextBlock Text="{Binding Basic.Job}" /></Border>
+              <Border Classes="chip" Margin="0,0,6,6" IsVisible="{Binding HasGuild}"><TextBlock Text="{Binding GuildText}" /></Border>
+            </WrapPanel>
+            <TextBlock Classes="secondary" Text="전투력" Margin="0,18,0,0" />
+            <SelectableTextBlock x:Name="CombatPowerText" Classes="number power" Text="{Binding CombatPower}" FontWeight="SemiBold" />
             <Button x:Name="CopySummaryButton" Content="요약 복사" FontSize="12" Padding="10,4" Margin="0,4,0,0"
                     IsVisible="{Binding HasSummaryText}" Click="OnCopySummary" />
           </StackPanel>
-          <shared:RemoteImage Grid.Column="2" Classes="job" Address="{Binding JobImage}" Width="238" Height="208" />
         </Grid>
         <!-- 게임의 스탯창처럼 한 장에 모은 스탯. -->
         <Border Classes="panel">
           <ItemsControl ItemsSource="{Binding Columns}">
             <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><UniformGrid Rows="1" ColumnSpacing="40" /></ItemsPanelTemplate>
+              <ItemsPanelTemplate><UniformGrid Classes="stats" ColumnSpacing="40" RowSpacing="24" /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate>

@@ -82,4 +82,44 @@ public class DayLogTests : StoreTests
         Assert.Null(await store.RecordIfCompleteAsync(CharacterResource.Basic, "a", Day));
         Assert.Null(await store.RecordIfCompleteAsync(CharacterResource.Stat, "a", Day));
     }
+
+    /// <summary>하루치 기록 셋(기본 정보, 스탯, 장비)을 넣는다.</summary>
+    private static async Task SaveDay(SnapshotStore store, GameDate date, int level, long power, string equipment)
+    {
+        await store.SaveRecordAsync(Stub.Utf8($$"""{"character_level":{{level}},"character_exp_rate":"10.000"}"""), CharacterResource.Basic, "a", date);
+        await store.SaveRecordAsync(Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{power}}"}]}"""), CharacterResource.Stat, "a", date);
+        await store.SaveRecordAsync(Stub.Utf8(equipment), CharacterResource.ItemEquipment, "a", date);
+    }
+
+    [Fact]
+    public async Task 전투력_변화를_그날_바뀐_것과_묶는다()
+    {
+        string[] boss17 = [Item("무기", "검", 17)], boss18 = [Item("무기", "검", 18)], hunt = [Item("무기", "사냥 검")], hunt2 = [Item("무기", "새 사냥 검")];
+        var store = Open();
+        await SaveDay(store, Day, 260, 1000, Body([boss17, hunt]));
+        await SaveDay(store, Day.AddDays(1), 260, 1200, Body([boss18, hunt]));
+        await SaveDay(store, Day.AddDays(2), 261, 1250, Body([boss18, hunt]));
+        // 프리셋을 바꾼 날은 견주지 않는다. 그 뒤로는 2번 프리셋끼리 견준다.
+        await SaveDay(store, Day.AddDays(3), 261, 700, Body([boss18, hunt], preset: 2));
+        await SaveDay(store, Day.AddDays(4), 261, 760, Body([boss18, hunt], preset: 2));
+        // 적용하지 않은 프리셋의 장비만 바뀌었으면 장비 때문으로 보지 않는다.
+        await SaveDay(store, Day.AddDays(5), 261, 750, Body([boss17, hunt], preset: 2));
+        await SaveDay(store, Day.AddDays(6), 261, 900, Body([boss17, hunt2], preset: 2));
+
+        var logs = await store.DayLogsAsync("a");
+        var gains = logs.Select(PowerGain.From).Reverse().ToList();
+        Assert.Null(gains[0]);
+        Assert.Equal((200, PowerCause.Gear, 20.0), (gains[1]!.Change, gains[1]!.Cause, gains[1]!.Percent));
+        Assert.Equal("검", Assert.Single(gains[1]!.Gear).After?.Name);
+        Assert.Equal((50, PowerCause.Level), (gains[2]!.Change, gains[2]!.Cause));
+        Assert.Null(gains[3]);
+        Assert.Equal((60, PowerCause.Other), (gains[4]!.Change, gains[4]!.Cause));
+        Assert.Equal((-10, PowerCause.Other), (gains[5]!.Change, gains[5]!.Cause));
+        Assert.Empty(gains[5]!.Gear);
+        Assert.Equal((150, PowerCause.Gear), (gains[6]!.Change, gains[6]!.Cause));
+
+        var summary = PowerGainSummary.From(logs, largest: 2);
+        Assert.Equal((450, 350, 50, 50, 2), (summary.Total, summary.FromGear, summary.FromLevel, summary.FromOther, summary.GearDays));
+        Assert.Equal([Day.AddDays(1), Day.AddDays(6)], summary.Largest.Select(gain => gain.Date));
+    }
 }

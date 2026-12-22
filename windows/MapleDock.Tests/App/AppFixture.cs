@@ -19,7 +19,11 @@ public static class TestApplication
     public static AppBuilder BuildAvaloniaApp()
     {
         RemoteImage.Client = RemoteImage.CreateClient(new NoNetwork());
-        return AppBuilder.Configure<MapleDock.App.App>().UseHeadless(new AvaloniaHeadlessPlatformOptions());
+        // 화면을 그림으로 떠 볼 때만 실제로 그린다(ScreenCaptures).
+        var draws = Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is { Length: > 0 };
+        var builder = AppBuilder.Configure<MapleDock.App.App>();
+        if (draws) builder = builder.UseSkia();
+        return builder.UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = !draws });
     }
 }
 
@@ -64,7 +68,7 @@ internal sealed class TestApp
 {
     public TestApp(SnapshotStore store, MemoryKeyStore keys, StubTransport server, AppSettings? settings = null, UpdateModel? update = null)
     {
-        Access = new ApiAccess(keys, new MemoryUsageStore(), settings ?? new AppSettings(), (key, limiter) => new OpenApiClient(key, limiter, server));
+        Access = new ApiAccess(keys, new MemoryUsageStore(), settings ?? new AppSettings(), (key, limiter) => new OpenApiClient(key, limiter, server) { RetryWaits = [TimeSpan.Zero, TimeSpan.Zero] });
         Library = new CharacterLibrary(Access, store);
         Main = new MainModel(Access, store, Library, settings ?? new AppSettings(), new AuctionModel("unused"),
             update ?? NoUpdate());
@@ -96,6 +100,28 @@ internal static class Server
               {"ocid":"ocid-3","character_name":"시험셋","world_name":"스카니아","character_class":"아란","character_level":200}]}]}
             """,
         "id" => """{"ocid":"ocid-9"}""",
+        "ouid" => """{"ouid":"account"}""",
+        // 강화 이력은 없는 것으로 답한다.
+        var history when history.StartsWith("history/", StringComparison.Ordinal) => $$"""{"count":0,"next_cursor":null,"{{history["history/".Length..]}}_history":[]}""",
+        // 기본 정보는 목록의 그 캐릭터 것으로 답한다. 목록의 이름·레벨이 받은 값을 따라가기 때문이다.
+        "character/basic" when Listed.TryGetValue(address.Query("ocid") ?? "", out var listed) => Basic(listed),
         var path => Stub.FixtureText(path["character/".Length..]),
     }));
+
+    private static readonly Dictionary<string, (string Name, string World, string Job, int Level)> Listed = new()
+    {
+        ["ocid-1"] = ("시험하나", "크로아", "비숍", 251),
+        ["ocid-2"] = ("시험둘", "스카니아", "은월", 240),
+        ["ocid-3"] = ("시험셋", "스카니아", "아란", 200),
+    };
+
+    private static string Basic((string Name, string World, string Job, int Level) listed)
+    {
+        var basic = System.Text.Json.Nodes.JsonNode.Parse(Stub.FixtureText("basic"))!;
+        basic["character_name"] = listed.Name;
+        basic["world_name"] = listed.World;
+        basic["character_class"] = listed.Job;
+        basic["character_level"] = listed.Level;
+        return basic.ToJsonString();
+    }
 }

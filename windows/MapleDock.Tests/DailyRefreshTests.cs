@@ -16,9 +16,13 @@ public class DailyRefreshTests : StoreTests
         {"character_name":"가","world_name":"나","character_class":"다","character_level":{{level}},"character_exp":1,"character_exp_rate":"1.0","final_stat":[],"item_equipment":[],"character_skill":[]}
         """;
 
-    // 자정 바로 앞뒤에서도 날짜만으로 갈리는지 보도록 그날의 끝에 가까운 시각을 쓴다.
-    private static Task Save<T>(SnapshotStore store, CharacterResource<T> resource, string ocid, int daysAgo) => store.SaveLatestAsync(
-        Stub.Utf8(Body(200)), resource, ocid, daysAgo == 0 ? Today.Start : Today.AddDays(1 - daysAgo).Start.AddSeconds(-1));
+    // 자정 바로 앞뒤에서도 날짜만으로 갈리는지 보도록 그날의 끝에 가까운 시각을 쓴다. 캐릭터는 목록에 올려 둔다.
+    private static async Task Save<T>(SnapshotStore store, CharacterResource<T> resource, string ocid, int daysAgo)
+    {
+        await store.SaveCharacterAsync(new SavedCharacter(ocid, ocid, "-", "-", 1, CharacterOrigin.Manual));
+        await store.SaveLatestAsync(
+            Stub.Utf8(Body(200)), resource, ocid, daysAgo == 0 ? Today.Start : Today.AddDays(1 - daysAgo).Start.AddSeconds(-1));
+    }
 
     private static StubTransport Server(Func<string, (int, string)>? reply = null) =>
         new(address => reply?.Invoke(address.Query("ocid")!) ?? (200, Body(300)));
@@ -45,7 +49,6 @@ public class DailyRefreshTests : StoreTests
         await Save(store, CharacterResource.ItemEquipment, "c", 41);
         await Save(store, CharacterResource.Skills(5), "c", 42);
         await Save(store, CharacterResource.Skills(4), "c", 43);
-        await store.SetHiddenAsync(true, "b");
 
         var server = Server();
         Assert.Equal(["c", "c", "c", "b", "a", "b", "a"], await Run(server, store));
@@ -53,6 +56,29 @@ public class DailyRefreshTests : StoreTests
         Assert.Equal(300, (await store.LatestAsync(CharacterResource.Basic, "a"))?.Value.Level);
         Assert.Empty(await Run(server, store));
         Assert.Equal(7, server.Requests.Count);
+    }
+
+    [Fact]
+    public async Task 목록에_보이지_않는_캐릭터는_한_달이_다_돼_갈_때만_받는다()
+    {
+        var store = Open();
+        await Save(store, CharacterResource.Basic, "shown", 1);
+        await Save(store, CharacterResource.Basic, "hidden", 1);
+        await Save(store, CharacterResource.Stat, "hidden", SnapshotStore.UnlistedRefreshDays - 1);
+        await Save(store, CharacterResource.ItemEquipment, "hidden", SnapshotStore.UnlistedRefreshDays);
+        await Save(store, CharacterResource.Basic, "removed", 2);
+        await Save(store, CharacterResource.Stat, "removed", 40);
+        await store.SetHiddenAsync(true, "hidden");
+        await store.RemoveCharacterAsync("removed");
+
+        var server = Server();
+        await Run(server, store);
+        Assert.Equal(["removed stat", "hidden item-equipment", "shown basic"], Calls(server));
+
+        // 다시 보이게 하면 다음 갱신부터 매일 받는다.
+        await store.SetHiddenAsync(false, "hidden");
+        await Run(server, store);
+        Assert.Equal(["hidden stat", "hidden basic"], Calls(server).Skip(3));
     }
 
     [Theory]
@@ -87,16 +113,17 @@ public class DailyRefreshTests : StoreTests
     }
 
     [Theory]
-    [InlineData(400, "OPENAPI00005", OpenApiFailure.InvalidKey), InlineData(400, "OPENAPI00010", OpenApiFailure.UnderMaintenance)]
-    [InlineData(429, "", OpenApiFailure.CallLimitExceeded), InlineData(500, "", OpenApiFailure.Unexpected)]
-    [InlineData(403, "", OpenApiFailure.Unexpected), InlineData(0, "", OpenApiFailure.Network)]
-    public async Task 계속해도_소용없는_오류면_멈춘다(int status, string code, OpenApiFailure expected)
+    [InlineData(400, "OPENAPI00005", OpenApiFailure.InvalidKey, 1), InlineData(400, "OPENAPI00010", OpenApiFailure.UnderMaintenance, 1)]
+    [InlineData(403, "", OpenApiFailure.Unexpected, 1)]
+    // 곧 풀릴 수 있는 오류는 두 번 더 불러 보고 멈춘다.
+    [InlineData(429, "", OpenApiFailure.CallLimitExceeded, 3), InlineData(500, "", OpenApiFailure.Unexpected, 3), InlineData(0, "", OpenApiFailure.Network, 3)]
+    public async Task 계속해도_소용없는_오류면_멈춘다(int status, string code, OpenApiFailure expected, int calls)
     {
         var store = Open();
         foreach (var ocid in new[] { "a", "b", "c" }) await Save(store, CharacterResource.Basic, ocid, 1);
         var server = Server(_ => status == 0 ? throw new HttpRequestException() : (status, Stub.Error(code)));
         Assert.Equal(expected, (await Assert.ThrowsAsync<OpenApiException>(() => Run(server, store))).Failure);
-        Assert.Single(server.Requests);
+        Assert.Equal(calls, server.Requests.Count);
         // 시도한 것으로 치지 않아 다음에 켜면 처음부터 이어진다.
         Assert.Equal(3, (await store.OutdatedLatestAsync(Today)).Count);
     }
@@ -153,6 +180,7 @@ public class DailyRefreshTests : StoreTests
         var day = Stub.Day("2026-12-21");
         foreach (var time in new[] { "2026-12-20T23:59:59+09:00", "2026-12-21T00:00:00+09:00", "2026-12-21T23:59:59+09:00", "2026-12-22T00:00:00+09:00" })
         {
+            await store.SaveCharacterAsync(new SavedCharacter(time, time, "-", "-", 1, CharacterOrigin.Manual));
             await store.SaveLatestAsync(Stub.Utf8(Body(200)), CharacterResource.Basic, time, DateTimeOffset.Parse(time, CultureInfo.InvariantCulture));
         }
         // 시계를 되돌려 앞날로 적힌 것도 다시 받는다.
@@ -181,6 +209,7 @@ public class DailyRefreshTests : StoreTests
             old.Execute("INSERT INTO latest VALUES ('a', 'basic', x'00', 0)");
         }
         var store = Open();
+        await store.SaveCharacterAsync(new SavedCharacter("a", "a", "-", "-", 1, CharacterOrigin.Manual));
         Assert.Equal([new OutdatedLatest("a", "basic")], await store.OutdatedLatestAsync(Today));
         await store.MarkRefreshFailedAsync("a", Today);
         Assert.Empty(await store.OutdatedLatestAsync(Today));

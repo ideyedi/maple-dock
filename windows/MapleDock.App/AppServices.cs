@@ -17,11 +17,32 @@ namespace MapleDock.App;
 /// <summary>앱이 떠 있는 동안 함께 쓰는 것들을 한곳에서 만든다.</summary>
 internal static class AppServices
 {
+    /// <summary>자료 폴더를 다른 곳으로 돌리는 환경 변수. 쓰던 자료를 건드리지 않고 새 빌드를 띄워 볼 때 쓴다.</summary>
+    public const string FolderVariable = "MAPLEDOCK_DATA";
+
+    private static readonly string? Overridden = ReadOverride(Environment.GetEnvironmentVariable(FolderVariable));
+
+    /// <summary>설정·기록·오류 기록이 놓이는 곳.</summary>
+    public static string Folder { get; } = Overridden
+        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MapleDock");
+
+    /// <summary>같은 자료 폴더를 쓰는 앱끼리 하나만 뜨게 하는 이름.</summary>
+    public static string InstanceName { get; } = InstanceNameFor(Overridden);
+
+    /// <summary>절대 경로일 때만 받는다. 상대 경로는 켠 자리에 따라 달라져 자료가 흩어진다.</summary>
+    internal static string? ReadOverride(string? value) =>
+        !string.IsNullOrWhiteSpace(value) && Path.IsPathFullyQualified(value) ? Path.GetFullPath(value) : null;
+
+    internal static string InstanceNameFor(string? overridden) => overridden is null
+        ? "MapleDock"
+        : "MapleDock-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(overridden.TrimEnd(Path.DirectorySeparatorChar).ToUpperInvariant())))[..16];
+
     /// <summary>저장소를 열지 못하면 안내만 보인다.</summary>
     [SupportedOSPlatform("windows")]
     public static object OpenMain()
     {
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MapleDock");
+        var folder = Folder;
         try
         {
             var settings = AppSettings.Load(Path.Combine(folder, "settings.json"));

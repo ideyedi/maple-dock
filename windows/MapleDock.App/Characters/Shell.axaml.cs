@@ -78,6 +78,8 @@ public sealed partial class Shell : UserControl
 
     private void OnToggleHidden(object? sender, RoutedEventArgs e) => model?.ToggleHiddenCommand.Execute(null);
 
+    private void OnToggleSplit(object? sender, RoutedEventArgs e) => model?.ToggleAuctionSplitCommand.Execute(null);
+
     private void CloseAddForm() => AddButton.Flyout?.Hide();
 
     private void CloseSwitcher() => SwitcherButton.Flyout?.Hide();

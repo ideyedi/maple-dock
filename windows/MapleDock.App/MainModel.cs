@@ -9,6 +9,7 @@ using MapleDock.App.Growth;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Update;
+using MapleDock.Core.Models;
 using MapleDock.Core.Storage;
 using MapleDock.Core.Sync;
 
@@ -28,6 +29,18 @@ internal sealed partial class MainModel : ObservableObject
     private SidebarItem? selected;
     private bool showsHidden;
     private bool isRebuilding;
+    private string? lastOcid;
+    /// <summary>하루 한 번 갱신이 실패하면 이만큼 뒤에 다시 해 본다. 하루에 해 보는 횟수도 묶어 호출을 아낀다.</summary>
+    private static readonly TimeSpan RefreshRetryGap = TimeSpan.FromHours(1);
+    private const int MaxDailyRefreshAttempts = 4;
+
+    // 갱신을 끝낸 날, 그리고 마지막으로 해 본 때와 그날 해 본 횟수.
+    private GameDate? refreshedOn;
+    private DateTimeOffset attemptedAt;
+    private GameDate? attemptedOn;
+    private int refreshAttempts;
+    private bool isOpened;
+    private bool isRefreshingOutdated;
 
     public MainModel(
         ApiAccess access,
@@ -47,6 +60,12 @@ internal sealed partial class MainModel : ObservableObject
         this.enhancement = enhancement ?? new EnhancementModel(access, store);
         Library = library;
         Update = update;
+        // 나란히 열어 두고 껐으면 그대로 다시 연다.
+        if (settings.IsAuctionSplit)
+        {
+            Auction = auction;
+            IsAuctionSplit = true;
+        }
         Rebuild();
         Library.PropertyChanged += OnLibraryChanged;
         access.PropertyChanged += OnAccessChanged;
@@ -81,28 +100,39 @@ internal sealed partial class MainModel : ObservableObject
     public partial AuctionModel? Auction { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsSplitButton), nameof(IsSplitActive))]
+    [NotifyPropertyChangedFor(nameof(IsSplitActive))]
     public partial bool IsAuctionOpen { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSplitActive), nameof(SplitButtonText))]
+    [NotifyPropertyChangedFor(nameof(IsSplitActive))]
     public partial bool IsAuctionSplit { get; private set; }
-
-    public bool ShowsSplitButton => !IsAuctionOpen;
 
     public bool IsSplitActive => IsAuctionSplit && !IsAuctionOpen;
 
-    public string SplitButtonText => IsAuctionSplit ? "분할 닫기" : "옥션 분할";
-
     public string MainCharacterOcid => settings.MainCharacterOcid;
+
+    /// <summary>창을 닫을 때의 자리. 창이 읽고 쓴다.</summary>
+    public WindowPlacement? Placement
+    {
+        get => settings.Window;
+        set
+        {
+            if (value is null || value == settings.Window) return;
+            settings.Window = value;
+            settings.Save();
+        }
+    }
 
     public SavedCharacter? ActiveCharacter
     {
         get
         {
             if (selected is CharacterItem item) return item.Character;
-            return SortedVisible().FirstOrDefault(character => character.Ocid == settings.MainCharacterOcid)
-                ?? SortedVisible().FirstOrDefault();
+            // 옥션이나 설정을 보는 동안에는 마지막으로 보던 캐릭터를 이어 간다.
+            var visible = SortedVisible();
+            return visible.FirstOrDefault(character => character.Ocid == lastOcid)
+                ?? visible.FirstOrDefault(character => character.Ocid == settings.MainCharacterOcid)
+                ?? visible.FirstOrDefault();
         }
     }
 
@@ -156,7 +186,8 @@ internal sealed partial class MainModel : ObservableObject
 
     private bool CanAdd => CanFetch && !string.IsNullOrWhiteSpace(NewName);
 
-    public async Task OpenAsync()
+    /// <param name="at">시험에서 시각을 정해 줄 때만 쓴다.</param>
+    public async Task OpenAsync(DateTimeOffset? at = null)
     {
         _ = Update.CheckAutomaticallyAsync();
         await Library.LoadAsync();
@@ -167,13 +198,40 @@ internal sealed partial class MainModel : ObservableObject
             Selected = Items.OfType<CharacterItem>().FirstOrDefault(item => item.Character.Ocid == settings.MainCharacterOcid)
                 ?? Items.OfType<CharacterItem>().FirstOrDefault();
         }
-        await RefreshOutdatedAsync();
+        await RefreshOutdatedAsync(at);
+    }
+
+    /// <summary>켜 둔 채 날짜가 바뀌었거나 오늘 갱신을 끝내지 못했으면 다시 한다. 창이 가끔 부른다.</summary>
+    public async Task RefreshIfDayChangedAsync(DateTimeOffset? at = null)
+    {
+        var now = at ?? DateTimeOffset.UtcNow;
+        var today = GameDate.Containing(now);
+        // 아직 켜는 중이면 켜는 쪽이 한다.
+        if (!isOpened || refreshedOn == today) return;
+        // 네트워크가 끊겼거나 점검 중이었으면 한 시간 뒤에, 하루 몇 번까지만 다시 해 본다.
+        if (attemptedOn == today && (refreshAttempts >= MaxDailyRefreshAttempts || now - attemptedAt < RefreshRetryGap)) return;
+        await RefreshOutdatedAsync(now);
+    }
+
+    /// <summary>보고 있는 캐릭터를 새로 받는다(F5). 받을 수 없는 화면이면 false.</summary>
+    public bool RefreshShown()
+    {
+        if (IsAuctionOpen || Detail is not CharacterModel model || !model.RefreshCommand.CanExecute(null)) return false;
+        model.RefreshCommand.Execute(null);
+        return true;
     }
 
     /// <summary>저장된 최신 값을 하루에 한 번 뒤에서 다시 받는다. 사용자가 부른 일이 아니라 실패해도 알리지 않는다.</summary>
-    private async Task RefreshOutdatedAsync()
+    private async Task RefreshOutdatedAsync(DateTimeOffset? at = null)
     {
-        if (access.Client is not { } client) return;
+        isOpened = true;
+        // 키가 없으면 부를 수 없다. 해 본 것으로 세지 않아, 키를 넣은 뒤의 확인에서 받는다.
+        if (isRefreshingOutdated || access.Client is not { } client) return;
+        var now = at ?? DateTimeOffset.UtcNow;
+        var today = GameDate.Containing(now);
+        refreshAttempts = attemptedOn == today ? refreshAttempts + 1 : 1;
+        (attemptedOn, attemptedAt) = (today, now);
+        isRefreshingOutdated = true;
         // 받은 소식은 화면 밖 스레드에서 온다. Progress 가 만든 곳인 화면 스레드로 넘긴다.
         var refreshed = new Progress<string>(ocid =>
         {
@@ -181,12 +239,19 @@ internal sealed partial class MainModel : ObservableObject
         });
         try
         {
-            await new SnapshotLoader(client, store).RefreshOutdatedAsync(refreshed);
+            await new SnapshotLoader(client, store).RefreshOutdatedAsync(refreshed, today);
+            refreshedOn = today;
         }
         catch (Exception)
         {
-            // 남은 것은 다음에 켤 때 이어진다.
+            // 남은 것은 한 시간 뒤의 확인이나 다음에 켤 때 이어진다.
         }
+        finally
+        {
+            isRefreshingOutdated = false;
+        }
+        // 보고 있지 않은 캐릭터의 레벨도 새로 받은 값으로 맞춘다.
+        await Library.ReloadQuietlyAsync();
     }
 
     [RelayCommand(CanExecute = nameof(CanFetch))]
@@ -199,12 +264,29 @@ internal sealed partial class MainModel : ObservableObject
         Rebuild();
     }
 
+    /// <summary>캐릭터 화면 옆에 웹 옥션을 나란히 연다.</summary>
     [RelayCommand]
     private void ToggleAuctionSplit()
     {
-        if (IsAuctionOpen) return;
+        if (IsAuctionOpen)
+        {
+            // 옥션만 보고 있었으면 보던 캐릭터 옆으로 옮긴다.
+            if (ActiveCharacter is not { } active || Items.OfType<CharacterItem>().FirstOrDefault(item => item.Character.Ocid == active.Ocid) is not { } row) return;
+            IsAuctionSplit = true;
+            RememberSplit();
+            Selected = row;
+            return;
+        }
         if (!IsAuctionSplit) Auction = auction;
         IsAuctionSplit = !IsAuctionSplit;
+        RememberSplit();
+    }
+
+    private void RememberSplit()
+    {
+        if (settings.IsAuctionSplit == IsAuctionSplit) return;
+        settings.IsAuctionSplit = IsAuctionSplit;
+        settings.Save();
     }
 
     [RelayCommand]
@@ -295,6 +377,7 @@ internal sealed partial class MainModel : ObservableObject
         OnPropertyChanged(nameof(SwitcherIsMain));
         OnPropertyChanged(nameof(HasCharacters));
         OnPropertyChanged(nameof(MainCharacterOcid));
+        auction.Character = ActiveCharacter is { } active ? new AuctionCharacter(active.Name, active.World, active.Level) : null;
     }
 
     private void Rebuild()
@@ -390,7 +473,13 @@ internal sealed partial class MainModel : ObservableObject
     private void Show(string ocid)
     {
         Close();
-        var model = new CharacterModel(ocid, access, store, backfill);
+        lastOcid = ocid;
+        var model = new CharacterModel(ocid, access, store, backfill) { AuctionCommand = ToggleAuctionSplitCommand };
+        // 기본 정보를 새로 받으면 사이드바의 레벨·이름도 따라간다.
+        model.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(CharacterModel.Basic)) _ = Library.ReloadQuietlyAsync();
+        };
         Detail = model;
         _ = model.OpenAsync();
     }

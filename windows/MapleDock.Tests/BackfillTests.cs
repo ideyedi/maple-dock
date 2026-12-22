@@ -39,6 +39,23 @@ public class BackfillTests : StoreTests
         Assert.Equal([Full], await store.HistoryAsync("a", Last));
     }
 
+    [Fact]
+    public async Task 잠깐의_오류_한_번에는_멈추지_않는다()
+    {
+        var store = Open();
+        var failed = false;
+        var server = new StubTransport(address =>
+        {
+            if (failed || address.Query("date") != "2026-12-20") return Body(address);
+            failed = true;
+            throw new HttpRequestException();
+        });
+        var plan = await store.BackfillPlanAsync("a", First, Last);
+        await Loader(server, store).BackfillAsync(plan, "a", today: Last, cancellation: Cancellation);
+        Assert.Empty((await store.BackfillPlanAsync("a", First, Last)).Days);
+        Assert.Equal(10, server.Requests.Count);
+    }
+
     [Theory]
     [InlineData("OPENAPI00004"), InlineData("OPENAPI00009")]
     public async Task 기록이_없는_날은_건너뛰고_계속한다(string code)

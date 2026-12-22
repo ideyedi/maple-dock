@@ -41,6 +41,13 @@ public class EnhancementTests : StoreTests
         Assert.Equal([new PotentialCount("블랙 큐브", 2, 1)], all.Potential);
         Assert.Equal(["가", "나"], await store.EnhancedCharactersAsync(Mine));
         Assert.Empty((await store.EnhancementStatisticsAsync(Mine, Day, Day, "나")).Starforce);
+
+        // 캐릭터와 날짜로 나눈다. 주문서로 올린 것은 빼고, 캐릭터를 골라도 캐릭터별 표는 계정 전체다.
+        var breakdown = await store.EnhancementBreakdownAsync(Mine, Day.AddDays(-6), Day, "나");
+        Assert.Equal([new CharacterEnhancement("가", 3, 1, 0), new CharacterEnhancement("나", 0, 0, 2)], breakdown.Characters);
+        Assert.Equal([new DailyEnhancement(Day, 0, 2)], breakdown.Days);
+        Assert.Equal([new DailyEnhancement(Day, 3, 2)], (await store.EnhancementBreakdownAsync(Mine, Day, Day)).Days);
+        Assert.Empty((await store.EnhancementBreakdownAsync(Other, Day, Day)).Characters);
         Assert.Equal(0, (await store.EnhancementPlanAsync(Mine, Day, Day)).CallCount);
         Assert.Equal(3, server.Requests.Count);
     }

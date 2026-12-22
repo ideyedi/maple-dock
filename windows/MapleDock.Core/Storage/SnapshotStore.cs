@@ -112,6 +112,7 @@ public sealed partial class SnapshotStore : IDisposable
             ("$ocid", ocid), ("$resource", resource.Name), ("$body", Compress(body)),
             ("$fetched_at", fetchedAt.ToUnixTimeMilliseconds() / 1000.0));
         decodedLatest.Remove((ocid, resource.Name));
+        if (resource is CharacterResource<CharacterBasic> basic && resource.Name == CharacterResource.Basic.Name) UpdateListed(ocid, body, basic);
     });
 
     private void AddColumnIfMissing(string table, string column, string definition)

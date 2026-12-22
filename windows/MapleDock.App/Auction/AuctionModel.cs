@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MapleDock.App.Shared;
 
 namespace MapleDock.App.Auction;
 
@@ -9,13 +10,29 @@ internal interface IAuctionBrowser
     /// <summary>열린 페이지가 바뀌었다.</summary>
     event Action<Uri>? Moved;
     void Open(Uri address);
+    void Back();
+    void Reload();
     Task ClearDataAsync();
+}
+
+/// <summary>앱에서 보고 있는 캐릭터. 웹 옥션은 캐릭터를 하나 골라 들어가므로 어느 캐릭터로 볼지 알려 준다.</summary>
+internal sealed record AuctionCharacter(string Name, string World, int Level)
+{
+    /// <summary>공식 안내의 이용 조건.</summary>
+    public const int RequiredLevel = 200;
+
+    public bool IsEligible => Level >= RequiredLevel;
+    public string Text => $"{Name} · {World} · Lv.{Level}";
+    public Uri? WorldImage => MapleImage.World(World);
 }
 
 /// <param name="dataFolder">로그인 상태가 남는 폴더. 정하지 않으면 실행 파일 옆에 생긴다.</param>
 internal sealed partial class AuctionModel(string dataFolder) : ObservableObject
 {
     private static readonly Uri Home = new("https://auction.maplestory.nexon.com/");
+    // 옥션이 캐릭터를 고르게 하는 화면. 로그인할 때마다 옥션이 골라 둔 캐릭터를 지운다.
+    private static readonly Uri CharacterSelect = new(Home, "character-select");
+    private static readonly HashSet<string> SignInHosts = ["nxlogin.nexon.com", "signin.nexon.com"];
 
     private IAuctionBrowser? browser;
 
@@ -23,6 +40,7 @@ internal sealed partial class AuctionModel(string dataFolder) : ObservableObject
 
     /// <summary>지금 열린 페이지의 서버 이름. 로그인하기 전에 어느 사이트인지 볼 수 있게 한다.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSigningIn))]
     public partial string? CurrentHost { get; private set; }
 
     [ObservableProperty]
@@ -30,6 +48,25 @@ internal sealed partial class AuctionModel(string dataFolder) : ObservableObject
 
     [ObservableProperty]
     public partial bool IsConfirmingClear { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCharacter), nameof(CharacterHint), nameof(IsCharacterBlocked))]
+    public partial AuctionCharacter? Character { get; set; }
+
+    public bool HasCharacter => Character is not null;
+
+    /// <summary>레벨이 모자라 옥션에서 고를 수 없는 캐릭터다.</summary>
+    public bool IsCharacterBlocked => Character is { IsEligible: false };
+
+    public string CharacterHint => Character switch
+    {
+        null => "",
+        { IsEligible: false } => $"웹 옥션은 {AuctionCharacter.RequiredLevel}레벨부터 쓸 수 있습니다",
+        _ => "옥션의 캐릭터 선택에서 이 캐릭터를 고르세요",
+    };
+
+    /// <summary>넥슨 로그인 화면에 와 있다. 로그인이 남게 하는 방법을 알려 준다.</summary>
+    public bool IsSigningIn => CurrentHost is { } host && SignInHosts.Contains(host);
 
     public void Attach(IAuctionBrowser browser)
     {
@@ -44,6 +81,15 @@ internal sealed partial class AuctionModel(string dataFolder) : ObservableObject
 
     [RelayCommand]
     private void GoHome() => browser?.Open(Home);
+
+    [RelayCommand]
+    private void GoCharacterSelect() => browser?.Open(CharacterSelect);
+
+    [RelayCommand]
+    private void GoBack() => browser?.Back();
+
+    [RelayCommand]
+    private void Reload() => browser?.Reload();
 
     [RelayCommand]
     private void AskClear() => (IsConfirmingClear, ClearResult) = (true, null);

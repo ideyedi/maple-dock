@@ -63,6 +63,24 @@ public sealed partial class SnapshotStore
     public Task RemoveCharacterAsync(string ocid) => Run(() =>
         database.Execute("DELETE FROM character WHERE ocid = $ocid", ("$ocid", ocid)));
 
+    /// <summary>목록의 이름·직업·레벨이 계정을 불러온 때에 머물지 않게, 기본 정보를 받을 때마다 맞춘다. 목록에 없는 캐릭터는 그대로 둔다.</summary>
+    private void UpdateListed(string ocid, byte[] body, CharacterResource<CharacterBasic> resource)
+    {
+        CharacterBasic basic;
+        try
+        {
+            basic = JsonReading.Parse(body, resource.Read);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // 값을 비워 보낸 응답이다. 목록은 알던 값으로 둔다.
+            return;
+        }
+        database.Execute(
+            "UPDATE character SET name = $name, world = $world, job = $job, level = $level WHERE ocid = $ocid",
+            ("$ocid", ocid), ("$name", basic.Name), ("$world", basic.World), ("$job", basic.Job), ("$level", basic.Level));
+    }
+
     private void Insert(SavedCharacter character) => database.Execute(
         "INSERT OR REPLACE INTO character (ocid, name, world, job, level, origin) VALUES ($ocid, $name, $world, $job, $level, $origin)",
         ("$ocid", character.Ocid), ("$name", character.Name), ("$world", character.World), ("$job", character.Job),

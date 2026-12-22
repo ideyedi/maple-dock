@@ -48,6 +48,10 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private List<GameDate> recordedDays = [];
     private Dictionary<GameDate, DayValues> readyDays = [];
     private bool hasAllSkills;
+    private DateTimeOffset? skillsFetchedAt;
+    // 만료 목록을 만들 때 쓴 값들을 받은 시각. 목록은 읽을 때마다 새로 만들어져 그것만으로는 같은지 알 수 없다.
+    private (DateTimeOffset?, DateTimeOffset?, DateTimeOffset?) expirationKey;
+    private readonly Dictionary<CharacterPage, (object Key, object Content)> pages = [];
     private GrowthModel? growthModel;
     private HistoryModel? historyModel;
 
@@ -61,6 +65,11 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     }
 
     public string Ocid => ocid;
+
+    /// <summary>이 캐릭터 옆에 웹 옥션을 열거나 닫는다. 없으면 버튼을 보이지 않는다.</summary>
+    public System.Windows.Input.ICommand? AuctionCommand { get; init; }
+
+    public bool HasAuction => AuctionCommand is not null;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle), nameof(HeaderName), nameof(ActiveBasic), nameof(Overview), nameof(PageContent))]
@@ -158,7 +167,35 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             Day is null ? CharacterSummaryText.Make(basic, stat, Equipment?.Value, Symbols?.Value, Scheduler?.Value) : null)
         : new Guide(EmptyText);
 
-    public object PageContent => ActivePage switch
+    /// <summary>지금 탭의 화면. 보이는 값이 그대로면 같은 것을 돌려줘, 새로고침하거나 다른 탭에 다녀와도 고른 칸·검색어가 남는다.</summary>
+    public object PageContent
+    {
+        get
+        {
+            var key = PageKey;
+            if (pages.TryGetValue(ActivePage, out var kept) && Equals(kept.Key, key)) return kept.Content;
+            var content = BuildPage();
+            // 안내 문구는 받는 중인지에 따라 바뀌므로 들고 있지 않는다.
+            if (content is Guide) pages.Remove(ActivePage);
+            else pages[ActivePage] = (key, content);
+            return content;
+        }
+    }
+
+    /// <summary>탭이 그리는 값이 언제 받은 것인지. 같으면 화면도 같다.</summary>
+    private object PageKey => ActivePage switch
+    {
+        CharacterPage.Overview => (Day, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Symbols?.FetchedAt, HexaMatrix?.FetchedAt, (Scheduler?.FetchedAt, expirationKey)),
+        CharacterPage.Equipment => (Day, Equipment?.FetchedAt),
+        CharacterPage.Skills => (object?)skillsFetchedAt ?? ActivePage,
+        CharacterPage.Symbols => (object?)Symbols?.FetchedAt ?? ActivePage,
+        CharacterPage.Hexa => (HexaMatrix?.FetchedAt, HexaStat?.FetchedAt),
+        CharacterPage.Expiration => expirationKey,
+        CharacterPage.Scheduler => (object?)Scheduler?.FetchedAt ?? ActivePage,
+        _ => ActivePage,
+    };
+
+    private object BuildPage() => ActivePage switch
     {
         CharacterPage.Overview => Overview,
         CharacterPage.Equipment => (Day is { } day ? day.Equipment : Equipment?.Value) is { } gear
@@ -404,6 +441,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     {
         var groups = new List<(string Title, IReadOnlyList<Skill> Skills)>();
         var missing = false;
+        DateTimeOffset? newest = null;
         foreach (var grade in SnapshotLoader.AllSkillGradeKeys)
         {
             var saved = await store.LatestAsync(CharacterResource.Skills(grade), ocid);
@@ -412,10 +450,13 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 missing = true;
                 continue;
             }
+            if (newest is null || saved.FetchedAt > newest) newest = saved.FetchedAt;
             var learned = saved.Value.Skills.Where(skill => skill.Level > 0).ToList();
             if (learned.Count > 0) groups.Add((SkillsModel.TitleForGradeKey(grade), learned));
         }
-        var links = (await store.LatestAsync(CharacterResource.LinkSkills, ocid))?.Value;
+        var linkSkills = await store.LatestAsync(CharacterResource.LinkSkills, ocid);
+        if (linkSkills is not null && (newest is null || linkSkills.FetchedAt > newest)) newest = linkSkills.FetchedAt;
+        var links = linkSkills?.Value;
         if (links is null)
         {
             missing = true;
@@ -428,6 +469,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             if (linkList.Count > 0) groups.Add(("링크 스킬", linkList));
         }
         hasAllSkills = !missing;
+        skillsFetchedAt = newest;
         Skills = groups.Count == 0 && missing ? null : groups;
     }
 
@@ -435,6 +477,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     {
         Pets = await store.LatestAsync(CharacterResource.PetEquipment, ocid);
         Cash = await store.LatestAsync(CharacterResource.CashItemEquipment, ocid);
+        expirationKey = (Equipment?.FetchedAt, Pets?.FetchedAt, Cash?.FetchedAt);
         if (Equipment is not null || Pets is not null || Cash is not null)
         {
             ExpirationItems = ExpirationItem.Collect(Equipment?.Value, Pets?.Value, Cash?.Value);

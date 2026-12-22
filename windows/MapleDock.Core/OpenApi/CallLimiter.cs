@@ -35,6 +35,9 @@ public sealed class CallLimiter(CallLimits limits, ICallUsageStore usageStore, T
     private CallLimits limits = limits;
     private long nextSlot = Stopwatch.GetTimestamp();
 
+    /// <summary>서버가 호출량 초과로 거절한 뒤 다음 호출을 미루는 시간. 초당 한도는 1초 단위로 풀린다.</summary>
+    internal TimeSpan Cooldown { get; init; } = TimeSpan.FromSeconds(1);
+
     public void Update(CallLimits limits)
     {
         lock (gate) this.limits = limits;
@@ -55,6 +58,12 @@ public sealed class CallLimiter(CallLimits limits, ICallUsageStore usageStore, T
         {
             await Task.Delay(TimeSpan.FromMilliseconds(Math.Ceiling(wait.TotalMilliseconds)), cancellation).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>서버가 호출량 초과로 거절했다. 기다리던 호출과 다음 호출을 잠시 미룬다.</summary>
+    internal void Hold()
+    {
+        lock (gate) nextSlot = Math.Max(nextSlot, Stopwatch.GetTimestamp() + (long)(Cooldown.TotalSeconds * Stopwatch.Frequency));
     }
 
     private long Reserve(CallPriority priority)

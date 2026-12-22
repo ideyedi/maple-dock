@@ -1,5 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App;
@@ -8,6 +10,7 @@ using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Update;
 using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
 using MapleDock.Core.Update;
 
@@ -96,11 +99,122 @@ public class WindowTests : StoreTests
         var server = new StubTransport(500, "");
         var app = new TestApp(store, new MemoryKeyStore("dummy"), server);
         await app.Main.OpenAsync();
-        Assert.Single(server.Requests);
+        // 뒤에서 하는 갱신이라 두 번 더 불러 보고 그만둔다.
+        Assert.Equal(3, server.Requests.Count);
         var model = Assert.IsType<CharacterModel>(app.Main.Detail);
         await Until(() => model.Overview is OverviewModel);
         Assert.Equal("1000", ((OverviewModel)model.Overview).CombatPower);
         Assert.Null(model.Notice);
+    }
+
+    [AvaloniaFact]
+    public async Task 켜_둔_채_날짜가_바뀌면_다시_받는다()
+    {
+        var store = Open();
+        await SaveYesterday(store);
+        var server = Server.Fixtures();
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), server);
+        await app.Main.RefreshIfDayChangedAsync();
+        Assert.Empty(server.Requests);
+        await app.Main.OpenAsync();
+        Assert.Equal(2, server.Requests.Count);
+
+        await app.Main.RefreshIfDayChangedAsync();
+        Assert.Equal(2, server.Requests.Count);
+        var tomorrow = DateTimeOffset.UtcNow.AddDays(1);
+        await app.Main.RefreshIfDayChangedAsync(tomorrow);
+        Assert.Equal(["basic", "basic", "stat", "stat"], Resources(server).Order());
+        await app.Main.RefreshIfDayChangedAsync(tomorrow);
+        Assert.Equal(4, server.Requests.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task 갱신이_실패한_날은_한_시간_뒤에_다시_해_보고_하루_네_번에서_그친다()
+    {
+        var store = Open();
+        await SaveYesterday(store);
+        var isDown = true;
+        var server = new StubTransport(address => isDown ? (500, "") : (200, Stub.FixtureText(address.Resource())));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), server);
+        // 날짜가 넘어가지 않게 오늘 낮 12시(한국 시간)부터 센다.
+        var korea = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(9));
+        var start = new DateTimeOffset(korea.Year, korea.Month, korea.Day, 12, 0, 0, korea.Offset);
+        await app.Main.OpenAsync(start);
+        // 뒤에서 하는 호출이라 한 번에 세 번 부르고 그만둔다.
+        Assert.Equal(3, server.Requests.Count);
+
+        await app.Main.RefreshIfDayChangedAsync(start.AddMinutes(10));
+        Assert.Equal(3, server.Requests.Count);
+        await app.Main.RefreshIfDayChangedAsync(start.AddMinutes(70));
+        await app.Main.RefreshIfDayChangedAsync(start.AddMinutes(140));
+        await app.Main.RefreshIfDayChangedAsync(start.AddMinutes(210));
+        Assert.Equal(12, server.Requests.Count);
+        await app.Main.RefreshIfDayChangedAsync(start.AddMinutes(280));
+        Assert.Equal(12, server.Requests.Count);
+
+        // 다음 날에는 다시 해 보고, 되면 그날은 더 부르지 않는다.
+        isDown = false;
+        await app.Main.RefreshIfDayChangedAsync(start.AddDays(1));
+        Assert.Equal(14, server.Requests.Count);
+        await app.Main.RefreshIfDayChangedAsync(start.AddDays(1).AddMinutes(1));
+        Assert.Equal(14, server.Requests.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task 키를_나중에_넣으면_다음_확인에서_받는다()
+    {
+        var store = Open();
+        await SaveYesterday(store);
+        var server = Server.Fixtures();
+        var keys = new MemoryKeyStore();
+        var app = new TestApp(store, keys, server);
+        await app.Main.OpenAsync();
+        await app.Main.RefreshIfDayChangedAsync();
+        Assert.Empty(server.Requests);
+
+        await app.Access.SaveAsync(ApiKey.Parse("dummy")!);
+        await app.Main.RefreshIfDayChangedAsync();
+        Assert.Contains("basic", Resources(server));
+        Assert.Contains("stat", Resources(server));
+    }
+
+    [AvaloniaFact]
+    public async Task 목록에_초점이_있어도_F5_로_보고_있는_캐릭터를_새로_받는다()
+    {
+        var store = Open();
+        await store.SaveCharacterAsync(new SavedCharacter("ocid-1", "시험하나", "크로아", "비숍", 251, CharacterOrigin.Account));
+        await store.SaveLatestAsync(Stub.Fixture("basic"), CharacterResource.Basic, "ocid-1", DateTimeOffset.UtcNow);
+        await store.SaveLatestAsync(Stub.Fixture("stat"), CharacterResource.Stat, "ocid-1", DateTimeOffset.UtcNow);
+        var server = Server.Fixtures();
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), server);
+        var window = new MainWindow { DataContext = app.Main };
+        window.Show();
+        await Until(() => app.Main.Detail is CharacterModel { Overview: OverviewModel });
+        Assert.Empty(server.Requests);
+
+        window.GetVisualDescendants().OfType<ListBox>().First().Focus();
+        window.KeyPressQwerty(PhysicalKey.F5, RawInputModifiers.None);
+        await Until(() => server.Requests.Count > 0 && app.Main.Detail is CharacterModel { IsRefreshing: false });
+        // 방금 받은 기본 정보는 두고, 아직 없는 것만 받는다.
+        Assert.NotEmpty(server.Requests);
+
+        // 옥션을 넓게 연 동안에는 가려진 캐릭터를 받지 않는다.
+        var count = server.Requests.Count;
+        app.Main.Selected = app.PageRow(Destination.Auction);
+        Assert.False(app.Main.RefreshShown());
+        Assert.Equal(count, server.Requests.Count);
+        window.Close();
+    }
+
+    [Theory]
+    [InlineData(null, null), InlineData("", null), InlineData("data", null), InlineData(@"C:\somewhere\data\", @"C:\somewhere\data\")]
+    public void 자료_폴더는_절대_경로로_줄_때만_바꾼다(string? value, string? expected)
+    {
+        Assert.Equal(expected, AppServices.ReadOverride(value));
+        Assert.Equal("MapleDock", AppServices.InstanceNameFor(null));
+        // 같은 폴더면 적는 방법이 달라도 하나만 뜬다.
+        Assert.Equal(AppServices.InstanceNameFor(@"C:\Data\"), AppServices.InstanceNameFor(@"c:\data"));
+        Assert.NotEqual(AppServices.InstanceNameFor(@"C:\data"), AppServices.InstanceNameFor(@"C:\other"));
     }
 
     [AvaloniaFact]
