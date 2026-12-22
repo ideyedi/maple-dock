@@ -1,4 +1,4 @@
-import MapleDockCore
+import MapleModels
 import SwiftUI
 
 struct OverviewView: View {

@@ -1,4 +1,6 @@
-import MapleDockCore
+import MapleModels
+import MapleStorage
+import MapleSync
 import SwiftUI
 
 struct GrowthView: View {

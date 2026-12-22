@@ -1,4 +1,6 @@
-import MapleDockCore
+import MapleOpenAPI
+import MapleStorage
+import MapleSync
 import Observation
 
 /// 과거 기록 채우기. 다른 화면으로 옮겨 가도 이어지도록 앱에서 하나만 두고, 한 번에 한 캐릭터만 채운다.

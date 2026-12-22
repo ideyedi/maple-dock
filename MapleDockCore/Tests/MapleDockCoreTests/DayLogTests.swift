@@ -1,6 +1,7 @@
 import Foundation
 import Testing
-@testable import MapleDockCore
+@testable import MapleModels
+@testable import MapleStorage
 
 struct DayLogTests {
     private let directory = FileManager.default.temporaryDirectory.appending(path: "MapleDock-\(UUID().uuidString)")

@@ -1,5 +1,6 @@
 import Foundation
-import MapleDockCore
+import MapleOpenAPI
+import MapleStorage
 
 /// 앱이 떠 있는 동안 함께 쓰는 것들을 한곳에서 만든다.
 final class AppServices {

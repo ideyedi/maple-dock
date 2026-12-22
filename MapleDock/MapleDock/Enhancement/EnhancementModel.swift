@@ -1,5 +1,8 @@
 import Foundation
-import MapleDockCore
+import MapleModels
+import MapleOpenAPI
+import MapleStorage
+import MapleSync
 import Observation
 
 /// 계정의 강화 통계. 다른 화면으로 옮겨 가도 받기가 이어지도록 앱에서 하나만 둔다.

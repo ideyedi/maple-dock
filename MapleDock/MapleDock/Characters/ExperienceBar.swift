@@ -1,4 +1,4 @@
-import MapleDockCore
+import MapleModels
 import SwiftUI
 
 /// 게임 화면처럼 창 맨 아래를 가로지르는 경험치 바.

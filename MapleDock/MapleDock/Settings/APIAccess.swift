@@ -1,5 +1,5 @@
 import Foundation
-import MapleDockCore
+import MapleOpenAPI
 import Observation
 
 /// API 키와 호출 한도. 키가 있을 때만 클라이언트가 생긴다.

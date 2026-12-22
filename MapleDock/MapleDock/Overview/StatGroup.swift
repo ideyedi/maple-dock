@@ -1,5 +1,5 @@
 import Foundation
-import MapleDockCore
+import MapleModels
 
 /// 개요에 보일 스탯 묶음. 이름은 응답의 스탯 이름과 같아야 한다.
 struct StatGroup: Identifiable {

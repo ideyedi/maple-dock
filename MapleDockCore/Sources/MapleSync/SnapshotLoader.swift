@@ -1,4 +1,7 @@
 import Foundation
+import MapleModels
+import MapleOpenAPI
+import MapleStorage
 
 /// 서버에서 받아 저장소에 넣는다. 저장된 것을 읽을 때는 키가 필요 없으므로 `SnapshotStore` 를 바로 쓴다.
 public actor SnapshotLoader {
@@ -35,10 +38,6 @@ public actor SnapshotLoader {
         loading[key] = task
         defer { loading[key] = nil }
         try await task.value
-    }
-
-    func markAbsent(ocid: String, on date: GameDate) async throws {
-        try await store.markAbsent(ocid: ocid, on: date)
     }
 
     /// 서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다.

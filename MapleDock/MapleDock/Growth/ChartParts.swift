@@ -1,5 +1,5 @@
 import Charts
-import MapleDockCore
+import MapleModels
 import SwiftUI
 
 struct ChartPanel<Content: View>: View {

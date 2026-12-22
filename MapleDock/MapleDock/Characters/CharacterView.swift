@@ -1,4 +1,5 @@
-import MapleDockCore
+import MapleModels
+import MapleStorage
 import SwiftUI
 
 struct CharacterView: View {

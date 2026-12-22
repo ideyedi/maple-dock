@@ -1,13 +1,14 @@
 import Foundation
+import MapleModels
 
 /// 강화 이력을 받지 않은 날.
 public struct EnhancementPlan: Sendable, Equatable {
-    struct Item: Sendable, Equatable {
-        let kind: EnhancementKind
-        let date: GameDate
+    package struct Item: Sendable, Equatable {
+        package let kind: EnhancementKind
+        package let date: GameDate
     }
 
-    let items: [Item]
+    package let items: [Item]
 
     /// 적어도 드는 호출 횟수. 하루에 1,000건이 넘으면 더 든다.
     public var callCount: Int { items.count }
@@ -86,7 +87,7 @@ extension SnapshotStore {
         return EnhancementPlan(items: items)
     }
 
-    func saveEnhancements(_ pages: [(body: Data, page: EnhancementPage)], of kind: EnhancementKind, on date: GameDate) throws {
+    package func saveEnhancements(_ pages: [(body: Data, page: EnhancementPage)], of kind: EnhancementKind, on date: GameDate) throws {
         let day = date.description
         try database.transaction {
             for (index, entry) in pages.enumerated() {
@@ -153,36 +154,5 @@ extension SnapshotStore {
                 .init(source: SQLiteDatabase.text($0, 0), tries: SQLiteDatabase.integer($0, 1), gradeUps: SQLiteDatabase.integer($0, 2))
             }
         )
-    }
-}
-
-extension SnapshotLoader {
-    /// 최근 날짜부터 채운다. 하루치를 다 받아야 저장하므로 멈춰도 다음에 남은 것부터 이어진다.
-    public func loadEnhancements(_ plan: EnhancementPlan, onProgress: @Sendable (_ finished: Int) async -> Void) async throws {
-        for (index, item) in plan.items.enumerated() {
-            try Task.checkCancellation()
-            try await store.saveEnhancements(pages(of: item.kind, on: item.date), of: item.kind, on: item.date)
-            await onProgress(index + 1)
-        }
-    }
-
-    /// 다음 장이 같은 날로 끝나는지 앞의 날로 이어지는지 문서에 없어, 다른 날이 나오면 거기서 멈춘다.
-    private func pages(of kind: EnhancementKind, on date: GameDate) async throws -> [(body: Data, page: EnhancementPage)] {
-        var pages: [(body: Data, page: EnhancementPage)] = []
-        var cursor: String?
-        repeat {
-            let endpoint = Endpoint.enhancements(kind, on: date, cursor: cursor)
-            let body = try await client.data(for: endpoint, priority: .background)
-            let page = try endpoint.decode(body)
-            // 건수는 있는데 그날의 것이 하나도 없으면 날짜 형식이 예상과 다른 것이다. 0건으로 저장하면 안 된다.
-            if pages.isEmpty, page.count ?? 0 > 0, !page.dates.contains(date.description) {
-                throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "물어본 날의 이력이 없음"))
-            }
-            pages.append((body, page))
-            let next = page.nextCursor
-            guard next != cursor, !page.dates.isEmpty, page.dates.allSatisfy({ $0 == date.description }) else { break }
-            cursor = next
-        } while cursor != nil
-        return pages
     }
 }

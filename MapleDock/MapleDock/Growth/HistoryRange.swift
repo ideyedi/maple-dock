@@ -1,4 +1,4 @@
-import MapleDockCore
+import MapleModels
 
 /// 추이를 볼 기간.
 enum HistoryRange: Int, CaseIterable, Identifiable {

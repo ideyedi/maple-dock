@@ -1,5 +1,5 @@
 import Foundation
-import MapleDockCore
+import MapleModels
 
 extension GameDate {
     /// 26.12.21

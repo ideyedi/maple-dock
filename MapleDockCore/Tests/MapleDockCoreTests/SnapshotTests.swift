@@ -1,6 +1,10 @@
 import Foundation
+import Synchronization
 import Testing
-@testable import MapleDockCore
+@testable import MapleModels
+@testable import MapleOpenAPI
+@testable import MapleStorage
+@testable import MapleSync
 
 struct SnapshotTests {
     private let directory = FileManager.default.temporaryDirectory.appending(path: "MapleDock-\(UUID().uuidString)")

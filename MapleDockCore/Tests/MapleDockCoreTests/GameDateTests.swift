@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MapleDockCore
+@testable import MapleModels
 
 struct GameDateTests {
     private func instant(_ text: String) throws -> Date {

@@ -1,4 +1,4 @@
-import MapleDockCore
+import MapleStorage
 import SwiftUI
 
 struct EnhancementView: View {

@@ -1,5 +1,5 @@
 import Foundation
-import MapleDockCore
+import MapleOpenAPI
 
 /// 화면에 보일 문구. 원래 오류 내용은 주소나 경로가 섞일 수 있어 보이지 않는다.
 func message(for error: any Error) -> String {

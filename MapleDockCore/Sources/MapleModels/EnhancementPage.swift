@@ -1,14 +1,14 @@
 /// 강화 이력의 종류. 값은 주소에 쓰는 이름이다.
-enum EnhancementKind: String, CaseIterable, Sendable {
+package enum EnhancementKind: String, CaseIterable, Sendable {
     case starforce, cube, potential
 }
 
 /// 강화 이력 한 장. 종류마다 목록의 이름만 다르고 나머지 구조는 같다.
-struct EnhancementPage: Sendable, Decodable {
-    let count: Int?
-    let nextCursor: String?
-    let starforce: [StarforceTry]
-    let potential: [PotentialTry]
+package struct EnhancementPage: Sendable, Decodable {
+    package let count: Int?
+    package let nextCursor: String?
+    package let starforce: [StarforceTry]
+    package let potential: [PotentialTry]
 
     enum CodingKeys: String, CodingKey {
         case count
@@ -18,7 +18,7 @@ struct EnhancementPage: Sendable, Decodable {
         case potential = "potential_history"
     }
 
-    init(from decoder: any Decoder) throws {
+    package init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         count = try container.decodeFlexibleInt(forKey: .count)
         // 마지막 장은 null 이나 빈 글자로 온다고 보고 둘 다 끝으로 다룬다.
@@ -28,19 +28,19 @@ struct EnhancementPage: Sendable, Decodable {
             ?? container.decodeIfPresent([PotentialTry].self, forKey: .potential) ?? []
     }
 
-    var dates: [String] { starforce.map(\.date) + potential.map(\.date) }
+    package var dates: [String] { starforce.map(\.date) + potential.map(\.date) }
 }
 
-struct StarforceTry: Sendable, Decodable {
-    let id: String
+package struct StarforceTry: Sendable, Decodable {
+    package let id: String
     /// `2026-12-21` 형식의 한국 날짜.
-    let date: String
-    let character: String
-    let before: Int
-    let after: Int
-    let isDestroyed: Bool
+    package let date: String
+    package let character: String
+    package let before: Int
+    package let after: Int
+    package let isDestroyed: Bool
     /// 주문서나 특수 재화로 올렸으면 그 이름. 확률이 달라 보통 강화와 섞지 않는다.
-    let scroll: String?
+    package let scroll: String?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -52,7 +52,7 @@ struct StarforceTry: Sendable, Decodable {
         case scroll = "upgrade_item"
     }
 
-    init(from decoder: any Decoder) throws {
+    package init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)
         date = String(try container.decode(String.self, forKey: .date).prefix(10))
@@ -64,13 +64,13 @@ struct StarforceTry: Sendable, Decodable {
     }
 }
 
-struct PotentialTry: Sendable, Decodable {
-    let id: String
-    let date: String
-    let character: String
+package struct PotentialTry: Sendable, Decodable {
+    package let id: String
+    package let date: String
+    package let character: String
     /// 쓴 큐브의 이름이거나, 메소로 재설정한 잠재능력의 종류.
-    let source: String
-    let isGradeUp: Bool
+    package let source: String
+    package let isGradeUp: Bool
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -86,7 +86,7 @@ struct PotentialTry: Sendable, Decodable {
 
     private struct Option: Decodable { let grade: String? }
 
-    init(from decoder: any Decoder) throws {
+    package init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)
         date = String(try container.decode(String.self, forKey: .date).prefix(10))

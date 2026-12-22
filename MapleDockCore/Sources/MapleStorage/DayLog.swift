@@ -1,4 +1,5 @@
 import Foundation
+import MapleModels
 
 /// 하루의 기록과, 바로 앞 기록에서 달라진 것.
 public struct DayLog: Sendable, Equatable, Identifiable {
