@@ -18,13 +18,18 @@ struct RootView: View {
         .task {
             await services.library.load()
             await services.access.load()
+            if services.access.keyState == .ready, services.library.characters.isEmpty { await services.library.syncAccount() }
             selection = services.library.visibleCharacters.first.map { .character(ocid: $0.ocid) }
         }
         .task { await services.update.checkAutomatically() }
-        // 키를 처음 넣으면 계정 캐릭터를 바로 불러온다.
-        .onChange(of: services.access.keyState) {
-            guard services.access.keyState == .ready, services.library.characters.isEmpty else { return }
-            Task { await services.library.syncAccount() }
+        // 키를 넣거나 바꾸면 그 계정의 캐릭터로 다시 불러온다.
+        .onChange(of: services.access.keyRevision) {
+            Task {
+                await services.library.syncAccount()
+                if case .character(let ocid) = selection, !services.library.characters.contains(where: { $0.ocid == ocid }) {
+                    selection = nil
+                }
+            }
         }
     }
 

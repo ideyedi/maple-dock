@@ -7,6 +7,8 @@ struct APIKeyTests {
         #expect(APIKey(" \n") == nil)
         #expect(APIKey("a b") == nil)
         #expect(APIKey("키") == nil)
+        #expect(APIKey(String(repeating: "a", count: 512)) != nil)
+        #expect(APIKey(String(repeating: "a", count: 513)) == nil)
     }
 
     @Test func 출력해도_값이_드러나지_않는다() throws {

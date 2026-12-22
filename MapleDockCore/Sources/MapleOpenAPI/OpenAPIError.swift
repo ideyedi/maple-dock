@@ -9,6 +9,8 @@ public enum OpenAPIError: Error, Equatable {
     case callLimitExceeded
     /// 앱에 입력한 일일 한도를 다 써서 요청을 보내지 않았다.
     case dailyLimitReached
+    /// 키를 지우거나 바꿔서 이 키로는 더 부르지 않는다.
+    case keyRevoked
     case dataNotReady
     case underMaintenance
     case network(URLError.Code)

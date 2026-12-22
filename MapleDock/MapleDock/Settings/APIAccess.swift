@@ -14,6 +14,8 @@ final class APIAccess {
     private(set) var keyState = KeyState.loading
     private(set) var client: OpenAPIClient?
     private(set) var limits: CallLimits
+    /// 키를 새로 저장할 때마다 바뀐다.
+    private(set) var keyRevision = 0
 
     private let keyStore: any APIKeyStore
     private let limiter: CallLimiter
@@ -38,6 +40,7 @@ final class APIAccess {
     func save(_ key: APIKey) async throws {
         try await keyStore.save(key)
         use(key)
+        keyRevision += 1
     }
 
     func deleteKey() async throws {
@@ -55,6 +58,7 @@ final class APIAccess {
     func usedToday() async -> Int { await limiter.usedToday }
 
     private func use(_ key: APIKey?) {
+        client?.revoke()
         client = key.map { OpenAPIClient(apiKey: $0, limiter: limiter) }
         keyState = key == nil ? .missing : .ready
     }
