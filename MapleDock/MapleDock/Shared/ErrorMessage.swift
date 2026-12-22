@@ -13,7 +13,7 @@ func message(for error: any Error) -> String {
     case OpenAPIError.underMaintenance: "넥슨 점검 중입니다."
     case OpenAPIError.network: "네트워크에 연결하지 못했습니다."
     case OpenAPIError.unexpected(let status, let code): "넥슨 서버 오류입니다(\(code ?? "HTTP \(status)"))."
-    case is DecodingError: "응답을 해석하지 못했습니다."
+    case is DecodingError, OpenAPIError.malformedResponse: "응답을 해석하지 못했습니다."
     default: "처리하지 못했습니다."
     }
 }

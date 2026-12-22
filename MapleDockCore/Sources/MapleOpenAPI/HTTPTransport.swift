@@ -14,9 +14,26 @@ struct URLSessionTransport: HTTPTransport {
     }()
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await Self.session.data(for: request)
+        let (bytes, response) = try await Self.session.bytes(for: request)
         guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-        return (data, response)
+        do {
+            return (try await Self.collect(bytes, limit: Self.maximumSize), response)
+        } catch {
+            bytes.task.cancel()
+            throw error
+        }
+    }
+
+    private static let maximumSize = 16 * 1024 * 1024
+
+    /// 압축을 푼 크기로 센다. 미리 알려 준 길이는 압축된 크기이거나 없을 수 있어 믿지 않는다.
+    static func collect<Bytes: AsyncSequence>(_ bytes: Bytes, limit: Int) async throws -> Data where Bytes.Element == UInt8 {
+        var body: [UInt8] = []
+        for try await byte in bytes {
+            guard body.count < limit else { throw OpenAPIError.malformedResponse }
+            body.append(byte)
+        }
+        return Data(body)
     }
 
     private final class RedirectBlocker: NSObject, URLSessionTaskDelegate {

@@ -11,6 +11,8 @@ public enum OpenAPIError: Error, Equatable {
     case dailyLimitReached
     /// 키를 지우거나 바꿔서 이 키로는 더 부르지 않는다.
     case keyRevoked
+    /// 200 으로 왔지만 약속한 형식이 아니거나 지나치게 크다.
+    case malformedResponse
     case dataNotReady
     case underMaintenance
     case network(URLError.Code)
