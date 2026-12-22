@@ -41,9 +41,15 @@ Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 
 ## 윈도우 앱
 
 - 스택: .NET 10, Avalonia 12.2.2, CommunityToolkit.Mvvm 8.4.2, Microsoft.Data.Sqlite 10.0.16, WebView2 1.0.4402.50. 시험은 xunit.v3 3.2.2(Avalonia 화면 시험 도구가 xunit 4 를 아직 받지 않음)
-- 코드는 같은 리포의 `windows/`. `MapleDock.Core` 한 프로젝트 안에서 폴더와 네임스페이스(Models, OpenApi, Storage, Sync)로 Mac 과 같은 경계를 둔다. 경계를 컴파일러가 막아 주지는 않는다
+- 코드는 같은 리포의 `windows/`. `MapleDock.Core` 한 프로젝트 안에서 폴더와 네임스페이스(Models, OpenApi, Storage, Sync, Update)로 Mac 과 같은 경계를 둔다. 경계를 컴파일러가 막아 주지는 않는다
 - 데이터는 `%LocalAppData%\MapleDock`: `snapshots.sqlite`, `usage.json`, `settings.json`, `key.bin`(DPAPI), `WebView2`(옥션 로그인 상태). 같은 사용자로 도는 다른 프로그램은 `key.bin` 을 풀 수 있다
 - 하루 호출 횟수를 서로 덮어쓰지 않게 앱은 하나만 실행된다
+- 켤 때 하루 한 번 갱신은 `MainModel` 이 부르고, 보고 있는 캐릭터가 갱신되면 저장된 값을 다시 읽는다. 갱신 소식은 화면 밖 스레드에서 오므로 `Progress` 로 화면 스레드에 넘긴다
+- 화면은 개요, 웹 옥션, 설정만 있다. 장비, 스킬, 성장, 기록, 강화 통계 화면과 과거 기록 채우기는 Mac 에만 있고, 받고 저장하고 계산하는 부분은 `MapleDock.Core` 에 있다
+- Mac 과 규칙이 다른 곳
+  - 16MB 를 넘는 응답은 형식 오류가 아니라 네트워크 오류로 알린다. 압축된 응답을 요청하지 않아 받은 크기로 센다
+  - 숫자로만 오는 정수(레벨 등)는 32비트를 넘으면 오류로 본다. 경험치와 전투력은 64비트다
+  - 요약을 다시 만들 때 풀린 내용이 JSON 객체가 아닌 원본도 건너뛴다. .NET 은 잘린 압축 자료를 오류 없이 빈 값으로 풀기도 한다
 - 웹 옥션은 WebView2 SDK 를 직접 붙인다. Avalonia NativeWebView 는 모든 문서에 자기 스크립트를 넣고 끌 수 없어 쓰지 않는다. 비밀번호 저장은 기본값이 꺼짐, 일반 자동 완성은 껐다
 - 빌드와 시험은 GitHub Actions `windows-latest`(읽기 권한만, 비밀값·배포 없음). 윈도우 전용 시험은 키 저장·삭제, 로컬 시험 페이지에서 팝업의 `postMessage`·`window.close`, 옥션 로그인 지우기를 본다
 - 패키지 버전은 `packages.lock.json` 으로 고정하고 빌드는 잠금 상태로 복원한다. 버전을 바꾸면 `dotnet restore` 로 잠금 파일도 갱신해 함께 커밋한다

@@ -27,6 +27,9 @@ public readonly record struct GameDate : IComparable<GameDate>
 
     public DateOnly Date => date;
 
+    /// <summary>한국 시각으로 이 날이 시작하는 때.</summary>
+    public DateTimeOffset Start => new(date.ToDateTime(TimeOnly.MinValue), Korea);
+
     public GameDate AddDays(int days) => new(date.AddDays(days));
 
     public int CompareTo(GameDate other) => date.CompareTo(other.date);

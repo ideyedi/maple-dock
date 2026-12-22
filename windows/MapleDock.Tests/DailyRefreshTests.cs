@@ -1,0 +1,201 @@
+using System.Globalization;
+using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
+using MapleDock.Core.Storage;
+using MapleDock.Core.Sync;
+
+namespace MapleDock.Tests;
+
+public class DailyRefreshTests : StoreTests
+{
+    // 새로 받은 값은 지금 시각으로 저장되므로 실제 오늘을 쓴다.
+    private static readonly GameDate Today = GameDate.Containing(DateTimeOffset.UtcNow);
+
+    /// <summary>어느 종류로 풀어도 되는 응답.</summary>
+    private static string Body(int level) => $$"""
+        {"character_name":"가","world_name":"나","character_class":"다","character_level":{{level}},"character_exp":1,"character_exp_rate":"1.0","final_stat":[],"item_equipment":[],"character_skill":[]}
+        """;
+
+    // 자정 바로 앞뒤에서도 날짜만으로 갈리는지 보도록 그날의 끝에 가까운 시각을 쓴다.
+    private static Task Save<T>(SnapshotStore store, CharacterResource<T> resource, string ocid, int daysAgo) => store.SaveLatestAsync(
+        Stub.Utf8(Body(200)), resource, ocid, daysAgo == 0 ? Today.Start : Today.AddDays(1 - daysAgo).Start.AddSeconds(-1));
+
+    private static StubTransport Server(Func<string, (int, string)>? reply = null) =>
+        new(address => reply?.Invoke(address.Query("ocid")!) ?? (200, Body(300)));
+
+    private static IEnumerable<string> Calls(StubTransport server) => server.Requests.Select(request =>
+        $"{request.Address.Query("ocid")} {request.Address.Resource()} {request.Address.Query("character_skill_grade")}".TrimEnd());
+
+    private static async Task<IReadOnlyList<string>> Run(StubTransport server, SnapshotStore store, int perDay = 1000)
+    {
+        var refreshed = new Recorder<string>();
+        await Loader(server, store, perDay).RefreshOutdatedAsync(refreshed, Today, Cancellation);
+        return [.. refreshed.Values];
+    }
+
+    [Fact]
+    public async Task 저장된_종류만_오래된_것부터_하루_한_번_받는다()
+    {
+        var store = Open();
+        await Save(store, CharacterResource.Basic, "a", 1);
+        await Save(store, CharacterResource.Stat, "a", 3);
+        await Save(store, CharacterResource.ItemEquipment, "a", 0);
+        await Save(store, CharacterResource.Skills(6), "b", 2);
+        await Save(store, CharacterResource.LinkSkills, "b", 40);
+        await Save(store, CharacterResource.ItemEquipment, "c", 41);
+        await Save(store, CharacterResource.Skills(5), "c", 42);
+        await Save(store, CharacterResource.Skills(4), "c", 43);
+        await store.SetHiddenAsync(true, "b");
+
+        var server = Server();
+        Assert.Equal(["c", "c", "c", "b", "a", "b", "a"], await Run(server, store));
+        Assert.Equal(["c skill 4", "c skill 5", "c item-equipment", "b link-skill", "a stat", "b skill 6", "a basic"], Calls(server));
+        Assert.Equal(300, (await store.LatestAsync(CharacterResource.Basic, "a"))?.Value.Level);
+        Assert.Empty(await Run(server, store));
+        Assert.Equal(7, server.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData(400, "OPENAPI00003"), InlineData(400, "OPENAPI00004"), InlineData(400, "OPENAPI00009")]
+    [InlineData(200, "[]"), InlineData(200, """{"character_name":null}""")]
+    public async Task 한_캐릭터의_오류는_그_캐릭터만_건너뛴다(int status, string body)
+    {
+        var store = Open();
+        await Save(store, CharacterResource.Basic, "gone", 3);
+        await Save(store, CharacterResource.Basic, "a", 2);
+        var server = Server(ocid => ocid == "gone" ? (status, status == 200 ? body : Stub.Error(body)) : (200, Body(300)));
+        Assert.Equal(["a"], await Run(server, store));
+        Assert.Equal(2, server.Requests.Count);
+        // 보이던 값은 그대로 두고, 같은 날에는 다시 부르지 않다가 다음 날 다시 부른다.
+        Assert.Equal(200, (await store.LatestAsync(CharacterResource.Basic, "gone"))?.Value.Level);
+        Assert.Empty(await Run(server, store));
+        Assert.Equal(2, server.Requests.Count);
+        Assert.Equal(["gone", "a"], (await store.OutdatedLatestAsync(Today.AddDays(1))).Select(item => item.Ocid));
+    }
+
+    [Fact]
+    public async Task 건너뛴_캐릭터의_나머지는_부르지_않는다()
+    {
+        var store = Open();
+        await Save(store, CharacterResource.Basic, "gone", 3);
+        await Save(store, CharacterResource.Stat, "gone", 2);
+        var server = Server(_ => (400, Stub.Error("OPENAPI00003")));
+        Assert.Empty(await Run(server, store));
+        Assert.Single(server.Requests);
+        Assert.Empty(await Run(server, store));
+        Assert.Single(server.Requests);
+    }
+
+    [Theory]
+    [InlineData(400, "OPENAPI00005", OpenApiFailure.InvalidKey), InlineData(400, "OPENAPI00010", OpenApiFailure.UnderMaintenance)]
+    [InlineData(429, "", OpenApiFailure.CallLimitExceeded), InlineData(500, "", OpenApiFailure.Unexpected)]
+    [InlineData(403, "", OpenApiFailure.Unexpected), InlineData(0, "", OpenApiFailure.Network)]
+    public async Task 계속해도_소용없는_오류면_멈춘다(int status, string code, OpenApiFailure expected)
+    {
+        var store = Open();
+        foreach (var ocid in new[] { "a", "b", "c" }) await Save(store, CharacterResource.Basic, ocid, 1);
+        var server = Server(_ => status == 0 ? throw new HttpRequestException() : (status, Stub.Error(code)));
+        Assert.Equal(expected, (await Assert.ThrowsAsync<OpenApiException>(() => Run(server, store))).Failure);
+        Assert.Single(server.Requests);
+        // 시도한 것으로 치지 않아 다음에 켜면 처음부터 이어진다.
+        Assert.Equal(3, (await store.OutdatedLatestAsync(Today)).Count);
+    }
+
+    [Fact]
+    public async Task 키를_버리면_멈추고_받던_것은_저장하지_않는다()
+    {
+        var store = Open();
+        await Save(store, CharacterResource.Basic, "a", 2);
+        await Save(store, CharacterResource.Basic, "b", 1);
+        OpenApiClient? client = null;
+        var server = Server(_ =>
+        {
+            client!.Revoke();
+            return (200, Body(300));
+        });
+        client = Stub.Client(server);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new SnapshotLoader(client, store).RefreshOutdatedAsync(today: Today, cancellation: Cancellation));
+        Assert.Single(server.Requests);
+        Assert.Equal(["a", "b"], (await store.OutdatedLatestAsync(Today)).Select(item => item.Ocid));
+    }
+
+    [Fact]
+    public async Task 새로고침_몫을_남기고_멈췄다가_이어진다()
+    {
+        var store = Open();
+        for (var index = 0; index < 12; index++) await Save(store, CharacterResource.Basic, $"{index}", 20 - index);
+        var first = Server();
+        var error = await Assert.ThrowsAsync<OpenApiException>(() => Run(first, store, perDay: 10));
+        Assert.Equal(OpenApiFailure.DailyLimitReached, error.Failure);
+        Assert.Equal(Enumerable.Range(0, 9).Select(index => $"{index} basic"), Calls(first));
+        Assert.Equal(["9", "10", "11"], await Run(Server(), store));
+    }
+
+    [Fact]
+    public async Task 차례를_기다리는_사이_받은_것은_부르지_않는다()
+    {
+        var store = Open();
+        await Save(store, CharacterResource.Basic, "a", 2);
+        await Save(store, CharacterResource.Basic, "b", 1);
+        var server = Server(ocid =>
+        {
+            if (ocid == "a") Save(store, CharacterResource.Basic, "b", 0).GetAwaiter().GetResult();
+            return (200, Body(300));
+        });
+        Assert.Equal(["a"], await Run(server, store));
+        Assert.Single(server.Requests);
+    }
+
+    [Fact]
+    public async Task 받은_날은_한국_날짜로_가른다()
+    {
+        var store = Open();
+        var day = Stub.Day("2026-12-21");
+        foreach (var time in new[] { "2026-12-20T23:59:59+09:00", "2026-12-21T00:00:00+09:00", "2026-12-21T23:59:59+09:00", "2026-12-22T00:00:00+09:00" })
+        {
+            await store.SaveLatestAsync(Stub.Utf8(Body(200)), CharacterResource.Basic, time, DateTimeOffset.Parse(time, CultureInfo.InvariantCulture));
+        }
+        // 시계를 되돌려 앞날로 적힌 것도 다시 받는다.
+        Assert.Equal(["2026-12-20T23:59:59+09:00", "2026-12-22T00:00:00+09:00"], (await store.OutdatedLatestAsync(day)).Select(item => item.Ocid));
+    }
+
+    [Fact]
+    public async Task 지난_날짜의_기록은_건드리지_않는다()
+    {
+        var store = Open();
+        var day = Stub.Day("2026-12-01");
+        await store.SaveRecordAsync(Stub.Utf8(Body(100)), CharacterResource.Basic, "a", day);
+        var server = Server();
+        Assert.Empty(await Run(server, store));
+        Assert.Empty(server.Requests);
+        Assert.Equal(100, (await store.RecordIfCompleteAsync(CharacterResource.Basic, "a", day))?.Level);
+    }
+
+    [Fact]
+    public async Task 실패한_날을_적지_않던_저장소를_옮긴다()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(File)!);
+        using (var old = new SqliteDatabase(File))
+        {
+            old.Execute("CREATE TABLE latest (ocid TEXT NOT NULL, resource TEXT NOT NULL, body BLOB NOT NULL, fetched_at REAL NOT NULL, PRIMARY KEY (ocid, resource))");
+            old.Execute("INSERT INTO latest VALUES ('a', 'basic', x'00', 0)");
+        }
+        var store = Open();
+        Assert.Equal([new OutdatedLatest("a", "basic")], await store.OutdatedLatestAsync(Today));
+        await store.MarkRefreshFailedAsync("a", Today);
+        Assert.Empty(await store.OutdatedLatestAsync(Today));
+        // 다시 받으면 적어 둔 날이 지워진다.
+        await Save(store, CharacterResource.Basic, "a", 1);
+        Assert.Single(await store.OutdatedLatestAsync(Today));
+    }
+
+    [Fact]
+    public async Task 모르는_종류는_부르지_않고_지나간다()
+    {
+        await Save(Open(), CharacterResource.Basic, "a", 1);
+        using (var other = new SqliteDatabase(File)) other.Execute("INSERT INTO latest (ocid, resource, body, fetched_at) VALUES ('a', 'later', x'00', 0)");
+        var server = Server();
+        Assert.Equal(["a"], await Run(server, Open()));
+        Assert.Equal(["a basic"], Calls(server));
+    }
+}
