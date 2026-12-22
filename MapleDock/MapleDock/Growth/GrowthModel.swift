@@ -23,6 +23,8 @@ final class GrowthModel {
     }
 
     var records: [DailyRecord] { history.filter { $0.date >= firstDay } }
+    /// 기간의 첫날도 그 전날과 견주도록 전체에서 구한 뒤 자른다.
+    var growth: [DailyGrowth] { history.dailyGrowth.filter { $0.date >= firstDay } }
 
     func load() async {
         do {

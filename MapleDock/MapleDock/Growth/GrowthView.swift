@@ -56,6 +56,8 @@ struct GrowthView: View {
         } else {
             CombatPowerChart(records: records)
             LevelChart(records: records)
+            let growth = model.growth
+            if !growth.isEmpty { DailyGrowthChart(growth: growth, days: records.map(\.date)) }
         }
     }
 }

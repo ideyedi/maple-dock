@@ -20,7 +20,7 @@ struct CombatPowerChart: View {
                     PointMark(x: .value("날짜", record.date.start), y: .value("전투력", record.combatPower ?? 0))
                         .foregroundStyle(by: .value("프리셋", presetName(record)))
                         .symbol(by: .value("프리셋", presetName(record)))
-                        .symbolSize(pointSize(points.count))
+                        .symbolSize(chartPointSize(points.count))
                 }
                 if let record = selected(in: points) { SelectionRule(date: record.date) }
             }
@@ -38,7 +38,7 @@ struct CombatPowerChart: View {
         }
     }
 
-    private func selected(in points: [DailyRecord]) -> DailyRecord? { points.nearest(to: selection) }
+    private func selected(in points: [DailyRecord]) -> DailyRecord? { points.nearest(to: selection, by: \.date) }
 
     private func detail(_ record: DailyRecord?) -> (String, String)? {
         guard let record, let power = record.combatPower else { return nil }
@@ -71,12 +71,12 @@ struct LevelChart: View {
         ChartPanel(title: "레벨", height: 150, detail: detail(selected(in: points) ?? points.last)) {
             Chart {
                 ForEach(points) { record in
-                    LineMark(x: .value("날짜", record.date.start), y: .value("레벨", height(record)))
+                    LineMark(x: .value("날짜", record.date.start), y: .value("레벨", record.height ?? 0))
                         .lineStyle(StrokeStyle(lineWidth: 2))
                     // 날이 많으면 선만으로 충분하다. 하루뿐일 때는 선이 그려지지 않아 점이 필요하다.
                     if points.count <= 31 {
-                        PointMark(x: .value("날짜", record.date.start), y: .value("레벨", height(record)))
-                            .symbolSize(pointSize(points.count))
+                        PointMark(x: .value("날짜", record.date.start), y: .value("레벨", record.height ?? 0))
+                            .symbolSize(chartPointSize(points.count))
                     }
                 }
                 .foregroundStyle(Theme.maple)
@@ -93,11 +93,7 @@ struct LevelChart: View {
         }
     }
 
-    private func selected(in points: [DailyRecord]) -> DailyRecord? { points.nearest(to: selection) }
-
-    private func height(_ record: DailyRecord) -> Double {
-        Double(record.level ?? 0) + (record.experienceRate ?? 0) / 100
-    }
+    private func selected(in points: [DailyRecord]) -> DailyRecord? { points.nearest(to: selection, by: \.date) }
 
     private func detail(_ record: DailyRecord?) -> (String, String)? {
         guard let record, let level = record.level else { return nil }
@@ -109,85 +105,6 @@ struct LevelChart: View {
         let level = Int(value.rounded(.down))
         let rate = Int(((value - Double(level)) * 100).rounded())
         return rate == 0 ? "\(level)" : "\(level) \(rate)%"
-    }
-}
-
-private struct ChartPanel<Content: View>: View {
-    let title: String
-    let height: CGFloat
-    /// 고른 날의 값과 날짜. 고르지 않았으면 마지막 날.
-    let detail: (value: String, caption: String)?
-    @ViewBuilder let chart: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).fontWeight(.semibold)
-                Spacer()
-                if let detail {
-                    Text(detail.value).fontWeight(.semibold).monospacedDigit()
-                    Text(detail.caption).foregroundStyle(.secondary).monospacedDigit()
-                }
-            }
-            chart.frame(height: height)
-        }
-        .panel()
-    }
-}
-
-/// 두 차트의 날짜가 위아래로 맞도록 세로축 글자 폭을 같게 둔다.
-private struct AxisText: View {
-    let text: String
-
-    init(_ text: String) { self.text = text }
-
-    var body: some View {
-        Text(text).monospacedDigit().frame(width: 56, alignment: .leading)
-    }
-}
-
-private struct SelectionRule: ChartContent {
-    let date: GameDate
-
-    var body: some ChartContent {
-        RuleMark(x: .value("날짜", date.start))
-            .foregroundStyle(.secondary)
-            .lineStyle(StrokeStyle(lineWidth: 1))
-    }
-}
-
-@AxisMarkBuilder
-private func dateMark(_ value: AxisValue) -> some AxisMark {
-    AxisGridLine().foregroundStyle(Theme.line)
-    AxisValueLabel(anchor: .top, verticalSpacing: 8) {
-        if let date = value.as(Date.self) { Text(GameDate(containing: date).shortText) }
-    }
-}
-
-private func pointSize(_ count: Int) -> CGFloat { count > 120 ? 12 : count > 31 ? 28 : 50 }
-
-private extension View {
-    /// 날짜 축은 기기의 시간대와 상관없이 한국 날짜로 보인다.
-    func historyAxis(_ dates: [Date], selection: Binding<Date?>) -> some View {
-        chartXAxis {
-            // 며칠뿐일 때 자동 눈금은 시간 단위로 나뉘어 같은 날짜가 되풀이된다.
-            if dates.count <= 7 {
-                AxisMarks(values: dates) { dateMark($0) }
-            } else {
-                AxisMarks { dateMark($0) }
-            }
-        }
-        .chartXScale(range: .plotDimension(padding: 28))
-        .chartXSelection(value: selection)
-        .environment(\.calendar, GameDate.calendar)
-        .environment(\.timeZone, GameDate.calendar.timeZone)
-    }
-}
-
-private extension [DailyRecord] {
-    func nearest(to date: Date?) -> DailyRecord? {
-        guard let date else { return nil }
-        return self.min { abs($0.date.start.timeIntervalSince(date)) < abs($1.date.start.timeIntervalSince(date)) }
     }
 }
 
