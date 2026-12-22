@@ -18,11 +18,8 @@ public sealed partial class SnapshotStore
         [CharacterResource.Basic.Name, CharacterResource.Stat.Name, CharacterResource.ItemEquipment.Name];
 
     /// <summary>확인한 날을 적지 않던 표에는 옮기는 날을 적는다. 모두 한꺼번에 다시 부르지 않게 하려는 것이다.</summary>
-    private void AddAbsentCheckDate()
-    {
-        if (database.Rows("SELECT name FROM pragma_table_info('absent')", row => row.GetString(0)).Contains("checked")) return;
-        database.Execute($"ALTER TABLE absent ADD COLUMN checked TEXT NOT NULL DEFAULT '{GameDate.Containing(DateTimeOffset.UtcNow)}'");
-    }
+    private void AddAbsentCheckDate() =>
+        AddColumnIfMissing("absent", "checked", $"TEXT NOT NULL DEFAULT '{GameDate.Containing(DateTimeOffset.UtcNow)}'");
 
     /// <summary>없는 날로 적어 둔 것을 믿는 날수.</summary>
     private const int AbsentPeriod = 30;

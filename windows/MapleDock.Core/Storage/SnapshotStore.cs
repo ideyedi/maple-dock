@@ -37,6 +37,8 @@ public sealed partial class SnapshotStore : IDisposable
                 PRIMARY KEY (ocid, resource)
             )
             """);
+        // 받지 못한 날. 최신 값을 덮어쓰면 함께 비워진다.
+        AddColumnIfMissing("latest", "failed", "TEXT");
         database.Execute(CharacterTables);
         database.Execute(AbsentTable);
         AddAbsentCheckDate();
@@ -111,6 +113,12 @@ public sealed partial class SnapshotStore : IDisposable
             ("$fetched_at", fetchedAt.ToUnixTimeMilliseconds() / 1000.0));
         decodedLatest.Remove((ocid, resource.Name));
     });
+
+    private void AddColumnIfMissing(string table, string column, string definition)
+    {
+        if (database.Rows($"SELECT name FROM pragma_table_info('{table}')", row => row.GetString(0)).Contains(column)) return;
+        database.Execute($"ALTER TABLE {table} ADD COLUMN {column} {definition}");
+    }
 
     private Task<T> Run<T>(Func<T> action) => Task.Run(() =>
     {

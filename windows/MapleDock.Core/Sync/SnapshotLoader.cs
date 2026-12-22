@@ -10,7 +10,7 @@ namespace MapleDock.Core.Sync;
 public sealed record BackfillProgress(int Finished = 0, int Skipped = 0);
 
 /// <summary>서버에서 받아 저장소에 넣는다. 저장된 것을 읽을 때는 키가 필요 없으므로 <see cref="SnapshotStore"/> 를 바로 쓴다.</summary>
-public sealed class SnapshotLoader(OpenApiClient client, SnapshotStore store)
+public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore store)
 {
     /// <summary>스킬 화면에 쓰는 전직 차수. 높은 차수부터.</summary>
     public static IReadOnlyList<int> SkillGrades { get; } = [6, 5, 4];
