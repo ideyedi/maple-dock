@@ -52,6 +52,18 @@ public actor SnapshotLoader {
         return basic || stat || equipment
     }
 
+    /// 스킬 화면에 쓰는 전직 차수. 높은 차수부터.
+    public static let skillGrades = [6, 5, 4]
+
+    /// 스킬은 그 화면을 열 때만 받는다. 받은 것이 있으면 true.
+    public func refreshStaleSkills(ocid: String, now: Date = Date()) async throws -> Bool {
+        var fetched = false
+        for grade in Self.skillGrades {
+            fetched = try await refreshIfStale(.skills(grade: grade), ocid: ocid, now: now) || fetched
+        }
+        return try await refreshIfStale(.linkSkills, ocid: ocid, now: now) || fetched
+    }
+
     private func refreshIfStale<Response>(
         _ resource: CharacterResource<Response>,
         ocid: String,

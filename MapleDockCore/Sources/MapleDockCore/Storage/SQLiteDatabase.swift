@@ -23,12 +23,8 @@ final class SQLiteDatabase {
 
     init(path: String) throws {
         let code = sqlite3_open_v2(path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil)
-        guard code == SQLITE_OK else {
-            // 여는 데 실패해도 핸들은 닫아야 한다. 초기화가 끝나지 않으면 deinit 이 불리지 않는다.
-            let failure = failure(code)
-            sqlite3_close_v2(handle)
-            throw failure
-        }
+        // 실패해도 핸들은 deinit 이 닫는다. 저장 프로퍼티가 모두 채워진 뒤에 던지면 deinit 이 불린다.
+        guard code == SQLITE_OK else { throw failure(code) }
     }
 
     deinit { sqlite3_close_v2(handle) }
