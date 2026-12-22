@@ -70,7 +70,7 @@ public class SnapshotTests : StoreTests
     public async Task 스킬은_차수를_나눠_받고_따로_저장한다()
     {
         var transport = new StubTransport(200, """
-            {"character_skill":[{"skill_name":"불","skill_level":30,"skill_icon":"https://a/b"}],"character_link_skill":null,"character_owned_link_skill":null}
+            {"character_skill":[{"skill_name":"불","skill_level":30,"skill_icon":"https://a/b"}],"character_link_skill":null,"character_owned_link_skill":{"skill_name":null,"skill_level":0,"skill_icon":""}}
             """);
         var store = Open();
         Assert.True(await Loader(transport, store).RefreshStaleSkillsAsync("a", cancellation: Cancellation));
@@ -82,14 +82,18 @@ public class SnapshotTests : StoreTests
                 "skill?ocid=a&character_skill_grade=hyperpassive",
                 "skill?ocid=a&character_skill_grade=4",
                 "skill?ocid=a&character_skill_grade=3",
+                "skill?ocid=a&character_skill_grade=2.5",
                 "skill?ocid=a&character_skill_grade=2",
+                "skill?ocid=a&character_skill_grade=1.5",
                 "skill?ocid=a&character_skill_grade=1",
                 "skill?ocid=a&character_skill_grade=0",
                 "link-skill?ocid=a",
             ],
             transport.Requests.Select(request => request.Address.AbsoluteUri.Split("character/")[1]));
         Assert.Equal([30], (await store.LatestAsync(CharacterResource.Skills(5), "a"))!.Value.Skills.Select(skill => skill.Level));
+        Assert.Equal(["불"], (await store.LatestAsync(CharacterResource.Skills("1.5"), "a"))!.Value.Skills.Select(skill => skill.Name));
         Assert.Empty((await store.LatestAsync(CharacterResource.LinkSkills, "a"))!.Value.Received);
+        Assert.Null((await store.LatestAsync(CharacterResource.LinkSkills, "a"))!.Value.Own);
     }
 
     [Fact]

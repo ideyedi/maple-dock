@@ -18,11 +18,11 @@ public struct Skill: Sendable, Equatable, Decodable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        name = try container.decode(String.self, forKey: .name)
+        name = (try container.decodeIfPresent(String.self, forKey: .name))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         level = try container.decodeFlexibleInt(forKey: .level) ?? 0
         summary = try container.decodeIfPresent(String.self, forKey: .summary)
         effect = try container.decodeIfPresent(String.self, forKey: .effect)
-        iconURL = try container.decodeIfPresent(URL.self, forKey: .iconURL)
+        iconURL = try container.decodeOptionalURL(forKey: .iconURL)
     }
 }
 
@@ -35,14 +35,15 @@ public struct CharacterSkills: Sendable, Decodable {
     }
 
     public init(from decoder: any Decoder) throws {
-        skills = try decoder.container(keyedBy: CodingKeys.self).decodeIfPresent([Skill].self, forKey: .skills) ?? []
+        let decoded = try decoder.container(keyedBy: CodingKeys.self).decodeIfPresent([Skill].self, forKey: .skills) ?? []
+        skills = decoded.filter { !$0.name.isEmpty }
     }
 }
 
 public struct LinkSkills: Sendable, Decodable {
     /// 다른 캐릭터에게서 받은 링크 스킬.
     public let received: [Skill]
-    /// 이 캐릭터의 링크 스킬.
+    /// 이 캐릭터의 링크 스킬. Lv.70 미만 등 아직 열리지 않아 비어 오면 nil.
     public let own: Skill?
 
     enum CodingKeys: String, CodingKey {
@@ -52,7 +53,9 @@ public struct LinkSkills: Sendable, Decodable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        received = try container.decodeIfPresent([Skill].self, forKey: .received) ?? []
-        own = try container.decodeIfPresent(Skill.self, forKey: .own)
+        let decodedReceived = try container.decodeIfPresent([Skill].self, forKey: .received) ?? []
+        received = decodedReceived.filter { !$0.name.isEmpty }
+        let decodedOwn = try container.decodeIfPresent(Skill.self, forKey: .own)
+        own = decodedOwn?.name.isEmpty == false ? decodedOwn : nil
     }
 }

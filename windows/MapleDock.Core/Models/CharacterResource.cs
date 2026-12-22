@@ -36,7 +36,7 @@ public static class CharacterResource
     /// <param name="grade">전직 차수(0~6).</param>
     public static CharacterResource<CharacterSkills> Skills(int grade) => Skills($"{grade}");
 
-    /// <param name="gradeKey">`0`~`6`, `hyperpassive`, `hyperactive`.</param>
+    /// <param name="gradeKey">`0`, `1`, `1.5`, `2`, `2.5`, `3`, `4`, `5`, `6`, `hyperpassive`, `hyperactive`.</param>
     public static CharacterResource<CharacterSkills> Skills(string gradeKey) =>
         new($"skill-{gradeKey}", CharacterSkills.Read, "character/skill", ("character_skill_grade", gradeKey));
 }

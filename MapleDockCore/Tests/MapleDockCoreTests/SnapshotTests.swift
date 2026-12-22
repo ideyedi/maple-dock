@@ -82,7 +82,7 @@ struct SnapshotTests {
 
     @Test func 스킬은_차수를_나눠_받고_따로_저장한다() async throws {
         defer { try? FileManager.default.removeItem(at: directory) }
-        let transport = StubTransport(200, #"{"character_skill":[{"skill_name":"불","skill_level":30,"skill_icon":"https://a/b"}],"character_link_skill":null,"character_owned_link_skill":null}"#)
+        let transport = StubTransport(200, #"{"character_skill":[{"skill_name":"불","skill_level":30,"skill_icon":"https://a/b"}],"character_link_skill":null,"character_owned_link_skill":{"skill_name":null,"skill_level":0,"skill_icon":""}}"#)
         let store = try SnapshotStore(fileURL: file)
         #expect(try await loader(transport, store).refreshStaleSkills(ocid: "a"))
         let paths = transport.requests.withLock { $0 }.map { $0.url!.absoluteString.components(separatedBy: "character/")[1] }
@@ -93,13 +93,17 @@ struct SnapshotTests {
             "skill?ocid=a&character_skill_grade=hyperpassive",
             "skill?ocid=a&character_skill_grade=4",
             "skill?ocid=a&character_skill_grade=3",
+            "skill?ocid=a&character_skill_grade=2.5",
             "skill?ocid=a&character_skill_grade=2",
+            "skill?ocid=a&character_skill_grade=1.5",
             "skill?ocid=a&character_skill_grade=1",
             "skill?ocid=a&character_skill_grade=0",
             "link-skill?ocid=a",
         ])
         #expect(try await store.latest(.skills(grade: 5), ocid: "a")?.value.skills.map(\.level) == [30])
+        #expect(try await store.latest(.skills(gradeKey: "1.5"), ocid: "a")?.value.skills.map(\.name) == ["불"])
         #expect(try await store.latest(.linkSkills, ocid: "a")?.value.received.isEmpty == true)
+        #expect(try await store.latest(.linkSkills, ocid: "a")?.value.own == nil)
     }
 
     @Test func 실패한_응답은_남기지_않고_다시_받을_수_있다() async throws {

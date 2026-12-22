@@ -7,7 +7,7 @@ package enum CharacterResourceKind: Sendable, Equatable {
     case basic, stat, itemEquipment, linkSkills
     case symbolEquipment, hexaMatrix, hexaMatrixStat
     case petEquipment, cashItemEquipment, scheduler
-    /// 전직 차수(0~6, hyperpassive, hyperactive)마다 따로 조회한다.
+    /// 전직 차수(0, 1, 1.5, 2, 2.5, 3, 4, 5, 6, hyperpassive, hyperactive)마다 따로 조회한다.
     case skills(grade: String)
 
     /// 저장할 때 구분하는 이름. 바꾸면 저장해 둔 기록을 찾지 못한다.
@@ -29,7 +29,7 @@ package enum CharacterResourceKind: Sendable, Equatable {
 
     /// 저장할 때 쓴 이름에서 되돌린다. 모르는 이름은 nil.
     package init?(name: String) {
-        let skillKeys = ["6", "5", "hyperactive", "hyperpassive", "4", "3", "2", "1", "0"]
+        let skillKeys = ["6", "5", "hyperactive", "hyperpassive", "4", "3", "2.5", "2", "1.5", "1", "0"]
         let kinds: [Self] = [
             .basic, .stat, .itemEquipment, .linkSkills,
             .symbolEquipment, .hexaMatrix, .hexaMatrixStat,
@@ -60,7 +60,7 @@ extension CharacterResource where Response == CharacterSkills {
     /// `grade` 는 전직 차수(0~6).
     public static func skills(grade: Int) -> Self { Self(kind: .skills(grade: "\(grade)")) }
 
-    /// `gradeKey` 는 `0`~`6`, `hyperpassive`, `hyperactive`.
+    /// `gradeKey` 는 `0`, `1`, `1.5`, `2`, `2.5`, `3`, `4`, `5`, `6`, `hyperpassive`, `hyperactive`.
     public static func skills(gradeKey: String) -> Self { Self(kind: .skills(grade: gradeKey)) }
 }
 
