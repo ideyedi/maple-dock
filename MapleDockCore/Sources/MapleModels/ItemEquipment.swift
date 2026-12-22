@@ -52,7 +52,7 @@ public struct EquippedItem: Sendable, Equatable, Decodable {
         case expired
         case at(Date)
 
-        // 초가 빠진 `2027-05-26T23:59+09:00` 형식으로 온다.
+        // 초가 빠진 `2030-01-02T23:59+09:00` 형식으로 온다.
         init?(_ text: String) {
             if text == "expired" {
                 self = .expired

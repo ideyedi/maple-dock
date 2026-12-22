@@ -10,7 +10,7 @@ public struct CharacterBasic: Sendable, Decodable {
     public let experienceRate: String
     public let guild: String?
     public let imageURL: URL?
-    /// 생성일. 응답은 `2026-12-17T00:00+09:00` 형식이다.
+    /// 생성일. 응답은 `2024-02-03T00:00+09:00` 형식이다.
     public let createdOn: GameDate?
 
     enum CodingKeys: String, CodingKey {

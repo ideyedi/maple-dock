@@ -32,7 +32,7 @@ struct SnapshotTests {
         let reopened = try SnapshotStore(fileURL: file)
         try await loader(transport, reopened).loadRecord(.stat, ocid: "a", on: date)
         #expect(transport.requests.withLock(\.count) == 1)
-        #expect(try await reopened.record(.stat, ocid: "a", on: date)?.combatPower == 22_505_877)
+        #expect(try await reopened.record(.stat, ocid: "a", on: date)?.combatPower == 12_345_678)
     }
 
     @Test func 동시에_불러도_한_번만_받는다() async throws {

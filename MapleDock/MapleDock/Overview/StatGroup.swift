@@ -18,7 +18,7 @@ struct StatGroup: Identifiable {
             guard let value = stat[name] else { return "-" }
             // 큰 수는 전투력과 같은 표기로 맞춘다.
             if let integer = Int(value), integer >= 1_000_000 { return integer.koreanGrouped }
-            // "85.00" 처럼 뒤에 붙는 0 은 뗀다.
+            // "50.00" 처럼 뒤에 붙는 0 은 뗀다.
             guard let number = Decimal(string: value) else { return value + unit }
             return number.formatted(.number.precision(.fractionLength(0...2))) + unit
         }
