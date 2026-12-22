@@ -1,0 +1,74 @@
+import MapleDockCore
+import SwiftUI
+
+struct RootView: View {
+    let services: AppServices
+    @State private var selection: Destination?
+
+    var body: some View {
+        NavigationSplitView {
+            Sidebar(access: services.access, library: services.library, selection: $selection)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 230)
+        } detail: {
+            detail
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.background)
+        }
+        .frame(minWidth: 1040, minHeight: 680)
+        .task {
+            await services.library.load()
+            await services.access.load()
+            selection = services.library.characters.first.map { .character(ocid: $0.ocid) }
+        }
+        // 키를 처음 넣으면 계정 캐릭터를 바로 불러온다.
+        .onChange(of: services.access.keyState) {
+            guard services.access.keyState == .ready, services.library.characters.isEmpty else { return }
+            Task { await services.library.syncAccount() }
+        }
+    }
+
+    @ViewBuilder private var detail: some View {
+        switch selection {
+        case .character:
+            ContentUnavailableView("아직 불러온 정보가 없습니다", systemImage: "person.crop.rectangle")
+        case .auction:
+            AuctionWebView(session: services.auction)
+        case nil:
+            EmptyGuide(access: services.access, library: services.library)
+        }
+    }
+}
+
+private struct EmptyGuide: View {
+    let access: APIAccess
+    let library: CharacterLibrary
+
+    var body: some View {
+        switch access.keyState {
+        case .loading:
+            ProgressView()
+        case .missing:
+            ContentUnavailableView {
+                Label("API 키를 넣어 주세요", systemImage: "key")
+            } description: {
+                Text("NEXON Open API 키가 있으면 계정의 캐릭터를 불러옵니다.")
+            } actions: {
+                SettingsLink { Text("설정 열기") }
+            }
+        case .unavailable:
+            ContentUnavailableView(
+                "키체인을 읽지 못했습니다",
+                systemImage: "key.slash",
+                description: Text("설정에서 키를 다시 저장해 보세요.")
+            )
+        case .ready where library.characters.isEmpty && !library.isLoading:
+            ContentUnavailableView(
+                "캐릭터가 없습니다",
+                systemImage: "person.2",
+                description: Text("왼쪽 위 버튼으로 계정 캐릭터를 불러오거나 닉네임으로 추가하세요.")
+            )
+        case .ready:
+            ContentUnavailableView("캐릭터를 골라 주세요", systemImage: "person.2")
+        }
+    }
+}

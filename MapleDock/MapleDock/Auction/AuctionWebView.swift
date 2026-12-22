@@ -4,41 +4,38 @@ import os
 
 /// 공식 웹 옥션을 띄우기만 한다. 스크립트 주입, 자동 입력, UA 변경, 응답 수집은 하지 않는다.
 struct AuctionWebView: NSViewRepresentable {
-    private static let url = URL(string: "https://auction.maplestory.nexon.com/")!
+    let session: AuctionSession
 
-    func makeCoordinator() -> AuctionWebCoordinator { AuctionWebCoordinator() }
-
-    func makeNSView(context: Context) -> WKWebView {
-        let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
-        webView.uiDelegate = context.coordinator
-        webView.navigationDelegate = context.coordinator
-        webView.load(URLRequest(url: Self.url))
-        return webView
-    }
+    func makeNSView(context: Context) -> WKWebView { session.webView }
 
     func updateNSView(_ webView: WKWebView, context: Context) {}
-
-    static func dismantleNSView(_ webView: WKWebView, coordinator: AuctionWebCoordinator) {
-        coordinator.closePopups()
-    }
 }
 
+/// 옥션 웹뷰와 그 팝업. 다른 화면에 다녀와도 거래 중이던 상태가 남도록 앱이 떠 있는 동안 유지한다.
+///
 /// OTP 가 `window.open` 팝업과 `postMessage` 로 동작하므로 새 창과 페이지의 대화 상자를 네이티브 창으로 받아 준다.
-final class AuctionWebCoordinator: NSObject {
+final class AuctionSession: NSObject {
+    private static let url = URL(string: "https://auction.maplestory.nexon.com/")!
+
+    /// 옥션 화면을 처음 열 때 만든다.
+    private(set) lazy var webView: WKWebView = {
+        let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        webView.uiDelegate = self
+        webView.navigationDelegate = self
+        webView.load(URLRequest(url: Self.url))
+        return webView
+    }()
+
     private var popups: [WKWebView: NSWindow] = [:]
     // 주소에는 로그인 정보가 실릴 수 있어 호스트만 남긴다.
     private let log = Logger(subsystem: "com.ideyedi.MapleDock", category: "auction")
-
-    func closePopups() {
-        for window in popups.values { window.close() }
-    }
 
     private func name(_ webView: WKWebView) -> String {
         popups[webView] == nil ? "main" : "popup"
     }
 }
 
-extension AuctionWebCoordinator: WKUIDelegate {
+extension AuctionSession: WKUIDelegate {
     func webView(
         _ webView: WKWebView,
         createWebViewWith configuration: WKWebViewConfiguration,
@@ -126,7 +123,7 @@ extension AuctionWebCoordinator: WKUIDelegate {
     }
 }
 
-extension AuctionWebCoordinator: WKNavigationDelegate {
+extension AuctionSession: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         let host = webView.url?.host() ?? "-"
         popups[webView]?.title = host
@@ -147,7 +144,7 @@ extension AuctionWebCoordinator: WKNavigationDelegate {
     }
 }
 
-extension AuctionWebCoordinator: NSWindowDelegate {
+extension AuctionSession: NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow,
               let popup = popups.first(where: { $0.value === window })?.key
