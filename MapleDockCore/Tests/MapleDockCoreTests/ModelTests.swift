@@ -23,6 +23,7 @@ struct ModelTests {
         #expect(basic.level == 272)
         #expect(basic.experience == 4_932_334_471_545)
         #expect(basic.experienceRate == "89.334")
+        #expect(basic.createdOn == GameDate("2026-12-17"))
     }
 
     @Test func 스탯() throws {

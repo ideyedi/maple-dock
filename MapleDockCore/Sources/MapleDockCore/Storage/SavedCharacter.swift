@@ -1,5 +1,3 @@
-import SQLite3
-
 /// 목록에 올려 둔 캐릭터.
 public struct SavedCharacter: Sendable, Identifiable, Hashable {
     public enum Origin: String, Sendable {
@@ -68,7 +66,7 @@ extension SnapshotStore {
                 name: SQLiteDatabase.text($0, 1),
                 world: SQLiteDatabase.text($0, 2),
                 job: SQLiteDatabase.text($0, 3),
-                level: Int(sqlite3_column_int64($0, 4)),
+                level: SQLiteDatabase.integer($0, 4),
                 origin: .init(rawValue: SQLiteDatabase.text($0, 5)) ?? .manual
             )
         }
