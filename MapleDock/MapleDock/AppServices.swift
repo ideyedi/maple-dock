@@ -9,6 +9,7 @@ final class AppServices {
     let store: SnapshotStore
     let library: CharacterLibrary
     let backfill: BackfillRunner
+    let dailyRefresh: DailyRefresher
     let enhancement: EnhancementModel
     let update: UpdateModel
     let auction = AuctionSession()
@@ -19,6 +20,7 @@ final class AppServices {
         self.update = update
         library = CharacterLibrary(access: access, store: store)
         backfill = BackfillRunner(access: access, store: store)
+        dailyRefresh = DailyRefresher(access: access, store: store)
         enhancement = EnhancementModel(access: access, store: store)
     }
 

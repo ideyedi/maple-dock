@@ -88,6 +88,7 @@ struct CharacterView: View {
             }
         }
         .task { await model.open() }
+        .onChange(of: services.dailyRefresh.revisions[ocid]) { Task { await model.reload() } }
         .task(id: page) {
             if page == .skills { await model.openSkills() }
         }
