@@ -52,6 +52,20 @@ internal sealed partial class CharacterLibrary(ApiAccess access, SnapshotStore s
         return added;
     }
 
+    /// <summary>기본 정보를 새로 받아 이름·레벨이 바뀌었으면 목록을 다시 읽는다. 사용자가 부른 일이 아니라 받는 중 표시와 오류는 건드리지 않는다.</summary>
+    public async Task ReloadQuietlyAsync()
+    {
+        try
+        {
+            var current = await store.CharactersAsync();
+            if (!current.SequenceEqual(Characters)) Characters = current;
+        }
+        catch (Exception)
+        {
+            // 보이던 목록을 그대로 둔다.
+        }
+    }
+
     public Task RemoveAsync(SavedCharacter character) => Perform(() => store.RemoveCharacterAsync(character.Ocid));
 
     public Task SetHiddenAsync(bool isHidden, SavedCharacter character) => Perform(() => store.SetHiddenAsync(isHidden, character.Ocid));

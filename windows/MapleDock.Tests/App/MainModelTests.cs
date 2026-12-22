@@ -183,6 +183,20 @@ public class MainModelTests : StoreTests
         Assert.NotSame(page, Assert.IsType<EquipmentModel>(model.PageContent));
     }
 
+    [Fact]
+    public async Task 기본_정보를_새로_받으면_목록의_레벨과_직업도_따라간다()
+    {
+        var store = Open();
+        await store.SaveCharacterAsync(new Core.Storage.SavedCharacter("ocid-2", "옛이름", "스카니아", "은월", 199, Core.Storage.CharacterOrigin.Account));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        await app.Main.OpenAsync();
+        await Until(() => app.Names.SequenceEqual(["시험둘"]));
+        var row = Assert.IsType<CharacterItem>(app.Main.Selected);
+        Assert.Equal(("시험둘", 240), (row.Character.Name, row.Character.Level));
+        Assert.IsType<CharacterModel>(app.Main.Detail);
+        Assert.Equal("스카니아 · Lv.240", app.Main.SwitcherSubtitle);
+    }
+
     private async Task<(TestApp App, StubTransport Server)> Ready()
     {
         var server = Server.Fixtures();

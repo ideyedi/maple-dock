@@ -187,6 +187,8 @@ internal sealed partial class MainModel : ObservableObject
         {
             // 남은 것은 다음에 켤 때 이어진다.
         }
+        // 보고 있지 않은 캐릭터의 레벨도 새로 받은 값으로 맞춘다.
+        await Library.ReloadQuietlyAsync();
     }
 
     [RelayCommand(CanExecute = nameof(CanFetch))]
@@ -401,6 +403,11 @@ internal sealed partial class MainModel : ObservableObject
         Close();
         lastOcid = ocid;
         var model = new CharacterModel(ocid, access, store, backfill) { AuctionCommand = ToggleAuctionSplitCommand };
+        // 기본 정보를 새로 받으면 사이드바의 레벨·이름도 따라간다.
+        model.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(CharacterModel.Basic)) _ = Library.ReloadQuietlyAsync();
+        };
         Detail = model;
         _ = model.OpenAsync();
     }
