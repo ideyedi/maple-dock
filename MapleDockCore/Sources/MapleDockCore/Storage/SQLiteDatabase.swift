@@ -12,6 +12,7 @@ final class SQLiteDatabase {
         case text(String)
         case blob(Data)
         case real(Double)
+        case integer(Int)
     }
 
     private var handle: OpaquePointer?
@@ -46,6 +47,34 @@ final class SQLiteDatabase {
         }
     }
 
+    func rows<Row>(_ sql: String, read: (OpaquePointer) throws -> Row) throws -> [Row] {
+        try withStatement(sql, []) { statement in
+            var rows: [Row] = []
+            while true {
+                switch sqlite3_step(statement) {
+                case SQLITE_ROW: rows.append(try read(statement))
+                case SQLITE_DONE: return rows
+                case let code: throw failure(code)
+                }
+            }
+        }
+    }
+
+    func transaction(_ body: () throws -> Void) throws {
+        try execute("BEGIN")
+        do {
+            try body()
+            try execute("COMMIT")
+        } catch {
+            try? execute("ROLLBACK")
+            throw error
+        }
+    }
+
+    static func text(_ statement: OpaquePointer, _ column: Int32) -> String {
+        sqlite3_column_text(statement, column).map { String(cString: $0) } ?? ""
+    }
+
     static func blob(_ statement: OpaquePointer, _ column: Int32) -> Data {
         guard let bytes = sqlite3_column_blob(statement, column) else { return Data() }
         return Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, column)))
@@ -76,6 +105,7 @@ final class SQLiteDatabase {
             sqlite3_bind_blob(statement, index, $0.baseAddress, Int32($0.count), transient)
         }
         case .real(let number): sqlite3_bind_double(statement, index, number)
+        case .integer(let number): sqlite3_bind_int64(statement, index, Int64(number))
         }
     }
 
