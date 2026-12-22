@@ -8,9 +8,10 @@ namespace MapleDock.Tests;
 public class EnhancementTests : StoreTests
 {
     private static readonly GameDate Day = Stub.Day("2026-12-21");
+    private static readonly AccountId Mine = AccountId.Parse("mine")!, Other = AccountId.Parse("other")!;
 
-    private static string Star(string id, int before, int after, string result = "성공", string date = "2026-12-21", string scroll = "") =>
-        $$"""{"id":"{{id}}","item_upgrade_result":"{{result}}","before_starforce_count":{{before}},"after_starforce_count":{{after}},"upgrade_item":"{{scroll}}","character_name":"가","date_create":"{{date}}T17:28:31.000+09:00"}""";
+    private static string Star(string id, int before, int after, string result = "성공", string date = "2026-12-21", string scroll = "", string character = "가") =>
+        $$"""{"id":"{{id}}","item_upgrade_result":"{{result}}","before_starforce_count":{{before}},"after_starforce_count":{{after}},"upgrade_item":"{{scroll}}","character_name":"{{character}}","date_create":"{{date}}T17:28:31.000+09:00"}""";
 
     private static string Cube(string id, string name, string old, string current) =>
         $$"""{"id":"{{id}}","cube_type":"{{name}}","character_name":"나","date_create":"2026-12-21T01:00:00.000+09:00","before_potential_option":[{"value":"a","grade":"{{old}}"}],"after_potential_option":[{"value":"b","grade":"{{current}}"}]}""";
@@ -20,8 +21,8 @@ public class EnhancementTests : StoreTests
 
     private static StubTransport Server(Func<string, string?, string> reply) => new(address => (200, reply(address.Resource(), address.Query("cursor"))));
 
-    private static async Task Load(StubTransport server, SnapshotStore store, int days = 1, int perDay = 100) =>
-        await Loader(server, store, perDay).LoadEnhancementsAsync(await store.EnhancementPlanAsync(Day.AddDays(1 - days), Day), cancellation: Cancellation);
+    private static async Task Load(StubTransport server, SnapshotStore store, int days = 1, int perDay = 100, AccountId? account = null) =>
+        await Loader(server, store, perDay).LoadEnhancementsAsync(await store.EnhancementPlanAsync(account ?? Mine, Day.AddDays(1 - days), Day), cancellation: Cancellation);
 
     [Fact]
     public async Task 단계와_종류별로_세고_다시_부르지_않는다()
@@ -34,13 +35,13 @@ public class EnhancementTests : StoreTests
         });
         var store = Open();
         await Load(server, store);
-        var all = await store.EnhancementStatisticsAsync(Day, Day);
+        var all = await store.EnhancementStatisticsAsync(Mine, Day, Day);
         Assert.Equal([new StarforceCount(18, 1, 0, 1), new StarforceCount(17, 2, 1, 0)], all.Starforce);
         Assert.Equal(1, all.ScrollTries);
         Assert.Equal([new PotentialCount("블랙 큐브", 2, 1)], all.Potential);
-        Assert.Equal(["가", "나"], await store.EnhancedCharactersAsync());
-        Assert.Empty((await store.EnhancementStatisticsAsync(Day, Day, "나")).Starforce);
-        Assert.Equal(0, (await store.EnhancementPlanAsync(Day, Day)).CallCount);
+        Assert.Equal(["가", "나"], await store.EnhancedCharactersAsync(Mine));
+        Assert.Empty((await store.EnhancementStatisticsAsync(Mine, Day, Day, "나")).Starforce);
+        Assert.Equal(0, (await store.EnhancementPlanAsync(Mine, Day, Day)).CallCount);
         Assert.Equal(3, server.Requests.Count);
     }
 
@@ -61,7 +62,7 @@ public class EnhancementTests : StoreTests
         Assert.Equal(
             ["?count=1000&date=2026-12-21", "?count=1000&cursor=c1"],
             server.Requests.Where(request => request.Address.Resource() == "starforce").Select(request => request.Address.Query));
-        Assert.Equal([2], (await store.EnhancementStatisticsAsync(Day.AddDays(-1), Day)).Starforce.Select(row => row.Tries));
+        Assert.Equal([2], (await store.EnhancementStatisticsAsync(Mine, Day.AddDays(-1), Day)).Starforce.Select(row => row.Tries));
     }
 
     [Fact]
@@ -69,7 +70,7 @@ public class EnhancementTests : StoreTests
     {
         var store = Open();
         await Load(Server((kind, _) => Page(kind, kind == "starforce" ? [] : [Cube("1", kind, "에픽", "에픽")])), store);
-        Assert.Equal(["cube", "potential"], (await store.EnhancementStatisticsAsync(Day, Day)).Potential.Select(row => row.Source));
+        Assert.Equal(["cube", "potential"], (await store.EnhancementStatisticsAsync(Mine, Day, Day)).Potential.Select(row => row.Source));
     }
 
     [Fact]
@@ -78,7 +79,7 @@ public class EnhancementTests : StoreTests
         var store = Open();
         var server = Server((kind, _) => Page(kind, kind == "starforce" ? [Star("1", 1, 2, date: "2026-12-20")] : []));
         await Assert.ThrowsAnyAsync<JsonException>(() => Load(server, store));
-        Assert.Equal(3, (await store.EnhancementPlanAsync(Day, Day)).CallCount);
+        Assert.Equal(3, (await store.EnhancementPlanAsync(Mine, Day, Day)).CallCount);
     }
 
     [Fact]
@@ -86,6 +87,37 @@ public class EnhancementTests : StoreTests
     {
         var store = Open();
         await Assert.ThrowsAsync<OpenApiException>(() => Load(Server((kind, _) => Page(kind, [])), store, days: 2, perDay: 4));
-        Assert.Equal(2, (await store.EnhancementPlanAsync(Day.AddDays(-1), Day)).CallCount);
+        Assert.Equal(2, (await store.EnhancementPlanAsync(Mine, Day.AddDays(-1), Day)).CallCount);
+    }
+
+    [Fact]
+    public async Task 계정마다_따로_받고_따로_센다()
+    {
+        var store = Open();
+        // 이력 번호가 계정끼리 겹쳐도 덮어쓰지 않아야 한다.
+        await Load(Server((kind, _) => Page(kind, kind == "starforce" ? [Star("1", 10, 11)] : [Cube("1", kind, "에픽", "유니크")])), store);
+        Assert.Equal(3, (await store.EnhancementPlanAsync(Other, Day, Day)).CallCount);
+        Assert.Empty(await store.EnhancedCharactersAsync(Other));
+
+        await Load(Server((kind, _) => Page(kind, kind == "starforce" ? [Star("1", 20, 21, character: "다")] : [])), store, account: Other);
+        var mine = await store.EnhancementStatisticsAsync(Mine, Day, Day);
+        var other = await store.EnhancementStatisticsAsync(Other, Day, Day);
+        Assert.Equal([10], mine.Starforce.Select(row => row.Star));
+        Assert.Equal(["cube", "potential"], mine.Potential.Select(row => row.Source));
+        Assert.Equal([20], other.Starforce.Select(row => row.Star));
+        Assert.Empty(other.Potential);
+        Assert.Equal(["가", "나"], await store.EnhancedCharactersAsync(Mine));
+        Assert.Equal(["다"], await store.EnhancedCharactersAsync(Other));
+    }
+
+    [Fact]
+    public async Task 계정을_묻고_빈_값은_받지_않는다()
+    {
+        var server = new StubTransport(200, """{"ouid":"mine"}""");
+        var account = await Loader(server, Open()).LoadAccountAsync(Cancellation);
+        Assert.Equal(Mine, account);
+        Assert.DoesNotContain("mine", $"{account} {JsonSerializer.Serialize(account)} {new { account }}");
+        Assert.Equal("/maplestory/v1/ouid", Assert.Single(server.Requests).Address.PathAndQuery);
+        await Assert.ThrowsAnyAsync<JsonException>(() => Loader(new StubTransport(200, """{"ouid":""}"""), Open()).LoadAccountAsync(Cancellation));
     }
 }

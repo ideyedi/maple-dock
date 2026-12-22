@@ -2,10 +2,12 @@ using MapleDock.Core.Models;
 
 namespace MapleDock.Core.Storage;
 
-/// <summary>강화 이력을 받지 않은 날.</summary>
+/// <summary>강화 이력을 받지 않은 날. 받는 중에 키가 바뀌어도 다른 계정으로 저장하지 않게 계정을 함께 들고 다닌다.</summary>
 public sealed class EnhancementPlan
 {
-    internal EnhancementPlan(IReadOnlyList<(EnhancementKind Kind, GameDate Date)> items) => Items = items;
+    internal EnhancementPlan(AccountId account, IReadOnlyList<(EnhancementKind Kind, GameDate Date)> items) => (Account, Items) = (account, items);
+
+    public AccountId Account { get; }
 
     internal IReadOnlyList<(EnhancementKind Kind, GameDate Date)> Items { get; }
 
@@ -32,46 +34,62 @@ public sealed partial class SnapshotStore
     // 색인에는 셀 때 쓰는 값을 모두 넣어, 표를 읽지 않고 기간을 센다.
     private const string EnhancementTables = """
         CREATE TABLE IF NOT EXISTS enhancement_page (
-            kind TEXT NOT NULL, date TEXT NOT NULL, page INTEGER NOT NULL, body BLOB NOT NULL,
-            PRIMARY KEY (kind, date, page)
+            account TEXT NOT NULL, kind TEXT NOT NULL, date TEXT NOT NULL, page INTEGER NOT NULL, body BLOB NOT NULL,
+            PRIMARY KEY (account, kind, date, page)
         );
         CREATE TABLE IF NOT EXISTS starforce_try (
-            id TEXT NOT NULL PRIMARY KEY, date TEXT NOT NULL, character TEXT NOT NULL,
-            before INTEGER NOT NULL, after INTEGER NOT NULL, destroyed INTEGER NOT NULL, scroll TEXT NOT NULL
+            account TEXT NOT NULL, id TEXT NOT NULL, date TEXT NOT NULL, character TEXT NOT NULL,
+            before INTEGER NOT NULL, after INTEGER NOT NULL, destroyed INTEGER NOT NULL, scroll TEXT NOT NULL,
+            PRIMARY KEY (account, id)
         );
         CREATE TABLE IF NOT EXISTS potential_try (
-            kind TEXT NOT NULL, id TEXT NOT NULL, date TEXT NOT NULL, character TEXT NOT NULL,
+            account TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, date TEXT NOT NULL, character TEXT NOT NULL,
             source TEXT NOT NULL, grade_up INTEGER NOT NULL,
-            PRIMARY KEY (kind, id)
+            PRIMARY KEY (account, kind, id)
         );
-        CREATE INDEX IF NOT EXISTS starforce_by_date ON starforce_try (date, character, scroll, before, after, destroyed);
-        CREATE INDEX IF NOT EXISTS starforce_by_character ON starforce_try (character);
-        CREATE INDEX IF NOT EXISTS potential_by_date ON potential_try (date, character, source, grade_up);
-        CREATE INDEX IF NOT EXISTS potential_by_character ON potential_try (character)
+        CREATE INDEX IF NOT EXISTS starforce_by_date ON starforce_try (account, date, character, scroll, before, after, destroyed);
+        CREATE INDEX IF NOT EXISTS starforce_by_character ON starforce_try (account, character);
+        CREATE INDEX IF NOT EXISTS potential_by_date ON potential_try (account, date, character, source, grade_up);
+        CREATE INDEX IF NOT EXISTS potential_by_character ON potential_try (account, character)
         """;
 
-    public Task<EnhancementPlan> EnhancementPlanAsync(GameDate first, GameDate last) => Run(() =>
+    public Task<EnhancementPlan> EnhancementPlanAsync(AccountId account, GameDate first, GameDate last) => Run(() =>
     {
         var saved = database.Rows(
-            "SELECT kind, date FROM enhancement_page WHERE page = 0", row => (row.GetString(0), row.GetString(1))).ToHashSet();
+            "SELECT kind, date FROM enhancement_page WHERE account = $account AND page = 0",
+            row => (row.GetString(0), row.GetString(1)),
+            ("$account", account.Ouid)).ToHashSet();
         var items = new List<(EnhancementKind, GameDate)>();
         for (var day = last; day >= first; day = day.AddDays(-1))
         {
             items.AddRange(EnhancementKinds.All.Where(kind => !saved.Contains((kind.Name(), day.ToString()))).Select(kind => (kind, day)));
         }
-        return new EnhancementPlan(items);
+        return new EnhancementPlan(account, items);
     });
 
-    /// <summary>강화한 적이 있는 캐릭터 이름.</summary>
-    public Task<List<string>> EnhancedCharactersAsync() => Run(() => database.Rows(
-        "SELECT character FROM starforce_try UNION SELECT character FROM potential_try ORDER BY 1", row => row.GetString(0)));
+    /// <summary>강화한 적이 있는 캐릭터 이름. 줄을 모두 읽지 않고 색인에서 다음 이름으로 건너뛴다.</summary>
+    public Task<List<string>> EnhancedCharactersAsync(AccountId account) => Run(() => new[] { "starforce_try", "potential_try" }
+        .SelectMany(table => database.Rows(
+            $"""
+            WITH RECURSIVE name(value) AS (
+                SELECT MIN(character) FROM {table} WHERE account = $account
+                UNION ALL
+                SELECT (SELECT MIN(character) FROM {table} WHERE account = $account AND character > value)
+                FROM name WHERE value IS NOT NULL
+            )
+            SELECT value FROM name WHERE value IS NOT NULL
+            """,
+            row => row.GetString(0),
+            ("$account", account.Ouid)))
+        .Distinct().Order(StringComparer.Ordinal).ToList());
 
     /// <param name="character">null 이면 계정 전체를 센다.</param>
-    public Task<EnhancementStatistics> EnhancementStatisticsAsync(GameDate first, GameDate last, string? character = null) => Run(() =>
+    public Task<EnhancementStatistics> EnhancementStatisticsAsync(
+        AccountId account, GameDate first, GameDate last, string? character = null) => Run(() =>
     {
         // `+` 를 붙여 캐릭터 색인 대신 날짜 색인을 쓰게 한다. 캐릭터로 찾으면 모든 기간의 줄을 읽는다.
-        var scope = "date BETWEEN $first AND $last" + (character is null ? "" : " AND +character = $character");
-        List<(string, object?)> scoped = [("$first", first.ToString()), ("$last", last.ToString())];
+        var scope = "account = $account AND date BETWEEN $first AND $last" + (character is null ? "" : " AND +character = $character");
+        List<(string, object?)> scoped = [("$account", account.Ouid), ("$first", first.ToString()), ("$last", last.ToString())];
         if (character is not null) scoped.Add(("$character", character));
         (string, object?)[] values = [.. scoped];
         return new EnhancementStatistics(
@@ -89,34 +107,35 @@ public sealed partial class SnapshotStore
                 values));
     });
 
-    internal Task SaveEnhancementsAsync(IReadOnlyList<(byte[] Body, EnhancementPage Page)> pages, EnhancementKind kind, GameDate date) =>
+    internal Task SaveEnhancementsAsync(
+        IReadOnlyList<(byte[] Body, EnhancementPage Page)> pages, AccountId account, EnhancementKind kind, GameDate date) =>
         Run(() => database.InTransaction(() =>
         {
             var day = date.ToString();
             foreach (var (index, (body, page)) in pages.Index())
             {
                 database.Execute(
-                    "INSERT OR REPLACE INTO enhancement_page (kind, date, page, body) VALUES ($kind, $date, $page, $body)",
-                    ("$kind", kind.Name()), ("$date", day), ("$page", index), ("$body", Compress(body)));
+                    "INSERT OR REPLACE INTO enhancement_page (account, kind, date, page, body) VALUES ($account, $kind, $date, $page, $body)",
+                    ("$account", account.Ouid), ("$kind", kind.Name()), ("$date", day), ("$page", index), ("$body", Compress(body)));
                 // 다음 장이 다른 날로 넘어갈 수 있어, 물어본 날의 것만 센다.
-                foreach (var item in page.Starforce.Where(item => item.Date == day)) Insert(item);
-                foreach (var item in page.Potential.Where(item => item.Date == day)) Insert(item, kind);
+                foreach (var item in page.Starforce.Where(item => item.Date == day)) Insert(item, account);
+                foreach (var item in page.Potential.Where(item => item.Date == day)) Insert(item, account, kind);
             }
         }));
 
-    private void Insert(StarforceTry item) => database.Execute(
+    private void Insert(StarforceTry item, AccountId account) => database.Execute(
         """
-        INSERT OR REPLACE INTO starforce_try (id, date, character, before, after, destroyed, scroll)
-        VALUES ($id, $date, $character, $before, $after, $destroyed, $scroll)
+        INSERT OR REPLACE INTO starforce_try (account, id, date, character, before, after, destroyed, scroll)
+        VALUES ($account, $id, $date, $character, $before, $after, $destroyed, $scroll)
         """,
-        ("$id", item.Id), ("$date", item.Date), ("$character", item.Character), ("$before", item.Before),
-        ("$after", item.After), ("$destroyed", item.IsDestroyed), ("$scroll", item.Scroll ?? ""));
+        ("$account", account.Ouid), ("$id", item.Id), ("$date", item.Date), ("$character", item.Character),
+        ("$before", item.Before), ("$after", item.After), ("$destroyed", item.IsDestroyed), ("$scroll", item.Scroll ?? ""));
 
-    private void Insert(PotentialTry item, EnhancementKind kind) => database.Execute(
+    private void Insert(PotentialTry item, AccountId account, EnhancementKind kind) => database.Execute(
         """
-        INSERT OR REPLACE INTO potential_try (kind, id, date, character, source, grade_up)
-        VALUES ($kind, $id, $date, $character, $source, $grade_up)
+        INSERT OR REPLACE INTO potential_try (account, kind, id, date, character, source, grade_up)
+        VALUES ($account, $kind, $id, $date, $character, $source, $grade_up)
         """,
-        ("$kind", kind.Name()), ("$id", item.Id), ("$date", item.Date), ("$character", item.Character),
-        ("$source", item.Source), ("$grade_up", item.IsGradeUp));
+        ("$account", account.Ouid), ("$kind", kind.Name()), ("$id", item.Id), ("$date", item.Date),
+        ("$character", item.Character), ("$source", item.Source), ("$grade_up", item.IsGradeUp));
 }
