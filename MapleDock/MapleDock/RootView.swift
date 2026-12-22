@@ -30,7 +30,7 @@ struct RootView: View {
     @ViewBuilder private var detail: some View {
         switch selection {
         case .character(let ocid):
-            CharacterView(ocid: ocid, access: services.access, store: services.store).id(ocid)
+            CharacterView(ocid: ocid, services: services).id(ocid)
         case .auction:
             AuctionWebView(session: services.auction)
         case nil:

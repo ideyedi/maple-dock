@@ -5,15 +5,18 @@ struct CharacterView: View {
     private enum Page: String, CaseIterable {
         case overview = "개요"
         case equipment = "장비"
+        case growth = "성장"
     }
 
-    let access: APIAccess
+    let services: AppServices
+    private let ocid: String
     @State private var model: CharacterModel
     @State private var page = Page.overview
 
-    init(ocid: String, access: APIAccess, store: SnapshotStore) {
-        self.access = access
-        _model = State(initialValue: CharacterModel(ocid: ocid, access: access, store: store))
+    init(ocid: String, services: AppServices) {
+        self.ocid = ocid
+        self.services = services
+        _model = State(initialValue: CharacterModel(ocid: ocid, access: services.access, store: services.store))
     }
 
     var body: some View {
@@ -21,6 +24,19 @@ struct CharacterView: View {
             switch page {
             case .overview: OverviewView(basic: model.basic?.value, stat: model.stat?.value)
             case .equipment: EquipmentView(equipment: model.equipment?.value)
+            case .growth:
+                // 생성일을 알아야 없는 날짜까지 부르지 않는다.
+                if let basic = model.basic?.value {
+                    GrowthView(
+                        ocid: ocid,
+                        createdOn: basic.createdOn,
+                        store: services.store,
+                        runner: services.backfill,
+                        canFetch: services.access.client != nil
+                    )
+                } else {
+                    ContentUnavailableView("아직 불러온 정보가 없습니다", systemImage: "chart.xyaxis.line")
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -48,7 +64,7 @@ struct CharacterView: View {
                 Button("새로고침", systemImage: "arrow.clockwise") {
                     Task { await model.refresh() }
                 }
-                .disabled(model.isRefreshing || access.client == nil)
+                .disabled(model.isRefreshing || services.access.client == nil)
                 .keyboardShortcut("r")
             }
         }
