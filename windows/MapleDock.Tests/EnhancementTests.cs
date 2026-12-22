@@ -129,4 +129,34 @@ public class EnhancementTests : StoreTests
         await Assert.ThrowsAnyAsync<JsonException>(() => Load(Server((_, _) => body), store));
         Assert.Equal(3, (await store.EnhancementPlanAsync(Mine, Day, Day)).CallCount);
     }
+
+    /// <summary>앞에서 본 cursor 로 돌아가거나 끝없이 이어지면 그날은 저장하지 않고 멈춘다.</summary>
+    [Theory]
+    [InlineData(1, 2), InlineData(3, 4), InlineData(1000, 50)]
+    public async Task cursor_가_끝나지_않으면_멈춘다(int period, int calls)
+    {
+        var server = Server((kind, cursor) =>
+        {
+            var step = int.Parse(cursor?[1..] ?? "0");
+            return Page(kind, [Star($"{step}", 10, 11)], next: $"c{step % period + 1}");
+        });
+        var store = Open();
+        var error = await Assert.ThrowsAsync<OpenApiException>(() => Load(server, store, perDay: 500));
+        Assert.Equal(OpenApiFailure.MalformedResponse, error.Failure);
+        Assert.Equal(calls, server.Requests.Count);
+        Assert.Equal(3, (await store.EnhancementPlanAsync(Mine, Day, Day)).CallCount);
+    }
+
+    [Fact]
+    public async Task 장수가_많아도_끝나면_모두_받는다()
+    {
+        var server = Server((kind, cursor) =>
+        {
+            var step = int.Parse(cursor?[1..] ?? "0");
+            return Page(kind, kind == "starforce" ? [Star($"{step}", 10, 11)] : [], next: kind == "starforce" && step < 48 ? $"c{step + 1}" : null);
+        });
+        var store = Open();
+        await Load(server, store, perDay: 500);
+        Assert.Equal([49], (await store.EnhancementStatisticsAsync(Mine, Day, Day)).Starforce.Select(row => row.Tries));
+    }
 }

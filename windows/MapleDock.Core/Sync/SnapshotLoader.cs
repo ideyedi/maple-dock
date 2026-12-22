@@ -126,6 +126,9 @@ public sealed class SnapshotLoader(OpenApiClient client, SnapshotStore store)
         }
     }
 
+    /// <summary>한 장이 1,000건이라 하루에 이만큼 쓸 수 없다. 넘으면 cursor 가 끝나지 않는 것이다.</summary>
+    private const int MaxEnhancementPages = 50;
+
     /// <summary>다음 장이 같은 날로 끝나는지 앞의 날로 이어지는지 문서에 없어, 다른 날이 나오면 거기서 멈춘다.</summary>
     private async Task<List<(byte[] Body, EnhancementPage Page)>> EnhancementPagesAsync(
         EnhancementKind kind, GameDate date, CancellationToken cancellation)
@@ -133,6 +136,7 @@ public sealed class SnapshotLoader(OpenApiClient client, SnapshotStore store)
         var day = date.ToString();
         var pages = new List<(byte[], EnhancementPage)>();
         string? cursor = null;
+        var seen = new HashSet<string>();
         do
         {
             var endpoint = Endpoint.Enhancements(kind, date, cursor);
@@ -141,8 +145,12 @@ public sealed class SnapshotLoader(OpenApiClient client, SnapshotStore store)
             // 건수는 있는데 그날의 것이 하나도 없으면 날짜 형식이 예상과 다른 것이다. 0건으로 저장하면 안 된다.
             if (pages.Count == 0 && page.Count > 0 && !page.Dates.Contains(day)) throw new JsonException("물어본 날의 이력이 없음");
             pages.Add((body, page));
-            if (page.NextCursor == cursor || !page.Dates.Any() || page.Dates.Any(other => other != day)) break;
+            if (!page.Dates.Any() || page.Dates.Any(other => other != day)) break;
             cursor = page.NextCursor;
+            if (cursor is not null && (!seen.Add(cursor) || pages.Count == MaxEnhancementPages))
+            {
+                throw new OpenApiException(OpenApiFailure.MalformedResponse);
+            }
         } while (cursor is not null);
         return pages;
     }
