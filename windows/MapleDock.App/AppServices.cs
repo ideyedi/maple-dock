@@ -4,8 +4,10 @@ using MapleDock.App.Characters;
 using MapleDock.App.KeyStore;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
+using MapleDock.App.Update;
 using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
+using MapleDock.Core.Update;
 using Microsoft.Data.Sqlite;
 
 namespace MapleDock.App;
@@ -23,7 +25,9 @@ internal static class AppServices
             var settings = AppSettings.Load(Path.Combine(folder, "settings.json"));
             var access = new ApiAccess(new DpapiKeyStore(Path.Combine(folder, "key.bin")), new FileCallUsageStore(Path.Combine(folder, "usage.json")), settings);
             var store = new SnapshotStore(Path.Combine(folder, "snapshots.sqlite"));
-            return new MainModel(access, store, new CharacterLibrary(access, store), settings, new AuctionModel(Path.Combine(folder, "WebView2")));
+            var version = typeof(AppServices).Assembly.GetName().Version!;
+            var update = new UpdateModel(new Version(version.Major, version.Minor, version.Build), settings, new ReleaseChecker("MapleDock-win").LatestAsync);
+            return new MainModel(access, store, new CharacterLibrary(access, store), settings, new AuctionModel(Path.Combine(folder, "WebView2")), update);
         }
         catch (Exception error) when (error is SqliteException or IOException or UnauthorizedAccessException)
         {

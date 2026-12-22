@@ -38,6 +38,8 @@
         <StackPanel DockPanel.Dock="Bottom" Margin="12" Spacing="4">
           <TextBlock Classes="error" FontSize="12" Text="{Binding Library.Error}"
                      IsVisible="{Binding Library.Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <HyperlinkButton x:Name="UpdateLink" Padding="0" Content="{Binding Update.AvailableText}" NavigateUri="{Binding Update.Available?.Page}"
+                           IsVisible="{Binding Update.Available, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <TextBlock Classes="muted" Text="Data based on NEXON Open API" />
           <TextBlock Classes="muted" Text="이미지 출처: 넥슨 메이플스토리" />
         </StackPanel>

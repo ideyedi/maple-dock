@@ -15,6 +15,11 @@ internal sealed partial class AppSettings
     /// <summary>사이드바에서 골라 둔 월드. 비어 있으면 전체.</summary>
     public string World { get; set; } = "";
 
+    /// <summary>새 버전을 마지막으로 확인한 날과 그때 찾은 릴리스.</summary>
+    public DateOnly? UpdateCheckedOn { get; set; }
+    public string? UpdateTag { get; set; }
+    public string? UpdatePage { get; set; }
+
     public static AppSettings Load(string path)
     {
         var settings = Read(path) ?? new AppSettings();
