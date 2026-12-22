@@ -21,6 +21,16 @@ extension Endpoint where Response == CharacterID {
     }
 }
 
+extension Endpoint where Response == EnhancementPage {
+    /// 키를 발급받은 계정의 강화 이력. 다음 장은 cursor 로만 부른다.
+    static func enhancements(_ kind: EnhancementKind, on date: GameDate, cursor: String?) -> Self {
+        Self(path: "history/\(kind.rawValue)", query: [
+            URLQueryItem(name: "count", value: "1000"),
+            cursor.map { URLQueryItem(name: "cursor", value: $0) } ?? URLQueryItem(name: "date", value: date.description),
+        ])
+    }
+}
+
 /// 캐릭터별로 조회하는 정보. 날짜별 기록을 남기는 단위이기도 하다.
 public struct CharacterResource<Response: Decodable & Sendable>: Sendable {
     let name: String
