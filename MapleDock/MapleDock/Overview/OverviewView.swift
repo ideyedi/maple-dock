@@ -8,20 +8,12 @@ struct OverviewView: View {
     var body: some View {
         if let basic, let stat {
             ScrollView {
-                HStack(alignment: .top, spacing: 16) {
-                    ProfilePanel(basic: basic)
-                        .frame(width: 240)
-                    VStack(spacing: 16) {
-                        CombatPowerPanel(stat: stat)
-                        LazyVGrid(
-                            columns: [GridItem(.adaptive(minimum: 260), spacing: 16, alignment: .top)],
-                            spacing: 16
-                        ) {
-                            ForEach(StatGroup.all) { StatPanel(group: $0, stat: stat) }
-                        }
-                    }
+                VStack(alignment: .leading, spacing: 24) {
+                    CharacterHeader(basic: basic, combatPower: stat.combatPower)
+                    StatSheet(stat: stat)
                 }
-                .padding(20)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 20)
             }
         } else {
             ContentUnavailableView("아직 불러온 정보가 없습니다", systemImage: "person.crop.rectangle")
@@ -29,71 +21,63 @@ struct OverviewView: View {
     }
 }
 
-private struct ProfilePanel: View {
+private struct CharacterHeader: View {
     let basic: CharacterBasic
+    let combatPower: Int?
 
     var body: some View {
-        VStack(spacing: 14) {
+        HStack(alignment: .bottom, spacing: 28) {
             AsyncImage(url: basic.imageURL) { image in
                 image.resizable().interpolation(.none).scaledToFit()
             } placeholder: {
                 Color.clear
             }
             // 원본은 캐릭터 둘레의 여백이 넓어 키운 뒤 잘라 낸다.
-            .frame(width: 360, height: 360)
-            .offset(y: -28)
-            .frame(width: 208, height: 170)
+            .frame(width: 440, height: 440)
+            .offset(y: -44)
+            .frame(width: 232, height: 208)
             .clipped()
-            VStack(spacing: 4) {
-                Text(basic.name).font(.title2.weight(.semibold))
-                Text(basic.job).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(basic.name).font(.title.weight(.semibold))
+                Text(affiliation).foregroundStyle(.secondary)
+                Text("전투력").foregroundStyle(.secondary).padding(.top, 28)
+                Text(combatPower?.koreanGrouped ?? "-")
+                    .font(.system(size: 48, weight: .semibold))
+                    .monospacedDigit()
+                    .textSelection(.enabled)
             }
-            VStack(spacing: 6) {
-                HStack {
-                    Text("Lv. \(basic.level)").fontWeight(.medium)
-                    Spacer()
-                    Text("\(basic.experienceRate)%").foregroundStyle(.secondary)
-                }
-                .monospacedDigit()
-                ProgressView(value: min(max(Double(basic.experienceRate) ?? 0, 0), 100), total: 100)
-            }
-            Divider()
-            VStack(spacing: 8) {
-                ValueRow(label: "월드", value: basic.world)
-                ValueRow(label: "길드", value: basic.guild ?? "없음")
-            }
-        }
-        .panel()
-    }
-}
-
-private struct CombatPowerPanel: View {
-    let stat: CharacterStat
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("전투력").foregroundStyle(.secondary)
-            Text(stat.combatPower?.koreanGrouped ?? "-")
-                .font(.system(size: 34, weight: .semibold))
-                .monospacedDigit()
-                .textSelection(.enabled)
+            .padding(.bottom, 20)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .panel()
+    }
+
+    private var affiliation: String {
+        [basic.world, basic.job, basic.guild.map { "\($0) 길드" }].compactMap(\.self).joined(separator: " · ")
     }
 }
 
-private struct StatPanel: View {
-    let group: StatGroup
+/// 게임의 스탯창처럼 한 장에 모은 스탯.
+private struct StatSheet: View {
     let stat: CharacterStat
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(group.title).fontWeight(.semibold)
-            ForEach(group.lines, id: \.name) { line in
-                ValueRow(label: line.label, value: line.text(from: stat))
+        HStack(alignment: .top, spacing: 20) {
+            ForEach(Array(StatGroup.columns.enumerated()), id: \.offset) { index, groups in
+                if index > 0 { Divider() }
+                VStack(alignment: .leading, spacing: 24) {
+                    ForEach(groups) { group in
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(group.title).fontWeight(.semibold)
+                            ForEach(group.lines, id: \.name) {
+                                ValueRow(label: $0.label, value: $0.text(from: stat))
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
         .panel()
     }
 }
