@@ -35,13 +35,23 @@ public class AuctionTests : StoreTests
         var browser = new FakeBrowser();
         var model = new AuctionModel(new FakeBrowsers());
         model.Attach(browser);
-        Assert.False(model.IsSigningIn);
+        Assert.False(model.NeedsSignInTip);
         browser.Move("https://nxlogin.nexon.com/auth/login?accesscode=1");
-        Assert.True(model.IsSigningIn);
+        Assert.True(model.NeedsSignInTip);
         browser.Move(Home + "buy");
-        Assert.False(model.IsSigningIn);
+        Assert.False(model.NeedsSignInTip);
         model.GoCharacterSelectCommand.Execute(null);
         Assert.Equal(Home + "character-select", browser.Opened[^1]);
+    }
+
+    [Fact]
+    public void 로그인을_앱이_보관하면_로그인_유지를_안내하지_않는다()
+    {
+        var browser = new FakeBrowser();
+        var model = new AuctionModel(new FakeBrowsers { KeepsLogin = true });
+        model.Attach(browser);
+        browser.Move("https://nxlogin.nexon.com/auth/login");
+        Assert.False(model.NeedsSignInTip);
     }
 
     [Fact]

@@ -26,6 +26,9 @@ internal interface IAuctionBrowser
 /// <summary>웹 옥션을 띄울 브라우저. 운영체제마다 다르다.</summary>
 internal interface IAuctionBrowserSource
 {
+    /// <summary>로그인할 때 따로 체크하지 않아도 앱을 껐다 켠 뒤 로그인이 남는다.</summary>
+    bool KeepsLogin { get; }
+
     IAuctionBrowser Create();
 
     /// <summary>브라우저를 만들지 않은 채 남아 있는 로그인과 사이트 자료를 지운다.</summary>
@@ -54,7 +57,7 @@ internal sealed partial class AuctionModel(IAuctionBrowserSource browsers) : Obs
 
     /// <summary>지금 열린 페이지의 서버 이름. 로그인하기 전에 어느 사이트인지 볼 수 있게 한다.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSigningIn))]
+    [NotifyPropertyChangedFor(nameof(NeedsSignInTip))]
     public partial string? CurrentHost { get; private set; }
 
     [ObservableProperty]
@@ -79,8 +82,8 @@ internal sealed partial class AuctionModel(IAuctionBrowserSource browsers) : Obs
         _ => "옥션의 캐릭터 선택에서 이 캐릭터를 고르세요",
     };
 
-    /// <summary>넥슨 로그인 화면에 와 있다. 로그인이 남게 하는 방법을 알려 준다.</summary>
-    public bool IsSigningIn => CurrentHost is { } host && SignInHosts.Contains(host);
+    /// <summary>넥슨 로그인 화면에 와 있어, 로그인이 남게 하는 방법을 알려 줘야 한다.</summary>
+    public bool NeedsSignInTip => !browsers.KeepsLogin && CurrentHost is { } host && SignInHosts.Contains(host);
 
     public IAuctionBrowser CreateBrowser() => browsers.Create();
 

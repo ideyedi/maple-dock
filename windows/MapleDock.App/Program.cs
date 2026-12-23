@@ -15,7 +15,7 @@ internal static class Program
     {
         if (AppPlatform.Current is not { } platform) return;
         // 두 개가 함께 뜨면 하루 호출 횟수를 서로 덮어쓴다. 자료 폴더를 따로 준 것끼리만 함께 뜬다.
-        using var instance = platform.ClaimInstance(AppServices.InstanceName);
+        using var instance = platform.ClaimInstance(AppServices.InstanceName, AppServices.Folder);
         if (!instance.IsFirst)
         {
             instance.CallFirst();

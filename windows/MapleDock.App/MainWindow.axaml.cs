@@ -24,6 +24,10 @@ public sealed partial class MainWindow : Window
     // 되살릴 크기. 창이 보통 상태로 화면에 놓인 뒤 한 번 더 맞춘다.
     private Size? pendingSize;
 
+    /// <summary>윈도우는 Ctrl, Mac 은 ⌘.</summary>
+    private static KeyModifiers CommandKey =>
+        Avalonia.Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -71,7 +75,7 @@ public sealed partial class MainWindow : Window
         base.OnKeyDown(e);
         // 글자 칸이나 목록에 초점이 있어도 새로고침이 듣게 한다.
         if (e.Handled || DataContext is not MainModel model) return;
-        if (e.Key == Key.F5 || (e.Key == Key.R && e.KeyModifiers == KeyModifiers.Control)) e.Handled = model.RefreshShown();
+        if (e.Key == Key.F5 || (e.Key == Key.R && e.KeyModifiers == CommandKey)) e.Handled = model.RefreshShown();
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
