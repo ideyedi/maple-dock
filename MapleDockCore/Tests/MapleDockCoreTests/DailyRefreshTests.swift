@@ -44,7 +44,7 @@ struct DailyRefreshTests {
         try await store.saveLatest(Data(Self.body(200).utf8), for: resource, ocid: ocid, fetchedAt: time)
     }
 
-    private func run(_ server: Server, _ store: SnapshotStore, perDay: Int = 1000) async throws -> [String] {
+    private func run(_ server: Server, _ store: SnapshotStore, perDay: Int = 1000, on day: GameDate? = nil) async throws -> [String] {
         let loader = SnapshotLoader(
             client: OpenAPIClient(
                 apiKey: try #require(APIKey("dummy")),
@@ -54,7 +54,7 @@ struct DailyRefreshTests {
             store: store
         )
         let refreshed = Mutex<[String]>([])
-        try await loader.refreshOutdated(today: today) { ocid in refreshed.withLock { $0.append(ocid) } }
+        try await loader.refreshOutdated(today: day ?? today) { ocid in refreshed.withLock { $0.append(ocid) } }
         return refreshed.withLock { $0 }
     }
 
@@ -91,6 +91,25 @@ struct DailyRefreshTests {
         #expect(try await run(server, store).isEmpty)
         #expect(server.calls.withLock(\.count) == 2)
         #expect(try await store.outdatedLatest(today: today.adding(days: 1)).map(\.ocid) == ["없음", "a"])
+    }
+
+    @Test func 식별자가_틀린_캐릭터는_날마다_한_번만_부른다() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try store()
+        try await save(.basic, "없음", daysAgo: 5, in: store)
+        try await save(.basic, "a", daysAgo: 4, in: store)
+        try await save(.stat, "없음", daysAgo: 3, in: store)
+        try await save(.stat, "a", daysAgo: 2, in: store)
+        try await save(.itemEquipment, "없음", daysAgo: 1, in: store)
+        let server = Server { ocid, _ in ocid == "없음" ? Self.error("OPENAPI00003") : (200, Self.body(300)) }
+        #expect(try await run(server, store) == ["a", "a"])
+        #expect(server.calls.withLock { $0 } == ["없음 basic", "a basic", "a stat"])
+        // 같은 날 다시 켜면 부르지 않고, 다음 날에도 한 번만 부른다. 보이던 값은 남는다.
+        #expect(try await run(server, store).isEmpty)
+        #expect(server.calls.withLock(\.count) == 3)
+        #expect(try await run(server, store, on: today.adding(days: 1)) == ["a", "a"])
+        #expect(server.calls.withLock { $0 }.dropFirst(3) == ["없음 basic", "a basic", "a stat"])
+        #expect(try await store.latest(.stat, ocid: "없음") != nil)
     }
 
     @Test func 한_종류가_계속_실패해도_나머지는_날마다_받는다() async throws {

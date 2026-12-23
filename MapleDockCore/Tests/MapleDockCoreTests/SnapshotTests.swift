@@ -111,8 +111,7 @@ struct SnapshotTests {
     }
 
     @Test(arguments: [
-        (400, #"{"error":{"name":"OPENAPI00003","message":""}}"#), (400, #"{"error":{"name":"OPENAPI00004","message":""}}"#),
-        (400, #"{"error":{"name":"OPENAPI00009","message":""}}"#), (200, "[]"), (200, #"{"character_skill":1,"character_hexa_core_equipment":1,"cash_item_equipment_base":1,"final_stat":1}"#),
+        (400, #"{"error":{"name":"OPENAPI00004","message":""}}"#), (400, #"{"error":{"name":"OPENAPI00009","message":""}}"#), (200, "[]"), (200, #"{"character_skill":1,"character_hexa_core_equipment":1,"cash_item_equipment_base":1,"final_stat":1}"#),
     ])
     func 한_종류만의_오류면_나머지를_마저_받고_알린다(reply: (Int, String)) async throws {
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -142,7 +141,7 @@ struct SnapshotTests {
         #expect(server.calls.withLock { $0 } == ["skill-3"])
     }
 
-    @Test(arguments: [(400, "OPENAPI00005"), (400, "OPENAPI00010"), (429, "OPENAPI00007"), (503, "OPENAPI00011"), (500, "OPENAPI00001")])
+    @Test(arguments: [(400, "OPENAPI00003"), (400, "OPENAPI00005"), (400, "OPENAPI00010"), (429, "OPENAPI00007"), (503, "OPENAPI00011"), (500, "OPENAPI00001")])
     func 계속해도_소용없는_오류면_거기서_멈춘다(status: Int, code: String) async throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try SnapshotStore(fileURL: file)
