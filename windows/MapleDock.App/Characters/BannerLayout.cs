@@ -14,8 +14,9 @@ internal readonly record struct BannerText(double Name, double Affiliation, doub
 }
 
 /// <summary>
-/// 배너에서 글자, 직업 일러스트, 내 캐릭터가 겹치지 않는 자리. 배너 폭과 글자 폭만으로 정한다.
-/// 자리가 모자라면 일러스트를 오른쪽 밖으로 밀고, 그다음 내 캐릭터를 줄이거나 숨기고, 그래도 얼굴이 가려지면 위아래로 나눈다.
+/// 배너에서 글자, 직업 일러스트, 내 캐릭터의 자리. 배너 폭과 글자 폭, 두 그림의 모양으로 정한다.
+/// 글자는 아무것도 가리지 않고, 내 캐릭터는 일러스트 앞에 서되 얼굴은 가리지 않는다.
+/// 자리가 모자라면 일러스트를 오른쪽 밖으로 밀고, 그다음 내 캐릭터를 숨기고, 그래도 일러스트의 얼굴이 잘리면 위아래로 나눈다.
 /// </summary>
 internal sealed record BannerLayout
 {
@@ -23,16 +24,20 @@ internal sealed record BannerLayout
     public const double ThinHeight = 84;
     public const double AffiliationSize = 14;
 
-    /// <summary>발이 닿는 높이. 배경의 풀밭이다.</summary>
-    public const double Ground = 241;
+    /// <summary>내 캐릭터의 발이 닿는 높이. 배경의 풀밭이다.</summary>
+    public const double Ground = 232;
+
+    /// <summary>내 캐릭터는 도트가 고르게 보이도록 원본의 정확히 2배로만 그린다.</summary>
+    public const int CharacterZoom = 2;
 
     private const double PictureRatio = 782 / 642.0;
-    // 일러스트 왼쪽에서 얼굴이 끝나는 곳까지의 비율. 여기까지는 보여야 한다.
-    private const double Face = 0.7;
-    // 내 캐릭터가 일러스트의 빈 왼쪽 아래에 겹쳐도 되는 폭과, 글자와의 사이.
-    private const double BodyOverlap = 48;
+    // 얼굴 가운데에서 머리 옆까지의 폭. 일러스트 폭에 대한 비율이다.
+    private const double HalfFace = 0.14;
     private const double Gap = 24;
-    private const double MaxPush = 90;
+    // 위아래로 나눌 때 얼굴이 이보다 낮으면 흰 막에 가려진다.
+    private const double StackedFace = 64;
+    // 내 캐릭터를 세우려고 일러스트를 오른쪽으로 밀 수 있는 폭.
+    private const double MaxPush = 120;
 
     public required double Height { get; init; }
     public required Thickness TextMargin { get; init; }
@@ -42,11 +47,8 @@ internal sealed record BannerLayout
     /// <summary>얼굴까지 보일 자리가 없으면 null.</summary>
     public required Rect? Illustration { get; init; }
 
-    /// <summary>내 캐릭터가 서는 자리. 자리가 없으면 null.</summary>
+    /// <summary>내 캐릭터의 보이는 부분이 놓이는 자리. 위아래는 배너를 조금 벗어날 수 있다. 자리가 없으면 null.</summary>
     public Rect? Character { get; init; }
-
-    /// <summary>도트가 고르게 보이도록 2배나 1배로만 그린다.</summary>
-    public int CharacterZoom { get; init; }
 
     /// <summary>글자가 끝나는 곳. 흰 막은 여기까지 짙다.</summary>
     public required double TextRight { get; init; }
@@ -54,8 +56,9 @@ internal sealed record BannerLayout
     /// <summary>일러스트는 위에, 글자는 아래에 두는가. 이때만 흰 막을 일러스트 위에 깐다.</summary>
     public bool IsStacked { get; init; }
 
-    /// <param name="character">내 캐릭터가 차지하는 원본 크기. 그림이 없으면 null.</param>
-    public static BannerLayout Full(double width, BannerText text, PixelSize? character)
+    /// <param name="face">일러스트에서 얼굴의 가운데(<see cref="Shared.MapleImage.JobFace"/>).</param>
+    /// <param name="character">원본에서 내 캐릭터의 보이는 부분. 그림이 없으면 null.</param>
+    public static BannerLayout Full(double width, BannerText text, Point face, PixelRect? character)
     {
         var isNarrow = width < 600;
         var powerSize = isNarrow ? 34.0 : 44.0;
@@ -65,18 +68,20 @@ internal sealed record BannerLayout
         var rest = width - 26 - size.Width;
         var left = Math.Max(rest, textRight);
         Rect? place = null;
-        var zoom = 2;
-        for (; zoom > 0 && character is { } body && !isNarrow; zoom--)
+        if (character is { } body && !isNarrow)
         {
-            var drawn = new Size(body.Width * zoom, body.Height * zoom);
-            var roomy = Math.Max(rest, textRight + Gap + drawn.Width - BodyOverlap);
-            if (drawn.Height > Ground || roomy - rest > MaxPush) continue;
-            left = roomy;
-            place = new Rect(new Point(Math.Round(Math.Max(textRight + Gap, left - drawn.Width - Gap)), Ground - drawn.Height), drawn);
-            break;
+            var from = textRight + Gap;
+            var drawn = new Size(body.Width * CharacterZoom, body.Height * CharacterZoom);
+            var roomy = Math.Max(rest, from + drawn.Width - (face.X - HalfFace) * size.Width);
+            if (roomy - rest <= MaxPush && !HidesFace(width, roomy, size, face))
+            {
+                left = Math.Max(roomy, textRight);
+                var top = Ground - (CharacterSprite.Feet - body.Y) * CharacterZoom;
+                place = new Rect(new Point(Math.Round(Math.Max(from, left - drawn.Width - Gap)), top), drawn);
+            }
         }
-        return width < 480 || HidesFace(width, left, size)
-            ? Stacked(width, text)
+        return width < 480 || HidesFace(width, left, size, face)
+            ? Stacked(width, text, face)
             : new BannerLayout
             {
                 Height = FullHeight,
@@ -85,16 +90,15 @@ internal sealed record BannerLayout
                 PowerSize = powerSize,
                 Illustration = new Rect(new Point(left, isNarrow ? 10 : -22), size),
                 Character = place,
-                CharacterZoom = zoom,
                 TextRight = textRight,
             };
     }
 
-    public static BannerLayout Thin(double width, BannerText text)
+    public static BannerLayout Thin(double width, BannerText text, Point face)
     {
         const double textLeft = 22;
         var textRight = Math.Min(textLeft + text.Width(22, 0), width - textLeft);
-        var illustration = Beside(270, -48) ?? Beside(200, -26);
+        var illustration = Beside(270) ?? Beside(200);
         return new BannerLayout
         {
             Height = ThinHeight,
@@ -104,16 +108,16 @@ internal sealed record BannerLayout
             TextRight = textRight,
         };
 
-        Rect? Beside(double height, double top)
+        Rect? Beside(double height)
         {
             var size = Picture(height);
             var left = Math.Max(width - 20 - size.Width, textRight);
-            return HidesFace(width, left, size) ? null : new Rect(new Point(left, top), size);
+            return HidesFace(width, left, size, face) ? null : new Rect(new Point(left, ThinHeight / 2 - face.Y * height), size);
         }
     }
 
     /// <summary>일러스트는 오른쪽 위에, 글자는 아래에 둔다.</summary>
-    private static BannerLayout Stacked(double width, BannerText text)
+    private static BannerLayout Stacked(double width, BannerText text, Point face)
     {
         var size = Picture(200);
         return new BannerLayout
@@ -122,7 +126,7 @@ internal sealed record BannerLayout
             TextMargin = new Thickness(20, 0, 20, 14),
             NameSize = 26,
             PowerSize = Math.Min(34, Math.Max(24, (width - 40) / Math.Max(1, text.CombatPower))),
-            Illustration = new Rect(new Point(width - size.Width + 10, -4), size),
+            Illustration = new Rect(new Point(width - size.Width + 10, Math.Min(-4, StackedFace - face.Y * size.Height)), size),
             TextRight = width,
             IsStacked = true,
         };
@@ -130,5 +134,5 @@ internal sealed record BannerLayout
 
     private static Size Picture(double height) => new(height * PictureRatio, height);
 
-    private static bool HidesFace(double width, double left, Size size) => left + size.Width * Face > width;
+    private static bool HidesFace(double width, double left, Size size, Point face) => left + size.Width * (face.X + HalfFace) > width;
 }

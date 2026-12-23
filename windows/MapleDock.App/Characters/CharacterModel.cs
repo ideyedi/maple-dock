@@ -250,11 +250,11 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 ? new Guide("HEXA 정보를 불러오는 중")
                 : HexaMatrix is null || HexaStat is null ? Missing("아직 불러온 HEXA 정보가 없습니다") : new Guide("활성화된 HEXA 코어가 없습니다"),
         // 장비만 있어도 목록은 만들어진다. 펫과 캐시를 받기 전에는 비었다고 말하지 않는다.
-        CharacterPage.Expiration => ExpirationItems is { } items && (items.Count > 0 || Pets is not null && Cash is not null)
+        CharacterPage.Expiration => ExpirationItems is { Count: > 0 } items
             ? new ExpirationModel(items)
             : IsRefreshing
                 ? new Guide("만료일 정보를 불러오는 중")
-                : Missing("아직 불러온 만료일 정보가 없습니다"),
+                : ExpirationItems is null || Pets is null || Cash is null ? Missing("아직 불러온 만료일 정보가 없습니다") : new Guide("기간제 항목이 없습니다"),
         CharacterPage.Scheduler => Scheduler?.Value is { IsEmpty: false } sched
             ? new SchedulerModel(sched)
             : IsRefreshing

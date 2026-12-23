@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using MapleDock.App;
 using MapleDock.App.Characters;
 using MapleDock.App.Overview;
+using MapleDock.App.Shared;
 using MapleDock.Core.Models;
 using MapleDock.Core.Storage;
 
@@ -69,6 +70,13 @@ public class ScreenCaptures : StoreTests
         await Capture("character", new TestApp(Open(), new MemoryKeyStore("dummy"), noCharacter));
         await Capture("offline", new TestApp(Open(), new MemoryKeyStore("dummy"), offline));
         await Capture("offline-character", new TestApp(Open(), new MemoryKeyStore("dummy"), offlineLater), CharacterPage.Skills);
+        var nothingExpires = new StubTransport(address => address.AbsolutePath.Split("v1/")[1] switch
+        {
+            "character/item-equipment" => (200, """{"item_equipment":[{"item_equipment_slot":"모자","item_equipment_part":"모자","item_name":"시험 모자"}]}"""),
+            "character/pet-equipment" or "character/cashitem-equipment" => (200, "{}"),
+            _ => Server.Answer(address),
+        });
+        await Capture("expiration", new TestApp(Open(), new MemoryKeyStore("dummy"), nothingExpires), CharacterPage.Expiration);
         await Capture("history", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), CharacterPage.History);
         await Capture("growth", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), CharacterPage.Growth);
         await Capture("enhancement", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), destination: Destination.Enhancement);
@@ -129,6 +137,37 @@ public class ScreenCaptures : StoreTests
         }
     }
 
+    /// <summary>모든 직업의 배너. 일러스트의 얼굴이 보이는지, 내 캐릭터가 얼굴을 가리지 않는지 본다.</summary>
+    [AvaloniaFact]
+    public async Task 직업_캡처()
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is not { Length: > 0 } folder) return;
+        Directory.CreateDirectory(folder);
+        foreach (var (index, jobs) in MapleImage.Jobs.Select(job => job.Name).Where(name => name.Length > 0).Chunk(12).Index())
+        {
+            var full = new WrapPanel { ItemSpacing = 10, LineSpacing = 10, Margin = new(10) };
+            var thin = new WrapPanel { ItemSpacing = 10, LineSpacing = 10, Margin = new(10) };
+            foreach (var job in jobs)
+            {
+                var banner = new BannerModel { Name = "시험캐릭터", Affiliation = $"스카니아 · {job}", Job = job };
+                var mine = banner with { CombatPower = "1억 2345만 6780", SummaryText = "", CharacterImage = new("https://example.com/person.png") };
+                foreach (var width in new[] { 928, 768, 368 }) full.Children.Add(new CharacterBanner { Width = width, DataContext = mine });
+                foreach (var width in new[] { 928, 768, 368 }) thin.Children.Add(new CharacterBanner { Width = width, DataContext = banner with { Note = " · 12월 23일 16:54 조회" } });
+            }
+            await Capture($"jobs-full-{index + 1}", full, 12 * 260 + 10);
+            await Capture($"jobs-thin-{index + 1}", thin, 12 * 94 + 10);
+        }
+
+        async Task Capture(string name, Control content, double height)
+        {
+            var window = new Window { Width = 2104, Height = height, Content = content };
+            window.Show();
+            await Settle();
+            Save(window, folder, name);
+            window.Close();
+        }
+    }
+
     private static async Task SavePages(Window window, string folder, CharacterModel model, string prefix)
     {
         foreach (var page in Enum.GetValues<CharacterPage>())
@@ -165,7 +204,7 @@ public class ScreenCaptures : StoreTests
             "scheduler/character-state" => $$"""
                 {"daily_contents":[{{Content("시험 사냥터", 2, 7)}},{{Content("시험 일일 퀘스트", 1, 1)}},{{Content("이름이 꽤 긴 시험 지역의 일일 퀘스트", 0, 1)}}],
                  "weekly_contents":[{{Content("시험 던전", 1, 1)}},{{Content("시험 주간 퀘스트", 1, 3)}}],
-                 "boss_contents":[{{Boss(1, "시험 보스 가", "하드", "bossWeekly", true)}},{{Boss(2, "시험 보스 나", "카오스", "bossWeekly", false)}},{{Boss(3, "이름이 긴 시험 보스 다", "노멀", "bossWeekly", false)}},{{Boss(4, "시험 보스 라", "하드", "bossMonthly", false)}},{{Boss(5, "시험 보스 마", "이지", "bossDaily", true)}}],
+                 "boss_contents":[{{Boss(1, "시험 보스 가", "hard", "bossWeekly", true)}},{{Boss(2, "시험 보스 나", "chaos", "bossWeekly", false)}},{{Boss(3, "이름이 긴 시험 보스 다", "normal", "bossWeekly", false)}},{{Boss(4, "시험 보스 라", "extreme", "bossMonthly", false)}},{{Boss(5, "시험 보스 마", "easy", "bossDaily", true)}}],
                  "weekly_boss_clear_count":1,"weekly_boss_clear_limit_count":12}
                 """,
             _ => null,

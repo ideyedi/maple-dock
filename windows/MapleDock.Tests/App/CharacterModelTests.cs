@@ -204,6 +204,15 @@ public class CharacterModelTests : StoreTests
         Assert.Equal("아직 불러온 HEXA 정보가 없습니다", Assert.IsType<Guide>(model.PageContent).Title);
     }
 
+    [AvaloniaFact]
+    public async Task 기간제_항목이_하나도_없으면_다른_빈_화면과_같은_안내를_보인다()
+    {
+        var model = await Model(Replying(name => name == "item-equipment" ? (200, FullGear) : null), Open());
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Expiration);
+        Assert.Equal("기간제 항목이 없습니다", Assert.IsType<Guide>(model.PageContent).Title);
+    }
+
     [AvaloniaTheory]
     // 그 차수만의 오류면 나머지를 마저 받고, 한도 초과면 멈추지만 받은 것은 보인다.
     [InlineData(400, "OPENAPI00009", 11, 12), InlineData(429, "", 2, 3)]

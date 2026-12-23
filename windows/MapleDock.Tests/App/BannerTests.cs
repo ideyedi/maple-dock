@@ -9,24 +9,29 @@ public class BannerTests
     // 글자 크기 1 일 때의 폭. 전투력은 "1억 2345만 6780" 과 "9999억 9999만 9999" 쯤이다.
     private static readonly BannerText Short = new(5, 15, 7.6);
     private static readonly BannerText Long = new(10, 15, 9.6);
-    private static readonly PixelSize Body = new(60, 80);
+    // 발은 300×300 원본의 200번째 줄에 있다.
+    private static readonly PixelRect Body = new(120, 120, 60, 80);
+    // 칼을 왼쪽 아래로 늘어뜨린 캐릭터. 칼끝이 발보다 아래에 있다.
+    private static readonly PixelRect Sword = new(86, 130, 92, 92);
+    private static readonly Point Face = MapleImage.JobFace("비숍");
 
     [Fact]
     public void 자리가_넉넉하면_일러스트는_오른쪽_끝에_있고_내_캐릭터가_글자와_떨어져_있다()
     {
-        var layout = BannerLayout.Full(928, Short, Body);
+        var layout = BannerLayout.Full(1000, Short, Face, Body);
 
         Assert.False(layout.IsStacked);
-        Assert.Equal(928 - 26, layout.Illustration!.Value.Right, 0.01);
+        Assert.Equal(1000 - 26, layout.Illustration!.Value.Right, 0.01);
         Assert.True(layout.Character!.Value.Left > layout.TextRight);
-        Assert.Equal(2, layout.CharacterZoom);
+        Assert.True(layout.Character.Value.Right < layout.Illustration.Value.Left);
+        Assert.Equal(new Size(120, 160), layout.Character.Value.Size);
     }
 
     [Fact]
     public void 자리가_모자라면_일러스트를_민_뒤에야_내_캐릭터를_숨긴다()
     {
-        var pushed = BannerLayout.Full(768, Short, Body);
-        var hidden = BannerLayout.Full(768, Long, Body);
+        var pushed = BannerLayout.Full(768, Short, Face, Sword);
+        var hidden = BannerLayout.Full(768, Long, Face, Sword);
 
         Assert.True(pushed.Illustration!.Value.Right > 768 - 26);
         Assert.True(pushed.Character!.Value.Left > pushed.TextRight);
@@ -44,18 +49,18 @@ public class BannerTests
     {
         foreach (var text in new[] { Short, Long })
         {
-            var layout = BannerLayout.Full(width, text, Body);
+            var layout = BannerLayout.Full(width, text, Face, Body);
             Assert.True(layout.IsStacked || layout.Illustration!.Value.Left >= layout.TextRight);
             Assert.True(!layout.IsStacked || layout.Character is null);
             Assert.True(text.CombatPower * layout.PowerSize <= width - layout.TextMargin.Left);
 
-            var thin = BannerLayout.Thin(width, text);
+            var thin = BannerLayout.Thin(width, text, Face);
             Assert.True(thin.Illustration is not { } picture || picture.Left >= thin.TextRight);
         }
     }
 
     [Fact]
-    public void 폭이_480_보다_좁으면_위아래로_나눈다() => Assert.True(BannerLayout.Full(479, Short, character: null).IsStacked);
+    public void 폭이_480_보다_좁으면_위아래로_나눈다() => Assert.True(BannerLayout.Full(479, Short, Face, character: null).IsStacked);
 
     [Fact]
     public void 탭_줄은_버튼_탭_여백_차례로_줄어든다()
@@ -80,17 +85,48 @@ public class BannerTests
         Assert.Same(AppAssets.Hero(JobBranch.Unknown), banner.Backdrop);
     }
 
-    [Theory]
-    [InlineData(60, 80, 2)]
-    // 2배로는 배너보다 높거나, 무기와 날개가 넓어 일러스트를 너무 밀게 된다.
-    [InlineData(60, 130, 1)]
-    [InlineData(170, 90, 1)]
-    public void 내_캐릭터는_2배로_그리고_너무_크면_1배로_둔다(int width, int height, int zoom)
+    [Fact]
+    public void 발은_풀밭에_맞추고_칼끝은_그_아래로_내려간다()
     {
-        var layout = BannerLayout.Full(928, Short, new PixelSize(width, height));
+        foreach (var body in new[] { Body, Sword })
+        {
+            var place = BannerLayout.Full(928, Short, Face, body).Character!.Value;
+            Assert.Equal(BannerLayout.Ground, place.Top + (CharacterSprite.Feet - body.Y) * BannerLayout.CharacterZoom);
+        }
+    }
 
-        Assert.Equal(zoom, layout.CharacterZoom);
-        Assert.Equal(new Size(width * zoom, height * zoom), layout.Character!.Value.Size);
-        Assert.Equal(BannerLayout.Ground, layout.Character.Value.Bottom);
+    [Fact]
+    public void 가장_작은_창에서도_칼을_든_캐릭터가_일러스트의_효과_앞에_선다()
+    {
+        var face = MapleImage.JobFace("아크메이지(불,독)");
+        var layout = BannerLayout.Full(768, new BannerText(3, 15, 6), face, Sword);
+        var (mine, picture) = (layout.Character!.Value, layout.Illustration!.Value);
+
+        Assert.True(mine.Left > layout.TextRight);
+        Assert.InRange(mine.Right, picture.Left, picture.Left + face.X * picture.Width);
+    }
+
+    public static TheoryData<string> JobNames => [.. MapleImage.Jobs.Select(job => job.Name).Where(name => name.Length > 0)];
+
+    [Theory]
+    [MemberData(nameof(JobNames))]
+    public void 어느_직업이든_일러스트의_얼굴이_보인다(string job)
+    {
+        var face = MapleImage.JobFace(job);
+        foreach (var width in new[] { 368.0, 448, 768, 928, 1300 })
+        {
+            var thin = BannerLayout.Thin(width, Short, face);
+            if (thin.Illustration is { } small) Assert.Equal(BannerLayout.ThinHeight / 2, small.Y + face.Y * small.Height, 0.01);
+
+            foreach (var body in new[] { Body, Sword })
+            {
+                var layout = BannerLayout.Full(width, Short, face, body);
+                var picture = layout.Illustration!.Value;
+                var center = picture.X + face.X * picture.Width;
+                Assert.InRange(center, 0, width - 0.1 * picture.Width);
+                Assert.InRange(picture.Y + face.Y * picture.Height, 0, layout.IsStacked ? 80 : 190);
+                Assert.True(layout.Character is not { } mine || (mine.Left > layout.TextRight && mine.Right < center - 0.1 * picture.Width));
+            }
+        }
     }
 }

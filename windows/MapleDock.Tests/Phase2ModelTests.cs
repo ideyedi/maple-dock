@@ -151,6 +151,12 @@ public class Phase2ModelTests
         Assert.Equal(12, scheduler.WeeklyBossClearLimitCount);
     }
 
+    [Theory]
+    [InlineData("easy", "이지"), InlineData("normal", "노멀"), InlineData("Hard", "하드"), InlineData("chaos", "카오스"), InlineData("extreme", "익스트림")]
+    [InlineData("하드", "하드"), InlineData("Story", "Story"), InlineData("", "")]
+    public void 보스_난이도는_한글로_바꾸고_모르는_값은_그대로_둔다(string difficulty, string expected) =>
+        Assert.Equal(expected, JsonReading.Parse(Stub.Utf8($$"""{"content_name":"시험 보스","difficulty":"{{difficulty}}"}"""), SchedulerEntry.Read).DifficultyLabel);
+
     [Fact]
     public void 진단과_요약_텍스트를_만든다()
     {
