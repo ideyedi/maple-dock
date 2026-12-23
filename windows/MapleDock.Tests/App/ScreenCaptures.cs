@@ -37,11 +37,9 @@ public class ScreenCaptures : StoreTests
         window.Show();
         await Wait(() => app.Names.Any() && !app.Library.IsLoading);
         Save(window, folder, "0-empty");
-        var switcher = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "SwitcherButton");
-        switcher.Flyout!.ShowAt(switcher);
+        app.Main.Selected = app.Main.Worlds[0];
         await Settle();
-        Save(TopLevel.GetTopLevel((Control)((Flyout)switcher.Flyout).Content!)!, folder, "0-switcher");
-        switcher.Flyout.Hide();
+        Save(window, folder, "0-picker");
         app.Main.Selected = app.Row("시험하나");
         var model = (CharacterModel)app.Main.Detail!;
         await Wait(() => model.Overview is OverviewModel && !model.IsRefreshing);

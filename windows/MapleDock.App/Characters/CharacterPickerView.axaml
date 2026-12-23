@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:characters="using:MapleDock.App.Characters"
+             xmlns:shared="using:MapleDock.App.Shared"
+             x:Class="MapleDock.App.Characters.CharacterPickerView"
+             x:DataType="characters:CharacterPickerModel">
+  <UserControl.Styles>
+    <Style Selector="Button.card">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.card /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="Button.card:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+    </Style>
+    <Style Selector="Button.card.active /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource MapleBrush}" />
+    </Style>
+    <Style Selector="Button.star"><Setter Property="Foreground" Value="{StaticResource MutedBrush}" /></Style>
+    <Style Selector="Button.star.main"><Setter Property="Foreground" Value="{StaticResource StarBrush}" /></Style>
+  </UserControl.Styles>
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="characters:CharacterCard">
+      <Grid>
+        <Grid.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="{Binding Item.MainMenuText}" Click="OnToggleMain" />
+            <Separator />
+            <MenuItem Header="{Binding Item.MenuText}" Click="OnToggleListed" />
+          </ContextMenu>
+        </Grid.ContextMenu>
+        <Button Classes="card" Classes.active="{Binding IsActive}" Click="OnPick" AutomationProperties.Name="{Binding Item.AccessibleName}">
+          <StackPanel>
+            <Panel Height="120" ClipToBounds="True">
+              <!-- 원본 300×300 에서 발바닥이 200번째 줄이다(CharacterSprite.Feet). 모두 같은 바닥에 세운다. -->
+              <Canvas Width="0" HorizontalAlignment="Center" IsVisible="{Binding HasImage}">
+                <shared:RemoteImage Address="{Binding Image}" Width="300" Height="300" Canvas.Left="-150" Canvas.Top="-88"
+                                    RenderOptions.BitmapInterpolationMode="None" />
+              </Canvas>
+              <shared:RemoteImage Address="{Binding Item.JobCard}" Width="112" Opacity="0.55" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                                  IsVisible="{Binding !HasImage}" RenderOptions.BitmapInterpolationMode="HighQuality" />
+            </Panel>
+            <StackPanel Margin="12,4,12,10" Spacing="2">
+              <TextBlock x:Name="CardName" Text="{Binding Item.Character.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                <TextBlock Classes="number" FontSize="12" Text="{Binding LevelText}" />
+                <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="{Binding Item.Character.Job}" TextTrimming="CharacterEllipsis" />
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+        </Button>
+        <shared:RemoteImage Address="{Binding Item.WorldImage}" Width="16" Height="16" Margin="12" IsHitTestVisible="False"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" ToolTip.Tip="{Binding Item.Character.World}"
+                            IsVisible="{Binding Item.WorldImage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            RenderOptions.BitmapInterpolationMode="None" />
+        <Button Classes="ghost star" Classes.main="{Binding Item.IsMain}" Content="{Binding StarGlyph}" FontSize="15" Padding="7,4" Margin="4"
+                HorizontalAlignment="Right" VerticalAlignment="Top" Click="OnToggleMain"
+                AutomationProperties.Name="{Binding Item.MainMenuText}" ToolTip.Tip="{Binding Item.MainMenuText}" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Height="48" Margin="16,0">
+      <shared:RemoteImage Address="{Binding World.Icon}" Width="18" Height="18" VerticalAlignment="Center"
+                          IsVisible="{Binding World.Icon, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          RenderOptions.BitmapInterpolationMode="None" />
+      <TextBlock Text="{Binding World.Title}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <TextBlock Classes="secondary number" Text="{Binding World.Count, StringFormat='{}{0}명'}" VerticalAlignment="Center" />
+    </StackPanel>
+    <ScrollViewer>
+      <StackPanel x:Name="Body" Margin="16,0,16,16" Spacing="12">
+        <ItemsControl x:Name="CardList" ItemsSource="{Binding Cards}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid ColumnSpacing="12" RowSpacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        </ItemsControl>
+        <Button x:Name="HiddenButton" Classes="ghost" Padding="8,6" Click="OnToggleHidden"
+                IsVisible="{Binding HiddenTitle, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Classes="muted" Text="{Binding HiddenTitle}" />
+        </Button>
+        <ItemsControl x:Name="HiddenList" ItemsSource="{Binding HiddenCards}" Opacity="0.6">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid ColumnSpacing="12" RowSpacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

@@ -4,31 +4,20 @@ using MapleDock.Core.Storage;
 
 namespace MapleDock.App.Characters;
 
-/// <summary>사이드바의 한 줄.</summary>
+/// <summary>사이드바의 한 줄이나 캐릭터 한 명. 고르면 오른쪽 화면이 바뀐다.</summary>
 public abstract record SidebarItem
 {
-    public virtual bool IsSelectable => true;
-
-    /// <summary>누를 것이 없는 줄은 마우스를 올려도 반응하지 않는다.</summary>
-    public virtual bool IsClickable => true;
-
     /// <summary>화면 읽기 프로그램이 읽을 이름. 없으면 레코드의 내용이 통째로 읽힌다.</summary>
     public abstract string AccessibleName { get; }
 }
 
-public sealed record HeaderItem(string Title) : SidebarItem
+/// <summary>월드 하나. 고르면 오른쪽에 그 월드의 캐릭터가 카드로 놓인다.</summary>
+/// <param name="Name">비어 있으면 모든 월드.</param>
+public sealed record WorldItem(string Name, int Count) : SidebarItem
 {
-    public override string AccessibleName => Title;
-    public override bool IsSelectable => false;
-    public override bool IsClickable => false;
-}
-
-/// <summary>누르면 숨긴 캐릭터를 펼치거나 접는다.</summary>
-public sealed record HiddenHeaderItem(int Count, bool IsExpanded) : SidebarItem
-{
-    public override bool IsSelectable => false;
-    public override string AccessibleName => Title;
-    public string Title => $"숨긴 캐릭터 ({Count}) {(IsExpanded ? "접기" : "펼치기")}";
+    public string Title => Name.Length == 0 ? "전체" : Name;
+    public Uri? Icon => MapleImage.World(Name);
+    public override string AccessibleName => $"{Title}, 캐릭터 {Count}명";
 }
 
 public sealed record CharacterItem(SavedCharacter Character, bool IsMain = false) : SidebarItem

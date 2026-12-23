@@ -121,9 +121,9 @@ internal sealed class TestApp
     public CharacterLibrary Library { get; }
     public MainModel Main { get; }
 
-    public IEnumerable<string> Names => Main.Items.OfType<CharacterItem>().Select(item => item.Character.Name);
+    public IEnumerable<string> Names => Main.Items.Select(item => item.Character.Name);
 
-    public CharacterItem Row(string name) => Main.Items.OfType<CharacterItem>().Single(item => item.Character.Name == name);
+    public CharacterItem Row(string name) => Main.Items.Single(item => item.Character.Name == name);
 
     public SidebarItem PageRow(Destination destination) => Main.Pages.Single(item => item.Destination == destination);
 }

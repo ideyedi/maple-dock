@@ -68,10 +68,10 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
         RefreshIfStaleAsync(CharacterResource.Scheduler, ocid, now, cancellation, resetsDaily: true);
 
     /// <summary>최신 값을 받아 덮어쓴다. 풀리지 않는 응답은 저장하지 않아 보이던 값이 남는다.</summary>
-    public async Task RefreshAsync<T>(CharacterResource<T> resource, string ocid, CancellationToken cancellation = default)
+    public async Task RefreshAsync<T>(CharacterResource<T> resource, string ocid, CancellationToken cancellation = default, CallPriority priority = CallPriority.UserInitiated)
     {
         var endpoint = Endpoint.Character(resource, ocid);
-        var body = await client.GetAsync(endpoint, cancellation: cancellation).ConfigureAwait(false);
+        var body = await client.GetAsync(endpoint, priority, cancellation).ConfigureAwait(false);
         endpoint.Decode(body);
         await store.SaveLatestAsync(body, resource, ocid, DateTimeOffset.UtcNow).ConfigureAwait(false);
     }

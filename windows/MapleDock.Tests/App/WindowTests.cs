@@ -21,7 +21,7 @@ namespace MapleDock.Tests.App;
 public class WindowTests : StoreTests
 {
     [AvaloniaFact]
-    public async Task 사이드바의_긴_이름은_레벨과_겹치지_않는다()
+    public async Task 카드의_긴_이름은_카드_밖으로_나가지_않는다()
     {
         var name = new string('W', 12);
         var list = $$"""{"account_list":[{"character_list":[{"ocid":"a","character_name":"{{name}}","world_name":"스카니아","character_class":"비숍","character_level":299}]}]}""";
@@ -29,12 +29,14 @@ public class WindowTests : StoreTests
         var window = new MainWindow { DataContext = app.Main };
         window.Show();
         await Until(() => app.Names.Any() && !app.Library.IsLoading);
-        await Until(() => Find<ListBox>(window, "List")!.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == name));
+        Find<Button>(window, "SwitcherButton")!.Command!.Execute(null);
+        await Until(() => window.GetVisualDescendants().OfType<CharacterPickerView>().Any());
+        Dispatcher.UIThread.RunJobs();
 
-        var texts = Find<ListBox>(window, "List")!.GetVisualDescendants().OfType<TextBlock>().ToList();
-        var level = texts.Single(text => text.Text == "299");
-        var label = texts.Single(text => text.Text == name);
-        Assert.True(label.TranslatePoint(new(label.Bounds.Width, 0), window)!.Value.X <= level.TranslatePoint(default, window)!.Value.X);
+        var card = window.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("card"));
+        var label = card.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == name);
+        Assert.InRange(card.Bounds.Width, 148, 240);
+        Assert.True(label.TranslatePoint(new(label.Bounds.Width, 0), card)!.Value.X <= card.Bounds.Width - 10);
         window.Close();
     }
 
@@ -48,36 +50,40 @@ public class WindowTests : StoreTests
         app.Main.Selected = app.Row("시험하나");
         await Until(() => Find<SelectableTextBlock>(window, "CombatPowerText")?.Text == "1234만 5678");
         Assert.True(window.GetVisualDescendants().OfType<ExperienceBar>().Single().IsEffectivelyVisible);
-        Assert.Equal(app.Main.Selected, Find<ListBox>(window, "List")?.SelectedItem);
+        // 캐릭터를 보는 동안에는 월드에 표시를 남기지 않아 그 월드를 다시 누를 수 있다.
+        Assert.Null(Find<ListBox>(window, "List")!.SelectedItem);
 
         Assert.Equal("시험하나", app.Main.SwitcherName);
         Assert.NotNull(Find<Button>(window, "SwitcherButton"));
 
-        // 머리글을 눌러도, 목록을 새로 받아도 선택 표시는 그대로다.
+        // 목록을 새로 받아도 고른 월드의 표시와 화면은 그대로다.
         Find<ListBox>(window, "List")!.SelectedIndex = 0;
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(app.Row("시험하나"), Find<ListBox>(window, "List")!.SelectedItem);
+        Assert.Equal(3, window.GetVisualDescendants().OfType<Button>().Count(button => button.Classes.Contains("card")));
         await app.Library.SyncAccountAsync();
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(app.Row("시험하나"), Find<ListBox>(window, "List")!.SelectedItem);
+        Assert.Equal(app.Main.Worlds[0], Find<ListBox>(window, "List")!.SelectedItem);
+        Assert.Single(window.GetVisualDescendants().OfType<CharacterPickerView>());
 
         app.Main.Selected = app.PageRow(Destination.Settings);
         Dispatcher.UIThread.RunJobs();
         Assert.Single(window.GetVisualDescendants().OfType<SettingsView>());
 
-        // 화면 줄은 캐릭터 목록과 따로 아래에 있다. 고르면 캐릭터 쪽 표시는 지워지고, 캐릭터를 고르면 되돌아온다.
+        // 화면 줄은 월드 목록과 따로 아래에 있다. 고르면 월드 쪽 표시는 지워진다.
         var pages = Find<ListBox>(window, "PageList")!;
         Assert.Equal(3, pages.ItemCount);
         Assert.Equal(app.PageRow(Destination.Settings), pages.SelectedItem);
         Assert.Null(Find<ListBox>(window, "List")!.SelectedItem);
-        Assert.DoesNotContain(app.Main.Items, item => item is PageItem);
 
         pages.SelectedItem = app.PageRow(Destination.Enhancement);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(app.PageRow(Destination.Enhancement), app.Main.Selected);
         Assert.Single(window.GetVisualDescendants().OfType<EnhancementView>());
 
-        Find<ListBox>(window, "List")!.SelectedItem = app.Row("시험하나");
+        Find<ListBox>(window, "List")!.SelectedItem = app.Main.Worlds.Single(world => world.Name == "크로아");
+        Dispatcher.UIThread.RunJobs();
+        var card = window.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("card"));
+        card.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(app.Row("시험하나"), app.Main.Selected);
         Assert.Null(pages.SelectedItem);
