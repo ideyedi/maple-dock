@@ -6,8 +6,8 @@ namespace MapleDock.App.Equipment;
 
 public sealed partial class EquipmentView : UserControl
 {
-    /// <summary>이보다 좁으면 슬롯 옆에 상세를 둘 자리가 없다. 슬롯 칸 412 에 상세가 읽힐 만한 폭을 더한 값이다.</summary>
-    internal const double SideBySideWidth = 860;
+    /// <summary>이보다 좁으면 슬롯 옆에 상세를 둘 자리가 없다. 슬롯 칸 324 에 상세가 읽힐 만한 폭을 더한 값이다.</summary>
+    internal const double SideBySideWidth = 700;
 
     private bool? isStacked;
 
@@ -25,7 +25,7 @@ public sealed partial class EquipmentView : UserControl
         var stacked = width < SideBySideWidth;
         if (stacked == isStacked) return;
         isStacked = stacked;
-        SideBySide.Arrange(Layout, SlotsPane, DetailPane, "412,*", stacked);
+        SideBySide.Arrange(Layout, SlotsPane, DetailPane, "324,*", stacked);
     }
 
     private void OnSelectPreset(object? sender, RoutedEventArgs e)

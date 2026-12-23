@@ -1,21 +1,12 @@
-using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using MapleDock.App.Characters;
-using MapleDock.App.Shared;
 using MapleDock.Core.Models;
 
 namespace MapleDock.App.Overview;
 
-public sealed record DiagnosticRowModel(string Title, string Detail, string Glyph, IBrush AccentBrush)
+public sealed record DiagnosticRowModel(string Title, string Detail, bool IsWarning, bool IsOk)
 {
-    private static readonly IBrush OkBrush = new ImmutableSolidColorBrush(Color.Parse("#6BCC5C"));
-
-    public static DiagnosticRowModel From(DiagnosticItem item) => item.Severity switch
-    {
-        DiagnosticSeverity.Warning => new(item.Title, item.Detail, "!", ThemeBrushes.Maple),
-        DiagnosticSeverity.Ok => new(item.Title, item.Detail, "✓", OkBrush),
-        _ => new(item.Title, item.Detail, "i", ThemeBrushes.Secondary),
-    };
+    public static DiagnosticRowModel From(DiagnosticItem item) =>
+        new(item.Title, item.Detail, item.Severity == DiagnosticSeverity.Warning, item.Severity == DiagnosticSeverity.Ok);
 }
 
 public sealed class OverviewModel(

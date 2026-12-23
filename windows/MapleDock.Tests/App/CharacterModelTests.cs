@@ -272,7 +272,7 @@ public class CharacterModelTests : StoreTests
         await model.OpenAsync();
         // 다 살펴보지 못했으면 이상이 없다는 초록 표시도 하지 않는다.
         var row = Assert.Single(Assert.IsType<OverviewModel>(model.Overview).Diagnostics);
-        Assert.Equal((expected, missing.Length == 0 ? "✓" : "i"), (row.Title, row.Glyph));
+        Assert.Equal((expected, missing.Length == 0, false), (row.Title, row.IsOk, row.IsWarning));
 
         async Task Save<T>(CharacterResource<T> resource)
         {

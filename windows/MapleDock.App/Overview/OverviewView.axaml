@@ -2,15 +2,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:overview="using:MapleDock.App.Overview"
              xmlns:characters="using:MapleDock.App.Characters"
+             xmlns:shared="using:MapleDock.App.Shared"
              x:Class="MapleDock.App.Overview.OverviewView"
              x:DataType="overview:OverviewModel">
   <UserControl.Styles>
-    <Style Selector="UniformGrid.stats"><Setter Property="Rows" Value="1" /></Style>
-    <!-- 옥션과 나란히 볼 때처럼 좁으면 스탯을 세로로 쌓는다. -->
+    <Style Selector="ItemsControl.cards">
+      <Setter Property="ItemsPanel"><ItemsPanelTemplate><UniformGrid Columns="3" ColumnSpacing="12" RowSpacing="12" /></ItemsPanelTemplate></Setter>
+    </Style>
+    <!-- 옥션과 나란히 볼 때처럼 좁으면 카드를 세로로 쌓는다. -->
     <ContainerQuery Name="overview" Query="max-width:600">
-      <Style Selector="UniformGrid.stats">
-        <Setter Property="Rows" Value="0" />
-        <Setter Property="Columns" Value="1" />
+      <Style Selector="ItemsControl.cards">
+        <Setter Property="ItemsPanel"><ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate></Setter>
       </Style>
     </ContainerQuery>
   </UserControl.Styles>
@@ -18,17 +20,13 @@
     <ScrollViewer>
       <StackPanel Margin="16,0,16,16" Spacing="12">
         <characters:CharacterBanner DataContext="{Binding Banner}" Margin="0,0,0,4" />
-        <!-- 게임의 스탯창처럼 한 장에 모은 스탯. -->
-        <Border Classes="panel">
-          <ItemsControl ItemsSource="{Binding Columns}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><UniformGrid Classes="stats" ColumnSpacing="40" RowSpacing="24" /></ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
+        <ItemsControl Classes="cards" ItemsSource="{Binding Columns}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Classes="panel">
                 <ItemsControl ItemsSource="{Binding}">
                   <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><StackPanel Spacing="24" /></ItemsPanelTemplate>
+                    <ItemsPanelTemplate><StackPanel Spacing="20" /></ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="overview:StatGroup">
@@ -36,13 +34,13 @@
                         <TextBlock Classes="section" Text="{Binding Title}" />
                         <ItemsControl ItemsSource="{Binding Lines}">
                           <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+                            <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
                           </ItemsControl.ItemsPanel>
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="overview:StatLine">
                               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                 <TextBlock Classes="secondary" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="1" Classes="number" Text="{Binding Value}" />
+                                <TextBlock Grid.Column="1" Classes="number" Text="{Binding Value}" FontWeight="Medium" />
                               </Grid>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
@@ -51,39 +49,32 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </Border>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
 
         <TextBlock Classes="muted number" Text="{Binding FetchedText}"
                    IsVisible="{Binding FetchedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
-        <!-- 이미 불러온 정보로 바로 보여 주는 캐릭터 점검 카드. -->
-        <Border Classes="panel" IsVisible="{Binding HasDiagnostics}">
-          <StackPanel Spacing="12">
-            <TextBlock Classes="section" Text="캐릭터 점검" />
-            <ItemsControl ItemsSource="{Binding Diagnostics}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="overview:DiagnosticRowModel">
-                  <Border Background="{StaticResource BackgroundBrush}" CornerRadius="8"
-                          Padding="10,8" Width="250" Margin="0,0,10,10">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                      <TextBlock Text="{Binding Glyph}" Foreground="{Binding AccentBrush}" FontWeight="Bold" />
-                      <StackPanel Grid.Column="1" Spacing="2">
-                        <TextBlock Text="{Binding Title}" FontWeight="Medium" TextWrapping="Wrap" />
-                        <TextBlock Classes="secondary" FontSize="12" Text="{Binding Detail}" TextWrapping="Wrap" />
-                      </StackPanel>
-                    </Grid>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </Border>
+        <!-- 이미 불러온 정보로 바로 보여 주는 캐릭터 점검. -->
+        <StackPanel Spacing="8" Margin="0,8,0,0" IsVisible="{Binding HasDiagnostics}">
+          <TextBlock Classes="section" Text="캐릭터 점검" />
+          <ItemsControl Classes="cards" ItemsSource="{Binding Diagnostics}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="overview:DiagnosticRowModel">
+                <Border Classes="panel" Padding="16,12">
+                  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="2">
+                    <shared:LineIcon Data="{StaticResource WarningIcon}" Margin="0,0,6,0" Foreground="{StaticResource MapleBrush}" IsVisible="{Binding IsWarning}" />
+                    <shared:LineIcon Data="{StaticResource CheckIcon}" Margin="0,0,6,0" Foreground="{StaticResource GainBrush}" IsVisible="{Binding IsOk}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="secondary" FontSize="12" Text="{Binding Detail}" TextWrapping="Wrap" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
   </Panel>
