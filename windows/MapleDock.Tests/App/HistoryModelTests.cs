@@ -40,10 +40,13 @@ public class HistoryModelTests : StoreTests
         // 가장 최근 날은 오르지 않았고, 그 앞날은 올랐다.
         Assert.Null(model.Rows![0].PowerChange);
         Assert.StartsWith("+10 (+0.", model.Rows[1].PowerChange);
-        Assert.Equal("장비 외 변화", model.Rows[1].CauseText);
+        Assert.Equal("그 밖의 변화", model.Rows[1].CauseText);
 
         Assert.True(model.HasSummary);
-        Assert.Equal(("+340", "0", "0", "+340"), (model.TotalText, model.GearText, model.LevelText, model.OtherText));
+        Assert.Equal("+340", model.TotalText);
+        Assert.Equal([new PowerShareModel("그 밖 34일", "+340")], model.Shares);
+        // 달라진 날과 그 앞날의 심볼·HEXA 를 받지 않았다.
+        Assert.StartsWith("68일은 심볼·HEXA 기록을 받지 않아", model.MissingText);
         Assert.Equal(3, model.Largest.Count);
         Assert.Null(model.SkippedText);
 

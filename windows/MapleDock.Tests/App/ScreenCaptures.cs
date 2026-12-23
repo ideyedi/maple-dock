@@ -221,7 +221,7 @@ public class ScreenCaptures : StoreTests
         };
     }
 
-    /// <summary>시험하나(ocid-1)의 지난 열흘. 장비를 바꾼 날, 레벨이 오른 날, 프리셋을 바꾼 날을 섞는다.</summary>
+    /// <summary>시험하나(ocid-1)의 지난 열흘. 장비를 바꾼 날, 레벨이 오른 날, 둘 다인 날, 심볼을 올린 날, 프리셋을 바꾼 날을 섞는다.</summary>
     private static async Task SeedHistory(SnapshotStore store)
     {
         var today = GameDate.Containing(DateTimeOffset.UtcNow);
@@ -231,7 +231,7 @@ public class ScreenCaptures : StoreTests
             (250, 104_500_000, 18, "유니크", "낡은 모자", 1), (251, 105_100_000, 18, "유니크", "낡은 모자", 1),
             (251, 105_100_000, 18, "유니크", "낡은 모자", 1), (251, 112_800_000, 18, "레전드리", "새 모자", 1),
             (251, 61_000_000, 18, "레전드리", "새 모자", 2), (251, 112_800_000, 18, "레전드리", "새 모자", 1),
-            (251, 113_400_000, 18, "레전드리", "새 모자", 1), (251, 123_456_780, 19, "레전드리", "새 모자", 1),
+            (251, 113_400_000, 18, "레전드리", "새 모자", 1), (252, 123_456_780, 19, "레전드리", "새 모자", 1),
         ];
         foreach (var (index, day) in days.Index())
         {
@@ -243,6 +243,11 @@ public class ScreenCaptures : StoreTests
             await store.SaveRecordAsync(Stub.Utf8($$"""{"character_level":{{day.Level}},"character_exp_rate":"{{40 + index}}.500"}"""), CharacterResource.Basic, "ocid-1", date);
             await store.SaveRecordAsync(Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{day.Power}}"}]}"""), CharacterResource.Stat, "ocid-1", date);
             await store.SaveRecordAsync(Stub.Utf8($$"""{"preset_no":{{day.Preset}},"item_equipment_preset_1":{{boss}},"item_equipment_preset_2":{{hunt}}}"""), CharacterResource.ItemEquipment, "ocid-1", date);
+            if (index is 7 or 8)
+            {
+                await store.SaveRecordAsync(
+                    Stub.Utf8($$"""{"symbol":[{"symbol_name":"아케인심볼 : 시험 지역","symbol_level":{{index + 5}}}]}"""), CharacterResource.SymbolEquipment, "ocid-1", date);
+            }
         }
     }
 

@@ -173,4 +173,67 @@ public class BackfillTests : StoreTests
         Assert.Equal([First], (await store.BackfillPlanAsync("a", First, First, later)).Days);
         Assert.Empty((await Open().BackfillPlanAsync("a", First, First)).Days);
     }
+
+    [Fact]
+    public async Task 전투력이_달라진_날과_그_앞날만_심볼과_HEXA_를_더_받는다()
+    {
+        var store = Open();
+        var first = Last.AddDays(-4);
+        // 넷째 날에만 전투력이 오른다. 심볼은 200, HEXA 는 260 레벨부터 있다.
+        var level = 270;
+        var server = new StubTransport(address => (200, address.Resource() switch
+        {
+            "basic" => $$"""{"character_level":{{level}},"character_exp_rate":"12.500"}""",
+            "stat" => $$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{(string.CompareOrdinal(address.Query("date"), "2026-12-20") >= 0 ? 1100 : 1000)}}"}]}""",
+            "item-equipment" => """{"preset_no":2,"item_equipment":[]}""",
+            _ => "{}",
+        }));
+        string[] Details(string ocid) =>
+        [
+            .. server.Requests.Select(request => request.Address)
+                .Where(address => address.Query("ocid") == ocid && address.Resource() is "symbol-equipment" or "hexamatrix" or "hexamatrix-stat")
+                .Select(address => $"{address.Query("date")} {address.Resource()}"),
+        ];
+        async Task Fill(string ocid) =>
+            await Loader(server, store).BackfillAsync(await store.BackfillPlanAsync(ocid, first, Last), ocid, today: Last, cancellation: Cancellation);
+
+        await Fill("a");
+        Assert.Equal(
+            [
+                "2026-12-20 symbol-equipment", "2026-12-20 hexamatrix", "2026-12-20 hexamatrix-stat",
+                "2026-12-19 symbol-equipment", "2026-12-19 hexamatrix", "2026-12-19 hexamatrix-stat",
+            ],
+            Details("a"));
+        Assert.True((await store.BackfillPlanAsync("a", first, Last)).IsEmpty);
+        Assert.Equal(0, await store.PowerDetailDaysAsync("a"));
+
+        var seen = server.Requests.Count;
+        level = 230;
+        await Fill("b");
+        Assert.Equal(["2026-12-20 symbol-equipment", "2026-12-19 symbol-equipment"], [.. Details("b").Where(text => !text.Contains("hexa"))]);
+        Assert.Equal(seen + 17, server.Requests.Count);
+        level = 199;
+        await Fill("c");
+        Assert.Equal(seen + 17 + 15, server.Requests.Count);
+    }
+
+    [Fact]
+    public async Task 기록이_이미_있으면_심볼과_HEXA_만_채우는_계획이_된다()
+    {
+        var store = Open();
+        foreach (var (day, power) in new[] { (Last.AddDays(-1), 1000), (Last, 1200) })
+        {
+            await store.SaveRecordAsync(Stub.Utf8("""{"character_level":270}"""), CharacterResource.Basic, "a", day);
+            await store.SaveRecordAsync(Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{power}}"}]}"""), CharacterResource.Stat, "a", day);
+            await store.SaveRecordAsync(Stub.Utf8("""{"preset_no":2}"""), CharacterResource.ItemEquipment, "a", day);
+        }
+        var plan = await store.BackfillPlanAsync("a", Last.AddDays(-1), Last);
+        Assert.Empty(plan.Days);
+        Assert.Equal((2, 6), (plan.DetailDays, plan.CallCount));
+
+        var progress = new Recorder<BackfillProgress>();
+        await Loader(new StubTransport(_ => (200, "{}")), store).BackfillAsync(plan, "a", progress, today: Last, Cancellation);
+        Assert.Equal(new BackfillProgress(DetailFinished: 2, DetailTotal: 2), progress.Values[^1]);
+        Assert.True((await store.BackfillPlanAsync("a", Last.AddDays(-1), Last)).IsEmpty);
+    }
 }

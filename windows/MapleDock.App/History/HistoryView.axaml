@@ -44,18 +44,19 @@
                 <TextBlock x:Name="PowerTotal" Classes="number" FontSize="24" FontWeight="SemiBold"
                            Text="{Binding TotalText}" Foreground="{Binding TotalBrush}" />
               </StackPanel>
-              <StackPanel Spacing="2" Margin="0,0,32,8" VerticalAlignment="Bottom">
-                <TextBlock Classes="secondary" FontSize="12" Text="{Binding GearCaption}" />
-                <TextBlock Classes="number" FontSize="16" Text="{Binding GearText}" />
-              </StackPanel>
-              <StackPanel Spacing="2" Margin="0,0,32,8" VerticalAlignment="Bottom">
-                <TextBlock Classes="secondary" FontSize="12" Text="레벨업한 날" />
-                <TextBlock Classes="number" FontSize="16" Text="{Binding LevelText}" />
-              </StackPanel>
-              <StackPanel Spacing="2" Margin="0,0,0,8" VerticalAlignment="Bottom">
-                <TextBlock Classes="secondary" FontSize="12" Text="그 밖" />
-                <TextBlock Classes="number" FontSize="16" Text="{Binding OtherText}" />
-              </StackPanel>
+              <ItemsControl ItemsSource="{Binding Shares}" VerticalAlignment="Bottom">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="history:PowerShareModel">
+                    <StackPanel Spacing="2" Margin="0,0,32,8">
+                      <TextBlock Classes="secondary" FontSize="12" Text="{Binding Caption}" />
+                      <TextBlock Classes="number" FontSize="16" Text="{Binding Text}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </WrapPanel>
 
             <StackPanel Spacing="8" IsVisible="{Binding HasLargest}">
@@ -79,8 +80,10 @@
 
             <TextBlock x:Name="SkippedText" Classes="secondary" FontSize="12" TextWrapping="Wrap" Text="{Binding SkippedText}"
                        IsVisible="{Binding SkippedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock x:Name="MissingText" Classes="secondary" FontSize="12" TextWrapping="Wrap" Text="{Binding MissingText}"
+                       IsVisible="{Binding MissingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
-                       Text="앞 기록과 같은 프리셋인 날끼리만 견줍니다. 기록에는 장비와 레벨만 남아, 심볼·HEXA·유니온 같은 변화는 '그 밖'에 들어갑니다." />
+                       Text="앞 기록과 같은 프리셋인 날끼리만 견줍니다. 유니온·어빌리티·스킬처럼 기록에 남지 않는 변화는 '그 밖'에 들어갑니다." />
           </StackPanel>
         </Border>
 
@@ -122,7 +125,7 @@
                       <TextBlock Grid.Column="1" Classes="number" Text="{Binding PresetChange}" />
                     </Grid>
 
-                    <ItemsControl ItemsSource="{Binding GearChanges}">
+                    <ItemsControl ItemsSource="{Binding Changes}">
                       <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
                       </ItemsControl.ItemsPanel>

@@ -119,7 +119,58 @@ public class DayLogTests : StoreTests
         Assert.Equal((150, PowerCause.Gear), (gains[6]!.Change, gains[6]!.Cause));
 
         var summary = PowerGainSummary.From(logs, largest: 2);
-        Assert.Equal((450, 350, 50, 50, 2), (summary.Total, summary.FromGear, summary.FromLevel, summary.FromOther, summary.GearDays));
+        Assert.Equal(450, summary.Total);
+        Assert.Equal(
+            [new PowerShare(PowerCause.Gear, 350, 2), new PowerShare(PowerCause.Level, 50, 1), new PowerShare(PowerCause.Other, 50, 2)],
+            summary.Shares);
         Assert.Equal([Day.AddDays(1), Day.AddDays(6)], summary.Largest.Select(gain => gain.Date));
+    }
+
+    private static string Symbols(params (string Name, int Level)[] symbols) =>
+        $$"""{"symbol":[{{string.Join(",", symbols.Select(symbol => $$"""{"symbol_name":"{{symbol.Name}}","symbol_level":{{symbol.Level}}}"""))}}]}""";
+
+    private static string Cores(params (string Name, int Level)[] cores) =>
+        $$"""{"character_hexa_core_equipment":[{{string.Join(",", cores.Select(core => $$"""{"hexa_core_name":"{{core.Name}}","hexa_core_level":{{core.Level}}}"""))}}]}""";
+
+    [Fact]
+    public async Task 여러_가지가_바뀐_날은_장비로_몰지_않고_심볼과_HEXA_를_가른다()
+    {
+        string[] boss17 = [Item("무기", "검", 17)], boss18 = [Item("무기", "검", 18)];
+        var store = Open();
+        async Task Levels(int day, string symbols, string cores, string stat = "{}")
+        {
+            await store.SaveRecordAsync(Stub.Utf8(symbols), CharacterResource.SymbolEquipment, "a", Day.AddDays(day));
+            await store.SaveRecordAsync(Stub.Utf8(cores), CharacterResource.HexaMatrix, "a", Day.AddDays(day));
+            await store.SaveRecordAsync(Stub.Utf8(stat), CharacterResource.HexaMatrixStat, "a", Day.AddDays(day));
+        }
+        static string Stat(int level) => $$"""{"character_hexa_stat_core":[{"slot_id":"0","main_stat_name":"보스 데미지","main_stat_level":{{level}}}]}""";
+        await SaveDay(store, Day, 270, 1000, Body([boss17]));
+        await Levels(0, Symbols(("어센틱심볼 : 세르니움", 5)), Cores(("오리진", 1)), Stat(3));
+        // 장비와 레벨이 함께.
+        await SaveDay(store, Day.AddDays(1), 271, 1100, Body([boss18]));
+        await Levels(1, Symbols(("어센틱심볼 : 세르니움", 5)), Cores(("오리진", 1)), Stat(3));
+        await SaveDay(store, Day.AddDays(2), 271, 1130, Body([boss18]));
+        await Levels(2, Symbols(("어센틱심볼 : 세르니움", 6)), Cores(("오리진", 1)), Stat(3));
+        await SaveDay(store, Day.AddDays(3), 271, 1170, Body([boss18]));
+        await Levels(3, Symbols(("어센틱심볼 : 세르니움", 6)), Cores(("오리진", 2), ("마스터리", 1)), Stat(4));
+        // 비어 온 날은 모두 없어진 것으로 보지 않는다.
+        await SaveDay(store, Day.AddDays(4), 271, 1180, Body([boss18]));
+        await Levels(4, """{"symbol":null}""", """{"character_hexa_core_equipment":null}""");
+
+        var logs = await store.DayLogsAsync("a");
+        logs.Reverse();
+        Assert.Equal([PowerCause.Gear, PowerCause.Level], PowerGain.From(logs[1])!.Causes);
+        Assert.Equal([new LevelChange("어센틱심볼 : 세르니움", 5, 6)], logs[2].Symbols);
+        Assert.Equal(
+            [new LevelChange("마스터리", null, 1), new LevelChange("오리진", 1, 2), new LevelChange("HEXA 스탯 1 보스 데미지", 3, 4)],
+            logs[3].Hexa.OrderBy(change => change.Name.StartsWith("HEXA")).ThenBy(change => change.Name, StringComparer.Ordinal));
+        Assert.Empty(logs[4].Symbols);
+        Assert.Empty(logs[4].Hexa);
+        Assert.Equal(
+            [
+                new PowerShare(PowerCause.Symbol, 30, 1), new PowerShare(PowerCause.Hexa, 40, 1),
+                new PowerShare(PowerCause.Mixed, 100, 1), new PowerShare(PowerCause.Other, 10, 1),
+            ],
+            PowerGainSummary.From(logs).Shares);
     }
 }
