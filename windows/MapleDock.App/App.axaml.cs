@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using MapleDock.App.Platform;
 
 namespace MapleDock.App;
 
@@ -10,9 +11,9 @@ public sealed class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && OperatingSystem.IsWindows())
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && AppPlatform.Current is { } platform)
         {
-            desktop.MainWindow = new MainWindow { DataContext = AppServices.OpenMain() };
+            desktop.MainWindow = new MainWindow { DataContext = AppServices.OpenMain(platform) };
         }
         base.OnFrameworkInitializationCompleted();
     }

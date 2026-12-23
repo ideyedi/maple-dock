@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MapleDock.App.Shared;
@@ -7,11 +8,27 @@ namespace MapleDock.App.Auction;
 /// <summary>웹 옥션 화면이 앱에 열어 주는 조작.</summary>
 internal interface IAuctionBrowser
 {
+    /// <summary>페이지를 그리는 자리.</summary>
+    Control View { get; }
+
     /// <summary>열린 페이지가 바뀌었다.</summary>
     event Action<Uri>? Moved;
+
+    /// <summary>브라우저를 띄우지 못했다.</summary>
+    event Action<Exception>? Failed;
+
     void Open(Uri address);
     void Back();
     void Reload();
+    Task ClearDataAsync();
+}
+
+/// <summary>웹 옥션을 띄울 브라우저. 운영체제마다 다르다.</summary>
+internal interface IAuctionBrowserSource
+{
+    IAuctionBrowser Create();
+
+    /// <summary>브라우저를 만들지 않은 채 남아 있는 로그인과 사이트 자료를 지운다.</summary>
     Task ClearDataAsync();
 }
 
@@ -26,8 +43,7 @@ internal sealed record AuctionCharacter(string Name, string World, int Level)
     public Uri? WorldImage => MapleImage.World(World);
 }
 
-/// <param name="dataFolder">로그인 상태가 남는 폴더. 정하지 않으면 실행 파일 옆에 생긴다.</param>
-internal sealed partial class AuctionModel(string dataFolder) : ObservableObject
+internal sealed partial class AuctionModel(IAuctionBrowserSource browsers) : ObservableObject
 {
     private static readonly Uri Home = new("https://auction.maplestory.nexon.com/");
     // 옥션이 캐릭터를 고르게 하는 화면. 로그인할 때마다 옥션이 골라 둔 캐릭터를 지운다.
@@ -35,8 +51,6 @@ internal sealed partial class AuctionModel(string dataFolder) : ObservableObject
     private static readonly HashSet<string> SignInHosts = ["nxlogin.nexon.com", "signin.nexon.com"];
 
     private IAuctionBrowser? browser;
-
-    public string DataFolder => dataFolder;
 
     /// <summary>지금 열린 페이지의 서버 이름. 로그인하기 전에 어느 사이트인지 볼 수 있게 한다.</summary>
     [ObservableProperty]
@@ -68,6 +82,9 @@ internal sealed partial class AuctionModel(string dataFolder) : ObservableObject
     /// <summary>넥슨 로그인 화면에 와 있다. 로그인이 남게 하는 방법을 알려 준다.</summary>
     public bool IsSigningIn => CurrentHost is { } host && SignInHosts.Contains(host);
 
+    public IAuctionBrowser CreateBrowser() => browsers.Create();
+
+    /// <summary>화면에 붙인 브라우저를 이어받아 옥션을 연다.</summary>
     public void Attach(IAuctionBrowser browser)
     {
         this.browser = browser;
@@ -110,10 +127,9 @@ internal sealed partial class AuctionModel(string dataFolder) : ObservableObject
                 await browser.ClearDataAsync();
                 browser.Open(Home);
             }
-            else if (Directory.Exists(dataFolder))
+            else
             {
-                // 이번에 옥션을 열지 않았으면 쓰는 프로그램이 없다.
-                await Task.Run(() => Directory.Delete(dataFolder, recursive: true));
+                await browsers.ClearDataAsync();
             }
             ClearResult = "지웠습니다";
         }

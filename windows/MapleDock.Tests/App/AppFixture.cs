@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using MapleDock.App;
 using MapleDock.App.Auction;
@@ -63,6 +64,35 @@ internal sealed class MemoryKeyStore(string? key = null) : IApiKeyStore
     }
 }
 
+/// <summary>페이지를 띄우지 않고 무엇을 시켰는지만 적는다.</summary>
+internal sealed class FakeBrowser : IAuctionBrowser
+{
+    public event Action<Uri>? Moved;
+    public event Action<Exception>? Failed;
+
+    public Control View => field ??= new Panel();
+    public List<string> Opened { get; } = [];
+    public bool IsCleared { get; private set; }
+    public bool IsBroken { get; init; }
+
+    public void Move(string address) => Moved?.Invoke(new Uri(address));
+    public void Fail() => Failed?.Invoke(new InvalidOperationException());
+    public void Open(Uri address) => Opened.Add(address.AbsoluteUri);
+    public void Back() { }
+    public void Reload() { }
+    public Task ClearDataAsync()
+    {
+        IsCleared = !IsBroken;
+        return IsBroken ? Task.FromException(new InvalidOperationException()) : Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeBrowsers(FakeBrowser? browser = null) : IAuctionBrowserSource
+{
+    public IAuctionBrowser Create() => browser ?? new FakeBrowser();
+    public Task ClearDataAsync() => Task.CompletedTask;
+}
+
 /// <summary>가짜 키와 가짜 서버로 조립한 앱.</summary>
 internal sealed class TestApp
 {
@@ -70,7 +100,7 @@ internal sealed class TestApp
     {
         Access = new ApiAccess(keys, new MemoryUsageStore(), settings ?? new AppSettings(), (key, limiter) => new OpenApiClient(key, limiter, server) { RetryWaits = [TimeSpan.Zero, TimeSpan.Zero] });
         Library = new CharacterLibrary(Access, store);
-        Main = new MainModel(Access, store, Library, settings ?? new AppSettings(), new AuctionModel("unused"),
+        Main = new MainModel(Access, store, Library, settings ?? new AppSettings(), new AuctionModel(new FakeBrowsers()),
             update ?? NoUpdate(), errors: errors);
         Access.Apply(new CallLimits(1000, 1000));
     }

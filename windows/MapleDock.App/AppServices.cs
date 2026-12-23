@@ -1,9 +1,8 @@
-using System.Runtime.Versioning;
 using MapleDock.App.Auction;
 using MapleDock.App.Characters;
 using MapleDock.App.Enhancement;
 using MapleDock.App.Growth;
-using MapleDock.App.KeyStore;
+using MapleDock.App.Platform;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Update;
@@ -42,23 +41,22 @@ internal static class AppServices
             System.Text.Encoding.UTF8.GetBytes(overridden.TrimEnd(Path.DirectorySeparatorChar).ToUpperInvariant())))[..16];
 
     /// <summary>저장소를 열지 못하면 안내만 보인다.</summary>
-    [SupportedOSPlatform("windows")]
-    public static object OpenMain()
+    public static object OpenMain(IPlatform platform)
     {
         var folder = Folder;
         try
         {
             var settings = AppSettings.Load(Path.Combine(folder, "settings.json"));
-            var access = new ApiAccess(new DpapiKeyStore(Path.Combine(folder, "key.bin")), new FileCallUsageStore(Path.Combine(folder, "usage.json")), settings);
+            var access = new ApiAccess(platform.CreateKeyStore(folder), new FileCallUsageStore(Path.Combine(folder, "usage.json")), settings);
             var store = new SnapshotStore(Path.Combine(folder, "snapshots.sqlite"));
             var version = typeof(AppServices).Assembly.GetName().Version!;
-            var update = new UpdateModel(new Version(version.Major, version.Minor, version.Build), settings, new ReleaseChecker("MapleDock-win").LatestAsync);
+            var update = new UpdateModel(new Version(version.Major, version.Minor, version.Build), settings, new ReleaseChecker(platform.ReleaseAssetPrefix).LatestAsync);
             return new MainModel(
                 access,
                 store,
                 new CharacterLibrary(access, store),
                 settings,
-                new AuctionModel(Path.Combine(folder, "WebView2")),
+                new AuctionModel(platform.CreateBrowserSource(folder)),
                 update,
                 new BackfillRunner(access, store),
                 new EnhancementModel(access, store),

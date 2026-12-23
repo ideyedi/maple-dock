@@ -1,3 +1,5 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
 using MapleDock.App.Auction;
 
 namespace MapleDock.Tests.App;
@@ -10,7 +12,7 @@ public class AuctionTests : StoreTests
     public async Task 지금_열린_서버를_보이고_처음으로_돌아간다()
     {
         var browser = new FakeBrowser();
-        var model = new AuctionModel("unused");
+        var model = new AuctionModel(new FakeBrowsers());
         model.Attach(browser);
         browser.Move("https://nid.naver.com/login?id=1");
         Assert.Equal("nid.naver.com", model.CurrentHost);
@@ -31,7 +33,7 @@ public class AuctionTests : StoreTests
     public void 로그인_화면에서는_로그인_유지를_안내하고_캐릭터_선택_화면을_연다()
     {
         var browser = new FakeBrowser();
-        var model = new AuctionModel("unused");
+        var model = new AuctionModel(new FakeBrowsers());
         model.Attach(browser);
         Assert.False(model.IsSigningIn);
         browser.Move("https://nxlogin.nexon.com/auth/login?accesscode=1");
@@ -45,7 +47,7 @@ public class AuctionTests : StoreTests
     [Fact]
     public void 보고_있는_캐릭터가_옥션을_쓸_수_있는지_알린다()
     {
-        var model = new AuctionModel("unused");
+        var model = new AuctionModel(new FakeBrowsers());
         Assert.False(model.HasCharacter);
         model.Character = new AuctionCharacter("시험하나", "크로아", 251);
         Assert.Equal(("시험하나 · 크로아 · Lv.251", false), (model.Character.Text, model.IsCharacterBlocked));
@@ -65,37 +67,33 @@ public class AuctionTests : StoreTests
         var folder = Path.Combine(Path.GetDirectoryName(File)!, "WebView2");
         Directory.CreateDirectory(folder);
         await System.IO.File.WriteAllTextAsync(Path.Combine(folder, "Cookies"), "", Cancellation);
-        var model = new AuctionModel(folder);
+        var model = new AuctionModel(new WebView2Source(folder));
         await model.ClearCommand.ExecuteAsync(null);
         Assert.False(Directory.Exists(folder));
         await model.ClearCommand.ExecuteAsync(null);
         Assert.Equal("지웠습니다", model.ClearResult);
     }
 
+    [AvaloniaFact]
+    public void 화면이_브라우저를_붙여_옥션을_열고_띄우지_못하면_안내한다()
+    {
+        var browser = new FakeBrowser();
+        var view = new AuctionView { DataContext = new AuctionModel(new FakeBrowsers(browser)) };
+        var (place, failure) = (view.FindControl<Panel>("Browser")!, view.FindControl<StackPanel>("Failure")!);
+        Assert.Equal([browser.View], place.Children);
+        Assert.Equal([Home], browser.Opened);
+        Assert.Equal((true, false), (place.IsVisible, failure.IsVisible));
+
+        browser.Fail();
+        Assert.Equal((false, true), (place.IsVisible, failure.IsVisible));
+    }
+
     [Fact]
     public async Task 지우지_못하면_알린다()
     {
-        var model = new AuctionModel("unused");
+        var model = new AuctionModel(new FakeBrowsers());
         model.Attach(new FakeBrowser { IsBroken = true });
         await model.ClearCommand.ExecuteAsync(null);
         Assert.Equal("지우지 못했습니다", model.ClearResult);
-    }
-
-    private sealed class FakeBrowser : IAuctionBrowser
-    {
-        public event Action<Uri>? Moved;
-        public List<string> Opened { get; } = [];
-        public bool IsCleared { get; private set; }
-        public bool IsBroken { get; init; }
-
-        public void Move(string address) => Moved?.Invoke(new Uri(address));
-        public void Open(Uri address) => Opened.Add(address.AbsoluteUri);
-        public void Back() { }
-        public void Reload() { }
-        public Task ClearDataAsync()
-        {
-            IsCleared = !IsBroken;
-            return IsBroken ? Task.FromException(new InvalidOperationException()) : Task.CompletedTask;
-        }
     }
 }

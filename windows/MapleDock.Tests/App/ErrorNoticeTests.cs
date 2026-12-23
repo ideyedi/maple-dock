@@ -173,7 +173,7 @@ public class ErrorNoticeTests : StoreTests
     public void 기록이_없으면_설정에_여는_단추가_없다()
     {
         var access = new ApiAccess(new MemoryKeyStore(), new MemoryUsageStore(), new AppSettings());
-        var model = new SettingsModel(access, new AuctionModel("unused"), TestApp.NoUpdate(), Notice(Log()));
+        var model = new SettingsModel(access, new AuctionModel(new FakeBrowsers()), TestApp.NoUpdate(), Notice(Log()));
         var window = new Window { Width = 700, Height = 900, Content = new SettingsView { DataContext = model } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
