@@ -39,6 +39,9 @@
     <SolidColorBrush x:Key="BannerSecondaryBrush" Color="#33445C" />
 
     <SolidColorBrush x:Key="StarBrush" Color="#FFCC33" />
+    <!-- 장비 옵션이 어디서 왔는지. 게임의 장비 설명과 같은 갈래다. -->
+    <SolidColorBrush x:Key="AdditionalOptionBrush" Color="#8ED67F" />
+    <SolidColorBrush x:Key="ScrollOptionBrush" Color="#B9A3F0" />
     <SolidColorBrush x:Key="ChartLineBrush" Color="#7C8594" />
     <SolidColorBrush x:Key="GradeLegendaryBrush" Color="#6BCC5C" />
     <SolidColorBrush x:Key="GradeUniqueBrush" Color="#EDC73D" />
@@ -191,6 +194,24 @@
   <Style Selector="Button.onbanner:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource BannerSecondaryBrush}" />
     <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+  <!-- 여럿 가운데 하나를 고르는 버튼. 고른 것은 한 단 올라온 면으로 보인다. -->
+  <Style Selector="Button.choice">
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Padding" Value="12,0" />
+  </Style>
+  <Style Selector="Button.choice /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource SecondaryBrush}" />
+  </Style>
+  <Style Selector="Button.choice:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
+  </Style>
+  <Style Selector="Button.choice.selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
   </Style>
   <!-- 선 그림 하나만 든 정사각형 버튼. -->
   <Style Selector="Button.icon">
