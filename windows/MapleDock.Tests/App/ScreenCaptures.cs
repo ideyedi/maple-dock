@@ -18,46 +18,48 @@ namespace MapleDock.Tests.App;
 /// </summary>
 public class ScreenCaptures : StoreTests
 {
-    [AvaloniaFact]
-    public async Task 화면_캡처()
+    /// <summary>처음 켤 때의 크기와 가장 작은 크기.</summary>
+    [AvaloniaTheory]
+    [InlineData(1200, 800)]
+    [InlineData(1040, 680)]
+    public async Task 화면_캡처(int width, int height)
     {
-        if (Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is not { Length: > 0 } folder) return;
+        if (Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is not { Length: > 0 } root) return;
+        var folder = Path.Combine(root, $"{width}x{height}");
         Directory.CreateDirectory(folder);
         var store = Open();
         await SeedHistory(store);
         await SeedEnhancements(store);
         var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
-        var window = new MainWindow { DataContext = app.Main, Width = 1200, Height = 800 };
+        var window = new MainWindow { DataContext = app.Main, Width = width, Height = height };
         window.Show();
         await Wait(() => app.Names.Any() && !app.Library.IsLoading);
         Save(window, folder, "0-empty");
         app.Main.Selected = app.Row("시험하나");
         var model = (CharacterModel)app.Main.Detail!;
         await Wait(() => model.Overview is OverviewModel && !model.IsRefreshing);
-        await Settle();
-        Save(window, folder, "1-overview");
-        foreach (var page in Enum.GetValues<CharacterPage>().Where(page => page != CharacterPage.Overview))
+        await SavePages(window, folder, model, "1");
+        app.Main.ToggleAuctionSplitCommand.Execute(null);
+        await SavePages(window, folder, model, "2-split");
+        app.Main.ToggleAuctionSplitCommand.Execute(null);
+        foreach (var destination in Enum.GetValues<Destination>())
+        {
+            app.Main.Selected = app.PageRow(destination);
+            await Settle();
+            Save(window, folder, $"3-{destination}");
+        }
+        window.Close();
+    }
+
+    private static async Task SavePages(Window window, string folder, CharacterModel model, string prefix)
+    {
+        foreach (var page in Enum.GetValues<CharacterPage>())
         {
             await model.SelectPageCommand.ExecuteAsync(page);
             await Wait(() => !model.IsRefreshing);
             await Settle();
-            Save(window, folder, $"2-{page}");
+            Save(window, folder, $"{prefix}-{(int)page}-{page}");
         }
-        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
-        app.Main.ToggleAuctionSplitCommand.Execute(null);
-        await Settle();
-        Save(window, folder, "6-split");
-        app.Main.ToggleAuctionSplitCommand.Execute(null);
-        app.Main.Selected = app.PageRow(Destination.Settings);
-        await Settle();
-        Save(window, folder, "3-settings");
-        app.Main.Selected = app.PageRow(Destination.Enhancement);
-        await Settle();
-        Save(window, folder, "4-enhancement");
-        app.Main.Selected = app.PageRow(Destination.Auction);
-        await Settle();
-        Save(window, folder, "5-auction");
-        window.Close();
     }
 
     /// <summary>시험하나(ocid-1)의 지난 열흘. 장비를 바꾼 날, 레벨이 오른 날, 프리셋을 바꾼 날을 섞는다.</summary>
