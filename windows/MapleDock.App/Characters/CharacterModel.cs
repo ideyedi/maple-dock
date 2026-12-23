@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MapleDock.App.Equipment;
@@ -31,8 +32,11 @@ public enum CharacterPage
 internal sealed record CharacterPageTab(CharacterPage Page, string Title, bool IsSelected, string Badge = "")
 {
     public bool HasBadge => Badge.Length > 0;
-    public Avalonia.Media.IBrush Foreground => IsSelected ? ThemeBrushes.Primary : ThemeBrushes.Secondary;
-    public Avalonia.Media.IBrush IndicatorBrush => IsSelected ? ThemeBrushes.Maple : Avalonia.Media.Brushes.Transparent;
+    public IImage Icon => AppAssets.Menu(Page.ToString().ToLowerInvariant());
+    public string AccessibleName => HasBadge ? $"{Title}, 곧 만료 {Badge}건" : Title;
+    public IBrush Foreground => IsSelected ? ThemeBrushes.Primary : ThemeBrushes.Secondary;
+    public IBrush Background => IsSelected ? ThemeBrushes.Raised : Brushes.Transparent;
+    public IBrush IndicatorBrush => IsSelected ? ThemeBrushes.Maple : Brushes.Transparent;
 }
 
 internal sealed record DayValues(GameDate Date, CharacterBasic? Basic, CharacterStat? Stat, ItemEquipment? Equipment);
@@ -77,62 +81,62 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     public bool HasAuction => AuctionCommand is not null;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(HeaderName), nameof(ActiveBasic), nameof(Overview), nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(ActiveBasic), nameof(Overview), nameof(PageContent), nameof(Banner))]
     public partial LatestSnapshot<CharacterBasic>? Basic { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(Overview), nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(Overview), nameof(PageContent), nameof(Banner))]
     public partial LatestSnapshot<CharacterStat>? Stat { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner))]
     public partial LatestSnapshot<ItemEquipment>? Equipment { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner))]
     public partial IReadOnlyList<(string Title, IReadOnlyList<Skill> Skills)>? Skills { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner))]
     public partial LatestSnapshot<SymbolEquipment>? Symbols { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner))]
     public partial LatestSnapshot<HexaMatrix>? HexaMatrix { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner))]
     public partial LatestSnapshot<HexaMatrixStat>? HexaStat { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner))]
     public partial LatestSnapshot<PetEquipment>? Pets { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner))]
     public partial LatestSnapshot<CashItemEquipment>? Cash { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(PageContent), nameof(Banner))]
     public partial IReadOnlyList<ExpirationItem>? ExpirationItems { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner))]
     public partial LatestSnapshot<CharacterScheduler>? Scheduler { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(ActiveBasic), nameof(Overview), nameof(PageContent), nameof(ShowsDayBar), nameof(DayBarText), nameof(CanShowEarlierDay), nameof(CanShowLaterDay))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(ActiveBasic), nameof(Overview), nameof(PageContent), nameof(Banner), nameof(ShowsDayBar), nameof(DayBarText), nameof(CanShowEarlierDay), nameof(CanShowLaterDay))]
     public partial DayValues? Day { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(ActiveBasic), nameof(ShowsDayBar), nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(ActiveBasic), nameof(ShowsDayBar), nameof(PageContent), nameof(Banner))]
     public partial CharacterPage ActivePage { get; private set; } = CharacterPage.Overview;
 
     [ObservableProperty]
     public partial IReadOnlyList<CharacterPageTab> PageTabs { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner), nameof(RefreshText))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     public partial bool IsRefreshing { get; private set; }
 
@@ -140,13 +144,19 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string? Notice { get; private set; }
 
-    public string HeaderName => Basic?.Value.Name ?? "";
+    /// <summary>개요가 아닌 화면에 두는 얇은 배너. 개요는 제 배너가 있다.</summary>
+    public BannerModel? Banner =>
+        !HasOwnBanner && (ActiveBasic ?? Basic?.Value) is { } basic ? BannerModel.Thin(basic, Subtitle) : null;
+
+    private bool HasOwnBanner => ActivePage == CharacterPage.Overview && ActiveBasic is not null && ActiveStat is not null;
 
     /// <summary>과거 기록은 개요와 장비에서만 본다. 성장과 기록은 늘 전체를 다룬다.</summary>
     public CharacterBasic? ActiveBasic =>
         Day is { } day && ActivePage is CharacterPage.Overview or CharacterPage.Equipment
             ? day.Basic
             : Basic?.Value;
+
+    private CharacterStat? ActiveStat => Day is { } day ? day.Stat : Stat?.Value;
 
     public bool ShowsDayBar => Day is not null && ActivePage is CharacterPage.Overview or CharacterPage.Equipment;
 
@@ -164,10 +174,11 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     public bool CanShowLaterDay => LaterDay is not null;
 
     /// <summary>개요 화면. 아직 받지 않았으면 안내.</summary>
-    public object Overview => ActiveBasic is { } basic && (Day is { } day ? day.Stat : Stat?.Value) is { } stat
+    public object Overview => ActiveBasic is { } basic && ActiveStat is { } stat
         ? new OverviewModel(
             basic,
             stat,
+            Day is null ? FetchedText(Oldest(Basic?.FetchedAt, Stat?.FetchedAt)) : "",
             Day is null ? DiagnosticItem.Evaluate(Basic?.Value, Equipment?.Value, Symbols?.Value, HexaMatrix?.Value, ExpirationItems, TodayScheduler?.Value, HasAllDiagnosed) : null,
             Day is null ? CharacterSummaryText.Make(basic, stat, Equipment?.Value, Symbols?.Value, TodayScheduler?.Value) : null)
         : new Guide(EmptyText);
@@ -248,9 +259,13 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         _ => Overview,
     };
 
-    public string Subtitle => IsRefreshing
-        ? "불러오는 중"
-        : ShownFetchedAt is { } at ? $"{at.ToLocalTime():M월 d일 HH:mm} 조회" : "";
+    public string Subtitle => IsRefreshing ? Refreshing : FetchedText(ShownFetchedAt);
+
+    public string RefreshText => IsRefreshing ? Refreshing : "새로고침";
+
+    private const string Refreshing = "불러오는 중";
+
+    private static string FetchedText(DateTimeOffset? fetchedAt) => fetchedAt is { } at ? $"{at.ToLocalTime():M월 d일 HH:mm} 조회" : "";
 
     /// <summary>보고 있는 탭의 자료를 받은 시각. 여럿이면 가장 오래된 것이고, 지난 기록을 보는 화면에는 없다.</summary>
     private DateTimeOffset? ShownFetchedAt => ActivePage switch
@@ -566,16 +581,18 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         var urgent = ExpirationItems is { } items ? ExpirationSummary.From(items).UrgentCount : 0;
         PageTabs =
         [
-            new CharacterPageTab(CharacterPage.Overview, "개요", ActivePage == CharacterPage.Overview),
-            new CharacterPageTab(CharacterPage.Equipment, "장비", ActivePage == CharacterPage.Equipment),
-            new CharacterPageTab(CharacterPage.Skills, "스킬", ActivePage == CharacterPage.Skills),
-            new CharacterPageTab(CharacterPage.Symbols, "심볼", ActivePage == CharacterPage.Symbols),
-            new CharacterPageTab(CharacterPage.Hexa, "HEXA", ActivePage == CharacterPage.Hexa),
-            new CharacterPageTab(CharacterPage.Growth, "성장", ActivePage == CharacterPage.Growth),
-            new CharacterPageTab(CharacterPage.History, "기록", ActivePage == CharacterPage.History),
-            new CharacterPageTab(CharacterPage.Expiration, "만료", ActivePage == CharacterPage.Expiration, urgent > 0 ? urgent.ToString() : ""),
-            new CharacterPageTab(CharacterPage.Scheduler, "일정", ActivePage == CharacterPage.Scheduler),
+            Tab(CharacterPage.Overview, "개요"),
+            Tab(CharacterPage.Equipment, "장비"),
+            Tab(CharacterPage.Skills, "스킬"),
+            Tab(CharacterPage.Symbols, "심볼"),
+            Tab(CharacterPage.Hexa, "HEXA"),
+            Tab(CharacterPage.Growth, "성장"),
+            Tab(CharacterPage.History, "기록"),
+            Tab(CharacterPage.Expiration, "만료", urgent > 0 ? urgent.ToString() : ""),
+            Tab(CharacterPage.Scheduler, "일정"),
         ];
+
+        CharacterPageTab Tab(CharacterPage page, string title, string badge = "") => new(page, title, ActivePage == page, badge);
     }
 
     private async Task ShowBriefly(string text)

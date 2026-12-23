@@ -11,6 +11,17 @@ internal static class AppAssets
 
     public static Bitmap Menu(string name) => Load($"Menu/{name}.png");
 
+    /// <summary>배너 배경. 모르는 계열이면 어느 직업에나 맞는 것.</summary>
+    public static Bitmap Hero(JobBranch branch) => Load($"Hero/{branch switch
+    {
+        JobBranch.Warrior => "warrior",
+        JobBranch.Magician => "magician",
+        JobBranch.Bowman => "bowman",
+        JobBranch.Thief => "thief",
+        JobBranch.Pirate => "pirate",
+        _ => "default",
+    }}.webp");
+
     private static Bitmap Load(string path) => Loaded.GetOrAdd(path, static path =>
     {
         using var file = AssetLoader.Open(new Uri($"avares://MapleDock/Assets/{path}"));

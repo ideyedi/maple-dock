@@ -14,7 +14,7 @@ namespace MapleDock.Tests.App;
 /// <summary>
 /// 시험 자료로 채운 화면을 그림 파일로 떠 본다. 디자인을 고친 뒤 눈으로 확인하는 데 쓴다.
 /// 환경 변수 MAPLEDOCK_SHOTS 에 폴더를 주었을 때만 돌고, 그때는 실제로 그리도록 Skia 를 쓴다(<see cref="TestApplication"/>).
-/// 이미지 주소는 부르지 않으므로 캐릭터·아이콘 그림은 비어 있다.
+/// 이미지 주소는 부르지 않는다. MAPLEDOCK_SHOT_IMAGES 에 그림을 주소의 경로대로 받아 둔 폴더를 주면 그 그림을 쓰고, 없으면 비어 있다.
 /// </summary>
 public class ScreenCaptures : StoreTests
 {
@@ -35,6 +35,11 @@ public class ScreenCaptures : StoreTests
         window.Show();
         await Wait(() => app.Names.Any() && !app.Library.IsLoading);
         Save(window, folder, "0-empty");
+        var switcher = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "SwitcherButton");
+        switcher.Flyout!.ShowAt(switcher);
+        await Settle();
+        Save(TopLevel.GetTopLevel((Control)((Flyout)switcher.Flyout).Content!)!, folder, "0-switcher");
+        switcher.Flyout.Hide();
         app.Main.Selected = app.Row("시험하나");
         var model = (CharacterModel)app.Main.Detail!;
         await Wait(() => model.Overview is OverviewModel && !model.IsRefreshing);
@@ -49,6 +54,40 @@ public class ScreenCaptures : StoreTests
             Save(window, folder, $"3-{destination}");
         }
         window.Close();
+    }
+
+    /// <summary>계열마다 배너를 폭을 바꿔 가며 그린다. 글자와 그림이 겹치지 않는지, 글자가 배경에서 잘 읽히는지 본다.</summary>
+    [AvaloniaFact]
+    public async Task 배너_캡처()
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is not { Length: > 0 } folder) return;
+        Directory.CreateDirectory(folder);
+        double[] widths = [368, 448, 520, 700, 768, 928, 1300];
+        foreach (var job in new[] { "히어로", "비숍", "메르세데스", "제논", "은월", "레테", "초보자" })
+        {
+            var rows = new StackPanel { Spacing = 10, Margin = new(10) };
+            foreach (var width in widths)
+            {
+                var banner = new BannerModel { Name = "아주긴이름의시험캐릭터", Affiliation = $"스카니아 · {job} · 시험길드 길드", Job = job, WorldImage = new("https://ssl.nexon.com/s2/game/maplestory/renewal/common/world_icon/icon_8.png") };
+                rows.Children.Add(new WrapPanel
+                {
+                    ItemSpacing = 10,
+                    LineSpacing = 10,
+                    Children =
+                    {
+                        Banner(banner with { CombatPower = "1억 2345만 6780", SummaryText = "", CharacterImage = new("https://example.com/person.png") }),
+                        Banner(banner with { CombatPower = "123억 4567만 8901", SummaryText = "", CharacterImage = new("https://example.com/person.png") }),
+                        Banner(banner with { Note = " · 12월 23일 16:54 조회" }),
+                    },
+                });
+                CharacterBanner Banner(BannerModel model) => new() { Width = width, DataContext = model };
+            }
+            var window = new Window { Width = 2650, Height = 2300, Content = rows };
+            window.Show();
+            await Settle();
+            Save(window, folder, $"banner-{job}");
+            window.Close();
+        }
     }
 
     private static async Task SavePages(Window window, string folder, CharacterModel model, string prefix)
@@ -115,7 +154,7 @@ public class ScreenCaptures : StoreTests
         await Loader(server, store, perDay: 1000).LoadEnhancementsAsync(await store.EnhancementPlanAsync(account, last.AddDays(-5), last));
     }
 
-    private static void Save(Window window, string folder, string name)
+    private static void Save(TopLevel window, string folder, string name)
     {
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();

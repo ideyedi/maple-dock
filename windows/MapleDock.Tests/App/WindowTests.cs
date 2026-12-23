@@ -122,7 +122,7 @@ public class WindowTests : StoreTests
         Assert.Equal(3, server.Requests.Count);
         var model = Assert.IsType<CharacterModel>(app.Main.Detail);
         await Until(() => model.Overview is OverviewModel);
-        Assert.Equal("1000", ((OverviewModel)model.Overview).CombatPower);
+        Assert.Equal("1000", ((OverviewModel)model.Overview).Banner.CombatPower);
         Assert.Null(model.Notice);
     }
 

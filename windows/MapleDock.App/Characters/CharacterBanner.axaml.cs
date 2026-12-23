@@ -1,0 +1,93 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Media.Immutable;
+
+namespace MapleDock.App.Characters;
+
+public sealed partial class CharacterBanner : UserControl
+{
+    public CharacterBanner() => InitializeComponent();
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        Arrange(Bounds.Width);
+    }
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (e.WidthChanged) Arrange(e.NewSize.Width);
+    }
+
+    private void Arrange(double width)
+    {
+        if (DataContext is not BannerModel model) return;
+        // 폭을 알기 전에도 높이는 정해져 있어 아래 내용이 밀리지 않는다.
+        Frame.Height = model.IsFull ? BannerLayout.FullHeight : BannerLayout.ThinHeight;
+        if (width <= 0) return;
+
+        var text = new BannerText(UnitWidth(model.Name, NameText), UnitWidth(model.Affiliation + model.Note, AffiliationText), UnitWidth(model.CombatPower ?? "", CombatPowerText));
+        var layout = model.IsFull ? BannerLayout.Full(width, text, model.CharacterImage is not null) : BannerLayout.Thin(width, text);
+        Words.Margin = layout.TextMargin;
+        NameText.FontSize = layout.NameSize;
+        AffiliationText.FontSize = NoteText.FontSize = BannerLayout.AffiliationSize;
+        if (model.IsFull) CombatPowerText.FontSize = layout.PowerSize;
+
+        Illustration.IsVisible = layout.Illustration is not null;
+        if (layout.Illustration is { } illustration) Place(Illustration, illustration);
+        Character.IsVisible = layout.CharacterLeft is not null;
+        if (layout.CharacterLeft is { } left) Place(Character, new Rect(left, BannerLayout.CharacterTop, BannerLayout.CharacterSize, BannerLayout.CharacterSize));
+
+        // 배경은 폭에 맞추고 아래쪽을 남긴다. 좁으면 높이에 맞춘다.
+        var backdrop = model.Backdrop.Size;
+        var height = Math.Max(layout.Height, width * backdrop.Height / backdrop.Width);
+        Place(Backdrop, new Rect(0, layout.Height - height, width, height));
+
+        Veil.Background = VeilBrush(layout, width);
+        Veil.ZIndex = layout.IsStacked ? 1 : 0;
+        IllustrationLayer.ZIndex = layout.IsStacked ? 0 : 1;
+    }
+
+    private static void Place(Control control, Rect place)
+    {
+        (control.Width, control.Height) = (place.Width, place.Height);
+        Canvas.SetLeft(control, place.X);
+        Canvas.SetTop(control, place.Y);
+    }
+
+    /// <summary>글자 뒤를 밝게 하는 흰 막. 위아래로 나눈 배너에서는 아래에서 위로, 나머지는 왼쪽에서 오른쪽으로 옅어진다.</summary>
+    private static ImmutableLinearGradientBrush VeilBrush(BannerLayout layout, double width)
+    {
+        static ImmutableGradientStop Stop(double offset, double opacity) => new(offset, Color.FromArgb((byte)(opacity * 255), 255, 255, 255));
+        if (layout.IsStacked)
+        {
+            return new ImmutableLinearGradientBrush([Stop(0, 0.9), Stop(0.56, 0.85), Stop(0.74, 0)],
+                startPoint: new RelativePoint(0, 1, RelativeUnit.Relative), endPoint: new RelativePoint(0, 0, RelativeUnit.Relative));
+        }
+        var end = Math.Min(1, layout.TextRight / width);
+        return new ImmutableLinearGradientBrush([Stop(0, 0.72), Stop(end, 0.55), Stop(Math.Min(1, end + 0.22), 0)],
+            startPoint: new RelativePoint(0, 0, RelativeUnit.Relative), endPoint: new RelativePoint(1, 0, RelativeUnit.Relative));
+    }
+
+    private static double UnitWidth(string text, TextBlock like)
+    {
+        const double size = 100;
+        var typeface = new Typeface(like.FontFamily, like.FontStyle, like.FontWeight);
+        return new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, size, null).Width / size;
+    }
+
+    private async void OnCopySummary(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BannerModel { SummaryText: { } text }) return;
+        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+        await clipboard.SetTextAsync(text);
+        CopySummaryButton.Content = "요약 복사됨";
+        await Task.Delay(TimeSpan.FromSeconds(1.5));
+        CopySummaryButton.Content = "요약 복사";
+    }
+}

@@ -1,5 +1,6 @@
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using MapleDock.App.Characters;
 using MapleDock.App.Shared;
 using MapleDock.Core.Models;
 
@@ -20,19 +21,15 @@ public sealed record DiagnosticRowModel(string Title, string Detail, string Glyp
 public sealed class OverviewModel(
     CharacterBasic basic,
     CharacterStat stat,
+    string fetchedText,
     IReadOnlyList<DiagnosticItem>? diagnostics = null,
     string? summaryText = null)
 {
-    public CharacterBasic Basic { get; } = basic;
-    public string Affiliation { get; } = string.Join(
-        " · ", new[] { basic.World, basic.Job, basic.Guild is { } guild ? $"{guild} 길드" : null }.OfType<string>());
-    public string CombatPower { get; } = stat.CombatPower?.ToKoreanGrouped() ?? "-";
+    public BannerModel Banner { get; } = BannerModel.Full(basic, stat.CombatPower?.ToKoreanGrouped() ?? "-", summaryText);
+
+    /// <summary>조회 시각. 지난 기록이면 비어 있다.</summary>
+    public string FetchedText { get; } = fetchedText;
     public IReadOnlyList<IReadOnlyList<StatGroup>> Columns { get; } = StatGroup.Columns(stat);
-    public Uri? WorldImage { get; } = MapleImage.World(basic.World);
-    public string GuildText { get; } = basic.Guild is { } name ? $"{name} 길드" : "";
-    public bool HasGuild => GuildText.Length > 0;
-    public string? SummaryText { get; } = summaryText;
-    public bool HasSummaryText => SummaryText is not null;
     public IReadOnlyList<DiagnosticRowModel> Diagnostics { get; } =
         diagnostics is { Count: > 0 } ? [.. diagnostics.Select(DiagnosticRowModel.From)] : [];
     public bool HasDiagnostics => Diagnostics.Count > 0;

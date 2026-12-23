@@ -313,7 +313,7 @@ public class CharacterModelTests : StoreTests
         Assert.Equal($"주간 보스 결정석 {(isOld ? 4 : 3)} / 12", Assert.IsType<SchedulerModel>(model.PageContent).CrystalSummary);
         Assert.Contains(isOld ? "4 / 12" : "3 / 12", Summary());
 
-        string Summary() => Assert.IsType<OverviewModel>(model.Overview).SummaryText!;
+        string Summary() => Assert.IsType<OverviewModel>(model.Overview).Banner.SummaryText!;
     }
 
     [AvaloniaFact]
@@ -344,6 +344,8 @@ public class CharacterModelTests : StoreTests
         {
             await model.SelectPageCommand.ExecuteAsync(page);
             Assert.Equal((page, daysAgo is { } days ? $"{now.AddDays(-days).ToLocalTime():M월 d일 HH:mm} 조회" : ""), (page, model.Subtitle));
+            // 개요는 배너를 제 화면에 두고, 나머지는 얇은 배너에 시각을 적는다.
+            Assert.Equal(page == CharacterPage.Overview ? null : model.Subtitle.Length == 0 ? "" : $" · {model.Subtitle}", model.Banner?.Note);
         }
         await model.ShowDayAsync(GameDate.Containing(now.AddDays(-10)));
         Assert.Equal("", model.Subtitle);

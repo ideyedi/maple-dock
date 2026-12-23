@@ -33,6 +33,11 @@
     <SolidColorBrush x:Key="MapleSoftBrush" Color="#26F68600" />
     <SolidColorBrush x:Key="OnMapleBrush" Color="#1C1304" />
 
+    <!-- 배너는 밝은 그림이라 글자가 어둡다. -->
+    <SolidColorBrush x:Key="BannerBrush" Color="#DFF0FF" />
+    <SolidColorBrush x:Key="BannerTextBrush" Color="#1B2738" />
+    <SolidColorBrush x:Key="BannerSecondaryBrush" Color="#33445C" />
+
     <SolidColorBrush x:Key="StarBrush" Color="#FFCC33" />
     <SolidColorBrush x:Key="ChartLineBrush" Color="#7C8594" />
     <SolidColorBrush x:Key="GradeLegendaryBrush" Color="#6BCC5C" />
@@ -171,6 +176,21 @@
   <Style Selector="Button.ghost:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <!-- 밝은 배너 위의 버튼. -->
+  <Style Selector="Button.onbanner">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+  <Style Selector="Button.onbanner /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BannerTextBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+  <Style Selector="Button.onbanner:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BannerSecondaryBrush}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
   </Style>
   <!-- 선 그림 하나만 든 정사각형 버튼. -->
   <Style Selector="Button.icon">
