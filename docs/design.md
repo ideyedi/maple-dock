@@ -190,6 +190,11 @@ Avalonia 앱의 Mac 옥션(`windows/MapleDock.App/Auction/WebKit`):
 - 릴리스 빌드에도 개발용 권한 `get-task-allow` 가 들어간다. `CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO` 로 끄면 샌드박스까지 함께 빠지므로, 권한 목록에서 그것만 지우고 다시 서명한다
 - 공증 없는 앱은 받은 쪽이 시스템 설정 > 개인정보 보호 및 보안에서 "그래도 열기"를 눌러야 한다. 로그인 암호가 필요하고 버튼은 실행 시도 뒤 약 1시간만 보인다
 - `scripts/package.sh`(PR 30): 커밋하지 않은 변경이 있으면 시작하지 않는다. 서명 전에 `strip -S` 로 디버그 심볼을 지우고 hardened runtime 을 켠다. 빌드 경로가 남았거나, 권한이 샌드박스와 나가는 네트워크 둘이 아니거나, hardened runtime 이 꺼져 있으면 묶지 않고 멈춘다. 끝나면 SHA-256, CDHash, 커밋 해시를 출력한다
+- `scripts/package-avalonia.sh <번들 ID>`: Avalonia 앱을 Native AOT 로 만들어 `dist/MapleDock-avalonia-mac.zip` 으로 묶는다. 번들 ID 는 키체인 이름의 앞부분이기도 해서 기본값 없이 매번 적는다. 시험할 때는 다른 ID 를 써야 실제 키와 로그인에 닿지 않는다
+  - 권한은 셋이다: 샌드박스, 나가는 네트워크, `com.apple.security.cs.disable-library-validation`. 임시 서명에는 팀 ID 가 없어 라이브러리 검증을 켜 두면 함께 넣은 Skia 등을 싣지 못한다. 팀 서명을 하게 되면 뺄 수 있는지 다시 확인한다
+  - `package.sh` 와 같은 검사(커밋하지 않은 변경, 서명, hardened runtime, 권한 목록, 빌드 경로)에, 넣기로 한 라이브러리만 들었는지와 macOS 밖의 라이브러리에 기대지 않는지를 더했다
+  - Homebrew 의 .NET 에 든 런타임은 Homebrew 의 OpenSSL 에 묶인다. `Directory.Build.props` 가 AOT 로 만들 때만 SDK 에 든 런타임을 못 찾게 해 NuGet 의 공식 런타임을 받는다
+  - AOT 는 의존하는 패키지가 달라 잠금 파일(`packages.aot.lock.json`)이 따로다. 패키지나 .NET SDK 의 버전이 바뀌면 `dotnet restore MapleDock.App -p:PublishAot=true` 로 갱신한다
 
 ## 키 형태 검사
 

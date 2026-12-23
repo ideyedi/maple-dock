@@ -41,8 +41,8 @@
 - `windows/`: 윈도우 앱 (.NET 10, Avalonia 12.2.2, SQLite, WebView2)
   - `MapleDock.Core`: Mac 과 같은 경계의 공용 로직
   - `MapleDock.App`: Avalonia 화면
-  - `MapleDock.Tests` / `MapleDock.WindowsTests`: 단위·화면·윈도우 전용 시험
-- `scripts/`: Mac 배포 묶음(`package.sh`)과 API 키 형태 검사(`key-scan.sh`)
+  - `MapleDock.Tests` / `MapleDock.WindowsTests` / `MapleDock.MacTests`: 단위·화면·운영체제별 시험
+- `scripts/`: Mac 배포 묶음(`package.sh`, `package-avalonia.sh`)과 API 키 형태 검사(`key-scan.sh`)
 - `docs/`: 기획, 설계, 초안, 작업 프롬프트
 
 ## 시작하기
@@ -101,6 +101,16 @@ dotnet publish MapleDock.App -c Release -r win-x64 --self-contained -p:RestoreLo
 ```
 
 GitHub Actions 는 빌드와 시험만 하고 파일을 올리지 않습니다. 배포용 `MapleDock-win-x64.zip` 은 위 `publish` 결과에 WebView2 SDK 라이선스(`WebView2-LICENSE.txt`)를 넣어 직접 묶습니다.
+
+### Avalonia 앱을 Mac 에서
+
+`windows/` 의 앱은 Mac 에서도 빌드됩니다(Xcode 와 .NET 10 SDK 필요).
+
+```sh
+cd windows
+dotnet run --project MapleDock.MacTests
+../scripts/package-avalonia.sh <번들 ID>
+```
 
 ### API 키 형태 검사
 

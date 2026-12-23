@@ -9,4 +9,12 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RuntimeIdentifiers>win-x64;osx-arm64</RuntimeIdentifiers>
   </PropertyGroup>
+  <!-- Mac 배포(Native AOT). 의존하는 패키지가 달라 잠금 파일을 따로 둔다. -->
+  <PropertyGroup Condition="'$(PublishAot)' == 'true'">
+    <NuGetLockFilePath>packages.aot.lock.json</NuGetLockFilePath>
+    <RuntimeIdentifiers>osx-arm64</RuntimeIdentifiers>
+    <!-- Homebrew 의 .NET 에 든 런타임은 Homebrew 의 OpenSSL 에 묶여 다른 Mac 에서 뜨지 않는다. 못 찾게 해 NuGet 의 공식 런타임을 받는다. -->
+    <NetCoreTargetingPackRoot>$(MSBuildThisFileDirectory)no-bundled-packs</NetCoreTargetingPackRoot>
+    <AllowMissingPrunePackageData>true</AllowMissingPrunePackageData>
+  </PropertyGroup>
 </Project>

@@ -1,0 +1,101 @@
+#!/bin/zsh
+# Avalonia 앱을 Mac 용 MapleDock.app 으로 만들어 dist/MapleDock-avalonia-mac.zip 으로 묶는다.
+# 쓰는 법: scripts/package-avalonia.sh <번들 ID>
+set -euo pipefail
+
+root=${0:A:h:h}
+fail() { print -u2 "$1"; exit 1 }
+
+(( $# == 1 )) || fail "번들 ID 를 적어 주세요. 예: scripts/package-avalonia.sh qa.mapledock.app"
+id=$1
+[[ $id =~ '^[A-Za-z0-9.-]+$' ]] || fail "번들 ID 에 쓸 수 없는 글자가 있습니다: $id"
+[[ -z $(git -C "$root" status --porcelain) ]] || fail "커밋하지 않은 변경이 있습니다."
+
+build=$(mktemp -d)
+trap '/bin/rm -rf "$build"' EXIT
+
+dotnet publish "$root/windows/MapleDock.App" \
+    -c Release -r osx-arm64 \
+    --artifacts-path "$build/artifacts" -o "$build/out" \
+    -p:PublishAot=true -p:AppId="$id" \
+    -p:RestoreLockedMode=true \
+    -v quiet -nologo
+
+app="$build/MapleDock.app"
+code="$app/Contents/MacOS"
+mkdir -p "$code" "$app/Contents/Resources"
+libraries=(libAvaloniaNative libHarfBuzzSharp libMapleDockWeb libSkiaSharp libe_sqlite3)
+[[ "$(cd "$build/out" && print -l *.dylib)" == "$(print -l ${^libraries}.dylib)" ]] || fail "라이브러리 목록이 다릅니다."
+for name in MapleDock ${^libraries}.dylib; do
+    # 쓰지 않는 인텔용 코드와 빌드 경로가 든 디버그 심볼은 뺀다. 서명이 깨지므로 서명하기 전에 한다.
+    lipo "$build/out/$name" -thin arm64 -output "$code/$name" 2>/dev/null || cp "$build/out/$name" "$code/$name"
+    chmod 755 "$code/$name"
+    strip -S "$code/$name" 2>/dev/null
+done
+
+icons="$build/AppIcon.iconset"
+mkdir "$icons"
+source_icons="$root/MapleDock/MapleDock/Assets.xcassets/AppIcon.appiconset"
+for size in 16 32 128 256 512; do
+    cp "$source_icons/icon-$size.png" "$icons/icon_${size}x$size.png"
+    cp "$source_icons/icon-$((size * 2)).png" "$icons/icon_${size}x$size@2x.png"
+done
+iconutil -c icns "$icons" -o "$app/Contents/Resources/AppIcon.icns"
+
+version=$(dotnet msbuild "$root/windows/MapleDock.App" -getProperty:Version)
+cat > "$app/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key><string>ko</string>
+    <key>CFBundleExecutable</key><string>MapleDock</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundleIdentifier</key><string>$id</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleName</key><string>MapleDock</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>$version</string>
+    <key>CFBundleVersion</key><string>$version</string>
+    <key>LSMinimumSystemVersion</key><string>26.0</string>
+    <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+PLIST
+
+# 임시 서명에는 팀 ID 가 없어, 라이브러리 검증을 끄지 않으면 함께 넣은 라이브러리를 싣지 못한다.
+expected='{"com.apple.security.app-sandbox":true,"com.apple.security.cs.disable-library-validation":true,"com.apple.security.network.client":true}'
+print -r -- "$expected" | plutil -convert xml1 -o "$build/entitlements.plist" -
+for library in "$code"/*.dylib; do codesign --force --sign - --options runtime "$library" 2>/dev/null; done
+codesign --force --sign - --options runtime --entitlements "$build/entitlements.plist" "$app"
+
+codesign --verify --deep --strict "$app"
+signature=$(codesign -dvvv "$app" 2>&1)
+[[ $signature == *"flags="*"runtime"* ]] || fail "hardened runtime 이 꺼져 있습니다."
+
+codesign -d --entitlements "$build/signed.plist" --xml "$app" 2>/dev/null
+granted=$(plutil -convert json -o - "$build/signed.plist" | /usr/bin/python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin), sort_keys=True, separators=(",", ":")))')
+[[ $granted == "$expected" ]] || fail "권한이 정한 셋이 아닙니다: $granted"
+
+# macOS 에 든 것과 함께 넣은 것 말고 다른 라이브러리에 기대면 다른 Mac 에서 뜨지 않는다.
+for file in "$code"/*; do
+    own=$(otool -D "$file" | tail -n +2)
+    otool -L "$file" | tail -n +2 | awk '{print $1}' | while read -r needed; do
+        [[ $needed == "$own" || $needed == /usr/lib/* || $needed == /System/Library/* ]] \
+            || fail "${file:t} 이 macOS 밖의 라이브러리에 기댑니다: $needed"
+    done
+done
+
+leaks=$(LC_ALL=C grep -rlaF -e '/Users/' -e '/opt/homebrew' -e "$root/" -e "$build/" -e "${build:A}/" "$app" || true)
+[[ -z $leaks ]] || fail "빌드한 Mac 의 경로가 남아 있습니다: $leaks"
+
+mkdir -p "$root/dist"
+# zip 명령은 앱 꾸러미의 확장 속성을 잃을 수 있어 ditto 를 쓴다.
+zip="$root/dist/MapleDock-avalonia-mac.zip"
+ditto -c -k --keepParent "$app" "$zip"
+
+print "파일     $zip"
+print "번들 ID  $id"
+print "SHA-256  $(shasum -a 256 "$zip" | cut -d' ' -f1)"
+print "CDHash   $(print -r -- "$signature" | sed -n 's/^CDHash=//p')"
+print "커밋     $(git -C "$root" rev-parse HEAD)"
