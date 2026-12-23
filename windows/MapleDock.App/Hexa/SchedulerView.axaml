@@ -49,9 +49,11 @@
       </StackPanel>
     </DataTemplate>
   </UserControl.DataTemplates>
-  <ScrollViewer>
+  <ScrollViewer x:Name="Scroller">
     <StackPanel Margin="16" Spacing="12">
-      <Grid ColumnDefinitions="*,Auto">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <Button Grid.Column="2" x:Name="BossButton" Classes="ghost" Content="보스컷" Click="OnShowBoss"
+                ToolTip.Tip="아래의 보스로 내려갑니다" IsVisible="{Binding HasBossCut}" />
         <CheckBox Content="인게임 등록 항목만 보기" IsChecked="{Binding RegisteredOnly}" />
         <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding CrystalSummary}"
                    VerticalAlignment="Center" IsVisible="{Binding HasCrystalSummary}" />
@@ -60,7 +62,7 @@
       <TextBlock Classes="secondary" Text="조건에 맞는 스케줄러 항목이 없습니다."
                  HorizontalAlignment="Center" Margin="0,40" IsVisible="{Binding IsEmpty}" />
 
-      <ItemsControl ItemsSource="{Binding Sections}">
+      <ItemsControl x:Name="SectionList" ItemsSource="{Binding Sections}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
@@ -110,7 +112,7 @@
                           </Panel>
                           <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FullName}" />
-                            <TextBlock Classes="muted" FontSize="11" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+                            <TextBlock Classes="muted" FontSize="11" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasDetail}" />
                           </StackPanel>
                           <ItemsControl Grid.Column="2" ItemsSource="{Binding Cut.Lines}" VerticalAlignment="Center"
                                         IsVisible="{Binding Cut, Converter={x:Static ObjectConverters.IsNotNull}}">

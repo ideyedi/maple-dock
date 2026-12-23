@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App.Hexa;
@@ -142,7 +143,7 @@ public class SchedulerModelTests
     public void 포스가_모자라거나_방어율_무시가_모자라면_그렇게_적는다()
     {
         var model = new SchedulerModel(Bosses, Cut(new(265, 70, 700, 200, 50_000_000), []));
-        Assert.Equal("하드 · 주간 · 포스 200 부족", Row(model, "진 힐라").Detail);
+        Assert.Equal("하드 · 주간 · 포스 -200", Row(model, "진 힐라").Detail);
         Assert.Equal(["방무 부족"], Lines(model, "선택받은 세렌"));
         Assert.DoesNotContain(model.Sections.Single().Cut!.Forms[0].Choices, choice => choice.Boss.Name is "선택받은 세렌" or "유피테르");
     }
@@ -178,6 +179,22 @@ public class SchedulerModelTests
         Assert.Equal(2, shown.OfType<ComboBox>().Count());
         Assert.Contains(shown.OfType<TextBlock>(), text => text.Text == "흙도핑 9분");
         Assert.Empty(shown.Where(control => control.TranslatePoint(new(control.Bounds.Width, 0), window)!.Value.X > width).Select(control => $"{control.GetType().Name} {(control as TextBlock)?.Text}"));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void 보스컷_버튼을_누르면_보스로_내려간다()
+    {
+        var scheduler = Bosses with { Daily = [.. Enumerable.Range(0, 60).Select(index => Entry($"시험 {index}", isRegistered: true))] };
+        var cut = new BossCutModel(BossTable.Current, scheduler.Boss, new(265, 92, 1350, 200, 1), default, [], (_, _) => Task.FromResult(true));
+        var window = new Window { Width = 600, Height = 500, Content = new SchedulerView { DataContext = new SchedulerModel(scheduler, cut) } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var title = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "보스" && text.Classes.Contains("section"));
+        Assert.True(title.TranslatePoint(default, window)!.Value.Y > 500);
+        window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "BossButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.InRange(title.TranslatePoint(default, window)!.Value.Y, 0, 250);
         window.Close();
     }
 

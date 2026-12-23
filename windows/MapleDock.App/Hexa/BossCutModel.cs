@@ -17,7 +17,7 @@ internal sealed record BossChoice(Boss Boss)
 internal sealed record BossCutLine(string Text, IBrush Brush);
 
 /// <summary>보스 한 칸에 보일 보스컷.</summary>
-/// <param name="Shortage">모자란 포스. 없으면 null.</param>
+/// <param name="Shortage">"포스 -180"처럼 짧게. 모자라지 않으면 null.</param>
 internal sealed record BossCutCell(IReadOnlyList<BossCutLine> Lines, string Tip, string? Shortage, bool IsClearable);
 
 /// <summary>한 도핑에서 혼자 잡아 본 보스와 걸린 시간을 적는 칸.</summary>
@@ -180,7 +180,7 @@ internal sealed partial class BossCutModel : ObservableObject
         var owned = boss.Force == BossForce.Arcane ? state.Arcane : state.Authentic;
         if (boss.Force != BossForce.None) tip.Add($"{(boss.Force == BossForce.Arcane ? "아케인포스" : "어센틱포스")} {owned} / {required}");
         tip.Add($"HP 약 {HpText(boss.Hp)} · {table.Minutes}분 · 최대 {boss.Party}명");
-        return new BossCutCell(lines, string.Join('\n', tip), boss.Force != BossForce.None && owned < required ? $"포스 {required - owned} 부족" : null, isClearable);
+        return new BossCutCell(lines, string.Join('\n', tip), boss.Force != BossForce.None && owned < required ? $"포스 -{required - owned}" : null, isClearable);
     }
 
     private bool Lands(Boss boss) => boss.Phases.All(phase => BossEstimate.Landed(boss.Force, phase, state) > 0);

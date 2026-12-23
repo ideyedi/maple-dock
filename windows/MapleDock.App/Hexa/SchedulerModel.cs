@@ -103,6 +103,8 @@ internal sealed partial class SchedulerModel : ObservableObject
 
     public bool HasCrystalSummary => CrystalSummary is not null;
 
+    public bool HasBossCut => cut is not null && scheduler.Boss.Count > 0;
+
     partial void OnRegisteredOnlyChanged(bool value) => Rebuild();
 
     [RelayCommand]
