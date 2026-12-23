@@ -30,7 +30,7 @@ public class ScreenCaptures : StoreTests
         var store = Open();
         await SeedHistory(store);
         await SeedEnhancements(store);
-        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), new StubTransport(address => Sample(address) is { } json ? (200, json) : Server.Answer(address)));
         var window = new MainWindow { DataContext = app.Main, Width = width, Height = height };
         window.Show();
         await Wait(() => app.Names.Any() && !app.Library.IsLoading);
@@ -54,6 +54,44 @@ public class ScreenCaptures : StoreTests
             Save(window, folder, $"3-{destination}");
         }
         window.Close();
+    }
+
+    /// <summary>보여 줄 내용이 없을 때의 안내.</summary>
+    [AvaloniaFact]
+    public async Task 빈_화면_캡처()
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is not { Length: > 0 } folder) return;
+        Directory.CreateDirectory(folder);
+        var noCharacter = new StubTransport(200, """{"account_list":[]}""");
+        var offline = new StubTransport(_ => throw new HttpRequestException());
+        var offlineLater = new StubTransport(address => address.AbsolutePath.EndsWith("character/list", StringComparison.Ordinal) ? Server.Answer(address) : throw new HttpRequestException());
+        await Capture("key", new TestApp(Open(), new MemoryKeyStore(null), noCharacter));
+        await Capture("character", new TestApp(Open(), new MemoryKeyStore("dummy"), noCharacter));
+        await Capture("offline", new TestApp(Open(), new MemoryKeyStore("dummy"), offline));
+        await Capture("offline-character", new TestApp(Open(), new MemoryKeyStore("dummy"), offlineLater), CharacterPage.Skills);
+        await Capture("history", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), CharacterPage.History);
+        await Capture("growth", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), CharacterPage.Growth);
+        await Capture("enhancement", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), destination: Destination.Enhancement);
+
+        async Task Capture(string name, TestApp app, CharacterPage? page = null, Destination? destination = null)
+        {
+            var window = new MainWindow { DataContext = app.Main, Width = 1040, Height = 680 };
+            window.Show();
+            await Settle();
+            await Wait(() => !app.Library.IsLoading);
+            if (page is { } tab)
+            {
+                app.Main.Selected = app.Row("시험하나");
+                var model = (CharacterModel)app.Main.Detail!;
+                await Wait(() => !model.IsRefreshing);
+                await model.SelectPageCommand.ExecuteAsync(tab);
+                await Wait(() => !model.IsRefreshing);
+            }
+            if (destination is { } target) app.Main.Selected = app.PageRow(target);
+            await Settle();
+            Save(window, folder, $"empty-{name}");
+            window.Close();
+        }
     }
 
     /// <summary>계열마다 배너를 폭을 바꿔 가며 그린다. 글자와 그림이 겹치지 않는지, 글자가 배경에서 잘 읽히는지 본다.</summary>
@@ -99,6 +137,38 @@ public class ScreenCaptures : StoreTests
             await Settle();
             Save(window, folder, $"{prefix}-{(int)page}-{page}");
         }
+    }
+
+    /// <summary>시험 자료에 없는 스킬·심볼·HEXA·펫·캐시·일정. 모두 지어낸 값이다.</summary>
+    private static string? Sample(Uri address)
+    {
+        const string icon = "https://example.com/icon.png";
+        string Day(int days) => DateTimeOffset.Now.AddDays(days).ToString("yyyy-MM-ddT23:59+09:00");
+        string Each(int count, Func<int, string> item) => string.Join(",", Enumerable.Range(0, count).Select(item));
+        string Skill(string name, int level) =>
+            $$"""{"skill_name":"{{name}}","skill_level":{{level}},"skill_icon":"{{icon}}","skill_description":"[마스터 레벨 : 30]\n앞에 있는 적을 여러 번 공격한다.","skill_effect":"MP 120 소비, 최대 8명의 적을 450%의 데미지로 6번 공격"}""";
+        string Boss(int index, string name, string difficulty, string cycle, bool clear) =>
+            $$"""{"content_name":"{{name}}","difficulty":"{{difficulty}}","cycle":"{{cycle}}","list_order_no":{{index}},"registration_flag":"true","complete_flag":"{{(clear ? "true" : "false")}}"}""";
+        string Content(string name, int now, int max) => $$"""{"content_name":"{{name}}","type":"contents","registration_flag":"true","now_count":{{now}},"max_count":{{max}} }""";
+        string Stat(int slot, string main, int level) =>
+            $$"""{"slot_id":{{slot}},"main_stat_name":"{{main}}","main_stat_level":{{level}},"sub_stat_name_1":"보스 데미지 증가","sub_stat_level_1":6,"sub_stat_name_2":"주력 스탯 증가","sub_stat_level_2":7,"stat_grade":20}""";
+        return address.AbsolutePath.Split("v1/")[1] switch
+        {
+            "character/skill" => $$"""{"character_skill":[{{Each(address.Query("character_skill_grade") switch { "6" => 6, "5" => 14, "4" => 11, "hyperpassive" => 9, "1.5" or "2.5" => 0, _ => 5 }, n => Skill($"{address.Query("character_skill_grade")}차 {(n % 4 == 1 ? "아주 긴 이름의 " : "")}시험 스킬 {n + 1}", n * 7 % 30 + 1))}}]}""",
+            "character/link-skill" => $$"""{"character_link_skill":[{{Each(12, n => Skill($"시험 링크 {n + 1}", n % 3 + 1))}}],"character_owned_link_skill":{{Skill("시험 내 링크", 2)}} }""",
+            "character/symbol-equipment" => $$"""{"symbol":[{{Each(9, n => $$"""{"symbol_name":"{{(n < 6 ? "아케인심볼" : "어센틱심볼")}} : 시험 지역 {{n + 1}}","symbol_icon":"{{icon}}","symbol_force":"{{(n < 6 ? 220 : 70)}}","symbol_level":{{(n < 6 ? 20 : 7)}},"symbol_int":"{{(n < 6 ? 2200 : 1700)}}","symbol_growth_count":{{(n < 6 ? 0 : 60 * n)}},"symbol_require_growth_count":{{(n < 6 ? 0 : 900)}} }""")}}]}""",
+            "character/hexamatrix" => $$"""{"character_hexa_core_equipment":[{{Each(9, n => $$"""{"hexa_core_name":"시험 코어 {{n + 1}}","hexa_core_level":{{n * 3 + 1}},"hexa_core_type":"{{(n < 2 ? "스킬 코어" : n < 5 ? "마스터리 코어" : n < 8 ? "강화 코어" : "공용 코어")}}","linked_skill":["시험 스킬 {{n + 1}}","시험 스킬 {{n + 2}}"]}""")}}]}""",
+            "character/hexamatrix-stat" => $$"""{"character_hexa_stat_core":[{{Stat(0, "크리티컬 데미지 증가", 8)}}],"character_hexa_stat_core_2":[{{Stat(1, "방어율 무시", 5)}}],"preset_hexa_stat_core":[{{Stat(0, "공격력 증가", 6)}}]}""",
+            "character/pet-equipment" => $$"""{"pet_1_name":"시험 펫","pet_1_nickname":"별명","pet_1_icon":"{{icon}}","pet_1_date_expire":"{{Day(5)}}","pet_1_equipment":{"item_name":"시험 펫 장비","item_icon":"{{icon}}","item_date_expire":"{{Day(20)}}"} }""",
+            "character/cashitem-equipment" => $$"""{"cash_item_equipment_base":[{"cash_item_equipment_part":"모자","cash_item_equipment_slot":"모자","cash_item_name":"시험 캐시 모자","cash_item_icon":"{{icon}}","date_expire":"expired"},{"cash_item_equipment_part":"망토","cash_item_equipment_slot":"망토","cash_item_name":"시험 캐시 망토","cash_item_icon":"{{icon}}","date_option_expire":"{{Day(2)}}"}]}""",
+            "scheduler/character-state" => $$"""
+                {"daily_contents":[{{Content("시험 사냥터", 2, 7)}},{{Content("시험 일일 퀘스트", 1, 1)}},{{Content("이름이 꽤 긴 시험 지역의 일일 퀘스트", 0, 1)}}],
+                 "weekly_contents":[{{Content("시험 던전", 1, 1)}},{{Content("시험 주간 퀘스트", 1, 3)}}],
+                 "boss_contents":[{{Boss(1, "시험 보스 가", "하드", "bossWeekly", true)}},{{Boss(2, "시험 보스 나", "카오스", "bossWeekly", false)}},{{Boss(3, "이름이 긴 시험 보스 다", "노멀", "bossWeekly", false)}},{{Boss(4, "시험 보스 라", "하드", "bossMonthly", false)}},{{Boss(5, "시험 보스 마", "이지", "bossDaily", true)}}],
+                 "weekly_boss_clear_count":1,"weekly_boss_clear_limit_count":12}
+                """,
+            _ => null,
+        };
     }
 
     /// <summary>시험하나(ocid-1)의 지난 열흘. 장비를 바꾼 날, 레벨이 오른 날, 프리셋을 바꾼 날을 섞는다.</summary>
