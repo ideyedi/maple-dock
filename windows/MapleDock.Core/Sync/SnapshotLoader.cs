@@ -33,11 +33,23 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
         () => RefreshIfStaleAsync(CharacterResource.ItemEquipment, ocid, now, cancellation));
 
     /// <summary>스킬은 그 화면을 열 때만 받는다. 받은 것이 있으면 true.</summary>
-    public Task<bool> RefreshStaleSkillsAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) => RefreshEachAsync(
-    [
-        .. AllSkillGradeKeys.Select(grade => (Func<Task<bool>>)(() => RefreshIfStaleAsync(CharacterResource.Skills(grade), ocid, now, cancellation))),
-        () => RefreshIfStaleAsync(CharacterResource.LinkSkills, ocid, now, cancellation),
-    ]);
+    /// <param name="received">열두 건이라 오래 걸려, 한 건을 저장할 때마다 부르고 끝나기를 기다린다.</param>
+    public Task<bool> RefreshStaleSkillsAsync(
+        string ocid, DateTimeOffset? now = null, Func<Task>? received = null, CancellationToken cancellation = default)
+    {
+        return RefreshEachAsync(
+        [
+            .. AllSkillGradeKeys.Select(grade => (Func<Task<bool>>)(() => Refresh(CharacterResource.Skills(grade)))),
+            () => Refresh(CharacterResource.LinkSkills),
+        ]);
+
+        async Task<bool> Refresh<T>(CharacterResource<T> resource)
+        {
+            if (!await RefreshIfStaleAsync(resource, ocid, now, cancellation).ConfigureAwait(false)) return false;
+            if (received is not null) await received().ConfigureAwait(false);
+            return true;
+        }
+    }
 
     public Task<bool> RefreshStaleSymbolsAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) =>
         RefreshIfStaleAsync(CharacterResource.SymbolEquipment, ocid, now, cancellation);

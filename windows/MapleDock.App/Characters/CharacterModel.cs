@@ -235,7 +235,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             ? new EquipmentModel(gear)
             : EmptyGuide,
         CharacterPage.Skills => Skills is { Count: > 0 } groups
-            ? new SkillsModel(groups)
+            ? ShowSkills(groups)
             : IsRefreshing
                 ? new Guide("스킬을 불러오는 중")
                 : Skills is null ? Missing("아직 불러온 스킬이 없습니다") : new Guide("배운 스킬이 없습니다"),
@@ -264,6 +264,14 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.History => EnsureHistoryModel(),
         _ => Overview,
     };
+
+    /// <summary>차수가 하나씩 더해지는 동안 고른 스킬과 검색어가 남게, 보이던 화면이 있으면 내용만 바꾼다.</summary>
+    private SkillsModel ShowSkills(IReadOnlyList<(string Title, IReadOnlyList<Skill> Skills)> groups)
+    {
+        if (!pages.TryGetValue(CharacterPage.Skills, out var kept) || kept.Content is not SkillsModel shown) return new SkillsModel(groups);
+        shown.Update(groups);
+        return shown;
+    }
 
     public string Subtitle => IsRefreshing ? Refreshing : FetchedText(ShownFetchedAt);
 
@@ -362,13 +370,35 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     private PageData DataOf(CharacterPage page) => page switch
     {
-        CharacterPage.Skills => new(ReadSkills, () => Skills is null || !hasAllSkills, loader => loader.RefreshStaleSkillsAsync(ocid, cancellation: closed)),
+        CharacterPage.Skills => new(ReadSkills, () => Skills is null || !hasAllSkills, loader => loader.RefreshStaleSkillsAsync(ocid, received: SkillsReceived(), cancellation: closed)),
         CharacterPage.Symbols => new(ReadSymbols, () => Symbols is null, loader => loader.RefreshStaleSymbolsAsync(ocid, cancellation: closed)),
         CharacterPage.Hexa => new(ReadHexa, () => HexaMatrix is null || HexaStat is null, loader => loader.RefreshStaleHexaAsync(ocid, cancellation: closed)),
         CharacterPage.Expiration => new(ReadExpiration, () => Equipment is null || Pets is null || Cash is null, loader => loader.RefreshStaleExpirationAsync(ocid, cancellation: closed)),
         CharacterPage.Scheduler => new(ReadScheduler, () => TodayScheduler is null, loader => loader.RefreshStaleSchedulerAsync(ocid, cancellation: closed)),
         _ => new(ReadSaved, () => Basic is null || Stat is null || Equipment is null, loader => loader.RefreshStaleAsync(ocid, cancellation: closed)),
     };
+
+    /// <summary>처음 받을 때는 온 차수부터 보인다. 이미 다 있는 것을 새로고침할 때는 끝난 뒤에 한 번만 바꾼다.</summary>
+    private Func<Task>? SkillsReceived()
+    {
+        if (hasAllSkills) return null;
+        // 받는 일은 화면 밖 스레드에서 이어지므로 보이던 스레드로 돌아와 읽는다.
+        var scheduler = SynchronizationContext.Current is null ? TaskScheduler.Default : TaskScheduler.FromCurrentSynchronizationContext();
+        return () => Task.Factory.StartNew(Show, CancellationToken.None, TaskCreationOptions.None, scheduler).Unwrap();
+
+        async Task Show()
+        {
+            if (closed.IsCancellationRequested) return;
+            try
+            {
+                await ReadSkills();
+            }
+            catch (Exception)
+            {
+                // 읽지 못한 차수는 다 받은 뒤에 다시 읽으며 알린다.
+            }
+        }
+    }
 
     /// <summary>앞의 받기가 끝나기를 기다렸다가 받는다. 도중에 실패해도 그때까지 받은 것은 보인다.</summary>
     /// <param name="isWanted">저절로 받을 때, 차례가 왔을 때 아직 필요한지. 사용자가 누른 새로고침이면 null.</param>
