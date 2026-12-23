@@ -54,23 +54,18 @@ internal static class JsonReading
         _ => throw new JsonException($"{name}: 정수가 아닌 값"),
     };
 
-    public static long LongInteger(this JsonElement element, string name) => element.Find(name) switch
-    {
-        null => throw Missing(name),
-        { ValueKind: JsonValueKind.Number } value when value.TryGetInt64(out var number) => number,
-        _ => throw new JsonException($"{name}: 정수가 아닌 값"),
-    };
-
     /// <summary>게임에 나올 수 없는 크기라 이보다 크면 받지 않는다.</summary>
     internal const int FlexibleLimit = 1_000_000_000;
 
-    /// <summary>같은 뜻의 수치가 항목에 따라 숫자로도, 숫자 문자열로도 온다. 값이 없으면 null.</summary>
+    /// <summary>같은 뜻의 수치가 항목에 따라 숫자로도, 숫자 문자열로도 온다. 값이 없거나 빈 글자면 null.</summary>
     public static int? FlexibleInteger(this JsonElement element, string name)
     {
         int? number = element.Find(name) is { ValueKind: JsonValueKind.String } value
-            ? int.TryParse(value.GetString(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var parsed)
-                ? parsed
-                : throw new JsonException($"{name}: 정수가 아닌 값")
+            ? value.GetString() is { Length: > 0 } text
+                ? int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var parsed)
+                    ? parsed
+                    : throw new JsonException($"{name}: 정수가 아닌 값")
+                : null
             : element.OptionalInteger(name);
         return number is null or (>= -FlexibleLimit and <= FlexibleLimit) ? number : throw new JsonException($"{name}: 너무 큰 값");
     }
@@ -83,11 +78,11 @@ internal static class JsonReading
     public static List<T> Items<T>(this JsonElement element, string name, Func<JsonElement, T> read) =>
         element.OptionalItems(name, read) ?? throw Missing(name);
 
-    /// <summary>목록이 없거나 null 이면 null.</summary>
+    /// <summary>목록이 없거나 null 이면 null. null 인 항목은 뺀다.</summary>
     public static List<T>? OptionalItems<T>(this JsonElement element, string name, Func<JsonElement, T> read) => element.Find(name) switch
     {
         null => null,
-        { ValueKind: JsonValueKind.Array } value => value.EnumerateArray().Select(read).ToList(),
+        { ValueKind: JsonValueKind.Array } value => value.EnumerateArray().Where(item => item.ValueKind != JsonValueKind.Null).Select(read).ToList(),
         _ => throw new JsonException($"{name}: 목록이 아닌 값"),
     };
 

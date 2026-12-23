@@ -9,7 +9,8 @@
     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
       <TextBlock Classes="number" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding Level, StringFormat='Lv. {0}'}" />
       <characters:ExperienceGauge Grid.Column="1" Height="8" Rate="{Binding ExperienceRate}" />
-      <TextBlock Grid.Column="2" Classes="secondary number" VerticalAlignment="Center" Text="{Binding ExperienceRate, StringFormat='{}{0}%'}" />
+      <TextBlock Grid.Column="2" Classes="secondary number" VerticalAlignment="Center" Text="{Binding ExperienceRate, StringFormat='{}{0}%'}"
+                 IsVisible="{Binding ExperienceRate, Converter={x:Static ObjectConverters.IsNotNull}}" />
     </Grid>
   </Border>
 </UserControl>
