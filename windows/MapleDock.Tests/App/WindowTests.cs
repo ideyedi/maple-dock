@@ -225,15 +225,18 @@ public class WindowTests : StoreTests
         window.Close();
     }
 
-    [Theory]
-    [InlineData(null, null), InlineData("", null), InlineData("data", null), InlineData(@"C:\somewhere\data\", @"C:\somewhere\data\")]
-    public void 자료_폴더는_절대_경로로_줄_때만_바꾼다(string? value, string? expected)
+    [Fact]
+    public void 자료_폴더는_절대_경로로_줄_때만_바꾼다()
     {
-        Assert.Equal(expected, AppServices.ReadOverride(value));
+        // 절대 경로의 모양과 구분자는 운영체제마다 다르다.
+        var root = OperatingSystem.IsWindows() ? @"C:\" : "/";
+        string Folder(string name) => Path.Combine(root, name) + Path.DirectorySeparatorChar;
+        foreach (var value in new[] { null, "", "data" }) Assert.Null(AppServices.ReadOverride(value));
+        Assert.Equal(Folder("data"), AppServices.ReadOverride(Folder("data")));
         Assert.Equal("MapleDock", AppServices.InstanceNameFor(null));
         // 같은 폴더면 적는 방법이 달라도 하나만 뜬다.
-        Assert.Equal(AppServices.InstanceNameFor(@"C:\Data\"), AppServices.InstanceNameFor(@"c:\data"));
-        Assert.NotEqual(AppServices.InstanceNameFor(@"C:\data"), AppServices.InstanceNameFor(@"C:\other"));
+        Assert.Equal(AppServices.InstanceNameFor(Folder("Data")), AppServices.InstanceNameFor(Path.Combine(root, "data")));
+        Assert.NotEqual(AppServices.InstanceNameFor(Folder("data")), AppServices.InstanceNameFor(Folder("other")));
     }
 
     [AvaloniaFact]
