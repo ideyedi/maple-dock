@@ -6,7 +6,7 @@
              x:DataType="auction:AuctionModel">
   <DockPanel>
     <!-- 이동 버튼과 지금 열린 서버. 좁은 분할 뷰에서도 한 줄에 들어가게 글자 대신 그림 버튼을 쓴다. -->
-    <Border DockPanel.Dock="Top" Padding="12,8" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+    <Border DockPanel.Dock="Top" Padding="12,8">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
         <StackPanel Orientation="Horizontal" Spacing="2">
           <Button AutomationProperties.Name="뒤로" Classes="ghost icon" Command="{Binding GoBackCommand}" ToolTip.Tip="뒤로">
@@ -34,7 +34,6 @@
 
     <!-- 옥션은 캐릭터를 하나 골라 들어간다. 앱에서 보고 있는 캐릭터를 알려 주고 선택 화면으로 보낸다. -->
     <Border DockPanel.Dock="Top" Padding="16,8" Background="{StaticResource SurfaceBrush}"
-            BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1"
             IsVisible="{Binding HasCharacter}">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
         <shared:RemoteImage Address="{Binding Character.WorldImage}" Width="14" Height="14" VerticalAlignment="Center"
@@ -42,7 +41,7 @@
                             RenderOptions.BitmapInterpolationMode="None" />
         <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
           <TextBlock x:Name="CharacterText" Classes="number" FontWeight="SemiBold" Text="{Binding Character.Text}" TextTrimming="CharacterEllipsis" />
-          <TextBlock Classes="muted" Text="{Binding CharacterHint}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="secondary" FontSize="12" Text="{Binding CharacterHint}" TextTrimming="CharacterEllipsis" />
         </StackPanel>
         <Button Grid.Column="2" Content="캐릭터 선택" Command="{Binding GoCharacterSelectCommand}"
                 IsEnabled="{Binding !IsCharacterBlocked}" VerticalAlignment="Center"
@@ -68,10 +67,11 @@
     <Panel>
       <Panel x:Name="Browser" />
       <StackPanel x:Name="Failure" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Spacing="8">
-        <TextBlock Text="웹 옥션을 열지 못했습니다" FontSize="18" FontWeight="SemiBold" TextAlignment="Center" />
-        <TextBlock Classes="secondary" TextAlignment="Center" TextWrapping="Wrap"
+        <TextBlock Text="웹 옥션을 열지 못했습니다" FontFamily="{StaticResource MapleFont}" FontSize="20" FontWeight="Bold" TextAlignment="Center" />
+        <!-- WebView2 는 윈도우에만 있다. -->
+        <TextBlock Classes="secondary" TextAlignment="Center" TextWrapping="Wrap" IsVisible="{OnPlatform False, Windows=True}"
                    Text="Microsoft Edge WebView2 런타임이 필요합니다. 설치한 뒤 앱을 다시 켜 주세요." />
-        <HyperlinkButton Content="WebView2 런타임 받기" HorizontalAlignment="Center"
+        <HyperlinkButton Content="WebView2 런타임 받기" HorizontalAlignment="Center" IsVisible="{OnPlatform False, Windows=True}"
                          NavigateUri="https://developer.microsoft.com/microsoft-edge/webview2/" />
       </StackPanel>
     </Panel>
