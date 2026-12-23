@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Avalonia 앱을 Mac 용 MapleDock.app 으로 만들어 dist/ 에 묶는다.
 # 쓰는 앱의 번들 ID 면 릴리스에 올리는 MapleDock-mac.zip, 다른 ID 면 MapleDock-test-mac.zip 이다.
+# com.ideyedi.MapleDock.qa 면 스스로 눌러 보는 코드를 넣어 dist/MapleDock-qa.app 으로 둔다(scripts/qa.sh).
 # 쓰는 법: scripts/package-avalonia.sh <번들 ID>
 set -euo pipefail
 
@@ -12,13 +13,16 @@ id=$1
 [[ $id =~ '^[A-Za-z0-9.-]+$' ]] || fail "번들 ID 에 쓸 수 없는 글자가 있습니다: $id"
 [[ -z $(git -C "$root" status --porcelain) ]] || fail "커밋하지 않은 변경이 있습니다."
 
+qa=false
+[[ $id != com.ideyedi.MapleDock.qa ]] || qa=true
+
 build=$(mktemp -d)
 trap '/bin/rm -rf "$build"' EXIT
 
 dotnet publish "$root/windows/MapleDock.App" \
     -c Release -r osx-arm64 \
     --artifacts-path "$build/artifacts" -o "$build/out" \
-    -p:PublishAot=true -p:AppId="$id" \
+    -p:PublishAot=true -p:AppId="$id" -p:Qa=$qa \
     -p:RestoreLockedMode=true \
     -v quiet -nologo
 
@@ -92,6 +96,18 @@ done
 
 leaks=$(LC_ALL=C grep -rlaF -e '/Users/' -e '/opt/homebrew' -e "$root/" -e "$build/" -e "${build:A}/" "$app" || true)
 [[ -z $leaks ]] || fail "빌드한 Mac 의 경로가 남아 있습니다: $leaks"
+
+# 앱을 밖에서 조작하는 코드는 QA 용에만 있어야 한다.
+driver=$(LC_ALL=C grep -rlaF -e qa_click -e qa_web_shot "$app" || true)
+if $qa; then
+    [[ -n $driver ]] || fail "QA 코드가 들어가지 않았습니다."
+    mkdir -p "$root/dist"
+    /bin/rm -rf "$root/dist/MapleDock-qa.app"
+    ditto "$app" "$root/dist/MapleDock-qa.app"
+    print "QA 앱    $root/dist/MapleDock-qa.app"
+    exit 0
+fi
+[[ -z $driver ]] || fail "QA 코드가 들어 있습니다: $driver"
 
 mkdir -p "$root/dist"
 # zip 명령은 앱 꾸러미의 확장 속성을 잃을 수 있어 ditto 를 쓴다.

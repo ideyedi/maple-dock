@@ -7,7 +7,12 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>MapleDock.ico</ApplicationIcon>
     <AppId Condition="'$(AppId)' == ''">com.ideyedi.MapleDock.dev</AppId>
+    <DefineConstants Condition="'$(Qa)' == 'true'">$(DefineConstants);QA</DefineConstants>
   </PropertyGroup>
+  <!-- 앱을 밖에서 조작하는 코드라 QA 용으로 묶을 때만 넣는다. -->
+  <ItemGroup Condition="'$(Qa)' != 'true'">
+    <Compile Remove="Qa/**" />
+  </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="MapleDock.ico" />
     <AvaloniaResource Include="Assets/**" />
@@ -36,6 +41,7 @@
     <WebKitSource Include="Auction/WebKit/AuctionSession.swift" />
     <WebKitSource Include="Auction/WebKit/AuctionCookieStore.swift" />
     <WebKitSource Include="KeyStore/KeychainItem.swift" />
+    <WebKitSource Include="Qa/QaLibrary.swift" Condition="'$(Qa)' == 'true'" />
   </ItemGroup>
   <Target Name="NameWebKitLibrary" BeforeTargets="AssignTargetPaths" Condition="'$(BuildsWebKitLibrary)' == 'true'">
     <PropertyGroup>
