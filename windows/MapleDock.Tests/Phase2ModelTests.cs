@@ -181,6 +181,33 @@ public class Phase2ModelTests
         Assert.Contains("보공 300.00%", text);
     }
 
+    private static SymbolEquipment Symbols(params (string Name, string Force)[] symbols) => Endpoint.Character(CharacterResource.SymbolEquipment, "test").Decode(
+        Encoding.UTF8.GetBytes($$"""{"symbol":[{{string.Join(",", symbols.Select(symbol => $$"""{"symbol_name":"{{symbol.Name}}","symbol_force":{{symbol.Force}}}"""))}}]}"""));
+
+    [Fact]
+    public void 아케인포스와_어센틱포스는_더하지_않고_나눠_적는다()
+    {
+        var both = Symbols(("어센틱심볼 : 가", "10"), ("아케인심볼 : 나", "220"), ("그랜드 어센틱심볼 : 다", "\"20\""), ("아케인심볼 : 라", "200"));
+        Assert.Equal("아케인포스 +420 · 어센틱포스 +30", Diagnose(both).Detail);
+        Assert.Contains("\n아케인포스 +420 / 어센틱포스 +30", Summarize(both));
+        Assert.Equal("어센틱포스 +10", Diagnose(Symbols(("어센틱심볼 : 가", "10"))).Detail);
+    }
+
+    [Fact]
+    public void 받을_수_있는_가장_큰_포스를_더해도_넘치지_않는다()
+    {
+        var symbols = Symbols([.. Enumerable.Repeat(("아케인심볼 : 가", "1000000000"), 6)]);
+        Assert.Equal("아케인포스 +6000000000", Diagnose(symbols).Detail);
+        Assert.Contains("아케인포스 +6000000000", Summarize(symbols));
+        Assert.Equal("포스 +6000000000", Assert.Single(new MapleDock.App.Hexa.SymbolsModel(symbols).Sections).ForceText);
+    }
+
+    private static DiagnosticItem Diagnose(SymbolEquipment symbols) =>
+        DiagnosticItem.Evaluate(null, null, symbols, null, null, null).Single(item => item.Id == "symbols");
+
+    private static string Summarize(SymbolEquipment symbols) =>
+        CharacterSummaryText.Make(Endpoint.Character(CharacterResource.Basic, "test").Decode(Stub.Fixture("basic")), new CharacterStat([]), null, symbols, null);
+
     [Theory]
     [InlineData("1000000000", 1_000_000_000), InlineData("\"-1000000000\"", -1_000_000_000), InlineData("\"\"", 0), InlineData("null", 0), InlineData("\"없음\"", 0), InlineData("\"NaN\"", 0)]
     [InlineData("1000000001", null), InlineData("\"1000000001\"", null), InlineData("9223372036854775807", null), InlineData("\"9223372036854775807\"", null)]

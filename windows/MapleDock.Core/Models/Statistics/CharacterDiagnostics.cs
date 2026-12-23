@@ -64,9 +64,8 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
         if (symbols is { Symbols.Count: > 0 })
         {
             var growing = symbols.Symbols.Count(symbol => symbol.RequireGrowthCount > 0);
-            var force = symbols.Symbols.Sum(symbol => symbol.Force);
             results.Add(new DiagnosticItem("symbols", growing == 0 ? DiagnosticSeverity.Ok : DiagnosticSeverity.Info,
-                growing == 0 ? "모든 심볼 최대 레벨" : $"성장 중인 심볼 {growing}개", $"총 포스 +{force}"));
+                growing == 0 ? "모든 심볼 최대 레벨" : $"성장 중인 심볼 {growing}개", string.Join(" · ", symbols.ForceTexts)));
         }
 
         if (hexaMatrix is { Cores.Count: > 0 })
@@ -105,7 +104,7 @@ public static class CharacterSummaryText
         }
         if (statParts.Count > 0) lines.Add(string.Join(" / ", statParts));
         if (equipment is not null) lines.Add($"스타포스 합계: ★{equipment.Equipped.Sum(item => (long)item.Starforce)}");
-        if (symbols is { Symbols.Count: > 0 }) lines.Add($"심볼 포스 합계: +{symbols.Symbols.Sum(symbol => symbol.Force)}");
+        if (symbols is { Symbols.Count: > 0 }) lines.Add(string.Join(" / ", symbols.ForceTexts));
         if (scheduler is { WeeklyBossClearCount: { } cleared, WeeklyBossClearLimitCount: { } limit })
         {
             lines.Add($"주간 보스 결정석: {cleared} / {limit}");

@@ -7,6 +7,13 @@ public sealed record SymbolEquipment(IReadOnlyList<EquippedSymbol> Symbols)
 {
     internal static SymbolEquipment Read(JsonElement json) => new(
         json.OptionalItems("symbol", EquippedSymbol.Read) ?? []);
+
+    /// <summary>아케인포스와 어센틱포스는 쓰이는 지역이 달라 더하지 않는다. 심볼이 없는 쪽은 뺀다.</summary>
+    internal IEnumerable<string> ForceTexts =>
+        from symbol in Symbols
+        group (long)symbol.Force by symbol.IsAuthentic into forces
+        orderby forces.Key
+        select $"{(forces.Key ? "어센틱포스" : "아케인포스")} +{forces.Sum()}";
 }
 
 public sealed record EquippedSymbol(
