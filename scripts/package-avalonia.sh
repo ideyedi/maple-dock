@@ -9,6 +9,8 @@ fail() { print -u2 "$1"; exit 1 }
 (( $# == 1 )) || fail "번들 ID 를 적어 주세요. 예: scripts/package-avalonia.sh qa.mapledock.app"
 id=$1
 [[ $id =~ '^[A-Za-z0-9.-]+$' ]] || fail "번들 ID 에 쓸 수 없는 글자가 있습니다: $id"
+# SwiftUI 앱의 ID 다. 같으면 그 앱의 자료와 키를 함께 쓰게 된다. macOS 는 번들 ID 의 대소문자를 가리지 않는다.
+[[ ${id:l} != com.ideyedi.mapledock ]] || fail "SwiftUI 앱이 쓰는 번들 ID 로는 묶지 않습니다: $id"
 [[ -z $(git -C "$root" status --porcelain) ]] || fail "커밋하지 않은 변경이 있습니다."
 
 build=$(mktemp -d)
@@ -32,6 +34,9 @@ for name in MapleDock ${^libraries}.dylib; do
     chmod 755 "$code/$name"
     strip -S "$code/$name" 2>/dev/null
 done
+
+# 함께 넣은 서체와 선 그림의 이용 조건이라 빠지면 묶지 않는다.
+cp "$build/out/THIRD-PARTY-NOTICES.txt" "$app/Contents/Resources/"
 
 icons="$build/AppIcon.iconset"
 mkdir "$icons"

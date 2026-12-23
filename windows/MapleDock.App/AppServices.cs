@@ -23,7 +23,7 @@ internal static class AppServices
 
     /// <summary>설정·기록·오류 기록이 놓이는 곳.</summary>
     public static string Folder { get; } = Overridden
-        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppPlatform.Current?.FolderName ?? "MapleDock");
+        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MapleDock");
 
     /// <summary>잡지 못한 오류를 적는 곳. 켜자마자 쓰이고, 화면은 여기에 기록이 생겼는지를 본다.</summary>
     public static ErrorLog Errors { get; } = new(Path.Combine(Folder, "error.log"));

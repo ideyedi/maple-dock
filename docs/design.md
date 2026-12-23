@@ -52,7 +52,7 @@ Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 
 - 스택: .NET 10, Avalonia 12.2.2, CommunityToolkit.Mvvm 8.4.2, Microsoft.Data.Sqlite 10.0.16, WebView2 1.0.4402.50. 시험은 xunit.v3 3.2.2(Avalonia 화면 시험 도구가 xunit 4 를 아직 받지 않음)
 - 코드는 같은 리포의 `windows/`. `MapleDock.Core` 한 프로젝트 안에서 폴더와 네임스페이스(Models, OpenApi, Storage, Sync, Update)로 Mac 과 같은 경계를 둔다. 경계를 컴파일러가 막아 주지는 않는다
 - 운영체제마다 다른 것은 `Platform/IPlatform` 뒤에 둔다: 키 저장, 옥션 브라우저, 하나만 실행하기, 릴리스 파일 이름. 어느 운영체제인지는 `AppPlatform` 한 곳에서만 가린다. 구현은 기능 폴더에 있다(윈도우는 `KeyStore/DpapiKeyStore`, `Auction/WebViewHost`, `Platform/WindowsSingleInstance`). Mac 은 `KeyStore/SecurityToolKeyStore`, `Auction/WebKit`, `Platform/MacSingleInstance` 다. 빌드는 `win-x64` 와 `osx-arm64` 둘 다 된다
-- Mac 에서의 자료 폴더는 Application Support 의 `MapleDock-avalonia` 다. SwiftUI 앱의 `MapleDock` 과 이름을 달리해, 번들 ID 가 같아 샌드박스 폴더를 함께 쓰더라도 두 앱이 같은 SQLite 파일을 열지 않는다. 하나만 실행하기는 이 폴더의 `instance.lock` 을 잠가 가린다(.NET 의 이름 있는 이벤트는 윈도우에서만 된다). 앱을 다시 열 때 떠 있는 창을 꺼내는 것은 macOS 가 한다
+- Mac 에서의 자료 폴더는 Application Support 의 `MapleDock` 이다. SwiftUI 앱과 이름은 같지만 번들 ID 가 달라 샌드박스 폴더가 다르므로 같은 SQLite 파일을 열지 않는다. 하나만 실행하기는 이 폴더의 `instance.lock` 을 잠가 가린다(.NET 의 이름 있는 이벤트는 윈도우에서만 된다). 앱을 다시 열 때 떠 있는 창을 꺼내는 것은 macOS 가 한다
 - 데이터는 `%LocalAppData%\MapleDock`: `snapshots.sqlite`, `usage.json`, `settings.json`, `key.bin`(DPAPI), `WebView2`(옥션 로그인 상태). 같은 사용자로 도는 다른 프로그램은 `key.bin` 을 풀 수 있다
 - `usage.json`, `settings.json` 은 옆에 다 쓴 뒤 바꿔치기한다(`SafeFile`). 쓰지 못하면(다른 프로그램이 잠깐 잡고 있을 때) 오류 없이 넘어가고 값은 켜 둔 동안 메모리에 남는다
 - 윈도우 앱은 뒤에서 많이 부르는 호출(백필, 하루 한 번 갱신, 강화 이력)만 네트워크 오류·호출량 초과(429)·5xx 에 2초, 10초 뒤 두 번까지 다시 부른다. 다시 부른 것도 하루 횟수에 센다. 사용자가 기다리는 호출은 다시 부르지 않는다. 서버가 429 로 거절하면 제한기가 다음 호출을 1초 미룬다
@@ -93,7 +93,7 @@ Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 
 - 보여 줄 내용이 없으면 `Guide`(제목, 설명, 그림, 버튼)를 보인다. 그림(`Assets/Empty`)은 캐릭터가 없을 때, 과거 기록이나 강화 이력을 받아 둔 적이 없을 때, 네트워크에 닿지 못했고 저장된 값도 하나도 없을 때만 둔다. 불러오는 중이거나 조건에 맞는 것이 없을 때는 글자만 보인다. 저장된 값이 있으면 연결이 끊겨도 그 값을 보이고 알림 띠로만 알린다
 - 거르는 버튼(스킬 차수, 만료 종류, 보스 주기, 기간)은 `Button.choice` 하나로 그리고, 좁으면 줄을 바꾼다. 화면을 옆으로 밀게 하지 않는다. 흐린 글자(`muted`)는 카드 위에서 대비가 모자라 `Border.panel` 안에서는 저절로 한 단계 밝아진다
 - 글꼴은 셋이다. 본문(`BodyFont`)은 운영체제에 든 글꼴, 줄을 맞추는 숫자(`NumberFont`)는 Mac 에서 Helvetica Neue 를 먼저 쓴다(Apple SD Gothic Neo 는 숫자 폭이 제각각이다). 메이플스토리 서체(`MapleFont`)는 20px 이상의 이름과 전투력에만 쓴다. 넣은 서체는 이름이 틀리면 앱이 죽으므로 뒤에 다른 글꼴을 이어 두고 시험으로 확인한다
-- 함께 배포하는 서체와 선 그림의 고지는 `MapleDock.App/THIRD-PARTY-NOTICES.txt` 에 있고 빌드 결과에 함께 나온다. 서체 파일은 고치지 않은 그대로 넣는다
+- 함께 배포하는 서체와 선 그림의 고지는 `MapleDock.App/THIRD-PARTY-NOTICES.txt` 에 있고 빌드 결과에 함께 나온다. Mac 에서는 앱 꾸러미의 `Contents/Resources` 에 든다. 서체 파일은 고치지 않은 그대로 넣는다
 - 브러시를 화면 밖 스레드에서 처음 만들면 그릴 때 예외가 나므로 코드의 색은 `ImmutableSolidColorBrush` 로 둔다
 - 웹 옥션은 캐릭터 단위다(12-23 공개 스크립트 확인). 로그인 뒤 `/character-select` 에서 계정·월드·캐릭터를 고르고, 고른 캐릭터를 브라우저 저장소(`character-selection`)에 하나만 두며, 로그인 화면으로 보낼 때마다 그것을 지운다. 옥션이 쓰는 캐릭터 번호는 옥션 자체 API 에서만 나오고 Open API 의 ocid 와 이어지지 않아, 앱은 캐릭터를 대신 고르지 않는다. 대신 보고 있는 캐릭터(이름·월드·레벨, 200레벨 미만이면 안내)를 옥션 위에 보이고 "캐릭터 선택" 버튼으로 그 화면을 연다. 캐릭터 화면 탭 줄의 "옥션" 버튼과 사이드바 옥션 줄의 버튼이 분할 뷰를 여닫는다
 - 옥션 로그인은 넥슨 로그인 화면의 "로그인 상태 유지"를 체크해야 앱을 꺼도 남는다(세션 쿠키). 체크는 사용자가 하고, 앱은 로그인 화면(`nxlogin.nexon.com`, `signin.nexon.com`)에 있을 때 안내 띠만 보인다. 로그인이 꼬였을 때 쓰는 "로그인 초기화"를 옥션 도구 막대에도 두었다
@@ -198,7 +198,7 @@ Avalonia 앱의 Mac 옥션(`windows/MapleDock.App/Auction/WebKit`):
 - 릴리스 빌드에도 개발용 권한 `get-task-allow` 가 들어간다. `CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO` 로 끄면 샌드박스까지 함께 빠지므로, 권한 목록에서 그것만 지우고 다시 서명한다
 - 공증 없는 앱은 받은 쪽이 시스템 설정 > 개인정보 보호 및 보안에서 "그래도 열기"를 눌러야 한다. 로그인 암호가 필요하고 버튼은 실행 시도 뒤 약 1시간만 보인다
 - `scripts/package.sh`(PR 30): 커밋하지 않은 변경이 있으면 시작하지 않는다. 서명 전에 `strip -S` 로 디버그 심볼을 지우고 hardened runtime 을 켠다. 빌드 경로가 남았거나, 권한이 샌드박스와 나가는 네트워크 둘이 아니거나, hardened runtime 이 꺼져 있으면 묶지 않고 멈춘다. 끝나면 SHA-256, CDHash, 커밋 해시를 출력한다
-- `scripts/package-avalonia.sh <번들 ID>`: Avalonia 앱을 Native AOT 로 만들어 `dist/MapleDock-avalonia-mac.zip` 으로 묶는다. 번들 ID 는 키체인 이름의 앞부분이기도 해서 기본값 없이 매번 적는다. 시험할 때는 다른 ID 를 써야 실제 키와 로그인에 닿지 않는다
+- `scripts/package-avalonia.sh <번들 ID>`: Avalonia 앱을 Native AOT 로 만들어 `dist/MapleDock-avalonia-mac.zip` 으로 묶는다. 번들 ID 는 키체인 이름의 앞부분이기도 해서 기본값 없이 매번 적는다. SwiftUI 앱의 `com.ideyedi.MapleDock` 은 두 앱이 자료와 키를 함께 쓰게 되므로 거부한다. SwiftUI 앱을 이 앱으로 바꿀 때 푼다
   - 권한은 셋이다: 샌드박스, 나가는 네트워크, `com.apple.security.cs.disable-library-validation`. 임시 서명에는 팀 ID 가 없어 라이브러리 검증을 켜 두면 함께 넣은 Skia 등을 싣지 못한다. 팀 서명을 하게 되면 뺄 수 있는지 다시 확인한다
   - `package.sh` 와 같은 검사(커밋하지 않은 변경, 서명, hardened runtime, 권한 목록, 빌드 경로)에, 넣기로 한 라이브러리만 들었는지와 macOS 밖의 라이브러리에 기대지 않는지를 더했다
   - Homebrew 의 .NET 에 든 런타임은 Homebrew 의 OpenSSL 에 묶인다. `Directory.Build.props` 가 AOT 로 만들 때만 SDK 에 든 런타임을 못 찾게 해 NuGet 의 공식 런타임을 받는다
