@@ -1,8 +1,10 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App.Hexa;
+using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 
 namespace MapleDock.Tests.App;
@@ -80,6 +82,120 @@ public class SchedulerModelTests
         Assert.Contains(shown.OfType<TextBlock>(), text => text.Text == "시험 보스");
         window.Close();
     }
+
+    [Fact]
+    public async Task 잡아_본_보스를_적으면_나머지_보스의_시간이_칸에_보인다()
+    {
+        var saved = new List<(DopingKind Doping, BossReference? Reference)>();
+        var model = new SchedulerModel(Bosses, Cut(new(265, 92, 1350, 200, 50_000_000), saved));
+        Assert.Equal(["입장 295"], Lines(model, "유피테르"));
+        Assert.Empty(Lines(model, "진 힐라"));
+        Assert.Null(Row(model, "시험 보스").Cut);
+        Assert.DoesNotContain(model.Sections.Single().BossFilters, tab => tab.Filter == BossFilter.Clearable);
+
+        var form = model.Sections.Single().Cut!.Forms[0];
+        Assert.False(form.SaveCommand.CanExecute(null));
+        form.Choice = form.Choices.Single(choice => choice.Title == "하드 진 힐라");
+        form.Minutes = 10;
+        await form.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal("진 힐라", saved.Single().Reference!.Name);
+        Assert.Equal(["노도핑 10분"], Lines(model, "진 힐라"));
+        Assert.Contains("기준으로 적은 보스", Row(model, "진 힐라").Cut!.Tip);
+        Assert.StartsWith("노도핑 ", Lines(model, "스우").Single());
+
+        model.SelectBossFilterCommand.Execute(BossFilter.Clearable);
+        Assert.DoesNotContain(model.Sections.Single().Entries, row => row.FullName is "유피테르" or "시험 보스");
+        Assert.Contains(model.Sections.Single().Entries, row => row.FullName == "진 힐라");
+
+        await form.ClearCommand.ExecuteAsync(null);
+        Assert.Null(saved[^1].Reference);
+        Assert.Equal(BossFilter.All, model.BossFilter);
+        Assert.Empty(Lines(model, "진 힐라"));
+    }
+
+    [Fact]
+    public async Task 노도핑과_흙도핑을_따로_적고_함께_보인다()
+    {
+        var model = new SchedulerModel(Bosses, Cut(new(265, 92, 1350, 200, 50_000_000), []));
+        foreach (var (form, minutes) in model.Sections.Single().Cut!.Forms.Zip([14m, 9m]))
+        {
+            form.Choice = form.Choices.Single(choice => choice.Title == "하드 진 힐라");
+            form.Minutes = minutes;
+            await form.SaveCommand.ExecuteAsync(null);
+        }
+        Assert.Equal(["노도핑 14분", "흙도핑 9분"], Lines(model, "진 힐라"));
+    }
+
+    [Fact]
+    public async Task 저장하지_못하면_적은_것으로_치지_않는다()
+    {
+        var cut = new BossCutModel(BossTable.Current, Bosses.Boss, new(265, 92, 1350, 200, 1), default, [], (_, _) => Task.FromResult(false));
+        cut.Forms[0].Choice = cut.Forms[0].Choices[0];
+        cut.Forms[0].Minutes = 5;
+        await cut.Forms[0].SaveCommand.ExecuteAsync(null);
+        Assert.False(cut.HasReference);
+        Assert.Equal(5, cut.Forms[0].Minutes);
+    }
+
+    [Fact]
+    public void 포스가_모자라거나_방어율_무시가_모자라면_그렇게_적는다()
+    {
+        var model = new SchedulerModel(Bosses, Cut(new(265, 70, 700, 200, 50_000_000), []));
+        Assert.Equal("하드 · 주간 · 포스 200 부족", Row(model, "진 힐라").Detail);
+        Assert.Equal(["방무 부족"], Lines(model, "선택받은 세렌"));
+        Assert.DoesNotContain(model.Sections.Single().Cut!.Forms[0].Choices, choice => choice.Boss.Name is "선택받은 세렌" or "유피테르");
+    }
+
+    [Fact]
+    public void 적어_둔_보스는_목록에_없어도_칸에_보인다()
+    {
+        var state = new CombatState(265, 70, 700, 200, 1);
+        var cut = new BossCutModel(BossTable.Current, [], state, default, [new(DopingKind.None, "루시드", "normal", 5, state, default)], (_, _) => Task.FromResult(true));
+        Assert.Equal("노멀 루시드", cut.Forms[0].Choice?.Title);
+        Assert.Null(cut.Forms[1].Choice);
+    }
+
+    [Fact]
+    public void 스탯이_없으면_보스컷을_보이지_않는다()
+    {
+        var section = new SchedulerModel(Bosses).Sections.Single();
+        Assert.Null(section.Cut);
+        Assert.All(section.Entries, row => Assert.Null(row.Cut));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(460), InlineData(1000)]
+    public void 보스컷이_폭을_벗어나지_않는다(int width)
+    {
+        var state = new CombatState(265, 92, 1350, 200, 50_000_000);
+        BossReference[] references = [new(DopingKind.None, "진 힐라", "hard", 14, state, default), new(DopingKind.Cheap, "진 힐라", "hard", 9, state, default)];
+        var cut = new BossCutModel(BossTable.Current, Bosses.Boss, state, default, references, (_, _) => Task.FromResult(true));
+        var window = new Window { Width = width, Height = 700, Content = new SchedulerView { DataContext = new SchedulerModel(Bosses, cut) } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var shown = window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible && control is ComboBox or Button or TextBlock).ToList();
+        Assert.Equal(2, shown.OfType<ComboBox>().Count());
+        Assert.Contains(shown.OfType<TextBlock>(), text => text.Text == "흙도핑 9분");
+        Assert.Empty(shown.Where(control => control.TranslatePoint(new(control.Bounds.Width, 0), window)!.Value.X > width).Select(control => $"{control.GetType().Name} {(control as TextBlock)?.Text}"));
+        window.Close();
+    }
+
+    private static readonly CharacterScheduler Bosses = new([], [],
+        [Boss("진 힐라"), Boss("스우"), Boss("선택받은 세렌"), Boss("유피테르"), Boss("시험 보스")], 0, 12);
+
+    private static SchedulerEntry Boss(string name) => new(name, null, "hard", "bossWeekly", null, true, null, null, null, false);
+
+    private static BossCutModel Cut(CombatState state, List<(DopingKind, BossReference?)> saved) =>
+        new(BossTable.Current, Bosses.Boss, state, default, [], (doping, reference) =>
+        {
+            saved.Add((doping, reference));
+            return Task.FromResult(true);
+        });
+
+    private static SchedulerEntryRow Row(SchedulerModel model, string name) => model.Sections.Single().Entries.Single(row => row.FullName == name);
+
+    private static IEnumerable<string> Lines(SchedulerModel model, string name) => Row(model, name).Cut!.Lines.Select(line => line.Text);
 
     private static SchedulerModel Model(IEnumerable<string> daily) =>
         new(new CharacterScheduler([.. daily.Select(name => Entry(name, isRegistered: true))], [], [], null, null));

@@ -30,13 +30,17 @@ public class WindowTests : StoreTests
         window.Show();
         await Until(() => app.Names.Any() && !app.Library.IsLoading);
         Find<Button>(window, "SwitcherButton")!.Command!.Execute(null);
-        await Until(() => window.GetVisualDescendants().OfType<CharacterPickerView>().Any());
-        Dispatcher.UIThread.RunJobs();
-
-        var card = window.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("card"));
-        var label = card.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == name);
-        Assert.InRange(card.Bounds.Width, 148, 240);
-        Assert.True(label.TranslatePoint(new(label.Bounds.Width, 0), card)!.Value.X <= card.Bounds.Width - 10);
+        // 목록을 받으면 카드를 새로 놓으므로, 자리를 잡은 카드를 찾은 그 자리에서 잰다.
+        Button? card = null;
+        TextBlock? label = null;
+        await Until(() =>
+        {
+            card = window.GetVisualDescendants().OfType<Button>().SingleOrDefault(button => button.Classes.Contains("card"));
+            label = card?.GetVisualDescendants().OfType<TextBlock>().SingleOrDefault(text => text.Text == name && text.Bounds.Width > 0);
+            return label is not null;
+        });
+        Assert.InRange(card!.Bounds.Width, 148, 240);
+        Assert.True(label!.TranslatePoint(new(label!.Bounds.Width, 0), card)!.Value.X <= card!.Bounds.Width - 10);
         window.Close();
     }
 

@@ -8,6 +8,7 @@ using MapleDock.App.Characters;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
+using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 using MapleDock.Core.Storage;
 
@@ -32,6 +33,10 @@ public class ScreenCaptures : StoreTests
         var store = Open();
         await SeedHistory(store);
         await SeedEnhancements(store);
+        // 노도핑과 흙도핑으로 잡아 본 보스를 하나씩 적었다.
+        var state = new CombatState(251, 90, 900, 100, 12_345_678);
+        await store.SaveBossReferenceAsync(new(DopingKind.None, "스우", "hard", 7, state, DateTimeOffset.Now), "ocid-1");
+        await store.SaveBossReferenceAsync(new(DopingKind.Cheap, "스우", "hard", 4.5, state, DateTimeOffset.Now), "ocid-1");
         var app = new TestApp(store, new MemoryKeyStore("dummy"), new StubTransport(address => Sample(address) is { } json ? (200, json) : Server.Answer(address)));
         var window = new MainWindow { DataContext = app.Main, Width = width, Height = height };
         window.Show();
@@ -44,8 +49,10 @@ public class ScreenCaptures : StoreTests
         var model = (CharacterModel)app.Main.Detail!;
         await Wait(() => model.Overview is OverviewModel && !model.IsRefreshing);
         await SavePages(window, folder, model, "1");
+        await SaveSchedule("1");
         app.Main.ToggleAuctionSplitCommand.Execute(null);
         await SavePages(window, folder, model, "2-split");
+        await SaveSchedule("2-split");
         app.Main.ToggleAuctionSplitCommand.Execute(null);
         foreach (var destination in Enum.GetValues<Destination>())
         {
@@ -54,6 +61,16 @@ public class ScreenCaptures : StoreTests
             Save(window, folder, $"3-{destination}");
         }
         window.Close();
+
+        // 보스는 일정의 맨 아래라 창을 늘려야 한 장에 들어온다.
+        async Task SaveSchedule(string prefix)
+        {
+            await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+            window.Height = 1500;
+            await Settle();
+            Save(window, folder, $"{prefix}-{(int)CharacterPage.Scheduler}-{CharacterPage.Scheduler}-tall");
+            window.Height = height;
+        }
     }
 
     /// <summary>보여 줄 내용이 없을 때의 안내.</summary>
@@ -212,7 +229,7 @@ public class ScreenCaptures : StoreTests
             "scheduler/character-state" => $$"""
                 {"daily_contents":[{{Content("시험 사냥터", 2, 7)}},{{Content("시험 일일 퀘스트", 1, 1)}},{{Content("이름이 꽤 긴 시험 지역의 일일 퀘스트", 0, 1)}}],
                  "weekly_contents":[{{Content("시험 던전", 1, 1)}},{{Content("시험 주간 퀘스트", 1, 3)}}],
-                 "boss_contents":[{{Boss(1, "시험 보스 가", "hard", "bossWeekly", true)}},{{Boss(2, "시험 보스 나", "chaos", "bossWeekly", false)}},{{Boss(3, "이름이 긴 시험 보스 다", "normal", "bossWeekly", false)}},{{Boss(4, "시험 보스 라", "extreme", "bossMonthly", false)}},{{Boss(5, "시험 보스 마", "easy", "bossDaily", true)}}],
+                 "boss_contents":[{{Boss(1, "시험 보스 가", "hard", "bossWeekly", true)}},{{Boss(2, "시험 보스 나", "chaos", "bossWeekly", false)}},{{Boss(3, "이름이 긴 시험 보스 다", "normal", "bossWeekly", false)}},{{Boss(4, "시험 보스 라", "extreme", "bossMonthly", false)}},{{Boss(5, "시험 보스 마", "easy", "bossDaily", true)}},{{Boss(6, "스우", "hard", "bossWeekly", true)}},{{Boss(7, "가디언 엔젤 슬라임", "chaos", "bossWeekly", false)}},{{Boss(8, "루시드", "hard", "bossWeekly", false)}},{{Boss(9, "진 힐라", "normal", "bossWeekly", false)}},{{Boss(10, "검은 마법사", "hard", "bossMonthly", false)}}],
                  "weekly_boss_clear_count":1,"weekly_boss_clear_limit_count":12}
                 """,
             _ => null,

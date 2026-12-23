@@ -30,6 +30,18 @@ Copyright (c) 2017 NEXON-Maplestory. All rights reserved. Font designed by FONTR
 https://maplestory.nexon.com/Media/Font
 
 ================================================================
+MapleStory Wiki (보스 표, MapleDock.Core/Bosses/boss-table.json)
+https://maplestorywiki.net
+================================================================
+
+보스의 레벨, 방어율, 포스, 인원, HP 는 MapleStory Wiki 의 보스 문서(2026년 11~12월 판)에서 옮긴 것이고,
+크리에이티브 커먼즈 저작자표시-비영리-동일조건변경허락 3.0(CC BY-NC-SA 3.0)을 따른다.
+https://creativecommons.org/licenses/by-nc-sa/3.0/
+
+옮기면서 반올림하고 표 하나로 모았으며, 익스트림 카링과 익스트림 선택받은 세렌의 HP 는 넥슨 업데이트 공지의
+감소 비율로 고쳤다. boss-table.json 은 같은 라이선스로 나눈다.
+
+================================================================
 Lucide (선 그림, Shared/Icons.axaml)
 https://lucide.dev
 ================================================================
