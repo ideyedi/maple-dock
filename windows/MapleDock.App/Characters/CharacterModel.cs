@@ -54,7 +54,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private List<GameDate> recordedDays = [];
     private Dictionary<GameDate, DayValues> readyDays = [];
     private bool hasAllSkills;
-    private DateTimeOffset? skillsFetchedAt;
+    private (DateTimeOffset? Oldest, DateTimeOffset? Newest) skillsFetchedAt;
     private readonly Dictionary<CharacterPage, (object Key, object Content)> pages = [];
     private GrowthModel? growthModel;
     private HistoryModel? historyModel;
@@ -81,35 +81,35 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     public partial LatestSnapshot<CharacterBasic>? Basic { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Overview), nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(Overview), nameof(PageContent))]
     public partial LatestSnapshot<CharacterStat>? Stat { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
     public partial LatestSnapshot<ItemEquipment>? Equipment { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
     public partial IReadOnlyList<(string Title, IReadOnlyList<Skill> Skills)>? Skills { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
     public partial LatestSnapshot<SymbolEquipment>? Symbols { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
     public partial LatestSnapshot<HexaMatrix>? HexaMatrix { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
     public partial LatestSnapshot<HexaMatrixStat>? HexaStat { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
     public partial LatestSnapshot<PetEquipment>? Pets { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
     public partial LatestSnapshot<CashItemEquipment>? Cash { get; private set; }
 
     [ObservableProperty]
@@ -117,15 +117,15 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     public partial IReadOnlyList<ExpirationItem>? ExpirationItems { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
     public partial LatestSnapshot<CharacterScheduler>? Scheduler { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ActiveBasic), nameof(Overview), nameof(PageContent), nameof(ShowsDayBar), nameof(DayBarText), nameof(CanShowEarlierDay), nameof(CanShowLaterDay))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(ActiveBasic), nameof(Overview), nameof(PageContent), nameof(ShowsDayBar), nameof(DayBarText), nameof(CanShowEarlierDay), nameof(CanShowLaterDay))]
     public partial DayValues? Day { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ActiveBasic), nameof(ShowsDayBar), nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(ActiveBasic), nameof(ShowsDayBar), nameof(PageContent))]
     public partial CharacterPage ActivePage { get; private set; } = CharacterPage.Overview;
 
     [ObservableProperty]
@@ -168,9 +168,17 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         ? new OverviewModel(
             basic,
             stat,
-            Day is null ? DiagnosticItem.Evaluate(Basic?.Value, Equipment?.Value, Symbols?.Value, HexaMatrix?.Value, ExpirationItems, Scheduler?.Value) : null,
-            Day is null ? CharacterSummaryText.Make(basic, stat, Equipment?.Value, Symbols?.Value, Scheduler?.Value) : null)
+            Day is null ? DiagnosticItem.Evaluate(Basic?.Value, Equipment?.Value, Symbols?.Value, HexaMatrix?.Value, ExpirationItems, TodayScheduler?.Value, HasAllDiagnosed) : null,
+            Day is null ? CharacterSummaryText.Make(basic, stat, Equipment?.Value, Symbols?.Value, TodayScheduler?.Value) : null)
         : new Guide(EmptyText);
+
+    /// <summary>오늘 받은 일정. 일정은 날마다 새로 시작해, 지난 것으로는 남은 횟수를 말할 수 없다.</summary>
+    private LatestSnapshot<CharacterScheduler>? TodayScheduler =>
+        Scheduler is { } scheduler && GameDate.Containing(scheduler.FetchedAt) == GameDate.Containing(DateTimeOffset.UtcNow) ? scheduler : null;
+
+    /// <summary>점검에 쓰는 자료를 모두 받았는가. 만료 목록은 장비만 있어도 만들어져 그것으로는 알 수 없다.</summary>
+    private bool HasAllDiagnosed =>
+        Equipment is not null && Pets is not null && Cash is not null && Symbols is not null && HexaMatrix is not null && TodayScheduler is not null;
 
     /// <summary>지금 탭의 화면. 보이는 값이 그대로면 같은 것을 돌려줘, 새로고침하거나 다른 탭에 다녀와도 고른 칸·검색어가 남는다.</summary>
     public object PageContent
@@ -190,9 +198,9 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>탭이 그리는 값이 언제 받은 것인지. 같으면 화면도 같다.</summary>
     private object PageKey => ActivePage switch
     {
-        CharacterPage.Overview => (Day, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Symbols?.FetchedAt, HexaMatrix?.FetchedAt, (Scheduler?.FetchedAt, ExpirationKey)),
+        CharacterPage.Overview => (Day, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Symbols?.FetchedAt, HexaMatrix?.FetchedAt, (TodayScheduler?.FetchedAt, ExpirationKey)),
         CharacterPage.Equipment => (Day, Equipment?.FetchedAt),
-        CharacterPage.Skills => (object?)skillsFetchedAt ?? ActivePage,
+        CharacterPage.Skills => (object?)skillsFetchedAt.Newest ?? ActivePage,
         CharacterPage.Symbols => (object?)Symbols?.FetchedAt ?? ActivePage,
         CharacterPage.Hexa => (HexaMatrix?.FetchedAt, HexaStat?.FetchedAt),
         CharacterPage.Expiration => ExpirationKey,
@@ -242,7 +250,23 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     public string Subtitle => IsRefreshing
         ? "불러오는 중"
-        : Basic is { } basic ? $"{basic.FetchedAt.ToLocalTime():M월 d일 HH:mm} 조회" : "";
+        : ShownFetchedAt is { } at ? $"{at.ToLocalTime():M월 d일 HH:mm} 조회" : "";
+
+    /// <summary>보고 있는 탭의 자료를 받은 시각. 여럿이면 가장 오래된 것이고, 지난 기록을 보는 화면에는 없다.</summary>
+    private DateTimeOffset? ShownFetchedAt => ActivePage switch
+    {
+        CharacterPage.Overview or CharacterPage.Equipment when Day is not null => null,
+        CharacterPage.Overview => Oldest(Basic?.FetchedAt, Stat?.FetchedAt),
+        CharacterPage.Equipment => Equipment?.FetchedAt,
+        CharacterPage.Skills => skillsFetchedAt.Oldest,
+        CharacterPage.Symbols => Symbols?.FetchedAt,
+        CharacterPage.Hexa => Oldest(HexaMatrix?.FetchedAt, HexaStat?.FetchedAt),
+        CharacterPage.Expiration => Oldest(Equipment?.FetchedAt, Pets?.FetchedAt, Cash?.FetchedAt),
+        CharacterPage.Scheduler => Scheduler?.FetchedAt,
+        _ => null,
+    };
+
+    private static DateTimeOffset? Oldest(params IEnumerable<DateTimeOffset?> times) => times.Min();
 
     private string EmptyText => (ActivePage, Day) switch
     {
@@ -313,7 +337,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Symbols => new(ReadSymbols, () => Symbols is null, loader => loader.RefreshStaleSymbolsAsync(ocid, cancellation: closed)),
         CharacterPage.Hexa => new(ReadHexa, () => HexaMatrix is null || HexaStat is null, loader => loader.RefreshStaleHexaAsync(ocid, cancellation: closed)),
         CharacterPage.Expiration => new(ReadExpiration, () => Equipment is null || Pets is null || Cash is null, loader => loader.RefreshStaleExpirationAsync(ocid, cancellation: closed)),
-        CharacterPage.Scheduler => new(ReadScheduler, () => Scheduler is null, loader => loader.RefreshStaleSchedulerAsync(ocid, cancellation: closed)),
+        CharacterPage.Scheduler => new(ReadScheduler, () => TodayScheduler is null, loader => loader.RefreshStaleSchedulerAsync(ocid, cancellation: closed)),
         _ => new(ReadSaved, () => Basic is null || Stat is null || Equipment is null, loader => loader.RefreshStaleAsync(ocid, cancellation: closed)),
     };
 
@@ -469,7 +493,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         {
             // 읽지 못한 차수가 있어도 나머지는 보인다.
             hasAllSkills = times.Count == SnapshotLoader.AllSkillGradeKeys.Count + 1;
-            skillsFetchedAt = times.Max();
+            skillsFetchedAt = (times.Min(), times.Max());
             Skills = groups.Count == 0 && !hasAllSkills ? null : groups;
         }
     }

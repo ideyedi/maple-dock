@@ -50,8 +50,9 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
         () => RefreshIfStaleAsync(CharacterResource.PetEquipment, ocid, now, cancellation),
         () => RefreshIfStaleAsync(CharacterResource.CashItemEquipment, ocid, now, cancellation));
 
+    /// <summary>일정은 자정에 새로 시작하므로, 받은 지 얼마 안 됐어도 날짜가 바뀌었으면 다시 받는다.</summary>
     public Task<bool> RefreshStaleSchedulerAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) =>
-        RefreshIfStaleAsync(CharacterResource.Scheduler, ocid, now, cancellation);
+        RefreshIfStaleAsync(CharacterResource.Scheduler, ocid, now, cancellation, resetsDaily: true);
 
     /// <summary>최신 값을 받아 덮어쓴다.</summary>
     public async Task RefreshAsync<T>(CharacterResource<T> resource, string ocid, CancellationToken cancellation = default)
@@ -188,10 +189,12 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
     }
 
     private async Task<bool> RefreshIfStaleAsync<T>(
-        CharacterResource<T> resource, string ocid, DateTimeOffset? now, CancellationToken cancellation)
+        CharacterResource<T> resource, string ocid, DateTimeOffset? now, CancellationToken cancellation, bool resetsDaily = false)
     {
+        var at = now ?? DateTimeOffset.UtcNow;
         if (await store.LatestFetchDateAsync(resource, ocid).ConfigureAwait(false) is { } fetchedAt
-            && (now ?? DateTimeOffset.UtcNow) - fetchedAt < UpdateInterval) return false;
+            && at - fetchedAt < UpdateInterval
+            && !(resetsDaily && GameDate.Containing(fetchedAt) != GameDate.Containing(at))) return false;
         await RefreshAsync(resource, ocid, cancellation).ConfigureAwait(false);
         return true;
     }

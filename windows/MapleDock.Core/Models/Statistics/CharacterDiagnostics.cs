@@ -11,6 +11,7 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
 {
     private static readonly string[] CoreSlots = ["무기", "보조무기", "엠블렘", "모자", "상의", "하의", "신발", "장갑", "망토", "어깨장식"];
 
+    /// <param name="isComplete">살펴볼 자료를 모두 받았는가. 아니면 이상이 없다고 단정하지 않는다.</param>
     public static List<DiagnosticItem> Evaluate(
         CharacterBasic? basic,
         ItemEquipment? equipment,
@@ -18,6 +19,7 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
         HexaMatrix? hexaMatrix,
         IReadOnlyCollection<ExpirationItem>? expirationItems,
         CharacterScheduler? scheduler,
+        bool isComplete,
         DateTimeOffset? now = null)
     {
         var results = new List<DiagnosticItem>();
@@ -77,8 +79,9 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
 
         if (results.Count == 0 && basic is not null)
         {
-            results.Add(new DiagnosticItem("ready", DiagnosticSeverity.Ok,
-                "특이 사항 없음", "추가 탭을 열면 더 자세한 점검 항목이 표시됩니다."));
+            results.Add(isComplete
+                ? new DiagnosticItem("ready", DiagnosticSeverity.Ok, "특이 사항 없음", "장비·펫·캐시·심볼·HEXA·일정을 모두 살펴봤습니다.")
+                : new DiagnosticItem("ready", DiagnosticSeverity.Ok, "받은 자료에서는 특이 사항 없음", "추가 탭을 열면 더 자세한 점검 항목이 표시됩니다."));
         }
 
         return results;

@@ -20,6 +20,8 @@ public class CharacterModelTests : StoreTests
     private static string Gear(string hat) => $$"""{"item_equipment":[{{string.Join(",", CoreSlots.Select(slot =>
         $$"""{"item_equipment_slot":"{{slot}}","item_equipment_part":"{{slot}}","item_name":"{{slot}}","potential_option_grade":"레어"{{(slot == "모자" ? hat : "")}}}"""))}}]}""";
 
+    private const string Boss = """{"boss_contents":[{"content_name":"가"}],"weekly_boss_clear_count":3,"weekly_boss_clear_limit_count":12}""";
+
     /// <summary>정해 준 것만 다르게 답하고, 나머지는 시험 자료나 빈 값으로 답하는 서버.</summary>
     private static StubTransport Replying(Func<string, (int, string)?>? reply = null) => new(address =>
     {
@@ -249,6 +251,100 @@ public class CharacterModelTests : StoreTests
         Assert.Equal("1", Badge());
 
         string Badge() => model.PageTabs.Single(tab => tab.Page == CharacterPage.Expiration).Badge;
+    }
+
+    [AvaloniaTheory]
+    [InlineData("", "특이 사항 없음")]
+    [InlineData("pet-equipment", "받은 자료에서는 특이 사항 없음"), InlineData("cashitem-equipment", "받은 자료에서는 특이 사항 없음")]
+    [InlineData("symbol-equipment", "받은 자료에서는 특이 사항 없음"), InlineData("hexamatrix", "받은 자료에서는 특이 사항 없음")]
+    [InlineData("scheduler", "받은 자료에서는 특이 사항 없음")]
+    public async Task 받지_않은_자료가_있으면_이상이_없다고_단정하지_않는다(string missing, string expected)
+    {
+        var store = Open();
+        await Save(CharacterResource.PetEquipment);
+        await Save(CharacterResource.CashItemEquipment);
+        await Save(CharacterResource.SymbolEquipment);
+        await Save(CharacterResource.HexaMatrix);
+        await Save(CharacterResource.Scheduler);
+        var model = await Model(Replying(), store);
+        await model.OpenAsync();
+        Assert.Equal([expected], Diagnostics(model));
+
+        async Task Save<T>(CharacterResource<T> resource)
+        {
+            if (resource.Name != missing) await store.SaveLatestAsync(Stub.Utf8("{}"), resource, "a", DateTimeOffset.UtcNow);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task 어제_받은_일정만_있으면_이상이_없다고_단정하지_않는다()
+    {
+        var store = Open();
+        var model = await Model(Replying(name => name == "symbol-equipment" ? (200, "{}") : null), store);
+        await model.OpenAsync();
+        foreach (var page in new[] { CharacterPage.Symbols, CharacterPage.Hexa, CharacterPage.Expiration, CharacterPage.Scheduler })
+        {
+            await model.SelectPageCommand.ExecuteAsync(page);
+        }
+        Assert.Equal(["특이 사항 없음"], Diagnostics(model));
+        await store.SaveLatestAsync(Stub.Utf8("{}"), CharacterResource.Scheduler, "a", DateTimeOffset.UtcNow.AddDays(-1));
+        await model.ReloadAsync();
+        Assert.Equal(["받은 자료에서는 특이 사항 없음"], Diagnostics(model));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1, true), InlineData(0, false)]
+    public async Task 어제_받은_일정은_쓰지_않고_탭을_열면_다시_받는다(int daysAgo, bool isOld)
+    {
+        var store = Open();
+        await store.SaveLatestAsync(Stub.Utf8(Boss), CharacterResource.Scheduler, "a", DateTimeOffset.UtcNow.AddDays(-daysAgo));
+        var server = Replying(name => name == "character-state" ? (200, Boss.Replace(":3,", ":4,", StringComparison.Ordinal)) : null);
+        var model = await Model(server, store);
+        await model.OpenAsync();
+        Assert.Equal(!isOld, Summary().Contains("3 / 12", StringComparison.Ordinal));
+        Assert.Equal(!isOld, Diagnostics(model).Contains("주간 보스 결정석 9개 남음"));
+
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        Assert.Equal(isOld, Calls(server).Contains("character-state"));
+        Assert.Equal($"주간 보스 결정석 {(isOld ? 4 : 3)} / 12", Assert.IsType<SchedulerModel>(model.PageContent).CrystalSummary);
+        Assert.Contains(isOld ? "4 / 12" : "3 / 12", Summary());
+
+        string Summary() => Assert.IsType<OverviewModel>(model.Overview).SummaryText!;
+    }
+
+    [AvaloniaFact]
+    public async Task 조회_시각은_보고_있는_탭의_자료를_받은_때다()
+    {
+        var store = Open();
+        var now = DateTimeOffset.UtcNow;
+        await Save(CharacterResource.Basic, Stub.FixtureText("basic"), 1);
+        await Save(CharacterResource.Stat, Stub.FixtureText("stat"), 2);
+        await Save(CharacterResource.ItemEquipment, FullGear, 3);
+        await Save(CharacterResource.PetEquipment, "{}", 4);
+        await Save(CharacterResource.CashItemEquipment, "{}", 1);
+        await Save(CharacterResource.SymbolEquipment, "{}", 5);
+        await Save(CharacterResource.HexaMatrix, "{}", 6);
+        await Save(CharacterResource.HexaMatrixStat, "{}", 1);
+        foreach (var grade in Core.Sync.SnapshotLoader.AllSkillGradeKeys) await Save(CharacterResource.Skills(grade), "{}", grade == "3" ? 7 : 1);
+        await Save(CharacterResource.LinkSkills, "{}", 1);
+        var model = await Model(Replying(), store);
+        await model.OpenAsync();
+
+        // 여럿이면 가장 오래된 것이고, 날짜별 기록을 보는 탭에는 없다.
+        (CharacterPage Page, int? DaysAgo)[] expected =
+        [
+            (CharacterPage.Equipment, 3), (CharacterPage.Skills, 7), (CharacterPage.Symbols, 5), (CharacterPage.Hexa, 6),
+            (CharacterPage.Expiration, 4), (CharacterPage.Growth, null), (CharacterPage.History, null), (CharacterPage.Overview, 2),
+        ];
+        foreach (var (page, daysAgo) in expected)
+        {
+            await model.SelectPageCommand.ExecuteAsync(page);
+            Assert.Equal((page, daysAgo is { } days ? $"{now.AddDays(-days).ToLocalTime():M월 d일 HH:mm} 조회" : ""), (page, model.Subtitle));
+        }
+        await model.ShowDayAsync(GameDate.Containing(now.AddDays(-10)));
+        Assert.Equal("", model.Subtitle);
+
+        Task Save<T>(CharacterResource<T> resource, string body, int daysAgo) => store.SaveLatestAsync(Stub.Utf8(body), resource, "a", now.AddDays(-daysAgo));
     }
 
     private static IEnumerable<string> Diagnostics(CharacterModel model) =>

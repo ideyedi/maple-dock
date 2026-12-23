@@ -66,6 +66,19 @@ public class SnapshotTests : StoreTests
         Assert.Equal(6, transport.Requests.Count);
     }
 
+    [Fact]
+    public async Task 일정은_날짜가_바뀌면_방금_받았어도_다시_받는다()
+    {
+        var store = Open();
+        var before = DateTimeOffset.Parse("2026-12-21T23:55:00+09:00", System.Globalization.CultureInfo.InvariantCulture);
+        await store.SaveLatestAsync(Stub.Utf8("{}"), CharacterResource.Scheduler, "a", before);
+        await store.SaveLatestAsync(Stub.Utf8("{}"), CharacterResource.SymbolEquipment, "a", before);
+        var loader = Loader(new StubTransport(200, "{}"), store);
+        Assert.False(await loader.RefreshStaleSchedulerAsync("a", before.AddMinutes(4), Cancellation));
+        Assert.False(await loader.RefreshStaleSymbolsAsync("a", before.AddMinutes(7), Cancellation));
+        Assert.True(await loader.RefreshStaleSchedulerAsync("a", before.AddMinutes(7), Cancellation));
+    }
+
     [Theory]
     // 그 종류만의 오류면 나머지를 마저 받고, 한도 초과처럼 계속해도 소용없는 오류면 멈춘다.
     [InlineData(400, "OPENAPI00009", 2), InlineData(429, "", 1)]

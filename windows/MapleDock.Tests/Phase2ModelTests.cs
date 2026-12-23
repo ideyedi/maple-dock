@@ -173,7 +173,7 @@ public class Phase2ModelTests
           ]
         }
         """));
-        var items = DiagnosticItem.Evaluate(basic, null, null, null, null, null);
+        var items = DiagnosticItem.Evaluate(basic, null, null, null, null, null, isComplete: false);
         Assert.NotEmpty(items);
         var text = CharacterSummaryText.Make(basic, stat, null, null, null);
         Assert.Contains("시험캐릭", text);
@@ -203,7 +203,7 @@ public class Phase2ModelTests
     }
 
     private static DiagnosticItem Diagnose(SymbolEquipment symbols) =>
-        DiagnosticItem.Evaluate(null, null, symbols, null, null, null).Single(item => item.Id == "symbols");
+        DiagnosticItem.Evaluate(null, null, symbols, null, null, null, isComplete: false).Single(item => item.Id == "symbols");
 
     private static string Summarize(SymbolEquipment symbols) =>
         CharacterSummaryText.Make(Endpoint.Character(CharacterResource.Basic, "test").Decode(Stub.Fixture("basic")), new CharacterStat([]), null, symbols, null);
