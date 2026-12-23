@@ -52,7 +52,7 @@
 
 ### 데이터 저장 위치
 
-- **Mac:** 키는 `/usr/bin/security` 경유 로그인 키체인, 데이터는 Application Support 의 `MapleDock/snapshots.sqlite`
+- **Mac:** 키와 옥션 로그인 쿠키는 `/usr/bin/security` 경유 로그인 키체인, 데이터는 Application Support 의 `MapleDock/snapshots.sqlite`
 - **윈도우:** `%LocalAppData%\MapleDock` (`snapshots.sqlite`, `usage.json`, `settings.json`, DPAPI 암호화 `key.bin`, `WebView2`)
 
 ### 공증 없는 Mac 앱 열기
