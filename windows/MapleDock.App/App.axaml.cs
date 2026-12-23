@@ -13,7 +13,11 @@ public sealed class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && AppPlatform.Current is { } platform)
         {
-            desktop.MainWindow = new MainWindow { DataContext = AppServices.OpenMain(platform) };
+            var window = new MainWindow { DataContext = AppServices.OpenMain(platform) };
+            desktop.MainWindow = window;
+#if QA
+            if (OperatingSystem.IsMacOS()) Qa.QaDriver.Start(window);
+#endif
         }
         base.OnFrameworkInitializationCompleted();
     }
