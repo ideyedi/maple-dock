@@ -7,12 +7,12 @@ import Testing
 @testable import MapleSync
 
 struct DailyRefreshTests {
-    /// 캐릭터를 보고 응답을 정하는 가짜 서버. 주소를 `ocid 종류` 로 적어 둔다.
+    /// 캐릭터와 종류를 보고 응답을 정하는 가짜 서버. 주소를 `ocid 종류` 로 적어 둔다.
     private final class Server: HTTPTransport {
         let calls = Mutex<[String]>([])
-        private let reply: @Sendable (_ ocid: String) -> (Int, String)
+        private let reply: @Sendable (_ ocid: String, _ resource: String) -> (Int, String)
 
-        init(reply: @escaping @Sendable (String) -> (Int, String) = { _ in (200, DailyRefreshTests.body(300)) }) { self.reply = reply }
+        init(reply: @escaping @Sendable (String, String) -> (Int, String) = { _, _ in (200, DailyRefreshTests.body(300)) }) { self.reply = reply }
 
         func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
             let url = request.url!
@@ -20,7 +20,7 @@ struct DailyRefreshTests {
             let ocid = query.first { $0.name == "ocid" }!.value!
             let rest = query.filter { $0.name != "ocid" }.map { " \($0.name)=\($0.value!)" }.joined()
             calls.withLock { $0.append("\(ocid) \(url.lastPathComponent)\(rest)") }
-            let (status, body) = reply(ocid)
+            let (status, body) = reply(ocid, url.lastPathComponent)
             if status == 0 { throw URLError(.notConnectedToInternet) }
             return (Data(body.utf8), HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!)
         }
@@ -78,12 +78,12 @@ struct DailyRefreshTests {
     }
 
     @Test(arguments: [error("OPENAPI00003"), error("OPENAPI00004"), error("OPENAPI00009"), (200, "[]"), (200, #"{"character_name":null}"#)])
-    func 한_캐릭터의_오류는_그_캐릭터만_건너뛴다(reply: (Int, String)) async throws {
+    func 한_캐릭터의_오류는_다른_캐릭터를_막지_않는다(reply: (Int, String)) async throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try store()
         try await save(.basic, "없음", daysAgo: 3, in: store)
         try await save(.basic, "a", daysAgo: 2, in: store)
-        let server = Server { $0 == "없음" ? reply : (200, Self.body(300)) }
+        let server = Server { ocid, _ in ocid == "없음" ? reply : (200, Self.body(300)) }
         #expect(try await run(server, store) == ["a"])
         #expect(server.calls.withLock(\.count) == 2)
         // 보이던 값은 그대로 두고, 같은 날에는 다시 부르지 않다가 다음 날 다시 부른다.
@@ -93,16 +93,62 @@ struct DailyRefreshTests {
         #expect(try await store.outdatedLatest(today: today.adding(days: 1)).map(\.ocid) == ["없음", "a"])
     }
 
-    @Test func 건너뛴_캐릭터의_나머지는_부르지_않는다() async throws {
+    @Test func 한_종류가_계속_실패해도_나머지는_날마다_받는다() async throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try store()
-        try await save(.basic, "없음", daysAgo: 3, in: store)
-        try await save(.stat, "없음", daysAgo: 2, in: store)
-        let server = Server { _ in Self.error("OPENAPI00003") }
+        try await save(.hexaMatrix, "a", daysAgo: 3, in: store)
+        try await save(.basic, "a", daysAgo: 2, in: store)
+        try await save(.stat, "a", daysAgo: 1, in: store)
+        let server = Server { _, resource in resource == "hexamatrix" ? Self.error("OPENAPI00009") : (200, Self.body(300)) }
+        #expect(try await run(server, store) == ["a", "a"])
+        #expect(server.calls.withLock { $0 } == ["a hexamatrix", "a basic", "a stat"])
+        // 같은 날에는 실패한 것도 다시 부르지 않고, 다음 날에는 세 종류를 모두 다시 부른다.
         #expect(try await run(server, store).isEmpty)
-        #expect(server.calls.withLock(\.count) == 1)
+        #expect(server.calls.withLock(\.count) == 3)
+        #expect(try await store.outdatedLatest(today: today.adding(days: 1)).map(\.kind) == [.hexaMatrix, .basic, .stat])
+    }
+
+    @Test func 실패_뒤에_멈췄어도_다시_켜면_나머지_종류를_받는다() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try store()
+        try await save(.hexaMatrix, "a", daysAgo: 3, in: store)
+        try await save(.basic, "a", daysAgo: 2, in: store)
+        try await save(.stat, "a", daysAgo: 1, in: store)
+        let stopping = Server { _, resource in resource == "hexamatrix" ? Self.error("OPENAPI00009") : Self.error("OPENAPI00011") }
+        await #expect(throws: (any Error).self) { try await run(stopping, store) }
+        #expect(stopping.calls.withLock { $0 } == ["a hexamatrix", "a basic"])
+        let server = Server()
+        #expect(try await run(server, store) == ["a", "a"])
+        #expect(server.calls.withLock { $0 } == ["a basic", "a stat"])
+    }
+
+    @Test(arguments: ["{}", #"{"symbol":null,"character_hexa_core_equipment":null,"daily_contents":null,"character_skill":null}"#])
+    func 빈_응답으로_저장된_값을_덮지_않는다(blank: String) async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try store(), yesterday = today.start - 1
+        func saveFilled<R>(_ resource: CharacterResource<R>, _ body: String) async throws {
+            try await store.saveLatest(Data(body.utf8), for: resource, ocid: "a", fetchedAt: yesterday)
+            #expect(try await store.latest(resource, ocid: "a").map { !resource.isEmpty($0.value) } == true)
+        }
+        try await saveFilled(.symbolEquipment, #"{"symbol":[{"symbol_name":"가"}]}"#)
+        try await saveFilled(.hexaMatrix, #"{"character_hexa_core_equipment":[{"hexa_core_name":"가"}]}"#)
+        try await saveFilled(.hexaMatrixStat, #"{"preset_hexa_stat_core":[{"slot_id":"0"}]}"#)
+        try await saveFilled(.petEquipment, #"{"pet_1_name":"가"}"#)
+        try await saveFilled(.cashItemEquipment, #"{"cash_item_equipment_preset_1":[{"cash_item_name":"가"}]}"#)
+        try await saveFilled(.scheduler, #"{"boss_contents":[{"content_name":"가"}]}"#)
+        try await saveFilled(.skills(grade: 6), #"{"character_skill":[{"skill_name":"가"}]}"#)
+        try await saveFilled(.linkSkills, #"{"character_owned_link_skill":{"skill_name":"가"}}"#)
+        // 저장된 것도 비어 있으면 받은 시각을 새로 적는다.
+        try await store.saveLatest(Data(blank.utf8), for: .symbolEquipment, ocid: "b", fetchedAt: yesterday)
+
+        let server = Server { _, _ in (200, blank) }
+        #expect(try await run(server, store) == ["b"])
+        #expect(server.calls.withLock(\.count) == 9)
+        #expect(try await store.latest(.symbolEquipment, ocid: "a")?.value.symbols.count == 1)
+        #expect(try await store.latest(.scheduler, ocid: "a")?.fetchedAt == yesterday)
         #expect(try await run(server, store).isEmpty)
-        #expect(server.calls.withLock(\.count) == 1)
+        #expect(server.calls.withLock(\.count) == 9)
+        #expect(try await store.outdatedLatest(today: today.adding(days: 1)).count == 9)
     }
 
     @Test(arguments: [
@@ -114,7 +160,7 @@ struct DailyRefreshTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try store()
         for ocid in ["a", "b", "c"] { try await save(.basic, ocid, daysAgo: 1, in: store) }
-        let server = Server { _ in reply }
+        let server = Server { _, _ in reply }
         await #expect(throws: expected) { _ = try await run(server, store) }
         #expect(server.calls.withLock(\.count) == 1)
         // 시도한 것으로 치지 않아 다음에 켜면 처음부터 이어진다.
@@ -149,7 +195,7 @@ struct DailyRefreshTests {
         try old.execute("INSERT INTO latest VALUES ('a', 'basic', x'00', 0)")
         let store = try store()
         #expect(try await store.outdatedLatest(today: today) == [OutdatedLatest(ocid: "a", kind: .basic)])
-        try await store.markRefreshFailed(ocid: "a", on: today)
+        try await store.markRefreshFailed(OutdatedLatest(ocid: "a", kind: .basic), on: today)
         #expect(try await store.outdatedLatest(today: today).isEmpty)
         // 다시 받으면 적어 둔 날이 지워진다.
         try await save(.basic, "a", daysAgo: 1, in: store)
