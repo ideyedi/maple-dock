@@ -28,6 +28,7 @@ internal sealed record GearItem(string Slot, GearState State, IReadOnlyList<int>
         return presets.Any(items => items.Count > 0) ? Group(presets) : null;
     }
 
+    // 자리나 이름이 비면 그날 장비를 통째로 모르는 것으로 둔다. 그 장비만 빼면 벗은 것으로 남는다.
     private static (string, GearState) ReadState(JsonElement json) => (
         json.Text("item_equipment_slot"),
         new GearState(

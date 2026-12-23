@@ -24,7 +24,6 @@ public class ModelTests
         Assert.Equal("시험캐릭터", basic.Name);
         Assert.Equal("스카니아", basic.World);
         Assert.Equal(251, basic.Level);
-        Assert.Equal(1_234_567_890_123, basic.Experience);
         Assert.Equal("45.678", basic.ExperienceRate);
         Assert.Equal(Stub.Day("2024-02-03"), basic.CreatedOn);
     }

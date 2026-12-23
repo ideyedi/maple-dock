@@ -11,6 +11,9 @@ public sealed record CharacterStat(IReadOnlyList<CharacterStat.Stat> Stats)
 
     public long? CombatPower => long.TryParse(this["전투력"], out var power) ? power : null;
 
+    /// <summary>직업에 없는 스탯은 값이 null 로 온다(MP 가 없는 데몬어벤져의 최대 MP). 그 스탯만 뺀다.</summary>
     internal static CharacterStat Read(JsonElement json) => new(
-        json.Items("final_stat", stat => new Stat(stat.Text("stat_name"), stat.Text("stat_value"))));
+        [.. json.Items("final_stat", stat => (Name: stat.OptionalText("stat_name"), Value: stat.OptionalText("stat_value")))
+            .Where(stat => !string.IsNullOrEmpty(stat.Name) && !string.IsNullOrEmpty(stat.Value))
+            .Select(stat => new Stat(stat.Name!, stat.Value!))]);
 }

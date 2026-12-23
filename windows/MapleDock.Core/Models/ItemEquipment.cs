@@ -12,8 +12,11 @@ public sealed record ItemEquipment(
 {
     internal static ItemEquipment Read(JsonElement json) => new(
         json.OptionalInteger("preset_no"),
-        json.Items("item_equipment", EquippedItem.Read),
-        [.. Enumerable.Range(1, 3).Select(number => json.OptionalItems($"item_equipment_preset_{number}", EquippedItem.Read) ?? [])]);
+        Named(json.Items("item_equipment", EquippedItem.Read)),
+        [.. Enumerable.Range(1, 3).Select(number => Named(json.OptionalItems($"item_equipment_preset_{number}", EquippedItem.Read) ?? []))]);
+
+    /// <summary>자리나 이름이 비어 온 장비는 놓을 곳이 없어 뺀다.</summary>
+    private static List<EquippedItem> Named(List<EquippedItem> items) => [.. items.Where(item => item.Slot.Length > 0 && item.Name.Length > 0)];
 }
 
 /// <summary>잠재능력. 줄의 내용까지 같아야 같은 것으로 본다.</summary>
@@ -74,9 +77,9 @@ public sealed class EquippedItem
 
     internal static EquippedItem Read(JsonElement json) => new()
     {
-        Slot = json.Text("item_equipment_slot"),
-        Part = json.Text("item_equipment_part"),
-        Name = json.Text("item_name"),
+        Slot = json.OptionalText("item_equipment_slot") ?? "",
+        Part = json.OptionalText("item_equipment_part") ?? "",
+        Name = json.OptionalText("item_name") ?? "",
         Icon = json.OptionalUri("item_icon"),
         Starforce = json.FlexibleInteger("starforce") ?? 0,
         Total = ItemOptions.Read(json.OptionalObject("item_total_option")),

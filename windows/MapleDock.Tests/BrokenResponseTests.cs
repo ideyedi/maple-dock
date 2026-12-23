@@ -28,6 +28,39 @@ public class BrokenResponseTests : StoreTests
         Assert.False(await store.HasRecordAsync(CharacterResource.Stat, "a", Day));
     }
 
+    [Fact]
+    public async Task 직업에_없는_스탯이_null_로_와도_나머지는_저장하고_보인다()
+    {
+        const string body = """{"character_class":"데몬어벤져","final_stat":[{"stat_name":"최대 HP","stat_value":"500000"},{"stat_name":"최대 MP","stat_value":null},{"stat_name":"전투력","stat_value":"12345678"},null]}""";
+        var store = Open();
+        await Loader(new StubTransport(200, body), store).RefreshAsync(CharacterResource.Stat, "a", Cancellation);
+        var stat = (await store.LatestAsync(CharacterResource.Stat, "a"))!.Value;
+        Assert.Equal(["최대 HP", "전투력"], stat.Stats.Select(item => item.Name));
+        Assert.Equal(12_345_678, stat.CombatPower);
+        Assert.Null(stat["최대 MP"]);
+    }
+
+    [Fact]
+    public void 항목_하나가_비어_와도_나머지는_읽는다()
+    {
+        const string hat = """{"item_equipment_slot":"모자","item_equipment_part":null,"item_name":"시험 모자","starforce":"","item_total_option":{"str":"","dex":"7"}}""";
+        var gear = JsonReading.Parse(Stub.Utf8($$"""{"item_equipment":[{{hat}},{"item_equipment_slot":"무기","item_name":null},null],"item_equipment_preset_1":[{{hat}},{"item_equipment_slot":null,"item_name":"이름만"}]}"""), ItemEquipment.Read);
+        var item = Assert.Single(gear.Equipped);
+        Assert.Equal((0, 0, 7), (item.Starforce, item.Total[ItemOption.Str], item.Total[ItemOption.Dex]));
+        Assert.Single(gear.Presets[0]);
+
+        var list = JsonReading.Parse(Stub.Utf8("""
+            {"account_list":[{"account_id":null,"character_list":[
+                {"ocid":"a","character_name":"시험하나","world_name":"스카니아","character_class":null,"character_level":null},
+                {"ocid":null,"character_name":"시험둘","world_name":"스카니아","character_class":"비숍","character_level":200}]},
+                {"account_id":"b","character_list":null}]}
+            """), CharacterList.Read);
+        Assert.Equal(["a"], list.Accounts.SelectMany(account => account.Characters).Select(character => character.Ocid));
+
+        var basic = JsonReading.Parse(Stub.Utf8("""{"character_name":"시험하나","world_name":"스카니아","character_class":"비숍","character_level":300,"character_exp":null,"character_exp_rate":null}"""), CharacterBasic.Read);
+        Assert.Null(basic.ExperienceRate);
+    }
+
     [Theory]
     [InlineData("00FF"), InlineData("FFFF"), InlineData("")]
     public async Task 깨진_기록이_있어도_나머지_요약은_다시_만든다(string stored)
