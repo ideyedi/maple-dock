@@ -10,7 +10,9 @@ internal sealed class WindowsPlatform : IPlatform
 {
     public string ReleaseAssetPrefix => "MapleDock-win";
 
-    public ISingleInstance ClaimInstance(string name) => new WindowsSingleInstance(name);
+    public string FolderName => "MapleDock";
+
+    public ISingleInstance ClaimInstance(string name, string folder) => new WindowsSingleInstance(name);
 
     public IApiKeyStore CreateKeyStore(string folder) => new DpapiKeyStore(Path.Combine(folder, "key.bin"));
 
