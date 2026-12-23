@@ -224,9 +224,11 @@ public class CharacterModelTests : StoreTests
     }
 
     [AvaloniaFact]
-    public async Task 풀리지_않는_차수가_있어도_나머지_스킬은_보인다()
+    public async Task 저장된_차수_하나가_풀리지_않아도_나머지_스킬은_보인다()
     {
-        var model = await Model(Replying(name => name == "skill-6" ? (200, """{"character_skill":"-"}""") : null), Open());
+        var store = Open();
+        await store.SaveLatestAsync(Stub.Utf8("""{"character_skill":"-"}"""), CharacterResource.Skills(6), "a", DateTimeOffset.UtcNow);
+        var model = await Model(Replying(), store);
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Skills);
         Assert.Equal(10, model.Skills?.Count);
         Assert.NotNull(model.Notice);

@@ -57,7 +57,7 @@ public class SnapshotTests : StoreTests
     [Fact]
     public async Task 오래된_최신_값만_다시_받는다()
     {
-        var transport = new StubTransport(200, "{}");
+        var transport = new StubTransport(address => (200, Stub.FixtureText(address.Resource())));
         var loader = Loader(transport, Open());
         Assert.True(await loader.RefreshStaleAsync("a", cancellation: Cancellation));
         Assert.False(await loader.RefreshStaleAsync("a", DateTimeOffset.UtcNow.AddMinutes(14), Cancellation));

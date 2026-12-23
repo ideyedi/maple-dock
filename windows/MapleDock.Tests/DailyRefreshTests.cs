@@ -187,6 +187,18 @@ public class DailyRefreshTests : StoreTests
         Assert.Empty((await store.LatestAsync(CharacterResource.SymbolEquipment, "a"))!.Value.Symbols);
     }
 
+    [Theory]
+    [InlineData("""{"symbol":"-"}"""), InlineData("""{"symbol":[{"symbol_name":"가","symbol_force":"1000000001"}]}""")]
+    public async Task 사용자가_누른_새로고침에_풀리지_않는_응답이_오면_저장된_값이_남는다(string body)
+    {
+        var store = Open();
+        await store.SaveLatestAsync(Stub.Utf8(Filled), CharacterResource.SymbolEquipment, "a", Today.Start.AddHours(-1));
+        await Assert.ThrowsAnyAsync<System.Text.Json.JsonException>(() => Loader(Server(_ => (200, body)), store).RefreshStaleSymbolsAsync("a", cancellation: Cancellation));
+        var saved = await store.LatestAsync(CharacterResource.SymbolEquipment, "a");
+        Assert.Equal("가", Assert.Single(saved!.Value.Symbols).Name);
+        Assert.Equal(Today.Start.AddHours(-1), saved.FetchedAt);
+    }
+
     [Fact]
     public async Task 사용자가_누른_새로고침은_비어_온_값도_따른다()
     {
