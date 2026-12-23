@@ -50,7 +50,8 @@ internal sealed partial class MainModel : ObservableObject
         AuctionModel auction,
         UpdateModel update,
         BackfillRunner? backfill = null,
-        EnhancementModel? enhancement = null)
+        EnhancementModel? enhancement = null,
+        ErrorNotice? errors = null)
     {
         this.access = access;
         this.store = store;
@@ -60,6 +61,7 @@ internal sealed partial class MainModel : ObservableObject
         this.enhancement = enhancement ?? new EnhancementModel(access, store);
         Library = library;
         Update = update;
+        Errors = errors ?? new ErrorNotice(null);
         // 나란히 열어 두고 껐으면 그대로 다시 연다.
         if (settings.IsAuctionSplit)
         {
@@ -74,6 +76,9 @@ internal sealed partial class MainModel : ObservableObject
     public CharacterLibrary Library { get; }
 
     public UpdateModel Update { get; }
+
+    /// <summary>넘긴 오류의 알림. 사이드바 아래의 줄과 설정의 오류 기록 칸이 함께 본다.</summary>
+    public ErrorNotice Errors { get; }
 
     /// <summary>오른쪽에 보일 것. 웹 옥션은 따로 둔다.</summary>
     [ObservableProperty]
@@ -300,6 +305,14 @@ internal sealed partial class MainModel : ObservableObject
         settings.Save();
     }
 
+    /// <summary>사이드바의 오류 알림 줄을 눌렀다. 설정을 열고 오류 기록 칸이 보이게 한다.</summary>
+    [RelayCommand]
+    private void ShowErrors()
+    {
+        if (Detail is SettingsModel shown) shown.ShowErrors();
+        else Selected = Pages.First(page => page.Destination == Destination.Settings);
+    }
+
     [RelayCommand]
     private void SelectWorld(string worldName)
     {
@@ -472,7 +485,7 @@ internal sealed partial class MainModel : ObservableObject
         }
         else
         {
-            Detail = new SettingsModel(access, auction, Update);
+            Detail = new SettingsModel(access, auction, Update, Errors);
         }
     }
 

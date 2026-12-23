@@ -26,12 +26,32 @@ public class ErrorLogTests : IDisposable
         Assert.Contains("] 화면\nSystem.InvalidOperationException: 첫째", text);
         Assert.Contains("] 백그라운드 작업\nSystem.InvalidOperationException: 둘째", text);
 
-        log.Write("화면", new InvalidOperationException(new string('x', ErrorLog.MaxBytes)));
+        // 같은 오류가 끝없이 되풀이돼도 파일은 한도 안에 머문다.
+        for (var i = 0; i < 40; i++)
+        {
+            log.Write("화면", new InvalidOperationException(new string('x', 10_000)));
+            Assert.True(new FileInfo(log.Path).Length <= ErrorLog.MaxBytes);
+        }
         log.Write("화면", new InvalidOperationException("셋째"));
         text = File.ReadAllText(log.Path);
         Assert.DoesNotContain("첫째", text);
         Assert.Contains("셋째", text);
+    }
+
+    [Fact]
+    public void 한_건이_아무리_길어도_한도를_넘지_않는다()
+    {
+        var log = new ErrorLog(Path.Combine(folder, "error.log"));
+        log.Write("화면", new InvalidOperationException("먼저"));
+        // 한글은 글자 하나가 3바이트다. 두 칸짜리 글자가 잘리는 자리에 걸려도 깨진 글자를 남기지 않는다.
+        log.Write("화면", new InvalidOperationException(new string('가', ErrorLog.MaxBytes)));
+        log.Write("화면", new InvalidOperationException(string.Concat(Enumerable.Repeat("😀", ErrorLog.MaxEntryLength))));
+        log.Write("화면", new InvalidOperationException("a" + string.Concat(Enumerable.Repeat("😀", ErrorLog.MaxEntryLength))));
+        var text = File.ReadAllText(log.Path);
         Assert.True(new FileInfo(log.Path).Length < ErrorLog.MaxBytes);
+        Assert.Contains("먼저", text);
+        Assert.Contains("(뒤는 줄였습니다)", text);
+        Assert.DoesNotContain("\uFFFD", text);
     }
 
     [Fact]
