@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -71,8 +72,8 @@ internal sealed record SchedulerSectionModel(
 
 internal sealed partial class SchedulerModel : ObservableObject
 {
-    private readonly CharacterScheduler scheduler;
-    private readonly BossCutModel? cut;
+    private CharacterScheduler scheduler;
+    private BossCutModel? cut;
 
     [ObservableProperty]
     public partial bool RegisteredOnly { get; set; }
@@ -81,6 +82,7 @@ internal sealed partial class SchedulerModel : ObservableObject
     public partial BossFilter BossFilter { get; private set; } = BossFilter.All;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCrystalSummary))]
     public partial string? CrystalSummary { get; private set; }
 
     [ObservableProperty]
@@ -92,13 +94,26 @@ internal sealed partial class SchedulerModel : ObservableObject
     /// <param name="cut">보스컷에 쓰는 스탯과 적어 둔 기록. 스탯을 받지 않았으면 null 이고 보스컷을 보이지 않는다.</param>
     public SchedulerModel(CharacterScheduler scheduler, BossCutModel? cut = null)
     {
+        Update(scheduler, cut);
+    }
+
+    /// <summary>일정이나 스탯을 새로 받았을 때. 고른 필터와 적다 만 기록은 그대로 둔다.</summary>
+    [MemberNotNull(nameof(scheduler))]
+    public void Update(CharacterScheduler scheduler, BossCutModel? cut)
+    {
+        if (this.cut is { } old)
+        {
+            old.Changed -= CutChanged;
+            foreach (var (form, before) in (cut?.Forms ?? []).Zip(old.Forms)) form.KeepEdits(before);
+        }
         this.scheduler = scheduler;
         this.cut = cut;
         if (cut is not null) cut.Changed += CutChanged;
+        OnPropertyChanged(nameof(HasBossCut));
         CrystalSummary = scheduler.WeeklyBossClearCount is { } cleared && scheduler.WeeklyBossClearLimitCount is { } limit and > 0
             ? $"주간 보스 결정석 {cleared} / {limit}"
             : null;
-        Rebuild();
+        CutChanged();
     }
 
     public bool HasCrystalSummary => CrystalSummary is not null;

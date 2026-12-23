@@ -8,7 +8,8 @@ using MapleDock.Core.Models;
 
 namespace MapleDock.App.Hexa;
 
-internal sealed record BossChoice(Boss Boss)
+/// <param name="Lands">지금 스탯으로 데미지가 들어가는지. 들어가지 않으면 기준으로 적을 수 없다.</param>
+internal sealed record BossChoice(Boss Boss, bool Lands)
 {
     public string Title => $"{SchedulerEntry.LabelOf(Boss.Difficulty)} {Boss.Name}";
 }
@@ -25,13 +26,15 @@ internal sealed partial class BossReferenceForm : ObservableObject
 {
     private readonly Func<DopingKind, BossReference?, Task<bool>> save;
     private readonly CombatState state;
+    private readonly DateTimeOffset statFetchedAt;
 
     public BossReferenceForm(
-        DopingKind doping, IReadOnlyList<BossChoice> choices, CombatState state, BossReference? saved, Func<DopingKind, BossReference?, Task<bool>> save)
+        DopingKind doping, IReadOnlyList<BossChoice> choices, CombatState state, DateTimeOffset statFetchedAt, BossReference? saved, Func<DopingKind, BossReference?, Task<bool>> save)
     {
         Doping = doping;
         Choices = choices;
         this.state = state;
+        this.statFetchedAt = statFetchedAt;
         this.save = save;
         Saved = saved;
         Show(saved);
@@ -59,18 +62,19 @@ internal sealed partial class BossReferenceForm : ObservableObject
 
     public bool HasSaved => Saved is not null;
 
-    public string? SavedText => Saved is { } saved ? $"{saved.SavedAt.ToLocalTime():M월 d일} 스탯 기준" : null;
+    public string? SavedText => Saved is not { } saved ? null
+        : $"{saved.StatFetchedAt.ToLocalTime():M월 d일} 스탯 기준" + (state.Power < saved.State.Power * 0.95 ? " · 지금 전투력이 그때보다 낮습니다. 프리셋을 확인하세요" : "");
 
     public static string Label(DopingKind doping) => doping == DopingKind.None ? "노도핑" : "흙도핑";
 
-    private bool CanSave => Choice is not null && Minutes > 0;
+    private bool CanSave => Choice is { Lands: true } && Minutes > 0;
 
     /// <summary>지금 스탯과 함께 적는다. 나중에 강해지면 그만큼 줄여 어림한다.</summary>
     [RelayCommand(CanExecute = nameof(CanSave))]
     private async Task SaveAsync()
     {
         if (Choice is not { } choice || Minutes is not { } minutes) return;
-        var reference = new BossReference(Doping, choice.Boss.Name, choice.Boss.Difficulty, (double)minutes, state, DateTimeOffset.UtcNow);
+        var reference = new BossReference(Doping, choice.Boss.Name, choice.Boss.Difficulty, (double)minutes, state, statFetchedAt);
         if (!await save(Doping, reference)) return;
         Saved = reference;
         Changed?.Invoke();
@@ -87,9 +91,21 @@ internal sealed partial class BossReferenceForm : ObservableObject
 
     private void Show(BossReference? reference)
     {
-        Choice = Choices.FirstOrDefault(choice => choice.Boss.Name == reference?.Name && choice.Boss.Difficulty == reference.Difficulty);
-        Minutes = reference is null ? null : (decimal)reference.Minutes;
+        Choice = Find(reference?.Name, reference?.Difficulty);
+        Minutes = (decimal?)reference?.Minutes;
     }
+
+    /// <summary>스탯이나 일정을 새로 받아 칸을 다시 만들 때, 고치던 것을 옮긴다. 고치지 않았으면 저장된 것을 보인다.</summary>
+    public void KeepEdits(BossReferenceForm old)
+    {
+        var isEdited = old.Choice?.Boss.Name != old.Saved?.Name || old.Choice?.Boss.Difficulty != old.Saved?.Difficulty || old.Minutes != (decimal?)old.Saved?.Minutes;
+        if (!isEdited) return;
+        Choice = Find(old.Choice?.Boss.Name, old.Choice?.Boss.Difficulty);
+        Minutes = old.Minutes;
+    }
+
+    private BossChoice? Find(string? name, string? difficulty) =>
+        Choices.FirstOrDefault(choice => choice.Boss.Name == name && choice.Boss.Difficulty == difficulty);
 }
 
 /// <summary>혼자 잡아 본 보스 하나로 나머지 보스에 걸릴 시간을 어림한다.</summary>
@@ -113,11 +129,11 @@ internal sealed partial class BossCutModel : ObservableObject
         [
             .. table.Bosses
                 .Where(boss => references.Any(reference => table.Find(reference.Name, reference.Difficulty) == boss)
-                    || bosses.Any(entry => table.Find(entry.Name, entry.Difficulty) == boss) && state.Level >= boss.EntryLevel && Lands(boss))
-                .Select(boss => new BossChoice(boss)),
+                    || bosses.Any(entry => table.Find(entry.Name, entry.Difficulty) == boss) && state.Level >= boss.EntryLevel && BossEstimate.Lands(boss, state))
+                .Select(boss => new BossChoice(boss, BossEstimate.Lands(boss, state))),
         ];
         Forms = [.. Enum.GetValues<DopingKind>().Select(doping =>
-            new BossReferenceForm(doping, choices, state, references.FirstOrDefault(reference => reference.Doping == doping), save))];
+            new BossReferenceForm(doping, choices, state, statFetchedAt, references.FirstOrDefault(reference => reference.Doping == doping), save))];
         foreach (var form in Forms) form.Changed += OnFormChanged;
         Basis = $"스탯 {statFetchedAt.ToLocalTime():M월 d일 HH:mm} 조회 · 보스 표 {table.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
     }
@@ -127,7 +143,9 @@ internal sealed partial class BossCutModel : ObservableObject
     public string Basis { get; }
 
     public static string BasisTip =>
-        "입장 레벨과 제한 시간은 넥슨 공식 안내입니다.\n보스의 HP·방어율·포스는 MapleStory Wiki(CC BY-NC-SA 3.0)의 커뮤니티 추정치입니다.";
+        "입장 레벨과 제한 시간은 넥슨 공식 안내입니다.\n보스의 HP·방어율·포스는 MapleStory Wiki(CC BY-NC-SA 3.0)의 커뮤니티 추정치입니다.\n"
+        + "스킬에만 붙은 방어율 무시는 셈에 없습니다. 방어율이 다른 보스끼리는 그만큼 어긋납니다.\n"
+        + "HEXA와 스킬 레벨만 올랐으면 전투력에 나타나지 않으니 다시 잡아 보고 새로 적으세요.";
 
     public bool HasReference => Forms.Any(form => form.HasSaved);
 
@@ -152,7 +170,7 @@ internal sealed partial class BossCutModel : ObservableObject
         var tip = new List<string>();
         var lines = new List<BossCutLine>();
         var isClearable = false;
-        if (!Lands(boss))
+        if (!BossEstimate.Lands(boss, state))
         {
             tip.Add("스탯창의 방어율 무시로는 데미지가 들어가지 않는 보스입니다. 스킬에 붙은 방어율 무시는 스탯창에 없어 실제와 다를 수 있습니다");
             lines.Add(new BossCutLine("방무 부족", ThemeBrushes.Secondary));
@@ -169,21 +187,20 @@ internal sealed partial class BossCutModel : ObservableObject
                     BossVerdict.Tight => (ThemeBrushes.Star, $"{table.Minutes}분에 빠듯합니다"),
                     _ => (ThemeBrushes.Secondary, $"{table.Minutes}분을 넘길 것 같습니다"),
                 };
-                isClearable |= estimate.Verdict != BossVerdict.Unlikely;
+                isClearable |= estimate.Minutes <= table.Minutes;
                 lines.Add(new BossCutLine($"{form.Title} {Short(estimate.Minutes)}", brush));
                 tip.Add($"{form.Title} 혼자 약 {Short(estimate.Low)}~{Short(estimate.High)} · {(isReference ? "기준으로 적은 보스" : verdict)}");
             }
             tip.Add($"데미지가 {string.Join(" → ", boss.Phases.Select(phase => $"{BossEstimate.Landed(boss.Force, phase, state) * 100:0}%").Distinct())} 들어갑니다(레벨·방어율·포스)");
         }
 
+        if (boss.Note is { } note) tip.Add(note);
         var required = boss.Phases.Max(phase => phase.Force);
         var owned = boss.Force == BossForce.Arcane ? state.Arcane : state.Authentic;
         if (boss.Force != BossForce.None) tip.Add($"{(boss.Force == BossForce.Arcane ? "아케인포스" : "어센틱포스")} {owned} / {required}");
         tip.Add($"HP 약 {HpText(boss.Hp)} · {table.Minutes}분 · 최대 {boss.Party}명");
         return new BossCutCell(lines, string.Join('\n', tip), boss.Force != BossForce.None && owned < required ? $"포스 -{required - owned}" : null, isClearable);
     }
-
-    private bool Lands(Boss boss) => boss.Phases.All(phase => BossEstimate.Landed(boss.Force, phase, state) > 0);
 
     /// <summary>제한 시간의 세 배를 넘으면 숫자가 뜻을 잃는다.</summary>
     private string Short(double minutes) => minutes switch

@@ -74,6 +74,16 @@ public class BossEstimateTests
         Assert.Equal(4, BossEstimate.Make(Table.Find("진 힐라", "hard")!, Strong with { Power = 200_000_000 }, Beat("진 힐라", "hard", 8), Table)!.Minutes, 6);
 
     [Fact]
+    public void 적은_보스는_적을_때의_스탯으로_견준다()
+    {
+        var before = Beat("진 힐라", "hard", 10) with { State = Strong with { IgnoreDefence = 90 } };
+        Assert.Equal(10 * 0.70 / 0.85, BossEstimate.Make(Table.Find("진 힐라", "hard")!, Strong, before, Table)!.Minutes, 6);
+        // 데미지가 들어가지 않는 스탯으로 적힌 기록은 쓰지 않는다. 0분이 되어 모두 잡을 수 있다고 나온다.
+        var useless = Beat("선택받은 세렌", "normal", 10) with { State = Strong with { IgnoreDefence = 70 } };
+        Assert.Null(BossEstimate.Make(Table.Find("진 힐라", "hard")!, Strong, useless, Table));
+    }
+
+    [Fact]
     public void HP와_들어가는_데미지로_나머지를_어림한다()
     {
         var target = Table.Find("데미안", "hard")!;
@@ -83,9 +93,22 @@ public class BossEstimateTests
     }
 
     [Theory]
-    [InlineData(16, BossVerdict.Likely), InlineData(16.1, BossVerdict.Tight), InlineData(25, BossVerdict.Tight), InlineData(25.1, BossVerdict.Unlikely)]
+    [InlineData(13.3, BossVerdict.Likely), InlineData(13.4, BossVerdict.Tight), InlineData(30, BossVerdict.Tight), InlineData(30.1, BossVerdict.Unlikely)]
     public void 어림의_폭이_제한_시간에_걸치면_빠듯하다(double minutes, BossVerdict expected) =>
         Assert.Equal(expected, BossEstimate.Make(Table.Find("진 힐라", "hard")!, Strong, Beat("진 힐라", "hard", minutes), Table)!.Verdict);
+
+    [Fact]
+    public void 실제보다_짧게_나올_까닭이_있으면_넉넉하다고_하지_않는다()
+    {
+        Assert.Equal(BossVerdict.Likely, Verdict("데미안", 8));
+        Assert.Equal(BossVerdict.Tight, Verdict("데미안", 2));
+        // 마지막 페이즈를 45초 안에 깎아야 한다.
+        Assert.Equal(BossVerdict.Tight, Verdict("루시드", 8));
+        Assert.Equal(BossVerdict.Likely, BossEstimate.Make(Table.Find("루시드", "hard")!, Strong, Beat("루시드", "hard", 2), Table)!.Verdict);
+
+        static BossVerdict Verdict(string name, double minutes) =>
+            BossEstimate.Make(Table.Find(name, "hard")!, Strong, Beat("진 힐라", "hard", minutes), Table)!.Verdict;
+    }
 
     [Fact]
     public void 데미지가_들어가지_않으면_어림하지_않는다()

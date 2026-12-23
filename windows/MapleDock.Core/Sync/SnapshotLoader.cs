@@ -67,6 +67,12 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
     public Task<bool> RefreshStaleSchedulerAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) =>
         RefreshIfStaleAsync(CharacterResource.Scheduler, ocid, now, cancellation, resetsDaily: true);
 
+    /// <summary>일정과, 그 화면의 보스컷이 쓰는 레벨·스탯.</summary>
+    public Task<bool> RefreshStaleBossCutAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) => RefreshEachAsync(
+        () => RefreshStaleSchedulerAsync(ocid, now, cancellation),
+        () => RefreshIfStaleAsync(CharacterResource.Basic, ocid, now, cancellation),
+        () => RefreshIfStaleAsync(CharacterResource.Stat, ocid, now, cancellation));
+
     /// <summary>최신 값을 받아 덮어쓴다. 풀리지 않는 응답은 저장하지 않아 보이던 값이 남는다.</summary>
     public async Task RefreshAsync<T>(CharacterResource<T> resource, string ocid, CancellationToken cancellation = default, CallPriority priority = CallPriority.UserInitiated)
     {

@@ -329,6 +329,46 @@ public class CharacterModelTests : StoreTests
         Assert.Equal(["받은 자료에서는 특이 사항 없음"], Diagnostics(model));
     }
 
+    [AvaloniaFact]
+    public async Task 보스컷에_적은_기록은_다시_켜도_남고_강해지면_시간이_준다()
+    {
+        const string bosses = """{"boss_contents":[{"content_name":"스우","difficulty":"hard","cycle":"bossWeekly"}]}""";
+        static string Stats(int power) =>
+            $$"""{"final_stat":[{"stat_name":"방어율 무시","stat_value":"92.00"},{"stat_name":"아케인포스","stat_value":"900"},{"stat_name":"어센틱포스","stat_value":"0"},{"stat_name":"전투력","stat_value":"{{power}}"}]}""";
+        var store = Open();
+        var fetchedAt = DateTimeOffset.UtcNow.AddMinutes(-5);
+        await store.SaveLatestAsync(Stub.Utf8(bosses), CharacterResource.Scheduler, "a", DateTimeOffset.UtcNow);
+        await store.SaveLatestAsync(Stub.Utf8(Stub.FixtureText("basic")), CharacterResource.Basic, "a", fetchedAt);
+        await store.SaveLatestAsync(Stub.Utf8(Stats(1_000_000)), CharacterResource.Stat, "a", fetchedAt);
+        var model = await Shown();
+        var form = Page(model).Cut!.Forms[0];
+        form.Choice = form.Choices.Single();
+        form.Minutes = 8;
+        await form.SaveCommand.ExecuteAsync(null);
+        Assert.Equal(["노도핑 8분"], Lines(model));
+        // 적은 시각이 아니라 스탯을 조회한 시각을 남긴다.
+        Assert.Equal(fetchedAt.ToUnixTimeSeconds(), (await store.BossReferencesAsync("a")).Single().StatFetchedAt.ToUnixTimeSeconds());
+
+        var reopened = await Shown();
+        Assert.Equal(["노도핑 8분"], Lines(reopened));
+        var content = reopened.PageContent;
+        await store.SaveLatestAsync(Stub.Utf8(Stats(2_000_000)), CharacterResource.Stat, "a", DateTimeOffset.UtcNow);
+        await reopened.ReloadAsync();
+        Assert.Same(content, reopened.PageContent);
+        Assert.Equal(["노도핑 4분"], Lines(reopened));
+
+        async Task<CharacterModel> Shown()
+        {
+            var opened = await Model(Replying(), store);
+            await opened.OpenAsync();
+            await opened.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+            return opened;
+        }
+
+        static SchedulerSectionModel Page(CharacterModel model) => Assert.IsType<SchedulerModel>(model.PageContent).Sections.Single();
+        static IEnumerable<string> Lines(CharacterModel model) => Page(model).Entries.Single().Cut!.Lines.Select(line => line.Text);
+    }
+
     [AvaloniaTheory]
     [InlineData(1, true), InlineData(0, false)]
     public async Task 어제_받은_일정은_쓰지_않고_탭을_열면_다시_받는다(int daysAgo, bool isOld)

@@ -158,6 +158,40 @@ public class SchedulerModelTests
     }
 
     [Fact]
+    public void 데미지가_들어가지_않는_스탯으로는_저장하지_못한다()
+    {
+        var before = new CombatState(265, 95, 700, 200, 1);
+        var cut = new BossCutModel(BossTable.Current, Bosses.Boss, before with { IgnoreDefence = 70 }, default,
+            [new(DopingKind.None, "선택받은 세렌", "hard", 9, before, default)], (_, _) => Task.FromResult(true));
+        Assert.Equal("하드 선택받은 세렌", cut.Forms[0].Choice?.Title);
+        Assert.False(cut.Forms[0].SaveCommand.CanExecute(null));
+        cut.Forms[0].Choice = cut.Forms[0].Choices.Single(choice => choice.Boss.Name == "진 힐라");
+        Assert.True(cut.Forms[0].SaveCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void 새로_받아도_필터와_적다_만_기록이_남는다()
+    {
+        var state = new CombatState(265, 92, 1350, 200, 50_000_000);
+        BossReference[] saved = [new(DopingKind.None, "진 힐라", "hard", 10, state, default)];
+        var model = new SchedulerModel(Bosses, With(state)) { RegisteredOnly = true };
+        model.SelectBossFilterCommand.Execute(BossFilter.Clearable);
+        var forms = model.Sections.Single().Cut!.Forms;
+        forms[1].Choice = forms[1].Choices.Single(choice => choice.Boss.Name == "스우");
+        forms[1].Minutes = 3;
+
+        model.Update(Bosses, With(state with { Power = 100_000_000 }));
+        Assert.True(model.RegisteredOnly);
+        Assert.Equal(BossFilter.Clearable, model.BossFilter);
+        Assert.Equal(["노도핑 5분"], Lines(model, "진 힐라"));
+        forms = model.Sections.Single().Cut!.Forms;
+        Assert.Equal(("하드 진 힐라", 10m), (forms[0].Choice!.Title, forms[0].Minutes));
+        Assert.Equal(("하드 스우", 3m), (forms[1].Choice!.Title, forms[1].Minutes));
+
+        BossCutModel With(CombatState now) => new(BossTable.Current, Bosses.Boss, now, default, saved, (_, _) => Task.FromResult(true));
+    }
+
+    [Fact]
     public void 스탯이_없으면_보스컷을_보이지_않는다()
     {
         var section = new SchedulerModel(Bosses).Sections.Single();

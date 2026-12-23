@@ -8,7 +8,7 @@
     <DataTemplate DataType="hexa:BossCutModel">
       <StackPanel Spacing="8">
         <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
-                   Text="혼자 잡아 본 보스와 걸린 시간을 적으면, 나머지 보스를 혼자 잡는 데 걸릴 시간을 어림합니다. 3분 넘게 걸린 보스가 잘 맞습니다." />
+                   Text="혼자 잡아 본 보스와 걸린 시간을 적으면, 나머지 보스를 혼자 잡는 데 걸릴 시간을 어림합니다. 3분 넘게 걸린 보스가 잘 맞습니다. 보스 프리셋을 낀 채로 새로고침한 뒤 저장하세요. 사냥 프리셋으로 조회하면 시간이 크게 어긋납니다." />
         <ItemsControl ItemsSource="{Binding Forms}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><WrapPanel ItemSpacing="20" LineSpacing="8" /></ItemsPanelTemplate>
@@ -34,16 +34,16 @@
                     <Button Classes="ghost" Content="지우기" Command="{Binding ClearCommand}" IsVisible="{Binding HasSaved}" />
                   </StackPanel>
                 </WrapPanel>
-                <TextBlock Classes="muted" FontSize="11" Margin="50,0,0,0" Text="{Binding SavedText}" IsVisible="{Binding HasSaved}" />
+                <TextBlock Classes="muted" FontSize="11" Margin="50,0,0,0" Text="{Binding SavedText}" TextWrapping="Wrap" IsVisible="{Binding HasSaved}" />
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <WrapPanel ItemSpacing="10" LineSpacing="2" IsVisible="{Binding HasReference}">
-          <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Gain}" Text="20분 안" />
+          <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Gain}" Text="넉넉함" />
           <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Star}" Text="빠듯함" />
           <TextBlock Classes="secondary" FontSize="11" Text="넘길 것 같음" />
-          <TextBlock Classes="muted" FontSize="11" Text="패턴과 이동 시간은 보스마다 달라 어긋날 수 있습니다" />
+          <TextBlock Classes="muted" FontSize="11" Text="20분 기준 · 패턴과 이동 시간은 보스마다 달라 어긋날 수 있습니다" />
         </WrapPanel>
         <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{Binding Basis}" ToolTip.Tip="{x:Static hexa:BossCutModel.BasisTip}" />
       </StackPanel>

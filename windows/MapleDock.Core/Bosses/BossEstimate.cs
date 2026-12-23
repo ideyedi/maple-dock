@@ -27,7 +27,8 @@ public sealed record CombatState(int Level, double IgnoreDefence, int Arcane, in
 }
 
 /// <summary>혼자 잡아 본 보스와 걸린 시간, 그리고 적을 때의 스탯.</summary>
-public sealed record BossReference(DopingKind Doping, string Name, string Difficulty, double Minutes, CombatState State, DateTimeOffset SavedAt);
+/// <param name="StatFetchedAt">그 스탯을 조회한 시각.</param>
+public sealed record BossReference(DopingKind Doping, string Name, string Difficulty, double Minutes, CombatState State, DateTimeOffset StatFetchedAt);
 
 public enum BossVerdict
 {
@@ -42,10 +43,13 @@ public enum BossVerdict
 public sealed record BossEstimate(double Minutes, BossVerdict Verdict)
 {
     /// <summary>
-    /// 어림의 폭. 한 사람이 혼자 잡은 기록 셋을 HP 로만 견주었을 때 1.5배까지 벌어져, 가운데에서 위아래로 1.25배를 둔다.
+    /// 어림의 폭. 한 사람이 혼자 잡은 기록 셋을 HP 로만 견주었을 때 1.5배까지 벌어졌다. 기준이 그 어느 끝일지 모르므로 위아래로 모두 둔다.
     /// 패턴과 이동 시간은 보스마다 달라 이보다 더 어긋날 수 있다.
     /// </summary>
-    public const double Spread = 1.25;
+    public const double Spread = 1.5;
+
+    /// <summary>이보다 짧은 기록은 극딜 한 번에 끝난 것이라, 오래 싸우는 보스는 실제보다 짧게 나온다.</summary>
+    public const double ShortClear = 3;
 
     public double Low => Minutes / Spread;
     public double High => Minutes * Spread;
@@ -54,11 +58,17 @@ public sealed record BossEstimate(double Minutes, BossVerdict Verdict)
     public static BossEstimate? Make(Boss boss, CombatState now, BossReference reference, BossTable table)
     {
         if (table.Find(reference.Name, reference.Difficulty) is not { } beaten) return null;
-        var minutes = reference.Minutes * (Load(boss, now) / Load(beaten, reference.State)) * ((double)reference.State.Power / now.Power);
-        if (!double.IsFinite(minutes)) return null;
+        var (load, beatenLoad) = (Load(boss, now), Load(beaten, reference.State));
+        if (!double.IsFinite(load) || !double.IsFinite(beatenLoad)) return null;
+        var minutes = reference.Minutes * (load / beatenLoad) * ((double)reference.State.Power / now.Power);
         var verdict = minutes * Spread <= table.Minutes ? BossVerdict.Likely : minutes / Spread <= table.Minutes ? BossVerdict.Tight : BossVerdict.Unlikely;
+        // 제 기록이면 이미 잡은 보스다. 나머지는 실제보다 짧게 나올 까닭이 있으면 넉넉하다고 하지 않는다.
+        if (verdict == BossVerdict.Likely && boss != beaten && (boss.Note is not null || reference.Minutes < ShortClear)) verdict = BossVerdict.Tight;
         return new BossEstimate(minutes, verdict);
     }
+
+    /// <summary>모든 페이즈에 데미지가 들어가는지.</summary>
+    public static bool Lands(Boss boss, CombatState state) => double.IsFinite(Load(boss, state));
 
     /// <summary>방어율·포스·레벨로 깎이는 만큼 늘려 잡은 HP. 데미지가 들어가지 않는 페이즈가 있으면 무한대다.</summary>
     private static double Load(Boss boss, CombatState state) => boss.Phases.Sum(phase => phase.Hp / Landed(boss.Force, phase, state));

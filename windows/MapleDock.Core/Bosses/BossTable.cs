@@ -17,7 +17,8 @@ public sealed record BossPhase(int Level, int Defence, double Hp, int Force = 0)
 
 /// <param name="Name">스케줄러 응답에 오는 이름.</param>
 /// <param name="Difficulty">스케줄러 응답에 오는 영어 난이도.</param>
-public sealed record Boss(string Name, string Difficulty, int EntryLevel, int Party, IReadOnlyList<BossPhase> Phases, BossForce Force = BossForce.None)
+/// <param name="Note">HP 로만 셈하면 실제보다 짧게 나오는 까닭. 없으면 null.</param>
+public sealed record Boss(string Name, string Difficulty, int EntryLevel, int Party, IReadOnlyList<BossPhase> Phases, BossForce Force = BossForce.None, string? Note = null)
 {
     public double Hp => Phases.Sum(phase => phase.Hp);
 }
