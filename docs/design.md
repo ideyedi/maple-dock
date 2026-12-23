@@ -52,7 +52,7 @@ Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 
 - 스택: .NET 10, Avalonia 12.2.2, CommunityToolkit.Mvvm 8.4.2, Microsoft.Data.Sqlite 10.0.16, WebView2 1.0.4402.50. 시험은 xunit.v3 3.2.2(Avalonia 화면 시험 도구가 xunit 4 를 아직 받지 않음)
 - 코드는 같은 리포의 `windows/`. `MapleDock.Core` 한 프로젝트 안에서 폴더와 네임스페이스(Models, OpenApi, Storage, Sync, Update)로 Mac 과 같은 경계를 둔다. 경계를 컴파일러가 막아 주지는 않는다
 - 운영체제마다 다른 것은 `Platform/IPlatform` 뒤에 둔다: 키 저장, 옥션 브라우저, 하나만 실행하기, 릴리스 파일 이름. 어느 운영체제인지는 `AppPlatform` 한 곳에서만 가린다. 구현은 기능 폴더에 있다(윈도우는 `KeyStore/DpapiKeyStore`, `Auction/WebViewHost`, `Platform/WindowsSingleInstance`). Mac 은 `KeyStore/SecurityToolKeyStore`, `Auction/WebKit`, `Platform/MacSingleInstance` 다. 빌드는 `win-x64` 와 `osx-arm64` 둘 다 된다
-- Mac 에서의 자료 폴더는 Application Support 의 `MapleDock-avalonia` 다. SwiftUI 앱의 `MapleDock` 과 이름을 달리해, 번들 ID 가 같아 샌드박스 폴더를 함께 쓰더라도 두 앱이 같은 SQLite 파일을 열지 않는다. 하나만 실행하기는 이 폴더의 `instance.lock` 을 잠가 가린다(.NET 의 이름 있는 이벤트는 윈도우에서만 된다). 앱을 다시 열 때 떠 있는 창을 꺼내는 것은 macOS 가 한다
+- Mac 에서의 자료 폴더는 Application Support 의 `MapleDock` 이다. SwiftUI 앱과 이름은 같지만 번들 ID 가 달라 샌드박스 폴더가 다르므로 같은 SQLite 파일을 열지 않는다. 하나만 실행하기는 이 폴더의 `instance.lock` 을 잠가 가린다(.NET 의 이름 있는 이벤트는 윈도우에서만 된다). 앱을 다시 열 때 떠 있는 창을 꺼내는 것은 macOS 가 한다
 - 데이터는 `%LocalAppData%\MapleDock`: `snapshots.sqlite`, `usage.json`, `settings.json`, `key.bin`(DPAPI), `WebView2`(옥션 로그인 상태). 같은 사용자로 도는 다른 프로그램은 `key.bin` 을 풀 수 있다
 - `usage.json`, `settings.json` 은 옆에 다 쓴 뒤 바꿔치기한다(`SafeFile`). 쓰지 못하면(다른 프로그램이 잠깐 잡고 있을 때) 오류 없이 넘어가고 값은 켜 둔 동안 메모리에 남는다
 - 윈도우 앱은 뒤에서 많이 부르는 호출(백필, 하루 한 번 갱신, 강화 이력)만 네트워크 오류·호출량 초과(429)·5xx 에 2초, 10초 뒤 두 번까지 다시 부른다. 다시 부른 것도 하루 횟수에 센다. 사용자가 기다리는 호출은 다시 부르지 않는다. 서버가 429 로 거절하면 제한기가 다음 호출을 1초 미룬다
