@@ -15,10 +15,24 @@ public enum BossForce
 /// <param name="Hp">조 단위의 추정치.</param>
 public sealed record BossPhase(int Level, int Defence, double Hp, int Force = 0);
 
+/// <summary>전투력으로 셈한 값을 그대로 믿기 어려운 정도.</summary>
+public enum BossCaution
+{
+    None,
+    /// <summary>전투력이 남아도 실패한 기록이 있어, 아주 크게 남을 때만 넉넉하다고 한다.</summary>
+    Margin,
+    /// <summary>제한 시간이 아닌 것이 성패를 가른다. 필요 전투력을 보이지 않는다.</summary>
+    NoCut,
+}
+
 /// <param name="Name">스케줄러 응답에 오는 이름.</param>
 /// <param name="Difficulty">스케줄러 응답에 오는 영어 난이도.</param>
 /// <param name="Note">HP 로만 셈하면 실제보다 짧게 나오는 까닭. 없으면 null.</param>
-public sealed record Boss(string Name, string Difficulty, int EntryLevel, int Party, IReadOnlyList<BossPhase> Phases, BossForce Force = BossForce.None, string? Note = null)
+/// <param name="Clears">식을 맞추는 데 쓴 솔로 클리어 기록의 수. 0 이면 식으로만 셈한 것이다.</param>
+/// <param name="Pace">실제 기록이 식보다 몇 배 걸렸는지.</param>
+public sealed record Boss(
+    string Name, string Difficulty, int EntryLevel, int Party, IReadOnlyList<BossPhase> Phases, BossForce Force = BossForce.None, string? Note = null,
+    int Clears = 0, double Pace = 1, BossCaution Caution = BossCaution.None)
 {
     public double Hp => Phases.Sum(phase => phase.Hp);
 }
