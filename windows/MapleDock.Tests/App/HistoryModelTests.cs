@@ -1,3 +1,7 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MapleDock.App.Growth;
 using MapleDock.App.History;
 using MapleDock.Core.Models;
@@ -95,5 +99,72 @@ public class HistoryModelTests : StoreTests
 
         Assert.False(model.HasRecords);
         Assert.True(model.IsEmpty);
+    }
+
+    [Fact]
+    public async Task 프리셋을_모르는_날은_프리셋이_바뀌었다고_하지_않는다()
+    {
+        var store = Open();
+        for (var day = 0; day < 3; day++)
+        {
+            var date = First.AddDays(day);
+            await store.SaveRecordAsync(Stub.Utf8("""{"character_level":260,"character_exp_rate":"10.000"}"""), CharacterResource.Basic, "a", date);
+            await store.SaveRecordAsync(
+                Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{1000 + day * 100}}"}]}"""), CharacterResource.Stat, "a", date);
+            // 둘째 날은 장비 응답이 없어 프리셋을 모른다.
+            if (day == 1) continue;
+            await store.SaveRecordAsync(
+                Stub.Utf8("""{"preset_no":1,"item_equipment_preset_1":[{"item_equipment_slot":"무기","item_name":"검","starforce":"17"}]}"""),
+                CharacterResource.ItemEquipment, "a", date);
+        }
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync();
+
+        Assert.All(model.Rows!, row => Assert.Null(row.CauseText));
+        Assert.Null(model.SkippedText);
+    }
+
+    [Fact]
+    public async Task 기록을_읽지_못하면_없다고_하지_않고_오류만_보인다()
+    {
+        var store = Open();
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new GrowthModel("a", null, store, new BackfillRunner(app.Access, store), app.Access);
+        store.Dispose();
+
+        await model.LoadAsync();
+
+        Assert.NotNull(model.Error);
+        Assert.False(model.IsEmpty);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1100, 0)]
+    [InlineData(388, 1)]
+    public async Task 바뀐_장비의_이름은_좁으면_아랫줄에_쓴다(double width, int row)
+    {
+        var store = Open();
+        for (var day = 0; day < 2; day++)
+        {
+            var date = First.AddDays(day);
+            await store.SaveRecordAsync(Stub.Utf8("""{"character_level":260,"character_exp_rate":"10.000"}"""), CharacterResource.Basic, "a", date);
+            await store.SaveRecordAsync(
+                Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{100000000 + day * 12345678}}"}]}"""), CharacterResource.Stat, "a", date);
+            await store.SaveRecordAsync(
+                Stub.Utf8($$"""{"preset_no":1,"item_equipment_preset_1":[{"item_equipment_slot":"무기","item_name":"이름이 긴 시험용 무기","starforce":"{{17 + day}}"}]}"""),
+                CharacterResource.ItemEquipment, "a", date);
+        }
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync();
+        var window = new Window { Width = width, Height = 900, Content = new HistoryView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var gear = window.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Classes.Contains("gear"));
+        Assert.Equal(row, Grid.GetRow(gear));
+        Assert.True(gear.Bounds.Width > 250, $"이름 폭 {gear.Bounds.Width}");
+        window.Close();
     }
 }

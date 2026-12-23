@@ -35,11 +35,14 @@ public sealed record PowerGain(GameDate Date, long Change, long Before, PowerCau
         return new PowerGain(log.Record.Date, after - before, before, cause, applied);
     }
 
-    /// <summary>두 날 모두 전투력이 있는데 적용 프리셋이 달라 견주지 않은 날. 합계에서 빠진 까닭을 알릴 때 쓴다.</summary>
+    /// <summary>
+    /// 두 날 모두 전투력이 있는데 적용 프리셋이 달라 견주지 않은 날. 합계에서 빠진 까닭을 알릴 때 쓴다.
+    /// 프리셋 번호가 비어 온 날은 바뀌었는지 알 수 없으므로 여기 넣지 않는다.
+    /// </summary>
     public static bool IsPresetSwitch(DayLog log) =>
-        log.Previous is { CombatPower: not null } previous
-        && log.Record.CombatPower is not null
-        && previous.Preset != log.Record.Preset;
+        log.Previous is { CombatPower: not null, Preset: { } before }
+        && log.Record is { CombatPower: not null, Preset: { } after }
+        && before != after;
 }
 
 /// <summary>기록이 있는 기간의 전투력 변화를 원인별로 모은 것.</summary>

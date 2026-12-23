@@ -129,7 +129,7 @@
                 <TextBlock Classes="section" Text="스타포스" />
                 <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding StarforceSummary}" />
               </Grid>
-              <Grid ColumnDefinitions="*,60,60,68,52" ColumnSpacing="8">
+              <Grid ColumnDefinitions="*,44,44,60,44" ColumnSpacing="8">
                 <TextBlock Classes="secondary" FontSize="12" Text="단계" />
                 <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="시도" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="성공" HorizontalAlignment="Right" />
@@ -143,7 +143,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="enhancement:StarforceStatRow">
-                    <Grid ColumnDefinitions="*,60,60,68,52" ColumnSpacing="8">
+                    <Grid ColumnDefinitions="*,44,44,60,44" ColumnSpacing="8">
                       <TextBlock Classes="number" Text="{Binding Stage}" />
                       <TextBlock Grid.Column="1" Classes="number" Text="{Binding Tries}" HorizontalAlignment="Right" />
                       <TextBlock Grid.Column="2" Classes="number" Text="{Binding Successes}" HorizontalAlignment="Right" />
@@ -204,7 +204,7 @@
         <Border x:Name="Characters" Classes="panel" IsVisible="{Binding ShowsCharacterRows}">
           <StackPanel Spacing="14">
             <TextBlock Classes="section" Text="캐릭터별" />
-            <Grid ColumnDefinitions="*,90,70,90" ColumnSpacing="8">
+            <Grid ColumnDefinitions="*,78,40,66" ColumnSpacing="8">
               <TextBlock Classes="secondary" FontSize="12" Text="캐릭터" />
               <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="스타포스 시도" HorizontalAlignment="Right" />
               <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="파괴" HorizontalAlignment="Right" />
@@ -217,7 +217,7 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="enhancement:CharacterStatRow">
-                  <Grid ColumnDefinitions="*,90,70,90" ColumnSpacing="8">
+                  <Grid ColumnDefinitions="*,78,40,66" ColumnSpacing="8">
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Grid.Column="1" Classes="number" Text="{Binding StarforceTries}" HorizontalAlignment="Right" />
                     <TextBlock Grid.Column="2" Classes="number" Text="{Binding Destroyed}" Foreground="{Binding DestroyedBrush}" HorizontalAlignment="Right" />

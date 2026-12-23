@@ -6,7 +6,7 @@ namespace MapleDock.App.Enhancement;
 public sealed partial class EnhancementView : UserControl
 {
     /// <summary>이보다 좁으면 표 둘을 나란히 두었을 때 이름 칸이 남지 않는다.</summary>
-    internal const double SideBySideWidth = 720;
+    internal const double SideBySideWidth = 820;
 
     private bool? isStacked;
 

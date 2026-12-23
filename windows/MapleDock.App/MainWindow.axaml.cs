@@ -18,6 +18,9 @@ public sealed partial class MainWindow : Window
     // 최소화하기 전의 상태. 다시 앞으로 꺼낼 때 쓴다.
     private WindowState shownState = WindowState.Normal;
 
+    // 배율이 다른 모니터에 놓이며 깎이는 폭은 창 테두리만큼이다. 이보다 크게 다르면 사용자가 바꾼 크기로 본다.
+    private const double RoundingSlack = 16;
+
     // 되살릴 크기. 창이 보통 상태로 화면에 놓인 뒤 한 번 더 맞춘다.
     private Size? pendingSize;
 
@@ -107,6 +110,8 @@ public sealed partial class MainWindow : Window
         if (pendingSize is not { } size || WindowState != WindowState.Normal || !IsVisible) return;
         pendingSize = null;
         if (ClientSize == size) return;
+        // 최대화한 채 켜서 화면 절반에 붙이는 식으로 곧바로 다른 크기를 줬으면 그대로 둔다.
+        if (Math.Abs(ClientSize.Width - size.Width) > RoundingSlack || Math.Abs(ClientSize.Height - size.Height) > RoundingSlack) return;
         Width = size.Width;
         Height = size.Height;
     }
