@@ -5,11 +5,12 @@ namespace MapleDock.Core.Models;
 /// <summary>캐릭터별로 조회하는 정보. 날짜별 기록을 남기는 단위이기도 하다.</summary>
 public sealed class CharacterResource<T>
 {
-    internal CharacterResource(string name, Func<JsonElement, T> read, string? fullPath = null, params (string, string)[] query)
+    internal CharacterResource(string name, Func<JsonElement, T> read, Func<T, bool> isEmpty, string? fullPath = null, params (string, string)[] query)
     {
         Name = name;
         FullPath = fullPath ?? $"character/{name}";
         Read = read;
+        IsEmpty = isEmpty;
         Query = query;
     }
 
@@ -17,26 +18,28 @@ public sealed class CharacterResource<T>
     internal string Name { get; }
     internal string FullPath { get; }
     internal Func<JsonElement, T> Read { get; }
+    /// <summary>형식은 맞지만 보여 줄 것이 없는 값. 접속하지 않은 캐릭터는 `{}` 나 null 로 오기도 한다.</summary>
+    internal Func<T, bool> IsEmpty { get; }
     internal (string, string)[] Query { get; }
 }
 
 public static class CharacterResource
 {
-    public static CharacterResource<CharacterBasic> Basic { get; } = new("basic", CharacterBasic.Read);
-    public static CharacterResource<CharacterStat> Stat { get; } = new("stat", CharacterStat.Read);
-    public static CharacterResource<ItemEquipment> ItemEquipment { get; } = new("item-equipment", Models.ItemEquipment.Read);
-    public static CharacterResource<LinkSkills> LinkSkills { get; } = new("link-skill", Models.LinkSkills.Read);
-    public static CharacterResource<SymbolEquipment> SymbolEquipment { get; } = new("symbol-equipment", Models.SymbolEquipment.Read);
-    public static CharacterResource<HexaMatrix> HexaMatrix { get; } = new("hexamatrix", Models.HexaMatrix.Read);
-    public static CharacterResource<HexaMatrixStat> HexaMatrixStat { get; } = new("hexamatrix-stat", Models.HexaMatrixStat.Read);
-    public static CharacterResource<PetEquipment> PetEquipment { get; } = new("pet-equipment", Models.PetEquipment.Read);
-    public static CharacterResource<CashItemEquipment> CashItemEquipment { get; } = new("cashitem-equipment", Models.CashItemEquipment.Read);
-    public static CharacterResource<CharacterScheduler> Scheduler { get; } = new("scheduler", CharacterScheduler.Read, "scheduler/character-state");
+    public static CharacterResource<CharacterBasic> Basic { get; } = new("basic", CharacterBasic.Read, _ => false);
+    public static CharacterResource<CharacterStat> Stat { get; } = new("stat", CharacterStat.Read, stat => stat.Stats.Count == 0);
+    public static CharacterResource<ItemEquipment> ItemEquipment { get; } = new("item-equipment", Models.ItemEquipment.Read, gear => gear.Equipped.Count == 0 && gear.Presets.All(items => items.Count == 0));
+    public static CharacterResource<LinkSkills> LinkSkills { get; } = new("link-skill", Models.LinkSkills.Read, links => links.Own is null && links.Received.Count == 0);
+    public static CharacterResource<SymbolEquipment> SymbolEquipment { get; } = new("symbol-equipment", Models.SymbolEquipment.Read, symbols => symbols.Symbols.Count == 0);
+    public static CharacterResource<HexaMatrix> HexaMatrix { get; } = new("hexamatrix", Models.HexaMatrix.Read, matrix => matrix.Cores.Count == 0);
+    public static CharacterResource<HexaMatrixStat> HexaMatrixStat { get; } = new("hexamatrix-stat", Models.HexaMatrixStat.Read, stat => stat.ActiveCores.Count == 0 && stat.PresetCores.Count == 0);
+    public static CharacterResource<PetEquipment> PetEquipment { get; } = new("pet-equipment", Models.PetEquipment.Read, pets => pets.Pets.Count == 0);
+    public static CharacterResource<CashItemEquipment> CashItemEquipment { get; } = new("cashitem-equipment", Models.CashItemEquipment.Read, cash => cash.Base.Count == 0 && cash.Presets.All(items => items.Count == 0));
+    public static CharacterResource<CharacterScheduler> Scheduler { get; } = new("scheduler", CharacterScheduler.Read, scheduler => scheduler.IsEmpty, "scheduler/character-state");
 
     /// <param name="grade">전직 차수(0~6).</param>
     public static CharacterResource<CharacterSkills> Skills(int grade) => Skills($"{grade}");
 
     /// <param name="gradeKey">`0`, `1`, `1.5`, `2`, `2.5`, `3`, `4`, `5`, `6`, `hyperpassive`, `hyperactive`.</param>
     public static CharacterResource<CharacterSkills> Skills(string gradeKey) =>
-        new($"skill-{gradeKey}", CharacterSkills.Read, "character/skill", ("character_skill_grade", gradeKey));
+        new($"skill-{gradeKey}", CharacterSkills.Read, skills => skills.Skills.Count == 0, "character/skill", ("character_skill_grade", gradeKey));
 }

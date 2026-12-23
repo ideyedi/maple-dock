@@ -64,6 +64,22 @@ public sealed partial class SnapshotStore : IDisposable
         return snapshot;
     });
 
+    /// <summary>보여 줄 것이 있는 최신 값이 저장돼 있는가. 풀리지 않는 값은 없는 것으로 본다.</summary>
+    internal Task<bool> HasContentAsync<T>(CharacterResource<T> resource, string ocid) => Run(() => database.FirstRow(
+        "SELECT body FROM latest WHERE ocid = $ocid AND resource = $resource",
+        row =>
+        {
+            try
+            {
+                return TryDecompress(row.Blob(0)) is { } body && !resource.IsEmpty(JsonReading.Parse(body, resource.Read));
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        },
+        ("$ocid", ocid), ("$resource", resource.Name)));
+
     /// <summary>그날의 기록. 없거나 서버가 값을 비워 보냈으면 null.</summary>
     public Task<T?> RecordIfCompleteAsync<T>(CharacterResource<T> resource, string ocid, GameDate date) where T : class => Run(() =>
     {

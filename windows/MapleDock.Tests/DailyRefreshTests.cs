@@ -84,7 +84,7 @@ public class DailyRefreshTests : StoreTests
     [Theory]
     [InlineData(400, "OPENAPI00003"), InlineData(400, "OPENAPI00004"), InlineData(400, "OPENAPI00009")]
     [InlineData(200, "[]"), InlineData(200, """{"character_name":null}""")]
-    public async Task 한_캐릭터의_오류는_그_캐릭터만_건너뛴다(int status, string body)
+    public async Task 한_종류의_오류에_나머지까지_멈추지_않는다(int status, string body)
     {
         var store = Open();
         await Save(store, CharacterResource.Basic, "gone", 3);
@@ -100,16 +100,100 @@ public class DailyRefreshTests : StoreTests
     }
 
     [Fact]
-    public async Task 건너뛴_캐릭터의_나머지는_부르지_않는다()
+    public async Task 늘_실패하는_종류가_있어도_같은_캐릭터의_나머지는_날마다_받는다()
     {
         var store = Open();
-        await Save(store, CharacterResource.Basic, "gone", 3);
-        await Save(store, CharacterResource.Stat, "gone", 2);
-        var server = Server(_ => (400, Stub.Error("OPENAPI00003")));
+        await Save(store, CharacterResource.Basic, "a", 2);
+        await Save(store, CharacterResource.HexaMatrix, "a", 3);
+        await Save(store, CharacterResource.Stat, "a", 1);
+        var server = new StubTransport(address => address.Resource() == "hexamatrix" ? (400, Stub.Error("OPENAPI00009")) : (200, Body(300)));
+        Assert.Equal(["a", "a"], await Run(server, store));
+        Assert.Equal(["a hexamatrix", "a basic", "a stat"], Calls(server));
         Assert.Empty(await Run(server, store));
-        Assert.Single(server.Requests);
-        Assert.Empty(await Run(server, store));
-        Assert.Single(server.Requests);
+        Assert.Equal(3, server.Requests.Count);
+        // 다음 날에는 실패한 것이 가장 오래돼 먼저 불리지만, 거기서 끝나지 않는다.
+        await Loader(server, store, 1000).RefreshOutdatedAsync(today: Today.AddDays(1), cancellation: Cancellation);
+        Assert.Equal(["a hexamatrix", "a basic", "a stat"], Calls(server).Skip(3));
+    }
+
+    [Fact]
+    public async Task 하나가_실패한_뒤_멈췄으면_같은_날_다시_켤_때_나머지를_잇는다()
+    {
+        var store = Open();
+        await Save(store, CharacterResource.HexaMatrix, "a", 3);
+        await Save(store, CharacterResource.Basic, "a", 2);
+        var first = new StubTransport(address => (400, Stub.Error(address.Resource() == "hexamatrix" ? "OPENAPI00009" : "OPENAPI00010")));
+        await Assert.ThrowsAsync<OpenApiException>(() => Run(first, store));
+        var second = Server();
+        Assert.Equal(["a"], await Run(second, store));
+        Assert.Equal(["a basic"], Calls(second));
+    }
+
+    /// <summary>모든 종류에 내용이 하나씩 들어 있는 응답.</summary>
+    private const string Filled = """
+        {"final_stat":[{"stat_name":"전투력","stat_value":"1"}],
+         "item_equipment":[{"item_equipment_slot":"모자","item_equipment_part":"모자","item_name":"-"}],
+         "character_skill":[{"skill_name":"가"}],"character_link_skill":[{"skill_name":"가"}],
+         "symbol":[{"symbol_name":"가"}],"character_hexa_core_equipment":[{"hexa_core_name":"가"}],"character_hexa_stat_core":[{"slot_id":"0"}],
+         "pet_1_name":"가","cash_item_equipment_base":[{"cash_item_name":"가"}],"daily_contents":[{"content_name":"가"}]}
+        """;
+
+    [Theory]
+    [InlineData("{}"), InlineData("""{"symbol":null,"character_hexa_core_equipment":null,"character_skill":null,"pet_1_name":null,"daily_contents":[]}""")]
+    // 목록이 없으면 오류인 종류도 빈 목록으로는 올 수 있다.
+    [InlineData("""{"final_stat":[],"item_equipment":[]}""")]
+    public async Task 비어_온_값은_저장된_값을_지우지_않고_그_종류만_미룬다(string empty)
+    {
+        var store = Open();
+        await Check(CharacterResource.Stat);
+        await Check(CharacterResource.ItemEquipment);
+        await Check(CharacterResource.Skills(6));
+        await Check(CharacterResource.LinkSkills);
+        await Check(CharacterResource.SymbolEquipment);
+        await Check(CharacterResource.HexaMatrix);
+        await Check(CharacterResource.HexaMatrixStat);
+        await Check(CharacterResource.PetEquipment);
+        await Check(CharacterResource.CashItemEquipment);
+        await Check(CharacterResource.Scheduler);
+
+        async Task Check<T>(CharacterResource<T> resource)
+        {
+            var ocid = resource.Name;
+            await Save(store, resource, ocid, 1);
+            await store.SaveLatestAsync(Stub.Utf8(Filled), resource, ocid, Today.Start.AddHours(-1));
+            var server = Server(_ => (200, empty));
+            Assert.Empty(await Run(server, store));
+            Assert.False(resource.IsEmpty((await store.LatestAsync(resource, ocid))!.Value), ocid);
+            Assert.Empty(await Run(server, store));
+            Assert.Single(server.Requests);
+            Assert.Contains(new OutdatedLatest(ocid, resource.Name), await store.OutdatedLatestAsync(Today.AddDays(1)));
+        }
+    }
+
+    [Theory]
+    // 원래 비어 있던 값과 풀리지 않는 값은 지킬 것이 없다. 새 값으로 바꿔야 날마다 다시 부르지 않는다.
+    [InlineData("{}", false), InlineData("", true)]
+    public async Task 저장된_값이_비었거나_깨졌으면_비어_온_값으로_바꾼다(string saved, bool isBroken)
+    {
+        var store = Open();
+        await Save(store, CharacterResource.SymbolEquipment, "a", 1);
+        await store.SaveLatestAsync(Stub.Utf8(saved), CharacterResource.SymbolEquipment, "a", Today.Start.AddHours(-1));
+        if (isBroken)
+        {
+            using var other = new SqliteDatabase(File);
+            other.Execute("UPDATE latest SET body = x'FFFF'");
+        }
+        Assert.Equal(["a"], await Run(Server(_ => (200, "{}")), store));
+        Assert.Empty((await store.LatestAsync(CharacterResource.SymbolEquipment, "a"))!.Value.Symbols);
+    }
+
+    [Fact]
+    public async Task 사용자가_누른_새로고침은_비어_온_값도_따른다()
+    {
+        var store = Open();
+        await store.SaveLatestAsync(Stub.Utf8(Filled), CharacterResource.SymbolEquipment, "a", Today.Start.AddHours(-1));
+        Assert.True(await Loader(Server(_ => (200, "{}")), store).RefreshStaleSymbolsAsync("a", cancellation: Cancellation));
+        Assert.Empty((await store.LatestAsync(CharacterResource.SymbolEquipment, "a"))!.Value.Symbols);
     }
 
     [Theory]
@@ -211,7 +295,7 @@ public class DailyRefreshTests : StoreTests
         var store = Open();
         await store.SaveCharacterAsync(new SavedCharacter("a", "a", "-", "-", 1, CharacterOrigin.Manual));
         Assert.Equal([new OutdatedLatest("a", "basic")], await store.OutdatedLatestAsync(Today));
-        await store.MarkRefreshFailedAsync("a", Today);
+        await store.MarkRefreshFailedAsync(new OutdatedLatest("a", "basic"), Today);
         Assert.Empty(await store.OutdatedLatestAsync(Today));
         // 다시 받으면 적어 둔 날이 지워진다.
         await Save(store, CharacterResource.Basic, "a", 1);
