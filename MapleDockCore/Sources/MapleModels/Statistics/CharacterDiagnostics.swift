@@ -27,30 +27,29 @@ public struct DiagnosticItem: Sendable, Equatable, Identifiable {
         equipment: ItemEquipment?,
         symbols: SymbolEquipment?,
         hexaMatrix: HexaMatrix?,
-        expirationItems: [ExpirationItem]?,
+        pets: PetEquipment?,
+        cash: CashItemEquipment?,
         scheduler: CharacterScheduler?,
         now: Date = .now
     ) -> [DiagnosticItem] {
         var results: [DiagnosticItem] = []
 
-        if let expirationItems {
-            let summary = ExpirationItem.Summary(items: expirationItems, now: now)
-            if summary.expired > 0 {
-                results.append(DiagnosticItem(
-                    id: "expired",
-                    severity: .warning,
-                    title: "만료된 아이템 \(summary.expired)개",
-                    detail: "만료 탭에서 장비·펫·캐시 옵션을 확인하세요."
-                ))
-            }
-            if summary.withinWeek > 0 {
-                results.append(DiagnosticItem(
-                    id: "soon-expire",
-                    severity: .warning,
-                    title: "7일 이내 만료 예정 \(summary.withinWeek)개",
-                    detail: "기간 연장이나 교체가 필요한 항목이 있습니다."
-                ))
-            }
+        let expiring = ExpirationItem.Summary(items: ExpirationItem.collect(equipment: equipment, pets: pets, cash: cash), now: now)
+        if expiring.expired > 0 {
+            results.append(DiagnosticItem(
+                id: "expired",
+                severity: .warning,
+                title: "만료된 아이템 \(expiring.expired)개",
+                detail: "만료 탭에서 장비·펫·캐시 옵션을 확인하세요."
+            ))
+        }
+        if expiring.withinWeek > 0 {
+            results.append(DiagnosticItem(
+                id: "soon-expire",
+                severity: .warning,
+                title: "7일 이내 만료 예정 \(expiring.withinWeek)개",
+                detail: "기간 연장이나 교체가 필요한 항목이 있습니다."
+            ))
         }
 
         if let equipment {
@@ -90,12 +89,11 @@ public struct DiagnosticItem: Sendable, Equatable, Identifiable {
 
         if let symbols, !symbols.symbols.isEmpty {
             let growing = symbols.symbols.count { $0.requireGrowthCount > 0 }
-            let force = symbols.symbols.reduce(0) { $0 + $1.force }
             results.append(DiagnosticItem(
                 id: "symbols",
                 severity: growing == 0 ? .ok : .info,
                 title: growing == 0 ? "모든 심볼 최대 레벨" : "성장 중인 심볼 \(growing)개",
-                detail: "총 포스 +\(force)"
+                detail: symbols.forceText
             ))
         }
 
@@ -110,12 +108,21 @@ public struct DiagnosticItem: Sendable, Equatable, Identifiable {
         }
 
         if results.isEmpty, basic != nil {
-            results.append(DiagnosticItem(
-                id: "ready",
-                severity: .ok,
-                title: "특이 사항 없음",
-                detail: "추가 탭을 열면 더 자세한 점검 항목이 표시됩니다."
-            ))
+            let missing = [
+                equipment == nil ? "장비" : nil,
+                symbols == nil ? "심볼" : nil,
+                hexaMatrix == nil ? "HEXA" : nil,
+                pets == nil || cash == nil ? "만료" : nil,
+                scheduler == nil ? "일정" : nil,
+            ].compactMap(\.self)
+            results.append(missing.isEmpty
+                ? DiagnosticItem(id: "ready", severity: .ok, title: "특이 사항 없음", detail: "장비, 심볼, HEXA, 만료, 일정을 모두 확인했습니다.")
+                : DiagnosticItem(
+                    id: "partial",
+                    severity: .info,
+                    title: "받은 자료에서는 특이 사항 없음",
+                    detail: "\(missing.joined(separator: "·")) 탭을 열면 함께 점검합니다."
+                ))
         }
 
         return results
@@ -147,8 +154,7 @@ public enum CharacterSummaryText {
             lines.append("스타포스 합계: ★\(total)")
         }
         if let symbols, !symbols.symbols.isEmpty {
-            let totalForce = symbols.symbols.reduce(0) { $0 + $1.force }
-            lines.append("심볼 포스 합계: +\(totalForce)")
+            lines.append(symbols.forceText)
         }
         if let scheduler, let cleared = scheduler.weeklyBossClearCount, let limit = scheduler.weeklyBossClearLimitCount {
             lines.append("주간 보스 결정석: \(cleared) / \(limit)")

@@ -193,7 +193,8 @@ struct Phase2ModelTests {
             equipment: nil,
             symbols: nil,
             hexaMatrix: nil,
-            expirationItems: nil,
+            pets: nil,
+            cash: nil,
             scheduler: nil
         )
         #expect(!items.isEmpty)
@@ -215,5 +216,56 @@ struct Phase2ModelTests {
     func readsLenientIntegers(value: String, expected: Int) throws {
         let json = Data("{\"symbol\":[{\"symbol_name\":\"가\",\"symbol_force\":\(value)}]}".utf8)
         #expect(try Endpoint.character(.symbolEquipment, ocid: "test").decode(json).symbols[0].force == expected)
+    }
+
+    private func symbols(_ list: [(String, Int)]) throws -> SymbolEquipment {
+        let rows = list.map { "{\"symbol_name\":\"\($0.0)\",\"symbol_force\":\($0.1)}" }.joined(separator: ",")
+        return try Endpoint.character(.symbolEquipment, ocid: "test").decode(Data("{\"symbol\":[\(rows)]}".utf8))
+    }
+
+    private var basic: CharacterBasic {
+        get throws {
+            try Endpoint.character(.basic, ocid: "test").decode(Data(
+                #"{"character_name":"가","world_name":"나","character_class":"다","character_level":270,"character_exp":1,"character_exp_rate":"1"}"#.utf8))
+        }
+    }
+
+    @Test func keepsArcaneAndAuthenticForceApart() throws {
+        let both = try symbols([("아케인심볼 : 가", 220), ("아케인심볼 : 나", 200), ("어센틱심볼 : 다", 60), ("그랜드 어센틱심볼 : 라", 50)])
+        #expect(both.forceText == "아케인포스 +420 / 어센틱포스 +110")
+        #expect(try symbols([("아케인심볼 : 가", 220)]).forceText == "아케인포스 +220")
+        let items = DiagnosticItem.evaluate(basic: nil, equipment: nil, symbols: both, hexaMatrix: nil, pets: nil, cash: nil, scheduler: nil)
+        #expect(items.map(\.detail) == [both.forceText])
+        let stat = try Endpoint.character(.stat, ocid: "test").decode(Data(#"{"final_stat":[]}"#.utf8))
+        let text = try CharacterSummaryText.make(basic: basic, stat: stat, equipment: nil, symbols: both, scheduler: nil)
+        #expect(text.split(separator: "\n").last.map(String.init) == both.forceText)
+    }
+
+    @Test func doesNotClaimAllClearBeforeEverythingArrives() throws {
+        func decode<R>(_ resource: CharacterResource<R>, _ json: String = "{}") throws -> R {
+            try Endpoint.character(resource, ocid: "test").decode(Data(json.utf8))
+        }
+        let slots = ["무기", "보조무기", "엠블렘", "모자", "상의", "하의", "신발", "장갑", "망토", "어깨장식"]
+        let worn = slots.map { "{\"item_equipment_slot\":\"\($0)\",\"item_equipment_part\":\"\($0)\",\"item_name\":\"가\",\"potential_option_grade\":\"레어\"}" }
+        let equipment = try decode(.itemEquipment, "{\"item_equipment\":[\(worn.joined(separator: ","))]}")
+        let partial = try DiagnosticItem.evaluate(
+            basic: basic, equipment: equipment, symbols: decode(.symbolEquipment), hexaMatrix: nil,
+            pets: decode(.petEquipment), cash: nil, scheduler: nil
+        )
+        #expect(partial.map(\.id) == ["partial"])
+        #expect(partial[0].title != "특이 사항 없음")
+        #expect(partial[0].detail == "HEXA·만료·일정 탭을 열면 함께 점검합니다.")
+        let complete = try DiagnosticItem.evaluate(
+            basic: basic, equipment: equipment, symbols: decode(.symbolEquipment), hexaMatrix: decode(.hexaMatrix),
+            pets: decode(.petEquipment), cash: decode(.cashItemEquipment), scheduler: decode(.scheduler)
+        )
+        #expect(complete.map(\.title) == ["특이 사항 없음"])
+    }
+
+    @Test func findsExpiringItemsInEquipmentAlone() throws {
+        let equipment = try Endpoint.character(.itemEquipment, ocid: "test").decode(Data(
+            #"{"item_equipment":[{"item_equipment_slot":"모자","item_equipment_part":"모자","item_name":"가","date_expire":"expired"}]}"#.utf8))
+        let items = DiagnosticItem.evaluate(basic: nil, equipment: equipment, symbols: nil, hexaMatrix: nil, pets: nil, cash: nil, scheduler: nil)
+        #expect(items.contains { $0.id == "expired" })
     }
 }

@@ -51,9 +51,6 @@ public actor SnapshotLoader {
         return basic || stat || equipment
     }
 
-    /// 스킬 화면에 쓰는 전직 차수. 높은 차수부터.
-    public static let skillGrades = [6, 5, 4]
-
     /// 모든 스킬 차수(0~6 + 1.5/2.5 + 하이퍼). 기존 저장 키(`skill-4/5/6`)와 호환된다.
     public static let allSkillGradeKeys = ["6", "5", "hyperactive", "hyperpassive", "4", "3", "2.5", "2", "1.5", "1", "0"]
 
@@ -83,8 +80,14 @@ public actor SnapshotLoader {
         return equipment || pets || cash
     }
 
+    /// 일정은 자정에 초기화되므로 받은 지 얼마 안 됐어도 어제 받은 것이면 다시 받는다.
     public func refreshStaleScheduler(ocid: String, now: Date = Date()) async throws -> Bool {
-        try await refreshIfStale(.scheduler, ocid: ocid, now: now)
+        if let fetchedAt = try await store.latestFetchDate(.scheduler, ocid: ocid),
+           GameDate(containing: fetchedAt) == GameDate(containing: now) {
+            return try await refreshIfStale(.scheduler, ocid: ocid, now: now)
+        }
+        try await refresh(.scheduler, ocid: ocid)
+        return true
     }
 
     private func refreshIfStale<Response>(

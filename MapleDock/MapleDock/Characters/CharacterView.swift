@@ -135,8 +135,23 @@ struct CharacterView: View {
 
     private var subtitle: String {
         if model.isRefreshing { return "불러오는 중" }
-        guard let fetchedAt = model.basic?.fetchedAt else { return "" }
+        guard let fetchedAt else { return "" }
         return fetchedAt.formatted(.dateTime.month().day().hour().minute()) + " 조회"
+    }
+
+    /// 보고 있는 탭의 자료를 받은 시각. 여러 건으로 된 탭은 가장 먼저 받은 것을 따른다.
+    private var fetchedAt: Date? {
+        let dates = switch page {
+        case .overview: [model.basic?.fetchedAt, model.stat?.fetchedAt]
+        case .equipment: [model.equipment?.fetchedAt]
+        case .skills: [model.skillsFetchedAt]
+        case .symbols: [model.symbols?.fetchedAt]
+        case .hexa: [model.hexaMatrix?.fetchedAt, model.hexaStat?.fetchedAt]
+        case .expiration: [model.equipment?.fetchedAt, model.pets?.fetchedAt, model.cash?.fetchedAt]
+        case .scheduler: [model.scheduler?.fetchedAt]
+        case .growth, .history: [model.basic?.fetchedAt]
+        }
+        return dates.compactMap(\.self).min()
     }
 }
 

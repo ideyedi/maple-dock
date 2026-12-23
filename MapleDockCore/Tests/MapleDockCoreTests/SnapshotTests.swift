@@ -80,6 +80,23 @@ struct SnapshotTests {
         #expect(transport.requests.withLock(\.count) == 6)
     }
 
+    @Test func 일정은_어제_받은_것이면_15분이_안_돼도_다시_받는다() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let transport = StubTransport(200, "{}"), store = try SnapshotStore(fileURL: file)
+        let loader = try loader(transport, store), midnight = date.start
+        try await store.saveLatest(Data("{}".utf8), for: .scheduler, ocid: "a", fetchedAt: midnight - 60)
+        let saved = try #require(try await store.latest(.scheduler, ocid: "a"))
+        #expect(saved.isFetched(on: date.adding(days: -1)))
+        #expect(!saved.isFetched(on: date))
+        #expect(try await !loader.refreshStaleScheduler(ocid: "a", now: midnight - 1))
+        #expect(try await loader.refreshStaleScheduler(ocid: "a", now: midnight + 60))
+
+        try await store.saveLatest(Data("{}".utf8), for: .scheduler, ocid: "a", fetchedAt: midnight)
+        #expect(try await !loader.refreshStaleScheduler(ocid: "a", now: midnight + 14 * 60))
+        #expect(try await loader.refreshStaleScheduler(ocid: "a", now: midnight + 15 * 60))
+        #expect(transport.requests.withLock(\.count) == 2)
+    }
+
     @Test func 스킬은_차수를_나눠_받고_따로_저장한다() async throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let transport = StubTransport(200, #"{"character_skill":[{"skill_name":"불","skill_level":30,"skill_icon":"https://a/b"}],"character_link_skill":null,"character_owned_link_skill":{"skill_name":null,"skill_level":0,"skill_icon":""}}"#)

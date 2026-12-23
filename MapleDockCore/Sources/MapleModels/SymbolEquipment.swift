@@ -12,6 +12,14 @@ public struct SymbolEquipment: Sendable, Decodable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         symbols = try container.decodeIfPresent([EquippedSymbol].self, forKey: .symbols) ?? []
     }
+
+    /// 아케인포스와 어센틱포스는 쓰이는 곳이 달라 더하지 않는다. 장착한 쪽만 적는다.
+    public var forceText: String {
+        [("아케인포스", symbols.filter { !$0.isAuthentic }), ("어센틱포스", symbols.filter(\.isAuthentic))]
+            .filter { !$0.1.isEmpty }
+            .map { "\($0.0) +\($0.1.reduce(0) { $0 + $1.force })" }
+            .joined(separator: " / ")
+    }
 }
 
 public struct EquippedSymbol: Sendable, Equatable, Decodable, Identifiable {
