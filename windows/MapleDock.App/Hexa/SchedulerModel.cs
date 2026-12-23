@@ -34,7 +34,7 @@ internal sealed record SchedulerEntryRow(
     public static SchedulerEntryRow From(SchedulerEntry entry, IReadOnlyDictionary<string, string> names)
     {
         var detailParts = new List<string>();
-        if (!string.IsNullOrEmpty(entry.Difficulty)) detailParts.Add(entry.Difficulty);
+        if (entry.DifficultyLabel is { Length: > 0 } difficulty) detailParts.Add(difficulty);
         if (entry.CycleLabel is { } cycle) detailParts.Add(cycle);
         return new SchedulerEntryRow(
             names.GetValueOrDefault(entry.Name, entry.Name),
