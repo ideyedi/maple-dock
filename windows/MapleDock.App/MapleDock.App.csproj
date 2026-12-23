@@ -6,6 +6,7 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>MapleDock.ico</ApplicationIcon>
+    <AppId Condition="'$(AppId)' == ''">com.ideyedi.MapleDock.dev</AppId>
   </PropertyGroup>
   <ItemGroup>
     <AvaloniaResource Include="MapleDock.ico" />
@@ -19,5 +20,7 @@
     <ProjectReference Include="../MapleDock.Core/MapleDock.Core.csproj" />
     <InternalsVisibleTo Include="MapleDock.Tests" />
     <InternalsVisibleTo Include="MapleDock.WindowsTests" />
+    <InternalsVisibleTo Include="MapleDock.MacTests" />
+    <AssemblyMetadata Include="AppId" Value="$(AppId)" />
   </ItemGroup>
 </Project>
