@@ -12,12 +12,20 @@ final class AuctionSession: NSObject {
 
     /// 본 화면이 지금 보이는 페이지의 호스트. 옥션 밖으로 나갔는지 사용자가 알아볼 수 있게 화면에 보인다.
     private(set) var host: String?
+    private(set) var canGoBack = false
+    private(set) var canGoForward = false
+    private(set) var isLoading = false
 
     /// 옥션 화면을 처음 열 때 만든다.
     @ObservationIgnored private(set) lazy var webView: WKWebView = {
         let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
         webView.uiDelegate = self
         webView.navigationDelegate = self
+        observations = [\.canGoBack, \.canGoForward, \.isLoading].map { (keyPath: KeyPath<WKWebView, Bool>) in
+            webView.observe(keyPath) { [weak self] webView, _ in
+                MainActor.assumeIsolated { self?.showState(of: webView) }
+            }
+        }
         webView.load(URLRequest(url: Self.url))
         isOpened = true
         return webView
@@ -27,6 +35,15 @@ final class AuctionSession: NSObject {
         webView.load(URLRequest(url: Self.url))
     }
 
+    func goBack() { webView.goBack() }
+
+    func goForward() { webView.goForward() }
+
+    func reload() {
+        // 첫 페이지부터 열지 못했으면 다시 읽을 주소가 없다.
+        if webView.url == nil { goHome() } else { webView.reload() }
+    }
+
     /// 앱에서 웹뷰를 쓰는 곳은 옥션뿐이라 사이트 자료를 모두 지운다.
     func clearLogin() async {
         for window in Array(popups.values) { window.close() }
@@ -34,7 +51,14 @@ final class AuctionSession: NSObject {
         if isOpened { goHome() }
     }
 
+    private func showState(of webView: WKWebView) {
+        canGoBack = webView.canGoBack
+        canGoForward = webView.canGoForward
+        isLoading = webView.isLoading
+    }
+
     @ObservationIgnored private var isOpened = false
+    @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var popups: [WKWebView: NSWindow] = [:]
     private static let unknownHost = "새 창"
     // 주소에는 로그인 정보가 실릴 수 있어 호스트만 남긴다.
