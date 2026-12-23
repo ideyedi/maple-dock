@@ -4,7 +4,7 @@ using System.Text;
 
 namespace MapleDock.App.KeyStore;
 
-/// <summary>`/usr/bin/security` 를 거쳐 쓰는 로그인 키체인 항목. 규칙은 SwiftUI 앱의 `KeychainItem` 과 같다.</summary>
+/// <summary>`/usr/bin/security` 를 거쳐 쓰는 로그인 키체인 항목. 옥션 쿠키를 다루는 `KeychainItem.swift` 와 규칙이 같다.</summary>
 /// <remarks>
 /// 팀 ID 없이 서명한 앱이 Keychain API 를 직접 쓰면 다시 빌드할 때마다 키체인이 다른 앱으로 본다.
 /// 항목을 만들고 읽는 주체를 `security` 로 고정해 이 문제를 피한다.

@@ -1,26 +1,25 @@
 # 설계
 
-Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 Mac 기준이고, 윈도우 앱은 같은 규칙을 옮겨 쓴다. 외부 서비스의 값은 2026-12-22 에 확인한 것이다.
+두 운영체제에서 쓰는 앱의 구조와 동작 규칙. 외부 서비스의 값은 2026-12-22 에 확인한 것이다.
+
+처음에는 SwiftUI 로 만든 Mac 앱이 따로 있었고, 규칙 대부분은 그때 정해 옮긴 것이다. 그 앱의 코드는 12-23 에 지웠다(마지막으로 있던 커밋은 `dab6c60`). 아래에 "윈도우 앱"이라고 적은 것은 따로 가리지 않으면 지금의 공용 앱이다.
 
 ## 구조
 
-- 공용 패키지 `MapleDockCore` 는 모듈 다섯 개다. AppKit·UIKit 에 기대지 않는다
-  - `MapleModels`: 응답 값, 날짜, 통계 계산. 다른 모듈을 참조하지 않는다
-  - `MapleOpenAPI`: API 클라이언트, 호출 제한기, 키와 키 저장소 타입. `MapleModels` 만 참조한다
-  - `MapleStorage`: SQLite 저장소와 읽기. `MapleModels` 만 참조한다
-  - `MapleSync`: 받아서 저장하는 일(`SnapshotLoader`, 백필, 강화 이력). 위 셋을 모두 참조한다
-  - `MapleUpdate`: 새 버전 확인. 넥슨 키와 호출 제한기에 닿지 않게 아무것도 참조하지 않는다
+- 화면이 없는 `MapleDock.Core` 를 폴더와 네임스페이스로 나눈다. 경계를 컴파일러가 막아 주지는 않는다
+  - `Models`: 응답 값, 날짜, 통계 계산. 다른 폴더를 참조하지 않는다
+  - `OpenApi`: API 클라이언트, 호출 제한기, 키와 키 저장소 타입. `Models` 만 참조한다
+  - `Storage`: SQLite 저장소와 읽기. `Models` 만 참조한다
+  - `Sync`: 받아서 저장하는 일(`SnapshotLoader`, 백필, 강화 이력). 위 셋을 모두 참조한다
+  - `Update`: 새 버전 확인. 넥슨 키와 호출 제한기에 닿지 않게 아무것도 참조하지 않는다
 - 새 버전 알림: 받거나 설치하지 않고 릴리스 페이지만 연다(사용자 결정). GitHub 릴리스 목록에서 `MapleDock-mac.zip` 이 붙은 정식 릴리스 중 가장 높은 버전(`v1.2.3` 태그)을 고른다. 앱을 켤 때 기기 날짜로 하루 한 번까지 확인하고, 실패도 한 번으로 친다. 찾은 버전은 저장해 두어 같은 날 다시 켜도 보인다
-- 앱은 라이브러리 `MapleDockCore` 하나에 연결하고 파일마다 필요한 모듈만 import 한다. 모듈끼리만 쓰는 것은 `public` 대신 `package` 로 연다
-- 선언하지 않은 모듈을 참조하면 깨끗한 빌드는 실패한다. 이전 빌드 결과가 남아 있으면 통과하고, `swift build` 는 경고만 낸다(12-22 시험). `scripts/package.sh` 는 늘 새 폴더에서 빌드하므로 걸린다
-- 앱 타깃: SwiftUI 화면과 Swift Charts. 플랫폼별 차이(키 저장 구현, 웹뷰 새 창 처리)만 여기 둔다
-- 저장: 시스템 SQLite. 응답 원본을 (캐릭터, 날짜, 엔드포인트) 단위로 저장하고, 여러 날을 한꺼번에 읽는 값만 `daily` 표로 뽑아 둔다
+- 저장: SQLite. 응답 원본을 (캐릭터, 날짜, 엔드포인트) 단위로 저장하고, 여러 날을 한꺼번에 읽는 값만 `daily` 표로 뽑아 둔다
 - 날짜 기록과 최신 값은 따로 둔다. 날짜를 넣어 받은 기록은 한 번 받으면 다시 받지 않고, date 를 생략한 최신 값은 새로고침마다 덮어쓰며 그날의 기록을 대신하지 않는다
 - 호출: 모든 요청이 제한기 하나를 지난다. 입력한 초당·일일 한도를 넘지 않고, 429 를 받으면 그날 백필을 멈춘다
-- 키를 지우거나 바꾸면 이전 키의 클라이언트를 폐기한다(`OpenAPIClient.revoke`). 기다리던 요청은 보내지 않고 이미 보낸 요청의 응답은 버려, 백필과 강화 이력 받기가 다음 호출에서 멈춘다. 새 키를 저장하면 계정 캐릭터 목록을 다시 불러온다. 키는 UTF-8 512바이트까지(PR 28)
+- 키를 지우거나 바꾸면 이전 키의 클라이언트를 폐기한다(`OpenApiClient.Revoke`). 기다리던 요청은 보내지 않고 이미 보낸 요청의 응답은 버려, 백필과 강화 이력 받기가 다음 호출에서 멈춘다. 새 키를 저장하면 계정 캐릭터 목록을 다시 불러온다. 키는 UTF-8 512바이트까지(PR 28)
 - 응답은 한곳에서 거른다. 200 이어도 JSON 객체가 아니면 오류로 보고 저장하지 않는다. 압축을 푼 크기가 16MB 를 넘으면 받다가 끊는다(PR 31)
-- 켤 때 하루 한 번 갱신: 저장된 최신 값 중 받은 날이 오늘(한국 날짜)이 아닌 것을 오래된 것부터 뒤에서 다시 받는다. 고르기는 `SnapshotStore.outdatedLatest`, 받기는 `SnapshotLoader.refreshOutdated`, 앱 쪽은 `DailyRefresher`. 세부 규칙은 아래 "호출"(PR 33)
-- 호출과 해석은 나눈다. `OpenAPIClient` 는 원본(`Data`)만 돌려주고 `Endpoint.decode` 가 푼다. 저장된 것을 읽는 데(`SnapshotStore`)는 키가 필요 없고, 받아서 채우는 일(`SnapshotLoader`)만 키를 쓴다
+- 켤 때 하루 한 번 갱신: 저장된 최신 값 중 받은 날이 오늘(한국 날짜)이 아닌 것을 오래된 것부터 뒤에서 다시 받는다. 고르기는 `SnapshotStore.OutdatedLatestAsync`, 받기는 `SnapshotLoader.RefreshOutdatedAsync`, 앱 쪽은 `DailyRefresher`. 세부 규칙은 아래 "호출"(PR 33)
+- 호출과 해석은 나눈다. `OpenApiClient` 는 원본만 돌려주고 `Endpoint.Decode` 가 푼다. 저장된 것을 읽는 데(`SnapshotStore`)는 키가 필요 없고, 받아서 채우는 일(`SnapshotLoader`)만 키를 쓴다
 - 원본은 손실 없이 zlib 으로 압축해 저장한다. `basic`·`stat`·`item-equipment` 3년치가 캐릭터당 약 296MB → 20MB(받아 둔 응답 기준)
 - 초당 한도는 서버의 집계 방식이 문서에 없어 몰아 보내지 않고 고르게 띄운다. 윈도우·Mac 공용 앱은 여기에 1초당 0.15초의 여유를 더 둔다(초당 5건이면 0.23초 간격). 꼭 0.2초로 보내던 때는 스킬 탭(12건)이 캐릭터 7명 중 3명에서 429 로 끊겼다. 일일 사용량은 앱을 다시 켜도 이어지며, 초기화 시각이 문서에 없어 한국 자정으로 센다
 - 클라이언트는 재시도하지 않는다(윈도우 앱의 뒤에서 하는 호출은 아래 참고). 오류는 받는 쪽이 다르게 처리할 단위로만 나누고 주소(ocid 포함)를 싣지 않는다
@@ -28,8 +27,8 @@ Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 
 - 모델에는 1차 화면에 쓰는 항목만 둔다. 원본이 저장돼 있어 항목을 늘려도 다시 받지 않는다
 - 화면은 기능별 폴더(`Characters`, `Overview`, `Equipment`, `Skills`, `Hexa`, `Growth`, `History`, `Enhancement`, `Auction`, `Settings`, `Update`)로 나누고, 함께 쓰는 객체는 `AppServices` 한곳에서 만든다
 - 2차 화면(Mac·윈도우): `Hexa/` 에 심볼(`SymbolsView`), HEXA(`HexaView`, 스탯 1~4슬롯), 만료일 보드(`ExpirationView`), 스케줄러 현황(`SchedulerView`)을 둔다. 각 탭을 처음 열 때만 해당 API(`symbol-equipment`, `hexamatrix`, `hexamatrix-stat`, `pet-equipment`, `cashitem-equipment`, `scheduler/character-state`)를 받는다. 실제 응답 확인 결과 심볼 `*_rate` 는 `"5%"` 같은 `%` 문자열, 스케줄러 보스 완료 여부는 `complete_flag`, 주기는 `bossDaily`/`bossWeekly`/`bossMonthly` 로 온다
-- 대표 캐릭터와 캐릭터 선택기(Mac·윈도우): 대표 캐릭터는 `@AppStorage("character.mainOcid")` / `AppSettings.MainCharacterOcid` 에 저장하고 목록 최상단 고정·주황 별 표시·시작 시 기본 선택으로 동작한다. 사이드바 상단 버튼의 팝오버/플라이아웃에서 월드 칩과 캐릭터를 함께 고르고 바로 해당 캐릭터를 연다
-- 웹 옥션 분할 뷰(Mac·윈도우): Mac 은 `RootView` 도구 막대의 "옥션 분할" 토글로 `HSplitView`(나누지 않을 때도 같은 자리에 두어 보던 탭과 날짜가 남는다), 윈도우는 `Shell` 의 "옥션 분할" 버튼으로 단일 WebView2 `AuctionHost` 를 `Grid` 우측에 재배치해 로그인·검색 상태를 유지한다
+- 대표 캐릭터와 캐릭터 선택기(Mac·윈도우): 대표 캐릭터는 `AppSettings.MainCharacterOcid` 에 저장하고 목록 최상단 고정·주황 별 표시·시작 시 기본 선택으로 동작한다. 사이드바 상단 버튼의 팝오버/플라이아웃에서 월드 칩과 캐릭터를 함께 고르고 바로 해당 캐릭터를 연다
+- 웹 옥션 분할 뷰: 브라우저 하나를 화면 오른쪽으로 옮겨 붙여 로그인과 보던 페이지를 유지한다
 - 캐릭터를 열면 저장된 최신 값을 먼저 보여 주고, 없을 때만 자동으로 받는다. 그 밖에는 새로고침(⌘R)할 때와, 켤 때 하루 한 번 뒤에서 갱신할 때 호출한다. 개요의 새로고침 한 번은 3건
 - 한 캐릭터의 자료는 한 번에 하나씩 받는다. 받는 중에 다른 탭을 열면 "불러오는 중"으로 두고 앞의 일이 끝난 뒤 이어서 받으며, 그사이 탭을 떠나면 부르지 않는다
 - 부제의 조회 시각은 보고 있는 탭의 자료를 받은 시각이다. 여러 건으로 된 탭은 가장 먼저 받은 것을 따르고, 성장·기록 탭과 지난 날짜를 볼 때는 비워 둔다
@@ -38,7 +37,6 @@ Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 
 - 아케인포스와 어센틱포스는 쓰이는 곳이 달라 더하지 않고 따로 적는다
 - 캐릭터 목록도 SQLite 에 둔다. 계정 목록을 다시 불러와도 닉네임으로 추가한 캐릭터는 남고, 목록에서 빼도 받아 둔 기록은 지우지 않는다
 - 옥션 웹뷰는 앱이 떠 있는 동안 하나를 계속 쓴다. 다른 화면에 다녀와도 하던 상태가 남게 하려는 것이다
-- 좁은 폭(Mac): 장비와 스킬은 상세가 240 이상 들어가지 않으면 상세를 아래 절반으로 내린다(`ListDetailLayout`). 개요는 직업 그림을 빼고, 그래도 좁으면 이름과 전투력을 캐릭터 그림 아래에 적는다. 최소 창(1040)에서 옥션을 나눈 폭(캐릭터 456, 옥션 340)이 기준이고, 둘이 들어가도록 사이드바는 240까지만 넓어진다. 옆으로 밀어 보는 줄은 두지 않는다
 - 백필은 캐릭터 생성일(`character_date_create`, 없으면 2023-12-21)부터 어제까지에서 빈 날만 최근 날짜부터 채운다. 시작 전에 필요한 호출 수를 보여 준다. 한 번에 한 캐릭터만 채우고, 화면을 옮겨도 이어진다
 - 백필 중 그날만의 오류(`OPENAPI00004`, `OPENAPI00009`)는 건너뛰고 다음에 다시 시도한다. 그 밖의 오류는 멈춘다. 받은 날은 바로 저장돼 남은 날부터 이어진다
 - 추이는 화면용 모델이 아니라 빈 값을 허용하는 `DailyRecord` 로 읽는다. 캐릭터당 한 번 읽어 들고 있고 기간은 화면에서 거른다
@@ -50,9 +48,9 @@ Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 
 ## 윈도우 앱
 
 - 스택: .NET 10, Avalonia 12.2.2, CommunityToolkit.Mvvm 8.4.2, Microsoft.Data.Sqlite 10.0.16, WebView2 1.0.4402.50. 시험은 xunit.v3 3.2.2(Avalonia 화면 시험 도구가 xunit 4 를 아직 받지 않음)
-- 코드는 같은 리포의 `windows/`. `MapleDock.Core` 한 프로젝트 안에서 폴더와 네임스페이스(Models, OpenApi, Storage, Sync, Update)로 Mac 과 같은 경계를 둔다. 경계를 컴파일러가 막아 주지는 않는다
+- 코드는 같은 리포의 `windows/`.
 - 운영체제마다 다른 것은 `Platform/IPlatform` 뒤에 둔다: 키 저장, 옥션 브라우저, 하나만 실행하기, 릴리스 파일 이름. 어느 운영체제인지는 `AppPlatform` 한 곳에서만 가린다. 구현은 기능 폴더에 있다(윈도우는 `KeyStore/DpapiKeyStore`, `Auction/WebViewHost`, `Platform/WindowsSingleInstance`). Mac 은 `KeyStore/SecurityToolKeyStore`, `Auction/WebKit`, `Platform/MacSingleInstance` 다. 빌드는 `win-x64` 와 `osx-arm64` 둘 다 된다
-- Mac 에서의 자료 폴더는 Application Support 의 `MapleDock` 이다. 쓰는 앱은 SwiftUI 앱과 번들 ID 도 같아 같은 샌드박스 폴더를 쓴다. 기록을 옮기는 코드는 없으므로 SwiftUI 앱의 자료를 지운 뒤에 설치한다. 하나만 실행하기는 이 폴더의 `instance.lock` 을 잠가 가린다(.NET 의 이름 있는 이벤트는 윈도우에서만 된다). 앱을 다시 열 때 떠 있는 창을 꺼내는 것은 macOS 가 한다
+- Mac 에서의 자료 폴더는 Application Support 의 `MapleDock` 이다. 전에 있던 SwiftUI 앱과 번들 ID 가 같아 같은 샌드박스 폴더를 쓴다. 기록을 옮기는 코드는 없으므로 그 앱의 자료를 지운 뒤에 설치한다. 하나만 실행하기는 이 폴더의 `instance.lock` 을 잠가 가린다(.NET 의 이름 있는 이벤트는 윈도우에서만 된다). 앱을 다시 열 때 떠 있는 창을 꺼내는 것은 macOS 가 한다
 - 데이터는 `%LocalAppData%\MapleDock`: `snapshots.sqlite`, `usage.json`, `settings.json`, `key.bin`(DPAPI), `WebView2`(옥션 로그인 상태). 같은 사용자로 도는 다른 프로그램은 `key.bin` 을 풀 수 있다
 - `usage.json`, `settings.json` 은 옆에 다 쓴 뒤 바꿔치기한다(`SafeFile`). 쓰지 못하면(다른 프로그램이 잠깐 잡고 있을 때) 오류 없이 넘어가고 값은 켜 둔 동안 메모리에 남는다
 - 윈도우 앱은 뒤에서 많이 부르는 호출(백필, 하루 한 번 갱신, 강화 이력)만 네트워크 오류·호출량 초과(429)·5xx 에 2초, 10초 뒤 두 번까지 다시 부른다. 다시 부른 것도 하루 횟수에 센다. 사용자가 기다리는 호출은 429 일 때만 한 번 다시 부른다. 서버가 429 로 거절하면 제한기가 다음 호출을 1초 미룬다
@@ -166,7 +164,7 @@ Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 
 - `security -i` 는 안에서 실행한 명령의 종료 코드를 그대로 돌려준다. 항목이 없으면 44
 - 구현은 앱 타깃의 `KeychainItem`(항목 하나를 쓰고 읽고 지운다). API 키는 `SecurityToolKeyStore`(타입은 패키지의 `APIKeyStore`), 옥션 쿠키는 `AuctionCookieStore` 가 쓴다
 - `security -i` 는 한 줄을 4,096바이트까지만 읽는다. 긴 값은 나눠 담는다
-- Avalonia 앱의 구현(`windows/MapleDock.App/KeyStore/KeychainItem.cs`)도 같은 방식이고, 표준 입력, 제한 시간 10초, 종료 코드 44 의 뜻이 같다. 키체인 이름은 앱 ID 에서 정한다(`<앱 ID>.openapi`). 앱 ID 가 `com.ideyedi.MapleDock` 이면 SwiftUI 앱이 저장한 키를 그대로 읽는다. 앱 ID 는 빌드할 때 `-p:AppId=` 로 주고, 주지 않은 개발 빌드는 `com.ideyedi.MapleDock.dev` 라 실제 키를 읽지 않는다
+- API 키는 C# 의 `KeyStore/KeychainItem.cs` 가, 옥션 쿠키는 Swift 의 `KeyStore/KeychainItem.swift` 가 다룬다. 방식이 같고, 표준 입력, 제한 시간 10초, 종료 코드 44 의 뜻이 같다. 키체인 이름은 앱 ID 에서 정한다(`<앱 ID>.openapi`). 앱 ID 는 빌드할 때 `-p:AppId=` 로 주고, 주지 않은 개발 빌드는 `com.ideyedi.MapleDock.dev` 라 실제 키를 읽지 않는다
 - 같은 계정으로 도는 다른 프로그램은 키와 옥션 쿠키를 읽을 수 있다. 설정 화면에 적어 둔다
 
 ## 웹 옥션
@@ -181,7 +179,7 @@ Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 
 
 Avalonia 앱의 Mac 옥션(`windows/MapleDock.App/Auction/WebKit`):
 
-- SwiftUI 앱의 `AuctionSession`, `AuctionCookieStore`, `KeychainItem` 을 베끼지 않고 그대로 함께 컴파일해 `libMapleDockWeb.dylib` 을 만들고, `AuctionLibrary.swift` 가 C 함수 여덟으로 내놓는다. 팝업, 주소 제한, 쿠키 보관 규칙이 두 앱에서 같다. 이 파일들을 고치면 두 앱이 함께 바뀐다
+- `AuctionSession`, `AuctionCookieStore`, `KeychainItem`(Swift)을 컴파일해 `libMapleDockWeb.dylib` 을 만들고, `AuctionLibrary.swift` 가 C 함수 여덟으로 내놓는다.
 - 앱을 빌드하면 라이브러리도 함께 만들어진다(Mac 에서만, Xcode 명령줄 도구 필요). 웹뷰는 `NativeControlHost` 에 넣는다. 앱이 떠 있는 동안 웹뷰 하나를 계속 쓴다
 - 쿠키를 보관하는 키체인 이름은 `<앱 ID>.auction-session` 이다. 설정의 "앱을 다시 켜도 로그인 유지"로 끄면 보관한 것도 지운다. 로그인을 앱이 보관하므로 윈도우의 "로그인 상태 유지" 안내 띠는 보이지 않는다
 - Avalonia 앱에는 편집 메뉴가 없어 ⌘C·⌘V·⌘X·⌘A·⌘Z 가 웹뷰에 닿지 않는다. 웹뷰에 초점이 있을 때만 그 명령을 대신 보낸다
@@ -214,12 +212,10 @@ Avalonia 앱의 Mac 옥션(`windows/MapleDock.App/Auction/WebKit`):
 
 ## 서명과 묶기(Mac)
 
-- 릴리스 빌드에도 개발용 권한 `get-task-allow` 가 들어간다. `CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO` 로 끄면 샌드박스까지 함께 빠지므로, 권한 목록에서 그것만 지우고 다시 서명한다
 - 공증 없는 앱은 받은 쪽이 시스템 설정 > 개인정보 보호 및 보안에서 "그래도 열기"를 눌러야 한다. 로그인 암호가 필요하고 버튼은 실행 시도 뒤 약 1시간만 보인다
-- `scripts/package.sh`(PR 30): 커밋하지 않은 변경이 있으면 시작하지 않는다. 서명 전에 `strip -S` 로 디버그 심볼을 지우고 hardened runtime 을 켠다. 빌드 경로가 남았거나, 권한이 샌드박스와 나가는 네트워크 둘이 아니거나, hardened runtime 이 꺼져 있으면 묶지 않고 멈춘다. 끝나면 SHA-256, CDHash, 커밋 해시를 출력한다
-- `scripts/package-avalonia.sh <번들 ID>`: Avalonia 앱을 Native AOT 로 만들어 `dist/` 에 묶는다. 쓰는 앱의 ID 면 `MapleDock-mac.zip`(새 버전 알림이 찾는 이름), 다른 ID 면 `MapleDock-test-mac.zip` 이다. 번들 ID 는 키체인 이름의 앞부분이기도 해서 기본값 없이 매번 적는다. 쓰는 앱은 `com.ideyedi.MapleDock`, 시험용 묶음은 다른 ID 로 만든다. SwiftUI 앱도 같은 ID 라 두 앱을 한 Mac 에 함께 두지 않는다
+- `scripts/package-avalonia.sh <번들 ID>`: Avalonia 앱을 Native AOT 로 만들어 `dist/` 에 묶는다. 쓰는 앱의 ID 면 `MapleDock-mac.zip`(새 버전 알림이 찾는 이름), 다른 ID 면 `MapleDock-test-mac.zip` 이다. 번들 ID 는 키체인 이름의 앞부분이기도 해서 기본값 없이 매번 적는다. 쓰는 앱은 `com.ideyedi.MapleDock`, 시험용 묶음은 다른 ID 로 만든다.
   - 권한은 셋이다: 샌드박스, 나가는 네트워크, `com.apple.security.cs.disable-library-validation`. 임시 서명에는 팀 ID 가 없어 라이브러리 검증을 켜 두면 함께 넣은 Skia 등을 싣지 못한다. 팀 서명을 하게 되면 뺄 수 있는지 다시 확인한다
-  - `package.sh` 와 같은 검사(커밋하지 않은 변경, 서명, hardened runtime, 권한 목록, 빌드 경로)에, 넣기로 한 라이브러리만 들었는지와 macOS 밖의 라이브러리에 기대지 않는지를 더했다
+  - 커밋하지 않은 변경, 서명, hardened runtime, 권한 목록, 남은 빌드 경로, 넣기로 한 라이브러리만 들었는지, macOS 밖의 라이브러리에 기대지 않는지를 보고 어긋나면 묶지 않는다
   - Homebrew 의 .NET 에 든 런타임은 Homebrew 의 OpenSSL 에 묶인다. `Directory.Build.props` 가 AOT 로 만들 때만 SDK 에 든 런타임을 못 찾게 해 NuGet 의 공식 런타임을 받는다
   - AOT 는 의존하는 패키지가 달라 잠금 파일(`packages.aot.lock.json`)이 따로다. 패키지나 .NET SDK 의 버전이 바뀌면 `dotnet restore MapleDock.App -p:PublishAot=true` 로 갱신한다. 이 파일은 Microsoft 가 배포하는 .NET SDK 로 만들고 묶을 때도 그것을 쓴다. `ILCompiler` 와 `ILLink.Tasks` 의 해시가 nuget.org 의 것과 다르면 복원이 멈춘다(12-23, 전에 넣은 잠금 파일에서 겪음)
 
