@@ -10,6 +10,7 @@ using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Skills;
+using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
@@ -53,6 +54,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private readonly CancellationTokenSource closing = new();
     // 정리한 뒤에는 closing 에서 꺼낼 수 없어 미리 꺼내 둔다.
     private readonly CancellationToken closed;
+    private IReadOnlyList<BossReference> bossReferences = [];
     // 받기는 한 번에 하나씩 한다. 차례를 기다리는 것과 받는 중인 것을 자료별로 하나씩만 둔다.
     private readonly SemaphoreSlim turn = new(1, 1);
     private readonly HashSet<CharacterPage> fetching = [];
@@ -221,7 +223,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Symbols => (object?)Symbols?.FetchedAt ?? ActivePage,
         CharacterPage.Hexa => (HexaMatrix?.FetchedAt, HexaStat?.FetchedAt),
         CharacterPage.Expiration => ExpirationKey,
-        CharacterPage.Scheduler => (object?)Scheduler?.FetchedAt ?? ActivePage,
+        CharacterPage.Scheduler => (Scheduler?.FetchedAt, Basic?.FetchedAt, Stat?.FetchedAt, bossReferences),
         _ => ActivePage,
     };
 
@@ -256,7 +258,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 ? new Guide("만료일 정보를 불러오는 중")
                 : ExpirationItems is null || Pets is null || Cash is null ? Missing("아직 불러온 만료일 정보가 없습니다") : new Guide("기간제 항목이 없습니다"),
         CharacterPage.Scheduler => Scheduler?.Value is { IsEmpty: false } sched
-            ? new SchedulerModel(sched)
+            ? ShowScheduler(sched)
             : IsRefreshing
                 ? new Guide("스케줄러 정보를 불러오는 중")
                 : Scheduler is null ? Missing("아직 불러온 스케줄러 정보가 없습니다") : new Guide("등록된 스케줄러 항목이 없습니다"),
@@ -374,7 +376,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Symbols => new(ReadSymbols, () => Symbols is null, loader => loader.RefreshStaleSymbolsAsync(ocid, cancellation: closed)),
         CharacterPage.Hexa => new(ReadHexa, () => HexaMatrix is null || HexaStat is null, loader => loader.RefreshStaleHexaAsync(ocid, cancellation: closed)),
         CharacterPage.Expiration => new(ReadExpiration, () => Equipment is null || Pets is null || Cash is null, loader => loader.RefreshStaleExpirationAsync(ocid, cancellation: closed)),
-        CharacterPage.Scheduler => new(ReadScheduler, () => TodayScheduler is null, loader => loader.RefreshStaleSchedulerAsync(ocid, cancellation: closed)),
+        CharacterPage.Scheduler => new(ReadSchedulerPage, () => TodayScheduler is null, loader => loader.RefreshStaleBossCutAsync(ocid, cancellation: closed)),
         _ => new(ReadSaved, () => Basic is null || Stat is null || Equipment is null, loader => loader.RefreshStaleAsync(ocid, cancellation: closed)),
     };
 
@@ -490,10 +492,11 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             await store.RecordIfCompleteAsync(CharacterResource.ItemEquipment, ocid, date));
     }
 
-    private Task ReadSaved() => ReadEach(
-        async () => Basic = await store.LatestAsync(CharacterResource.Basic, ocid),
-        async () => Stat = await store.LatestAsync(CharacterResource.Stat, ocid),
-        ReadEquipment);
+    private Task ReadSaved() => ReadEach(ReadBasic, ReadStat, ReadEquipment);
+
+    private async Task ReadBasic() => Basic = await store.LatestAsync(CharacterResource.Basic, ocid);
+
+    private async Task ReadStat() => Stat = await store.LatestAsync(CharacterResource.Stat, ocid);
 
     private async Task ReadEquipment() => Equipment = await store.LatestAsync(CharacterResource.ItemEquipment, ocid);
 
@@ -508,7 +511,68 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         async () => Pets = await store.LatestAsync(CharacterResource.PetEquipment, ocid),
         async () => Cash = await store.LatestAsync(CharacterResource.CashItemEquipment, ocid));
 
-    private async Task ReadScheduler() => Scheduler = await store.LatestAsync(CharacterResource.Scheduler, ocid);
+    private Task ReadScheduler() => ReadEach(
+        ReadBossReferences,
+        async () => Scheduler = await store.LatestAsync(CharacterResource.Scheduler, ocid));
+
+    /// <summary>하나씩 읽는 대로 바꾸면 칸이 세 번 새로 만들어져 적던 것이 자꾸 끊긴다. 다 읽은 뒤에 한꺼번에 바꾼다.</summary>
+    private async Task ReadSchedulerPage()
+    {
+        List<Action> show = [];
+        try
+        {
+            await ReadEach(
+                ReadBossReferences,
+                () => Read(CharacterResource.Basic, value => Basic = value),
+                () => Read(CharacterResource.Stat, value => Stat = value),
+                () => Read(CharacterResource.Scheduler, value => Scheduler = value));
+        }
+        finally
+        {
+            foreach (var set in show) set();
+        }
+
+        async Task Read<T>(CharacterResource<T> resource, Action<LatestSnapshot<T>?> set)
+        {
+            var value = await store.LatestAsync(resource, ocid);
+            show.Add(() => set(value));
+        }
+    }
+
+    /// <summary>바뀐 것이 없으면 들고 있던 목록을 그대로 둬 화면을 다시 만들지 않는다.</summary>
+    private async Task ReadBossReferences()
+    {
+        var read = await store.BossReferencesAsync(ocid);
+        if (read.SequenceEqual(bossReferences)) return;
+        bossReferences = read;
+        OnPropertyChanged(nameof(PageContent));
+    }
+
+    /// <summary>스탯을 새로 받아도 고른 필터와 적다 만 기록이 남게, 보이던 화면이 있으면 내용만 바꾼다.</summary>
+    private SchedulerModel ShowScheduler(CharacterScheduler scheduler)
+    {
+        if (!pages.TryGetValue(CharacterPage.Scheduler, out var kept) || kept.Content is not SchedulerModel shown) return new SchedulerModel(scheduler, BossCut(scheduler));
+        shown.Update(scheduler, BossCut(scheduler, shown.PickedBosses));
+        return shown;
+    }
+
+    /// <summary>지난 날짜를 골랐어도 일정은 오늘 것이라 최신 스탯으로 견준다.</summary>
+    private BossCutModel? BossCut(CharacterScheduler scheduler, IReadOnlyList<Boss>? picked = null) =>
+        CombatState.From(Basic?.Value, Stat?.Value) is { } state
+            ? new BossCutModel(BossTable.Current, scheduler.Boss, state, Stat!.FetchedAt, bossReferences, SaveBossReference, picked)
+            : null;
+
+    private async Task<bool> SaveBossReference(DopingKind doping, BossReference? reference)
+    {
+        var isSaved = false;
+        await Capture(async () =>
+        {
+            await (reference is null ? store.DeleteBossReferenceAsync(doping, ocid) : store.SaveBossReferenceAsync(reference, ocid));
+            isSaved = true;
+            await ReadBossReferences();
+        });
+        return isSaved;
+    }
 
     /// <summary>개요에 곁들이는 자료. 읽지 못해도 알리지 않는다.</summary>
     private async Task ReadRestLeniently()

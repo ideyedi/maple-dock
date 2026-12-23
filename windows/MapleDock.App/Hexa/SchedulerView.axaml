@@ -4,9 +4,56 @@
              xmlns:shared="using:MapleDock.App.Shared"
              x:Class="MapleDock.App.Hexa.SchedulerView"
              x:DataType="hexa:SchedulerModel">
-  <ScrollViewer>
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="hexa:BossCutModel">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
+                   Text="혼자 잡아 본 보스와 걸린 시간을 적으면, 나머지 보스를 혼자 잡는 데 걸릴 시간을 어림합니다. 3분 넘게 걸린 보스가 잘 맞습니다. 저장하기 전에 보스 프리셋으로 바꾸고 15분쯤 뒤에 새로고침하세요. 사냥 프리셋으로 조회한 스탯이면 시간이 크게 어긋납니다." />
+        <ItemsControl ItemsSource="{Binding Forms}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel ItemSpacing="20" LineSpacing="8" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="hexa:BossReferenceForm">
+              <StackPanel Spacing="4">
+                <WrapPanel ItemSpacing="6" LineSpacing="6">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" Width="44" />
+                    <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Choice}" PlaceholderText="잡아 본 보스"
+                              Width="190" MaxDropDownHeight="360" AutomationProperties.Name="{Binding Title, StringFormat='{}{0} 보스'}">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="hexa:BossChoice"><TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <NumericUpDown Value="{Binding Minutes}" Minimum="0.5" Maximum="30" Increment="1" FormatString="0.#" ShowButtonSpinner="False"
+                                   PlaceholderText="몇 분" Width="64" AutomationProperties.Name="{Binding Title, StringFormat='{}{0} 걸린 시간(분)'}" />
+                    <TextBlock Text="분" VerticalAlignment="Center" />
+                    <Button Content="저장" Command="{Binding SaveCommand}" />
+                    <Button Classes="ghost" Content="지우기" Command="{Binding ClearCommand}" IsVisible="{Binding HasSaved}" />
+                  </StackPanel>
+                </WrapPanel>
+                <TextBlock Classes="muted" FontSize="11" Margin="50,0,0,0" Text="{Binding SavedText}" TextWrapping="Wrap" IsVisible="{Binding HasSaved}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <WrapPanel ItemSpacing="10" LineSpacing="2" IsVisible="{Binding HasReference}">
+          <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Gain}" Text="넉넉함" />
+          <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Star}" Text="빠듯함" />
+          <TextBlock Classes="secondary" FontSize="11" Text="넘길 것 같음" />
+          <TextBlock Classes="muted" FontSize="11" Text="20분 기준 · 패턴과 이동 시간은 보스마다 달라 어긋날 수 있습니다" />
+        </WrapPanel>
+        <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{Binding Basis}" ToolTip.Tip="{x:Static hexa:BossCutModel.BasisTip}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <ScrollViewer x:Name="Scroller">
     <StackPanel Margin="16" Spacing="12">
-      <Grid ColumnDefinitions="*,Auto">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <Button Grid.Column="2" x:Name="BossButton" Classes="ghost" Content="보스컷" Click="OnShowBoss"
+                ToolTip.Tip="아래의 보스로 내려갑니다" IsVisible="{Binding HasBossCut}" />
         <CheckBox Content="인게임 등록 항목만 보기" IsChecked="{Binding RegisteredOnly}" />
         <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding CrystalSummary}"
                    VerticalAlignment="Center" IsVisible="{Binding HasCrystalSummary}" />
@@ -15,7 +62,7 @@
       <TextBlock Classes="secondary" Text="조건에 맞는 스케줄러 항목이 없습니다."
                  HorizontalAlignment="Center" Margin="0,40" IsVisible="{Binding IsEmpty}" />
 
-      <ItemsControl ItemsSource="{Binding Sections}">
+      <ItemsControl x:Name="SectionList" ItemsSource="{Binding Sections}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
@@ -43,6 +90,8 @@
                              Height="6" MinHeight="6" Foreground="{StaticResource MapleBrush}"
                              Background="{StaticResource LineBrush}" />
 
+                <ContentControl Content="{Binding Cut}" IsVisible="{Binding Cut, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
                 <Border Height="1" Background="{StaticResource LineBrush}" />
 
                 <TextBlock Classes="secondary" FontSize="12" Text="해당 조건의 항목이 없습니다."
@@ -55,7 +104,7 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="hexa:SchedulerEntryRow">
                       <Border Background="{StaticResource BackgroundBrush}" CornerRadius="8"
-                              Padding="10,8" Width="230">
+                              Padding="10,8" Width="230" ToolTip.Tip="{Binding Cut.Tip}">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                           <Panel Width="16" VerticalAlignment="Center">
                             <shared:LineIcon Data="{StaticResource CheckIcon}" Foreground="{StaticResource MapleBrush}" IsVisible="{Binding IsComplete}" />
@@ -63,8 +112,16 @@
                           </Panel>
                           <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FullName}" />
-                            <TextBlock Classes="muted" FontSize="11" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+                            <TextBlock Classes="muted" FontSize="11" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasDetail}" />
                           </StackPanel>
+                          <ItemsControl Grid.Column="2" ItemsSource="{Binding Cut.Lines}" VerticalAlignment="Center"
+                                        IsVisible="{Binding Cut, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="hexa:BossCutLine">
+                                <TextBlock Classes="number" FontSize="11" Text="{Binding Text}" Foreground="{Binding Brush}" HorizontalAlignment="Right" />
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
                           <TextBlock Grid.Column="2" Classes="number" FontSize="11" Text="{Binding CountText}"
                                      Foreground="{Binding CountBrush}" VerticalAlignment="Center" IsVisible="{Binding HasCount}" />
                         </Grid>
