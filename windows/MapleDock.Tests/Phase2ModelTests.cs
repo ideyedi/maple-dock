@@ -180,4 +180,19 @@ public class Phase2ModelTests
         Assert.Contains("1234만 5678", text);
         Assert.Contains("보공 300.00%", text);
     }
+
+    [Theory]
+    [InlineData("1000000000", 1_000_000_000), InlineData("\"-1000000000\"", -1_000_000_000), InlineData("\"\"", 0), InlineData("null", 0), InlineData("\"없음\"", 0), InlineData("\"NaN\"", 0)]
+    [InlineData("1000000001", null), InlineData("\"1000000001\"", null), InlineData("9223372036854775807", null), InlineData("\"9223372036854775807\"", null)]
+    [InlineData("1e30", null), InlineData("-1e30", null), InlineData("1e999", null), InlineData("\"Infinity\"", null)]
+    public void 느슨하게_읽는_정수도_너무_크면_오류다(string value, int? expected)
+    {
+        foreach (var field in new[] { "symbol_force", "symbol_drop_rate" })
+        {
+            EquippedSymbol Read() => JsonReading.Parse(Encoding.UTF8.GetBytes($$"""{"{{field}}":{{value}}}"""), EquippedSymbol.Read);
+            if (expected is null) Assert.ThrowsAny<System.Text.Json.JsonException>(() => Read());
+            else Assert.Equal(expected, field == "symbol_force" ? Read().Force : Read().DropRate);
+        }
+        if (expected is null) Assert.ThrowsAny<System.Text.Json.JsonException>(() => JsonReading.Parse(Encoding.UTF8.GetBytes("""{"symbol_drop_rate":"1e10%"}"""), EquippedSymbol.Read));
+    }
 }

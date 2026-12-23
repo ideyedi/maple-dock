@@ -12,40 +12,29 @@ internal static class JsonLenient
         return string.IsNullOrWhiteSpace(text) ? null : Uri.TryCreate(text, UriKind.Absolute, out var uri) ? uri : null;
     }
 
-    public static int LenientInt(this JsonElement json, string name)
-    {
-        if (!json.TryGetProperty(name, out var value) || value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return 0;
-        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)) return number;
-        if (value.ValueKind == JsonValueKind.String)
-        {
-            var text = value.GetString()?.Trim();
-            if (!string.IsNullOrEmpty(text) && int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
-            {
-                return parsed;
-            }
-        }
-        return 0;
-    }
+    /// <summary>비었거나 정수가 아니면 0.</summary>
+    public static int LenientInt(this JsonElement json, string name) =>
+        json.LenientNumber(name) is { } number && double.IsInteger(number) ? (int)number : 0;
 
-    public static int PercentInt(this JsonElement json, string name)
+    /// <summary>`"5%"` 처럼 오는 수치. 소수는 반올림하고, 비었거나 숫자가 아니면 0.</summary>
+    public static int PercentInt(this JsonElement json, string name) => (int)Math.Round(json.LenientNumber(name) ?? 0);
+
+    /// <summary>게임에 나올 수 없는 크기는 다른 수치와 같이 오류로 본다. 0 으로 바꾸면 틀린 값이 조용히 보인다.</summary>
+    private static double? LenientNumber(this JsonElement json, string name)
     {
-        if (!json.TryGetProperty(name, out var value) || value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return 0;
+        if (!json.TryGetProperty(name, out var value)) return null;
+        double number;
         if (value.ValueKind == JsonValueKind.Number)
         {
-            if (value.TryGetInt32(out var number)) return number;
-            if (value.TryGetDouble(out var d) && double.IsFinite(d)) return (int)Math.Round(d);
+            number = value.GetDouble();
         }
-        if (value.ValueKind == JsonValueKind.String)
+        else if (value.ValueKind != JsonValueKind.String
+            || !double.TryParse(value.GetString()!.Replace("%", "", StringComparison.Ordinal), NumberStyles.Float, CultureInfo.InvariantCulture, out number)
+            || double.IsNaN(number))
         {
-            var cleaned = value.GetString()?.Trim().Replace("%", "", StringComparison.Ordinal);
-            if (string.IsNullOrEmpty(cleaned)) return 0;
-            if (int.TryParse(cleaned, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)) return parsed;
-            if (double.TryParse(cleaned, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && double.IsFinite(d))
-            {
-                return (int)Math.Round(d);
-            }
+            return null;
         }
-        return 0;
+        return Math.Abs(number) <= JsonReading.FlexibleLimit ? number : throw new JsonException($"{name}: 너무 큰 값");
     }
 
     public static string StringOrInt(this JsonElement json, string name, string fallback = "")

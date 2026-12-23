@@ -62,7 +62,7 @@ internal static class JsonReading
     };
 
     /// <summary>게임에 나올 수 없는 크기라 이보다 크면 받지 않는다.</summary>
-    private const int FlexibleLimit = 1_000_000_000;
+    internal const int FlexibleLimit = 1_000_000_000;
 
     /// <summary>같은 뜻의 수치가 항목에 따라 숫자로도, 숫자 문자열로도 온다. 값이 없으면 null.</summary>
     public static int? FlexibleInteger(this JsonElement element, string name)

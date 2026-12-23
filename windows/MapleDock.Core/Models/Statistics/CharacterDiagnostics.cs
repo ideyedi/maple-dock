@@ -104,7 +104,7 @@ public static class CharacterSummaryText
             if (stat[key] is { Length: > 0 } value) statParts.Add($"{label} {value}%");
         }
         if (statParts.Count > 0) lines.Add(string.Join(" / ", statParts));
-        if (equipment is not null) lines.Add($"스타포스 합계: ★{equipment.Equipped.Sum(item => item.Starforce)}");
+        if (equipment is not null) lines.Add($"스타포스 합계: ★{equipment.Equipped.Sum(item => (long)item.Starforce)}");
         if (symbols is { Symbols.Count: > 0 }) lines.Add($"심볼 포스 합계: +{symbols.Symbols.Sum(symbol => symbol.Force)}");
         if (scheduler is { WeeklyBossClearCount: { } cleared, WeeklyBossClearLimitCount: { } limit })
         {

@@ -56,7 +56,7 @@ internal sealed class SymbolsModel
     private static void AddSection(List<SymbolSectionModel> sections, string title, List<EquippedSymbol> items)
     {
         if (items.Count == 0) return;
-        var total = items.Sum(item => item.Force);
+        var total = items.Sum(item => (long)item.Force);
         sections.Add(new SymbolSectionModel(title, $"포스 +{total}", [.. items.Select(SymbolCardModel.From)]));
     }
 }
