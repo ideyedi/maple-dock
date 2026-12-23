@@ -91,6 +91,16 @@ dotnet run --no-build --project MapleDock.App
 
 PR 과 `main` push 마다 GitHub Actions 가 키 형태를 검사하고, `windows/` 가 바뀌었으면 윈도우에서 빌드와 시험을 돌립니다. 배포 파일은 만들지 않습니다.
 
+### 묶은 앱을 스스로 눌러 보기 (Mac)
+
+```sh
+./scripts/package-avalonia.sh com.ideyedi.MapleDock.qa
+./scripts/qa.sh open
+./scripts/qa.sh "click 스킬" idle "shot skills"
+```
+
+버튼을 누르고 화면을 그림으로 남깁니다. 명령은 `scripts/qa.sh` 위쪽에 있습니다. 조작하는 코드는 QA 용 묶음에만 들어가고, 릴리스 묶음에 섞이면 묶기가 멈춥니다. 키와 자료는 쓰는 앱과 따로 둡니다.
+
 ### API 키 형태 검사
 
 ```sh
