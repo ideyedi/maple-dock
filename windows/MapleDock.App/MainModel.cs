@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MapleDock.App.Auction;
@@ -19,14 +18,13 @@ namespace MapleDock.App;
 /// <summary>사이드바에서 고른 것과 그 내용.</summary>
 internal sealed partial class MainModel : ObservableObject
 {
-    private const string AllWorlds = "전체 월드";
-
     private readonly ApiAccess access;
     private readonly SnapshotStore store;
     private readonly AppSettings settings;
     private readonly AuctionModel auction;
     private readonly BackfillRunner backfill;
     private readonly EnhancementModel enhancement;
+    private readonly CharacterPickerModel picker;
     private SidebarItem? selected;
     private bool showsHidden;
     private bool isRebuilding;
@@ -61,6 +59,7 @@ internal sealed partial class MainModel : ObservableObject
         this.backfill = backfill ?? new BackfillRunner(access, store);
         this.enhancement = enhancement ?? new EnhancementModel(access, store);
         Library = library;
+        picker = new CharacterPickerModel(access, store, library);
         Update = update;
         Errors = errors ?? new ErrorNotice(null);
         // 나란히 열어 두고 껐으면 그대로 다시 연다.
@@ -85,8 +84,14 @@ internal sealed partial class MainModel : ObservableObject
     [ObservableProperty]
     public partial object? Detail { get; private set; }
 
+    /// <summary>고른 월드의 캐릭터. 숨긴 캐릭터는 펼쳤을 때만 뒤에 붙는다.</summary>
+    public IReadOnlyList<CharacterItem> Items { get; private set; } = [];
+
+    /// <summary>
+    /// 사이드바에는 캐릭터 대신 월드를 둔다. 유니온을 키우면 월드마다 마흔 명이 넘어 다 늘어놓으면 찾기 어렵다.
+    /// </summary>
     [ObservableProperty]
-    public partial IReadOnlyList<SidebarItem> Items { get; private set; } = [];
+    public partial IReadOnlyList<WorldItem> Worlds { get; private set; } = [];
 
     /// <summary>
     /// 캐릭터가 아닌 화면. 캐릭터 목록 아래에 늘 보이게 따로 둔다.
@@ -98,15 +103,6 @@ internal sealed partial class MainModel : ObservableObject
         new(Destination.Auction, "웹 옥션"),
         new(Destination.Settings, "설정"),
     ];
-
-    [ObservableProperty]
-    public partial IReadOnlyList<WorldChoice> Worlds { get; private set; } = [];
-
-    [ObservableProperty]
-    public partial IReadOnlyList<PickerWorldChip> PickerWorlds { get; private set; } = [];
-
-    [ObservableProperty]
-    public partial IReadOnlyList<PickerCharacterRow> PickerCharacters { get; private set; } = [];
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddCommand))]
@@ -168,36 +164,27 @@ internal sealed partial class MainModel : ObservableObject
     /// <summary>닉네임으로 추가를 마쳤다.</summary>
     public event Action? Added;
 
-    /// <summary>캐릭터 선택 팝오버에서 캐릭터를 골랐다.</summary>
-    public event Action? CharacterPicked;
-
     public SidebarItem? Selected
     {
         get => selected;
         set
         {
             // 목록을 새로 만드는 동안 ListBox 가 비우는 것은 사용자의 선택이 아니다.
-            if (isRebuilding || value is not { IsSelectable: true } || value == selected) return;
+            if (isRebuilding || value is null || value == selected) return;
             selected = value;
+            if (value is WorldItem world && settings.World != world.Name)
+            {
+                settings.World = world.Name;
+                settings.Save();
+            }
             Show(value);
             OnPropertyChanged();
             NotifySwitcher();
         }
     }
 
-    public WorldChoice? World
-    {
-        get => Worlds.FirstOrDefault(world => world.Name == settings.World) ?? Worlds.FirstOrDefault();
-        set
-        {
-            if (isRebuilding || value is null || value.Name == settings.World) return;
-            settings.World = value.Name;
-            settings.Save();
-            Rebuild();
-        }
-    }
-
-    public bool ShowsWorlds => Worlds.Count > 2;
+    /// <summary>카드로 놓을 월드. 골라 둔 월드의 캐릭터가 모두 없어졌으면 전체다.</summary>
+    private WorldItem? World => Worlds.FirstOrDefault(world => world.Name == settings.World) ?? Worlds.FirstOrDefault();
 
     private bool CanFetch => access.Client is not null && !Library.IsLoading;
 
@@ -212,8 +199,7 @@ internal sealed partial class MainModel : ObservableObject
         if (access.KeyState == KeyState.Ready && Library.Characters.Count == 0) await Library.SyncAccountAsync();
         if (selected is null)
         {
-            Selected = Items.OfType<CharacterItem>().FirstOrDefault(item => item.Character.Ocid == settings.MainCharacterOcid)
-                ?? Items.OfType<CharacterItem>().FirstOrDefault();
+            Selected = RowFor(settings.MainCharacterOcid) is { Character.IsHidden: false } main ? main : Items.FirstOrDefault(item => !item.Character.IsHidden);
         }
         await RefreshOutdatedAsync(at);
     }
@@ -288,7 +274,7 @@ internal sealed partial class MainModel : ObservableObject
         if (IsAuctionOpen)
         {
             // 옥션만 보고 있었으면 보던 캐릭터 옆으로 옮긴다.
-            if (ActiveCharacter is not { } active || Items.OfType<CharacterItem>().FirstOrDefault(item => item.Character.Ocid == active.Ocid) is not { } row) return;
+            if (ActiveCharacter is not { } active || RowFor(active.Ocid) is not { } row) return;
             IsAuctionSplit = true;
             RememberSplit();
             Selected = row;
@@ -314,22 +300,19 @@ internal sealed partial class MainModel : ObservableObject
         else Selected = Pages.First(page => page.Destination == Destination.Settings);
     }
 
+    /// <summary>보고 있는 캐릭터의 월드를 펼친다. 사이드바 위의 캐릭터를 누르면 부른다.</summary>
     [RelayCommand]
-    private void SelectWorld(string worldName)
+    private void ShowPicker()
     {
-        if (settings.World == worldName) return;
-        settings.World = worldName;
-        settings.Save();
-        Rebuild();
+        var world = ActiveCharacter?.World;
+        Selected = Worlds.FirstOrDefault(item => item.Name == world) ?? World;
     }
 
     [RelayCommand]
     private void PickCharacter(string ocid)
     {
-        var row = Items.OfType<CharacterItem>().FirstOrDefault(item => item.Character.Ocid == ocid);
-        if (row is not null) Selected = row;
+        if (RowFor(ocid) is { } row) Selected = row;
         else Show(ocid);
-        CharacterPicked?.Invoke();
     }
 
     [RelayCommand]
@@ -347,8 +330,7 @@ internal sealed partial class MainModel : ObservableObject
         if (await Library.AddAsync(NewName!.Trim()) is not { } ocid) return;
         NewName = null;
         Added?.Invoke();
-        if (Items.OfType<CharacterItem>().FirstOrDefault(item => item.Character.Ocid == ocid) is { } item) Selected = item;
-        else Show(ocid);
+        PickCharacter(ocid);
     }
 
     /// <summary>계정 캐릭터는 숨기거나 다시 보이고, 닉네임으로 추가한 캐릭터는 목록에서 뺀다.</summary>
@@ -371,6 +353,11 @@ internal sealed partial class MainModel : ObservableObject
             .Where(character => !character.IsHidden)
             .OrderByDescending(character => character.Ocid == settings.MainCharacterOcid),
     ];
+
+    private CharacterItem? RowFor(string ocid) =>
+        Library.Characters.FirstOrDefault(character => character.Ocid == ocid) is { } character
+            ? new CharacterItem(character, ocid == settings.MainCharacterOcid)
+            : null;
 
     private void OnLibraryChanged(object? sender, PropertyChangedEventArgs change)
     {
@@ -416,46 +403,24 @@ internal sealed partial class MainModel : ObservableObject
     private void Rebuild()
     {
         var visible = SortedVisible();
-        var hidden = Library.Characters.Where(character => character.IsHidden).ToList();
         isRebuilding = true;
-        var worldNames = visible.Select(character => character.World).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-        Worlds =
-        [
-            new WorldChoice("", $"{AllWorlds} ({visible.Count})"),
-            .. worldNames.Select(name => new WorldChoice(name, $"{name} ({visible.Count(character => character.World == name)})")),
-        ];
-        // 골라 둔 월드의 캐릭터가 모두 없어졌으면 전체를 보인다.
+        // 캐릭터가 많은 월드부터 둔다. 숨긴 캐릭터까지 모두 한 월드면 전체와 같으므로 그것만 둔다.
+        var worlds = visible.GroupBy(character => character.World, StringComparer.Ordinal)
+            .Select(group => new WorldItem(group.Key, group.Count()))
+            .OrderByDescending(item => item.Count).ThenBy(item => item.Name, StringComparer.Ordinal).ToList();
+        Worlds = worlds.Count > 0 && Library.Characters.All(character => character.World == worlds[0].Name) || Library.Characters.Count == 0 ? worlds : [new WorldItem("", visible.Count), .. worlds];
         var world = World?.Name ?? "";
-        var filtered = visible.Where(item => world.Length == 0 || item.World == world).ToList();
-        PickerWorlds =
-        [
-            new PickerWorldChip("", $"전체 {visible.Count}", null, world.Length == 0),
-            .. worldNames.Select(name => new PickerWorldChip(name, $"{name} {visible.Count(c => c.World == name)}", MapleImage.World(name), world == name)),
-        ];
-        var activeOcid = ActiveCharacter?.Ocid;
-        PickerCharacters =
-        [
-            .. filtered.Select(character => new PickerCharacterRow(
-                character.Ocid,
-                character.Name,
-                $"{character.World} · {character.Job}",
-                $"Lv.{character.Level}",
-                MapleImage.World(character.World),
-                character.Ocid == activeOcid,
-                character.Ocid == settings.MainCharacterOcid)),
-        ];
-
-        List<SidebarItem> items = [new HeaderItem("캐릭터"), .. filtered.Select(item => new CharacterItem(item, item.Ocid == settings.MainCharacterOcid))];
-        if (hidden.Count > 0)
-        {
-            items.Add(new HiddenHeaderItem(hidden.Count, showsHidden));
-            if (showsHidden) items.AddRange(hidden.Select(item => new CharacterItem(item, item.Ocid == settings.MainCharacterOcid)));
-        }
-        Items = items;
+        bool InWorld(SavedCharacter character) => world.Length == 0 || character.World == world;
+        // 숨긴 캐릭터만 남은 월드는 줄이 없다. 그 캐릭터는 전체에서 다시 보일 수 있다.
+        var hidden = Library.Characters.Where(character => character.IsHidden && InWorld(character)).ToList();
+        CharacterItem Row(SavedCharacter character) => new(character, character.Ocid == settings.MainCharacterOcid);
+        List<CharacterItem> shown = [.. visible.Where(InWorld).Select(Row)];
+        List<CharacterItem> hiddenShown = showsHidden ? [.. hidden.Select(Row)] : [];
+        Items = [.. shown, .. hiddenShown];
+        picker.Update(World, shown, hiddenShown, hidden.Count, showsHidden, ActiveCharacter?.Ocid);
         KeepSelection();
         isRebuilding = false;
-        OnPropertyChanged(nameof(World));
-        OnPropertyChanged(nameof(ShowsWorlds));
+        if (Detail == picker) _ = picker.LoadImagesAsync();
         OnPropertyChanged(nameof(Selected));
         NotifySwitcher();
     }
@@ -470,6 +435,8 @@ internal sealed partial class MainModel : ObservableObject
                 ? null
                 : new CharacterItem(current, current.Ocid == settings.MainCharacterOcid);
         }
+        // 캐릭터 수가 바뀌어도 같은 월드면 이어 간다.
+        if (selected is WorldItem) selected = World;
         if (selected is null) Close();
     }
 
@@ -481,7 +448,12 @@ internal sealed partial class MainModel : ObservableObject
             return;
         }
         Close();
-        if (item is PageItem { Destination: Destination.Auction })
+        if (item is WorldItem)
+        {
+            Detail = picker;
+            Rebuild();
+        }
+        else if (item is PageItem { Destination: Destination.Auction })
         {
             Auction = auction;
             IsAuctionOpen = true;
@@ -514,6 +486,7 @@ internal sealed partial class MainModel : ObservableObject
 
     private void Close()
     {
+        picker.Stop();
         (Detail as IDisposable)?.Dispose();
         IsAuctionOpen = false;
         Detail = EmptyGuide();
@@ -535,27 +508,4 @@ internal sealed partial class MainModel : ObservableObject
         _ => new Guide(
             "캐릭터가 없습니다", "계정의 캐릭터를 불러오거나 왼쪽 위 추가 버튼에서 닉네임으로 더하세요.", GuideArt.Character, new GuideAction("계정 캐릭터 불러오기", SyncCommand)),
     };
-}
-
-/// <param name="Name">비어 있으면 전체.</param>
-public sealed record WorldChoice(string Name, string Label);
-
-internal sealed record PickerWorldChip(string Name, string Label, Uri? Icon, bool IsSelected)
-{
-    public bool HasIcon => Icon is not null;
-}
-
-internal sealed record PickerCharacterRow(
-    string Ocid,
-    string Name,
-    string Subtitle,
-    string LevelText,
-    Uri? WorldImage,
-    bool IsActive,
-    bool IsMain)
-{
-    public IBrush Background => IsActive ? ThemeBrushes.Raised : Brushes.Transparent;
-    public IBrush StarBrush => IsMain ? ThemeBrushes.Maple : ThemeBrushes.Secondary;
-    public string StarGlyph => IsMain ? "★" : "☆";
-    public string StarTip => IsMain ? "대표 캐릭터 해제" : "대표 캐릭터로 설정";
 }

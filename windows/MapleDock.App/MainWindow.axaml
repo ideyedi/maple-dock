@@ -18,6 +18,7 @@
         WindowStartupLocation="CenterScreen">
   <Window.DataTemplates>
     <DataTemplate DataType="app:MainModel"><characters:Shell /></DataTemplate>
+    <DataTemplate DataType="characters:CharacterPickerModel"><characters:CharacterPickerView /></DataTemplate>
     <DataTemplate DataType="characters:CharacterModel"><characters:CharacterView /></DataTemplate>
     <DataTemplate DataType="overview:OverviewModel"><overview:OverviewView /></DataTemplate>
     <DataTemplate DataType="equipment:EquipmentModel"><equipment:EquipmentView /></DataTemplate>

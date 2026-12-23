@@ -71,6 +71,10 @@ public sealed partial class SnapshotLoader
         return true;
     }
 
+    /// <summary>그 캐릭터만의 오류라 다른 캐릭터는 계속 받아도 되는지.</summary>
+    public static bool IsLimitedToCharacter(Exception error) =>
+        error is OpenApiException { Failure: OpenApiFailure.InvalidIdentifier } || IsLimitedToResource(error);
+
     /// <summary>
     /// 가장 오래된 값부터 부르므로, 한 종류의 오류에 전체를 멈추면 그 뒤의 것은 끝내 갱신되지 않는다.
     /// 문서에 없는 오류는 키나 서버의 문제로 보고 멈춘다.

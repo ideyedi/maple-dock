@@ -140,9 +140,62 @@ public class MainModelTests : StoreTests
         Assert.Null(app.Main.Selected);
         await app.Main.ToggleListedCommand.ExecuteAsync(app.Row("시험하나"));
 
-        app.Main.World = app.Main.Worlds.Single(world => world.Name == "스카니아");
+        // 캐릭터가 많은 월드가 앞이다.
+        Assert.Equal([("", 3), ("스카니아", 2), ("크로아", 1)], app.Main.Worlds.Select(world => (world.Name, world.Count)));
+        app.Main.Selected = app.Main.Worlds.Single(world => world.Name == "스카니아");
         Assert.Equal(["시험둘", "시험셋"], app.Names);
-        Assert.Equal("스카니아 (2)", app.Main.World?.Label);
+        Assert.Equal("스카니아, 캐릭터 2명", app.Main.Selected?.AccessibleName);
+    }
+
+    [Fact]
+    public async Task 월드를_고르면_카드가_놓이고_카드를_고르면_그_캐릭터가_열린다()
+    {
+        var (app, server) = await Ready();
+        app.Main.Selected = app.Row("시험하나");
+        await Until(() => app.Main.Detail is CharacterModel { IsRefreshing: false, Overview: OverviewModel });
+        var calls = server.Requests.Count;
+
+        app.Main.Selected = app.Main.Worlds.Single(world => world.Name == "스카니아");
+        var picker = Assert.IsType<CharacterPickerModel>(app.Main.Detail);
+        Assert.Equal(["시험둘", "시험셋"], picker.Cards.Select(card => card.Item.Character.Name));
+        // 열어 본 적 없는 캐릭터의 그림은 기본 정보 한 건씩만 받는다. 다시 열면 받지 않는다.
+        await Until(() => picker.Cards.All(card => card.HasImage));
+        Assert.Equal(["basic", "basic"], server.Requests.Skip(calls).Select(request => request.Address.Resource()));
+
+        app.Main.PickCharacterCommand.Execute("ocid-2");
+        Assert.Equal(app.Row("시험둘"), app.Main.Selected);
+        await Until(() => app.Main.Detail is CharacterModel { Ocid: "ocid-2", IsRefreshing: false, Overview: OverviewModel });
+        calls = server.Requests.Count;
+        app.Main.ShowPickerCommand.Execute(null);
+        Assert.Equal("스카니아", Assert.IsType<WorldItem>(app.Main.Selected).Name);
+        Assert.Equal(["시험둘"], picker.Cards.Where(card => card.IsActive).Select(card => card.Item.Character.Name));
+        Assert.All(picker.Cards, card => Assert.True(card.HasImage));
+        Assert.Equal(calls, server.Requests.Count);
+
+        // 다른 월드를 펼쳐 두었어도 위의 캐릭터를 누르면 그 캐릭터의 월드로 간다.
+        app.Main.Selected = app.Main.Worlds.Single(world => world.Name == "크로아");
+        app.Main.ShowPickerCommand.Execute(null);
+        Assert.Equal(["시험둘", "시험셋"], app.Names);
+    }
+
+    [Theory]
+    [InlineData("OPENAPI00003"), InlineData("OPENAPI00004"), InlineData("OPENAPI00009")]
+    public async Task 그림을_받지_못한_캐릭터가_있어도_나머지는_받고_되풀이해_부르지_않는다(string code)
+    {
+        var server = new StubTransport(address => address.Resource() == "basic" && address.Query("ocid") == "ocid-2" ? (400, Stub.Error(code)) : Server.Answer(address));
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server);
+        await app.Main.OpenAsync();
+        await Until(() => app.Main.Detail is CharacterModel { IsRefreshing: false });
+        app.Main.Selected = app.Main.Worlds.Single(world => world.Name == "스카니아");
+        var picker = Assert.IsType<CharacterPickerModel>(app.Main.Detail);
+        await Until(() => picker.Cards.Any(card => card.HasImage));
+        Assert.Equal(["시험둘"], picker.Cards.Where(card => !card.HasImage).Select(card => card.Item.Character.Name));
+        var calls = server.Requests.Count;
+        app.Main.Selected = app.PageRow(Destination.Settings);
+        app.Main.Selected = app.Main.Worlds.Single(world => world.Name == "스카니아");
+        await Task.Delay(100, Cancellation);
+        Assert.Equal(calls, server.Requests.Count);
+        Assert.Null(app.Library.Error);
     }
 
     [Fact]
