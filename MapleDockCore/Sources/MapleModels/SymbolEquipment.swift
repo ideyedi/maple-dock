@@ -12,6 +12,13 @@ public struct SymbolEquipment: Sendable, Decodable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         symbols = try container.decodeIfPresent([EquippedSymbol].self, forKey: .symbols) ?? []
     }
+
+    /// 아케인포스와 어센틱포스는 쓰이는 곳이 달라 더하지 않는다. 장착한 쪽만 적는다.
+    package var forces: [String] {
+        [("아케인포스", symbols.filter { !$0.isAuthentic }), ("어센틱포스", symbols.filter(\.isAuthentic))]
+            .filter { !$0.1.isEmpty }
+            .map { "\($0.0) +\($0.1.reduce(0) { $0 + $1.force })" }
+    }
 }
 
 public struct EquippedSymbol: Sendable, Equatable, Decodable, Identifiable {
@@ -70,9 +77,9 @@ public struct EquippedSymbol: Sendable, Equatable, Decodable, Identifiable {
         luk = try container.decodeLenientInt(forKey: .luk)
         hp = try container.decodeLenientInt(forKey: .hp)
         // 실제 응답에서 `"5%"`, `"0%"`, `""`, `null` 등으로 온다.
-        dropRate = try container.decodePercentInt(forKey: .dropRate)
-        mesoRate = try container.decodePercentInt(forKey: .mesoRate)
-        expRate = try container.decodePercentInt(forKey: .expRate)
+        dropRate = try container.decodeLenientInt(forKey: .dropRate)
+        mesoRate = try container.decodeLenientInt(forKey: .mesoRate)
+        expRate = try container.decodeLenientInt(forKey: .expRate)
         growthCount = try container.decodeLenientInt(forKey: .growthCount)
         requireGrowthCount = try container.decodeLenientInt(forKey: .requireGrowthCount)
     }

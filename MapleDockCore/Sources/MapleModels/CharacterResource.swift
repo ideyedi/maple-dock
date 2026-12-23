@@ -1,6 +1,13 @@
 /// 캐릭터별로 조회하는 정보. 날짜별 기록을 남기는 단위이기도 하다.
 public struct CharacterResource<Response: Decodable & Sendable>: Sendable {
     package let kind: CharacterResourceKind
+    /// 풀렸지만 담긴 것이 없는 응답인지. 접속하지 않은 캐릭터는 모든 값이 비어 올 수 있다.
+    package let isEmpty: @Sendable (Response) -> Bool
+
+    init(kind: CharacterResourceKind, isEmpty: @escaping @Sendable (Response) -> Bool = { _ in false }) {
+        self.kind = kind
+        self.isEmpty = isEmpty
+    }
 }
 
 package enum CharacterResourceKind: Sendable, Equatable {
@@ -49,45 +56,45 @@ extension CharacterResource where Response == CharacterBasic {
 }
 
 extension CharacterResource where Response == CharacterStat {
-    public static var stat: Self { Self(kind: .stat) }
+    public static var stat: Self { Self(kind: .stat) { $0.stats.isEmpty } }
 }
 
 extension CharacterResource where Response == ItemEquipment {
-    public static var itemEquipment: Self { Self(kind: .itemEquipment) }
+    public static var itemEquipment: Self { Self(kind: .itemEquipment) { $0.equipped.isEmpty && $0.presets.allSatisfy(\.isEmpty) } }
 }
 
 extension CharacterResource where Response == CharacterSkills {
     /// `grade` 는 전직 차수(0~6).
-    public static func skills(grade: Int) -> Self { Self(kind: .skills(grade: "\(grade)")) }
+    public static func skills(grade: Int) -> Self { Self(kind: .skills(grade: "\(grade)")) { $0.skills.isEmpty } }
 
     /// `gradeKey` 는 `0`, `1`, `1.5`, `2`, `2.5`, `3`, `4`, `5`, `6`, `hyperpassive`, `hyperactive`.
-    public static func skills(gradeKey: String) -> Self { Self(kind: .skills(grade: gradeKey)) }
+    public static func skills(gradeKey: String) -> Self { Self(kind: .skills(grade: gradeKey)) { $0.skills.isEmpty } }
 }
 
 extension CharacterResource where Response == LinkSkills {
-    public static var linkSkills: Self { Self(kind: .linkSkills) }
+    public static var linkSkills: Self { Self(kind: .linkSkills) { $0.received.isEmpty && $0.own == nil } }
 }
 
 extension CharacterResource where Response == SymbolEquipment {
-    public static var symbolEquipment: Self { Self(kind: .symbolEquipment) }
+    public static var symbolEquipment: Self { Self(kind: .symbolEquipment) { $0.symbols.isEmpty } }
 }
 
 extension CharacterResource where Response == HexaMatrix {
-    public static var hexaMatrix: Self { Self(kind: .hexaMatrix) }
+    public static var hexaMatrix: Self { Self(kind: .hexaMatrix) { $0.cores.isEmpty } }
 }
 
 extension CharacterResource where Response == HexaMatrixStat {
-    public static var hexaMatrixStat: Self { Self(kind: .hexaMatrixStat) }
+    public static var hexaMatrixStat: Self { Self(kind: .hexaMatrixStat) { $0.activeCores.isEmpty && $0.presetCores.isEmpty } }
 }
 
 extension CharacterResource where Response == PetEquipment {
-    public static var petEquipment: Self { Self(kind: .petEquipment) }
+    public static var petEquipment: Self { Self(kind: .petEquipment) { $0.pets.isEmpty } }
 }
 
 extension CharacterResource where Response == CashItemEquipment {
-    public static var cashItemEquipment: Self { Self(kind: .cashItemEquipment) }
+    public static var cashItemEquipment: Self { Self(kind: .cashItemEquipment) { $0.base.isEmpty && $0.presets.allSatisfy(\.isEmpty) } }
 }
 
 extension CharacterResource where Response == CharacterScheduler {
-    public static var scheduler: Self { Self(kind: .scheduler) }
+    public static var scheduler: Self { Self(kind: .scheduler) { $0.isEmpty } }
 }

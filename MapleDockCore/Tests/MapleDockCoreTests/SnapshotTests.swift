@@ -71,13 +71,102 @@ struct SnapshotTests {
 
     @Test func 오래된_최신_값만_다시_받는다() async throws {
         defer { try? FileManager.default.removeItem(at: directory) }
-        let transport = StubTransport(200, "{}")
+        let transport = StubTransport(200, Self.readable)
         let loader = try loader(transport, SnapshotStore(fileURL: file))
         #expect(try await loader.refreshStale(ocid: "a"))
         #expect(try await !loader.refreshStale(ocid: "a", now: Date() + 14 * 60))
         #expect(transport.requests.withLock(\.count) == 3)
         #expect(try await loader.refreshStale(ocid: "a", now: Date() + 16 * 60))
         #expect(transport.requests.withLock(\.count) == 6)
+    }
+
+    /// 개요의 세 종류로 모두 풀리는 응답.
+    private static let readable = #"{"character_name":"가","world_name":"나","character_class":"다","character_level":300,"character_exp":1,"character_exp_rate":"1","final_stat":[],"item_equipment":[]}"#
+
+    /// 종류마다 응답을 정하는 가짜 서버.
+    private final class Server: HTTPTransport {
+        let calls = Mutex<[String]>([])
+        private let reply: @Sendable (String) -> (Int, String)
+        init(reply: @escaping @Sendable (String) -> (Int, String)) { self.reply = reply }
+
+        func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+            let url = request.url!
+            let grade = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!.first { $0.name == "character_skill_grade" }?.value
+            let name = url.lastPathComponent + (grade.map { "-\($0)" } ?? "")
+            calls.withLock { $0.append(name) }
+            let (status, body) = reply(name)
+            return (Data(body.utf8), HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!)
+        }
+    }
+
+    private func loader(_ server: Server, _ store: SnapshotStore) throws -> SnapshotLoader {
+        SnapshotLoader(
+            client: OpenAPIClient(
+                apiKey: try #require(APIKey("dummy")),
+                limiter: CallLimiter(limits: CallLimits(perSecond: 1000, perDay: 100), usageStore: MemoryUsageStore()),
+                transport: server
+            ),
+            store: store
+        )
+    }
+
+    @Test(arguments: [
+        (400, #"{"error":{"name":"OPENAPI00003","message":""}}"#), (400, #"{"error":{"name":"OPENAPI00004","message":""}}"#),
+        (400, #"{"error":{"name":"OPENAPI00009","message":""}}"#), (200, "[]"), (200, #"{"character_skill":1,"character_hexa_core_equipment":1,"cash_item_equipment_base":1,"final_stat":1}"#),
+    ])
+    func 한_종류만의_오류면_나머지를_마저_받고_알린다(reply: (Int, String)) async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try SnapshotStore(fileURL: file)
+        let failing = ["stat", "skill-3", "hexamatrix", "cashitem-equipment"]
+        let server = Server { failing.contains($0) ? reply : (200, Self.readable) }
+        let loader = try loader(server, store)
+        try await store.saveLatest(Data(#"{"final_stat":[{"stat_name":"STR","stat_value":"4"}]}"#.utf8), for: .stat, ocid: "a", fetchedAt: .distantPast)
+
+        await #expect(throws: (any Error).self) { try await loader.refreshStale(ocid: "a") }
+        await #expect(throws: (any Error).self) { try await loader.refreshStaleSkills(ocid: "a") }
+        await #expect(throws: (any Error).self) { try await loader.refreshStaleHexa(ocid: "a") }
+        await #expect(throws: (any Error).self) { try await loader.refreshStaleExpiration(ocid: "a") }
+        // 개요 3, 스킬 12, HEXA 2, 만료 2(장비는 방금 받았다).
+        #expect(server.calls.withLock(\.count) == 19)
+        #expect(try await store.latest(.itemEquipment, ocid: "a") != nil)
+        #expect(try await store.latest(.skills(gradeKey: "0"), ocid: "a") != nil)
+        #expect(try await store.latest(.linkSkills, ocid: "a") != nil)
+        #expect(try await store.latest(.hexaMatrixStat, ocid: "a") != nil)
+        #expect(try await store.latest(.petEquipment, ocid: "a") != nil)
+        #expect(try await store.latest(.hexaMatrix, ocid: "a") == nil)
+        #expect(try await store.latest(.stat, ocid: "a")?.value["STR"] == "4")
+
+        // 다시 열면 실패한 것만 부른다.
+        server.calls.withLock { $0 = [] }
+        await #expect(throws: (any Error).self) { try await loader.refreshStaleSkills(ocid: "a") }
+        #expect(server.calls.withLock { $0 } == ["skill-3"])
+    }
+
+    @Test(arguments: [(400, "OPENAPI00005"), (400, "OPENAPI00010"), (429, "OPENAPI00007"), (503, "OPENAPI00011"), (500, "OPENAPI00001")])
+    func 계속해도_소용없는_오류면_거기서_멈춘다(status: Int, code: String) async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try SnapshotStore(fileURL: file)
+        let server = Server { $0 == "skill-5" ? (status, "{\"error\":{\"name\":\"\(code)\",\"message\":\"\"}}") : (200, "{}") }
+        await #expect(throws: (any Error).self) { try await loader(server, store).refreshStaleSkills(ocid: "a") }
+        #expect(server.calls.withLock { $0 } == ["skill-6", "skill-5"])
+        #expect(try await store.latest(.skills(gradeKey: "6"), ocid: "a") != nil)
+    }
+
+    @Test func 일정은_어제_받은_것이면_15분이_안_돼도_다시_받는다() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let transport = StubTransport(200, "{}"), store = try SnapshotStore(fileURL: file)
+        let loader = try loader(transport, store), midnight = date.start
+        try await store.saveLatest(Data("{}".utf8), for: .scheduler, ocid: "a", fetchedAt: midnight - 60)
+        let saved = try #require(try await store.latest(.scheduler, ocid: "a"))
+        #expect(saved.isFetched(on: date.adding(days: -1)))
+        #expect(!saved.isFetched(on: date))
+        #expect(try await !loader.refreshStaleScheduler(ocid: "a", now: midnight - 1))
+        #expect(try await loader.refreshStaleScheduler(ocid: "a", now: midnight + 60))
+
+        try await store.saveLatest(Data("{}".utf8), for: .scheduler, ocid: "a", fetchedAt: midnight)
+        #expect(try await !loader.refreshStaleScheduler(ocid: "a", now: midnight + 14 * 60))
+        #expect(try await loader.refreshStaleScheduler(ocid: "a", now: midnight + 15 * 60))
+        #expect(transport.requests.withLock(\.count) == 2)
     }
 
     @Test func 스킬은_차수를_나눠_받고_따로_저장한다() async throws {

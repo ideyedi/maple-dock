@@ -21,7 +21,7 @@ private struct EquipmentBoard: View {
     @State private var slot: String? = "무기"
 
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
+        ListDetailLayout(listWidth: 5 * SlotCell.size + 4 * 8) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     presetPicker
@@ -33,9 +33,8 @@ private struct EquipmentBoard: View {
                 }
                 .padding(.vertical, 20)
             }
-            .frame(width: 5 * SlotCell.size + 4 * 8)
+        } detail: {
             ItemDetail(slot: slot, preset: preset, activePreset: equipment.activePreset, presets: equipment.presets)
-                .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, 20)
     }
@@ -62,6 +61,7 @@ private struct EquipmentBoard: View {
         let active = equipment.items(inPreset: equipment.activePreset ?? 1)
         return LazyVGrid(
             columns: Array(repeating: GridItem(.fixed(SlotCell.size), spacing: 8), count: EquipmentSlots.columns),
+            alignment: .leading,
             spacing: 8
         ) {
             ForEach(Array(EquipmentSlots.arranged(for: items).enumerated()), id: \.offset) { _, name in

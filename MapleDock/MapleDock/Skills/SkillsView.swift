@@ -37,36 +37,15 @@ struct SkillsView: View {
             let visibleGroups = filteredGroups(in: groups)
             let activeSkill = resolvedSelection(in: visibleGroups)
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(.secondary)
-                        TextField("스킬 이름·효과 검색", text: $query)
-                            .textFieldStyle(.plain)
-                        if !query.isEmpty {
-                            Button {
-                                query = ""
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                        }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        searchField
+                        HStack(spacing: 6) { filterChips(groups) }
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .frame(width: 240)
-                    .background(Theme.surface, in: .rect(cornerRadius: 8))
-                    .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.line) }
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            filterChip(title: "전체", isSelected: selectedGroup == nil) { selectedGroup = nil }
-                            ForEach(groups) { group in
-                                filterChip(title: group.shortTitle, isSelected: selectedGroup == group.id) {
-                                    selectedGroup = group.id
-                                }
-                            }
+                    VStack(alignment: .leading, spacing: 8) {
+                        searchField
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 60), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
+                            filterChips(groups)
                         }
                     }
                 }
@@ -76,7 +55,7 @@ struct SkillsView: View {
                     ContentUnavailableView("조건에 맞는 스킬이 없습니다", systemImage: "magnifyingglass")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    HStack(alignment: .top, spacing: 16) {
+                    ListDetailLayout(listWidth: 6 * SkillCell.width + 5 * 8) {
                         ScrollView {
                             VStack(alignment: .leading, spacing: 24) {
                                 ForEach(visibleGroups) { group in
@@ -94,9 +73,9 @@ struct SkillsView: View {
                             }
                             .padding(.top, 4)
                             .padding(.bottom, 20)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .frame(width: 6 * SkillCell.width + 5 * 8)
-
+                    } detail: {
                         ScrollView {
                             if let activeSkill {
                                 SkillDetail(skill: activeSkill)
@@ -104,7 +83,6 @@ struct SkillsView: View {
                                     .padding(.bottom, 20)
                             }
                         }
-                        .frame(maxWidth: .infinity)
                     }
                 }
             }
@@ -113,6 +91,38 @@ struct SkillsView: View {
             ProgressView()
         } else {
             ContentUnavailableView(groups == nil ? "아직 불러온 스킬이 없습니다" : "배운 스킬이 없습니다", systemImage: "sparkle")
+        }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+            TextField("스킬 이름·효과 검색", text: $query)
+                .textFieldStyle(.plain)
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(width: 240)
+        .background(Theme.surface, in: .rect(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.line) }
+    }
+
+    @ViewBuilder private func filterChips(_ groups: [SkillGroup]) -> some View {
+        filterChip(title: "전체", isSelected: selectedGroup == nil) { selectedGroup = nil }
+        ForEach(groups) { group in
+            filterChip(title: group.shortTitle, isSelected: selectedGroup == group.id) {
+                selectedGroup = group.id
+            }
         }
     }
 
@@ -148,7 +158,7 @@ struct SkillsView: View {
     }
 
     private func grid(_ skills: [Skill], activeSkill: Skill?) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(SkillCell.width), spacing: 8), count: 6), spacing: 8) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: SkillCell.width, maximum: SkillCell.width), spacing: 8)], alignment: .leading, spacing: 8) {
             ForEach(Array(skills.enumerated()), id: \.offset) { _, skill in
                 SkillCell(skill: skill, isSelected: skill == activeSkill) { chosen = skill }
             }

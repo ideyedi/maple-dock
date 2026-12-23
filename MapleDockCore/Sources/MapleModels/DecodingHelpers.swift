@@ -8,30 +8,16 @@ extension KeyedDecodingContainer {
         return URL(string: raw)
     }
 
-    /// 숫자·숫자 문자열·빈 문자열·null 을 허용하는 정수. 비어 있거나 해석할 수 없으면 0.
+    /// `10`, `"10"`, `"5%"`, `"5.0%"` 를 정수로 읽는다. 비어 있거나 해석할 수 없으면 0.
+    /// 게임에 나올 수 없는 크기를 오류로 보는 것은 `decodeFlexibleInt` 와 같다.
     package func decodeLenientInt(forKey key: Key) throws -> Int {
         guard contains(key), try !decodeNil(forKey: key) else { return 0 }
-        if let number = try? decode(Int.self, forKey: key) { return number }
-        if let text = try? decode(String.self, forKey: key) {
-            let trimmed = text.trimmingCharacters(in: .whitespaces)
-            if trimmed.isEmpty { return 0 }
-            if let number = Int(trimmed) { return number }
-        }
-        return 0
-    }
-
-    /// `"5%"`, `"10"`, `10`, `"5.0%"`, `""`, `null` 을 정수로 읽는다.
-    package func decodePercentInt(forKey key: Key) throws -> Int {
-        guard contains(key), try !decodeNil(forKey: key) else { return 0 }
-        if let number = try? decode(Int.self, forKey: key) { return number }
-        if let number = try? decode(Double.self, forKey: key), number.isFinite { return Int(number.rounded()) }
-        if let text = try? decode(String.self, forKey: key) {
-            let cleaned = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "%", with: "")
-            if cleaned.isEmpty { return 0 }
-            if let number = Int(cleaned) { return number }
-            if let number = Double(cleaned), number.isFinite { return Int(number.rounded()) }
-        }
-        return 0
+        let text = try? decode(String.self, forKey: key)
+        guard let number = (try? decode(Double.self, forKey: key))
+            ?? text.flatMap({ Double($0.trimmingCharacters(in: CharacterSet(charactersIn: " %"))) })
+        else { return 0 }
+        guard abs(number) <= Double(flexibleIntLimit) else { throw tooLargeInt(forKey: key) }
+        return Int(number.rounded())
     }
 
     /// 문자열 또는 정수 식별자(`slot_id` 등)를 문자열로 읽는다.

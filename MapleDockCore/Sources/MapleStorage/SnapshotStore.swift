@@ -6,6 +6,9 @@ import SQLite3
 public struct LatestSnapshot<Response: Sendable>: Sendable {
     public let value: Response
     public let fetchedAt: Date
+
+    /// 한국 날짜로 그날 받았는지. 일정처럼 자정에 초기화되는 값은 지난날의 것을 오늘 것으로 볼 수 없다.
+    public func isFetched(on day: GameDate) -> Bool { GameDate(containing: fetchedAt) == day }
 }
 
 /// 응답 원본을 압축해 보관하고 읽을 때 푼다.

@@ -135,8 +135,24 @@ struct CharacterView: View {
 
     private var subtitle: String {
         if model.isRefreshing { return "불러오는 중" }
-        guard let fetchedAt = model.basic?.fetchedAt else { return "" }
+        guard let fetchedAt else { return "" }
         return fetchedAt.formatted(.dateTime.month().day().hour().minute()) + " 조회"
+    }
+
+    /// 보고 있는 탭의 자료를 받은 시각. 여러 건으로 된 탭은 가장 먼저 받은 것을 따른다.
+    /// 날짜별 기록을 보는 화면은 받은 시각이 뜻이 없어 비워 둔다.
+    private var fetchedAt: Date? {
+        let dates: [Date?] = switch page {
+        case .overview where model.day != nil, .equipment where model.day != nil, .growth, .history: []
+        case .overview: [model.basic?.fetchedAt, model.stat?.fetchedAt]
+        case .equipment: [model.equipment?.fetchedAt]
+        case .skills: [model.skillsFetchedAt]
+        case .symbols: [model.symbols?.fetchedAt]
+        case .hexa: [model.hexaMatrix?.fetchedAt, model.hexaStat?.fetchedAt]
+        case .expiration: [model.equipment?.fetchedAt, model.pets?.fetchedAt, model.cash?.fetchedAt]
+        case .scheduler: [model.scheduler?.fetchedAt]
+        }
+        return dates.compactMap(\.self).min()
     }
 }
 
@@ -175,58 +191,65 @@ fileprivate struct PageTabBar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 2) {
-                    ForEach(CharacterView.Page.allCases, id: \.self) { page in
-                        let isSelected = selection == page
-                        let isHovered = hovered == page
-                        Button {
-                            selection = page
-                        } label: {
-                            VStack(spacing: 0) {
-                                HStack(spacing: 4) {
-                                    Text(page.rawValue)
-                                        .font(.callout.weight(isSelected ? .semibold : .regular))
-                                        .foregroundStyle(isSelected || isHovered ? .primary : .secondary)
-                                    if page == .expiration && urgentExpirationCount > 0 {
-                                        Text("\(urgentExpirationCount)")
-                                            .font(.caption2.weight(.semibold))
-                                            .monospacedDigit()
-                                            .foregroundStyle(Theme.maple)
-                                    }
-                                }
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 9)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 6)
-                                            .fill(isHovered && !isSelected ? Theme.raised.opacity(0.8) : .clear)
-                                            .padding(.horizontal, 2)
-                                            .padding(.vertical, 4)
-                                    )
-                                ZStack {
-                                    Color.clear.frame(height: 2)
-                                    if isSelected {
-                                        Capsule()
-                                            .fill(Theme.maple)
-                                            .frame(height: 2)
-                                            .padding(.horizontal, 10)
-                                            .matchedGeometryEffect(id: "active-tab", in: indicator)
-                                    }
-                                }
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .onHover { inside in
-                            hovered = inside ? page : (hovered == page ? nil : hovered)
-                        }
-                    }
-                }
-                .padding(.horizontal, 12)
-                .animation(.easeOut(duration: 0.14), value: selection)
+            ViewThatFits(in: .horizontal) {
+                tabs(tabPadding: 14)
+                tabs(tabPadding: 10)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Divider()
         }
         .background(Theme.surface)
+    }
+
+    private func tabs(tabPadding: CGFloat) -> some View {
+        HStack(spacing: 2) {
+            ForEach(CharacterView.Page.allCases, id: \.self) { page in
+                let isSelected = selection == page
+                let isHovered = hovered == page
+                Button {
+                    selection = page
+                } label: {
+                    VStack(spacing: 0) {
+                        HStack(spacing: 4) {
+                            Text(page.rawValue)
+                                .font(.callout.weight(isSelected ? .semibold : .regular))
+                                .foregroundStyle(isSelected || isHovered ? .primary : .secondary)
+                            if page == .expiration && urgentExpirationCount > 0 {
+                                Text("\(urgentExpirationCount)")
+                                    .font(.caption2.weight(.semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Theme.maple)
+                            }
+                        }
+                        .padding(.horizontal, tabPadding)
+                        .padding(.vertical, 9)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(isHovered && !isSelected ? Theme.raised.opacity(0.8) : .clear)
+                                .padding(.horizontal, 2)
+                                .padding(.vertical, 4)
+                        )
+                        ZStack {
+                            Color.clear.frame(height: 2)
+                            if isSelected {
+                                Capsule()
+                                    .fill(Theme.maple)
+                                    .frame(height: 2)
+                                    .padding(.horizontal, 10)
+                                    .matchedGeometryEffect(id: "active-tab", in: indicator)
+                            }
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .onHover { inside in
+                    hovered = inside ? page : (hovered == page ? nil : hovered)
+                }
+            }
+        }
+        .fixedSize()
+        .padding(.horizontal, 12)
+        .animation(.easeOut(duration: 0.14), value: selection)
     }
 }
