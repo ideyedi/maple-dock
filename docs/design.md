@@ -204,7 +204,7 @@ Avalonia 앱의 Mac 옥션(`windows/MapleDock.App/Auction/WebKit`):
   - 권한은 셋이다: 샌드박스, 나가는 네트워크, `com.apple.security.cs.disable-library-validation`. 임시 서명에는 팀 ID 가 없어 라이브러리 검증을 켜 두면 함께 넣은 Skia 등을 싣지 못한다. 팀 서명을 하게 되면 뺄 수 있는지 다시 확인한다
   - `package.sh` 와 같은 검사(커밋하지 않은 변경, 서명, hardened runtime, 권한 목록, 빌드 경로)에, 넣기로 한 라이브러리만 들었는지와 macOS 밖의 라이브러리에 기대지 않는지를 더했다
   - Homebrew 의 .NET 에 든 런타임은 Homebrew 의 OpenSSL 에 묶인다. `Directory.Build.props` 가 AOT 로 만들 때만 SDK 에 든 런타임을 못 찾게 해 NuGet 의 공식 런타임을 받는다
-  - AOT 는 의존하는 패키지가 달라 잠금 파일(`packages.aot.lock.json`)이 따로다. 패키지나 .NET SDK 의 버전이 바뀌면 `dotnet restore MapleDock.App -p:PublishAot=true` 로 갱신한다
+  - AOT 는 의존하는 패키지가 달라 잠금 파일(`packages.aot.lock.json`)이 따로다. 패키지나 .NET SDK 의 버전이 바뀌면 `dotnet restore MapleDock.App -p:PublishAot=true` 로 갱신한다. 이 파일은 Microsoft 가 배포하는 .NET SDK 로 만들고 묶을 때도 그것을 쓴다. `ILCompiler` 와 `ILLink.Tasks` 의 해시가 nuget.org 의 것과 다르면 복원이 멈춘다(12-23, 전에 넣은 잠금 파일에서 겪음)
 
 ## 키 형태 검사
 
