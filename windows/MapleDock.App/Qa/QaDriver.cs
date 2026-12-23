@@ -111,12 +111,17 @@ internal static class QaDriver
                 main.PickCharacterCommand.Execute(main.Library.Characters[int.Parse(rest)].Ocid);
                 return "ok";
             case "click":
-                var target = Targets(window).FirstOrDefault(control => NameOf(control) == rest)
-                    ?? Targets(window).FirstOrDefault(control => NameOf(control).StartsWith(rest, StringComparison.Ordinal));
-                if (target is null) return "NOT FOUND";
-                target.BringIntoView();
-                await Task.Delay(150);
-                var center = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
+                // 자료가 도착하면 화면이 새로 그려져 찾아 둔 단추가 없어질 수 있다. 그러면 다시 찾는다.
+                Control? target = null;
+                Point? place = null;
+                for (var i = 0; i < 5 && place is null; i++)
+                {
+                    target = Find(window, rest);
+                    target?.BringIntoView();
+                    await Task.Delay(150);
+                    place = target?.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window);
+                }
+                if (target is null || place is not { } center) return "NOT FOUND";
                 var hit = window.InputHitTest(center) as Visual;
                 var reaches = hit is not null && (hit == target || target.IsVisualAncestorOf(hit));
                 var sent = Click(center.X, center.Y);
@@ -129,6 +134,10 @@ internal static class QaDriver
                 return "unknown";
         }
     }
+
+    private static Control? Find(Window window, string name) =>
+        Targets(window).FirstOrDefault(control => NameOf(control) == name)
+        ?? Targets(window).FirstOrDefault(control => NameOf(control).StartsWith(name, StringComparison.Ordinal));
 
     private static IEnumerable<Control> Targets(Window window) => window.GetVisualDescendants().OfType<Control>()
         .Where(control => control is Button or ListBoxItem && control.IsEffectivelyVisible);
