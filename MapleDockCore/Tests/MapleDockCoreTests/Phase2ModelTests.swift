@@ -202,4 +202,18 @@ struct Phase2ModelTests {
         #expect(text.contains("1234만 5678"))
         #expect(text.contains("보공 300.00%"))
     }
+
+    @Test(arguments: [#"9000000000000000000"#, #""9000000000000000000""#, "1e30", #""1e30""#, "1000000001", #""-1000000001%""#])
+    func rejectsImpossibleIntegers(value: String) {
+        for key in ["symbol_force", "symbol_drop_rate"] {
+            let json = Data("{\"symbol\":[{\"symbol_name\":\"가\",\"\(key)\":\(value)}]}".utf8)
+            #expect(throws: DecodingError.self) { try Endpoint.character(.symbolEquipment, ocid: "test").decode(json) }
+        }
+    }
+
+    @Test(arguments: [("1000000000", 1_000_000_000), (#""-1000000000""#, -1_000_000_000), (#"" 5.0% ""#, 5), ("12.6", 13), (#""""#, 0), (#""없음""#, 0), ("null", 0), ("{}", 0)])
+    func readsLenientIntegers(value: String, expected: Int) throws {
+        let json = Data("{\"symbol\":[{\"symbol_name\":\"가\",\"symbol_force\":\(value)}]}".utf8)
+        #expect(try Endpoint.character(.symbolEquipment, ocid: "test").decode(json).symbols[0].force == expected)
+    }
 }

@@ -70,9 +70,9 @@ public struct EquippedSymbol: Sendable, Equatable, Decodable, Identifiable {
         luk = try container.decodeLenientInt(forKey: .luk)
         hp = try container.decodeLenientInt(forKey: .hp)
         // 실제 응답에서 `"5%"`, `"0%"`, `""`, `null` 등으로 온다.
-        dropRate = try container.decodePercentInt(forKey: .dropRate)
-        mesoRate = try container.decodePercentInt(forKey: .mesoRate)
-        expRate = try container.decodePercentInt(forKey: .expRate)
+        dropRate = try container.decodeLenientInt(forKey: .dropRate)
+        mesoRate = try container.decodeLenientInt(forKey: .mesoRate)
+        expRate = try container.decodeLenientInt(forKey: .expRate)
         growthCount = try container.decodeLenientInt(forKey: .growthCount)
         requireGrowthCount = try container.decodeLenientInt(forKey: .requireGrowthCount)
     }
