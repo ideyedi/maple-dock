@@ -77,6 +77,11 @@ public class ScreenCaptures : StoreTests
             _ => Server.Answer(address),
         });
         await Capture("expiration", new TestApp(Open(), new MemoryKeyStore("dummy"), nothingExpires), CharacterPage.Expiration);
+        // 레벨이 낮아 주간 보스의 전체가 0 으로 오는 캐릭터.
+        var noBossLimit = new StubTransport(address => address.AbsolutePath.EndsWith("scheduler/character-state", StringComparison.Ordinal)
+            ? (200, """{"boss_contents":[{"content_name":"시험 보스","difficulty":"easy","cycle":"bossDaily"}],"weekly_boss_clear_count":0,"weekly_boss_clear_limit_count":0}""")
+            : Server.Answer(address));
+        await Capture("boss-limit", new TestApp(Open(), new MemoryKeyStore("dummy"), noBossLimit), CharacterPage.Scheduler);
         await Capture("history", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), CharacterPage.History);
         await Capture("growth", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), CharacterPage.Growth);
         await Capture("enhancement", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), destination: Destination.Enhancement);

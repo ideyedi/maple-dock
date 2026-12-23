@@ -64,6 +64,23 @@ public class SchedulerModelTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(0, false)]
+    [InlineData(12, true)]
+    public void 주간_보스의_전체가_0이면_횟수와_진행_막대를_숨긴다(int limit, bool isShown)
+    {
+        var model = new SchedulerModel(new CharacterScheduler([], [], [Entry("시험 보스", isRegistered: true)], 0, limit));
+        var window = new Window { Width = 500, Height = 600, Content = new SchedulerView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var shown = window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible).ToList();
+        Assert.Equal(isShown, shown.OfType<ProgressBar>().Any());
+        Assert.Equal(isShown, shown.OfType<TextBlock>().Any(text => text.Text == $"0 / {limit} 완료"));
+        Assert.Equal(isShown, model.HasCrystalSummary);
+        Assert.Contains(shown.OfType<TextBlock>(), text => text.Text == "시험 보스");
+        window.Close();
+    }
+
     private static SchedulerModel Model(IEnumerable<string> daily) =>
         new(new CharacterScheduler([.. daily.Select(name => Entry(name, isRegistered: true))], [], [], null, null));
 
