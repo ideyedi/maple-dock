@@ -13,12 +13,76 @@ public class MainModelTests : StoreTests
     {
         var app = new TestApp(Open(), new MemoryKeyStore(), Server.Fixtures());
         await app.Main.OpenAsync();
-        Assert.Equal("API 키를 넣어 주세요", Assert.IsType<Guide>(app.Main.Detail).Title);
+        var form = Assert.IsType<KeyForm>(app.Main.Detail);
         Assert.False(app.Main.SyncCommand.CanExecute(null));
 
-        await app.Access.SaveAsync(Core.OpenApi.ApiKey.Parse("dummy")!);
+        form.Text = "dummy";
+        await form.SaveCommand.ExecuteAsync(null);
         await Until(() => app.Names.Any());
         Assert.Equal(["시험하나", "시험둘", "시험셋"], app.Names);
+    }
+
+    [Fact]
+    public async Task 거절된_키는_첫_화면에서_다시_넣는다()
+    {
+        var isValid = false;
+        var app = new TestApp(Open(), new MemoryKeyStore(), new StubTransport(address => isValid ? Server.Answer(address) : (400, Stub.Error("OPENAPI00005"))));
+        await app.Main.OpenAsync();
+        await Save("dummy");
+        await Until(() => app.Main.Detail is KeyForm { Error: KeyForm.Rejected });
+        await Save("dummy2");
+        await Until(() => app.Main.Detail is KeyForm { Error: KeyForm.Rejected, Text: null });
+
+        isValid = true;
+        await Save("dummy3");
+        await Until(() => app.Names.Any());
+        Assert.IsType<Guide>(app.Main.Detail);
+
+        Task Save(string key)
+        {
+            var form = Assert.IsType<KeyForm>(app.Main.Detail);
+            form.Text = key;
+            return form.SaveCommand.ExecuteAsync(null);
+        }
+    }
+
+    [Fact]
+    public async Task 저장에_실패하면_첫_화면에_쓰던_키와_까닭을_남긴다()
+    {
+        var keys = new MemoryKeyStore();
+        var app = new TestApp(Open(), keys, Server.Fixtures());
+        await app.Main.OpenAsync();
+        var form = Assert.IsType<KeyForm>(app.Main.Detail);
+        form.Text = "dummy";
+        keys.IsBroken = true;
+        await form.SaveCommand.ExecuteAsync(null);
+        await app.Library.LoadAsync();
+        Assert.Same(form, app.Main.Detail);
+        Assert.Equal(("dummy", "키를 저장하지 못했습니다."), (form.Text, form.Error));
+    }
+
+    [Fact]
+    public async Task 키를_지우면_캐릭터가_없을_때만_첫_화면으로_간다()
+    {
+        var empty = new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(200, """{"account_list":[]}"""));
+        await empty.Main.OpenAsync();
+        await Delete(empty);
+        Assert.IsType<KeyForm>(empty.Main.Detail);
+        Assert.Null(empty.Main.Selected);
+
+        var (app, _) = await Ready();
+        await Delete(app);
+        Assert.IsType<SettingsModel>(app.Main.Detail);
+        await app.Main.ToggleListedCommand.ExecuteAsync(app.Row("시험하나"));
+        app.Main.Selected = app.Row("시험둘");
+        await app.Main.ToggleListedCommand.ExecuteAsync(app.Row("시험둘"));
+        Assert.Equal("API 키를 넣어 주세요", Assert.IsType<Guide>(app.Main.Detail).Title);
+
+        static async Task Delete(TestApp app)
+        {
+            app.Main.Selected = app.PageRow(Destination.Settings);
+            await ((SettingsModel)app.Main.Detail!).Key.DeleteCommand.ExecuteAsync(null);
+        }
     }
 
     /// <summary>연결 실패 그림은 저장된 값이 하나도 없을 때만 보인다.</summary>

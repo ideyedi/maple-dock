@@ -149,8 +149,8 @@ public class ErrorNoticeTests : StoreTests
 
         // 설정을 보는 동안 또 나면 다시 뜬다. 눌러도 쓰고 있던 입력은 남는다.
         var settings = Assert.IsType<SettingsModel>(app.Main.Detail);
-        settings.KeyText = "쓰던 것";
-        window.GetVisualDescendants().OfType<SettingsView>().Single().FindControl<TextBox>("KeyBox")!.BringIntoView();
+        settings.Key.Text = "쓰던 것";
+        window.GetVisualDescendants().OfType<KeyInput>().Single().FindControl<TextBox>("KeyBox")!.BringIntoView();
         Dispatcher.UIThread.RunJobs();
         Assert.False(IsShown(window, Find<Button>(window, "OpenErrorsButton")!));
         log.Write("화면", Failure());
@@ -160,7 +160,7 @@ public class ErrorNoticeTests : StoreTests
         Dispatcher.UIThread.RunJobs();
         Assert.False(line.IsVisible);
         Assert.Same(settings, app.Main.Detail);
-        Assert.Equal("쓰던 것", settings.KeyText);
+        Assert.Equal("쓰던 것", settings.Key.Text);
         var open = Find<Button>(window, "OpenErrorsButton")!;
         Assert.True(IsShown(window, open));
 

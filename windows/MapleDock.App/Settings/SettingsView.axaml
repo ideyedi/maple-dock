@@ -6,17 +6,10 @@
   <ScrollViewer>
     <StackPanel MaxWidth="600" HorizontalAlignment="Left" Margin="16" Spacing="12">
       <TextBlock Classes="title" Text="설정" />
-      <Border Classes="panel">
+      <Border Classes="panel" DataContext="{Binding Key}">
         <StackPanel Spacing="12">
           <TextBlock Classes="section" Text="API 키" />
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <TextBox x:Name="KeyBox" Text="{Binding KeyText}" PasswordChar="●" PlaceholderText="{Binding KeyPrompt}">
-              <TextBox.KeyBindings>
-                <KeyBinding Gesture="Enter" Command="{Binding SaveCommand}" />
-              </TextBox.KeyBindings>
-            </TextBox>
-            <Button Grid.Column="1" Classes="primary" Content="저장" Command="{Binding SaveCommand}" />
-          </Grid>
+          <settings:KeyInput />
           <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasKey}">
             <TextBlock Text="키가 저장되어 있습니다" VerticalAlignment="Center" />
             <Button Grid.Column="1" Content="삭제" Command="{Binding AskDeleteCommand}" IsVisible="{Binding !IsConfirmingDelete}" />
@@ -27,8 +20,7 @@
             <Button Grid.Column="1" Content="취소" Command="{Binding CancelDeleteCommand}" />
             <Button Grid.Column="2" Content="키 삭제" Command="{Binding DeleteCommand}" />
           </Grid>
-          <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="키는 이 기기에 암호화해 저장합니다. 이 기기의 다른 사용자는 읽을 수 없지만, 같은 사용자로 실행되는 다른 프로그램은 읽을 수 있습니다." />
+          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="{Binding StorageNotice}" />
           <HyperlinkButton Content="키 발급받기" NavigateUri="{Binding IssueAddress}" Padding="0" />
         </StackPanel>
       </Border>

@@ -10,6 +10,7 @@ using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Update;
 using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
 using MapleDock.Core.Sync;
 
@@ -383,6 +384,12 @@ internal sealed partial class MainModel : ObservableObject
     {
         NotifyCommands();
         (Detail as CharacterModel)?.RefreshCommand.NotifyCanExecuteChanged();
+        // 설정에서 키를 지웠는데 볼 캐릭터도 없으면 키를 넣는 첫 화면으로 간다. 켜는 중에 연 설정은 닫지 않는다.
+        if (isOpened && change.PropertyName == nameof(ApiAccess.KeyState) && NeedsKey && Detail is SettingsModel)
+        {
+            selected = null;
+            OnPropertyChanged(nameof(Selected));
+        }
         if (selected is null) Detail = EmptyGuide();
         // 키를 넣거나 바꾸면 그 계정의 캐릭터로 다시 불러온다.
         if (change.PropertyName == nameof(ApiAccess.KeyRevision)) await Library.SyncAccountAsync();
@@ -512,14 +519,19 @@ internal sealed partial class MainModel : ObservableObject
         Detail = EmptyGuide();
     }
 
-    private Guide EmptyGuide() => access.KeyState switch
+    private bool NeedsKey => access.KeyState == KeyState.Missing && Library.Characters.Count == 0;
+
+    private object EmptyGuide() => access.KeyState switch
     {
         KeyState.Loading => new Guide("불러오는 중"),
+        // 목록이나 키의 상태가 바뀌어도 쓰던 입력을 잃지 않게 보이던 것을 이어 쓴다.
+        _ when NeedsKey => Detail as KeyForm ?? new KeyForm(access),
         KeyState.Missing => new Guide("API 키를 넣어 주세요", "왼쪽 설정에서 NEXON Open API 키를 넣으면 계정의 캐릭터를 불러옵니다."),
         KeyState.Unavailable => new Guide("저장된 키를 읽지 못했습니다", "설정에서 키를 다시 저장해 보세요."),
         _ when Library.Characters.Count > 0 => new Guide("캐릭터를 골라 주세요"),
         _ when Library.IsLoading => new Guide("캐릭터를 불러오는 중"),
-        _ when Library.IsOffline => Guide.Offline(SyncCommand),
+        _ when Library.Failure == OpenApiFailure.Network => Guide.Offline(SyncCommand),
+        _ when Library.Failure == OpenApiFailure.InvalidKey => Detail as KeyForm ?? new KeyForm(access, KeyForm.Rejected),
         _ => new Guide(
             "캐릭터가 없습니다", "계정의 캐릭터를 불러오거나 왼쪽 위 추가 버튼에서 닉네임으로 더하세요.", GuideArt.Character, new GuideAction("계정 캐릭터 불러오기", SyncCommand)),
     };

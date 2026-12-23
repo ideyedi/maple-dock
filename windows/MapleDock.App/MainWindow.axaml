@@ -29,6 +29,7 @@
     <DataTemplate DataType="growth:GrowthModel"><growth:GrowthView /></DataTemplate>
     <DataTemplate DataType="history:HistoryModel"><history:HistoryView /></DataTemplate>
     <DataTemplate DataType="enhancement:EnhancementModel"><enhancement:EnhancementView /></DataTemplate>
+    <DataTemplate DataType="settings:KeyForm"><settings:KeySetupView /></DataTemplate>
     <DataTemplate DataType="settings:SettingsModel"><settings:SettingsView /></DataTemplate>
     <DataTemplate DataType="auction:AuctionModel"><auction:AuctionView /></DataTemplate>
     <DataTemplate DataType="shared:Guide"><shared:GuideView /></DataTemplate>

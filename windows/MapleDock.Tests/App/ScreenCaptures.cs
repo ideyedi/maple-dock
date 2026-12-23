@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using MapleDock.App;
 using MapleDock.App.Characters;
 using MapleDock.App.Overview;
+using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.Core.Models;
 using MapleDock.Core.Storage;
@@ -67,6 +68,10 @@ public class ScreenCaptures : StoreTests
         var offline = new StubTransport(_ => throw new HttpRequestException());
         var offlineLater = new StubTransport(address => address.AbsolutePath.EndsWith("character/list", StringComparison.Ordinal) ? Server.Answer(address) : throw new HttpRequestException());
         await Capture("key", new TestApp(Open(), new MemoryKeyStore(null), noCharacter));
+        await Capture("key-wide", new TestApp(Open(), new MemoryKeyStore(null), noCharacter), width: 1200, height: 800);
+        await Capture("key-split", new TestApp(Open(), new MemoryKeyStore(null), noCharacter, new AppSettings { IsAuctionSplit = true }));
+        await Capture("key-rejected", new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(400, Stub.Error("OPENAPI00005")), new AppSettings { IsAuctionSplit = true }));
+        await Capture("settings", new TestApp(Open(), new MemoryKeyStore("dummy"), noCharacter), destination: Destination.Settings);
         await Capture("character", new TestApp(Open(), new MemoryKeyStore("dummy"), noCharacter));
         await Capture("offline", new TestApp(Open(), new MemoryKeyStore("dummy"), offline));
         await Capture("offline-character", new TestApp(Open(), new MemoryKeyStore("dummy"), offlineLater), CharacterPage.Skills);
@@ -86,9 +91,9 @@ public class ScreenCaptures : StoreTests
         await Capture("growth", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), CharacterPage.Growth);
         await Capture("enhancement", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), destination: Destination.Enhancement);
 
-        async Task Capture(string name, TestApp app, CharacterPage? page = null, Destination? destination = null)
+        async Task Capture(string name, TestApp app, CharacterPage? page = null, Destination? destination = null, double width = 1040, double height = 680)
         {
-            var window = new MainWindow { DataContext = app.Main, Width = 1040, Height = 680 };
+            var window = new MainWindow { DataContext = app.Main, Width = width, Height = height };
             window.Show();
             await Settle();
             await Wait(() => !app.Library.IsLoading);
