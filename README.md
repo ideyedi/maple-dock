@@ -99,7 +99,7 @@ dotnet run --no-build --project MapleDock.WindowsTests
 dotnet publish MapleDock.App -c Release -r win-x64 --self-contained -p:RestoreLockedMode=true
 ```
 
-배포용 `MapleDock-win-x64.zip` 과 SHA-256 파일은 `vMAJOR.MINOR.PATCH` 태그 push 또는 수동 실행(`tag` 입력) 시 `.github/workflows/ci.yml` 이 키 검사·테스트 후 WebView2 SDK 라이선스(`WebView2-LICENSE.txt`)를 포함해 GitHub Release 초안으로 올립니다.
+GitHub Actions 는 빌드와 시험만 하고 파일을 올리지 않습니다. 배포용 `MapleDock-win-x64.zip` 은 위 `publish` 결과에 WebView2 SDK 라이선스(`WebView2-LICENSE.txt`)를 넣어 직접 묶습니다.
 
 ### API 키 형태 검사
 
