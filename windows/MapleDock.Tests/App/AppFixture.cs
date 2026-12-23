@@ -130,7 +130,9 @@ internal sealed class TestApp
 internal static class Server
 {
     /// <summary>시험 자료로 답한다. 닉네임으로 찾으면 언제나 `ocid-9` 다.</summary>
-    public static StubTransport Fixtures() => new(address => (200, address.AbsolutePath.Split("v1/")[1] switch
+    public static StubTransport Fixtures() => new(Answer);
+
+    public static (int, string) Answer(Uri address) => (200, address.AbsolutePath.Split("v1/")[1] switch
     {
         "character/list" => """
             {"account_list":[{"account_id":"account","character_list":[
@@ -145,7 +147,7 @@ internal static class Server
         // 기본 정보는 목록의 그 캐릭터 것으로 답한다. 목록의 이름·레벨이 받은 값을 따라가기 때문이다.
         "character/basic" when Listed.TryGetValue(address.Query("ocid") ?? "", out var listed) => Basic(listed),
         var path => Stub.FixtureText(path["character/".Length..]),
-    }));
+    });
 
     private static readonly Dictionary<string, (string Name, string World, string Job, int Level)> Listed = new()
     {

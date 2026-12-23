@@ -11,6 +11,7 @@ using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Skills;
 using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
 using MapleDock.Core.Sync;
 
@@ -144,6 +145,11 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string? Notice { get; private set; }
 
+    /// <summary>방금 받으려다 네트워크에 닿지 못했다.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Overview), nameof(PageContent), nameof(Banner))]
+    private partial bool IsOffline { get; set; }
+
     /// <summary>개요가 아닌 화면에 두는 얇은 배너. 개요는 제 배너가 있다.</summary>
     public BannerModel? Banner =>
         !HasOwnBanner && (ActiveBasic ?? Basic?.Value) is { } basic ? BannerModel.Thin(basic, Subtitle) : null;
@@ -181,7 +187,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             Day is null ? FetchedText(Oldest(Basic?.FetchedAt, Stat?.FetchedAt)) : "",
             Day is null ? DiagnosticItem.Evaluate(Basic?.Value, Equipment?.Value, Symbols?.Value, HexaMatrix?.Value, ExpirationItems, TodayScheduler?.Value, HasAllDiagnosed) : null,
             Day is null ? CharacterSummaryText.Make(basic, stat, Equipment?.Value, Symbols?.Value, TodayScheduler?.Value) : null)
-        : new Guide(EmptyText);
+        : EmptyGuide;
 
     /// <summary>오늘 받은 일정. 일정은 날마다 새로 시작해, 지난 것으로는 남은 횟수를 말할 수 없다.</summary>
     private LatestSnapshot<CharacterScheduler>? TodayScheduler =>
@@ -227,34 +233,34 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Overview => Overview,
         CharacterPage.Equipment => (Day is { } day ? day.Equipment : Equipment?.Value) is { } gear
             ? new EquipmentModel(gear)
-            : new Guide(EmptyText),
+            : EmptyGuide,
         CharacterPage.Skills => Skills is { Count: > 0 } groups
             ? new SkillsModel(groups)
             : IsRefreshing
                 ? new Guide("스킬을 불러오는 중")
-                : new Guide(Skills is null ? "아직 불러온 스킬이 없습니다" : "배운 스킬이 없습니다"),
+                : Skills is null ? Missing("아직 불러온 스킬이 없습니다") : new Guide("배운 스킬이 없습니다"),
         CharacterPage.Symbols => Symbols?.Value is { Symbols.Count: > 0 } symbols
             ? new SymbolsModel(symbols)
             : IsRefreshing
                 ? new Guide("심볼을 불러오는 중")
-                : new Guide(Symbols is null ? "아직 불러온 심볼이 없습니다" : "장착한 심볼이 없습니다"),
+                : Symbols is null ? Missing("아직 불러온 심볼이 없습니다") : new Guide("장착한 심볼이 없습니다"),
         CharacterPage.Hexa => (HexaMatrix?.Value is { Cores.Count: > 0 } || HexaStat?.Value is { } hs && (hs.ActiveCores.Count > 0 || hs.PresetCores.Count > 0))
             ? new HexaModel(HexaMatrix?.Value, HexaStat?.Value)
             : IsRefreshing
                 ? new Guide("HEXA 정보를 불러오는 중")
-                : new Guide(HexaMatrix is null || HexaStat is null ? "아직 불러온 HEXA 정보가 없습니다" : "활성화된 HEXA 코어가 없습니다"),
+                : HexaMatrix is null || HexaStat is null ? Missing("아직 불러온 HEXA 정보가 없습니다") : new Guide("활성화된 HEXA 코어가 없습니다"),
         // 장비만 있어도 목록은 만들어진다. 펫과 캐시를 받기 전에는 비었다고 말하지 않는다.
         CharacterPage.Expiration => ExpirationItems is { } items && (items.Count > 0 || Pets is not null && Cash is not null)
             ? new ExpirationModel(items)
             : IsRefreshing
                 ? new Guide("만료일 정보를 불러오는 중")
-                : new Guide("아직 불러온 만료일 정보가 없습니다"),
+                : Missing("아직 불러온 만료일 정보가 없습니다"),
         CharacterPage.Scheduler => Scheduler?.Value is { IsEmpty: false } sched
             ? new SchedulerModel(sched)
             : IsRefreshing
                 ? new Guide("스케줄러 정보를 불러오는 중")
-                : new Guide(Scheduler is null ? "아직 불러온 스케줄러 정보가 없습니다" : "등록된 스케줄러 항목이 없습니다"),
-        CharacterPage.Growth => EnsureGrowthModel() ?? (object)new Guide(EmptyText),
+                : Scheduler is null ? Missing("아직 불러온 스케줄러 정보가 없습니다") : new Guide("등록된 스케줄러 항목이 없습니다"),
+        CharacterPage.Growth => EnsureGrowthModel() ?? (object)EmptyGuide,
         CharacterPage.History => EnsureHistoryModel(),
         _ => Overview,
     };
@@ -282,6 +288,14 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     };
 
     private static DateTimeOffset? Oldest(params IEnumerable<DateTimeOffset?> times) => times.Min();
+
+    private Guide EmptyGuide => IsRefreshing ? new Guide(EmptyText) : Missing(EmptyText);
+
+    /// <summary>아직 받지 못한 자료의 안내. 네트워크에 닿지 못했고 저장된 값도 하나도 없으면 그 까닭과 다시 받는 버튼을 보인다.</summary>
+    private Guide Missing(string text) => IsOffline && HasNothing ? Guide.Offline(RefreshCommand) : new Guide(text);
+
+    private bool HasNothing =>
+        (Basic, Stat, Equipment) is (null, null, null) && (Skills, Symbols, HexaMatrix, HexaStat) is (null, null, null, null) && (Pets, Cash, Scheduler) is (null, null, null);
 
     private string EmptyText => (ActivePage, Day) switch
     {
@@ -605,6 +619,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private async Task Capture(Func<Task> action)
     {
         Notice = null;
+        IsOffline = false;
         try
         {
             await action();
@@ -615,6 +630,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         catch (Exception error)
         {
             Notice = ErrorMessage.For(error);
+            IsOffline = error is OpenApiException { Failure: OpenApiFailure.Network };
         }
     }
 }

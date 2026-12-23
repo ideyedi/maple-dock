@@ -9,11 +9,7 @@ using MapleDock.Core.Storage;
 
 namespace MapleDock.App.Growth;
 
-internal sealed record RangeTab(HistoryRange Range, string Title, bool IsSelected)
-{
-    public IBrush Background => IsSelected ? ThemeBrushes.Raised : ThemeBrushes.Surface;
-    public IBrush BorderBrush => IsSelected ? ThemeBrushes.Maple : ThemeBrushes.Line;
-}
+internal sealed record RangeTab(HistoryRange Range, string Title, bool IsSelected);
 
 /// <summary>한 캐릭터의 저장된 기록과 비어 있는 날.</summary>
 internal sealed partial class GrowthModel : ObservableObject, IDisposable
@@ -81,6 +77,8 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial bool IsEmpty { get; private set; }
+
+    public Guide EmptyGuide { get; } = new("저장된 과거 기록이 없습니다", "위의 기록 채우기를 누르면 어제까지의 기록을 받아 옵니다.", GuideArt.History);
 
     [ObservableProperty]
     public partial string PowerSummary { get; private set; } = "";

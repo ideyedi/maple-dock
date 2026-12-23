@@ -221,12 +221,12 @@ public sealed class GrowthChartCanvas : Canvas
 
     private void AddDateAxisLabels(double left, double y, double w, GameDate start, GameDate end)
     {
-        var startLabel = new TextBlock { Text = start.ShortText(), FontSize = 11, Foreground = ThemeBrushes.Muted };
+        var startLabel = new TextBlock { Text = start.ShortText(), FontSize = 11, Foreground = ThemeBrushes.Secondary };
         SetLeft(startLabel, left);
         SetTop(startLabel, y);
         Children.Add(startLabel);
 
-        var endLabel = new TextBlock { Text = end.ShortText(), FontSize = 11, Foreground = ThemeBrushes.Muted };
+        var endLabel = new TextBlock { Text = end.ShortText(), FontSize = 11, Foreground = ThemeBrushes.Secondary };
         SetLeft(endLabel, Math.Max(left + w - 60, left + 64));
         SetTop(endLabel, y);
         Children.Add(endLabel);

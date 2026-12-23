@@ -20,6 +20,9 @@ internal sealed partial class CharacterLibrary(ApiAccess access, SnapshotStore s
     [ObservableProperty]
     public partial string? Error { get; set; }
 
+    /// <summary>마지막으로 부른 일이 네트워크에 닿지 못해 실패했다.</summary>
+    public bool IsOffline { get; private set; }
+
     public Task LoadAsync() => Perform(() => Task.CompletedTask);
 
     /// <summary>키를 발급받은 계정의 캐릭터를 불러온다.</summary>
@@ -73,6 +76,7 @@ internal sealed partial class CharacterLibrary(ApiAccess access, SnapshotStore s
     private async Task Perform(Func<Task> action)
     {
         IsLoading = true;
+        IsOffline = false;
         try
         {
             await action();
@@ -86,6 +90,7 @@ internal sealed partial class CharacterLibrary(ApiAccess access, SnapshotStore s
         catch (Exception error)
         {
             Error = ErrorMessage.For(error);
+            IsOffline = error is OpenApiException { Failure: OpenApiFailure.Network };
         }
         finally
         {

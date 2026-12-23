@@ -374,7 +374,9 @@ internal sealed partial class MainModel : ObservableObject
     private void OnLibraryChanged(object? sender, PropertyChangedEventArgs change)
     {
         if (change.PropertyName == nameof(CharacterLibrary.Characters)) Rebuild();
-        if (change.PropertyName == nameof(CharacterLibrary.IsLoading)) NotifyCommands();
+        if (change.PropertyName != nameof(CharacterLibrary.IsLoading)) return;
+        NotifyCommands();
+        if (selected is null) Detail = EmptyGuide();
     }
 
     private async void OnAccessChanged(object? sender, PropertyChangedEventArgs change)
@@ -515,8 +517,11 @@ internal sealed partial class MainModel : ObservableObject
         KeyState.Loading => new Guide("불러오는 중"),
         KeyState.Missing => new Guide("API 키를 넣어 주세요", "왼쪽 설정에서 NEXON Open API 키를 넣으면 계정의 캐릭터를 불러옵니다."),
         KeyState.Unavailable => new Guide("저장된 키를 읽지 못했습니다", "설정에서 키를 다시 저장해 보세요."),
-        _ when Library.Characters.Count == 0 => new Guide("캐릭터가 없습니다", "왼쪽 위 버튼으로 계정 캐릭터를 불러오거나 닉네임으로 추가하세요."),
-        _ => new Guide("캐릭터를 골라 주세요"),
+        _ when Library.Characters.Count > 0 => new Guide("캐릭터를 골라 주세요"),
+        _ when Library.IsLoading => new Guide("캐릭터를 불러오는 중"),
+        _ when Library.IsOffline => Guide.Offline(SyncCommand),
+        _ => new Guide(
+            "캐릭터가 없습니다", "계정의 캐릭터를 불러오거나 왼쪽 위 추가 버튼에서 닉네임으로 더하세요.", GuideArt.Character, new GuideAction("계정 캐릭터 불러오기", SyncCommand)),
     };
 }
 
@@ -526,9 +531,6 @@ public sealed record WorldChoice(string Name, string Label);
 internal sealed record PickerWorldChip(string Name, string Label, Uri? Icon, bool IsSelected)
 {
     public bool HasIcon => Icon is not null;
-    public IBrush Background => IsSelected ? ThemeBrushes.Raised : ThemeBrushes.Surface;
-    public IBrush BorderBrush => IsSelected ? ThemeBrushes.Maple : ThemeBrushes.Line;
-    public IBrush Foreground => IsSelected ? ThemeBrushes.Primary : ThemeBrushes.Secondary;
 }
 
 internal sealed record PickerCharacterRow(

@@ -4,30 +4,23 @@
              x:Class="MapleDock.App.Enhancement.EnhancementView"
              x:DataType="enhancement:EnhancementModel">
   <DockPanel>
-    <Border DockPanel.Dock="Top" Padding="20,14" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+    <Border DockPanel.Dock="Top" Padding="16,16,16,0">
       <StackPanel Orientation="Horizontal" Spacing="12">
-        <TextBlock Text="강화 통계" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <TextBlock Classes="title" Text="강화 통계" VerticalAlignment="Center" />
         <TextBlock Classes="muted" Text="계정 전체의 스타포스, 큐브, 잠재능력 재설정" VerticalAlignment="Center" />
       </StackPanel>
     </Border>
     <ScrollViewer>
-      <StackPanel Margin="20" Spacing="16">
+      <StackPanel Margin="16" Spacing="12">
         <!-- 좁으면 캐릭터 고르기와 상태가 아랫줄로 넘어간다. -->
         <WrapPanel ItemSpacing="12" LineSpacing="8">
           <ItemsControl ItemsSource="{Binding PeriodTabs}">
             <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="enhancement:EnhancementPeriodTab">
-                <Button Content="{Binding Title}"
-                        Background="{Binding Background}"
-                        BorderBrush="{Binding BorderBrush}"
-                        BorderThickness="1"
-                        Padding="12,6"
-                        FontSize="12"
-                        Tag="{Binding Period}"
-                        Click="OnSelectPeriod" />
+                <Button Classes="choice" Classes.selected="{Binding IsSelected}" Content="{Binding Title}" Tag="{Binding Period}" Click="OnSelectPeriod" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -58,12 +51,7 @@
         <TextBlock Classes="secondary" Text="{Binding Notice}" TextWrapping="Wrap"
                    IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,80" Spacing="8"
-                    IsVisible="{Binding IsEmpty}">
-          <TextBlock Text="{Binding EmptyTitle}" FontSize="18" FontWeight="SemiBold" TextAlignment="Center" />
-          <TextBlock Classes="secondary" Text="{Binding EmptyDescription}" TextAlignment="Center"
-                     IsVisible="{Binding EmptyDescription, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        </StackPanel>
+        <ContentControl Content="{Binding EmptyGuide}" Margin="0,24" IsVisible="{Binding IsEmpty}" />
 
         <!-- 기간의 숫자 넷. -->
         <Border x:Name="Tiles" Classes="panel" IsVisible="{Binding HasStatistics}">
@@ -122,7 +110,7 @@
         </Border>
 
         <!-- 넓으면 나란히, 좁으면(옥션을 옆에 열었을 때) 위아래로 둔다. 배치는 코드에서 폭을 보고 바꾼다. -->
-        <Grid x:Name="Tables" ColumnDefinitions="*,*" ColumnSpacing="16" RowSpacing="16" IsVisible="{Binding HasStatistics}">
+        <Grid x:Name="Tables" ColumnDefinitions="*,*" ColumnSpacing="12" RowSpacing="12" IsVisible="{Binding HasStatistics}">
           <Border Classes="panel" VerticalAlignment="Top">
             <StackPanel Spacing="14">
               <Grid ColumnDefinitions="*,Auto">

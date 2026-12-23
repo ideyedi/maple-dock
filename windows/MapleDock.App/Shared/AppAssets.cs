@@ -11,6 +11,14 @@ internal static class AppAssets
 
     public static Bitmap Menu(string name) => Load($"Menu/{name}.png");
 
+    public static Bitmap? Empty(GuideArt art) => art switch
+    {
+        GuideArt.Character => Load("Empty/character.webp"),
+        GuideArt.History => Load("Empty/history.webp"),
+        GuideArt.Offline => Load("Empty/offline.webp"),
+        _ => null,
+    };
+
     /// <summary>배너 배경. 모르는 계열이면 어느 직업에나 맞는 것.</summary>
     public static Bitmap Hero(JobBranch branch) => Load($"Hero/{branch switch
     {

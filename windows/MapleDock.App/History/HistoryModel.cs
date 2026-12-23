@@ -174,6 +174,8 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool IsEmpty { get; private set; }
 
+    public Guide EmptyGuide { get; } = new("저장된 과거 기록이 없습니다", "성장 화면에서 기록 채우기를 누르면 날짜별 변화가 나옵니다.", GuideArt.History);
+
     [ObservableProperty]
     public partial bool HasRows { get; private set; }
 

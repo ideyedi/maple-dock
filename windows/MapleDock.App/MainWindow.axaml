@@ -31,12 +31,7 @@
     <DataTemplate DataType="enhancement:EnhancementModel"><enhancement:EnhancementView /></DataTemplate>
     <DataTemplate DataType="settings:SettingsModel"><settings:SettingsView /></DataTemplate>
     <DataTemplate DataType="auction:AuctionModel"><auction:AuctionView /></DataTemplate>
-    <DataTemplate DataType="shared:Guide">
-      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Spacing="8">
-        <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextAlignment="Center" />
-        <TextBlock Classes="secondary" Text="{Binding Text}" TextAlignment="Center" TextWrapping="Wrap" />
-      </StackPanel>
-    </DataTemplate>
+    <DataTemplate DataType="shared:Guide"><shared:GuideView /></DataTemplate>
   </Window.DataTemplates>
   <ContentControl Content="{Binding}" />
 </Window>

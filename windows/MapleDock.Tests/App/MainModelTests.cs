@@ -21,6 +21,33 @@ public class MainModelTests : StoreTests
         Assert.Equal(["시험하나", "시험둘", "시험셋"], app.Names);
     }
 
+    /// <summary>연결 실패 그림은 저장된 값이 하나도 없을 때만 보인다.</summary>
+    [Fact]
+    public async Task 연결하지_못했고_저장된_값이_없으면_다시_받는_버튼을_보인다()
+    {
+        var isOnline = false;
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(address => isOnline ? Server.Answer(address) : throw new HttpRequestException()));
+        await app.Main.OpenAsync();
+        await Until(() => app.Main.Detail is Guide { Art: GuideArt.Offline });
+        isOnline = true;
+        ((Guide)app.Main.Detail!).Action!.Command.Execute(null);
+        await Until(() => app.Main.Detail is Guide { Title: "캐릭터를 골라 주세요" });
+
+        isOnline = false;
+        app.Main.Selected = app.Row("시험둘");
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => model.PageContent is Guide { Art: GuideArt.Offline });
+        isOnline = true;
+        ((Guide)model.PageContent).Action!.Command.Execute(null);
+        await Until(() => model.PageContent is OverviewModel && !model.IsRefreshing);
+
+        // 스킬은 받은 적이 없지만 저장된 기본 정보가 있어 글자로만 알린다.
+        isOnline = false;
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Skills);
+        Assert.Equal(GuideArt.None, Assert.IsType<Guide>(model.PageContent).Art);
+        Assert.NotNull(model.Notice);
+    }
+
     [Fact]
     public async Task 첫_캐릭터를_열고_저장된_값이_없으면_받는다()
     {
