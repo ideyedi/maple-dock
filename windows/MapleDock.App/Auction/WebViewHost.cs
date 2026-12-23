@@ -27,6 +27,8 @@ internal sealed class WebViewHost(string dataFolder) : NativeControlHost, IAucti
     private Window? window;
     private bool isDestroyed;
 
+    public Control View => this;
+
     public event Action<Uri>? Moved;
 
     /// <summary>WebView2 를 만들지 못했거나, 되살려도 거듭 멈춘다.</summary>
