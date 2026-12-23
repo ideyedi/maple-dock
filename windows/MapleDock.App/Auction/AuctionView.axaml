@@ -37,7 +37,7 @@
             BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1"
             IsVisible="{Binding HasCharacter}">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-        <shared:RemoteImage Address="{Binding Character.WorldImage}" Width="16" Height="16" VerticalAlignment="Center"
+        <shared:RemoteImage Address="{Binding Character.WorldImage}" Width="14" Height="14" VerticalAlignment="Center"
                             IsVisible="{Binding Character.WorldImage, Converter={x:Static ObjectConverters.IsNotNull}}"
                             RenderOptions.BitmapInterpolationMode="None" />
         <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
