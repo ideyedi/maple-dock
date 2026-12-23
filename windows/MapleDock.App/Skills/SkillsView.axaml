@@ -4,44 +4,36 @@
              xmlns:shared="using:MapleDock.App.Shared"
              x:Class="MapleDock.App.Skills.SkillsView"
              x:DataType="skills:SkillsModel">
-  <Grid RowDefinitions="Auto,*" RowSpacing="12" Margin="20,0">
-    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,16,0,0">
+  <Grid RowDefinitions="Auto,*" RowSpacing="12" Margin="16,0">
+    <!-- 좁으면 고르는 버튼이 아랫줄로 넘어가고, 그래도 모자라면 줄을 바꾼다. -->
+    <WrapPanel ItemSpacing="12" LineSpacing="8" Margin="0,16,0,0">
       <Grid Width="240" ColumnDefinitions="*,Auto">
         <TextBox Text="{Binding Query, Mode=TwoWay}" PlaceholderText="스킬 이름·효과 검색" />
         <Button Grid.Column="1" Content="지우기" Margin="4,0,0,0" Padding="8,4" FontSize="11"
                 IsVisible="{Binding HasClearQuery}"
                 Command="{Binding ClearQueryCommand}" />
       </Grid>
-      <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-        <ItemsControl ItemsSource="{Binding FilterChips}" VerticalAlignment="Center">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="skills:SkillFilterChip">
-              <Button Content="{Binding Label}"
-                      Background="{Binding Background}"
-                      BorderBrush="{Binding BorderBrush}"
-                      BorderThickness="1"
-                      Padding="8,3"
-                      FontSize="11"
-                      Tag="{Binding Key}"
-                      Click="OnSelectGroup" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
-    </Grid>
+      <ItemsControl ItemsSource="{Binding FilterChips}" VerticalAlignment="Center">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><WrapPanel ItemSpacing="2" LineSpacing="4" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="skills:SkillFilterChip">
+            <Button Classes="choice" Classes.selected="{Binding IsSelected}" Content="{Binding Label}" Tag="{Binding Key}" Click="OnSelectGroup" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </WrapPanel>
 
     <TextBlock Grid.Row="1" Classes="secondary" Text="조건에 맞는 스킬이 없습니다"
                HorizontalAlignment="Center" VerticalAlignment="Center"
                IsVisible="{Binding IsFilteredEmpty}" />
 
     <!-- 넓으면 좌우로, 좁으면(옥션을 옆에 열었을 때) 위아래로 나눈다. 배치는 코드에서 폭을 보고 바꾼다. -->
-    <Grid x:Name="Layout" Grid.Row="1" ColumnDefinitions="516,*" ColumnSpacing="16"
+    <Grid x:Name="Layout" Grid.Row="1" ColumnDefinitions="428,*" ColumnSpacing="16"
           IsVisible="{Binding !IsFilteredEmpty}">
       <ScrollViewer x:Name="ListPane">
-        <ItemsControl ItemsSource="{Binding Groups}" Margin="0,4,16,20">
+        <ItemsControl ItemsSource="{Binding Groups}" Margin="0,4,12,16">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><StackPanel Spacing="24" /></ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
@@ -54,7 +46,7 @@
                 </StackPanel>
                 <ItemsControl ItemsSource="{Binding Skills}">
                   <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><UniformGrid Columns="6" RowSpacing="8" ColumnSpacing="8" /></ItemsPanelTemplate>
+                    <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="skills:SkillCellModel">
@@ -73,7 +65,7 @@
                                                 RenderOptions.BitmapInterpolationMode="None" />
                             <Border Background="{StaticResource BackgroundBrush}" CornerRadius="4"
                                     Padding="3,1" HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                              <TextBlock Classes="muted number" FontSize="9" FontWeight="SemiBold" Text="{Binding Level}" />
+                              <TextBlock Classes="secondary number" FontSize="10" FontWeight="SemiBold" Text="{Binding Level}" />
                             </Border>
                           </Grid>
                           <TextBlock Grid.Row="1" FontSize="11" Text="{Binding Name}"
@@ -91,7 +83,7 @@
       </ScrollViewer>
 
       <ScrollViewer x:Name="DetailPane" Grid.Column="1">
-        <Border Classes="panel" Margin="0,4,0,20" IsVisible="{Binding HasSelected}">
+        <Border Classes="panel" Margin="0,4,0,16" IsVisible="{Binding HasSelected}">
           <StackPanel Spacing="16">
             <StackPanel Orientation="Horizontal" Spacing="16">
               <Border Width="64" Height="64" Padding="8" CornerRadius="8"

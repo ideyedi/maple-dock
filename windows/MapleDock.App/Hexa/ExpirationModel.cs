@@ -7,11 +7,7 @@ using MapleDock.Core.Models;
 
 namespace MapleDock.App.Hexa;
 
-internal sealed record ExpirationFilterTab(ExpirationCategory? Category, string Title, bool IsSelected)
-{
-    public IBrush Background => IsSelected ? ThemeBrushes.Raised : ThemeBrushes.Surface;
-    public IBrush BorderBrush => IsSelected ? ThemeBrushes.Maple : ThemeBrushes.Line;
-}
+internal sealed record ExpirationFilterTab(ExpirationCategory? Category, string Title, bool IsSelected);
 
 internal sealed class ExpirationRowModel
 {

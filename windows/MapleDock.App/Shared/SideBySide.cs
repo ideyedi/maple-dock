@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 
 namespace MapleDock.App.Shared;
 
@@ -10,13 +9,11 @@ namespace MapleDock.App.Shared;
 internal static class SideBySide
 {
     /// <param name="columns">넓을 때의 칸 나눔. 첫 칸은 폭이 정해져 있다.</param>
-    public static void Arrange(Grid layout, ScrollViewer list, Control detail, string columns, bool stacked)
+    public static void Arrange(Grid layout, Control detail, string columns, bool stacked)
     {
         layout.ColumnDefinitions = new ColumnDefinitions(stacked ? "*" : columns);
         layout.RowDefinitions = new RowDefinitions(stacked ? "*,*" : "*");
         Grid.SetColumn(detail, stacked ? 0 : 1);
         Grid.SetRow(detail, stacked ? 1 : 0);
-        // 목록 칸은 폭이 정해져 있어, 그보다도 좁으면 가로로 밀어 본다.
-        list.HorizontalScrollBarVisibility = stacked ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
     }
 }

@@ -7,7 +7,7 @@
   <!-- 넓으면 좌우로, 좁으면(옥션을 옆에 열었을 때) 위아래로 나눈다. 배치는 코드에서 폭을 보고 바꾼다. -->
   <Grid x:Name="Layout" ColumnDefinitions="324,*" ColumnSpacing="24" Margin="16,0">
     <!-- 프리셋 + 슬롯 그리드 + 장비 요약 통계 -->
-    <ScrollViewer x:Name="SlotsPane">
+    <ScrollViewer>
       <StackPanel Margin="0,16" Spacing="12">
         <StackPanel Spacing="8">
           <ItemsControl ItemsSource="{Binding PresetTabs}">

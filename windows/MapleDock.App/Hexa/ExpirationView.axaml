@@ -5,21 +5,14 @@
              x:Class="MapleDock.App.Hexa.ExpirationView"
              x:DataType="hexa:ExpirationModel">
   <DockPanel>
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="20,12">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="16,12">
       <ItemsControl x:Name="Filters" ItemsSource="{Binding FilterTabs}">
         <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="6" /></ItemsPanelTemplate>
+          <ItemsPanelTemplate><WrapPanel ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="hexa:ExpirationFilterTab">
-            <Button Content="{Binding Title}"
-                    Background="{Binding Background}"
-                    BorderBrush="{Binding BorderBrush}"
-                    BorderThickness="1"
-                    Padding="12,5"
-                    FontSize="12"
-                    Tag="{Binding Category}"
-                    Click="OnSelectCategory" />
+            <Button Classes="choice" Classes.selected="{Binding IsSelected}" Content="{Binding Title}" Tag="{Binding Category}" Click="OnSelectCategory" />
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
@@ -29,8 +22,7 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="hexa:UrgencyBadge">
-            <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}"
-                    BorderThickness="1" CornerRadius="12" Padding="8,3">
+            <Border Background="{StaticResource SurfaceBrush}" Padding="8,3" CornerRadius="6">
               <TextBlock Classes="number" FontSize="11" FontWeight="SemiBold"
                          Text="{Binding Text}" Foreground="{Binding Foreground}" />
             </Border>
@@ -40,18 +32,18 @@
     </Grid>
 
     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" IsVisible="{Binding IsEmpty}">
-      <TextBlock Text="기간제 항목이 없습니다" FontSize="18" FontWeight="SemiBold" TextAlignment="Center" />
+      <TextBlock Classes="secondary" Text="기간제 항목이 없습니다" />
     </StackPanel>
 
     <ScrollViewer IsVisible="{Binding HasRows}">
-      <Border Classes="panel" Padding="0" Margin="20,0,20,20">
+      <Border Classes="panel" Padding="0" Margin="16,0,16,16">
         <ItemsControl ItemsSource="{Binding Rows}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="hexa:ExpirationRowModel">
-              <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="20,12">
+              <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="16,12">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
                   <Border Width="44" Height="44" Padding="4" CornerRadius="6"
                           Background="{StaticResource BackgroundBrush}"

@@ -8,18 +8,15 @@ internal static class ThemeBrushes
 {
     public static readonly IBrush Primary = new ImmutableSolidColorBrush(Color.Parse("#F2EFE9"));
     public static readonly IBrush Secondary = new ImmutableSolidColorBrush(Color.Parse("#A7AFBD"));
-    public static readonly IBrush Muted = new ImmutableSolidColorBrush(Color.Parse("#7C8594"));
     public static readonly IBrush Surface = new ImmutableSolidColorBrush(Color.Parse("#1E2531"));
     public static readonly IBrush Raised = new ImmutableSolidColorBrush(Color.Parse("#2B3546"));
     public static readonly IBrush Line = new ImmutableSolidColorBrush(Color.Parse("#16FFFFFF"));
     public static readonly IBrush Maple = new ImmutableSolidColorBrush(Color.Parse("#F68600"));
     public static readonly IBrush Star = new ImmutableSolidColorBrush(Color.Parse("#FFCC33"));
     public static readonly IBrush ChartLine = new ImmutableSolidColorBrush(Color.Parse("#7C8594"));
-    public static readonly IBrush SelectedBorder = Primary;
     public static readonly IBrush Preset1 = new ImmutableSolidColorBrush(Color.Parse("#F68600"));
     public static readonly IBrush Preset2 = new ImmutableSolidColorBrush(Color.Parse("#4C96F0"));
     public static readonly IBrush Preset3 = new ImmutableSolidColorBrush(Color.Parse("#2DB383"));
-    public static readonly IBrush Dim = new ImmutableSolidColorBrush(Color.Parse("#5A6372"));
     /// <summary>오른 값과 내린 값.</summary>
     public static readonly IBrush Gain = new ImmutableSolidColorBrush(Color.Parse("#6BCC5C"));
     public static readonly IBrush Loss = new ImmutableSolidColorBrush(Color.Parse("#F2776B"));
@@ -72,5 +69,5 @@ internal static class ThemeBrushes
         _ => ChartLine,
     };
 
-    public static IBrush CountBrush(int count) => count == 0 ? Dim : Primary;
+    public static IBrush CountBrush(int count) => count == 0 ? Secondary : Primary;
 }

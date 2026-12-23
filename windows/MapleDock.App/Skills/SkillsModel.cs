@@ -14,11 +14,7 @@ internal sealed class SkillGroupModel
     public required IReadOnlyList<SkillCellModel> Skills { get; init; }
 }
 
-internal sealed record SkillFilterChip(string Key, string Label, bool IsSelected)
-{
-    public IBrush Background => IsSelected ? ThemeBrushes.Raised : ThemeBrushes.Surface;
-    public IBrush BorderBrush => IsSelected ? ThemeBrushes.Maple : ThemeBrushes.Line;
-}
+internal sealed record SkillFilterChip(string Key, string Label, bool IsSelected);
 
 internal sealed record SkillCellModel(
     Skill Skill,
@@ -169,7 +165,7 @@ internal sealed partial class SkillsModel : ObservableObject
                             skill,
                             isSelected,
                             isSelected ? ThemeBrushes.Raised : ThemeBrushes.Surface,
-                            isSelected ? ThemeBrushes.SelectedBorder : ThemeBrushes.Line,
+                            isSelected ? ThemeBrushes.Primary : ThemeBrushes.Line,
                             isSelected ? new Thickness(1.5) : new Thickness(1),
                             isSelected ? ThemeBrushes.Primary : ThemeBrushes.Secondary);
                     }),

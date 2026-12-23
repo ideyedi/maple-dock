@@ -3,50 +3,50 @@
              xmlns:hexa="using:MapleDock.App.Hexa"
              x:Class="MapleDock.App.Hexa.HexaView"
              x:DataType="hexa:HexaModel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="StatSection" x:DataType="hexa:HexaStatSectionModel">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="section" Text="{Binding Title}" />
+        <ItemsControl ItemsSource="{Binding Cores}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel ItemSpacing="12" LineSpacing="12" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="hexa:HexaStatCardModel">
+              <Border Classes="panel" Width="280">
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="section" Text="{Binding Title}" />
+                    <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="{Binding GradeText}" IsVisible="{Binding HasGrade}" />
+                  </Grid>
+                  <Border Height="1" Background="{StaticResource LineBrush}" />
+                  <ItemsControl ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="hexa:HexaStatLineModel">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                          <TextBlock Classes="secondary" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="1" Classes="number" Text="{Binding Value}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
   <ScrollViewer>
-    <StackPanel Margin="20" Spacing="24">
-      <ItemsControl ItemsSource="{Binding ActiveStatSections}">
+    <StackPanel Margin="16" Spacing="24">
+      <ItemsControl ItemsSource="{Binding ActiveStatSections}" ItemTemplate="{StaticResource StatSection}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="hexa:HexaStatSectionModel">
-            <StackPanel Spacing="12">
-              <TextBlock Classes="section" Text="{Binding Title}" />
-              <ItemsControl ItemsSource="{Binding Cores}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="hexa:HexaStatCardModel">
-                    <Border Classes="panel" Padding="14" Width="280" Margin="0,0,12,12">
-                      <StackPanel Spacing="8">
-                        <Grid ColumnDefinitions="*,Auto">
-                          <TextBlock Classes="section" Text="{Binding Title}" />
-                          <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="{Binding GradeText}" IsVisible="{Binding HasGrade}" />
-                        </Grid>
-                        <Border Height="1" Background="{StaticResource LineBrush}" />
-                        <ItemsControl ItemsSource="{Binding Lines}">
-                          <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
-                          </ItemsControl.ItemsPanel>
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="hexa:HexaStatLineModel">
-                              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                <TextBlock Classes="secondary" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="1" Classes="number" Text="{Binding Value}" />
-                              </Grid>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                      </StackPanel>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
       </ItemsControl>
 
       <ItemsControl ItemsSource="{Binding CoreGroups}">
@@ -62,11 +62,11 @@
               </Grid>
               <ItemsControl ItemsSource="{Binding Cores}">
                 <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                  <ItemsPanelTemplate><WrapPanel ItemSpacing="12" LineSpacing="12" /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="hexa:HexaCoreCardModel">
-                    <Border Classes="panel" Padding="14" Width="250" Margin="0,0,12,12">
+                    <Border Classes="panel" Width="250">
                       <StackPanel Spacing="8">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                           <TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
@@ -85,48 +85,10 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
-      <ItemsControl ItemsSource="{Binding PresetStatSections}">
+      <ItemsControl ItemsSource="{Binding PresetStatSections}" ItemTemplate="{StaticResource StatSection}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="hexa:HexaStatSectionModel">
-            <StackPanel Spacing="12">
-              <TextBlock Classes="section" Text="{Binding Title}" />
-              <ItemsControl ItemsSource="{Binding Cores}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="hexa:HexaStatCardModel">
-                    <Border Classes="panel" Padding="14" Width="280" Margin="0,0,12,12">
-                      <StackPanel Spacing="8">
-                        <Grid ColumnDefinitions="*,Auto">
-                          <TextBlock Classes="section" Text="{Binding Title}" />
-                          <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="{Binding GradeText}" IsVisible="{Binding HasGrade}" />
-                        </Grid>
-                        <Border Height="1" Background="{StaticResource LineBrush}" />
-                        <ItemsControl ItemsSource="{Binding Lines}">
-                          <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
-                          </ItemsControl.ItemsPanel>
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="hexa:HexaStatLineModel">
-                              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                <TextBlock Classes="secondary" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="1" Classes="number" Text="{Binding Value}" />
-                              </Grid>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                      </StackPanel>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
       </ItemsControl>
     </StackPanel>
   </ScrollViewer>

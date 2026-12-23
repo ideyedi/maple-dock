@@ -5,7 +5,7 @@
              x:Class="MapleDock.App.Hexa.SymbolsView"
              x:DataType="hexa:SymbolsModel">
   <ScrollViewer>
-    <ItemsControl ItemsSource="{Binding Sections}" Margin="20">
+    <ItemsControl ItemsSource="{Binding Sections}" Margin="16">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate><StackPanel Spacing="24" /></ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>
@@ -18,11 +18,11 @@
             </Grid>
             <ItemsControl ItemsSource="{Binding Items}">
               <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                <ItemsPanelTemplate><WrapPanel ItemSpacing="12" LineSpacing="12" /></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="hexa:SymbolCardModel">
-                  <Border Classes="panel" Padding="14" Width="250" Margin="0,0,12,12">
+                  <Border Classes="panel" Width="250">
                     <StackPanel Spacing="10">
                       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                         <Border Width="52" Height="52" Padding="6" CornerRadius="8"
