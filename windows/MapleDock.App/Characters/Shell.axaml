@@ -92,11 +92,11 @@
                                   IsVisible="{Binding SwitcherWorldImage, Converter={x:Static ObjectConverters.IsNotNull}}"
                                   RenderOptions.BitmapInterpolationMode="None" />
               <StackPanel Grid.Column="1" Spacing="2">
-                <StackPanel Orientation="Horizontal" Spacing="5">
+                <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left">
                   <TextBlock Text="{Binding SwitcherName}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Text="★" FontSize="12" Foreground="{StaticResource StarBrush}"
+                  <TextBlock Grid.Column="1" Text="★" FontSize="12" Foreground="{StaticResource StarBrush}" Margin="5,0,0,0"
                              IsVisible="{Binding SwitcherIsMain}" VerticalAlignment="Center" />
-                </StackPanel>
+                </Grid>
                 <TextBlock Classes="secondary number" FontSize="12" Text="{Binding SwitcherSubtitle}" TextTrimming="CharacterEllipsis" />
               </StackPanel>
               <shared:LineIcon Grid.Column="2" Data="{StaticResource ChevronDownIcon}" Foreground="{StaticResource SecondaryBrush}" />
@@ -203,11 +203,11 @@
                   </Canvas>
                 </Border>
                 <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                  <StackPanel Orientation="Horizontal" Spacing="5">
-                    <TextBlock Text="{Binding Character.Name}" />
-                    <TextBlock Text="★" FontSize="11" Foreground="{StaticResource StarBrush}"
+                  <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left">
+                    <TextBlock Text="{Binding Character.Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" Text="★" FontSize="11" Foreground="{StaticResource StarBrush}" Margin="5,0,0,0"
                                IsVisible="{Binding IsMain}" VerticalAlignment="Center" />
-                  </StackPanel>
+                  </Grid>
                   <Grid ColumnDefinitions="Auto,*">
                     <shared:RemoteImage Address="{Binding WorldImage}" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center"
                                         IsVisible="{Binding WorldImage, Converter={x:Static ObjectConverters.IsNotNull}}"

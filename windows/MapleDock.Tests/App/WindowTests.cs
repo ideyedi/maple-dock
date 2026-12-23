@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -19,6 +20,24 @@ namespace MapleDock.Tests.App;
 
 public class WindowTests : StoreTests
 {
+    [AvaloniaFact]
+    public async Task 사이드바의_긴_이름은_레벨과_겹치지_않는다()
+    {
+        var name = new string('W', 12);
+        var list = $$"""{"account_list":[{"character_list":[{"ocid":"a","character_name":"{{name}}","world_name":"스카니아","character_class":"비숍","character_level":299}]}]}""";
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(address => address.AbsolutePath.EndsWith("character/list", StringComparison.Ordinal) ? (200, list) : Server.Answer(address)));
+        var window = new MainWindow { DataContext = app.Main };
+        window.Show();
+        await Until(() => app.Names.Any() && !app.Library.IsLoading);
+        await Until(() => Find<ListBox>(window, "List")!.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == name));
+
+        var texts = Find<ListBox>(window, "List")!.GetVisualDescendants().OfType<TextBlock>().ToList();
+        var level = texts.Single(text => text.Text == "299");
+        var label = texts.Single(text => text.Text == name);
+        Assert.True(label.TranslatePoint(new(label.Bounds.Width, 0), window)!.Value.X <= level.TranslatePoint(default, window)!.Value.X);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public async Task 캐릭터와_설정_화면이_그려진다()
     {
