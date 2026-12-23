@@ -21,7 +21,6 @@
           <!-- 고른 줄은 왼쪽에 주황 표시줄을 세운다. -->
           <Style Selector="Border.mark"><Setter Property="Background" Value="Transparent" /></Style>
           <Style Selector="ListBoxItem:selected Border.mark"><Setter Property="Background" Value="{StaticResource MapleBrush}" /></Style>
-          <Style Selector="ListBoxItem:selected TextBlock.navicon"><Setter Property="Foreground" Value="{StaticResource MapleBrush}" /></Style>
         </DockPanel.Styles>
         <StackPanel DockPanel.Dock="Top" Margin="12,12,12,4" Spacing="8">
           <!-- 메이플 핸즈 스타일의 서버·캐릭터 선택기 -->
@@ -78,7 +77,7 @@
                                     <TextBlock Classes="secondary" FontSize="11" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
                                   </StackPanel>
                                   <TextBlock Grid.Column="2" Classes="secondary number" FontSize="11" Text="{Binding LevelText}" VerticalAlignment="Center" />
-                                  <TextBlock Grid.Column="3" Classes="icon" Text="&#xE73E;" FontSize="12" Foreground="{StaticResource MapleBrush}"
+                                  <shared:LineIcon Grid.Column="3" Data="{StaticResource CheckIcon}" Foreground="{StaticResource MapleBrush}"
                                              IsVisible="{Binding IsActive}" />
                                 </Grid>
                               </Button>
@@ -108,7 +107,7 @@
                 </StackPanel>
                 <TextBlock Classes="secondary number" FontSize="12" Text="{Binding SwitcherSubtitle}" TextTrimming="CharacterEllipsis" />
               </StackPanel>
-              <TextBlock Grid.Column="2" Classes="icon" Text="&#xE70D;" FontSize="11" Foreground="{StaticResource MutedBrush}" />
+              <shared:LineIcon Grid.Column="2" Data="{StaticResource ChevronDownIcon}" Foreground="{StaticResource SecondaryBrush}" />
             </Grid>
           </Button>
 
@@ -116,7 +115,7 @@
             <Button Command="{Binding SyncCommand}" AutomationProperties.Name="불러오기" ToolTip.Tip="API 키의 계정에 있는 캐릭터를 불러옵니다"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBlock Classes="icon" Text="&#xE895;" FontSize="13" />
+                <shared:LineIcon Data="{StaticResource DownloadIcon}" />
                 <TextBlock Text="불러오기" />
               </StackPanel>
             </Button>
@@ -139,7 +138,7 @@
                 </Flyout>
               </Button.Flyout>
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBlock Classes="icon" Text="&#xE710;" FontSize="13" />
+                <shared:LineIcon Data="{StaticResource PlusIcon}" />
                 <TextBlock Text="추가" />
               </StackPanel>
             </Button>
@@ -154,7 +153,7 @@
                   IsVisible="{Binding Errors.HasNew}" AutomationProperties.Name="{Binding Errors.NewText}"
                   ToolTip.Tip="설정에서 오류 기록을 봅니다">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <TextBlock Classes="icon" Text="&#xE7BA;" FontSize="12" Foreground="{StaticResource ErrorBrush}" />
+              <shared:LineIcon Data="{StaticResource WarningIcon}" Width="14" Height="14" Foreground="{StaticResource ErrorBrush}" />
               <TextBlock Classes="secondary number" FontSize="12" Text="{Binding Errors.NewText}" />
             </StackPanel>
           </Button>
@@ -171,13 +170,14 @@
             <DataTemplate x:DataType="characters:PageItem">
               <Grid ColumnDefinitions="Auto,Auto,*,Auto" Background="Transparent">
                 <Border Classes="mark" Width="3" CornerRadius="2" Margin="0,9" />
-                <TextBlock Grid.Column="1" Classes="icon navicon" Text="{Binding Glyph}" FontSize="15" Margin="12,0,10,0"
-                           Foreground="{StaticResource SecondaryBrush}" />
+                <Image Grid.Column="1" Source="{Binding Icon}" Width="22" Height="22" Margin="9,0,8,0" />
                 <TextBlock Grid.Column="2" Text="{Binding Title}" VerticalAlignment="Center" Margin="0,9" />
                 <!-- 옥션은 캐릭터를 보면서 쓰는 일이 많아 바로 옆에 나란히 여는 버튼을 둔다. -->
-                <Button x:Name="SplitButton" AutomationProperties.Name="옥션을 옆에 나란히 열기" Grid.Column="3" Classes="ghost icon" Content="&#xE90D;" Margin="0,0,4,0" Width="28" Height="28"
+                <Button x:Name="SplitButton" AutomationProperties.Name="옥션을 옆에 나란히 열기" Grid.Column="3" Classes="ghost icon" Margin="0,0,4,0" Width="28" Height="28"
                         IsVisible="{Binding IsAuction}" Click="OnToggleSplit"
-                        ToolTip.Tip="캐릭터 화면 옆에 나란히 열기 · 닫기" />
+                        ToolTip.Tip="캐릭터 화면 옆에 나란히 열기 · 닫기">
+                  <shared:LineIcon Data="{StaticResource ColumnsIcon}" />
+                </Button>
               </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>

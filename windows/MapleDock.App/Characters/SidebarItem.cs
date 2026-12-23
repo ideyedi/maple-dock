@@ -1,3 +1,4 @@
+using Avalonia.Media;
 using MapleDock.App.Shared;
 using MapleDock.Core.Storage;
 
@@ -48,13 +49,12 @@ public sealed record PageItem(Destination Destination, string Title) : SidebarIt
 {
     public override string AccessibleName => Title;
 
-    /// <summary>Segoe Fluent Icons 의 그림 글자.</summary>
-    public string Glyph => Destination switch
+    public IImage Icon => AppAssets.Menu(Destination switch
     {
-        Destination.Enhancement => "\uE9D2",
-        Destination.Auction => "\uE719",
-        _ => "\uE713",
-    };
+        Destination.Enhancement => "enhancement",
+        Destination.Auction => "auction",
+        _ => "settings",
+    });
 
     public bool IsAuction => Destination == Destination.Auction;
 }

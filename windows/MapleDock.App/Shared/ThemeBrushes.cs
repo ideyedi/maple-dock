@@ -9,8 +9,8 @@ internal static class ThemeBrushes
     public static readonly IBrush Primary = new ImmutableSolidColorBrush(Color.Parse("#F2EFE9"));
     public static readonly IBrush Secondary = new ImmutableSolidColorBrush(Color.Parse("#A7AFBD"));
     public static readonly IBrush Muted = new ImmutableSolidColorBrush(Color.Parse("#7C8594"));
-    public static readonly IBrush Surface = new ImmutableSolidColorBrush(Color.Parse("#19202A"));
-    public static readonly IBrush Raised = new ImmutableSolidColorBrush(Color.Parse("#232C39"));
+    public static readonly IBrush Surface = new ImmutableSolidColorBrush(Color.Parse("#1E2531"));
+    public static readonly IBrush Raised = new ImmutableSolidColorBrush(Color.Parse("#2B3546"));
     public static readonly IBrush Line = new ImmutableSolidColorBrush(Color.Parse("#16FFFFFF"));
     public static readonly IBrush Maple = new ImmutableSolidColorBrush(Color.Parse("#F68600"));
     public static readonly IBrush Star = new ImmutableSolidColorBrush(Color.Parse("#FFCC33"));
