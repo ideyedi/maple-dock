@@ -76,11 +76,14 @@ internal sealed class BossCutModel(BossTable table, CombatState state, string jo
         [
             .. hasCut
                 ? [$"혼자 {table.Minutes}분에 잡는 데 필요한 전투력", $"노도핑 {Range(none)}", $"흙도핑 {Range(cheap)}", $"풀도핑 {Range(full)} (다른 사이트의 컷은 대개 이 기준)"]
-                : (string[])["셈한 값이 실제 기록과 맞지 않는 보스라 필요 전투력을 보이지 않습니다"],
-            boss.Clears > 0 ? $"이 보스를 혼자 잡은 기록 {boss.Clears}건이 식에 들어 있습니다" : "이 보스를 혼자 잡은 기록이 없어 다른 보스의 기록에 맞춘 식으로만 셈했습니다",
+                : (string[])["셈한 값이 실제 기록이나 다른 사이트의 컷과 맞지 않아 필요 전투력을 보이지 않습니다"],
+            .. !hasCut ? (string[])[]
+                : [boss.Clears > 0 ? $"이 보스를 혼자 잡은 기록 {boss.Clears}건이 식에 들어 있습니다" : "이 보스를 혼자 잡은 기록이 없어 다른 보스의 기록에 맞춘 식으로만 셈했습니다"],
             .. boss.Caution == BossCaution.Margin ? ["전투력이 남아도 실패할 수 있는 보스입니다"] : (string[])[],
             .. facts,
         ];
+        // 식이 맞지 않는 보스는 아주 크게 남거나 모자랄 때만 결과를 말한다.
+        if (!hasCut && cheap.Verdict is BossVerdict.Varies or BossVerdict.Tight) return Blocked("어림 못 함", string.Join('\n', tips), shortage);
         return new BossCutCell(
             none.Verdict == cheap.Verdict ? [Line("", none)] : [Line("노도핑 ", none), Line("흙도핑 ", cheap)],
             hasCut ? [$"노도핑 {Range(none)}", $"흙도핑 {Range(cheap)}"] : [],

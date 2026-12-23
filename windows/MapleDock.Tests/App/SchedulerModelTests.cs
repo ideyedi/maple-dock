@@ -98,7 +98,7 @@ public class SchedulerModelTests
         Assert.Null(Row(model, "시험 보스").Cut);
 
         model.SelectBossFilterCommand.Execute(BossFilter.WorthTrying);
-        Assert.Equal(["진 힐라", "스우", "루시드"], model.Sections.Single().Entries.Select(row => row.FullName));
+        Assert.Equal(["진 힐라", "스우"], model.Sections.Single().Entries.Select(row => row.FullName));
     }
 
     [Fact]
@@ -111,11 +111,15 @@ public class SchedulerModelTests
     }
 
     [Fact]
-    public void 전투력_말고_다른_것이_성패를_가르는_보스는_필요_전투력을_보이지_않는다()
+    public void 식이_맞지_않는_보스는_아주_크게_남거나_모자랄_때만_결과를_말한다()
     {
         var cell = Row(new SchedulerModel(Bosses, Cut(State)), "루시드").Cut!;
         Assert.Empty(cell.Ranges);
+        Assert.Equal("어림 못 함", cell.Lines.Single().Text);
+        Assert.False(cell.IsWorthTrying);
         Assert.Contains("45초", cell.Tip);
+        Assert.DoesNotContain("혼자 잡은 기록", cell.Tip);
+        Assert.Equal(["부족"], Lines(new SchedulerModel(Bosses, Cut(State with { Power = 5_000_000 })), "루시드"));
         Assert.Equal(["넉넉함"], Lines(new SchedulerModel(Bosses, Cut(State with { Power = 900_000_000 })), "루시드"));
     }
 
