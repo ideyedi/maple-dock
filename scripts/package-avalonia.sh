@@ -35,6 +35,9 @@ for name in MapleDock ${^libraries}.dylib; do
     strip -S "$code/$name" 2>/dev/null
 done
 
+# 함께 넣은 서체와 선 그림의 이용 조건이라 빠지면 묶지 않는다.
+cp "$build/out/THIRD-PARTY-NOTICES.txt" "$app/Contents/Resources/"
+
 icons="$build/AppIcon.iconset"
 mkdir "$icons"
 source_icons="$root/MapleDock/MapleDock/Assets.xcassets/AppIcon.appiconset"
