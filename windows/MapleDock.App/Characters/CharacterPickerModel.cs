@@ -67,9 +67,9 @@ internal sealed partial class CharacterPickerModel(ApiAccess access, SnapshotSto
                     if (await store.LatestAsync(CharacterResource.Basic, ocid) is { Value.Image: { } image }) Show(ocid, image);
                     else failed.Add(ocid);
                 }
-                catch (OpenApiException error) when (error.Failure is OpenApiFailure.InvalidIdentifier or OpenApiFailure.DataNotReady)
+                catch (Exception error) when (SnapshotLoader.IsLimitedToCharacter(error))
                 {
-                    // 오래 접속하지 않은 캐릭터는 조회되지 않는다. 직업 그림을 그대로 둔다.
+                    // 오래 접속하지 않은 캐릭터는 조회되지 않는다. 직업 그림을 그대로 두고 다음 캐릭터로 넘어간다.
                     failed.Add(ocid);
                 }
             }
@@ -110,10 +110,13 @@ internal sealed partial class CharacterCard(CharacterItem item, bool isActive) :
 
     /// <summary>게임 속 모습. 받기 전에는 null 이고, 그동안 직업 그림을 보인다.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasImage))]
+    [NotifyPropertyChangedFor(nameof(HasImage), nameof(HasNothing))]
     public partial Uri? Image { get; set; }
 
     public bool HasImage => Image is not null;
+
+    /// <summary>2차 직업처럼 직업 그림도 없는 캐릭터.</summary>
+    public bool HasNothing => Image is null && Item.JobCard is null;
     public string LevelText => $"Lv. {Item.Character.Level}";
     public string StarGlyph => Item.IsMain ? "★" : "☆";
 }

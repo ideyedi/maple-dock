@@ -178,10 +178,11 @@ public class MainModelTests : StoreTests
         Assert.Equal(["시험둘", "시험셋"], app.Names);
     }
 
-    [Fact]
-    public async Task 그림을_받지_못한_캐릭터가_있어도_나머지는_받고_되풀이해_부르지_않는다()
+    [Theory]
+    [InlineData("OPENAPI00003"), InlineData("OPENAPI00004"), InlineData("OPENAPI00009")]
+    public async Task 그림을_받지_못한_캐릭터가_있어도_나머지는_받고_되풀이해_부르지_않는다(string code)
     {
-        var server = new StubTransport(address => address.Resource() == "basic" && address.Query("ocid") == "ocid-2" ? (400, Stub.Error("OPENAPI00003")) : Server.Answer(address));
+        var server = new StubTransport(address => address.Resource() == "basic" && address.Query("ocid") == "ocid-2" ? (400, Stub.Error(code)) : Server.Answer(address));
         var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server);
         await app.Main.OpenAsync();
         await Until(() => app.Main.Detail is CharacterModel { IsRefreshing: false });

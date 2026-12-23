@@ -46,6 +46,8 @@
               </Canvas>
               <shared:RemoteImage Address="{Binding Item.JobCard}" Width="112" Opacity="0.55" VerticalAlignment="Bottom" HorizontalAlignment="Center"
                                   IsVisible="{Binding !HasImage}" RenderOptions.BitmapInterpolationMode="HighQuality" />
+              <TextBlock Classes="muted" FontSize="12" Text="그림 없음" IsVisible="{Binding HasNothing}"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Panel>
             <StackPanel Margin="12,4,12,10" Spacing="2">
               <TextBlock x:Name="CardName" Text="{Binding Item.Character.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
