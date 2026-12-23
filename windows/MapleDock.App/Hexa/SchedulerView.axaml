@@ -1,10 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:hexa="using:MapleDock.App.Hexa"
+             xmlns:shared="using:MapleDock.App.Shared"
              x:Class="MapleDock.App.Hexa.SchedulerView"
              x:DataType="hexa:SchedulerModel">
   <ScrollViewer>
-    <StackPanel Margin="20" Spacing="16">
+    <StackPanel Margin="16" Spacing="12">
       <Grid ColumnDefinitions="*,Auto">
         <CheckBox Content="인게임 등록 항목만 보기" IsChecked="{Binding RegisteredOnly}" />
         <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding CrystalSummary}"
@@ -16,7 +17,7 @@
 
       <ItemsControl ItemsSource="{Binding Sections}">
         <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><StackPanel Spacing="16" /></ItemsPanelTemplate>
+          <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="hexa:SchedulerSectionModel">
@@ -26,18 +27,11 @@
                   <TextBlock Classes="section" Text="{Binding Title}" VerticalAlignment="Center" />
                   <ItemsControl Grid.Column="1" ItemsSource="{Binding BossFilters}" IsVisible="{Binding ShowsBossFilters}" VerticalAlignment="Center">
                     <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                      <ItemsPanelTemplate><WrapPanel ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="hexa:BossFilterTab">
-                        <Button Content="{Binding Title}"
-                                Background="{Binding Background}"
-                                BorderBrush="{Binding BorderBrush}"
-                                BorderThickness="1"
-                                Padding="8,3"
-                                FontSize="11"
-                                Tag="{Binding Filter}"
-                                Click="OnSelectBossFilter" />
+                        <Button Classes="choice" Classes.selected="{Binding IsSelected}" Content="{Binding Title}" Tag="{Binding Filter}" Click="OnSelectBossFilter" />
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
@@ -56,14 +50,17 @@
 
                 <ItemsControl ItemsSource="{Binding Entries}">
                   <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                    <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="hexa:SchedulerEntryRow">
                       <Border Background="{StaticResource BackgroundBrush}" CornerRadius="8"
-                              Padding="10,8" Width="230" Margin="0,0,10,10">
+                              Padding="10,8" Width="230">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                          <TextBlock Text="{Binding IconGlyph}" Foreground="{Binding IconBrush}" FontWeight="Bold" VerticalAlignment="Center" />
+                          <Panel Width="16" VerticalAlignment="Center">
+                            <shared:LineIcon Data="{StaticResource CheckIcon}" Foreground="{StaticResource MapleBrush}" IsVisible="{Binding IsComplete}" />
+                            <Ellipse Width="10" Height="10" Stroke="{StaticResource SecondaryBrush}" StrokeThickness="1.5" IsVisible="{Binding !IsComplete}" />
+                          </Panel>
                           <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FullName}" />
                             <TextBlock Classes="muted" FontSize="11" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />

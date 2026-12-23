@@ -7,7 +7,7 @@
   <!-- 넓으면 좌우로, 좁으면(옥션을 옆에 열었을 때) 위아래로 나눈다. 배치는 코드에서 폭을 보고 바꾼다. -->
   <Grid x:Name="Layout" ColumnDefinitions="324,*" ColumnSpacing="24" Margin="16,0">
     <!-- 프리셋 + 슬롯 그리드 + 장비 요약 통계 -->
-    <ScrollViewer x:Name="SlotsPane">
+    <ScrollViewer>
       <StackPanel Margin="0,16" Spacing="12">
         <StackPanel Spacing="8">
           <ItemsControl ItemsSource="{Binding PresetTabs}">
@@ -68,10 +68,10 @@
         <Border Classes="panel">
           <StackPanel Spacing="14">
             <StackPanel Spacing="8">
-              <Grid ColumnDefinitions="*,Auto">
+              <shared:BaselineGrid ColumnDefinitions="*,Auto">
                 <TextBlock Classes="section" Text="스타포스" />
                 <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding TotalStarforceText}" />
-              </Grid>
+              </shared:BaselineGrid>
               <ItemsControl ItemsSource="{Binding StarforceRows}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
@@ -92,22 +92,22 @@
             </StackPanel>
             <Border Height="1" Background="{StaticResource LineBrush}" />
             <StackPanel Spacing="8">
-              <Grid ColumnDefinitions="*,64,64">
+              <shared:BaselineGrid ColumnDefinitions="*,64,64">
                 <TextBlock Classes="section" Text="잠재능력 등급" />
                 <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="잠재" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="에디셔널" HorizontalAlignment="Right" />
-              </Grid>
+              </shared:BaselineGrid>
               <ItemsControl ItemsSource="{Binding GradeRows}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="equipment:GradeRowModel">
-                    <Grid ColumnDefinitions="*,64,64">
+                    <shared:BaselineGrid ColumnDefinitions="*,64,64">
                       <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" />
                       <TextBlock Grid.Column="1" Classes="number" Text="{Binding Potential}" Foreground="{Binding PotentialBrush}" HorizontalAlignment="Right" />
                       <TextBlock Grid.Column="2" Classes="number" Text="{Binding AdditionalPotential}" Foreground="{Binding AdditionalBrush}" HorizontalAlignment="Right" />
-                    </Grid>
+                    </shared:BaselineGrid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
@@ -121,12 +121,12 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="equipment:OptionTotalRowModel">
-                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                    <shared:BaselineGrid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
                       <TextBlock Classes="secondary" FontSize="13" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
                       <TextBlock Grid.Column="1" Classes="number" FontSize="13" Text="{Binding Value}" />
                       <TextBlock Grid.Column="2" Classes="number" FontSize="12" Text="{Binding DeltaText}"
                                  Foreground="{Binding DeltaBrush}" IsVisible="{Binding HasDelta}" />
-                    </Grid>
+                    </shared:BaselineGrid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
@@ -174,14 +174,14 @@
 
             <StackPanel Spacing="8" IsVisible="{Binding HasOptions}">
               <Border Height="1" Background="{StaticResource LineBrush}" />
-              <Grid ColumnDefinitions="96,1.5*,*,*,*,*" ColumnSpacing="4">
+              <shared:BaselineGrid ColumnDefinitions="96,1.5*,*,*,*,*" ColumnSpacing="4">
                 <TextBlock Classes="secondary" FontSize="12" Text="옵션" />
                 <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="총합" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="기본" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="3" FontSize="12" Foreground="{StaticResource AdditionalOptionBrush}" Text="추가" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="4" FontSize="12" Foreground="{StaticResource ScrollOptionBrush}" Text="주문서" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="5" FontSize="12" Foreground="{StaticResource StarBrush}" Text="★" ToolTip.Tip="스타포스" HorizontalAlignment="Right" />
-              </Grid>
+              </shared:BaselineGrid>
               <Border Height="1" Background="{StaticResource LineBrush}" />
               <ItemsControl ItemsSource="{Binding Options}">
                 <ItemsControl.ItemsPanel>
@@ -189,14 +189,14 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="equipment:ItemOptionRow">
-                    <Grid ColumnDefinitions="96,1.5*,*,*,*,*" ColumnSpacing="4">
+                    <shared:BaselineGrid ColumnDefinitions="96,1.5*,*,*,*,*" ColumnSpacing="4">
                       <TextBlock Text="{Binding Label}" />
                       <TextBlock Grid.Column="1" Classes="number" FontWeight="Medium" Text="{Binding Total}" HorizontalAlignment="Right" />
                       <TextBlock Grid.Column="2" Classes="secondary number" Text="{Binding Base}" HorizontalAlignment="Right" />
                       <TextBlock Grid.Column="3" Classes="number" Foreground="{StaticResource AdditionalOptionBrush}" Text="{Binding Additional}" HorizontalAlignment="Right" />
                       <TextBlock Grid.Column="4" Classes="number" Foreground="{StaticResource ScrollOptionBrush}" Text="{Binding Scroll}" HorizontalAlignment="Right" />
                       <TextBlock Grid.Column="5" Classes="number" Foreground="{StaticResource StarBrush}" Text="{Binding StarforceBonus}" HorizontalAlignment="Right" />
-                    </Grid>
+                    </shared:BaselineGrid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
@@ -251,12 +251,12 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="equipment:PresetComparisonRow">
-                <Grid ColumnDefinitions="68,*,Auto,Auto" ColumnSpacing="12">
+                <shared:BaselineGrid ColumnDefinitions="68,*,Auto,Auto" ColumnSpacing="12">
                   <TextBlock Classes="secondary" Text="{Binding Label}" />
                   <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="2" Classes="number" Text="{Binding StarforceText}" Foreground="{StaticResource StarBrush}" IsVisible="{Binding HasStarforce}" />
                   <TextBlock Grid.Column="3" Text="{Binding GradeText}" Foreground="{Binding GradeBrush}" IsVisible="{Binding HasGrade}" />
-                </Grid>
+                </shared:BaselineGrid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>

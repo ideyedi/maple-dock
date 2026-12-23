@@ -15,11 +15,7 @@ public enum BossFilter
     Daily,
 }
 
-internal sealed record BossFilterTab(BossFilter Filter, string Title, bool IsSelected)
-{
-    public IBrush Background => IsSelected ? ThemeBrushes.Raised : ThemeBrushes.Surface;
-    public IBrush BorderBrush => IsSelected ? ThemeBrushes.Maple : ThemeBrushes.Line;
-}
+internal sealed record BossFilterTab(BossFilter Filter, string Title, bool IsSelected);
 
 /// <param name="Name">칸에 보일 이름. 되풀이되는 말머리는 뗀다.</param>
 /// <param name="FullName">받은 그대로의 이름. 툴팁에 보인다.</param>
@@ -28,8 +24,7 @@ internal sealed record SchedulerEntryRow(
     string FullName,
     string? Detail,
     string? CountText,
-    string IconGlyph,
-    IBrush IconBrush,
+    bool IsComplete,
     IBrush NameBrush,
     IBrush CountBrush)
 {
@@ -46,8 +41,7 @@ internal sealed record SchedulerEntryRow(
             entry.Name,
             detailParts.Count > 0 ? string.Join(" · ", detailParts) : null,
             entry.CountText,
-            entry.IsComplete ? "✓" : "○",
-            entry.IsComplete ? ThemeBrushes.Maple : ThemeBrushes.Secondary,
+            entry.IsComplete,
             entry.IsComplete ? ThemeBrushes.Secondary : ThemeBrushes.Primary,
             entry.IsComplete ? ThemeBrushes.Maple : ThemeBrushes.Secondary);
     }

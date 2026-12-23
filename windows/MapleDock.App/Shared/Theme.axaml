@@ -92,7 +92,7 @@
     <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#16FFFFFF" />
     <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#1E2531" />
 
-    <!-- 목록의 선택은 색으로 채우지 않고 한 단 올라온 면으로 보인다. 주황은 왼쪽 표시줄에만 쓴다. -->
+    <!-- 목록의 선택은 색으로 채우지 않고 한 단 올라온 면으로 보인다.  -->
     <SolidColorBrush x:Key="SystemControlHighlightListLowBrush" Color="#12FFFFFF" />
     <SolidColorBrush x:Key="SystemControlHighlightListMediumBrush" Color="#0AFFFFFF" />
     <SolidColorBrush x:Key="SystemControlHighlightListAccentLowBrush" Color="#2B3546" />
@@ -230,17 +230,8 @@
     <Setter Property="CornerRadius" Value="12" />
     <Setter Property="Padding" Value="16" />
   </Style>
-  <!-- 월드·직업처럼 짧은 속성을 나란히 보일 때 쓰는 작은 표. -->
-  <Style Selector="Border.chip">
-    <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
-    <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Padding" Value="8,3" />
-  </Style>
-  <Style Selector="Border.chip TextBlock">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="Foreground" Value="{StaticResource SecondaryBrush}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
+  <!-- 흐린 글자는 카드 위에서 대비가 모자라 한 단계 밝게 쓴다. -->
+  <Style Selector="Border.panel TextBlock.muted"><Setter Property="Foreground" Value="{StaticResource SecondaryBrush}" /></Style>
   <!-- 화면 위쪽에 뜨는 알림 띠. -->
   <Style Selector="Border.banner">
     <Setter Property="Background" Value="{StaticResource MapleSoftBrush}" />

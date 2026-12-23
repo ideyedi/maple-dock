@@ -25,7 +25,7 @@ public sealed partial class EquipmentView : UserControl
         var stacked = width < SideBySideWidth;
         if (stacked == isStacked) return;
         isStacked = stacked;
-        SideBySide.Arrange(Layout, SlotsPane, DetailPane, "324,*", stacked);
+        SideBySide.Arrange(Layout, DetailPane, "324,*", stacked);
     }
 
     private void OnSelectPreset(object? sender, RoutedEventArgs e)

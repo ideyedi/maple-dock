@@ -38,10 +38,10 @@
                           </ItemsControl.ItemsPanel>
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="overview:StatLine">
-                              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                              <shared:BaselineGrid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                 <TextBlock Classes="secondary" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Grid.Column="1" Classes="number" Text="{Binding Value}" FontWeight="Medium" />
-                              </Grid>
+                              </shared:BaselineGrid>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>

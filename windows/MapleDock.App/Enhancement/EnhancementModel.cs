@@ -17,11 +17,7 @@ public enum EnhancementPeriod
     Quarter = 90,
 }
 
-internal sealed record EnhancementPeriodTab(EnhancementPeriod Period, string Title, bool IsSelected)
-{
-    public IBrush Background => IsSelected ? ThemeBrushes.Raised : ThemeBrushes.Surface;
-    public IBrush BorderBrush => IsSelected ? ThemeBrushes.Maple : ThemeBrushes.Line;
-}
+internal sealed record EnhancementPeriodTab(EnhancementPeriod Period, string Title, bool IsSelected);
 
 internal sealed record CharacterFilterChoice(string? Name, string Label);
 
@@ -111,10 +107,7 @@ internal sealed partial class EnhancementModel : ObservableObject
     public partial bool IsEmpty { get; private set; }
 
     [ObservableProperty]
-    public partial string EmptyTitle { get; private set; } = "";
-
-    [ObservableProperty]
-    public partial string? EmptyDescription { get; private set; }
+    public partial Guide? EmptyGuide { get; private set; }
 
     [ObservableProperty]
     public partial string StarforceSummary { get; private set; } = "";
@@ -303,8 +296,9 @@ internal sealed partial class EnhancementModel : ObservableObject
         HasStatistics = !empty;
         if (empty)
         {
-            EmptyTitle = isComplete ? "이 기간에는 강화하지 않았습니다" : "받아 둔 강화 이력이 없습니다";
-            EmptyDescription = isComplete ? null : "위의 이력 받기를 누르면 어제까지의 이력을 받아 옵니다.";
+            EmptyGuide = isComplete
+                ? new Guide("이 기간에는 강화하지 않았습니다")
+                : new Guide("받아 둔 강화 이력이 없습니다", "위의 이력 받기를 누르면 어제까지의 이력을 받아 옵니다.", GuideArt.History);
             // 앞서 보던 기간의 표가 빈 안내 옆에 남지 않게 한다.
             (Tiles, CharacterRows, DayBars, ShowsCharacterRows) = ([], [], [], false);
             return;

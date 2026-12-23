@@ -4,23 +4,16 @@
              x:Class="MapleDock.App.Growth.GrowthView"
              x:DataType="growth:GrowthModel">
   <ScrollViewer>
-    <StackPanel Margin="20" Spacing="16">
+    <StackPanel Margin="16" Spacing="12">
       <!-- 좁으면 상태와 버튼이 아랫줄로 넘어간다. -->
       <WrapPanel ItemSpacing="12" LineSpacing="8">
         <ItemsControl ItemsSource="{Binding RangeTabs}">
           <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="growth:RangeTab">
-              <Button Content="{Binding Title}"
-                      Background="{Binding Background}"
-                      BorderBrush="{Binding BorderBrush}"
-                      BorderThickness="1"
-                      Padding="12,6"
-                      FontSize="12"
-                      Tag="{Binding Range}"
-                      Click="OnSelectRange" />
+              <Button Classes="choice" Classes.selected="{Binding IsSelected}" Content="{Binding Title}" Tag="{Binding Range}" Click="OnSelectRange" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -44,13 +37,9 @@
       <TextBlock Classes="secondary" Text="{Binding Notice}" TextWrapping="Wrap"
                  IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,80" Spacing="8"
-                  IsVisible="{Binding IsEmpty}">
-        <TextBlock Text="저장된 과거 기록이 없습니다" FontSize="18" FontWeight="SemiBold" TextAlignment="Center" />
-        <TextBlock Classes="secondary" Text="위의 기록 채우기를 누르면 어제까지의 기록을 받아 옵니다." TextAlignment="Center" />
-      </StackPanel>
+      <ContentControl Content="{Binding EmptyGuide}" Margin="0,24" IsVisible="{Binding IsEmpty}" />
 
-      <StackPanel Spacing="16" IsVisible="{Binding HasRecords}">
+      <StackPanel Spacing="12" IsVisible="{Binding HasRecords}">
         <Border Classes="panel">
           <StackPanel Spacing="12">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">

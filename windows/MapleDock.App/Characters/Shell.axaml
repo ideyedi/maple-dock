@@ -34,15 +34,13 @@
                       </ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="app:PickerWorldChip">
-                          <Button Padding="10,5" CornerRadius="14"
-                                  Background="{Binding Background}"
-                                  BorderBrush="{Binding BorderBrush}" BorderThickness="1"
+                          <Button Classes="choice" Classes.selected="{Binding IsSelected}"
                                   Tag="{Binding Name}" Click="OnSelectWorldChip">
                             <StackPanel Orientation="Horizontal" Spacing="4">
                               <shared:RemoteImage Address="{Binding Icon}" Width="14" Height="14"
                                                   IsVisible="{Binding HasIcon}"
                                                   RenderOptions.BitmapInterpolationMode="None" />
-                              <TextBlock FontSize="12" Text="{Binding Label}" Foreground="{Binding Foreground}" />
+                              <TextBlock Text="{Binding Label}" />
                             </StackPanel>
                           </Button>
                         </DataTemplate>

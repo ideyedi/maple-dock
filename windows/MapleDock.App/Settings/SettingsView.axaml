@@ -4,7 +4,7 @@
              x:Class="MapleDock.App.Settings.SettingsView"
              x:DataType="settings:SettingsModel">
   <ScrollViewer>
-    <StackPanel MaxWidth="600" HorizontalAlignment="Left" Margin="24,20" Spacing="16">
+    <StackPanel MaxWidth="600" HorizontalAlignment="Left" Margin="16" Spacing="12">
       <TextBlock Classes="title" Text="설정" />
       <Border Classes="panel">
         <StackPanel Spacing="12">
@@ -28,7 +28,7 @@
             <Button Grid.Column="2" Content="키 삭제" Command="{Binding DeleteCommand}" />
           </Grid>
           <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="키는 이 PC에 암호화해 저장합니다. 다른 윈도우 사용자는 읽을 수 없지만, 같은 사용자로 실행되는 다른 프로그램은 읽을 수 있습니다." />
+          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="키는 이 기기에 암호화해 저장합니다. 이 기기의 다른 사용자는 읽을 수 없지만, 같은 사용자로 실행되는 다른 프로그램은 읽을 수 있습니다." />
           <HyperlinkButton Content="키 발급받기" NavigateUri="{Binding IssueAddress}" Padding="0" />
         </StackPanel>
       </Border>
@@ -53,7 +53,7 @@
         <StackPanel Spacing="12">
           <TextBlock Classes="section" Text="웹 옥션" />
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding !Auction.IsConfirmingClear}">
-            <TextBlock Classes="secondary" TextWrapping="Wrap" VerticalAlignment="Center" Text="로그인 상태는 이 PC에 남습니다." />
+            <TextBlock Classes="secondary" TextWrapping="Wrap" VerticalAlignment="Center" Text="로그인 상태는 이 기기에 남습니다." />
             <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding Auction.ClearResult}" VerticalAlignment="Center" />
             <Button Grid.Column="2" Content="옥션 로그인 지우기" Command="{Binding Auction.AskClearCommand}" />
           </Grid>
@@ -74,8 +74,8 @@
                     IsVisible="{Binding Errors.HasRecord}" ToolTip.Tip="기록 파일을 기본 프로그램으로 엽니다" />
           </Grid>
           <TextBlock Classes="error" Text="{Binding Errors.OpenError}" IsVisible="{Binding Errors.OpenError, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="앱이 처리하지 못한 오류는 이 PC의 파일에만 적어 둡니다. 어디로도 보내지 않습니다. 경로나 캐릭터 식별자가 섞여 있을 수 있으니 남에게 줄 때는 내용을 먼저 확인해 주세요." />
-          <SelectableTextBlock x:Name="ErrorPathText" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="앱이 처리하지 못한 오류는 이 기기의 파일에만 적어 둡니다. 어디로도 보내지 않습니다. 경로나 캐릭터 식별자가 섞여 있을 수 있으니 남에게 줄 때는 내용을 먼저 확인해 주세요." />
+          <SelectableTextBlock x:Name="ErrorPathText" FontSize="12" Foreground="{StaticResource SecondaryBrush}" TextWrapping="Wrap"
                                Text="{Binding Errors.Path}" IsVisible="{Binding Errors.HasRecord}" />
         </StackPanel>
       </Border>
