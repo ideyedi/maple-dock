@@ -8,7 +8,7 @@
     <DataTemplate DataType="hexa:BossCutModel">
       <StackPanel Spacing="8">
         <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
-                   Text="혼자 잡아 본 보스와 걸린 시간을 적으면, 나머지 보스를 혼자 잡는 데 걸릴 시간을 어림합니다. 3분 넘게 걸린 보스가 잘 맞습니다. 보스 프리셋을 낀 채로 새로고침한 뒤 저장하세요. 사냥 프리셋으로 조회하면 시간이 크게 어긋납니다." />
+                   Text="혼자 잡아 본 보스와 걸린 시간을 적으면, 나머지 보스를 혼자 잡는 데 걸릴 시간을 어림합니다. 3분 넘게 걸린 보스가 잘 맞습니다. 저장하기 전에 보스 프리셋으로 바꾸고 15분쯤 뒤에 새로고침하세요. 사냥 프리셋으로 조회한 스탯이면 시간이 크게 어긋납니다." />
         <ItemsControl ItemsSource="{Binding Forms}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><WrapPanel ItemSpacing="20" LineSpacing="8" /></ItemsPanelTemplate>

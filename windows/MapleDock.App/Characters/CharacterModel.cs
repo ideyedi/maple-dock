@@ -376,7 +376,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Symbols => new(ReadSymbols, () => Symbols is null, loader => loader.RefreshStaleSymbolsAsync(ocid, cancellation: closed)),
         CharacterPage.Hexa => new(ReadHexa, () => HexaMatrix is null || HexaStat is null, loader => loader.RefreshStaleHexaAsync(ocid, cancellation: closed)),
         CharacterPage.Expiration => new(ReadExpiration, () => Equipment is null || Pets is null || Cash is null, loader => loader.RefreshStaleExpirationAsync(ocid, cancellation: closed)),
-        CharacterPage.Scheduler => new(() => ReadEach(ReadScheduler, ReadBasic, ReadStat), () => TodayScheduler is null, loader => loader.RefreshStaleBossCutAsync(ocid, cancellation: closed)),
+        CharacterPage.Scheduler => new(ReadSchedulerPage, () => TodayScheduler is null, loader => loader.RefreshStaleBossCutAsync(ocid, cancellation: closed)),
         _ => new(ReadSaved, () => Basic is null || Stat is null || Equipment is null, loader => loader.RefreshStaleAsync(ocid, cancellation: closed)),
     };
 
@@ -515,6 +515,30 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         ReadBossReferences,
         async () => Scheduler = await store.LatestAsync(CharacterResource.Scheduler, ocid));
 
+    /// <summary>하나씩 읽는 대로 바꾸면 칸이 세 번 새로 만들어져 적던 것이 자꾸 끊긴다. 다 읽은 뒤에 한꺼번에 바꾼다.</summary>
+    private async Task ReadSchedulerPage()
+    {
+        List<Action> show = [];
+        try
+        {
+            await ReadEach(
+                ReadBossReferences,
+                () => Read(CharacterResource.Basic, value => Basic = value),
+                () => Read(CharacterResource.Stat, value => Stat = value),
+                () => Read(CharacterResource.Scheduler, value => Scheduler = value));
+        }
+        finally
+        {
+            foreach (var set in show) set();
+        }
+
+        async Task Read<T>(CharacterResource<T> resource, Action<LatestSnapshot<T>?> set)
+        {
+            var value = await store.LatestAsync(resource, ocid);
+            show.Add(() => set(value));
+        }
+    }
+
     /// <summary>바뀐 것이 없으면 들고 있던 목록을 그대로 둬 화면을 다시 만들지 않는다.</summary>
     private async Task ReadBossReferences()
     {
@@ -528,14 +552,14 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private SchedulerModel ShowScheduler(CharacterScheduler scheduler)
     {
         if (!pages.TryGetValue(CharacterPage.Scheduler, out var kept) || kept.Content is not SchedulerModel shown) return new SchedulerModel(scheduler, BossCut(scheduler));
-        shown.Update(scheduler, BossCut(scheduler));
+        shown.Update(scheduler, BossCut(scheduler, shown.PickedBosses));
         return shown;
     }
 
     /// <summary>지난 날짜를 골랐어도 일정은 오늘 것이라 최신 스탯으로 견준다.</summary>
-    private BossCutModel? BossCut(CharacterScheduler scheduler) =>
+    private BossCutModel? BossCut(CharacterScheduler scheduler, IReadOnlyList<Boss>? picked = null) =>
         CombatState.From(Basic?.Value, Stat?.Value) is { } state
-            ? new BossCutModel(BossTable.Current, scheduler.Boss, state, Stat!.FetchedAt, bossReferences, SaveBossReference)
+            ? new BossCutModel(BossTable.Current, scheduler.Boss, state, Stat!.FetchedAt, bossReferences, SaveBossReference, picked)
             : null;
 
     private async Task<bool> SaveBossReference(DopingKind doping, BossReference? reference)

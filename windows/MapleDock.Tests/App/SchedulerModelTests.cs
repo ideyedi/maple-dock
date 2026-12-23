@@ -174,7 +174,8 @@ public class SchedulerModelTests
     {
         var state = new CombatState(265, 92, 1350, 200, 50_000_000);
         BossReference[] saved = [new(DopingKind.None, "진 힐라", "hard", 10, state, default)];
-        var model = new SchedulerModel(Bosses, With(state)) { RegisteredOnly = true };
+        SchedulerModel? model = null;
+        model = new SchedulerModel(Bosses, With(state)) { RegisteredOnly = true };
         model.SelectBossFilterCommand.Execute(BossFilter.Clearable);
         var forms = model.Sections.Single().Cut!.Forms;
         forms[1].Choice = forms[1].Choices.Single(choice => choice.Boss.Name == "스우");
@@ -188,7 +189,13 @@ public class SchedulerModelTests
         Assert.Equal(("하드 진 힐라", 10m), (forms[0].Choice!.Title, forms[0].Minutes));
         Assert.Equal(("하드 스우", 3m), (forms[1].Choice!.Title, forms[1].Minutes));
 
-        BossCutModel With(CombatState now) => new(BossTable.Current, Bosses.Boss, now, default, saved, (_, _) => Task.FromResult(true));
+        // 데미지가 들어가지 않는 스탯이 와도 고르던 보스는 남는다. 저장만 막는다.
+        model.Update(Bosses, With(state with { IgnoreDefence = 60 }));
+        forms = model.Sections.Single().Cut!.Forms;
+        Assert.Equal(("하드 스우", 3m), (forms[1].Choice!.Title, forms[1].Minutes));
+        Assert.False(forms[1].SaveCommand.CanExecute(null));
+
+        BossCutModel With(CombatState now) => new(BossTable.Current, Bosses.Boss, now, default, saved, (_, _) => Task.FromResult(true), model?.PickedBosses);
     }
 
     [Fact]

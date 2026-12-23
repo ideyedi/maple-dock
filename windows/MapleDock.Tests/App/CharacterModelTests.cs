@@ -357,6 +357,15 @@ public class CharacterModelTests : StoreTests
         Assert.Same(content, reopened.PageContent);
         Assert.Equal(["노도핑 4분"], Lines(reopened));
 
+        // 화면처럼 바뀔 때마다 바로 읽는다. 고치다 말고 지워도 칸이 비어야 한다.
+        reopened.PropertyChanged += (_, change) => { if (change.PropertyName == nameof(CharacterModel.PageContent)) _ = reopened.PageContent; };
+        var editing = Page(reopened).Cut!.Forms[0];
+        editing.Minutes = 12;
+        await editing.ClearCommand.ExecuteAsync(null);
+        var cleared = Page(reopened).Cut!.Forms[0];
+        Assert.Equal((null, null, false), (cleared.Choice, cleared.Minutes, cleared.HasSaved));
+        Assert.Empty(await store.BossReferencesAsync("a"));
+
         async Task<CharacterModel> Shown()
         {
             var opened = await Model(Replying(), store);

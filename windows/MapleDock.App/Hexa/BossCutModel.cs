@@ -83,6 +83,8 @@ internal sealed partial class BossReferenceForm : ObservableObject
     [RelayCommand(CanExecute = nameof(HasSaved))]
     private async Task ClearAsync()
     {
+        // 지우는 사이 화면이 칸을 새로 만들며, 고치다 만 것이 있으면 옮겨 간다. 지울 것이 남지 않게 먼저 되돌린다.
+        Show(Saved);
         if (!await save(Doping, null)) return;
         Saved = null;
         Show(null);
@@ -120,15 +122,17 @@ internal sealed partial class BossCutModel : ObservableObject
         CombatState state,
         DateTimeOffset statFetchedAt,
         IReadOnlyList<BossReference> references,
-        Func<DopingKind, BossReference?, Task<bool>> save)
+        Func<DopingKind, BossReference?, Task<bool>> save,
+        IReadOnlyList<Boss>? picked = null)
     {
         this.table = table;
         this.state = state;
-        // 데미지가 들어가지 않는 보스는 혼자 잡았을 수 없어 고를 수 없다. 이미 적은 보스는 늘 고를 수 있어야 칸이 비지 않는다.
+        // 데미지가 들어가지 않는 보스는 혼자 잡았을 수 없어 고를 수 없다. 이미 적었거나 고르던 보스는 늘 있어야 칸이 비지 않는다.
         BossChoice[] choices =
         [
             .. table.Bosses
-                .Where(boss => references.Any(reference => table.Find(reference.Name, reference.Difficulty) == boss)
+                .Where(boss => picked?.Contains(boss) == true
+                    || references.Any(reference => table.Find(reference.Name, reference.Difficulty) == boss)
                     || bosses.Any(entry => table.Find(entry.Name, entry.Difficulty) == boss) && state.Level >= boss.EntryLevel && BossEstimate.Lands(boss, state))
                 .Select(boss => new BossChoice(boss, BossEstimate.Lands(boss, state))),
         ];
@@ -140,10 +144,13 @@ internal sealed partial class BossCutModel : ObservableObject
 
     public IReadOnlyList<BossReferenceForm> Forms { get; }
 
+    /// <summary>칸에서 골라 둔 보스. 아직 저장하지 않은 것도 있다.</summary>
+    public IReadOnlyList<Boss> Picked => [.. Forms.Select(form => form.Choice?.Boss).OfType<Boss>()];
+
     public string Basis { get; }
 
     public static string BasisTip =>
-        "입장 레벨과 제한 시간은 넥슨 공식 안내입니다.\n보스의 HP·방어율·포스는 MapleStory Wiki(CC BY-NC-SA 3.0)의 커뮤니티 추정치입니다.\n"
+        "입장 레벨과 제한 시간은 넥슨 공식 안내입니다.\n보스의 HP·방어율·포스는 MapleStory Wiki(CC BY-NC-SA 3.0)의 커뮤니티 추정치입니다. 익스트림 세렌 2페이즈의 HP만 mitemprice.kr의 값으로 셈했습니다.\n"
         + "스킬에만 붙은 방어율 무시는 셈에 없습니다. 방어율이 다른 보스끼리는 그만큼 어긋납니다.\n"
         + "HEXA와 스킬 레벨만 올랐으면 전투력에 나타나지 않으니 다시 잡아 보고 새로 적으세요.";
 
@@ -187,9 +194,10 @@ internal sealed partial class BossCutModel : ObservableObject
                     BossVerdict.Tight => (ThemeBrushes.Star, $"{table.Minutes}분에 빠듯합니다"),
                     _ => (ThemeBrushes.Secondary, $"{table.Minutes}분을 넘길 것 같습니다"),
                 };
-                isClearable |= estimate.Minutes <= table.Minutes;
+                isClearable |= Math.Round(estimate.Minutes) <= table.Minutes;
                 lines.Add(new BossCutLine($"{form.Title} {Short(estimate.Minutes)}", brush));
                 tip.Add($"{form.Title} 혼자 약 {Short(estimate.Low)}~{Short(estimate.High)} · {(isReference ? "기준으로 적은 보스" : verdict)}");
+                if (!isReference && reference.Minutes < BossEstimate.ShortClear) tip.Add($"{form.Title} 기록이 {BossEstimate.ShortClear:0}분이 안 돼 실제로는 더 걸릴 수 있습니다");
             }
             tip.Add($"데미지가 {string.Join(" → ", boss.Phases.Select(phase => $"{BossEstimate.Landed(boss.Force, phase, state) * 100:0}%").Distinct())} 들어갑니다(레벨·방어율·포스)");
         }

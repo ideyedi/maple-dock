@@ -15,7 +15,7 @@ public enum BossFilter
     Weekly,
     Monthly,
     Daily,
-    /// <summary>적어 둔 기록으로 보아 제한 시간 안에 잡을 수 있거나 빠듯한 보스.</summary>
+    /// <summary>적어 둔 기록으로 보아 어림한 시간이 제한 시간 안인 보스. 빠듯한 것도 들어간다.</summary>
     Clearable,
 }
 
@@ -117,6 +117,8 @@ internal sealed partial class SchedulerModel : ObservableObject
     }
 
     public bool HasCrystalSummary => CrystalSummary is not null;
+
+    public IReadOnlyList<Boss> PickedBosses => cut?.Picked ?? [];
 
     public bool HasBossCut => cut is not null && scheduler.Boss.Count > 0;
 
