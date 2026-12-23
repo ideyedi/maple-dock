@@ -52,7 +52,7 @@ Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 
 - 스택: .NET 10, Avalonia 12.2.2, CommunityToolkit.Mvvm 8.4.2, Microsoft.Data.Sqlite 10.0.16, WebView2 1.0.4402.50. 시험은 xunit.v3 3.2.2(Avalonia 화면 시험 도구가 xunit 4 를 아직 받지 않음)
 - 코드는 같은 리포의 `windows/`. `MapleDock.Core` 한 프로젝트 안에서 폴더와 네임스페이스(Models, OpenApi, Storage, Sync, Update)로 Mac 과 같은 경계를 둔다. 경계를 컴파일러가 막아 주지는 않는다
 - 운영체제마다 다른 것은 `Platform/IPlatform` 뒤에 둔다: 키 저장, 옥션 브라우저, 하나만 실행하기, 릴리스 파일 이름. 어느 운영체제인지는 `AppPlatform` 한 곳에서만 가린다. 구현은 기능 폴더에 있다(윈도우는 `KeyStore/DpapiKeyStore`, `Auction/WebViewHost`, `Platform/WindowsSingleInstance`). Mac 은 `KeyStore/SecurityToolKeyStore`, `Auction/WebKit`, `Platform/MacSingleInstance` 다. 빌드는 `win-x64` 와 `osx-arm64` 둘 다 된다
-- Mac 에서의 자료 폴더는 Application Support 의 `MapleDock` 이다. SwiftUI 앱과 이름은 같지만 번들 ID 가 달라 샌드박스 폴더가 다르므로 같은 SQLite 파일을 열지 않는다. 하나만 실행하기는 이 폴더의 `instance.lock` 을 잠가 가린다(.NET 의 이름 있는 이벤트는 윈도우에서만 된다). 앱을 다시 열 때 떠 있는 창을 꺼내는 것은 macOS 가 한다
+- Mac 에서의 자료 폴더는 Application Support 의 `MapleDock` 이다. 쓰는 앱은 SwiftUI 앱과 번들 ID 도 같아 같은 샌드박스 폴더를 쓴다. 기록을 옮기는 코드는 없으므로 SwiftUI 앱의 자료를 지운 뒤에 설치한다. 하나만 실행하기는 이 폴더의 `instance.lock` 을 잠가 가린다(.NET 의 이름 있는 이벤트는 윈도우에서만 된다). 앱을 다시 열 때 떠 있는 창을 꺼내는 것은 macOS 가 한다
 - 데이터는 `%LocalAppData%\MapleDock`: `snapshots.sqlite`, `usage.json`, `settings.json`, `key.bin`(DPAPI), `WebView2`(옥션 로그인 상태). 같은 사용자로 도는 다른 프로그램은 `key.bin` 을 풀 수 있다
 - `usage.json`, `settings.json` 은 옆에 다 쓴 뒤 바꿔치기한다(`SafeFile`). 쓰지 못하면(다른 프로그램이 잠깐 잡고 있을 때) 오류 없이 넘어가고 값은 켜 둔 동안 메모리에 남는다
 - 윈도우 앱은 뒤에서 많이 부르는 호출(백필, 하루 한 번 갱신, 강화 이력)만 네트워크 오류·호출량 초과(429)·5xx 에 2초, 10초 뒤 두 번까지 다시 부른다. 다시 부른 것도 하루 횟수에 센다. 사용자가 기다리는 호출은 다시 부르지 않는다. 서버가 429 로 거절하면 제한기가 다음 호출을 1초 미룬다
@@ -200,7 +200,7 @@ Avalonia 앱의 Mac 옥션(`windows/MapleDock.App/Auction/WebKit`):
 - 릴리스 빌드에도 개발용 권한 `get-task-allow` 가 들어간다. `CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO` 로 끄면 샌드박스까지 함께 빠지므로, 권한 목록에서 그것만 지우고 다시 서명한다
 - 공증 없는 앱은 받은 쪽이 시스템 설정 > 개인정보 보호 및 보안에서 "그래도 열기"를 눌러야 한다. 로그인 암호가 필요하고 버튼은 실행 시도 뒤 약 1시간만 보인다
 - `scripts/package.sh`(PR 30): 커밋하지 않은 변경이 있으면 시작하지 않는다. 서명 전에 `strip -S` 로 디버그 심볼을 지우고 hardened runtime 을 켠다. 빌드 경로가 남았거나, 권한이 샌드박스와 나가는 네트워크 둘이 아니거나, hardened runtime 이 꺼져 있으면 묶지 않고 멈춘다. 끝나면 SHA-256, CDHash, 커밋 해시를 출력한다
-- `scripts/package-avalonia.sh <번들 ID>`: Avalonia 앱을 Native AOT 로 만들어 `dist/MapleDock-avalonia-mac.zip` 으로 묶는다. 번들 ID 는 키체인 이름의 앞부분이기도 해서 기본값 없이 매번 적는다. SwiftUI 앱의 `com.ideyedi.MapleDock` 은 두 앱이 자료와 키를 함께 쓰게 되므로 거부한다. SwiftUI 앱을 이 앱으로 바꿀 때 푼다
+- `scripts/package-avalonia.sh <번들 ID>`: Avalonia 앱을 Native AOT 로 만들어 `dist/MapleDock-avalonia-mac.zip` 으로 묶는다. 번들 ID 는 키체인 이름의 앞부분이기도 해서 기본값 없이 매번 적는다. 쓰는 앱은 `com.ideyedi.MapleDock`, 시험용 묶음은 다른 ID 로 만든다. SwiftUI 앱도 같은 ID 라 두 앱을 한 Mac 에 함께 두지 않는다
   - 권한은 셋이다: 샌드박스, 나가는 네트워크, `com.apple.security.cs.disable-library-validation`. 임시 서명에는 팀 ID 가 없어 라이브러리 검증을 켜 두면 함께 넣은 Skia 등을 싣지 못한다. 팀 서명을 하게 되면 뺄 수 있는지 다시 확인한다
   - `package.sh` 와 같은 검사(커밋하지 않은 변경, 서명, hardened runtime, 권한 목록, 빌드 경로)에, 넣기로 한 라이브러리만 들었는지와 macOS 밖의 라이브러리에 기대지 않는지를 더했다
   - Homebrew 의 .NET 에 든 런타임은 Homebrew 의 OpenSSL 에 묶인다. `Directory.Build.props` 가 AOT 로 만들 때만 SDK 에 든 런타임을 못 찾게 해 NuGet 의 공식 런타임을 받는다
