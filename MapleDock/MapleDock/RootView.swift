@@ -10,7 +10,7 @@ struct RootView: View {
     var body: some View {
         NavigationSplitView {
             Sidebar(access: services.access, library: services.library, update: services.update, selection: $selection)
-                .navigationSplitViewColumnWidth(min: 200, ideal: 230)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 240)
         } detail: {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -52,15 +52,17 @@ struct RootView: View {
     @ViewBuilder private var content: some View {
         if selection == .auction {
             AuctionView(session: services.auction)
-        } else if showsAuctionSplit {
-            HSplitView {
-                detail
-                    .frame(minWidth: 480, maxWidth: .infinity, maxHeight: .infinity)
-                AuctionView(session: services.auction, showsTitle: false)
-                    .frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
-            }
         } else {
-            detail
+            // 나누지 않을 때도 같은 자리에 두어, 켜고 꺼도 보던 탭과 날짜가 남게 한다.
+            HSplitView {
+                // 가장 작은 창에서 사이드바를 뺀 폭에 둘이 들어가야 한다. 넘치면 화면 전체가 옆으로 밀려 잘린다.
+                detail
+                    .frame(minWidth: 456, maxWidth: .infinity, maxHeight: .infinity)
+                if showsAuctionSplit {
+                    AuctionView(session: services.auction, showsTitle: false)
+                        .frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
         }
     }
 
