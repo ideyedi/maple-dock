@@ -81,7 +81,7 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
         {
             results.Add(isComplete
                 ? new DiagnosticItem("ready", DiagnosticSeverity.Ok, "특이 사항 없음", "장비·펫·캐시·심볼·HEXA·일정을 모두 살펴봤습니다.")
-                : new DiagnosticItem("ready", DiagnosticSeverity.Ok, "받은 자료에서는 특이 사항 없음", "추가 탭을 열면 더 자세한 점검 항목이 표시됩니다."));
+                : new DiagnosticItem("ready", DiagnosticSeverity.Info, "받은 자료에서는 특이 사항 없음", "추가 탭을 열면 더 자세한 점검 항목이 표시됩니다."));
         }
 
         return results;

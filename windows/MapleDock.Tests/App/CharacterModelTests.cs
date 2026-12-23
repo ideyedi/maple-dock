@@ -270,7 +270,9 @@ public class CharacterModelTests : StoreTests
         await Save(CharacterResource.Scheduler);
         var model = await Model(Replying(), store);
         await model.OpenAsync();
-        Assert.Equal([expected], Diagnostics(model));
+        // 다 살펴보지 못했으면 이상이 없다는 초록 표시도 하지 않는다.
+        var row = Assert.Single(Assert.IsType<OverviewModel>(model.Overview).Diagnostics);
+        Assert.Equal((expected, missing.Length == 0 ? "✓" : "i"), (row.Title, row.Glyph));
 
         async Task Save<T>(CharacterResource<T> resource)
         {
