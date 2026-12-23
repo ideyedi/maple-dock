@@ -42,7 +42,7 @@
   - `MapleDock.Core`: Mac 과 같은 경계의 공용 로직
   - `MapleDock.App`: Avalonia 화면
   - `MapleDock.Tests` / `MapleDock.WindowsTests` / `MapleDock.MacTests`: 단위·화면·운영체제별 시험
-- `scripts/`: Mac 배포 묶음(`package.sh`, `package-avalonia.sh`)과 API 키 형태 검사(`key-scan.sh`)
+- `scripts/`: 배포 묶음(윈도우 `package-windows.sh`, Mac `package-avalonia.sh`, SwiftUI 앱 `package.sh`)과 API 키 형태 검사(`key-scan.sh`)
 - `docs/`: 기획, 설계, 초안, 작업 프롬프트
 
 ## 시작하기
@@ -62,7 +62,7 @@ Mac 배포본(`dist/MapleDock-mac.zip`)은 공증 없이 ad-hoc 서명과 harden
 
 ### 윈도우 포터블 앱 실행
 
-윈도우 배포본(`MapleDock-win-x64.zip`)은 .NET 런타임이 포함된 자체 포함 압축 파일입니다. 압축을 푼 뒤 `MapleDock.exe` 를 실행합니다.
+윈도우 배포본(`MapleDock-win-x64.zip`)은 .NET 런타임이 포함된 자체 포함 압축 파일입니다. 압축을 모두 푼 뒤 `MapleDock` 폴더의 `MapleDock.exe` 를 실행합니다. 압축 파일 안에서 바로 실행하면 켜지지 않습니다.
 
 - 코드 서명이 없어 처음 실행 시 SmartScreen("Windows의 PC 보호") 경고가 뜰 수 있습니다. 릴리스 노트의 SHA-256 해시를 확인한 뒤 **추가 정보 > 실행**으로 열 수 있습니다.
 - Windows 11 에는 WebView2 런타임이 기본 포함되어 있습니다. 구형 Windows 10 에서 웹 옥션이 열리지 않으면 Microsoft WebView2 Evergreen 런타임을 설치해 주세요.
@@ -100,7 +100,11 @@ dotnet run --no-build --project MapleDock.WindowsTests
 dotnet publish MapleDock.App -c Release -r win-x64 --self-contained -p:RestoreLockedMode=true
 ```
 
-GitHub Actions 는 빌드와 시험만 하고 파일을 올리지 않습니다. 배포용 `MapleDock-win-x64.zip` 은 위 `publish` 결과에 WebView2 SDK 라이선스(`WebView2-LICENSE.txt`)를 넣어 직접 묶습니다.
+GitHub Actions 는 빌드와 시험만 하고 파일을 올리지 않습니다. 배포용 `dist/MapleDock-win-x64.zip` 은 Mac 에서 묶습니다(커밋하지 않은 변경이 있으면 중단됩니다).
+
+```sh
+./scripts/package-windows.sh
+```
 
 ### Avalonia 앱을 Mac 에서
 
@@ -111,6 +115,14 @@ cd windows
 dotnet run --project MapleDock.MacTests
 ../scripts/package-avalonia.sh <번들 ID>
 ```
+
+번들 ID 가 `com.ideyedi.MapleDock` 이면 릴리스에 올리는 `dist/MapleDock-mac.zip`, 다른 ID 면 시험용 `dist/MapleDock-test-mac.zip` 이 나옵니다.
+
+### 릴리스
+
+1. `windows/Directory.Build.props` 의 `Version` 을 올려 `main` 에 병합합니다.
+2. 병합한 `main` 에서 `package-windows.sh` 와 `package-avalonia.sh com.ideyedi.MapleDock` 을 돌립니다.
+3. `docs/releases/` 의 글에 두 SHA-256 을 채워, 버전에 `v` 를 붙인 태그(`v1.0.0`)로 두 파일과 함께 올립니다. 태그 형식이나 파일 이름이 다르면 앱의 새 버전 알림이 뜨지 않습니다.
 
 ### API 키 형태 검사
 
