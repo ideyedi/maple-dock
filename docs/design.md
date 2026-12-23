@@ -172,7 +172,7 @@ Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 
 Avalonia 앱의 Mac 옥션(`windows/MapleDock.App/Auction/WebKit`):
 
 - SwiftUI 앱의 `AuctionSession`, `AuctionCookieStore`, `KeychainItem` 을 베끼지 않고 그대로 함께 컴파일해 `libMapleDockWeb.dylib` 을 만들고, `AuctionLibrary.swift` 가 C 함수 여섯으로 내놓는다. 팝업, 주소 제한, 쿠키 보관 규칙이 두 앱에서 같다. 이 파일들을 고치면 두 앱이 함께 바뀐다
-- 앱을 빌드하면 라이브러리도 함께 만들어진다(Mac 에서만, Xcode 필요). 웹뷰는 `NativeControlHost` 에 넣는다. 앱이 떠 있는 동안 웹뷰 하나를 계속 쓴다
+- 앱을 빌드하면 라이브러리도 함께 만들어진다(Mac 에서만, Xcode 명령줄 도구 필요). 웹뷰는 `NativeControlHost` 에 넣는다. 앱이 떠 있는 동안 웹뷰 하나를 계속 쓴다
 - 쿠키를 보관하는 키체인 이름은 `<앱 ID>.auction-session` 이다. 보관을 끄는 설정은 아직 화면에 없다. 로그인을 앱이 보관하므로 윈도우의 "로그인 상태 유지" 안내 띠는 보이지 않는다
 - Avalonia 앱에는 편집 메뉴가 없어 ⌘C·⌘V·⌘X·⌘A·⌘Z 가 웹뷰에 닿지 않는다. 웹뷰에 초점이 있을 때만 그 명령을 대신 보낸다
 
