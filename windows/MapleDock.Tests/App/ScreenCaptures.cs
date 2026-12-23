@@ -8,7 +8,6 @@ using MapleDock.App.Characters;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
-using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 using MapleDock.Core.Storage;
 
@@ -33,10 +32,6 @@ public class ScreenCaptures : StoreTests
         var store = Open();
         await SeedHistory(store);
         await SeedEnhancements(store);
-        // 노도핑과 흙도핑으로 잡아 본 보스를 하나씩 적었다.
-        var state = new CombatState(251, 90, 900, 100, 12_345_678);
-        await store.SaveBossReferenceAsync(new(DopingKind.None, "스우", "hard", 7, state, DateTimeOffset.Now), "ocid-1");
-        await store.SaveBossReferenceAsync(new(DopingKind.Cheap, "스우", "hard", 4.5, state, DateTimeOffset.Now), "ocid-1");
         var app = new TestApp(store, new MemoryKeyStore("dummy"), new StubTransport(address => Sample(address) is { } json ? (200, json) : Server.Answer(address)));
         var window = new MainWindow { DataContext = app.Main, Width = width, Height = height };
         window.Show();

@@ -3,7 +3,6 @@ using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MapleDock.App.Shared;
-using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 
 namespace MapleDock.App.Hexa;
@@ -15,8 +14,8 @@ public enum BossFilter
     Weekly,
     Monthly,
     Daily,
-    /// <summary>적어 둔 기록으로 보아 어림한 시간이 제한 시간 안인 보스. 빠듯한 것도 들어간다.</summary>
-    Clearable,
+    /// <summary>흙도핑이면 필요 전투력이 되는 보스.</summary>
+    WorthTrying,
 }
 
 internal sealed record BossFilterTab(BossFilter Filter, string Title, bool IsSelected);
@@ -91,34 +90,28 @@ internal sealed partial class SchedulerModel : ObservableObject
     [ObservableProperty]
     public partial bool IsEmpty { get; private set; }
 
-    /// <param name="cut">보스컷에 쓰는 스탯과 적어 둔 기록. 스탯을 받지 않았으면 null 이고 보스컷을 보이지 않는다.</param>
+    /// <param name="cut">보스컷에 쓰는 스탯. 스탯을 받지 않았으면 null 이고 보스컷을 보이지 않는다.</param>
     public SchedulerModel(CharacterScheduler scheduler, BossCutModel? cut = null)
     {
         Update(scheduler, cut);
     }
 
-    /// <summary>일정이나 스탯을 새로 받았을 때. 고른 필터와 적다 만 기록은 그대로 둔다.</summary>
+    /// <summary>일정이나 스탯을 새로 받았을 때. 고른 필터는 그대로 둔다.</summary>
     [MemberNotNull(nameof(scheduler))]
     public void Update(CharacterScheduler scheduler, BossCutModel? cut)
     {
-        if (this.cut is { } old)
-        {
-            old.Changed -= CutChanged;
-            foreach (var (form, before) in (cut?.Forms ?? []).Zip(old.Forms)) form.KeepEdits(before);
-        }
         this.scheduler = scheduler;
         this.cut = cut;
-        if (cut is not null) cut.Changed += CutChanged;
         OnPropertyChanged(nameof(HasBossCut));
         CrystalSummary = scheduler.WeeklyBossClearCount is { } cleared && scheduler.WeeklyBossClearLimitCount is { } limit and > 0
             ? $"주간 보스 결정석 {cleared} / {limit}"
             : null;
-        CutChanged();
+        // 스탯이 없으면 "해볼 만" 버튼이 없으므로 전체로 돌아간다.
+        if (BossFilter == BossFilter.WorthTrying && cut is null) BossFilter = BossFilter.All;
+        Rebuild();
     }
 
     public bool HasCrystalSummary => CrystalSummary is not null;
-
-    public IReadOnlyList<Boss> PickedBosses => cut?.Picked ?? [];
 
     public bool HasBossCut => cut is not null && scheduler.Boss.Count > 0;
 
@@ -128,13 +121,6 @@ internal sealed partial class SchedulerModel : ObservableObject
     private void SelectBossFilter(BossFilter filter)
     {
         BossFilter = filter;
-        Rebuild();
-    }
-
-    private void CutChanged()
-    {
-        // 기록을 모두 지우면 "가능" 버튼이 사라지므로 전체로 돌아간다.
-        if (BossFilter == BossFilter.Clearable && cut is not { HasReference: true }) BossFilter = BossFilter.All;
         Rebuild();
     }
 
@@ -150,7 +136,7 @@ internal sealed partial class SchedulerModel : ObservableObject
             BossFilter.Weekly => [.. bossBase.Where(entry => entry.Cycle == "bossWeekly")],
             BossFilter.Monthly => [.. bossBase.Where(entry => entry.Cycle == "bossMonthly")],
             BossFilter.Daily => [.. bossBase.Where(entry => entry.Cycle == "bossDaily")],
-            BossFilter.Clearable => [.. bossBase.Where(entry => cut?.Cell(entry) is { IsClearable: true })],
+            BossFilter.WorthTrying => [.. bossBase.Where(entry => cut?.Cell(entry) is { IsWorthTrying: true })],
             _ => bossBase,
         };
 
@@ -182,7 +168,7 @@ internal sealed partial class SchedulerModel : ObservableObject
             ?
             [
                 new BossFilterTab(BossFilter.All, "전체", BossFilter == BossFilter.All),
-                .. cut is { HasReference: true } ? [new BossFilterTab(BossFilter.Clearable, "가능", BossFilter == BossFilter.Clearable)] : (BossFilterTab[])[],
+                .. cut is not null ? [new BossFilterTab(BossFilter.WorthTrying, "해볼 만", BossFilter == BossFilter.WorthTrying)] : (BossFilterTab[])[],
                 new BossFilterTab(BossFilter.Completed, "완료", BossFilter == BossFilter.Completed),
                 new BossFilterTab(BossFilter.Weekly, "주간", BossFilter == BossFilter.Weekly),
                 new BossFilterTab(BossFilter.Monthly, "월간", BossFilter == BossFilter.Monthly),

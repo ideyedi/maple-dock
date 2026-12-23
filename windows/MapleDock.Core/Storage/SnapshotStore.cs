@@ -44,7 +44,6 @@ public sealed partial class SnapshotStore : IDisposable
         AddAbsentCheckDate();
         database.Execute(DailyTable);
         database.Execute(EnhancementTables);
-        database.Execute(BossReferenceTable);
     }
 
     public void Dispose()
