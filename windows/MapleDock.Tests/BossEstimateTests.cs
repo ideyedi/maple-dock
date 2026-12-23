@@ -100,11 +100,16 @@ public class BossEstimateTests
     [Fact]
     public void 실제보다_짧게_나올_까닭이_있으면_넉넉하다고_하지_않는다()
     {
-        Assert.Equal(BossVerdict.Likely, Verdict("데미안", 8));
-        Assert.Equal(BossVerdict.Tight, Verdict("데미안", 2));
+        Assert.Equal(BossVerdict.Likely, FromSuu("데미안", 6));
+        Assert.Equal(BossVerdict.Tight, FromSuu("진 힐라", 2));
+        // 네 배가 걸려도 제한 시간 안이다.
+        Assert.Equal(BossVerdict.Likely, FromSuu("데미안", 2));
         // 마지막 페이즈를 45초 안에 깎아야 한다.
         Assert.Equal(BossVerdict.Tight, Verdict("루시드", 8));
         Assert.Equal(BossVerdict.Likely, BossEstimate.Make(Table.Find("루시드", "hard")!, Strong, Beat("루시드", "hard", 2), Table)!.Verdict);
+
+        static BossVerdict FromSuu(string name, double minutes) =>
+            BossEstimate.Make(Table.Find(name, "hard")!, Strong, Beat("스우", "hard", minutes), Table)!.Verdict;
 
         static BossVerdict Verdict(string name, double minutes) =>
             BossEstimate.Make(Table.Find(name, "hard")!, Strong, Beat("진 힐라", "hard", minutes), Table)!.Verdict;

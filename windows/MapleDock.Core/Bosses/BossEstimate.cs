@@ -62,8 +62,8 @@ public sealed record BossEstimate(double Minutes, BossVerdict Verdict)
         if (!double.IsFinite(load) || !double.IsFinite(beatenLoad)) return null;
         var minutes = reference.Minutes * (load / beatenLoad) * ((double)reference.State.Power / now.Power);
         var verdict = minutes * Spread <= table.Minutes ? BossVerdict.Likely : minutes / Spread <= table.Minutes ? BossVerdict.Tight : BossVerdict.Unlikely;
-        // 제 기록이면 이미 잡은 보스다. 나머지는 실제보다 짧게 나올 까닭이 있으면 넉넉하다고 하지 않는다.
-        if (verdict == BossVerdict.Likely && boss != beaten && (boss.Note is not null || reference.Minutes < ShortClear)) verdict = BossVerdict.Tight;
+        // 실제보다 짧게 나올 까닭이 있으면 넉넉하다고 하지 않는다. 이미 잡은 보스와, 네 배가 걸려도 제한 시간 안인 보스는 그대로 둔다.
+        if (verdict == BossVerdict.Likely && boss != beaten && minutes * 4 > table.Minutes && (boss.Note is not null || reference.Minutes < ShortClear)) verdict = BossVerdict.Tight;
         return new BossEstimate(minutes, verdict);
     }
 
