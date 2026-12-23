@@ -110,15 +110,20 @@ public class OpenApiClientTests
     }
 
     [Fact]
-    public async Task 서버가_호출량_초과로_거절하면_다음_호출을_미룬다()
+    public async Task 서버가_호출량_초과로_거절하면_미뤘다가_한_번만_다시_부른다()
     {
         var limiter = new CallLimiter(new CallLimits(1000, 100), new MemoryUsageStore()) { Cooldown = TimeSpan.FromMilliseconds(300) };
         var replies = new Queue<(int, string)>([(429, ""), (200, "{}")]);
         var client = new OpenApiClient(ApiKey.Parse("dummy-key")!, limiter, new StubTransport(_ => replies.Dequeue()));
-        await Assert.ThrowsAsync<OpenApiException>(() => client.GetAsync(Endpoint.CharacterList, cancellation: Cancellation));
         var watch = System.Diagnostics.Stopwatch.StartNew();
         await client.GetAsync(Endpoint.CharacterList, cancellation: Cancellation);
         Assert.True(watch.ElapsedMilliseconds >= 280, $"{watch.ElapsedMilliseconds}ms");
+        Assert.Equal(2, limiter.UsedToday);
+
+        // 하루 한도처럼 풀리지 않는 거절은 두 번째에 그대로 알린다.
+        var refusing = new StubTransport(429, "");
+        Assert.Equal(OpenApiFailure.CallLimitExceeded, (await Failure(refusing)).Failure);
+        Assert.Equal(2, refusing.Requests.Count);
     }
 
     /// <summary>제한기는 차례를 기다리기 직전에 횟수를 저장한다. 그때 폐기해 기다리던 중에 폐기된 것과 같게 만든다.</summary>

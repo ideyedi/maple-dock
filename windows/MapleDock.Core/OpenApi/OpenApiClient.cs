@@ -4,7 +4,8 @@ namespace MapleDock.Core.OpenApi;
 
 /// <summary>NEXON Open API 호출. 응답 원본을 그대로 돌려주고, 해석은 <see cref="Endpoint{T}.Decode"/> 가 한다.</summary>
 /// <remarks>
-/// 사용자가 기다리는 호출은 다시 부르지 않는다. 다시 부를지는 오류 종류를 보고 호출한 쪽이 정한다.
+/// 사용자가 기다리는 호출은 호출량 초과로 거절됐을 때만 한 번 다시 부른다. 초당 한도면 1초 뒤에 풀리고, 하루 한도면 또 거절돼 그대로 알린다.
+/// 다른 오류는 다시 부르지 않는다. 다시 부를지는 오류 종류를 보고 호출한 쪽이 정한다.
 /// 뒤에서 많이 부르는 호출만, 잠깐의 오류 한 번에 채우던 일이 통째로 멈추지 않게 조금 기다렸다 다시 부른다.
 /// </remarks>
 public sealed class OpenApiClient
@@ -42,6 +43,10 @@ public sealed class OpenApiClient
             try
             {
                 return await GetOnceAsync(endpoint, priority, cancellation).ConfigureAwait(false);
+            }
+            catch (OpenApiException error) when (priority == CallPriority.UserInitiated && attempt == 0 && error.Failure == OpenApiFailure.CallLimitExceeded)
+            {
+                // 제한기가 다음 호출을 미뤄 두었으므로 여기서 더 기다리지 않는다.
             }
             catch (OpenApiException error) when (priority == CallPriority.Background && attempt < RetryWaits.Count && IsTransient(error))
             {
