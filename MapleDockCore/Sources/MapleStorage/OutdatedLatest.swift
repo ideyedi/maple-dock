@@ -44,4 +44,9 @@ extension SnapshotStore {
             [.text(today.description), .text(item.ocid), .text(item.kind.name)]
         )
     }
+
+    /// 이 캐릭터의 값은 모두 오늘 받지 못했다고 적는다.
+    package func markRefreshFailed(ocid: String, on today: GameDate) throws {
+        try database.execute("UPDATE latest SET failed = ? WHERE ocid = ?", [.text(today.description), .text(ocid)])
+    }
 }
