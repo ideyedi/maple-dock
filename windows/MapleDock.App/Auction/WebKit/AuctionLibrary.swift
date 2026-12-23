@@ -2,7 +2,7 @@ import AppKit
 import Observation
 import WebKit
 
-/// SwiftUI 앱의 `AuctionSession` 을 Avalonia 앱이 부를 수 있게 C 함수로 내놓는다. 모두 화면 스레드에서 부른다.
+/// `AuctionSession` 을 Avalonia 앱이 부를 수 있게 C 함수로 내놓는다. 모두 화면 스레드에서 부른다.
 ///
 /// 팝업, 주소 제한, 로그인 쿠키 보관은 `AuctionSession` 이 한다. 앱이 떠 있는 동안 하나만 만들어 계속 쓴다.
 private final class AuctionLibrary {
