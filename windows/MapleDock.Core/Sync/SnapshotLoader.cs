@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
@@ -25,50 +26,40 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
     private readonly Dictionary<(string Ocid, string Resource, GameDate Date), Task> loading = [];
 
     /// <summary>화면에 쓰는 최신 값 중 오래된 것만 다시 받는다. 받은 것이 있으면 true.</summary>
-    public async Task<bool> RefreshStaleAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default)
-    {
-        var basic = await RefreshIfStaleAsync(CharacterResource.Basic, ocid, now, cancellation).ConfigureAwait(false);
-        var stat = await RefreshIfStaleAsync(CharacterResource.Stat, ocid, now, cancellation).ConfigureAwait(false);
-        var equipment = await RefreshIfStaleAsync(CharacterResource.ItemEquipment, ocid, now, cancellation).ConfigureAwait(false);
-        return basic || stat || equipment;
-    }
+    public Task<bool> RefreshStaleAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) => RefreshEachAsync(
+        () => RefreshIfStaleAsync(CharacterResource.Basic, ocid, now, cancellation),
+        () => RefreshIfStaleAsync(CharacterResource.Stat, ocid, now, cancellation),
+        () => RefreshIfStaleAsync(CharacterResource.ItemEquipment, ocid, now, cancellation));
 
     /// <summary>스킬은 그 화면을 열 때만 받는다. 받은 것이 있으면 true.</summary>
-    public async Task<bool> RefreshStaleSkillsAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default)
-    {
-        var fetched = false;
-        foreach (var grade in AllSkillGradeKeys)
-        {
-            fetched |= await RefreshIfStaleAsync(CharacterResource.Skills(grade), ocid, now, cancellation).ConfigureAwait(false);
-        }
-        return await RefreshIfStaleAsync(CharacterResource.LinkSkills, ocid, now, cancellation).ConfigureAwait(false) || fetched;
-    }
+    public Task<bool> RefreshStaleSkillsAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) => RefreshEachAsync(
+    [
+        .. AllSkillGradeKeys.Select(grade => (Func<Task<bool>>)(() => RefreshIfStaleAsync(CharacterResource.Skills(grade), ocid, now, cancellation))),
+        () => RefreshIfStaleAsync(CharacterResource.LinkSkills, ocid, now, cancellation),
+    ]);
 
     public Task<bool> RefreshStaleSymbolsAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) =>
         RefreshIfStaleAsync(CharacterResource.SymbolEquipment, ocid, now, cancellation);
 
-    public async Task<bool> RefreshStaleHexaAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default)
-    {
-        var matrix = await RefreshIfStaleAsync(CharacterResource.HexaMatrix, ocid, now, cancellation).ConfigureAwait(false);
-        var stat = await RefreshIfStaleAsync(CharacterResource.HexaMatrixStat, ocid, now, cancellation).ConfigureAwait(false);
-        return matrix || stat;
-    }
+    public Task<bool> RefreshStaleHexaAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) => RefreshEachAsync(
+        () => RefreshIfStaleAsync(CharacterResource.HexaMatrix, ocid, now, cancellation),
+        () => RefreshIfStaleAsync(CharacterResource.HexaMatrixStat, ocid, now, cancellation));
 
-    public async Task<bool> RefreshStaleExpirationAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default)
-    {
-        var equipment = await RefreshIfStaleAsync(CharacterResource.ItemEquipment, ocid, now, cancellation).ConfigureAwait(false);
-        var pets = await RefreshIfStaleAsync(CharacterResource.PetEquipment, ocid, now, cancellation).ConfigureAwait(false);
-        var cash = await RefreshIfStaleAsync(CharacterResource.CashItemEquipment, ocid, now, cancellation).ConfigureAwait(false);
-        return equipment || pets || cash;
-    }
+    public Task<bool> RefreshStaleExpirationAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) => RefreshEachAsync(
+        () => RefreshIfStaleAsync(CharacterResource.ItemEquipment, ocid, now, cancellation),
+        () => RefreshIfStaleAsync(CharacterResource.PetEquipment, ocid, now, cancellation),
+        () => RefreshIfStaleAsync(CharacterResource.CashItemEquipment, ocid, now, cancellation));
 
+    /// <summary>일정은 자정에 새로 시작하므로, 받은 지 얼마 안 됐어도 날짜가 바뀌었으면 다시 받는다.</summary>
     public Task<bool> RefreshStaleSchedulerAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) =>
-        RefreshIfStaleAsync(CharacterResource.Scheduler, ocid, now, cancellation);
+        RefreshIfStaleAsync(CharacterResource.Scheduler, ocid, now, cancellation, resetsDaily: true);
 
-    /// <summary>최신 값을 받아 덮어쓴다.</summary>
+    /// <summary>최신 값을 받아 덮어쓴다. 풀리지 않는 응답은 저장하지 않아 보이던 값이 남는다.</summary>
     public async Task RefreshAsync<T>(CharacterResource<T> resource, string ocid, CancellationToken cancellation = default)
     {
-        var body = await client.GetAsync(Endpoint.Character(resource, ocid), cancellation: cancellation).ConfigureAwait(false);
+        var endpoint = Endpoint.Character(resource, ocid);
+        var body = await client.GetAsync(endpoint, cancellation: cancellation).ConfigureAwait(false);
+        endpoint.Decode(body);
         await store.SaveLatestAsync(body, resource, ocid, DateTimeOffset.UtcNow).ConfigureAwait(false);
     }
 
@@ -179,11 +170,33 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
         return pages;
     }
 
-    private async Task<bool> RefreshIfStaleAsync<T>(
-        CharacterResource<T> resource, string ocid, DateTimeOffset? now, CancellationToken cancellation)
+    /// <summary>차례로 받는다. 그 종류만의 오류면 나머지를 마저 받은 뒤에 던지고, 계속해도 소용없는 오류면 바로 멈춘다.</summary>
+    private static async Task<bool> RefreshEachAsync(params IReadOnlyList<Func<Task<bool>>> refreshes)
     {
-        var fetchedAt = await store.LatestFetchDateAsync(resource, ocid).ConfigureAwait(false);
-        if ((now ?? DateTimeOffset.UtcNow) - fetchedAt < UpdateInterval) return false;
+        var fetched = false;
+        ExceptionDispatchInfo? failure = null;
+        foreach (var refresh in refreshes)
+        {
+            try
+            {
+                fetched |= await refresh().ConfigureAwait(false);
+            }
+            catch (Exception error) when (IsLimitedToResource(error))
+            {
+                failure ??= ExceptionDispatchInfo.Capture(error);
+            }
+        }
+        failure?.Throw();
+        return fetched;
+    }
+
+    private async Task<bool> RefreshIfStaleAsync<T>(
+        CharacterResource<T> resource, string ocid, DateTimeOffset? now, CancellationToken cancellation, bool resetsDaily = false)
+    {
+        var at = now ?? DateTimeOffset.UtcNow;
+        if (await store.LatestFetchDateAsync(resource, ocid).ConfigureAwait(false) is { } fetchedAt
+            && at - fetchedAt < UpdateInterval
+            && !(resetsDaily && GameDate.Containing(fetchedAt) != GameDate.Containing(at))) return false;
         await RefreshAsync(resource, ocid, cancellation).ConfigureAwait(false);
         return true;
     }

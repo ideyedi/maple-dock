@@ -4,7 +4,7 @@ public sealed record StarforceRange(string Label, int Count);
 
 public sealed record GradeCount(string Name, int Potential, int AdditionalPotential);
 
-public sealed record OptionTotal(string Label, int Value, string Unit, int Delta);
+public sealed record OptionTotal(string Label, long Value, string Unit, long Delta);
 
 /// <summary>한 벌의 장비를 스타포스 구간, 잠재능력 등급, 주요 옵션 총합으로 센 것.</summary>
 public sealed record EquipmentStatistics(
@@ -35,8 +35,8 @@ public sealed record EquipmentStatistics(
             items.Count(item => item.AdditionalPotential?.Grade == name)))],
         [.. OptionKeys.Select(entry =>
         {
-            var current = items.Sum(item => item.Total[entry.Key]);
-            var baseline = comparingWith?.Sum(item => item.Total[entry.Key]) ?? current;
+            var current = items.Sum(item => (long)item.Total[entry.Key]);
+            var baseline = comparingWith?.Sum(item => (long)item.Total[entry.Key]) ?? current;
             return new OptionTotal(entry.Label, current, entry.Unit, current - baseline);
         }).Where(total => total.Value != 0 || total.Delta != 0)]);
 }

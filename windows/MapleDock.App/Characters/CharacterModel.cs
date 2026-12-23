@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MapleDock.App.Equipment;
@@ -45,12 +46,15 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private readonly BackfillRunner backfill;
     // 다른 캐릭터로 옮겨 가면 취소한다.
     private readonly CancellationTokenSource closing = new();
+    // 정리한 뒤에는 closing 에서 꺼낼 수 없어 미리 꺼내 둔다.
+    private readonly CancellationToken closed;
+    // 받기는 한 번에 하나씩 한다. 차례를 기다리는 것과 받는 중인 것을 자료별로 하나씩만 둔다.
+    private readonly SemaphoreSlim turn = new(1, 1);
+    private readonly HashSet<CharacterPage> fetching = [];
     private List<GameDate> recordedDays = [];
     private Dictionary<GameDate, DayValues> readyDays = [];
     private bool hasAllSkills;
-    private DateTimeOffset? skillsFetchedAt;
-    // 만료 목록을 만들 때 쓴 값들을 받은 시각. 목록은 읽을 때마다 새로 만들어져 그것만으로는 같은지 알 수 없다.
-    private (DateTimeOffset?, DateTimeOffset?, DateTimeOffset?) expirationKey;
+    private (DateTimeOffset? Oldest, DateTimeOffset? Newest) skillsFetchedAt;
     private readonly Dictionary<CharacterPage, (object Key, object Content)> pages = [];
     private GrowthModel? growthModel;
     private HistoryModel? historyModel;
@@ -61,6 +65,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         this.access = access;
         this.store = store;
         this.backfill = backfill ?? new BackfillRunner(access, store);
+        closed = closing.Token;
         BuildPageTabs();
     }
 
@@ -76,35 +81,35 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     public partial LatestSnapshot<CharacterBasic>? Basic { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Overview), nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(Overview), nameof(PageContent))]
     public partial LatestSnapshot<CharacterStat>? Stat { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
     public partial LatestSnapshot<ItemEquipment>? Equipment { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
     public partial IReadOnlyList<(string Title, IReadOnlyList<Skill> Skills)>? Skills { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
     public partial LatestSnapshot<SymbolEquipment>? Symbols { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
     public partial LatestSnapshot<HexaMatrix>? HexaMatrix { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
     public partial LatestSnapshot<HexaMatrixStat>? HexaStat { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
     public partial LatestSnapshot<PetEquipment>? Pets { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
     public partial LatestSnapshot<CashItemEquipment>? Cash { get; private set; }
 
     [ObservableProperty]
@@ -112,15 +117,15 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     public partial IReadOnlyList<ExpirationItem>? ExpirationItems { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent))]
     public partial LatestSnapshot<CharacterScheduler>? Scheduler { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ActiveBasic), nameof(Overview), nameof(PageContent), nameof(ShowsDayBar), nameof(DayBarText), nameof(CanShowEarlierDay), nameof(CanShowLaterDay))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(ActiveBasic), nameof(Overview), nameof(PageContent), nameof(ShowsDayBar), nameof(DayBarText), nameof(CanShowEarlierDay), nameof(CanShowLaterDay))]
     public partial DayValues? Day { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ActiveBasic), nameof(ShowsDayBar), nameof(PageContent))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(ActiveBasic), nameof(ShowsDayBar), nameof(PageContent))]
     public partial CharacterPage ActivePage { get; private set; } = CharacterPage.Overview;
 
     [ObservableProperty]
@@ -163,9 +168,17 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         ? new OverviewModel(
             basic,
             stat,
-            Day is null ? DiagnosticItem.Evaluate(Basic?.Value, Equipment?.Value, Symbols?.Value, HexaMatrix?.Value, ExpirationItems, Scheduler?.Value) : null,
-            Day is null ? CharacterSummaryText.Make(basic, stat, Equipment?.Value, Symbols?.Value, Scheduler?.Value) : null)
+            Day is null ? DiagnosticItem.Evaluate(Basic?.Value, Equipment?.Value, Symbols?.Value, HexaMatrix?.Value, ExpirationItems, TodayScheduler?.Value, HasAllDiagnosed) : null,
+            Day is null ? CharacterSummaryText.Make(basic, stat, Equipment?.Value, Symbols?.Value, TodayScheduler?.Value) : null)
         : new Guide(EmptyText);
+
+    /// <summary>오늘 받은 일정. 일정은 날마다 새로 시작해, 지난 것으로는 남은 횟수를 말할 수 없다.</summary>
+    private LatestSnapshot<CharacterScheduler>? TodayScheduler =>
+        Scheduler is { } scheduler && GameDate.Containing(scheduler.FetchedAt) == GameDate.Containing(DateTimeOffset.UtcNow) ? scheduler : null;
+
+    /// <summary>점검에 쓰는 자료를 모두 받았는가. 만료 목록은 장비만 있어도 만들어져 그것으로는 알 수 없다.</summary>
+    private bool HasAllDiagnosed =>
+        Equipment is not null && Pets is not null && Cash is not null && Symbols is not null && HexaMatrix is not null && TodayScheduler is not null;
 
     /// <summary>지금 탭의 화면. 보이는 값이 그대로면 같은 것을 돌려줘, 새로고침하거나 다른 탭에 다녀와도 고른 칸·검색어가 남는다.</summary>
     public object PageContent
@@ -185,15 +198,18 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>탭이 그리는 값이 언제 받은 것인지. 같으면 화면도 같다.</summary>
     private object PageKey => ActivePage switch
     {
-        CharacterPage.Overview => (Day, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Symbols?.FetchedAt, HexaMatrix?.FetchedAt, (Scheduler?.FetchedAt, expirationKey)),
+        CharacterPage.Overview => (Day, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Symbols?.FetchedAt, HexaMatrix?.FetchedAt, (TodayScheduler?.FetchedAt, ExpirationKey)),
         CharacterPage.Equipment => (Day, Equipment?.FetchedAt),
-        CharacterPage.Skills => (object?)skillsFetchedAt ?? ActivePage,
+        CharacterPage.Skills => (object?)skillsFetchedAt.Newest ?? ActivePage,
         CharacterPage.Symbols => (object?)Symbols?.FetchedAt ?? ActivePage,
         CharacterPage.Hexa => (HexaMatrix?.FetchedAt, HexaStat?.FetchedAt),
-        CharacterPage.Expiration => expirationKey,
+        CharacterPage.Expiration => ExpirationKey,
         CharacterPage.Scheduler => (object?)Scheduler?.FetchedAt ?? ActivePage,
         _ => ActivePage,
     };
+
+    /// <summary>만료 목록을 만들 때 쓴 값들을 받은 시각. 목록은 값이 올 때마다 새로 만들어져 그것만으로는 같은지 알 수 없다.</summary>
+    private (DateTimeOffset?, DateTimeOffset?, DateTimeOffset?) ExpirationKey => (Equipment?.FetchedAt, Pets?.FetchedAt, Cash?.FetchedAt);
 
     private object BuildPage() => ActivePage switch
     {
@@ -215,8 +231,9 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             ? new HexaModel(HexaMatrix?.Value, HexaStat?.Value)
             : IsRefreshing
                 ? new Guide("HEXA 정보를 불러오는 중")
-                : new Guide(HexaMatrix is null && HexaStat is null ? "아직 불러온 HEXA 정보가 없습니다" : "활성화된 HEXA 코어가 없습니다"),
-        CharacterPage.Expiration => ExpirationItems is { } items
+                : new Guide(HexaMatrix is null || HexaStat is null ? "아직 불러온 HEXA 정보가 없습니다" : "활성화된 HEXA 코어가 없습니다"),
+        // 장비만 있어도 목록은 만들어진다. 펫과 캐시를 받기 전에는 비었다고 말하지 않는다.
+        CharacterPage.Expiration => ExpirationItems is { } items && (items.Count > 0 || Pets is not null && Cash is not null)
             ? new ExpirationModel(items)
             : IsRefreshing
                 ? new Guide("만료일 정보를 불러오는 중")
@@ -226,25 +243,46 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             : IsRefreshing
                 ? new Guide("스케줄러 정보를 불러오는 중")
                 : new Guide(Scheduler is null ? "아직 불러온 스케줄러 정보가 없습니다" : "등록된 스케줄러 항목이 없습니다"),
-        CharacterPage.Growth => EnsureGrowthModel() ?? (object)new Guide("아직 불러온 정보가 없습니다"),
+        CharacterPage.Growth => EnsureGrowthModel() ?? (object)new Guide(EmptyText),
         CharacterPage.History => EnsureHistoryModel(),
         _ => Overview,
     };
 
     public string Subtitle => IsRefreshing
         ? "불러오는 중"
-        : Basic is { } basic ? $"{basic.FetchedAt.ToLocalTime():M월 d일 HH:mm} 조회" : "";
+        : ShownFetchedAt is { } at ? $"{at.ToLocalTime():M월 d일 HH:mm} 조회" : "";
 
-    private string EmptyText => Day is null ? "아직 불러온 정보가 없습니다" : "이날의 값은 서버가 비워 보냈습니다";
+    /// <summary>보고 있는 탭의 자료를 받은 시각. 여럿이면 가장 오래된 것이고, 지난 기록을 보는 화면에는 없다.</summary>
+    private DateTimeOffset? ShownFetchedAt => ActivePage switch
+    {
+        CharacterPage.Overview or CharacterPage.Equipment when Day is not null => null,
+        CharacterPage.Overview => Oldest(Basic?.FetchedAt, Stat?.FetchedAt),
+        CharacterPage.Equipment => Equipment?.FetchedAt,
+        CharacterPage.Skills => skillsFetchedAt.Oldest,
+        CharacterPage.Symbols => Symbols?.FetchedAt,
+        CharacterPage.Hexa => Oldest(HexaMatrix?.FetchedAt, HexaStat?.FetchedAt),
+        CharacterPage.Expiration => Oldest(Equipment?.FetchedAt, Pets?.FetchedAt, Cash?.FetchedAt),
+        CharacterPage.Scheduler => Scheduler?.FetchedAt,
+        _ => null,
+    };
+
+    private static DateTimeOffset? Oldest(params IEnumerable<DateTimeOffset?> times) => times.Min();
+
+    private string EmptyText => (ActivePage, Day) switch
+    {
+        (CharacterPage.Overview or CharacterPage.Equipment, not null) => "이날의 값은 서버가 비워 보냈습니다",
+        _ => IsRefreshing ? "정보를 불러오는 중" : "아직 불러온 정보가 없습니다",
+    };
 
     private bool CanRefresh => !IsRefreshing && access.Client is not null;
 
     public async Task OpenAsync()
     {
         await Capture(ReadSaved);
-        await ReadPhase2Leniently();
-        BuildPageTabs();
-        if ((Basic is null || Stat is null) && CanRefresh) await RefreshAsync();
+        await ReadRestLeniently();
+        // 이름과 성장 기록의 시작일은 어느 탭에서나 쓰므로 그사이 다른 탭으로 옮겨 갔어도 받는다.
+        var data = DataOf(CharacterPage.Overview);
+        if (data.IsMissing()) await FetchAsync(CharacterPage.Overview, data, isWanted: () => true);
     }
 
     /// <summary>뒤에서 갱신된 값을 다시 읽는다. 사용자가 부른 일이 아니라 실패해도 알리지 않는다.</summary>
@@ -252,14 +290,13 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     {
         try
         {
-            await ReadSaved();
-            await ReadSkills();
+            await ReadEach(ReadSaved, ReadSkills);
         }
         catch (Exception)
         {
             // 보이던 값을 그대로 둔다.
         }
-        await ReadPhase2Leniently();
+        await ReadRestLeniently();
     }
 
     [RelayCommand]
@@ -271,107 +308,71 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         BuildPageTabs();
         switch (page)
         {
-            case CharacterPage.Equipment when Equipment is null && Day is null && CanRefresh:
-                await Capture(async () =>
-                {
-                    if (access.Client is not { } client) return;
-                    IsRefreshing = true;
-                    try
-                    {
-                        await new SnapshotLoader(client, store).RefreshAsync(CharacterResource.ItemEquipment, ocid, closing.Token);
-                        await ReadSaved();
-                    }
-                    finally
-                    {
-                        IsRefreshing = false;
-                    }
-                });
+            case CharacterPage.Overview:
+            case CharacterPage.Equipment when Day is not null:
                 break;
-            case CharacterPage.Skills:
-                await OpenSkillsAsync();
-                break;
-            case CharacterPage.Symbols:
-                await Capture(async () => Symbols = await store.LatestAsync(CharacterResource.SymbolEquipment, ocid));
-                if (Symbols is null && CanRefresh) await RefreshSymbolsAsync();
-                break;
-            case CharacterPage.Hexa:
-                await Capture(async () =>
-                {
-                    HexaMatrix = await store.LatestAsync(CharacterResource.HexaMatrix, ocid);
-                    HexaStat = await store.LatestAsync(CharacterResource.HexaMatrixStat, ocid);
-                });
-                if ((HexaMatrix is null || HexaStat is null) && CanRefresh) await RefreshHexaAsync();
-                break;
-            case CharacterPage.Expiration:
-                await Capture(ReadExpiration);
-                if ((Pets is null || Cash is null || Equipment is null) && CanRefresh) await RefreshExpirationAsync();
-                break;
-            case CharacterPage.Scheduler:
-                await Capture(async () => Scheduler = await store.LatestAsync(CharacterResource.Scheduler, ocid));
-                if (Scheduler is null && CanRefresh) await RefreshSchedulerAsync();
-                break;
-            case CharacterPage.Growth when EnsureGrowthModel() is { } growth:
-                await growth.LoadAsync();
+            case CharacterPage.Growth:
+                if (EnsureGrowthModel() is { } growth) await growth.LoadAsync();
                 break;
             case CharacterPage.History:
                 await EnsureHistoryModel().LoadAsync();
                 break;
+            default:
+                var data = DataOf(page);
+                await Capture(data.Read);
+                if (data.IsMissing()) await FetchAsync(page, data, isWanted: () => ActivePage == page);
+                break;
         }
     }
 
-    public async Task OpenSkillsAsync()
-    {
-        await Capture(ReadSkills);
-        if ((Skills is null || !hasAllSkills) && CanRefresh) await RefreshSkillsAsync();
-    }
-
     [RelayCommand(CanExecute = nameof(CanRefresh))]
-    private Task RefreshAsync() => ActivePage switch
+    private Task RefreshAsync() => FetchAsync(ActivePage, DataOf(ActivePage));
+
+    /// <summary>탭 하나가 쓰는 자료를 읽고, 모자란지 보고, 받는 방법.</summary>
+    private sealed record PageData(Func<Task> Read, Func<bool> IsMissing, Func<SnapshotLoader, Task<bool>> Refresh);
+
+    private PageData DataOf(CharacterPage page) => page switch
     {
-        CharacterPage.Skills => RefreshSkillsAsync(),
-        CharacterPage.Symbols => RefreshSymbolsAsync(),
-        CharacterPage.Hexa => RefreshHexaAsync(),
-        CharacterPage.Expiration => RefreshExpirationAsync(),
-        CharacterPage.Scheduler => RefreshSchedulerAsync(),
-        _ => FetchAsync(ReadSaved, loader => loader.RefreshStaleAsync(ocid, cancellation: closing.Token)),
+        CharacterPage.Skills => new(ReadSkills, () => Skills is null || !hasAllSkills, loader => loader.RefreshStaleSkillsAsync(ocid, cancellation: closed)),
+        CharacterPage.Symbols => new(ReadSymbols, () => Symbols is null, loader => loader.RefreshStaleSymbolsAsync(ocid, cancellation: closed)),
+        CharacterPage.Hexa => new(ReadHexa, () => HexaMatrix is null || HexaStat is null, loader => loader.RefreshStaleHexaAsync(ocid, cancellation: closed)),
+        CharacterPage.Expiration => new(ReadExpiration, () => Equipment is null || Pets is null || Cash is null, loader => loader.RefreshStaleExpirationAsync(ocid, cancellation: closed)),
+        CharacterPage.Scheduler => new(ReadScheduler, () => TodayScheduler is null, loader => loader.RefreshStaleSchedulerAsync(ocid, cancellation: closed)),
+        _ => new(ReadSaved, () => Basic is null || Stat is null || Equipment is null, loader => loader.RefreshStaleAsync(ocid, cancellation: closed)),
     };
 
-    private Task RefreshSkillsAsync() =>
-        FetchAsync(ReadSkills, loader => loader.RefreshStaleSkillsAsync(ocid, cancellation: closing.Token));
-
-    private Task RefreshSymbolsAsync() =>
-        FetchAsync(async () => Symbols = await store.LatestAsync(CharacterResource.SymbolEquipment, ocid),
-            loader => loader.RefreshStaleSymbolsAsync(ocid, cancellation: closing.Token));
-
-    private Task RefreshHexaAsync() =>
-        FetchAsync(async () =>
-        {
-            HexaMatrix = await store.LatestAsync(CharacterResource.HexaMatrix, ocid);
-            HexaStat = await store.LatestAsync(CharacterResource.HexaMatrixStat, ocid);
-        }, loader => loader.RefreshStaleHexaAsync(ocid, cancellation: closing.Token));
-
-    private Task RefreshExpirationAsync() =>
-        FetchAsync(async () =>
-        {
-            Equipment = await store.LatestAsync(CharacterResource.ItemEquipment, ocid);
-            await ReadExpiration();
-        }, loader => loader.RefreshStaleExpirationAsync(ocid, cancellation: closing.Token));
-
-    private Task RefreshSchedulerAsync() =>
-        FetchAsync(async () => Scheduler = await store.LatestAsync(CharacterResource.Scheduler, ocid),
-            loader => loader.RefreshStaleSchedulerAsync(ocid, cancellation: closing.Token));
-
-    private async Task FetchAsync(Func<Task> read, Func<SnapshotLoader, Task<bool>> action)
+    /// <summary>앞의 받기가 끝나기를 기다렸다가 받는다. 도중에 실패해도 그때까지 받은 것은 보인다.</summary>
+    /// <param name="isWanted">저절로 받을 때, 차례가 왔을 때 아직 필요한지. 사용자가 누른 새로고침이면 null.</param>
+    private async Task FetchAsync(CharacterPage page, PageData data, Func<bool>? isWanted = null)
     {
-        if (access.Client is not { } client || IsRefreshing) return;
+        // 같은 자료를 기다리거나 받는 중이면 그것이 끝나며 보여 준다.
+        if (access.Client is null || !fetching.Add(page)) return;
         IsRefreshing = true;
         await Capture(async () =>
         {
-            var fetched = await action(new SnapshotLoader(client, store));
-            await read();
-            if (!fetched) _ = ShowBriefly("받은 지 15분이 안 돼 다시 부르지 않았습니다. 서버 값도 평균 15분마다 바뀝니다.");
+            await turn.WaitAsync(closed);
+            try
+            {
+                if (isWanted?.Invoke() == false || access.Client is not { } client) return;
+                var fetched = false;
+                try
+                {
+                    fetched = await data.Refresh(new SnapshotLoader(client, store));
+                }
+                finally
+                {
+                    if (!closed.IsCancellationRequested) await data.Read();
+                }
+                // 저절로 받을 때는 앞의 받기가 이미 채웠을 수 있다. 사용자가 누른 것이 아니니 알리지 않는다.
+                if (!fetched && isWanted is null) _ = ShowBriefly("받은 지 15분이 안 돼 다시 부르지 않았습니다. 서버 값도 평균 15분마다 바뀝니다.");
+            }
+            finally
+            {
+                turn.Release();
+            }
         });
-        IsRefreshing = false;
+        fetching.Remove(page);
+        IsRefreshing = fetching.Count > 0;
     }
 
     [RelayCommand]
@@ -430,71 +431,110 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             await store.RecordIfCompleteAsync(CharacterResource.ItemEquipment, ocid, date));
     }
 
-    private async Task ReadSaved()
+    private Task ReadSaved() => ReadEach(
+        async () => Basic = await store.LatestAsync(CharacterResource.Basic, ocid),
+        async () => Stat = await store.LatestAsync(CharacterResource.Stat, ocid),
+        ReadEquipment);
+
+    private async Task ReadEquipment() => Equipment = await store.LatestAsync(CharacterResource.ItemEquipment, ocid);
+
+    private async Task ReadSymbols() => Symbols = await store.LatestAsync(CharacterResource.SymbolEquipment, ocid);
+
+    private Task ReadHexa() => ReadEach(
+        async () => HexaMatrix = await store.LatestAsync(CharacterResource.HexaMatrix, ocid),
+        async () => HexaStat = await store.LatestAsync(CharacterResource.HexaMatrixStat, ocid));
+
+    private Task ReadExpiration() => ReadEach(
+        ReadEquipment,
+        async () => Pets = await store.LatestAsync(CharacterResource.PetEquipment, ocid),
+        async () => Cash = await store.LatestAsync(CharacterResource.CashItemEquipment, ocid));
+
+    private async Task ReadScheduler() => Scheduler = await store.LatestAsync(CharacterResource.Scheduler, ocid);
+
+    /// <summary>개요에 곁들이는 자료. 읽지 못해도 알리지 않는다.</summary>
+    private async Task ReadRestLeniently()
     {
-        Basic = await store.LatestAsync(CharacterResource.Basic, ocid);
-        Stat = await store.LatestAsync(CharacterResource.Stat, ocid);
-        Equipment = await store.LatestAsync(CharacterResource.ItemEquipment, ocid);
+        try
+        {
+            await ReadEach(ReadSymbols, ReadHexa, ReadScheduler, ReadExpiration);
+        }
+        catch (Exception)
+        {
+            // 읽은 것만 보인다.
+        }
     }
 
     private async Task ReadSkills()
     {
         var groups = new List<(string Title, IReadOnlyList<Skill> Skills)>();
-        var missing = false;
-        DateTimeOffset? newest = null;
-        foreach (var grade in SnapshotLoader.AllSkillGradeKeys)
+        var times = new List<DateTimeOffset?>();
+        void Add(string title, DateTimeOffset fetchedAt, IReadOnlyList<Skill> skills)
         {
-            var saved = await store.LatestAsync(CharacterResource.Skills(grade), ocid);
-            if (saved is null)
+            times.Add(fetchedAt);
+            if (skills.Count > 0) groups.Add((title, skills));
+        }
+        try
+        {
+            await ReadEach(
+            [
+                .. SnapshotLoader.AllSkillGradeKeys.Select(grade => (Func<Task>)(async () =>
+                {
+                    if (await store.LatestAsync(CharacterResource.Skills(grade), ocid) is not { } saved) return;
+                    Add(SkillsModel.TitleForGradeKey(grade), saved.FetchedAt, [.. saved.Value.Skills.Where(skill => skill.Level > 0)]);
+                })),
+                async () =>
+                {
+                    if (await store.LatestAsync(CharacterResource.LinkSkills, ocid) is not { } saved) return;
+                    Add("링크 스킬", saved.FetchedAt, [.. new[] { saved.Value.Own }.OfType<Skill>(), .. saved.Value.Received]);
+                },
+            ]);
+        }
+        finally
+        {
+            // 읽지 못한 차수가 있어도 나머지는 보인다.
+            hasAllSkills = times.Count == SnapshotLoader.AllSkillGradeKeys.Count + 1;
+            skillsFetchedAt = (times.Min(), times.Max());
+            Skills = groups.Count == 0 && !hasAllSkills ? null : groups;
+        }
+    }
+
+    /// <summary>하나를 읽지 못해도 나머지를 마저 읽고, 끝에 그 오류를 던진다.</summary>
+    private static async Task ReadEach(params IReadOnlyList<Func<Task>> reads)
+    {
+        ExceptionDispatchInfo? failure = null;
+        foreach (var read in reads)
+        {
+            try
             {
-                missing = true;
-                continue;
+                await read();
             }
-            if (newest is null || saved.FetchedAt > newest) newest = saved.FetchedAt;
-            var learned = saved.Value.Skills.Where(skill => skill.Level > 0).ToList();
-            if (learned.Count > 0) groups.Add((SkillsModel.TitleForGradeKey(grade), learned));
+            catch (Exception error)
+            {
+                failure ??= ExceptionDispatchInfo.Capture(error);
+            }
         }
-        var linkSkills = await store.LatestAsync(CharacterResource.LinkSkills, ocid);
-        if (linkSkills is not null && (newest is null || linkSkills.FetchedAt > newest)) newest = linkSkills.FetchedAt;
-        var links = linkSkills?.Value;
-        if (links is null)
-        {
-            missing = true;
-        }
-        else
-        {
-            var linkList = new List<Skill>();
-            if (links.Own is { } own) linkList.Add(own);
-            linkList.AddRange(links.Received);
-            if (linkList.Count > 0) groups.Add(("링크 스킬", linkList));
-        }
-        hasAllSkills = !missing;
-        skillsFetchedAt = newest;
-        Skills = groups.Count == 0 && missing ? null : groups;
+        failure?.Throw();
     }
 
-    private async Task ReadExpiration()
+    partial void OnEquipmentChanged(LatestSnapshot<ItemEquipment>? value) => CollectExpiration();
+
+    partial void OnPetsChanged(LatestSnapshot<PetEquipment>? value) => CollectExpiration();
+
+    partial void OnCashChanged(LatestSnapshot<CashItemEquipment>? value) => CollectExpiration();
+
+    /// <summary>만료 목록과 탭의 배지는 장비·펫·캐시 중 무엇이 바뀌어도 함께 바뀐다.</summary>
+    private void CollectExpiration()
     {
-        Pets = await store.LatestAsync(CharacterResource.PetEquipment, ocid);
-        Cash = await store.LatestAsync(CharacterResource.CashItemEquipment, ocid);
-        expirationKey = (Equipment?.FetchedAt, Pets?.FetchedAt, Cash?.FetchedAt);
-        if (Equipment is not null || Pets is not null || Cash is not null)
-        {
-            ExpirationItems = ExpirationItem.Collect(Equipment?.Value, Pets?.Value, Cash?.Value);
-        }
-        else
-        {
-            ExpirationItems = null;
-        }
+        ExpirationItems = Equipment is null && Pets is null && Cash is null
+            ? null
+            : ExpirationItem.Collect(Equipment?.Value, Pets?.Value, Cash?.Value);
+        BuildPageTabs();
     }
 
-    private async Task ReadPhase2Leniently()
+    partial void OnBasicChanged(LatestSnapshot<CharacterBasic>? oldValue, LatestSnapshot<CharacterBasic>? newValue)
     {
-        try { Symbols = await store.LatestAsync(CharacterResource.SymbolEquipment, ocid); } catch (Exception) { }
-        try { HexaMatrix = await store.LatestAsync(CharacterResource.HexaMatrix, ocid); } catch (Exception) { }
-        try { HexaStat = await store.LatestAsync(CharacterResource.HexaMatrixStat, ocid); } catch (Exception) { }
-        try { Scheduler = await store.LatestAsync(CharacterResource.Scheduler, ocid); } catch (Exception) { }
-        try { await ReadExpiration(); } catch (Exception) { }
+        // 기본 정보가 없어 열지 못한 성장 탭을 보고 있었으면 이제 연다.
+        if (oldValue is null && ActivePage == CharacterPage.Growth && EnsureGrowthModel() is { } growth) _ = growth.LoadAsync();
     }
 
     private GrowthModel? EnsureGrowthModel()

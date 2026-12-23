@@ -103,7 +103,7 @@ public class WindowTests : StoreTests
         await Until(() => Find<SelectableTextBlock>(window, "CombatPowerText")?.Text == "1000");
         shown.Set();
         await Until(() => Find<SelectableTextBlock>(window, "CombatPowerText")?.Text == "1234만 5678");
-        Assert.Equal(["basic", "stat"], Resources(server).Order());
+        Assert.Equal(["basic", "item-equipment", "stat"], Resources(server).Order());
         Assert.Null(Assert.IsType<CharacterModel>(app.Main.Detail).Notice);
         Assert.NotEmpty(threads);
         Assert.DoesNotContain(false, threads);
@@ -136,15 +136,15 @@ public class WindowTests : StoreTests
         await app.Main.RefreshIfDayChangedAsync();
         Assert.Empty(server.Requests);
         await app.Main.OpenAsync();
-        Assert.Equal(2, server.Requests.Count);
+        Assert.Equal(3, server.Requests.Count);
 
         await app.Main.RefreshIfDayChangedAsync();
-        Assert.Equal(2, server.Requests.Count);
+        Assert.Equal(3, server.Requests.Count);
         var tomorrow = DateTimeOffset.UtcNow.AddDays(1);
         await app.Main.RefreshIfDayChangedAsync(tomorrow);
-        Assert.Equal(["basic", "basic", "stat", "stat"], Resources(server).Order());
+        Assert.Equal(["basic", "basic", "item-equipment", "item-equipment", "stat", "stat"], Resources(server).Order());
         await app.Main.RefreshIfDayChangedAsync(tomorrow);
-        Assert.Equal(4, server.Requests.Count);
+        Assert.Equal(6, server.Requests.Count);
     }
 
     [AvaloniaFact]
@@ -174,9 +174,9 @@ public class WindowTests : StoreTests
         // 다음 날에는 다시 해 보고, 되면 그날은 더 부르지 않는다.
         isDown = false;
         await app.Main.RefreshIfDayChangedAsync(start.AddDays(1));
-        Assert.Equal(14, server.Requests.Count);
+        Assert.Equal(15, server.Requests.Count);
         await app.Main.RefreshIfDayChangedAsync(start.AddDays(1).AddMinutes(1));
-        Assert.Equal(14, server.Requests.Count);
+        Assert.Equal(15, server.Requests.Count);
     }
 
     [AvaloniaFact]
@@ -204,6 +204,7 @@ public class WindowTests : StoreTests
         await store.SaveCharacterAsync(new SavedCharacter("ocid-1", "시험하나", "크로아", "비숍", 251, CharacterOrigin.Account));
         await store.SaveLatestAsync(Stub.Fixture("basic"), CharacterResource.Basic, "ocid-1", DateTimeOffset.UtcNow);
         await store.SaveLatestAsync(Stub.Fixture("stat"), CharacterResource.Stat, "ocid-1", DateTimeOffset.UtcNow);
+        await store.SaveLatestAsync(Stub.Fixture("item-equipment"), CharacterResource.ItemEquipment, "ocid-1", DateTimeOffset.UtcNow);
         var server = Server.Fixtures();
         var app = new TestApp(store, new MemoryKeyStore("dummy"), server);
         var window = new MainWindow { DataContext = app.Main };
@@ -213,9 +214,9 @@ public class WindowTests : StoreTests
 
         window.GetVisualDescendants().OfType<ListBox>().First().Focus();
         window.KeyPressQwerty(PhysicalKey.F5, RawInputModifiers.None);
-        await Until(() => server.Requests.Count > 0 && app.Main.Detail is CharacterModel { IsRefreshing: false });
-        // 방금 받은 기본 정보는 두고, 아직 없는 것만 받는다.
-        Assert.NotEmpty(server.Requests);
+        // 모두 방금 받은 것이라 부르지 않고 알리기만 한다.
+        await Until(() => app.Main.Detail is CharacterModel { Notice: { } notice } && notice.StartsWith("받은 지 15분이 안 돼", StringComparison.Ordinal));
+        Assert.Empty(server.Requests);
 
         // 옥션을 넓게 연 동안에는 가려진 캐릭터를 받지 않는다.
         var count = server.Requests.Count;
@@ -225,15 +226,18 @@ public class WindowTests : StoreTests
         window.Close();
     }
 
-    [Theory]
-    [InlineData(null, null), InlineData("", null), InlineData("data", null), InlineData(@"C:\somewhere\data\", @"C:\somewhere\data\")]
-    public void 자료_폴더는_절대_경로로_줄_때만_바꾼다(string? value, string? expected)
+    [Fact]
+    public void 자료_폴더는_절대_경로로_줄_때만_바꾼다()
     {
-        Assert.Equal(expected, AppServices.ReadOverride(value));
+        // 절대 경로의 모양과 구분자는 운영체제마다 다르다.
+        var root = OperatingSystem.IsWindows() ? @"C:\" : "/";
+        string Folder(string name) => Path.Combine(root, name) + Path.DirectorySeparatorChar;
+        foreach (var value in new[] { null, "", "data" }) Assert.Null(AppServices.ReadOverride(value));
+        Assert.Equal(Folder("data"), AppServices.ReadOverride(Folder("data")));
         Assert.Equal("MapleDock", AppServices.InstanceNameFor(null));
         // 같은 폴더면 적는 방법이 달라도 하나만 뜬다.
-        Assert.Equal(AppServices.InstanceNameFor(@"C:\Data\"), AppServices.InstanceNameFor(@"c:\data"));
-        Assert.NotEqual(AppServices.InstanceNameFor(@"C:\data"), AppServices.InstanceNameFor(@"C:\other"));
+        Assert.Equal(AppServices.InstanceNameFor(Folder("Data")), AppServices.InstanceNameFor(Path.Combine(root, "data")));
+        Assert.NotEqual(AppServices.InstanceNameFor(Folder("data")), AppServices.InstanceNameFor(Folder("other")));
     }
 
     [AvaloniaFact]
@@ -252,6 +256,7 @@ public class WindowTests : StoreTests
         var yesterday = DateTimeOffset.UtcNow.AddDays(-1);
         await store.SaveLatestAsync(Stub.Fixture("basic"), CharacterResource.Basic, "ocid-1", yesterday);
         await store.SaveLatestAsync(Stub.Utf8(Stub.FixtureText("stat").Replace("12345678", "1000")), CharacterResource.Stat, "ocid-1", yesterday);
+        await store.SaveLatestAsync(Stub.Fixture("item-equipment"), CharacterResource.ItemEquipment, "ocid-1", yesterday);
     }
 
     private static IEnumerable<string> Resources(StubTransport server) => server.Requests.Select(request => request.Address.Resource());

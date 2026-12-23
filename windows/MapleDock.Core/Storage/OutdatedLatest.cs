@@ -14,7 +14,7 @@ public sealed partial class SnapshotStore
     /// </summary>
     internal const int UnlistedRefreshDays = 25;
 
-    /// <summary>저장해 둔 최신 값 중 받은 날이 <paramref name="today"/> 가 아닌 것을 오래된 것부터 고른다. 오늘 받지 못한 캐릭터는 뺀다.</summary>
+    /// <summary>저장해 둔 최신 값 중 받은 날이 <paramref name="today"/> 가 아닌 것을 오래된 것부터 고른다. 오늘 받지 못한 것은 뺀다.</summary>
     /// <remarks>
     /// 목록에 보이는 캐릭터는 매일 들어간다. 숨기거나 목록에서 뺀 캐릭터, 이전 계정의 캐릭터는
     /// 받은 지 <see cref="UnlistedRefreshDays"/>일이 넘었을 때만 들어간다. 한 번도 조회하지 않은 것은 들어가지 않는다.
@@ -31,7 +31,12 @@ public sealed partial class SnapshotStore
         ("$start", today.Start.ToUnixTimeSeconds()), ("$end", today.AddDays(1).Start.ToUnixTimeSeconds()),
         ("$overdue", today.AddDays(1 - UnlistedRefreshDays).Start.ToUnixTimeSeconds()), ("$today", today.ToString())));
 
-    /// <summary>이 캐릭터는 오늘 받지 못했다고 적어, 같은 날 다시 켜도 부르지 않게 한다.</summary>
+    /// <summary>오늘 받지 못했다고 적어, 같은 날 다시 켜도 부르지 않게 한다.</summary>
+    internal Task MarkRefreshFailedAsync(OutdatedLatest item, GameDate today) => Run(() => database.Execute(
+        "UPDATE latest SET failed = $today WHERE ocid = $ocid AND resource = $resource",
+        ("$today", today.ToString()), ("$ocid", item.Ocid), ("$resource", item.Resource)));
+
+    /// <summary>캐릭터를 찾지 못했으면 어느 종류를 불러도 실패하므로 그 캐릭터의 것을 모두 미룬다.</summary>
     internal Task MarkRefreshFailedAsync(string ocid, GameDate today) => Run(() => database.Execute(
         "UPDATE latest SET failed = $today WHERE ocid = $ocid", ("$today", today.ToString()), ("$ocid", ocid)));
 }
