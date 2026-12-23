@@ -31,41 +31,41 @@
       </ItemsControl>
     </Grid>
 
-    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" IsVisible="{Binding IsEmpty}">
-      <TextBlock Classes="secondary" Text="기간제 항목이 없습니다" />
-    </StackPanel>
-
-    <ScrollViewer IsVisible="{Binding HasRows}">
-      <Border Classes="panel" Padding="0" Margin="16,0,16,16">
-        <ItemsControl ItemsSource="{Binding Rows}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="hexa:ExpirationRowModel">
-              <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="16,12">
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                  <Border Width="44" Height="44" Padding="4" CornerRadius="6"
-                          Background="{StaticResource BackgroundBrush}"
-                          BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
-                    <shared:RemoteImage Address="{Binding Icon}" Width="36" Height="36"
-                                        RenderOptions.BitmapInterpolationMode="None" />
-                  </Border>
-                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                    <TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Classes="secondary" FontSize="12" Text="{Binding Subtitle}" />
-                  </StackPanel>
-                  <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="3">
-                    <TextBlock Classes="number" FontWeight="SemiBold" Text="{Binding BadgeText}"
-                               Foreground="{Binding BadgeBrush}" HorizontalAlignment="Right" />
-                    <TextBlock Classes="secondary number" FontSize="12" Text="{Binding DateText}" HorizontalAlignment="Right" />
-                  </StackPanel>
-                </Grid>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </Border>
-    </ScrollViewer>
+    <Panel>
+      <TextBlock Classes="secondary" Text="이 종류의 기간제 항목이 없습니다" HorizontalAlignment="Center" VerticalAlignment="Center"
+                 IsVisible="{Binding IsEmpty}" />
+      <ScrollViewer IsVisible="{Binding HasRows}">
+        <Border Classes="panel" Padding="0" Margin="16,0,16,16">
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="hexa:ExpirationRowModel">
+                <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                    <Border Width="44" Height="44" Padding="4" CornerRadius="6"
+                            Background="{StaticResource BackgroundBrush}"
+                            BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                      <shared:RemoteImage Address="{Binding Icon}" Width="36" Height="36"
+                                          RenderOptions.BitmapInterpolationMode="None" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                      <TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="secondary" FontSize="12" Text="{Binding Subtitle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="3">
+                      <TextBlock Classes="number" FontWeight="SemiBold" Text="{Binding BadgeText}"
+                                 Foreground="{Binding BadgeBrush}" HorizontalAlignment="Right" />
+                      <TextBlock Classes="secondary number" FontSize="12" Text="{Binding DateText}" HorizontalAlignment="Right" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </ScrollViewer>
+    </Panel>
   </DockPanel>
 </UserControl>
