@@ -3,8 +3,12 @@ using MapleDock.Core.Models;
 namespace MapleDock.Core.Storage;
 
 /// <summary>비어 있는 과거 기록. 최근 날짜부터 채운다.</summary>
-/// <param name="CallCount">다 채우는 데 드는 호출 횟수.</param>
-public sealed record BackfillPlan(IReadOnlyList<GameDate> Days, int CallCount);
+/// <param name="DetailDays">기록은 있으나 전투력이 달라진 까닭을 가를 심볼·HEXA 가 없는 날 수. 빈 날을 채우면 늘 수 있다.</param>
+/// <param name="CallCount">지금 아는 것을 다 채우는 데 드는 호출 횟수.</param>
+public sealed record BackfillPlan(GameDate First, GameDate Last, IReadOnlyList<GameDate> Days, int DetailDays, int CallCount)
+{
+    public bool IsEmpty => Days.Count == 0 && DetailDays == 0;
+}
 
 public sealed partial class SnapshotStore
 {
@@ -35,10 +39,7 @@ public sealed partial class SnapshotStore
             $"SELECT date, COUNT(*) FROM record WHERE ocid = $ocid AND resource IN ({string.Join(", ", Backfilled.Select((_, i) => $"$r{i}"))}) GROUP BY date",
             row => (Date: row.GetString(0), Count: row.GetInt32(1)),
             [("$ocid", ocid), .. Backfilled.Select((name, i) => ($"$r{i}", (object?)name))]).ToDictionary(row => row.Date, row => row.Count);
-        var absent = database.Rows(
-            "SELECT date FROM absent WHERE ocid = $ocid AND checked > $since",
-            row => row.GetString(0),
-            ("$ocid", ocid), ("$since", (today ?? GameDate.Containing(DateTimeOffset.UtcNow)).AddDays(-AbsentPeriod).ToString())).ToHashSet();
+        var absent = AbsentDays(ocid, today);
         var days = new List<GameDate>();
         var callCount = 0;
         for (var day = last; day >= first; day = day.AddDays(-1))
@@ -48,6 +49,12 @@ public sealed partial class SnapshotStore
             days.Add(day);
             callCount += missing;
         }
-        return new BackfillPlan(days, callCount);
+        var details = PowerDetails(ocid, first, last, today);
+        return new BackfillPlan(first, last, days, details.Count, callCount + details.Sum(detail => detail.CallCount));
     });
+
+    private HashSet<string> AbsentDays(string ocid, GameDate? today) => database.Rows(
+        "SELECT date FROM absent WHERE ocid = $ocid AND checked > $since",
+        row => row.GetString(0),
+        ("$ocid", ocid), ("$since", (today ?? GameDate.Containing(DateTimeOffset.UtcNow)).AddDays(-AbsentPeriod).ToString())).ToHashSet();
 }

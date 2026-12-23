@@ -8,7 +8,8 @@ namespace MapleDock.Core.Sync;
 
 /// <param name="Finished">지나온 날짜 수. 건너뛴 날도 들어간다.</param>
 /// <param name="Skipped">서버가 그날의 기록을 주지 않아 건너뛴 날짜 수.</param>
-public sealed record BackfillProgress(int Finished = 0, int Skipped = 0);
+/// <param name="DetailTotal">빈 날을 다 채운 뒤 심볼·HEXA 를 더 받을 날짜 수. 그 전에는 0.</param>
+public sealed record BackfillProgress(int Finished = 0, int Skipped = 0, int DetailFinished = 0, int DetailTotal = 0);
 
 /// <summary>서버에서 받아 저장소에 넣는다. 저장된 것을 읽을 때는 키가 필요 없으므로 <see cref="SnapshotStore"/> 를 바로 쓴다.</summary>
 public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore store)
@@ -122,6 +123,25 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
                 if (day < now.AddDays(-7)) await store.MarkAbsentAsync(ocid, day, now).ConfigureAwait(false);
             }
             current = current with { Finished = current.Finished + 1 };
+            progress?.Report(current);
+        }
+
+        // 어느 날의 전투력이 달라졌는지는 빈 날을 다 채워야 안다.
+        var details = await store.PowerDetailsAsync(ocid, plan.First, plan.Last, now).ConfigureAwait(false);
+        current = current with { DetailTotal = details.Count };
+        foreach (var detail in details)
+        {
+            try
+            {
+                if (detail.Symbols) await LoadRecordAsync(CharacterResource.SymbolEquipment, ocid, detail.Date, CallPriority.Background, cancellation).ConfigureAwait(false);
+                if (detail.Hexa) await LoadRecordAsync(CharacterResource.HexaMatrix, ocid, detail.Date, CallPriority.Background, cancellation).ConfigureAwait(false);
+                if (detail.HexaStat) await LoadRecordAsync(CharacterResource.HexaMatrixStat, ocid, detail.Date, CallPriority.Background, cancellation).ConfigureAwait(false);
+            }
+            catch (OpenApiException error) when (error.Failure is OpenApiFailure.DataNotReady or OpenApiFailure.InvalidParameter)
+            {
+                if (detail.Date < now.AddDays(-7)) await store.MarkAbsentAsync(ocid, detail.Date, now).ConfigureAwait(false);
+            }
+            current = current with { DetailFinished = current.DetailFinished + 1 };
             progress?.Report(current);
         }
     }
