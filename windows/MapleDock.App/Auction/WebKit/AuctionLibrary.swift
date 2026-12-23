@@ -31,6 +31,11 @@ private final class AuctionLibrary {
         session.webView.load(URLRequest(url: address))
     }
 
+    var keepsLogin: Bool {
+        get { session.keepsLogin }
+        set { session.keepsLogin = newValue }
+    }
+
     func back() { session.goBack() }
 
     func reload() { session.reload() }
@@ -100,6 +105,12 @@ public func auctionBack() { AuctionLibrary.shared.back() }
 
 @_cdecl("auction_reload")
 public func auctionReload() { AuctionLibrary.shared.reload() }
+
+@_cdecl("auction_keeps_login")
+public func auctionKeepsLogin() -> Bool { AuctionLibrary.shared.keepsLogin }
+
+@_cdecl("auction_keep_login")
+public func auctionKeepLogin(keeps: Bool) { AuctionLibrary.shared.keepsLogin = keeps }
 
 /// 끝나면 받은 번호와 성공 여부를 화면 스레드에서 돌려준다.
 @_cdecl("auction_clear")

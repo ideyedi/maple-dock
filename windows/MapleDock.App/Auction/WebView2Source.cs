@@ -6,7 +6,9 @@ namespace MapleDock.App.Auction;
 internal sealed class WebView2Source(string dataFolder) : IAuctionBrowserSource
 {
     /// <summary>넥슨 로그인 화면에서 "로그인 상태 유지"를 체크해야 남는다.</summary>
-    public bool KeepsLogin => false;
+    public bool CanKeepLogin => false;
+
+    public bool KeepsLogin { get => false; set { } }
 
     [SupportedOSPlatform("windows")]
     public IAuctionBrowser Create() => new WebViewHost(dataFolder);

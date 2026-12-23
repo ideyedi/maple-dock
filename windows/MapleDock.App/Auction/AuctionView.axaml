@@ -21,7 +21,10 @@
         </StackPanel>
         <Border Grid.Column="1" Background="{StaticResource SidebarBrush}" CornerRadius="8" Padding="10,0" Height="32">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-            <shared:LineIcon Data="{StaticResource LockIcon}" Width="14" Height="14" Foreground="{StaticResource MutedBrush}" />
+            <shared:LineIcon x:Name="Lock" Data="{StaticResource LockIcon}" Width="14" Height="14" Foreground="{StaticResource MutedBrush}"
+                             IsVisible="{Binding IsSecure}" />
+            <TextBlock x:Name="Insecure" Classes="error" FontSize="13" Text="보안 연결 아님" VerticalAlignment="Center"
+                       IsVisible="{Binding IsInsecure}" ToolTip.Tip="암호화되지 않은 페이지입니다. 비밀번호를 입력하지 마세요." />
             <!-- 이름이 길면 앞을 줄여 어느 사이트인지 알 수 있는 뒤쪽을 남긴다. -->
             <TextBlock x:Name="HostText" Grid.Column="1" Classes="secondary" FontSize="13" Text="{Binding CurrentHost}"
                        TextTrimming="LeadingCharacterEllipsis" VerticalAlignment="Center" />

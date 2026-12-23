@@ -8,7 +8,13 @@ internal sealed class WebKitSource(string appId) : IAuctionBrowserSource
 {
     private readonly Lazy<WebKitLibrary> library = new(() => new WebKitLibrary($"{appId}.auction-session"));
 
-    public bool KeepsLogin => true;
+    public bool CanKeepLogin => true;
+
+    public bool KeepsLogin
+    {
+        get => library.Value.KeepsLogin;
+        set => library.Value.KeepsLogin = value;
+    }
 
     public IAuctionBrowser Create() => new WebKitHost(library.Value);
 

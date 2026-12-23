@@ -135,6 +135,10 @@ internal sealed class WebViewHost(string dataFolder) : NativeControlHost, IAucti
             web.Settings.IsGeneralAutofillEnabled = false;
             // 페이지가 웹 주소가 아닌 링크로 다른 프로그램을 켜지 못하게 한다.
             web.LaunchingExternalUriScheme += (_, launch) => launch.Cancel = true;
+            // 옥션에는 받을 파일이 없다. Mac 의 웹뷰도 내려받지 않는다.
+            web.DownloadStarting += (_, download) => download.Cancel = true;
+            // 로그인한 페이지에 코드를 붙여 넣게 하는 속임수를 막는다.
+            web.Settings.AreDevToolsEnabled = false;
             web.SourceChanged += (_, _) =>
             {
                 current = new Uri(web.Source);
