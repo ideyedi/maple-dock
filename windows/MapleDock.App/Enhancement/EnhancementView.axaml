@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:enhancement="using:MapleDock.App.Enhancement"
+             xmlns:shared="using:MapleDock.App.Shared"
              x:Class="MapleDock.App.Enhancement.EnhancementView"
              x:DataType="enhancement:EnhancementModel">
   <DockPanel>
@@ -102,10 +103,10 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,-10,0,0" />
-            <Grid ColumnDefinitions="*,Auto">
+            <shared:BaselineGrid ColumnDefinitions="*,Auto">
               <TextBlock Classes="muted number" FontSize="12" Text="{Binding DayAxisStart}" />
               <TextBlock Grid.Column="1" Classes="muted number" FontSize="12" Text="{Binding DayAxisEnd}" />
-            </Grid>
+            </shared:BaselineGrid>
           </StackPanel>
         </Border>
 
@@ -113,10 +114,10 @@
         <Grid x:Name="Tables" ColumnDefinitions="*,*" ColumnSpacing="12" RowSpacing="12" IsVisible="{Binding HasStatistics}">
           <Border Classes="panel" VerticalAlignment="Top">
             <StackPanel Spacing="14">
-              <Grid ColumnDefinitions="*,Auto">
+              <shared:BaselineGrid ColumnDefinitions="*,Auto">
                 <TextBlock Classes="section" Text="스타포스" />
                 <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding StarforceSummary}" />
-              </Grid>
+              </shared:BaselineGrid>
               <Grid ColumnDefinitions="*,44,44,60,44" ColumnSpacing="8">
                 <TextBlock Classes="secondary" FontSize="12" Text="단계" />
                 <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="시도" HorizontalAlignment="Right" />
@@ -153,16 +154,16 @@
 
           <Border x:Name="PotentialPanel" Grid.Column="1" Classes="panel" VerticalAlignment="Top">
             <StackPanel Spacing="14">
-              <Grid ColumnDefinitions="*,Auto">
+              <shared:BaselineGrid ColumnDefinitions="*,Auto">
                 <TextBlock Classes="section" Text="큐브와 잠재능력 재설정" />
                 <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding PotentialSummary}" />
-              </Grid>
-              <Grid ColumnDefinitions="*,60,72,68" ColumnSpacing="8">
+              </shared:BaselineGrid>
+              <shared:BaselineGrid ColumnDefinitions="*,60,72,68" ColumnSpacing="8">
                 <TextBlock Classes="secondary" FontSize="12" Text="종류" />
                 <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="사용" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="등급 상승" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="3" Classes="secondary" FontSize="12" Text="상승률" HorizontalAlignment="Right" />
-              </Grid>
+              </shared:BaselineGrid>
               <Border Height="1" Background="{StaticResource LineBrush}" />
               <ItemsControl ItemsSource="{Binding PotentialRows}">
                 <ItemsControl.ItemsPanel>
@@ -170,7 +171,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="enhancement:PotentialStatRow">
-                    <Grid ColumnDefinitions="*,60,72,68" ColumnSpacing="8">
+                    <shared:BaselineGrid ColumnDefinitions="*,60,72,68" ColumnSpacing="8">
                       <TextBlock Text="{Binding Source}" TextWrapping="Wrap" />
                       <TextBlock Grid.Column="1" Classes="number" Text="{Binding Tries}" HorizontalAlignment="Right" />
                       <TextBlock Grid.Column="2" Classes="number" Text="{Binding GradeUps}" HorizontalAlignment="Right" />
@@ -180,7 +181,7 @@
                           <Border Width="{Binding RateWidth}" CornerRadius="1.5" Background="{StaticResource MapleBrush}" HorizontalAlignment="Left" />
                         </Border>
                       </StackPanel>
-                    </Grid>
+                    </shared:BaselineGrid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
@@ -192,12 +193,12 @@
         <Border x:Name="Characters" Classes="panel" IsVisible="{Binding ShowsCharacterRows}">
           <StackPanel Spacing="14">
             <TextBlock Classes="section" Text="캐릭터별" />
-            <Grid ColumnDefinitions="*,78,40,66" ColumnSpacing="8">
+            <shared:BaselineGrid ColumnDefinitions="*,78,40,66" ColumnSpacing="8">
               <TextBlock Classes="secondary" FontSize="12" Text="캐릭터" />
               <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="스타포스 시도" HorizontalAlignment="Right" />
               <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="파괴" HorizontalAlignment="Right" />
               <TextBlock Grid.Column="3" Classes="secondary" FontSize="12" Text="큐브·재설정" HorizontalAlignment="Right" />
-            </Grid>
+            </shared:BaselineGrid>
             <Border Height="1" Background="{StaticResource LineBrush}" />
             <ItemsControl ItemsSource="{Binding CharacterRows}">
               <ItemsControl.ItemsPanel>
@@ -205,12 +206,12 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="enhancement:CharacterStatRow">
-                  <Grid ColumnDefinitions="*,78,40,66" ColumnSpacing="8">
+                  <shared:BaselineGrid ColumnDefinitions="*,78,40,66" ColumnSpacing="8">
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Grid.Column="1" Classes="number" Text="{Binding StarforceTries}" HorizontalAlignment="Right" />
                     <TextBlock Grid.Column="2" Classes="number" Text="{Binding Destroyed}" Foreground="{Binding DestroyedBrush}" HorizontalAlignment="Right" />
                     <TextBlock Grid.Column="3" Classes="number" Text="{Binding PotentialTries}" HorizontalAlignment="Right" />
-                  </Grid>
+                  </shared:BaselineGrid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
