@@ -57,8 +57,8 @@ internal sealed record SchedulerSectionModel(
     IReadOnlyList<BossFilterTab> BossFilters,
     IReadOnlyList<SchedulerEntryRow> Entries)
 {
-    public double ProgressMaximum => Math.Max(Total, 1);
-    public double ProgressValue => Math.Min(Done, Math.Max(Total, 1));
+    /// <summary>레벨이 낮은 캐릭터는 보스가 있어도 전체가 0 으로 온다.</summary>
+    public bool HasProgress => Total > 0;
     public bool IsEmpty => Entries.Count == 0;
 }
 
@@ -84,7 +84,7 @@ internal sealed partial class SchedulerModel : ObservableObject
     public SchedulerModel(CharacterScheduler scheduler)
     {
         this.scheduler = scheduler;
-        CrystalSummary = scheduler.WeeklyBossClearCount is { } cleared && scheduler.WeeklyBossClearLimitCount is { } limit
+        CrystalSummary = scheduler.WeeklyBossClearCount is { } cleared && scheduler.WeeklyBossClearLimitCount is { } limit and > 0
             ? $"주간 보스 결정석 {cleared} / {limit}"
             : null;
         Rebuild();
@@ -139,7 +139,7 @@ internal sealed partial class SchedulerModel : ObservableObject
         var names = SchedulerNames.Shorten(all.Select(entry => entry.Name));
         var done = doneOverride ?? entries.Count(entry => entry.IsComplete);
         var total = totalOverride ?? entries.Count;
-        var summaryBrush = done == total && total > 0 ? ThemeBrushes.Maple : ThemeBrushes.Secondary;
+        var summaryBrush = done == total ? ThemeBrushes.Maple : ThemeBrushes.Secondary;
         IReadOnlyList<BossFilterTab> filterTabs = showsBossFilters
             ?
             [
