@@ -1,5 +1,6 @@
 #!/bin/zsh
-# Avalonia 앱을 Mac 용 MapleDock.app 으로 만들어 dist/MapleDock-avalonia-mac.zip 으로 묶는다.
+# Avalonia 앱을 Mac 용 MapleDock.app 으로 만들어 dist/ 에 묶는다.
+# 쓰는 앱의 번들 ID 면 릴리스에 올리는 MapleDock-mac.zip, 다른 ID 면 MapleDock-test-mac.zip 이다.
 # 쓰는 법: scripts/package-avalonia.sh <번들 ID>
 set -euo pipefail
 
@@ -94,11 +95,15 @@ leaks=$(LC_ALL=C grep -rlaF -e '/Users/' -e '/opt/homebrew' -e "$root/" -e "$bui
 
 mkdir -p "$root/dist"
 # zip 명령은 앱 꾸러미의 확장 속성을 잃을 수 있어 ditto 를 쓴다.
-zip="$root/dist/MapleDock-avalonia-mac.zip"
+name=MapleDock-test-mac.zip
+[[ $id != com.ideyedi.MapleDock ]] || name=MapleDock-mac.zip
+zip="$root/dist/$name"
+/bin/rm -f "$zip"
 ditto -c -k --keepParent "$app" "$zip"
 
 print "파일     $zip"
 print "번들 ID  $id"
+print "버전     $version"
 print "SHA-256  $(shasum -a 256 "$zip" | cut -d' ' -f1)"
 print "CDHash   $(print -r -- "$signature" | sed -n 's/^CDHash=//p')"
 print "커밋     $(git -C "$root" rev-parse HEAD)"

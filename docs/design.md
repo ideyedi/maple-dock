@@ -89,7 +89,9 @@ Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 
 - 빌드와 시험은 GitHub Actions `windows-latest`(읽기 권한만, 비밀값·배포 없음). 윈도우 전용 시험은 키 저장·삭제, 로컬 시험 페이지에서 팝업의 `postMessage`·`window.close`, 옥션 로그인 지우기, 브라우저 프로세스를 죽였을 때 되살아나는지를 본다. 화면은 `MAPLEDOCK_SHOTS` 에 폴더를 주고 `MapleDock.Tests` 의 `화면_캡처`, `빈_화면_캡처`, `배너_캡처`, `직업_캡처` 를 돌리면 지어낸 자료로 채운 모든 화면과 빈 화면, 계열·폭별 배너, 모든 직업의 배너가 그림으로 남는다(평소에는 아무것도 하지 않는다). 주소로 부르는 그림은 비어 있고, 주소의 경로대로 받아 둔 폴더를 `MAPLEDOCK_SHOT_IMAGES` 에 주면 그것을 쓴다
 - 패키지 버전은 `packages.lock.json` 으로 고정하고 빌드는 잠금 상태로 복원한다. 버전을 바꾸면 `dotnet restore` 로 잠금 파일도 갱신해 함께 커밋한다
 - 첫 공개 때 파일 이름이 `MapleDock-win` 으로 시작해야 새 버전 알림이 뜬다
-- 배포할 때 WebView2 SDK 의 저작권 문구(BSD 형식)를 함께 넣어야 한다. 자체 포함 묶음은 파일 235개, 압축 전 209MB
+- 배포할 때 WebView2 SDK 의 저작권 문구(BSD 형식)를 함께 넣어야 한다. 윈도우용으로 게시하면 `WebView2-LICENSE.txt` 로 함께 나온다
+- `scripts/package-windows.sh`: Mac 에서 윈도우용을 게시해 `dist/MapleDock-win-x64.zip` 으로 묶는다. 7z 은 윈도우 10 에서 따로 프로그램이 있어야 풀려 zip 을 쓴다. 디버그 심볼(`.pdb`, 100MB 남짓)은 뺀다. 대신 `error.log` 에 줄 번호가 남지 않는다. 필요한 파일이나 라이선스 문구가 없거나 빌드한 Mac 의 경로가 남아 있으면 묶지 않는다
+- 앱 버전은 `windows/Directory.Build.props` 의 `Version` 한 곳에 적는다. 새 버전 알림이 이 값을 릴리스 태그와 견준다
 - 테마(`Shared/Theme.axaml`, 코드 쪽은 `ThemeBrushes.cs`): 게임 창과 같은 남청색 바탕(`#161B24`)에 따뜻한 흰 글자. 카드는 테두리 없이 밝기로 나눈다(사이드바 `#11151C`, 카드 `#1E2531`, 올라온 면 `#2B3546`). 주황(`#F68600`)은 주요 버튼·고른 탭·배지·경험치 바에만 쓰고, 주황 위에는 대비를 맞추려 어두운 글자를 올린다. 목록의 선택은 색으로 채우지 않고 한 단 올라온 면으로 보인다. 버튼의 그림은 Lucide 선 그림을 경로로 넣어(`Shared/Icons.axaml`) `LineIcon` 이 24×24 자리 그대로 줄여 그린다. 그림 글꼴은 운영체제마다 달라 쓰지 않는다. 메뉴 그림은 `Assets/Menu` 에 있다
 - 보여 줄 내용이 없으면 `Guide`(제목, 설명, 그림, 버튼)를 보인다. 그림(`Assets/Empty`)은 캐릭터가 없을 때, 과거 기록이나 강화 이력을 받아 둔 적이 없을 때, 네트워크에 닿지 못했고 저장된 값도 하나도 없을 때만 둔다. 불러오는 중이거나 조건에 맞는 것이 없을 때는 글자만 보인다. 저장된 값이 있으면 연결이 끊겨도 그 값을 보이고 알림 띠로만 알린다
 - 거르는 버튼(스킬 차수, 만료 종류, 보스 주기, 기간)은 `Button.choice` 하나로 그리고, 좁으면 줄을 바꾼다. 화면을 옆으로 밀게 하지 않는다. 흐린 글자(`muted`)는 카드 위에서 대비가 모자라 `Border.panel` 안에서는 저절로 한 단계 밝아진다
@@ -170,7 +172,7 @@ Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 
 Avalonia 앱의 Mac 옥션(`windows/MapleDock.App/Auction/WebKit`):
 
 - SwiftUI 앱의 `AuctionSession`, `AuctionCookieStore`, `KeychainItem` 을 베끼지 않고 그대로 함께 컴파일해 `libMapleDockWeb.dylib` 을 만들고, `AuctionLibrary.swift` 가 C 함수 여섯으로 내놓는다. 팝업, 주소 제한, 쿠키 보관 규칙이 두 앱에서 같다. 이 파일들을 고치면 두 앱이 함께 바뀐다
-- 앱을 빌드하면 라이브러리도 함께 만들어진다(Mac 에서만, Xcode 필요). 웹뷰는 `NativeControlHost` 에 넣는다. 앱이 떠 있는 동안 웹뷰 하나를 계속 쓴다
+- 앱을 빌드하면 라이브러리도 함께 만들어진다(Mac 에서만, Xcode 명령줄 도구 필요). 웹뷰는 `NativeControlHost` 에 넣는다. 앱이 떠 있는 동안 웹뷰 하나를 계속 쓴다
 - 쿠키를 보관하는 키체인 이름은 `<앱 ID>.auction-session` 이다. 보관을 끄는 설정은 아직 화면에 없다. 로그인을 앱이 보관하므로 윈도우의 "로그인 상태 유지" 안내 띠는 보이지 않는다
 - Avalonia 앱에는 편집 메뉴가 없어 ⌘C·⌘V·⌘X·⌘A·⌘Z 가 웹뷰에 닿지 않는다. 웹뷰에 초점이 있을 때만 그 명령을 대신 보낸다
 
@@ -200,7 +202,7 @@ Avalonia 앱의 Mac 옥션(`windows/MapleDock.App/Auction/WebKit`):
 - 릴리스 빌드에도 개발용 권한 `get-task-allow` 가 들어간다. `CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO` 로 끄면 샌드박스까지 함께 빠지므로, 권한 목록에서 그것만 지우고 다시 서명한다
 - 공증 없는 앱은 받은 쪽이 시스템 설정 > 개인정보 보호 및 보안에서 "그래도 열기"를 눌러야 한다. 로그인 암호가 필요하고 버튼은 실행 시도 뒤 약 1시간만 보인다
 - `scripts/package.sh`(PR 30): 커밋하지 않은 변경이 있으면 시작하지 않는다. 서명 전에 `strip -S` 로 디버그 심볼을 지우고 hardened runtime 을 켠다. 빌드 경로가 남았거나, 권한이 샌드박스와 나가는 네트워크 둘이 아니거나, hardened runtime 이 꺼져 있으면 묶지 않고 멈춘다. 끝나면 SHA-256, CDHash, 커밋 해시를 출력한다
-- `scripts/package-avalonia.sh <번들 ID>`: Avalonia 앱을 Native AOT 로 만들어 `dist/MapleDock-avalonia-mac.zip` 으로 묶는다. 번들 ID 는 키체인 이름의 앞부분이기도 해서 기본값 없이 매번 적는다. 쓰는 앱은 `com.ideyedi.MapleDock`, 시험용 묶음은 다른 ID 로 만든다. SwiftUI 앱도 같은 ID 라 두 앱을 한 Mac 에 함께 두지 않는다
+- `scripts/package-avalonia.sh <번들 ID>`: Avalonia 앱을 Native AOT 로 만들어 `dist/` 에 묶는다. 쓰는 앱의 ID 면 `MapleDock-mac.zip`(새 버전 알림이 찾는 이름), 다른 ID 면 `MapleDock-test-mac.zip` 이다. 번들 ID 는 키체인 이름의 앞부분이기도 해서 기본값 없이 매번 적는다. 쓰는 앱은 `com.ideyedi.MapleDock`, 시험용 묶음은 다른 ID 로 만든다. SwiftUI 앱도 같은 ID 라 두 앱을 한 Mac 에 함께 두지 않는다
   - 권한은 셋이다: 샌드박스, 나가는 네트워크, `com.apple.security.cs.disable-library-validation`. 임시 서명에는 팀 ID 가 없어 라이브러리 검증을 켜 두면 함께 넣은 Skia 등을 싣지 못한다. 팀 서명을 하게 되면 뺄 수 있는지 다시 확인한다
   - `package.sh` 와 같은 검사(커밋하지 않은 변경, 서명, hardened runtime, 권한 목록, 빌드 경로)에, 넣기로 한 라이브러리만 들었는지와 macOS 밖의 라이브러리에 기대지 않는지를 더했다
   - Homebrew 의 .NET 에 든 런타임은 Homebrew 의 OpenSSL 에 묶인다. `Directory.Build.props` 가 AOT 로 만들 때만 SDK 에 든 런타임을 못 찾게 해 NuGet 의 공식 런타임을 받는다

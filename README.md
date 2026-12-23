@@ -5,112 +5,97 @@
 - **서버 없음:** API 키와 조회한 데이터는 기기에만 저장합니다.
 - **공식 API 전용:** 캐릭터 데이터는 NEXON Open API 로만 조회합니다.
 - **단순 웹 옥션:** 공식 웹 옥션 화면을 그대로 띄울 뿐 스크립트 주입, 자동 입력, UA 변경, 응답 수집을 하지 않습니다.
-- **다크 테마:** 어두운 바탕(Mac 은 무채색, 윈도우는 남청색)에 메이플 주황(`#F68600`)을 일부에만 씁니다.
 
-## 기능 현황
+아직 공개한 릴리스는 없습니다. 지금은 직접 빌드해서 씁니다.
 
-| 기능 | Mac | 윈도우 |
-|---|---|---|
-| 설정 (API 키, 호출 한도, 옥션 로그인 지우기) | 지원 | 지원 |
-| 캐릭터 (계정 목록, 닉네임 추가, 메이플 핸즈식 선택기, 대표 캐릭터, 숨기기) | 지원 | 지원 |
-| 개요 (기본 정보, 전투력, 핵심 스탯, 경험치 바, 캐릭터 점검, 요약 복사) | 지원 | 지원 |
-| 장비 (5열 슬롯, 상세 툴팁·옵션 분해, 프리셋 1~3 비교, 통계) | 지원 | 지원 |
-| 스킬 (0~6차, 하이퍼, 링크 스킬) | 지원 | 지원 |
-| 성장 (전투력·레벨·일일 성장량 차트, 과거 기록 채우기) | 지원 | 지원 |
-| 기록 (날짜별 변화 피드, 과거 날짜 보기) | 지원 | 지원 |
-| 강화 통계 (계정 전체 스타포스·큐브·잠재 재설정) | 지원 | 지원 |
-| 웹 옥션 (공식 웹 옥션 내장) | 지원 | 지원 |
-| 하루 한 번 최신 값 자동 갱신 | 지원 | 지원 |
-| 새 버전 알림 (GitHub Releases) | 지원 | 지원 |
-| 웹 옥션 분할 뷰 | 지원 | 지원 |
-| 앱을 다시 켜도 옥션 로그인 유지 | 지원 (설정에서 끌 수 있음) | 넥슨 로그인 화면에서 "로그인 상태 유지"를 체크한 경우 |
-| 심볼 (`symbol-equipment`) | 지원 | 지원 |
-| HEXA (`hexamatrix`, `hexamatrix-stat` 1~4슬롯) | 지원 | 지원 |
-| 만료일 보드 (장비·펫·펫 장비·캐시·옵션) | 지원 | 지원 |
-| 스케줄러 현황 (`scheduler/character-state`, 보스 필터) | 지원 | 지원 |
+## 기능
 
-## 구조
+Mac 과 윈도우가 같은 앱이라 기능도 같습니다.
 
-- `MapleDock/`: Mac 앱 (SwiftUI, Swift Charts, App Sandbox 활성)
-- `MapleDockCore/`: 플랫폼 중립 공용 Swift 패키지
-  - `MapleModels`: 응답 모델, 날짜, 통계 계산
-  - `MapleOpenAPI`: API 클라이언트, 호출 제한기, 키·사용량 저장소 인터페이스
-  - `MapleStorage`: SQLite 저장소 (원본 deflate 압축 + `daily` 요약)
-  - `MapleSync`: `SnapshotLoader`, 백필, 강화 이력 수집, 하루 한 번 갱신
-  - `MapleUpdate`: 새 버전 확인
-- `windows/`: 윈도우 앱 (.NET 10, Avalonia 12.2.2, SQLite, WebView2)
-  - `MapleDock.Core`: Mac 과 같은 경계의 공용 로직
-  - `MapleDock.App`: Avalonia 화면
-  - `MapleDock.Tests` / `MapleDock.WindowsTests` / `MapleDock.MacTests`: 단위·화면·운영체제별 시험
-- `scripts/`: Mac 배포 묶음(`package.sh`, `package-avalonia.sh`)과 API 키 형태 검사(`key-scan.sh`)
-- `docs/`: 기획, 설계, 초안, 작업 프롬프트
+| 화면 | 내용 |
+|---|---|
+| 캐릭터 | 계정 목록 불러오기, 닉네임으로 추가, 메이플 핸즈식 선택기, 대표 캐릭터, 숨기기 |
+| 개요 | 기본 정보, 전투력, 핵심 스탯, 경험치 바, 캐릭터 점검, 요약 복사 |
+| 장비 | 5열 슬롯, 옵션 분해, 프리셋 1~3 비교, 스타포스·잠재 통계 |
+| 스킬 | 0~6차, 하이퍼, 링크 스킬 |
+| 심볼 · HEXA | 심볼, HEXA 코어, HEXA 스탯 |
+| 성장 | 전투력·레벨·일일 성장량 차트, 과거 기록 채우기 |
+| 기록 | 날짜별 변화와 전투력이 오른 까닭, 지난 날짜 보기 |
+| 만료 | 장비·펫·펫 장비·캐시·옵션의 만료일 |
+| 일정 | 일일·주간·보스 현황, 보스 필터 |
+| 강화 통계 | 계정 전체의 스타포스·큐브·잠재능력 재설정 |
+| 웹 옥션 | 공식 웹 옥션, 캐릭터 화면과 나란히 보기 |
+| 설정 | API 키, 호출 한도, 옥션 로그인 지우기, 오류 기록 |
+
+켜 두면 하루 한 번 최신 값을 받고, GitHub Releases 에 새 버전이 있으면 알립니다.
+
+두 운영체제에서 다른 것은 옥션 로그인 유지뿐입니다. Mac 은 앱을 다시 켜도 로그인이 남고, 윈도우는 넥슨 로그인 화면에서 "로그인 상태 유지"를 체크했을 때만 남습니다.
 
 ## 시작하기
 
-1. [NEXON Open API](https://openapi.nexon.com/)에서 API 키를 발급받습니다.
-2. 앱을 켜고 **설정**에서 API 키와 호출 한도(기본 개발 키: 초당 5건, 하루 1,000건)를 입력합니다.
-3. 왼쪽 상단 버튼으로 계정 캐릭터를 불러오거나 닉네임으로 추가합니다.
+1. 앱을 켜면 API 키를 넣는 화면이 나옵니다. **키 발급받기**로 [NEXON Open API](https://openapi.nexon.com/)를 열어 키를 발급받습니다.
+2. 키를 붙여 넣고 저장하면 그 계정의 캐릭터를 불러옵니다. 다른 캐릭터는 왼쪽 위 **추가**에서 닉네임으로 더합니다.
+3. 호출 한도는 개발 단계 키 기준(초당 5건, 하루 1,000건)입니다. 키의 한도가 다르면 **설정**에서 바꿉니다.
+
+### 윈도우 (Windows 10·11, 64비트)
+
+`MapleDock-win-x64.zip` 의 압축을 모두 푼 뒤 `MapleDock` 폴더의 `MapleDock.exe` 를 실행합니다. 설치 과정은 없고 .NET 도 따로 필요 없습니다. 압축 파일 안에서 바로 실행하면 켜지지 않습니다.
+
+- 코드 서명이 없어 SmartScreen("Windows의 PC 보호") 경고가 뜰 수 있습니다. 릴리스 노트의 SHA-256 을 확인한 뒤 **추가 정보 > 실행**으로 엽니다.
+- Windows 11 에는 WebView2 런타임이 들어 있습니다. Windows 10 에서 웹 옥션이 열리지 않으면 Microsoft WebView2 Evergreen 런타임을 설치해 주세요.
+- 새 버전은 다른 폴더에 풀어도 됩니다. API 키와 기록은 그대로 남습니다.
+
+### Mac (macOS 26 이상, Apple Silicon)
+
+`MapleDock-mac.zip` 을 풀어 `MapleDock.app` 을 응용 프로그램 폴더로 옮깁니다. 공증을 받지 않아 처음에는 막힙니다. 한 번 연 뒤 **시스템 설정 > 개인정보 보호 및 보안**에서 **그래도 열기**를 눌러 주세요.
+
+전에 SwiftUI 로 만든 MapleDock 을 썼다면 그 앱과 자료를 지운 뒤에 설치합니다. 번들 ID 가 같고, 기록을 옮기는 기능은 없습니다.
 
 ### 데이터 저장 위치
 
-- **Mac:** 키와 옥션 로그인 쿠키는 `/usr/bin/security` 경유 로그인 키체인, 데이터는 Application Support 의 `MapleDock/snapshots.sqlite`
-- **윈도우:** `%LocalAppData%\MapleDock` (`snapshots.sqlite`, `usage.json`, `settings.json`, DPAPI 암호화 `key.bin`, `WebView2`)
+- **윈도우:** `%LocalAppData%\MapleDock` (`snapshots.sqlite`, `usage.json`, `settings.json`, DPAPI 로 암호화한 `key.bin`, 옥션 로그인이 든 `WebView2`)
+- **Mac:** 키와 옥션 로그인 쿠키는 로그인 키체인, 나머지는 앱 샌드박스 안 Application Support 의 `MapleDock`
 
-### 공증 없는 Mac 앱 열기
+## 구조
 
-Mac 배포본(`dist/MapleDock-mac.zip`)은 공증 없이 ad-hoc 서명과 hardened runtime 만 적용되어 있습니다. 처음 실행이 막히면 **시스템 설정 > 개인정보 보호 및 보안**에서 **그래도 열기**를 눌러 주세요.
+- `windows/`: Mac·윈도우 공용 앱 (.NET 10, Avalonia, SQLite). 처음에 윈도우용으로 시작해 폴더 이름이 그대로입니다
+  - `MapleDock.Core`: 응답 모델, API 클라이언트, 저장소, 갱신과 백필
+  - `MapleDock.App`: 화면. 옥션은 윈도우에서 WebView2, Mac 에서 WebKit 으로 띄웁니다
+  - `MapleDock.Tests` / `MapleDock.WindowsTests` / `MapleDock.MacTests`: 단위·화면·운영체제별 시험
+- `MapleDock/`: 먼저 만든 Mac 전용 앱 (SwiftUI). 공용 앱으로 바꾸는 중이며, 옥션과 키체인 코드는 공용 앱의 Mac 빌드에도 함께 들어갑니다
+- `MapleDockCore/`: SwiftUI 앱이 쓰는 Swift 패키지 (`MapleModels`, `MapleOpenAPI`, `MapleStorage`, `MapleSync`, `MapleUpdate`)
+- `scripts/`: 배포 묶음과 API 키 형태 검사
+- `docs/`: 기획, 설계, 릴리스 노트, 작업 프롬프트
 
-### 윈도우 포터블 앱 실행
+## 빌드와 시험
 
-윈도우 배포본(`MapleDock-win-x64.zip`)은 .NET 런타임이 포함된 자체 포함 압축 파일입니다. 압축을 푼 뒤 `MapleDock.exe` 를 실행합니다.
-
-- 코드 서명이 없어 처음 실행 시 SmartScreen("Windows의 PC 보호") 경고가 뜰 수 있습니다. 릴리스 노트의 SHA-256 해시를 확인한 뒤 **추가 정보 > 실행**으로 열 수 있습니다.
-- Windows 11 에는 WebView2 런타임이 기본 포함되어 있습니다. 구형 Windows 10 에서 웹 옥션이 열리지 않으면 Microsoft WebView2 Evergreen 런타임을 설치해 주세요.
-- 데이터는 `%LocalAppData%\MapleDock` 에 저장되므로 새 버전 ZIP 을 다른 폴더에 풀어도 API 키와 기록은 유지됩니다. 옥션 로그인은 넥슨 로그인 화면에서 "로그인 상태 유지"를 체크했을 때만 남습니다.
-
-## 빌드 · 테스트 · 패키징
-
-### 공용 패키지 (MapleDockCore)
-
-```sh
-swift test --package-path MapleDockCore
-```
-
-### Mac 앱
-
-- `MapleDock/MapleDock.xcodeproj` 를 Xcode 에서 열어 `MapleDock` 스킴을 빌드·실행합니다.
-- 배포용 묶음 생성(커밋하지 않은 변경이 있으면 중단됩니다):
-
-```sh
-./scripts/package.sh
-```
-
-결과는 `dist/MapleDock-mac.zip` 에 저장되며 SHA-256, CDHash, 커밋 해시를 출력합니다.
-
-### 윈도우 앱
-
-GitHub Actions(`windows-latest`)에서 아래 명령으로 검증합니다.
+[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)가 필요합니다. Mac 에서는 Xcode 명령줄 도구도 있어야 합니다.
 
 ```sh
 cd windows
 dotnet restore MapleDock.slnx --locked-mode
 dotnet build MapleDock.slnx --no-restore
 dotnet run --no-build --project MapleDock.Tests
-dotnet run --no-build --project MapleDock.WindowsTests
-dotnet publish MapleDock.App -c Release -r win-x64 --self-contained -p:RestoreLockedMode=true
 ```
 
-GitHub Actions 는 빌드와 시험만 하고 파일을 올리지 않습니다. 배포용 `MapleDock-win-x64.zip` 은 위 `publish` 결과에 WebView2 SDK 라이선스(`WebView2-LICENSE.txt`)를 넣어 직접 묶습니다.
-
-### Avalonia 앱을 Mac 에서
-
-`windows/` 의 앱은 Mac 에서도 빌드됩니다(Xcode 와 .NET 10 SDK 필요).
+운영체제별 시험은 그 운영체제에서만 돌립니다.
 
 ```sh
-cd windows
-dotnet run --project MapleDock.MacTests
-../scripts/package-avalonia.sh <번들 ID>
+dotnet run --no-build --project MapleDock.WindowsTests
+dotnet run --no-build --project MapleDock.MacTests
 ```
+
+앱 띄우기:
+
+```sh
+dotnet run --no-build --project MapleDock.App
+```
+
+PR 과 `main` push 마다 GitHub Actions 가 키 형태를 검사하고, `windows/` 가 바뀌었으면 윈도우에서 빌드와 시험을 돌립니다. 배포 파일은 만들지 않습니다.
+
+### SwiftUI 앱
+
+`MapleDock/MapleDock.xcodeproj` 를 Xcode 에서 열어 `MapleDock` 스킴을 실행합니다. 패키지 시험은 `swift test --package-path MapleDockCore`, 묶기는 `./scripts/package.sh` 입니다. 이 묶음은 릴리스에 올리지 않습니다.
 
 ### API 키 형태 검사
 
@@ -120,17 +105,33 @@ dotnet run --project MapleDock.MacTests
 
 리포 파일에 넥슨 API 키 형태가 섞여 있으면 값은 출력하지 않고 위치만 알린 뒤 실패합니다.
 
+## 배포
+
+두 파일 모두 Mac 에서 묶습니다. Microsoft 가 배포하는 .NET SDK 를 써야 하고, 커밋하지 않은 변경이 있으면 중단됩니다.
+
+```sh
+./scripts/package-windows.sh
+./scripts/package-avalonia.sh com.ideyedi.MapleDock
+```
+
+`dist/` 에 `MapleDock-win-x64.zip` 과 `MapleDock-mac.zip` 이 나오고 SHA-256 을 출력합니다. 다른 번들 ID 를 주면 쓰는 앱과 자료가 섞이지 않는 시험용 `MapleDock-test-mac.zip` 이 됩니다.
+
+1. `windows/Directory.Build.props` 의 `Version` 을 정해 `main` 에 병합합니다.
+2. 병합한 `main` 에서 위 두 스크립트를 돌립니다.
+3. `docs/releases/` 의 글에 SHA-256 을 채워, 버전에 `v` 를 붙인 태그(`v1.0.0`)로 두 파일과 함께 올립니다. 태그 형식이나 파일 이름이 다르면 앱의 새 버전 알림이 뜨지 않습니다.
+
 ## 주의 사항
 
 - **비공식 개인 프로젝트:** 넥슨과 제휴·승인 관계가 없는 개인용 앱입니다.
 - **API 키 보안:** 키는 로컬에 저장되지만 같은 OS 사용자 계정으로 실행되는 다른 프로그램은 읽을 수 있습니다. NEXON Open API 약관에 따라 본인 키를 공유하거나 타인의 키를 사용하지 마세요.
-- **공개 리포 기여 기준:** 이슈·PR·테스트 자료에는 실제 API 키, `ocid`, 실제 캐릭터 데이터를 올리지 않고 지어낸 값만 사용합니다. PR 과 `main` push 시 `key-scan` 워크플로가 자동 실행됩니다.
-- **윈도우 배포 시 고지:** WebView2 SDK 를 포함해 배포할 경우 해당 BSD 라이선스 문구를 함께 포함해야 합니다.
+- **공개 리포 기여 기준:** 이슈·PR·테스트 자료에는 실제 API 키, `ocid`, 실제 캐릭터 데이터를 올리지 않고 지어낸 값만 사용합니다.
 
 ## 문서
 
 - [기획 (docs/plan.md)](docs/plan.md)
 - [설계 (docs/design.md)](docs/design.md)
+- [윈도우 앱 점검 기록 (docs/windows-review-2026-12-23.md)](docs/windows-review-2026-12-23.md)
+- [릴리스 노트 (docs/releases/)](docs/releases/)
 - [초기 설계서와 변경 사항 (docs/first-draft.md)](docs/first-draft.md)
 - [작업 프롬프트 (docs/prompts/)](docs/prompts/)
 
