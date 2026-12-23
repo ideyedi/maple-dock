@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -116,9 +115,7 @@ internal sealed partial class EquipmentModel : ObservableObject
                     Item: item,
                     IsSelected: isSelected,
                     Differs: !SameGear(item, activeItem),
-                    Background: isSelected ? ThemeBrushes.Raised : ThemeBrushes.Surface,
-                    BorderBrush: isSelected ? ThemeBrushes.SelectedBorder : ThemeBrushes.Grade(item?.Potential?.Grade),
-                    BorderThickness: isSelected ? new Thickness(1.5) : new Thickness(1));
+                    BorderBrush: ThemeBrushes.Grade(item?.Potential?.Grade));
             }),
         ];
 
@@ -187,11 +184,7 @@ internal sealed partial class EquipmentModel : ObservableObject
             && Equals(a.AdditionalPotential, b.AdditionalPotential));
 }
 
-internal sealed record PresetTab(int Number, string Title, bool IsSelected)
-{
-    public IBrush Background => IsSelected ? ThemeBrushes.Raised : ThemeBrushes.Surface;
-    public IBrush BorderBrush => IsSelected ? ThemeBrushes.Maple : ThemeBrushes.Line;
-}
+internal sealed record PresetTab(int Number, string Title, bool IsSelected);
 
 internal sealed record SlotCellModel(
     string? Slot,
@@ -199,10 +192,9 @@ internal sealed record SlotCellModel(
     EquippedItem? Item,
     bool IsSelected,
     bool Differs,
-    IBrush Background,
-    IBrush BorderBrush,
-    Thickness BorderThickness)
+    IBrush BorderBrush)
 {
+    public IBrush Background => IsSelected ? ThemeBrushes.Raised : ThemeBrushes.Surface;
     public bool HasItem => Item is not null;
     public bool ShowsPlaceholder => IsVisible && Item is null;
     public bool HasStarforce => Item is { Starforce: > 0 };
@@ -210,7 +202,7 @@ internal sealed record SlotCellModel(
     public Uri? Icon => Item?.Icon;
     public string Tooltip => Item is { } item ? $"{Slot}: {item.Name}" : Slot ?? "";
 
-    public static SlotCellModel Empty() => new(null, false, null, false, false, ThemeBrushes.Surface, ThemeBrushes.Line, new Thickness(0));
+    public static SlotCellModel Empty() => new(null, false, null, false, false, ThemeBrushes.Line);
 }
 
 internal sealed record StarforceBarModel(string Label, int Count, int Most, IBrush CountBrush);
@@ -257,15 +249,13 @@ internal sealed class ItemDetailModel
     public required string Summary { get; init; }
     public required string? ExpiryText { get; init; }
     public required IReadOnlyList<ItemOptionRow> Options { get; init; }
-    public required PotentialSectionModel? Potential { get; init; }
-    public required PotentialSectionModel? AdditionalPotential { get; init; }
+    public required IReadOnlyList<PotentialSectionModel> Potentials { get; init; }
     public required string? SoulName { get; init; }
     public required string? SoulOption { get; init; }
 
     public bool HasOptions => Options.Count > 0;
     public bool HasExpiry => ExpiryText is not null;
-    public bool HasPotential => Potential is not null;
-    public bool HasAdditionalPotential => AdditionalPotential is not null;
+    public bool HasPotentials => Potentials.Count > 0;
     public bool HasSoul => SoulName is not null;
     public bool HasSoulOption => SoulOption is not null;
 
@@ -308,8 +298,14 @@ internal sealed class ItemDetailModel
                 ? expiry.At is { } at ? $"{at.LocalTimeText()}까지" : "기간 만료"
                 : null,
             Options = optionRows,
-            Potential = item.Potential is { } pot ? PotentialSectionModel.From("잠재능력", pot) : null,
-            AdditionalPotential = item.AdditionalPotential is { } addPot ? PotentialSectionModel.From("에디셔널 잠재능력", addPot) : null,
+            Potentials =
+            [
+                .. new[]
+                {
+                    item.Potential is { } potential ? PotentialSectionModel.From("잠재능력", potential) : null,
+                    item.AdditionalPotential is { } additional ? PotentialSectionModel.From("에디셔널 잠재능력", additional) : null,
+                }.OfType<PotentialSectionModel>(),
+            ],
             SoulName = item.SoulName,
             SoulOption = item.SoulOption,
         };
@@ -318,8 +314,8 @@ internal sealed class ItemDetailModel
     private static string FormatPart(int value, string unit) => value == 0 ? "" : $"{value}{unit}";
 }
 
-internal sealed record PotentialSectionModel(string Title, string Grade, IBrush GradeBrush, IReadOnlyList<string> Lines)
+internal sealed record PotentialSectionModel(string Title, IBrush GradeBrush, IReadOnlyList<string> Lines)
 {
     public static PotentialSectionModel From(string title, Potential potential) =>
-        new(title, potential.Grade, ThemeBrushes.GradeText(potential.Grade), potential.Lines);
+        new($"{title} {potential.Grade}", ThemeBrushes.GradeText(potential.Grade), potential.Lines);
 }
