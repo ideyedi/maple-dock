@@ -35,6 +35,12 @@ public sealed class CallLimiter(CallLimits limits, ICallUsageStore usageStore, T
     private CallLimits limits = limits;
     private long nextSlot = Stopwatch.GetTimestamp();
 
+    /// <summary>
+    /// 1초에 더하는 여유. 초당 5건을 꼭 0.2초마다 보내면 여섯째가 첫째의 1초 뒤에 닿는데, 가는 시간이 조금만 달라도
+    /// 서버에는 1초 안에 여섯 건이 된다. 실제로 스킬처럼 열두 건을 잇달아 받을 때 자주 거절됐다.
+    /// </summary>
+    private static readonly TimeSpan Slack = TimeSpan.FromMilliseconds(150);
+
     /// <summary>서버가 호출량 초과로 거절한 뒤 다음 호출을 미루는 시간. 초당 한도는 1초 단위로 풀린다.</summary>
     internal TimeSpan Cooldown { get; init; } = TimeSpan.FromSeconds(1);
 
@@ -77,7 +83,7 @@ public sealed class CallLimiter(CallLimits limits, ICallUsageStore usageStore, T
 
             // 서버가 1초를 어떻게 끊는지 알려져 있지 않아 몰아 보내지 않고 고르게 띄운다.
             var slot = Math.Max(Stopwatch.GetTimestamp(), nextSlot);
-            nextSlot = slot + Stopwatch.Frequency / limits.PerSecond;
+            nextSlot = slot + (long)((1 + Slack.TotalSeconds) * Stopwatch.Frequency / limits.PerSecond);
             return slot;
         }
     }

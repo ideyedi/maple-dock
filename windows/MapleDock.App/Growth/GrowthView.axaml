@@ -44,7 +44,7 @@
           <StackPanel Spacing="12">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
               <TextBlock Classes="section" Text="전투력 추이" />
-              <TextBlock Grid.Column="1" Classes="secondary number" FontSize="12" Text="{Binding PowerSummary}"
+              <TextBlock Grid.Column="1" Classes="secondary number" FontSize="12" Text="{Binding PowerSummary}" ToolTip.Tip="{Binding PowerSummary}"
                          HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </Grid>
             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -69,7 +69,7 @@
           <StackPanel Spacing="12">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
               <TextBlock Classes="section" Text="레벨 · 경험치 추이" />
-              <TextBlock Grid.Column="1" Classes="secondary number" FontSize="12" Text="{Binding LevelSummary}"
+              <TextBlock Grid.Column="1" Classes="secondary number" FontSize="12" Text="{Binding LevelSummary}" ToolTip.Tip="{Binding LevelSummary}"
                          HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </Grid>
             <growth:GrowthChartCanvas Kind="level" Records="{Binding Records}" Height="180" />
@@ -80,7 +80,7 @@
           <StackPanel Spacing="12">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
               <TextBlock Classes="section" Text="하루 성장량" />
-              <TextBlock Grid.Column="1" Classes="secondary number" FontSize="12" Text="{Binding GrowthSummary}"
+              <TextBlock Grid.Column="1" Classes="secondary number" FontSize="12" Text="{Binding GrowthSummary}" ToolTip.Tip="{Binding GrowthSummary}"
                          HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </Grid>
             <TextBlock Classes="muted" FontSize="12" Text="막대: 하루 상승 · 선: 7일 평균" />

@@ -214,8 +214,8 @@ public class CharacterModelTests : StoreTests
     }
 
     [AvaloniaTheory]
-    // 그 차수만의 오류면 나머지를 마저 받고, 한도 초과면 멈추지만 받은 것은 보인다.
-    [InlineData(400, "OPENAPI00009", 11, 12), InlineData(429, "", 2, 3)]
+    // 그 차수만의 오류면 나머지를 마저 받고, 한도 초과면 멈추지만 받은 것은 보인다. 한도 초과는 한 번 다시 불러 본 뒤다.
+    [InlineData(400, "OPENAPI00009", 11, 12), InlineData(429, "", 2, 4)]
     public async Task 스킬_일부를_받지_못해도_받은_차수는_보인다(int status, string code, int groups, int calls)
     {
         var server = Replying(name => name switch

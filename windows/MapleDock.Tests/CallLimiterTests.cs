@@ -23,6 +23,16 @@ public class CallLimiterTests
         Assert.Equal(5, limiter.UsedToday);
     }
 
+    /// <summary>한도를 꼭 맞춰 보내면 가는 시간의 차이로 서버에서는 넘길 수 있어, 한 번에 다 쓴 1초에 여유가 있어야 한다.</summary>
+    [Fact]
+    public async Task 초당_한도를_다_쓰고_다음_호출까지_1초보다_넉넉히_띄운다()
+    {
+        var limiter = new CallLimiter(new CallLimits(5, 100), new MemoryUsageStore());
+        var watch = Stopwatch.StartNew();
+        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => limiter.AcquireAsync(cancellation: Cancellation)));
+        Assert.True(watch.ElapsedMilliseconds >= 1140, $"{watch.ElapsedMilliseconds}ms");
+    }
+
     [Fact]
     public async Task 일일_한도에서_멈추고_다음_날_다시_센다()
     {
