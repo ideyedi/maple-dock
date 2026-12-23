@@ -198,6 +198,17 @@ public class SchedulerModelTests
         BossCutModel With(CombatState now) => new(BossTable.Current, Bosses.Boss, now, default, saved, (_, _) => Task.FromResult(true), model?.PickedBosses);
     }
 
+    [Theory]
+    [InlineData(94, "낮습니다"), InlineData(95, null), InlineData(120, null), InlineData(132, "32% 높습니다")]
+    public void 전투력이_적을_때와_크게_다르면_프리셋을_확인하게_한다(int power, string? expected)
+    {
+        var state = new CombatState(265, 92, 1350, 200, 100);
+        var cut = new BossCutModel(BossTable.Current, Bosses.Boss, state with { Power = power }, default,
+            [new(DopingKind.None, "진 힐라", "hard", 10, state, default)], (_, _) => Task.FromResult(true));
+        Assert.Equal(expected is not null, cut.Forms[0].SavedText!.Contains("프리셋", StringComparison.Ordinal));
+        Assert.Contains(expected ?? "스탯 기준", cut.Forms[0].SavedText, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void 스탯이_없으면_보스컷을_보이지_않는다()
     {

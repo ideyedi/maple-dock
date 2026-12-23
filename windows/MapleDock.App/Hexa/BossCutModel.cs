@@ -63,7 +63,12 @@ internal sealed partial class BossReferenceForm : ObservableObject
     public bool HasSaved => Saved is not null;
 
     public string? SavedText => Saved is not { } saved ? null
-        : $"{saved.StatFetchedAt.ToLocalTime():M월 d일} 스탯 기준" + (state.Power < saved.State.Power * 0.95 ? " · 지금 전투력이 그때보다 낮습니다. 프리셋을 확인하세요" : "");
+        : $"{saved.StatFetchedAt.ToLocalTime():M월 d일} 스탯 기준" + ((double)state.Power / saved.State.Power) switch
+        {
+            < 0.95 => " · 지금 전투력이 그때보다 낮습니다. 프리셋을 확인하세요",
+            var ratio and > 1.2 => $" · 전투력이 그때보다 {(ratio - 1) * 100:0}% 높습니다. 강해진 것이 아니면 프리셋을 확인하세요",
+            _ => "",
+        };
 
     public static string Label(DopingKind doping) => doping == DopingKind.None ? "노도핑" : "흙도핑";
 
