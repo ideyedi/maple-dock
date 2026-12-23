@@ -1,0 +1,19 @@
+using System.Collections.Concurrent;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+
+namespace MapleDock.App.Shared;
+
+/// <summary>앱에 넣은 그림(Assets). 게임 그림은 넣지 않고 주소로만 부른다(<see cref="MapleImage"/>).</summary>
+internal static class AppAssets
+{
+    private static readonly ConcurrentDictionary<string, Bitmap> Loaded = new();
+
+    public static Bitmap Menu(string name) => Load($"Menu/{name}.png");
+
+    private static Bitmap Load(string path) => Loaded.GetOrAdd(path, static path =>
+    {
+        using var file = AssetLoader.Open(new Uri($"avares://MapleDock/Assets/{path}"));
+        return new Bitmap(file);
+    });
+}

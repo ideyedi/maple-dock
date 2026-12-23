@@ -6,9 +6,9 @@
     <FluentTheme>
       <FluentTheme.Palettes>
         <!-- 기본 컨트롤이 쓰는 바탕과 글자색을 남청색 바탕에 맞춘다. 나머지는 Shared/Theme.axaml. -->
-        <ColorPaletteResources x:Key="Dark" Accent="#F68600" RegionColor="#12161D"
+        <ColorPaletteResources x:Key="Dark" Accent="#F68600" RegionColor="#161B24"
                                BaseHigh="#F2EFE9" BaseMediumHigh="#C9CED8" BaseMedium="#A7AFBD" BaseMediumLow="#7C8594"
-                               ChromeMediumLow="#1E2631" ChromeMedium="#1E2631" ChromeLow="#19202A" ChromeHigh="#5A6372" />
+                               ChromeMediumLow="#1E2531" ChromeMedium="#1E2531" ChromeLow="#1E2531" ChromeHigh="#5A6372" />
       </FluentTheme.Palettes>
     </FluentTheme>
     <StyleInclude Source="/Shared/Theme.axaml" />

@@ -92,6 +92,13 @@
           </Grid>
         </StackPanel>
       </Border>
+      <Border Classes="panel">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="서체" />
+          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="메이플스토리가 제공한 메이플스토리 서체를 사용합니다" />
+          <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap" Text="Copyright (c) 2017 NEXON-Maplestory. All rights reserved. Font designed by FONTRIX Inc." />
+        </StackPanel>
+      </Border>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

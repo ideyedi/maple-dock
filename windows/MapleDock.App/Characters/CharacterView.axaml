@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:characters="using:MapleDock.App.Characters"
+             xmlns:shared="using:MapleDock.App.Shared"
              x:Class="MapleDock.App.Characters.CharacterView"
              x:DataType="characters:CharacterModel">
   <UserControl.KeyBindings>
@@ -21,13 +22,13 @@
           <Button x:Name="AuctionButton" AutomationProperties.Name="옥션" Classes="ghost" Command="{Binding AuctionCommand}" IsVisible="{Binding HasAuction}"
                   ToolTip.Tip="이 캐릭터 옆에 웹 옥션 열기 · 닫기">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <TextBlock Classes="icon" Text="&#xE719;" FontSize="13" />
+              <shared:LineIcon Data="{StaticResource StoreIcon}" />
               <TextBlock Text="옥션" />
             </StackPanel>
           </Button>
           <Button Classes="ghost" Command="{Binding RefreshCommand}" AutomationProperties.Name="새로고침" ToolTip.Tip="최신 값 다시 받기 (F5)">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <TextBlock Classes="icon" Text="&#xE72C;" FontSize="13" />
+              <shared:LineIcon Data="{StaticResource RefreshIcon}" />
               <TextBlock Text="새로고침" />
             </StackPanel>
           </Button>
@@ -71,9 +72,13 @@
             BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1"
             IsVisible="{Binding ShowsDayBar}">
       <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="8">
-        <Button Classes="ghost icon" Content="&#xE76B;" Command="{Binding ShowEarlierDayCommand}" IsEnabled="{Binding CanShowEarlierDay}" ToolTip.Tip="앞 기록" />
+        <Button AutomationProperties.Name="앞 기록" Classes="ghost icon" Command="{Binding ShowEarlierDayCommand}" IsEnabled="{Binding CanShowEarlierDay}" ToolTip.Tip="앞 기록">
+          <shared:LineIcon Data="{StaticResource ChevronLeftIcon}" />
+        </Button>
         <TextBlock Grid.Column="1" Classes="number" FontWeight="SemiBold" Text="{Binding DayBarText}" VerticalAlignment="Center" />
-        <Button Grid.Column="2" Classes="ghost icon" Content="&#xE76C;" Command="{Binding ShowLaterDayCommand}" IsEnabled="{Binding CanShowLaterDay}" ToolTip.Tip="뒤 기록" />
+        <Button AutomationProperties.Name="뒤 기록" Grid.Column="2" Classes="ghost icon" Command="{Binding ShowLaterDayCommand}" IsEnabled="{Binding CanShowLaterDay}" ToolTip.Tip="뒤 기록">
+          <shared:LineIcon Data="{StaticResource ChevronRightIcon}" />
+        </Button>
         <Button Grid.Column="4" Content="최신 값 보기" Command="{Binding ShowLatestCommand}" />
       </Grid>
     </Border>
