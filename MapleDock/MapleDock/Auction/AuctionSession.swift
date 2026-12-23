@@ -16,7 +16,26 @@ final class AuctionSession: NSObject {
     private(set) var canGoForward = false
     private(set) var isLoading = false
 
-    /// 옥션 화면을 처음 열 때 만든다.
+    /// 앱을 다시 켜도 로그인이 남게 넥슨 세션 쿠키를 보관할지.
+    var keepsLogin: Bool {
+        didSet {
+            defaults.set(keepsLogin, forKey: Self.keepsLoginKey)
+            hasLeftover = false
+            if keepsLogin { scheduleSave() } else { forgetSaved() }
+        }
+    }
+
+    /// 로그인 유지를 껐지만 키체인에서 지우지 못했다.
+    private(set) var hasLeftover = false
+
+    init(cookieStore: AuctionCookieStore = AuctionCookieStore(), defaults: UserDefaults = .standard) {
+        self.cookieStore = cookieStore
+        self.defaults = defaults
+        keepsLogin = defaults.object(forKey: Self.keepsLoginKey) as? Bool ?? true
+        super.init()
+    }
+
+    /// 옥션 화면을 처음 열 때 만든다. 보관한 쿠키를 되살린 뒤에 첫 페이지를 연다.
     @ObservationIgnored private(set) lazy var webView: WKWebView = {
         let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
         webView.uiDelegate = self
@@ -26,12 +45,14 @@ final class AuctionSession: NSObject {
                 MainActor.assumeIsolated { self?.showState(of: webView) }
             }
         }
-        webView.load(URLRequest(url: Self.url))
         isOpened = true
+        Task { await start(webView) }
         return webView
     }()
 
     func goHome() {
+        // 쿠키를 되살리는 중이면 끝난 뒤에 첫 페이지가 열린다.
+        guard hasStarted else { return }
         webView.load(URLRequest(url: Self.url))
     }
 
@@ -44,11 +65,38 @@ final class AuctionSession: NSObject {
         if webView.url == nil { goHome() } else { webView.reload() }
     }
 
-    /// 앱에서 웹뷰를 쓰는 곳은 옥션뿐이라 사이트 자료를 모두 지운다.
-    func clearLogin() async {
+    /// 앱에서 웹뷰를 쓰는 곳은 옥션뿐이라 사이트 자료를 모두 지운다. 키체인에서 지우지 못했으면 나머지를 지운 뒤 던진다.
+    func clearLogin() async throws {
+        isClearing = true
         for window in Array(popups.values) { window.close() }
+        let deletion = updateSaved { [cookieStore] in
+            try await cookieStore.delete()
+            return []
+        }
+        let result = await deletion.result
         await WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
+        isClearing = false
         if isOpened { goHome() }
+        try result.get()
+        hasLeftover = false
+    }
+
+    private func start(_ webView: WKWebView) async {
+        let cookies = webView.configuration.websiteDataStore.httpCookieStore
+        if keepsLogin {
+            _ = await updateSaved { [cookieStore] in
+                for cookie in try await cookieStore.load().compactMap(\.httpCookie) { await cookies.setCookie(cookie) }
+                // 쓰는 동안에는 보관 기한이 늘어나게, 되살린 것도 다시 저장한다.
+                return nil
+            }.result
+        } else {
+            // 끈 직후에 앱이 꺼졌으면 남아 있을 수 있다.
+            forgetSaved()
+        }
+        cookies.add(self)
+        hasStarted = true
+        goHome()
+        scheduleSave()
     }
 
     private func showState(of webView: WKWebView) {
@@ -57,9 +105,66 @@ final class AuctionSession: NSObject {
         isLoading = webView.isLoading
     }
 
+    /// 쿠키는 한꺼번에 여러 개가 바뀌므로 잠잠해지면 한 번만 저장한다.
+    private func scheduleSave() {
+        pendingSave?.cancel()
+        guard hasStarted, keepsLogin else { return }
+        pendingSave = Task {
+            guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
+            _ = await updateSaved { [self] in
+                guard keepsLogin, !isClearing else { return saved }
+                let cookies = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
+                    .compactMap(SessionCookie.init)
+                    .sorted { ($0.domain, $0.path, $0.name) < ($1.domain, $1.path, $1.name) }
+                if cookies != saved { try await cookieStore.save(cookies) }
+                return cookies
+            }.result
+        }
+    }
+
+    private func forgetSaved() {
+        pendingSave?.cancel()
+        let deletion = updateSaved { [self] in
+            // 기다리는 동안 다시 켰으면 그대로 둔다.
+            guard !keepsLogin else { return saved }
+            try await cookieStore.delete()
+            return []
+        }
+        Task {
+            if case .failure = await deletion.result, !keepsLogin { hasLeftover = true }
+        }
+    }
+
+    /// 보관한 쿠키는 한 번에 하나씩 바꾼다. 저장과 삭제가 엇갈리면 지운 로그인이 되살아난다.
+    /// `change` 는 바꾼 뒤 키체인에 있는 쿠키를, 다음에 꼭 다시 저장해야 하면 nil 을 돌려준다.
+    private func updateSaved(_ change: @escaping () async throws -> [SessionCookie]?) -> Task<Void, any Error> {
+        let previous = lastUpdate
+        let task = Task {
+            _ = await previous?.result
+            do {
+                saved = try await change()
+            } catch {
+                saved = nil
+                log.error("keychain update failed")
+                throw error
+            }
+        }
+        lastUpdate = task
+        return task
+    }
+
+    private let cookieStore: AuctionCookieStore
+    private let defaults: UserDefaults
     @ObservationIgnored private var isOpened = false
+    @ObservationIgnored private var hasStarted = false
+    @ObservationIgnored private var isClearing = false
+    /// 키체인에 있는 쿠키. 그대로면 다시 쓰지 않는다. 무엇이 있는지 모르면 nil.
+    @ObservationIgnored private var saved: [SessionCookie]?
+    @ObservationIgnored private var pendingSave: Task<Void, Never>?
+    @ObservationIgnored private var lastUpdate: Task<Void, any Error>?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var popups: [WKWebView: NSWindow] = [:]
+    private static let keepsLoginKey = "auction.keepLogin"
     private static let unknownHost = "새 창"
     // 주소에는 로그인 정보가 실릴 수 있어 호스트만 남긴다.
     private let log = Logger(subsystem: "com.ideyedi.MapleDock", category: "auction")
@@ -186,6 +291,10 @@ extension AuctionSession: WKNavigationDelegate {
         let error = error as NSError
         log.error("\(self.name(webView), privacy: .public) failed \(error.domain, privacy: .public) \(error.code)")
     }
+}
+
+extension AuctionSession: WKHTTPCookieStoreObserver {
+    func cookiesDidChange(in cookieStore: WKHTTPCookieStore) { scheduleSave() }
 }
 
 extension AuctionSession: NSWindowDelegate {
