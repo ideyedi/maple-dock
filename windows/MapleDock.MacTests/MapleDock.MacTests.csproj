@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Mac 에서만 도는 것을 확인한다. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="3.2.2" />
+    <ProjectReference Include="../MapleDock.App/MapleDock.App.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>
