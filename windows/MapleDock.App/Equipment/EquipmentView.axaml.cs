@@ -7,7 +7,7 @@ namespace MapleDock.App.Equipment;
 public sealed partial class EquipmentView : UserControl
 {
     /// <summary>이보다 좁으면 슬롯 옆에 상세를 둘 자리가 없다. 슬롯 칸 412 에 상세가 읽힐 만한 폭을 더한 값이다.</summary>
-    internal const double SideBySideWidth = 760;
+    internal const double SideBySideWidth = 860;
 
     private bool? isStacked;
 

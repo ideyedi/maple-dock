@@ -182,7 +182,7 @@
 
             <StackPanel Spacing="8" IsVisible="{Binding HasOptions}">
               <Border Height="1" Background="{StaticResource LineBrush}" />
-              <Grid ColumnDefinitions="96,*,*,*,*,*" ColumnSpacing="8">
+              <Grid ColumnDefinitions="96,1.5*,*,*,*,*" ColumnSpacing="4">
                 <TextBlock Classes="secondary" FontSize="12" Text="옵션" />
                 <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="총합" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="기본" HorizontalAlignment="Right" />
@@ -197,7 +197,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="equipment:ItemOptionRow">
-                    <Grid ColumnDefinitions="96,*,*,*,*,*" ColumnSpacing="8">
+                    <Grid ColumnDefinitions="96,1.5*,*,*,*,*" ColumnSpacing="4">
                       <TextBlock Text="{Binding Label}" />
                       <TextBlock Grid.Column="1" Classes="number" FontWeight="Medium" Text="{Binding Total}" HorizontalAlignment="Right" />
                       <TextBlock Grid.Column="2" Classes="secondary number" Text="{Binding Base}" HorizontalAlignment="Right" />

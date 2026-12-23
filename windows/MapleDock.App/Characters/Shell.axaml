@@ -149,6 +149,15 @@
         <StackPanel DockPanel.Dock="Bottom" Margin="16,8,16,14" Spacing="3">
           <TextBlock Classes="error" FontSize="12" Text="{Binding Library.Error}"
                      IsVisible="{Binding Library.Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <!-- 넘긴 오류가 있으면 줄 하나로만 알린다. 누르면 설정의 오류 기록으로 간다. 설정에서 보고 나면 사라진다. -->
+          <Button x:Name="ErrorNoticeButton" Classes="ghost" Padding="0" Command="{Binding ShowErrorsCommand}"
+                  IsVisible="{Binding Errors.HasNew}" AutomationProperties.Name="{Binding Errors.NewText}"
+                  ToolTip.Tip="설정에서 오류 기록을 봅니다">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Classes="icon" Text="&#xE7BA;" FontSize="12" Foreground="{StaticResource ErrorBrush}" />
+              <TextBlock Classes="secondary number" FontSize="12" Text="{Binding Errors.NewText}" />
+            </StackPanel>
+          </Button>
           <HyperlinkButton x:Name="UpdateLink" Padding="0" Content="{Binding Update.AvailableText}" NavigateUri="{Binding Update.Available?.Page}"
                            IsVisible="{Binding Update.Available, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <TextBlock Classes="muted" FontSize="11" Text="Data based on NEXON Open API" />

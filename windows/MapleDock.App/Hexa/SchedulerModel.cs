@@ -21,8 +21,11 @@ internal sealed record BossFilterTab(BossFilter Filter, string Title, bool IsSel
     public IBrush BorderBrush => IsSelected ? ThemeBrushes.Maple : ThemeBrushes.Line;
 }
 
+/// <param name="Name">칸에 보일 이름. 되풀이되는 말머리는 뗀다.</param>
+/// <param name="FullName">받은 그대로의 이름. 툴팁에 보인다.</param>
 internal sealed record SchedulerEntryRow(
     string Name,
+    string FullName,
     string? Detail,
     string? CountText,
     string IconGlyph,
@@ -33,12 +36,13 @@ internal sealed record SchedulerEntryRow(
     public bool HasDetail => Detail is not null;
     public bool HasCount => CountText is not null;
 
-    public static SchedulerEntryRow From(SchedulerEntry entry)
+    public static SchedulerEntryRow From(SchedulerEntry entry, IReadOnlyDictionary<string, string> names)
     {
         var detailParts = new List<string>();
         if (!string.IsNullOrEmpty(entry.Difficulty)) detailParts.Add(entry.Difficulty);
         if (entry.CycleLabel is { } cycle) detailParts.Add(cycle);
         return new SchedulerEntryRow(
+            names.GetValueOrDefault(entry.Name, entry.Name),
             entry.Name,
             detailParts.Count > 0 ? string.Join(" · ", detailParts) : null,
             entry.CountText,
@@ -118,24 +122,27 @@ internal sealed partial class SchedulerModel : ObservableObject
             _ => bossBase,
         };
 
-        if (daily.Count > 0) sections.Add(BuildSection("일일 콘텐츠", daily, null, null, false));
-        if (weekly.Count > 0) sections.Add(BuildSection("주간 콘텐츠", weekly, null, null, false));
+        if (daily.Count > 0) sections.Add(BuildSection("일일 콘텐츠", daily, scheduler.Daily, null, null, false));
+        if (weekly.Count > 0) sections.Add(BuildSection("주간 콘텐츠", weekly, scheduler.Weekly, null, null, false));
         if (scheduler.Boss.Count > 0)
         {
-            sections.Add(BuildSection("보스", boss, scheduler.WeeklyBossClearCount, scheduler.WeeklyBossClearLimitCount, true));
+            sections.Add(BuildSection("보스", boss, scheduler.Boss, scheduler.WeeklyBossClearCount, scheduler.WeeklyBossClearLimitCount, true));
         }
 
         Sections = sections;
         IsEmpty = sections.Count == 0;
     }
 
+    /// <param name="all">거르기 전의 묶음. 말머리가 되풀이되는지를 여기서 봐야 거르는 조건을 바꿔도 이름이 그대로다.</param>
     private SchedulerSectionModel BuildSection(
         string title,
         List<SchedulerEntry> entries,
+        IReadOnlyList<SchedulerEntry> all,
         int? doneOverride,
         int? totalOverride,
         bool showsBossFilters)
     {
+        var names = SchedulerNames.Shorten(all.Select(entry => entry.Name));
         var done = doneOverride ?? entries.Count(entry => entry.IsComplete);
         var total = totalOverride ?? entries.Count;
         var summaryBrush = done == total && total > 0 ? ThemeBrushes.Maple : ThemeBrushes.Secondary;
@@ -157,7 +164,7 @@ internal sealed partial class SchedulerModel : ObservableObject
             total,
             showsBossFilters,
             filterTabs,
-            [.. entries.Select(SchedulerEntryRow.From)]);
+            [.. entries.Select(entry => SchedulerEntryRow.From(entry, names))]);
     }
 
     private List<SchedulerEntry> FilterRegistered(IReadOnlyList<SchedulerEntry> entries) =>

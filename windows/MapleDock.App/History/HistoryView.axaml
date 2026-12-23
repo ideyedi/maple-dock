@@ -3,6 +3,24 @@
              xmlns:history="using:MapleDock.App.History"
              x:Class="MapleDock.App.History.HistoryView"
              x:DataType="history:HistoryModel">
+  <UserControl.Styles>
+    <!-- 바뀐 장비 한 줄. 넓으면 부위 옆에, 좁으면(narrow 는 코드에서 폭을 보고 단다) 부위 아랫줄 전체에 이름을 쓴다. -->
+    <Style Selector="TextBlock.slot">
+      <Setter Property="Width" Value="170" />
+    </Style>
+    <Style Selector="StackPanel.gear">
+      <Setter Property="Grid.Column" Value="1" />
+    </Style>
+    <Style Selector="history|HistoryView.narrow TextBlock.slot">
+      <Setter Property="Width" Value="NaN" />
+    </Style>
+    <Style Selector="history|HistoryView.narrow StackPanel.gear">
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="4" />
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Margin" Value="0,4,0,0" />
+    </Style>
+  </UserControl.Styles>
   <Grid>
     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Spacing="8"
                 IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -114,9 +132,9 @@
                       </ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="history:ChangeLineModel">
-                          <Grid ColumnDefinitions="170,*,Auto,Auto" ColumnSpacing="14">
-                            <TextBlock Classes="secondary" Text="{Binding Label}" />
-                            <StackPanel Grid.Column="1" Spacing="3">
+                          <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="14">
+                            <TextBlock Classes="secondary slot" Text="{Binding Label}" />
+                            <StackPanel Classes="gear" Spacing="3">
                               <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
                               <ItemsControl ItemsSource="{Binding Details}" IsVisible="{Binding HasDetails}">
                                 <ItemsControl.ItemsPanel>

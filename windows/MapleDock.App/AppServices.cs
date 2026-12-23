@@ -26,6 +26,9 @@ internal static class AppServices
     public static string Folder { get; } = Overridden
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MapleDock");
 
+    /// <summary>잡지 못한 오류를 적는 곳. 켜자마자 쓰이고, 화면은 여기에 기록이 생겼는지를 본다.</summary>
+    public static ErrorLog Errors { get; } = new(Path.Combine(Folder, "error.log"));
+
     /// <summary>같은 자료 폴더를 쓰는 앱끼리 하나만 뜨게 하는 이름.</summary>
     public static string InstanceName { get; } = InstanceNameFor(Overridden);
 
@@ -58,7 +61,8 @@ internal static class AppServices
                 new AuctionModel(Path.Combine(folder, "WebView2")),
                 update,
                 new BackfillRunner(access, store),
-                new EnhancementModel(access, store));
+                new EnhancementModel(access, store),
+                new ErrorNotice(Errors));
         }
         catch (Exception error) when (error is SqliteException or IOException or UnauthorizedAccessException)
         {

@@ -66,12 +66,12 @@ internal sealed class MemoryKeyStore(string? key = null) : IApiKeyStore
 /// <summary>가짜 키와 가짜 서버로 조립한 앱.</summary>
 internal sealed class TestApp
 {
-    public TestApp(SnapshotStore store, MemoryKeyStore keys, StubTransport server, AppSettings? settings = null, UpdateModel? update = null)
+    public TestApp(SnapshotStore store, MemoryKeyStore keys, StubTransport server, AppSettings? settings = null, UpdateModel? update = null, ErrorNotice? errors = null)
     {
         Access = new ApiAccess(keys, new MemoryUsageStore(), settings ?? new AppSettings(), (key, limiter) => new OpenApiClient(key, limiter, server) { RetryWaits = [TimeSpan.Zero, TimeSpan.Zero] });
         Library = new CharacterLibrary(Access, store);
         Main = new MainModel(Access, store, Library, settings ?? new AppSettings(), new AuctionModel("unused"),
-            update ?? NoUpdate());
+            update ?? NoUpdate(), errors: errors);
         Access.Apply(new CallLimits(1000, 1000));
     }
 

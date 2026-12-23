@@ -65,6 +65,20 @@
           </Grid>
         </StackPanel>
       </Border>
+      <Border x:Name="ErrorPanel" Classes="panel">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="section" Text="오류 기록" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock x:Name="ErrorRecordText" Classes="number" Text="{Binding Errors.RecordText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button x:Name="OpenErrorsButton" Grid.Column="1" Content="오류 기록 열기" Command="{Binding Errors.OpenCommand}"
+                    IsVisible="{Binding Errors.HasRecord}" ToolTip.Tip="기록 파일을 기본 프로그램으로 엽니다" />
+          </Grid>
+          <TextBlock Classes="error" Text="{Binding Errors.OpenError}" IsVisible="{Binding Errors.OpenError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="앱이 처리하지 못한 오류는 이 PC의 파일에만 적어 둡니다. 어디로도 보내지 않습니다. 경로나 캐릭터 식별자가 섞여 있을 수 있으니 남에게 줄 때는 내용을 먼저 확인해 주세요." />
+          <SelectableTextBlock x:Name="ErrorPathText" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                               Text="{Binding Errors.Path}" IsVisible="{Binding Errors.HasRecord}" />
+        </StackPanel>
+      </Border>
       <Border Classes="panel">
         <StackPanel Spacing="12">
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">

@@ -119,7 +119,8 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
         await UpdatePlanAsync();
         IsLoading = false;
         // 범위를 적용할 때는 아직 불러오는 중이라 빈 화면 안내가 꺼져 있었다.
-        IsEmpty = !HasRecords;
+        // 읽지 못한 것은 없는 것과 다르므로 오류만 보인다.
+        IsEmpty = Error is null && !HasRecords;
         UpdateNotice();
         SyncRunnerState();
     }
@@ -170,7 +171,7 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
         Growth = growth;
         HasRecords = filtered.Count > 0;
         HasGrowth = growth.Count > 0;
-        IsEmpty = !IsLoading && filtered.Count == 0;
+        IsEmpty = !IsLoading && Error is null && filtered.Count == 0;
 
         var powers = filtered.Where(r => r.CombatPower is not null).Select(r => r.CombatPower!.Value).ToList();
         PowerSummary = powers.Count > 0

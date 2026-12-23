@@ -2,7 +2,6 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
-using MapleDock.App.Shared;
 
 namespace MapleDock.App;
 
@@ -26,7 +25,7 @@ internal static class Program
             return;
         }
 
-        var log = new ErrorLog(Path.Combine(AppServices.Folder, "error.log"));
+        var log = AppServices.Errors;
         AppDomain.CurrentDomain.UnhandledException += (_, e) => log.Write("처리하지 못한 오류로 종료", e.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, e) =>
         {
@@ -39,7 +38,7 @@ internal static class Program
         {
             Dispatcher.UIThread.UnhandledException += (_, e) =>
             {
-                // 버튼 하나의 오류로 창이 통째로 사라지지 않게 한다. 기록은 남는다.
+                // 버튼 하나의 오류로 창이 통째로 사라지지 않게 한다. 기록은 남고, 화면에는 기록이 생겼다는 것만 알린다(ErrorNotice).
                 log.Write("화면", e.Exception);
                 e.Handled = ++survived <= MaxSurvived;
             };
