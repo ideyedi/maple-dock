@@ -66,6 +66,17 @@ public class SnapshotTests : StoreTests
         Assert.Equal(6, transport.Requests.Count);
     }
 
+    [Theory]
+    // 그 종류만의 오류면 나머지를 마저 받고, 한도 초과처럼 계속해도 소용없는 오류면 멈춘다.
+    [InlineData(400, "OPENAPI00009", 2), InlineData(429, "", 1)]
+    public async Task 여럿을_받다가_하나가_실패하면(int status, string code, int calls)
+    {
+        var store = Open();
+        var server = new StubTransport(address => address.Resource() == "hexamatrix" ? (status, Stub.Error(code)) : (200, "{}"));
+        await Assert.ThrowsAsync<OpenApiException>(() => Loader(server, store).RefreshStaleHexaAsync("a", cancellation: Cancellation));
+        Assert.Equal(calls, server.Requests.Count);
+    }
+
     [Fact]
     public async Task 스킬은_차수를_나눠_받고_따로_저장한다()
     {
