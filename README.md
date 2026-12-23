@@ -89,7 +89,7 @@ dotnet run --no-build --project MapleDock.MacTests
 dotnet run --no-build --project MapleDock.App
 ```
 
-PR 과 `main` push 마다 GitHub Actions 가 키 형태를 검사하고, `windows/` 가 바뀌었으면 윈도우에서 빌드와 시험을 돌립니다. 배포 파일은 만들지 않습니다.
+PR 과 `main` push 마다 GitHub Actions 가 키 형태를 검사하고, 앱이 바뀌었으면 윈도우와 Mac 에서 빌드와 시험을 돌리고 배포 파일이 묶이는지도 봅니다. 쓰는 패키지에 알려진 취약점이 있으면 복원이 실패하며, 코드가 그대로여도 매주 월요일에 다시 검사합니다.
 
 ### 묶은 앱을 스스로 눌러 보기 (Mac)
 
@@ -111,18 +111,24 @@ PR 과 `main` push 마다 GitHub Actions 가 키 형태를 검사하고, `window
 
 ## 배포
 
-두 파일 모두 Mac 에서 묶습니다. Microsoft 가 배포하는 .NET SDK 를 써야 하고, 커밋하지 않은 변경이 있으면 중단됩니다.
+릴리스 파일은 GitHub Actions(`.github/workflows/release.yml`)가 태그의 커밋으로 만들고 출처 증명을 붙입니다.
+
+1. `windows/Directory.Build.props` 의 `Version` 을 올리고 `docs/releases/v1.2.3.md` 를 써서 `main` 에 병합합니다. SHA-256 자리에는 `{{MapleDock-win-x64.zip}}`, `{{MapleDock-mac.zip}}` 이라고 적어 둡니다.
+2. 버전에 `v` 를 붙인 태그를 올립니다. 태그와 버전이 다르면 멈춥니다.
+3. 만들어진 초안 릴리스의 파일을 받아 확인한 뒤 공개합니다. 파일 이름이 다르면 앱의 새 버전 알림이 뜨지 않으므로 바꾸지 않습니다.
+
+받은 파일이 이 저장소의 코드로 만들어졌는지는 [GitHub CLI](https://cli.github.com/)로 확인합니다. 1.0.0 은 개인 Mac 에서 묶어 올려 출처 증명이 없습니다.
+
+```sh
+gh attestation verify MapleDock-win-x64.zip --repo ideyedi/maple-dock
+```
+
+Mac 에서 직접 묶을 수도 있습니다. Microsoft 가 배포하는 .NET SDK 10.0.405 를 쓰고, 커밋하지 않은 변경이 있으면 중단됩니다. 번들 ID 가 `com.ideyedi.MapleDock` 이 아니면 쓰는 앱과 자료가 섞이지 않는 시험용 `MapleDock-test-mac.zip` 이 됩니다.
 
 ```sh
 ./scripts/package-windows.sh
-./scripts/package-avalonia.sh com.ideyedi.MapleDock
+./scripts/package-avalonia.sh com.ideyedi.MapleDock.test
 ```
-
-`dist/` 에 `MapleDock-win-x64.zip` 과 `MapleDock-mac.zip` 이 나오고 SHA-256 을 출력합니다. 다른 번들 ID 를 주면 쓰는 앱과 자료가 섞이지 않는 시험용 `MapleDock-test-mac.zip` 이 됩니다.
-
-1. `windows/Directory.Build.props` 의 `Version` 을 정해 `main` 에 병합합니다.
-2. 병합한 `main` 에서 위 두 스크립트를 돌립니다.
-3. `docs/releases/` 의 글에 SHA-256 을 채워, 버전에 `v` 를 붙인 태그(`v1.0.0`)로 두 파일과 함께 올립니다. 태그 형식이나 파일 이름이 다르면 앱의 새 버전 알림이 뜨지 않습니다.
 
 ## 주의 사항
 

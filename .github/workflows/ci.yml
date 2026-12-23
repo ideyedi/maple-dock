@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # 코드가 그대로여도 쓰는 패키지에 새 취약점이 알려질 수 있다. 복원할 때 검사하고, 있으면 실패한다.
+  schedule:
+    - cron: "0 0 * * 1"
   workflow_dispatch:
 
 concurrency:
@@ -13,12 +16,17 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  AVALONIA_TELEMETRY_OPTOUT: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
 jobs:
   key-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      windows_changed: ${{ steps.changes.outputs.windows_changed }}
+      app_changed: ${{ steps.changes.outputs.app_changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,14 +39,14 @@ jobs:
           # 새로 들어온 커밋. PR 은 병합 커밋의 두 부모 사이, push 는 이전 끝부터.
           COMMITS: ${{ github.event_name == 'pull_request' && 'HEAD^1..HEAD^2' || format('{0}..HEAD', github.event.before) }}
 
-      - name: Windows 변경 여부 확인
+      - name: 앱 변경 여부 확인
         id: changes
         env:
           EVENT_NAME: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
         run: |
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            echo "windows_changed=true" >> "$GITHUB_OUTPUT"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" || "$EVENT_NAME" == "schedule" ]]; then
+            echo "app_changed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
@@ -46,18 +54,18 @@ jobs:
           elif [[ -n "$BEFORE" && "$BEFORE" != "0000000000000000000000000000000000000000" ]] && git rev-parse -q --verify "${BEFORE}^{commit}" > /dev/null; then
             RANGE="${BEFORE}..HEAD"
           else
-            echo "windows_changed=true" >> "$GITHUB_OUTPUT"
+            echo "app_changed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if git diff --name-only "$RANGE" | grep -qE '^(windows/|\.github/workflows/ci\.yml$)'; then
-            echo "windows_changed=true" >> "$GITHUB_OUTPUT"
+          if git diff --name-only "$RANGE" | grep -qE '^(windows/|scripts/package-(windows|avalonia)\.sh$|\.github/workflows/)'; then
+            echo "app_changed=true" >> "$GITHUB_OUTPUT"
           else
-            echo "windows_changed=false" >> "$GITHUB_OUTPUT"
+            echo "app_changed=false" >> "$GITHUB_OUTPUT"
           fi
 
   windows:
     needs: key-scan
-    if: needs.key-scan.outputs.windows_changed == 'true'
+    if: needs.key-scan.outputs.app_changed == 'true'
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -67,7 +75,7 @@ jobs:
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 10.0.405
 
       - name: 복원 · 빌드 · 시험
         working-directory: windows
@@ -80,3 +88,31 @@ jobs:
       - name: 자체 포함 게시 확인
         working-directory: windows
         run: dotnet publish MapleDock.App -c Release -r win-x64 --self-contained -p:RestoreLockedMode=true
+
+  mac:
+    needs: key-scan
+    if: needs.key-scan.outputs.app_changed == 'true'
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Native AOT 잠금 파일은 SDK 에 든 런타임 버전을 따라가므로 release.yml 과 같은 버전으로 고정한다.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.405
+
+      - name: 복원 · 빌드 · 시험
+        working-directory: windows
+        run: |
+          dotnet restore MapleDock.slnx --locked-mode
+          dotnet build MapleDock.slnx --no-restore
+          dotnet run --no-build --project MapleDock.Tests
+          dotnet run --no-build --project MapleDock.MacTests
+
+      - name: 배포 파일 묶기 확인
+        run: |
+          scripts/package-windows.sh
+          scripts/package-avalonia.sh com.ideyedi.MapleDock.ci

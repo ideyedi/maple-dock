@@ -30,7 +30,9 @@ app="$build/MapleDock.app"
 code="$app/Contents/MacOS"
 mkdir -p "$code" "$app/Contents/Resources"
 libraries=(libAvaloniaNative libHarfBuzzSharp libMapleDockWeb libSkiaSharp libe_sqlite3)
-[[ "$(cd "$build/out" && print -l *.dylib)" == "$(print -l ${^libraries}.dylib)" ]] || fail "라이브러리 목록이 다릅니다."
+# 이름의 차례는 언어 설정에 따라 달라지므로 양쪽을 같은 규칙으로 늘어놓고 견준다.
+found=$(cd "$build/out" && print -l *.dylib | LC_ALL=C sort)
+[[ $found == "$(print -l ${^libraries}.dylib | LC_ALL=C sort)" ]] || fail "라이브러리 목록이 다릅니다: ${found//$'\n'/ }"
 for name in MapleDock ${^libraries}.dylib; do
     # 쓰지 않는 인텔용 코드와 빌드 경로가 든 디버그 심볼은 뺀다. 서명이 깨지므로 서명하기 전에 한다.
     lipo "$build/out/$name" -thin arm64 -output "$code/$name" 2>/dev/null || cp "$build/out/$name" "$code/$name"
