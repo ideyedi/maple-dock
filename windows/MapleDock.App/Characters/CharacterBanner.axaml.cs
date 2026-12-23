@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
+using MapleDock.App.Shared;
 
 namespace MapleDock.App.Characters;
 
@@ -45,7 +46,8 @@ public sealed partial class CharacterBanner : UserControl
         if (width <= 0) return;
 
         var text = new BannerText(UnitWidth(model.Name, NameText), UnitWidth(model.Affiliation + model.Note, AffiliationText), UnitWidth(model.CombatPower ?? "", CombatPowerText));
-        var layout = model.IsFull ? BannerLayout.Full(width, text, body?.Size) : BannerLayout.Thin(width, text);
+        var face = MapleImage.JobFace(model.Job);
+        var layout = model.IsFull ? BannerLayout.Full(width, text, face, body) : BannerLayout.Thin(width, text, face);
         Words.Margin = layout.TextMargin;
         NameText.FontSize = layout.NameSize;
         AffiliationText.FontSize = NoteText.FontSize = BannerLayout.AffiliationSize;
@@ -56,7 +58,7 @@ public sealed partial class CharacterBanner : UserControl
         Character.IsVisible = layout.Character is not null;
         if (layout.Character is { } place && body is { } drawn && Character.Source is Bitmap sprite)
         {
-            var zoom = layout.CharacterZoom;
+            const int zoom = BannerLayout.CharacterZoom;
             Place(Character, new Rect(place.X - drawn.X * zoom, place.Y - drawn.Y * zoom, sprite.PixelSize.Width * zoom, sprite.PixelSize.Height * zoom));
         }
 
