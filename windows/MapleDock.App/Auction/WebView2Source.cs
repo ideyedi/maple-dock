@@ -5,6 +5,9 @@ namespace MapleDock.App.Auction;
 /// <param name="dataFolder">로그인 상태가 남는 폴더. 정하지 않으면 실행 파일 옆에 생긴다.</param>
 internal sealed class WebView2Source(string dataFolder) : IAuctionBrowserSource
 {
+    /// <summary>넥슨 로그인 화면에서 "로그인 상태 유지"를 체크해야 남는다.</summary>
+    public bool KeepsLogin => false;
+
     [SupportedOSPlatform("windows")]
     public IAuctionBrowser Create() => new WebViewHost(dataFolder);
 

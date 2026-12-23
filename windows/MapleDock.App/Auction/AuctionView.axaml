@@ -45,7 +45,7 @@
     </Border>
 
     <!-- 넥슨 로그인 화면에서만 보인다. 체크는 사용자가 직접 한다. -->
-    <Border x:Name="SignInTip" DockPanel.Dock="Top" Classes="banner" Padding="16,8" IsVisible="{Binding IsSigningIn}">
+    <Border x:Name="SignInTip" DockPanel.Dock="Top" Classes="banner" Padding="16,8" IsVisible="{Binding NeedsSignInTip}">
       <TextBlock FontSize="13" TextWrapping="Wrap"
                  Text="'로그인 상태 유지'를 체크하고 로그인하면 앱을 다시 켜도 로그인이 남습니다. 체크하지 않으면 앱을 끌 때 풀립니다." />
     </Border>
