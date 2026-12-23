@@ -14,7 +14,7 @@
         xmlns:skills="using:MapleDock.App.Skills"
         x:Class="MapleDock.App.MainWindow"
         x:DataType="x:Object"
-        Title="MapleDock" Width="1200" Height="800" MinWidth="1040" MinHeight="680"
+        Title="MapleDock" Icon="/MapleDock.ico" Width="1200" Height="800" MinWidth="1040" MinHeight="680"
         WindowStartupLocation="CenterScreen">
   <Window.DataTemplates>
     <DataTemplate DataType="app:MainModel"><characters:Shell /></DataTemplate>
