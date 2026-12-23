@@ -31,13 +31,13 @@ public class BrokenResponseTests : StoreTests
     [Fact]
     public async Task 직업에_없는_스탯이_null_로_와도_나머지는_저장하고_보인다()
     {
-        const string body = """{"character_class":"데몬어벤져","final_stat":[{"stat_name":"최대 HP","stat_value":"500000"},{"stat_name":"최대 MP","stat_value":null},{"stat_name":"전투력","stat_value":"12345678"},null]}""";
+        const string body = """{"character_class":"데몬어벤져","final_stat":[{"stat_name":"HP","stat_value":"500000"},{"stat_name":"MP","stat_value":null},{"stat_name":"전투력","stat_value":"12345678"},null]}""";
         var store = Open();
         await Loader(new StubTransport(200, body), store).RefreshAsync(CharacterResource.Stat, "a", Cancellation);
         var stat = (await store.LatestAsync(CharacterResource.Stat, "a"))!.Value;
-        Assert.Equal(["최대 HP", "전투력"], stat.Stats.Select(item => item.Name));
+        Assert.Equal(["HP", "전투력"], stat.Stats.Select(item => item.Name));
         Assert.Equal(12_345_678, stat.CombatPower);
-        Assert.Null(stat["최대 MP"]);
+        Assert.Null(stat["MP"]);
     }
 
     [Fact]
