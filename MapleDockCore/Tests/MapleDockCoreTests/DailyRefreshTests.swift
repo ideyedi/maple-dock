@@ -122,7 +122,7 @@ struct DailyRefreshTests {
         #expect(server.calls.withLock { $0 } == ["a basic", "a stat"])
     }
 
-    @Test(arguments: ["{}", #"{"symbol":null,"character_hexa_core_equipment":null,"daily_contents":null,"character_skill":null}"#])
+    @Test(arguments: ["{}", #"{"symbol":null,"character_hexa_core_equipment":null,"daily_contents":null,"character_skill":null}"#, #"{"final_stat":[],"item_equipment":[]}"#])
     func 빈_응답으로_저장된_값을_덮지_않는다(blank: String) async throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try store(), yesterday = today.start - 1
@@ -138,17 +138,26 @@ struct DailyRefreshTests {
         try await saveFilled(.scheduler, #"{"boss_contents":[{"content_name":"가"}]}"#)
         try await saveFilled(.skills(grade: 6), #"{"character_skill":[{"skill_name":"가"}]}"#)
         try await saveFilled(.linkSkills, #"{"character_owned_link_skill":{"skill_name":"가"}}"#)
-        // 저장된 것도 비어 있으면 받은 시각을 새로 적는다.
+        let readsStat = blank.contains("final_stat")
+        if readsStat {
+            try await saveFilled(.stat, #"{"final_stat":[{"stat_name":"STR","stat_value":"4"}]}"#)
+            try await saveFilled(.itemEquipment, #"{"item_equipment":[],"item_equipment_preset_1":[{"item_equipment_slot":"모자","item_equipment_part":"모자","item_name":"가"}]}"#)
+        }
+        let count = readsStat ? 12 : 10
+        // 저장된 것이 풀리지 않거나 비어 있으면 받은 시각을 새로 적는다.
         try await store.saveLatest(Data(blank.utf8), for: .symbolEquipment, ocid: "b", fetchedAt: yesterday)
 
+        try await store.saveLatest(Data(#"{"symbol":1}"#.utf8), for: .symbolEquipment, ocid: "c", fetchedAt: yesterday)
+
         let server = Server { _, _ in (200, blank) }
-        #expect(try await run(server, store) == ["b"])
-        #expect(server.calls.withLock(\.count) == 9)
+        #expect(try await run(server, store).sorted() == ["b", "c"])
+        #expect(server.calls.withLock(\.count) == count)
+        #expect(try await store.latest(.symbolEquipment, ocid: "c")?.value.symbols.isEmpty == true)
         #expect(try await store.latest(.symbolEquipment, ocid: "a")?.value.symbols.count == 1)
         #expect(try await store.latest(.scheduler, ocid: "a")?.fetchedAt == yesterday)
         #expect(try await run(server, store).isEmpty)
-        #expect(server.calls.withLock(\.count) == 9)
-        #expect(try await store.outdatedLatest(today: today.adding(days: 1)).count == 9)
+        #expect(server.calls.withLock(\.count) == count)
+        #expect(try await store.outdatedLatest(today: today.adding(days: 1)).count == count)
     }
 
     @Test(arguments: [

@@ -93,7 +93,7 @@ public struct DiagnosticItem: Sendable, Equatable, Identifiable {
                 id: "symbols",
                 severity: growing == 0 ? .ok : .info,
                 title: growing == 0 ? "모든 심볼 최대 레벨" : "성장 중인 심볼 \(growing)개",
-                detail: symbols.forceText
+                detail: symbols.forces.joined(separator: " · ")
             ))
         }
 
@@ -108,20 +108,15 @@ public struct DiagnosticItem: Sendable, Equatable, Identifiable {
         }
 
         if results.isEmpty, basic != nil {
-            let missing = [
-                equipment == nil ? "장비" : nil,
-                symbols == nil ? "심볼" : nil,
-                hexaMatrix == nil ? "HEXA" : nil,
-                pets == nil || cash == nil ? "만료" : nil,
-                scheduler == nil ? "일정" : nil,
-            ].compactMap(\.self)
-            results.append(missing.isEmpty
-                ? DiagnosticItem(id: "ready", severity: .ok, title: "특이 사항 없음", detail: "장비, 심볼, HEXA, 만료, 일정을 모두 확인했습니다.")
+            let hasEverything = equipment != nil && pets != nil && cash != nil
+                && symbols != nil && hexaMatrix != nil && scheduler != nil
+            results.append(hasEverything
+                ? DiagnosticItem(id: "ready", severity: .ok, title: "특이 사항 없음", detail: "장비·펫·캐시·심볼·HEXA·일정을 모두 살펴봤습니다.")
                 : DiagnosticItem(
                     id: "partial",
                     severity: .info,
                     title: "받은 자료에서는 특이 사항 없음",
-                    detail: "\(missing.joined(separator: "·")) 탭을 열면 함께 점검합니다."
+                    detail: "추가 탭을 열면 더 자세한 점검 항목이 표시됩니다."
                 ))
         }
 
@@ -154,7 +149,7 @@ public enum CharacterSummaryText {
             lines.append("스타포스 합계: ★\(total)")
         }
         if let symbols, !symbols.symbols.isEmpty {
-            lines.append(symbols.forceText)
+            lines.append(symbols.forces.joined(separator: " / "))
         }
         if let scheduler, let cleared = scheduler.weeklyBossClearCount, let limit = scheduler.weeklyBossClearLimitCount {
             lines.append("주간 보스 결정석: \(cleared) / \(limit)")

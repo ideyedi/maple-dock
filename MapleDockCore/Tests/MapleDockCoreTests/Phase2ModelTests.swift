@@ -232,13 +232,13 @@ struct Phase2ModelTests {
 
     @Test func keepsArcaneAndAuthenticForceApart() throws {
         let both = try symbols([("아케인심볼 : 가", 220), ("아케인심볼 : 나", 200), ("어센틱심볼 : 다", 60), ("그랜드 어센틱심볼 : 라", 50)])
-        #expect(both.forceText == "아케인포스 +420 / 어센틱포스 +110")
-        #expect(try symbols([("아케인심볼 : 가", 220)]).forceText == "아케인포스 +220")
+        #expect(try symbols([("아케인심볼 : 가", 220)]).forces == ["아케인포스 +220"])
+        #expect(try symbols([("어센틱심볼 : 가", 60)]).forces == ["어센틱포스 +60"])
         let items = DiagnosticItem.evaluate(basic: nil, equipment: nil, symbols: both, hexaMatrix: nil, pets: nil, cash: nil, scheduler: nil)
-        #expect(items.map(\.detail) == [both.forceText])
+        #expect(items.map(\.detail) == ["아케인포스 +420 · 어센틱포스 +110"])
         let stat = try Endpoint.character(.stat, ocid: "test").decode(Data(#"{"final_stat":[]}"#.utf8))
         let text = try CharacterSummaryText.make(basic: basic, stat: stat, equipment: nil, symbols: both, scheduler: nil)
-        #expect(text.split(separator: "\n").last.map(String.init) == both.forceText)
+        #expect(text.split(separator: "\n").last.map(String.init) == "아케인포스 +420 / 어센틱포스 +110")
     }
 
     @Test func doesNotClaimAllClearBeforeEverythingArrives() throws {
@@ -253,13 +253,22 @@ struct Phase2ModelTests {
             pets: decode(.petEquipment), cash: nil, scheduler: nil
         )
         #expect(partial.map(\.id) == ["partial"])
-        #expect(partial[0].title != "특이 사항 없음")
-        #expect(partial[0].detail == "HEXA·만료·일정 탭을 열면 함께 점검합니다.")
+        #expect(partial[0].title == "받은 자료에서는 특이 사항 없음")
+        #expect(partial[0].detail == "추가 탭을 열면 더 자세한 점검 항목이 표시됩니다.")
         let complete = try DiagnosticItem.evaluate(
             basic: basic, equipment: equipment, symbols: decode(.symbolEquipment), hexaMatrix: decode(.hexaMatrix),
             pets: decode(.petEquipment), cash: decode(.cashItemEquipment), scheduler: decode(.scheduler)
         )
         #expect(complete.map(\.title) == ["특이 사항 없음"])
+        #expect(complete[0].detail == "장비·펫·캐시·심볼·HEXA·일정을 모두 살펴봤습니다.")
+        for missing in 0..<6 {
+            let items = try DiagnosticItem.evaluate(
+                basic: basic, equipment: missing == 0 ? nil : equipment, symbols: missing == 1 ? nil : decode(.symbolEquipment),
+                hexaMatrix: missing == 2 ? nil : decode(.hexaMatrix), pets: missing == 3 ? nil : decode(.petEquipment),
+                cash: missing == 4 ? nil : decode(.cashItemEquipment), scheduler: missing == 5 ? nil : decode(.scheduler)
+            )
+            #expect(items.map(\.id) == ["partial"])
+        }
     }
 
     @Test func findsExpiringItemsInEquipmentAlone() throws {

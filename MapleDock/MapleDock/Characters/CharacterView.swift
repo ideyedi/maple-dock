@@ -140,8 +140,10 @@ struct CharacterView: View {
     }
 
     /// 보고 있는 탭의 자료를 받은 시각. 여러 건으로 된 탭은 가장 먼저 받은 것을 따른다.
+    /// 날짜별 기록을 보는 화면은 받은 시각이 뜻이 없어 비워 둔다.
     private var fetchedAt: Date? {
-        let dates = switch page {
+        let dates: [Date?] = switch page {
+        case .overview where model.day != nil, .equipment where model.day != nil, .growth, .history: []
         case .overview: [model.basic?.fetchedAt, model.stat?.fetchedAt]
         case .equipment: [model.equipment?.fetchedAt]
         case .skills: [model.skillsFetchedAt]
@@ -149,7 +151,6 @@ struct CharacterView: View {
         case .hexa: [model.hexaMatrix?.fetchedAt, model.hexaStat?.fetchedAt]
         case .expiration: [model.equipment?.fetchedAt, model.pets?.fetchedAt, model.cash?.fetchedAt]
         case .scheduler: [model.scheduler?.fetchedAt]
-        case .growth, .history: [model.basic?.fetchedAt]
         }
         return dates.compactMap(\.self).min()
     }
