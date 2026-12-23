@@ -33,7 +33,7 @@ internal sealed partial class SkillsModel : ObservableObject
 {
     public const string AllGroup = "전체";
 
-    private readonly IReadOnlyList<(string Title, IReadOnlyList<Skill> Skills)> source;
+    private IReadOnlyList<(string Title, IReadOnlyList<Skill> Skills)> source;
 
     [ObservableProperty]
     public partial Skill? Selected { get; private set; }
@@ -57,6 +57,17 @@ internal sealed partial class SkillsModel : ObservableObject
     {
         source = groups;
         Selected = groups.SelectMany(group => group.Skills).FirstOrDefault();
+        Rebuild();
+    }
+
+    /// <summary>고른 스킬과 묶음, 검색어를 두고 목록만 바꾼다.</summary>
+    public void Update(IReadOnlyList<(string Title, IReadOnlyList<Skill> Skills)> groups)
+    {
+        source = groups;
+        if (SelectedGroup != AllGroup && groups.All(group => group.Title != SelectedGroup)) SelectedGroup = AllGroup;
+        // 레벨이 오르면 값이 달라지므로 이름으로 찾는다.
+        if (Selected is { } old) Selected = groups.SelectMany(group => group.Skills).FirstOrDefault(skill => skill.Name == old.Name);
+        NotifySelection();
         Rebuild();
     }
 

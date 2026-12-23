@@ -1,12 +1,17 @@
 using System.Globalization;
 using System.Text.Json;
 using MapleDock.Core.Models;
+using Microsoft.Data.Sqlite;
 
 namespace MapleDock.Core.Storage;
 
 /// <summary>하루의 기록과, 바로 앞 기록에서 달라진 것.</summary>
 /// <param name="Previous">견준 앞 기록. 첫 기록이면 null. 빈 날이 있으면 전날이 아닐 수 있다.</param>
-public sealed record DayLog(DailyRecord Record, DailyRecord? Previous, IReadOnlyList<GearChange> Gear);
+/// <param name="Symbols">레벨이 달라진 심볼. 두 날 모두 받아 둔 때만 안다.</param>
+/// <param name="Hexa">레벨이 달라진 HEXA 코어와 HEXA 스탯. 두 날 모두 받아 둔 때만 안다.</param>
+public sealed record DayLog(
+    DailyRecord Record, DailyRecord? Previous, IReadOnlyList<GearChange> Gear,
+    IReadOnlyList<LevelChange> Symbols, IReadOnlyList<LevelChange> Hexa);
 
 /// <remarks>
 /// 추이는 며칠치를 한꺼번에 읽는다. 그때마다 원본을 풀면 오래 걸려, 쓰는 값만 기록할 때 뽑아 둔다.
@@ -14,12 +19,13 @@ public sealed record DayLog(DailyRecord Record, DailyRecord? Previous, IReadOnly
 /// </remarks>
 public sealed partial class SnapshotStore
 {
-    private const int SummaryVersion = 3;
+    private const int SummaryVersion = 4;
 
     private const string DailyTable = """
         CREATE TABLE IF NOT EXISTS daily (
             ocid TEXT NOT NULL, date TEXT NOT NULL,
             level INTEGER, experience_rate REAL, combat_power INTEGER, preset INTEGER, gear BLOB,
+            symbols TEXT, hexa TEXT, hexa_stat TEXT,
             PRIMARY KEY (ocid, date)
         )
         """;
@@ -37,6 +43,10 @@ public sealed partial class SnapshotStore
             "SELECT date, gear FROM daily WHERE ocid = $ocid AND gear IS NOT NULL",
             row => (Date: row.GetString(0), Gear: row.Blob(1)),
             ("$ocid", ocid)).ToDictionary(row => row.Date, row => row.Gear);
+        var levels = database.Rows(
+            "SELECT date, symbols, hexa, hexa_stat FROM daily WHERE ocid = $ocid",
+            row => (Date: row.GetString(0), Symbols: Text(row, 1), Hexa: Text(row, 2), Stat: Text(row, 3)),
+            ("$ocid", ocid)).ToDictionary(row => row.Date);
         var logs = new List<DayLog>();
         DailyRecord? previous = null;
         (byte[] Stored, List<GearItem> Items)? last = null;
@@ -47,14 +57,21 @@ public sealed partial class SnapshotStore
             if (gear.GetValueOrDefault(record.Date.ToString()) is { } stored && !(last is { } same && stored.AsSpan().SequenceEqual(same.Stored)))
             {
                 var items = JsonSerializer.Deserialize(stored, GearJson.Default.ListGearItem)!;
-                if (last is { } before) changes = GearChange.Between(before.Items, items);
+                if (last is { } worn) changes = GearChange.Between(worn.Items, items);
                 last = (stored, items);
             }
-            logs.Add(new DayLog(record, previous, changes));
+            var after = levels[record.Date.ToString()];
+            var before = previous is null ? default : levels[previous.Date.ToString()];
+            logs.Add(new DayLog(
+                record, previous, changes,
+                [.. LevelText.Between(before.Symbols, after.Symbols)],
+                [.. LevelText.Between(before.Hexa, after.Hexa), .. LevelText.Between(before.Stat, after.Stat)]));
             previous = record;
         }
         logs.Reverse();
         return logs;
+
+        static string? Text(SqliteDataReader row, int column) => row.IsDBNull(column) ? null : row.GetString(column);
     });
 
     private List<DailyRecord> History(string ocid, GameDate first)
@@ -118,6 +135,18 @@ public sealed partial class SnapshotStore
             UpdateDaily(ocid, date,
                 ("preset", preset),
                 ("gear", gear is null ? null : JsonSerializer.SerializeToUtf8Bytes(gear, GearJson.Default.ListGearItem)));
+        }
+        else if (resource == CharacterResource.SymbolEquipment.Name)
+        {
+            UpdateDaily(ocid, date, ("symbols", ReadOrDefault(body, LevelText.Symbols)));
+        }
+        else if (resource == CharacterResource.HexaMatrix.Name)
+        {
+            UpdateDaily(ocid, date, ("hexa", ReadOrDefault(body, LevelText.Cores)));
+        }
+        else if (resource == CharacterResource.HexaMatrixStat.Name)
+        {
+            UpdateDaily(ocid, date, ("hexa_stat", ReadOrDefault(body, LevelText.Stats)));
         }
     }
 

@@ -233,6 +233,30 @@ public class CharacterModelTests : StoreTests
     }
 
     [AvaloniaFact]
+    public async Task 스킬은_온_차수부터_보이고_고른_것이_남는다()
+    {
+        using var held = new Held("skill-hyperactive");
+        var model = await Model(Replying(held.Reply), Open());
+        var selecting = model.SelectPageCommand.ExecuteAsync(CharacterPage.Skills);
+        await Until(() => held.IsAsked);
+        await Until(() => model.Skills?.Count == 2);
+        var shown = Assert.IsType<SkillsModel>(model.PageContent);
+        Assert.Equal(["6차 스킬", "5차 스킬"], shown.Groups.Select(group => group.Title));
+        Assert.True(model.IsRefreshing);
+        shown.SelectCommand.Execute(model.Skills![1].Skills[0]);
+        shown.SelectGroupCommand.Execute("5차 스킬");
+
+        held.Release();
+        await selecting;
+        Assert.Equal(11, model.Skills?.Count);
+        Assert.Same(shown, model.PageContent);
+        Assert.Equal(("skill-5", "5차 스킬"), (shown.Selected?.Name, shown.SelectedGroup));
+        // "전체"와 차수 열하나.
+        Assert.Equal(12, shown.FilterChips.Count);
+        Assert.False(model.IsRefreshing);
+    }
+
+    [AvaloniaFact]
     public async Task 저장된_차수_하나가_풀리지_않아도_나머지_스킬은_보인다()
     {
         var store = Open();

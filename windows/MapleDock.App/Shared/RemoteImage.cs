@@ -15,7 +15,7 @@ public sealed class RemoteImage : Image
     private static readonly Dictionary<Uri, Task<Bitmap?>> Cache = [];
 
     /// <summary>시험할 때 네트워크를 쓰지 않도록 바꿔 끼운다.</summary>
-    internal static HttpClient Client { get; set; } = CreateClient(new SocketsHttpHandler { UseCookies = false });
+    internal static HttpClient Client { get; set; } = CreateClient(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false });
 
     internal static HttpClient CreateClient(HttpMessageHandler handler) =>
         new(handler) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = MaxBody };
@@ -54,10 +54,10 @@ public sealed class RemoteImage : Image
         return bitmap;
     }
 
-    /// <summary>https 만 받는다. https 에서 http 로 돌리는 응답은 HttpClient 가 따라가지 않는다.</summary>
+    /// <summary>주소는 서버 응답에서 온다. 응답이 잘못돼도 다른 곳에 접속하지 않게 넥슨의 https 주소만 받고, 다른 주소로 돌리는 응답은 따라가지 않는다.</summary>
     internal static async Task<Bitmap?> FetchBitmap(Uri address)
     {
-        if (address.Scheme != Uri.UriSchemeHttps) return null;
+        if (address.Scheme != Uri.UriSchemeHttps || !IsNexon(address.IdnHost)) return null;
         try
         {
             return new Bitmap(new MemoryStream(await Client.GetByteArrayAsync(address)));
@@ -68,4 +68,6 @@ public sealed class RemoteImage : Image
             return null;
         }
     }
+
+    private static bool IsNexon(string host) => host == "nexon.com" || host.EndsWith(".nexon.com", StringComparison.Ordinal);
 }

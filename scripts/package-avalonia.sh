@@ -39,7 +39,7 @@ cp "$build/out/THIRD-PARTY-NOTICES.txt" "$app/Contents/Resources/"
 
 icons="$build/AppIcon.iconset"
 mkdir "$icons"
-source_icons="$root/MapleDock/MapleDock/Assets.xcassets/AppIcon.appiconset"
+source_icons="$root/windows/MapleDock.App/MacIcon"
 for size in 16 32 128 256 512; do
     cp "$source_icons/icon-$size.png" "$icons/icon_${size}x$size.png"
     cp "$source_icons/icon-$((size * 2)).png" "$icons/icon_${size}x$size@2x.png"

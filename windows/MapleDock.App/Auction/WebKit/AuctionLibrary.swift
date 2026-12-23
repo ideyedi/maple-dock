@@ -2,7 +2,7 @@ import AppKit
 import Observation
 import WebKit
 
-/// SwiftUI 앱의 `AuctionSession` 을 Avalonia 앱이 부를 수 있게 C 함수로 내놓는다. 모두 화면 스레드에서 부른다.
+/// `AuctionSession` 을 Avalonia 앱이 부를 수 있게 C 함수로 내놓는다. 모두 화면 스레드에서 부른다.
 ///
 /// 팝업, 주소 제한, 로그인 쿠키 보관은 `AuctionSession` 이 한다. 앱이 떠 있는 동안 하나만 만들어 계속 쓴다.
 private final class AuctionLibrary {
@@ -29,6 +29,11 @@ private final class AuctionLibrary {
             return
         }
         session.webView.load(URLRequest(url: address))
+    }
+
+    var keepsLogin: Bool {
+        get { session.keepsLogin }
+        set { session.keepsLogin = newValue }
     }
 
     func back() { session.goBack() }
@@ -100,6 +105,12 @@ public func auctionBack() { AuctionLibrary.shared.back() }
 
 @_cdecl("auction_reload")
 public func auctionReload() { AuctionLibrary.shared.reload() }
+
+@_cdecl("auction_keeps_login")
+public func auctionKeepsLogin() -> Bool { AuctionLibrary.shared.keepsLogin }
+
+@_cdecl("auction_keep_login")
+public func auctionKeepLogin(keeps: Bool) { AuctionLibrary.shared.keepsLogin = keeps }
 
 /// 끝나면 받은 번호와 성공 여부를 화면 스레드에서 돌려준다.
 @_cdecl("auction_clear")

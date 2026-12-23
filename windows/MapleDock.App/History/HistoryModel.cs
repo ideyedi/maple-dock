@@ -17,6 +17,9 @@ internal sealed record ChangeLineModel(string Label, string Title, IReadOnlyList
     public bool HasPowerText => PowerText.Length > 0;
 }
 
+/// <summary>원인 하나로 달라진 전투력.</summary>
+internal sealed record PowerShareModel(string Caption, string Text);
+
 /// <summary>가장 크게 오른 날 한 줄.</summary>
 internal sealed record LargestGainModel(GameDate Date, string DateText, string ChangeText, string CauseText);
 
@@ -31,7 +34,7 @@ internal sealed class DayRowModel
     public required string? CauseText { get; init; }
     public required string? GapText { get; init; }
     public required string? PresetChange { get; init; }
-    public required IReadOnlyList<ChangeLineModel> GearChanges { get; init; }
+    public required IReadOnlyList<ChangeLineModel> Changes { get; init; }
     /// <summary>앞 기록과 달라진 것이 하나라도 있는 날.</summary>
     public required bool HasChange { get; init; }
 
@@ -59,8 +62,14 @@ internal sealed class DayRowModel
             ? "첫 기록"
             : log.Previous.Date.AddDays(1) == record.Date ? null : $"{log.Previous.Date.ShortText()} 기록과 비교";
 
-        // 그날 바뀐 장비가 하나뿐이면 달라진 전투력을 그 줄에 붙인다. 여럿이면 어느 것의 몫인지 가를 수 없다.
-        var only = gain is { Cause: PowerCause.Gear, Gear: [var single] } ? single : null;
+        // 그날 바뀐 것이 하나뿐이면 달라진 전투력을 그 줄에 붙인다. 여럿이면 어느 것의 몫인지 가를 수 없다.
+        object? only = gain switch
+        {
+            { Cause: PowerCause.Gear, Gear: [var gear] } => gear,
+            { Cause: PowerCause.Symbol } when log.Symbols is [var symbol] => symbol,
+            { Cause: PowerCause.Hexa } when log.Hexa is [var core] => core,
+            _ => null,
+        };
 
         return new DayRowModel
         {
@@ -70,15 +79,20 @@ internal sealed class DayRowModel
             PowerText = record.CombatPower?.ToKoreanGrouped() ?? "-",
             PowerChange = gain is null ? null : PowerWording.Change(gain),
             PowerBrush = PowerWording.Brush(gain?.Change ?? 0),
-            // 하나뿐인 변경은 아래 장비 줄에 전투력과 함께 나오므로 머리줄에서 되풀이하지 않는다.
+            // 하나뿐인 변경은 아래 줄에 전투력과 함께 나오므로 머리줄에서 되풀이하지 않는다.
             CauseText = gain is not null
                 ? only is not null ? null : PowerWording.Cause(gain)
                 // 전투력은 적용 중인 프리셋의 값이라, 프리셋이 바뀐 날의 차이는 성장으로 치지 않는다. 숫자가 비는 까닭을 적는다.
                 : PowerGain.IsPresetSwitch(log) ? "프리셋이 바뀌어 견주지 않음" : null,
             GapText = gap,
             PresetChange = presetChange,
-            GearChanges = [.. log.Gear.Select(change => ToGearLine(change, change == only ? gain : null))],
-            HasChange = gain is not null || log.Gear.Count > 0 || presetChange is not null
+            Changes =
+            [
+                .. log.Gear.Select(change => ToGearLine(change, ReferenceEquals(change, only) ? gain : null)),
+                .. log.Symbols.Select(change => ToLevelLine("심볼", change, ReferenceEquals(change, only) ? gain : null)),
+                .. log.Hexa.Select(change => ToLevelLine("HEXA", change, ReferenceEquals(change, only) ? gain : null)),
+            ],
+            HasChange = gain is not null || log.Gear.Count > 0 || log.Symbols.Count > 0 || log.Hexa.Count > 0 || presetChange is not null
                 || (log.Previous is { } previous && previous.Level != record.Level),
         };
     }
@@ -101,6 +115,10 @@ internal sealed class DayRowModel
             change.Slot, PowerWording.Title(change), details, presetText,
             gain is null ? "" : $"전투력 {PowerWording.Signed(gain.Change)}", PowerWording.Brush(gain?.Change ?? 0));
     }
+
+    private static ChangeLineModel ToLevelLine(string label, LevelChange change, PowerGain? gain) => new(
+        label, PowerWording.Title(change), [], "",
+        gain is null ? "" : $"전투력 {PowerWording.Signed(gain.Change)}", PowerWording.Brush(gain?.Change ?? 0));
 
     private static void AddPotentialDiff(List<string> lines, string title, Potential? before, Potential? after)
     {
@@ -127,13 +145,40 @@ internal static class PowerWording
 
     public static IBrush Brush(long change) => change > 0 ? Up : change < 0 ? Down : ThemeBrushes.Secondary;
 
-    public static string Cause(PowerGain gain) => gain.Cause switch
+    /// <summary>그날 바뀐 것을 모두 적는다. "장비 2곳 변경, 레벨업".</summary>
+    public static string Cause(PowerGain gain) => gain.Causes.Count == 0
+        ? "그 밖의 변화"
+        : string.Join(", ", gain.Causes.Select(cause => cause switch
+        {
+            PowerCause.Gear when gain.Gear is [var only] => Title(only),
+            PowerCause.Gear => $"장비 {gain.Gear.Count}곳 변경",
+            PowerCause.Level => "레벨업",
+            PowerCause.Symbol => "심볼",
+            _ => "HEXA",
+        }));
+
+    public static string Caption(PowerShare share) => share.Cause switch
     {
-        PowerCause.Gear when gain.Gear is [var only] => Title(only),
-        PowerCause.Gear => $"장비 {gain.Gear.Count}곳 변경",
-        PowerCause.Level => "레벨업",
-        _ => "장비 외 변화",
+        PowerCause.Gear => $"장비를 바꾼 {share.Days}일",
+        PowerCause.Level => $"레벨업한 {share.Days}일",
+        PowerCause.Symbol => $"심볼을 올린 {share.Days}일",
+        PowerCause.Hexa => $"HEXA를 올린 {share.Days}일",
+        PowerCause.Mixed => $"여러 가지가 바뀐 {share.Days}일",
+        _ => $"그 밖 {share.Days}일",
     };
+
+    /// <summary>"세르니움 5 → 6". 게임의 이름 앞에 붙는 "어센틱심볼 : " 은 뺀다.</summary>
+    public static string Title(LevelChange change)
+    {
+        var colon = change.Name.IndexOf(" : ", StringComparison.Ordinal);
+        var name = colon < 0 ? change.Name : change.Name[(colon + 3)..];
+        return (change.Before, change.After) switch
+        {
+            ({ } before, { } after) => $"{name} {before} → {after}",
+            (null, { } after) => $"{name} {after} 새로 생김",
+            _ => $"{name} 없어짐",
+        };
+    }
 
     public static string Title(GearChange change) => (change.Before, change.After) switch
     {
@@ -207,16 +252,11 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     public partial IBrush TotalBrush { get; private set; } = ThemeBrushes.Primary;
 
     [ObservableProperty]
-    public partial string GearText { get; private set; } = "";
+    public partial IReadOnlyList<PowerShareModel> Shares { get; private set; } = [];
 
+    /// <summary>심볼·HEXA 기록을 받지 않아 원인을 다 알지 못하는 날이 있으면 채우는 법을 알린다.</summary>
     [ObservableProperty]
-    public partial string GearCaption { get; private set; } = "";
-
-    [ObservableProperty]
-    public partial string LevelText { get; private set; } = "";
-
-    [ObservableProperty]
-    public partial string OtherText { get; private set; } = "";
+    public partial string? MissingText { get; private set; }
 
     /// <summary>프리셋이 바뀌어 합계에서 빠진 날이 있으면 그 수를 알린다. 추이 그래프의 처음·끝 차이와 합계가 다른 까닭이다.</summary>
     [ObservableProperty]
@@ -242,6 +282,8 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
         try
         {
             var logs = await store.DayLogsAsync(ocid);
+            var missing = await store.PowerDetailDaysAsync(ocid);
+            MissingText = missing > 0 ? $"{missing}일은 심볼·HEXA 기록을 받지 않아 원인에서 빠졌을 수 있습니다. 성장 탭의 기록 채우기로 받습니다." : null;
             all = [.. logs.Select(DayRowModel.From)];
             IsEmpty = all.Count == 0;
             HasRows = all.Count > 0;
@@ -298,10 +340,7 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
         PeriodText = $"{logs[^1].Record.Date.ShortText()} ~ {logs[0].Record.Date.ShortText()}";
         TotalText = PowerWording.Signed(summary.Total);
         TotalBrush = PowerWording.Brush(summary.Total);
-        GearText = PowerWording.Signed(summary.FromGear);
-        GearCaption = summary.GearDays > 0 ? $"장비를 바꾼 {summary.GearDays}일" : "장비를 바꾼 날";
-        LevelText = PowerWording.Signed(summary.FromLevel);
-        OtherText = PowerWording.Signed(summary.FromOther);
+        Shares = [.. summary.Shares.Select(share => new PowerShareModel(PowerWording.Caption(share), PowerWording.Signed(share.Change)))];
         var skipped = logs.Count(PowerGain.IsPresetSwitch);
         SkippedText = skipped > 0 ? $"프리셋이 바뀐 {skipped}일은 합계에 넣지 않았습니다." : null;
         Largest =

@@ -55,6 +55,34 @@ public class AuctionTests : StoreTests
     }
 
     [Fact]
+    public void 자물쇠는_https_에서만_보이고_http_면_알린다()
+    {
+        var browser = new FakeBrowser();
+        var model = new AuctionModel(new FakeBrowsers());
+        model.Attach(browser);
+        Assert.Equal((false, false), (model.IsSecure, model.IsInsecure));
+        browser.Move("https://auction.maplestory.nexon.com/");
+        Assert.Equal((true, false), (model.IsSecure, model.IsInsecure));
+        browser.Move("http://nxlogin.nexon.com/");
+        Assert.Equal((false, true), (model.IsSecure, model.IsInsecure));
+        browser.Move("about:blank");
+        Assert.Equal((false, false), (model.IsSecure, model.IsInsecure));
+    }
+
+    [Fact]
+    public void 로그인_유지를_끄면_체크하는_법을_알린다()
+    {
+        var browsers = new FakeBrowsers { CanKeepLogin = true, KeepsLogin = true };
+        var browser = new FakeBrowser();
+        var model = new AuctionModel(browsers);
+        model.Attach(browser);
+        browser.Move("https://nxlogin.nexon.com/auth/login");
+        model.KeepsLogin = false;
+        Assert.False(browsers.KeepsLogin);
+        Assert.True(model.NeedsSignInTip);
+    }
+
+    [Fact]
     public void 보고_있는_캐릭터가_옥션을_쓸_수_있는지_알린다()
     {
         var model = new AuctionModel(new FakeBrowsers());

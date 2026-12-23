@@ -149,7 +149,7 @@ public sealed partial class SnapshotStore : IDisposable
 
     private static T Decode<T>(CharacterResource<T> resource, byte[] stored) => JsonReading.Parse(Decompress(stored), resource.Read);
 
-    // Mac 앱과 같은 형식(머리말 없는 deflate)으로 둔다.
+    // 머리말 없는 deflate.
     private static byte[] Compress(byte[] body)
     {
         using var output = new MemoryStream();

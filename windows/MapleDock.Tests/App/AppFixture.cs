@@ -97,7 +97,8 @@ internal sealed class FakeBrowser : IAuctionBrowser
 
 internal sealed class FakeBrowsers(FakeBrowser? browser = null) : IAuctionBrowserSource
 {
-    public bool KeepsLogin { get; init; }
+    public bool CanKeepLogin { get; init; }
+    public bool KeepsLogin { get; set; }
     public IAuctionBrowser Create() => browser ?? new FakeBrowser();
     public Task ClearDataAsync() => Task.CompletedTask;
 }

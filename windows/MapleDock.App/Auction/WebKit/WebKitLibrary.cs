@@ -16,7 +16,11 @@ internal sealed class WebKitLibrary
     /// <param name="cookieService">로그인 쿠키를 보관할 키체인 이름.</param>
     public WebKitLibrary(string cookieService)
     {
-        moved = address => Moved?.Invoke(new Uri(address));
+        moved = address =>
+        {
+            // Swift 가 부르는 자리라 여기서 예외가 나면 앱이 꺼진다.
+            if (Uri.TryCreate(address, UriKind.Absolute, out var parsed)) Moved?.Invoke(parsed);
+        };
         Start(cookieService, moved);
     }
 
@@ -25,6 +29,13 @@ internal sealed class WebKitLibrary
 
     /// <summary>열린 페이지의 서버가 바뀌었다. 주소에는 로그인 정보가 실릴 수 있어 서버 이름까지만 온다.</summary>
     public event Action<Uri>? Moved;
+
+    /// <summary>넥슨 세션 쿠키를 키체인에 보관할지. 끄면 보관한 것도 지운다.</summary>
+    public bool KeepsLogin
+    {
+        get => IsKeepingLogin();
+        set => KeepLogin(value);
+    }
 
     /// <summary>웹뷰(NSView). 라이브러리가 주인이라 놓지 않는다.</summary>
     [DllImport(Library, EntryPoint = "auction_view")]
@@ -55,6 +66,13 @@ internal sealed class WebKitLibrary
         if (succeeded) finished.SetResult();
         else finished.SetException(new IOException("보관한 로그인을 키체인에서 지우지 못했습니다."));
     }
+
+    [DllImport(Library, EntryPoint = "auction_keeps_login")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    private static extern bool IsKeepingLogin();
+
+    [DllImport(Library, EntryPoint = "auction_keep_login")]
+    private static extern void KeepLogin([MarshalAs(UnmanagedType.U1)] bool keeps);
 
     [DllImport(Library, EntryPoint = "auction_start")]
     private static extern void Start([MarshalAs(UnmanagedType.LPUTF8Str)] string cookieService, MovedCallback moved);

@@ -62,8 +62,6 @@ Mac 과 윈도우가 같은 앱이라 기능도 같습니다.
   - `MapleDock.Core`: 응답 모델, API 클라이언트, 저장소, 갱신과 백필
   - `MapleDock.App`: 화면. 옥션은 윈도우에서 WebView2, Mac 에서 WebKit 으로 띄웁니다
   - `MapleDock.Tests` / `MapleDock.WindowsTests` / `MapleDock.MacTests`: 단위·화면·운영체제별 시험
-- `MapleDock/`: 먼저 만든 Mac 전용 앱 (SwiftUI). 공용 앱으로 바꾸는 중이며, 옥션과 키체인 코드는 공용 앱의 Mac 빌드에도 함께 들어갑니다
-- `MapleDockCore/`: SwiftUI 앱이 쓰는 Swift 패키지 (`MapleModels`, `MapleOpenAPI`, `MapleStorage`, `MapleSync`, `MapleUpdate`)
 - `scripts/`: 배포 묶음과 API 키 형태 검사
 - `docs/`: 기획, 설계, 릴리스 노트, 작업 프롬프트
 
@@ -92,10 +90,6 @@ dotnet run --no-build --project MapleDock.App
 ```
 
 PR 과 `main` push 마다 GitHub Actions 가 키 형태를 검사하고, 앱이 바뀌었으면 윈도우와 Mac 에서 빌드와 시험을 돌리고 배포 파일이 묶이는지도 봅니다. 쓰는 패키지에 알려진 취약점이 있으면 복원이 실패하며, 코드가 그대로여도 매주 월요일에 다시 검사합니다.
-
-### SwiftUI 앱
-
-`MapleDock/MapleDock.xcodeproj` 를 Xcode 에서 열어 `MapleDock` 스킴을 실행합니다. 패키지 시험은 `swift test --package-path MapleDockCore`, 묶기는 `./scripts/package.sh` 입니다. 이 묶음은 릴리스에 올리지 않습니다.
 
 ### API 키 형태 검사
 

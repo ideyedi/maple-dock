@@ -27,15 +27,15 @@
     <InternalsVisibleTo Include="MapleDock.MacTests" />
     <AssemblyMetadata Include="AppId" Value="$(AppId)" />
   </ItemGroup>
-  <!-- Mac 의 옥션 웹뷰. SwiftUI 앱의 옥션과 키체인 코드를 그대로 함께 컴파일한다. -->
+  <!-- Mac 의 옥션 웹뷰. WebKit 은 Swift 로만 제대로 다룰 수 있어 라이브러리로 만들어 부른다. -->
   <PropertyGroup>
     <BuildsWebKitLibrary Condition="$([MSBuild]::IsOSPlatform('OSX')) and !$(RuntimeIdentifier.StartsWith('win'))">true</BuildsWebKitLibrary>
   </PropertyGroup>
   <ItemGroup Condition="'$(BuildsWebKitLibrary)' == 'true'">
     <WebKitSource Include="Auction/WebKit/AuctionLibrary.swift" />
-    <WebKitSource Include="../../MapleDock/MapleDock/Auction/AuctionSession.swift" />
-    <WebKitSource Include="../../MapleDock/MapleDock/Auction/AuctionCookieStore.swift" />
-    <WebKitSource Include="../../MapleDock/MapleDock/KeyStore/KeychainItem.swift" />
+    <WebKitSource Include="Auction/WebKit/AuctionSession.swift" />
+    <WebKitSource Include="Auction/WebKit/AuctionCookieStore.swift" />
+    <WebKitSource Include="KeyStore/KeychainItem.swift" />
   </ItemGroup>
   <Target Name="NameWebKitLibrary" BeforeTargets="AssignTargetPaths" Condition="'$(BuildsWebKitLibrary)' == 'true'">
     <PropertyGroup>
@@ -45,7 +45,6 @@
       <None Include="$(WebKitLibrary)" Link="libMapleDockWeb.dylib" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
-  <!-- 배포 대상과 동시성 설정은 SwiftUI 앱의 프로젝트와 같다. -->
   <Target Name="BuildWebKitLibrary" AfterTargets="NameWebKitLibrary" Condition="'$(BuildsWebKitLibrary)' == 'true'"
           Inputs="@(WebKitSource);$(MSBuildProjectFullPath)" Outputs="$(WebKitLibrary)">
     <Exec Command="xcrun swiftc -swift-version 6 -default-isolation MainActor -enable-upcoming-feature NonisolatedNonsendingByDefault -enable-upcoming-feature InferIsolatedConformances -O -wmo -parse-as-library -emit-library -module-name MapleDockWeb -target arm64-apple-macos26.0 -Xlinker -install_name -Xlinker @rpath/libMapleDockWeb.dylib -o &quot;$(WebKitLibrary)&quot; @(WebKitSource->'&quot;%(FullPath)&quot;', ' ')" />

@@ -137,7 +137,7 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
     [RelayCommand]
     private void StartBackfill()
     {
-        if (Plan is { Days.Count: > 0 } plan) runner.Start(plan, ocid);
+        if (Plan is { IsEmpty: false } plan) runner.Start(plan, ocid);
     }
 
     [RelayCommand]
@@ -225,10 +225,14 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
             CanStartBackfill = false;
             if (IsBackfillingThis)
             {
-                var total = Math.Max(run.Plan.Days.Count, 1);
-                ProgressMaximum = total;
-                ProgressValue = runner.Progress.Finished;
-                ProgressText = $"{runner.Progress.Finished} / {run.Plan.Days.Count}일";
+                var progress = runner.Progress;
+                // 빈 날을 다 채운 뒤에 심볼·HEXA 를 받는다. 채울 빈 날이 없으면 처음부터 그 차례다.
+                var (finished, total, label) = progress.DetailTotal > 0 || run.Plan.Days.Count == 0
+                    ? (progress.DetailFinished, Math.Max(progress.DetailTotal, run.Plan.DetailDays), "심볼·HEXA ")
+                    : (progress.Finished, run.Plan.Days.Count, "");
+                ProgressMaximum = Math.Max(total, 1);
+                ProgressValue = finished;
+                ProgressText = $"{label}{finished} / {total}일";
                 StatusText = null;
             }
             else
@@ -244,7 +248,7 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
         ProgressText = null;
         if (Plan is { } plan)
         {
-            if (plan.Days.Count == 0)
+            if (plan.IsEmpty)
             {
                 StatusText = "이 기간의 기록이 모두 있습니다.";
                 ShowsStartButton = false;
@@ -252,7 +256,10 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
             }
             else
             {
-                StatusText = $"빈 날 {plan.Days.Count}일, 호출 {plan.CallCount}건";
+                // 빈 날을 채우다 전투력이 달라진 날이 나오면 그날의 심볼·HEXA 도 받으므로 더 들 수 있다.
+                StatusText = plan.Days.Count > 0
+                    ? $"빈 날 {plan.Days.Count}일, 호출 {plan.CallCount}건 이상"
+                    : $"심볼·HEXA 기록이 없는 날 {plan.DetailDays}일, 호출 {plan.CallCount}건";
                 ShowsStartButton = true;
                 CanStartBackfill = access.Client is not null;
             }
