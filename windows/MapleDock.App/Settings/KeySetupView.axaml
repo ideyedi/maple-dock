@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:MapleDock.App.Settings"
+             x:Class="MapleDock.App.Settings.KeySetupView"
+             x:DataType="settings:KeyForm">
+  <UserControl.Styles>
+    <Style Selector="Grid.step > TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+    <!-- 링크의 주황을 쓰지 않는다. 이 화면의 강조색은 저장 하나다. -->
+    <Style Selector="HyperlinkButton /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" /></Style>
+  </UserControl.Styles>
+  <ScrollViewer>
+    <StackPanel MaxWidth="440" Margin="24" Spacing="24" VerticalAlignment="Center">
+      <StackPanel Spacing="8">
+        <TextBlock Text="API 키를 넣어 주세요" FontFamily="{StaticResource MapleFont}" FontSize="20" FontWeight="Bold" TextWrapping="Wrap" />
+        <TextBlock Classes="secondary" TextWrapping="Wrap" Text="키를 발급받은 넥슨 계정의 캐릭터를 불러옵니다" />
+      </StackPanel>
+      <StackPanel Spacing="8">
+        <Grid Classes="step" ColumnDefinitions="24,*">
+          <TextBlock Classes="secondary number" Text="1" />
+          <TextBlock Grid.Column="1" Text="넥슨 Open API에 로그인합니다" />
+        </Grid>
+        <Grid Classes="step" ColumnDefinitions="24,*">
+          <TextBlock Classes="secondary number" Text="2" />
+          <TextBlock Grid.Column="1" Text="애플리케이션 등록에서 메이플스토리를 고르고, 타입은 개발 단계로 둡니다" />
+        </Grid>
+        <Grid Classes="step" ColumnDefinitions="24,*">
+          <TextBlock Classes="secondary number" Text="3" />
+          <TextBlock Grid.Column="1" Text="등록하면 키가 발급됩니다. 내 애플리케이션의 상세 페이지에서 복사합니다" />
+        </Grid>
+        <Grid Classes="step" ColumnDefinitions="24,*">
+          <TextBlock Classes="secondary number" Text="4" />
+          <TextBlock Grid.Column="1" Text="아래에 붙여 넣고 저장합니다" />
+        </Grid>
+      </StackPanel>
+      <StackPanel Spacing="12">
+        <!-- 링크지만 이 화면의 첫 걸음이라 버튼 모양으로 보인다. -->
+        <HyperlinkButton x:Name="IssueButton" Theme="{StaticResource {x:Type Button}}" Content="키 발급받기" NavigateUri="{Binding IssueAddress}"
+                         FontSize="13" Padding="12,6" />
+        <settings:KeyInput />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding StorageNotice}" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

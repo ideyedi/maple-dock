@@ -269,6 +269,32 @@ public class WindowTests : StoreTests
         Assert.Empty(server.Requests);
     }
 
+    /// <summary>옥션을 나란히 연 가장 좁은 창에서도 발급부터 저장까지 옆으로 밀리지 않고 끝난다.</summary>
+    [AvaloniaTheory]
+    [InlineData(false), InlineData(true)]
+    public async Task 키가_없을_때의_첫_화면에서_키를_저장한다(bool isSplit)
+    {
+        var app = new TestApp(Open(), new MemoryKeyStore(), Server.Fixtures(), new AppSettings { IsAuctionSplit = isSplit });
+        var window = new MainWindow { DataContext = app.Main, Width = 1040, Height = 680 };
+        window.Show();
+        await Until(() => window.GetVisualDescendants().OfType<KeySetupView>().Any());
+        var view = window.GetVisualDescendants().OfType<KeySetupView>().Single();
+        foreach (var control in view.GetVisualDescendants().OfType<Control>().Where(control => control is TextBlock or Button or TextBox && control.IsEffectivelyVisible))
+        {
+            var corner = control.TranslatePoint(new Point(control.Bounds.Width, control.Bounds.Height), view)!.Value;
+            Assert.True(corner.X <= view.Bounds.Width && corner.Y <= view.Bounds.Height, $"{control} 이 {corner} 까지 나온다");
+        }
+        Assert.Equal("https://openapi.nexon.com/ko/my-application/create-app/", Find<HyperlinkButton>(window, "IssueButton")!.NavigateUri!.AbsoluteUri);
+
+        var box = Find<TextBox>(window, "KeyBox")!;
+        Assert.NotEqual(default, box.PasswordChar);
+        box.Focus();
+        window.KeyTextInput("dummy");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Until(() => app.Names.Any());
+        window.Close();
+    }
+
     private static async Task SaveYesterday(SnapshotStore store)
     {
         await store.SaveCharacterAsync(new SavedCharacter("ocid-1", "시험하나", "크로아", "비숍", 251, CharacterOrigin.Account));
