@@ -71,7 +71,10 @@ internal sealed class DayRowModel
             PowerChange = gain is null ? null : PowerWording.Change(gain),
             PowerBrush = PowerWording.Brush(gain?.Change ?? 0),
             // 하나뿐인 변경은 아래 장비 줄에 전투력과 함께 나오므로 머리줄에서 되풀이하지 않는다.
-            CauseText = gain is null || only is not null ? null : PowerWording.Cause(gain),
+            CauseText = gain is not null
+                ? only is not null ? null : PowerWording.Cause(gain)
+                // 전투력은 적용 중인 프리셋의 값이라, 프리셋이 바뀐 날의 차이는 성장으로 치지 않는다. 숫자가 비는 까닭을 적는다.
+                : PowerGain.IsPresetSwitch(log) ? "프리셋이 바뀌어 견주지 않음" : null,
             GapText = gap,
             PresetChange = presetChange,
             GearChanges = [.. log.Gear.Select(change => ToGearLine(change, change == only ? gain : null))],
@@ -213,6 +216,10 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string OtherText { get; private set; } = "";
 
+    /// <summary>프리셋이 바뀌어 합계에서 빠진 날이 있으면 그 수를 알린다. 추이 그래프의 처음·끝 차이와 합계가 다른 까닭이다.</summary>
+    [ObservableProperty]
+    public partial string? SkippedText { get; private set; }
+
     [ObservableProperty]
     public partial IReadOnlyList<LargestGainModel> Largest { get; private set; } = [];
 
@@ -293,6 +300,8 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
         GearCaption = summary.GearDays > 0 ? $"장비를 바꾼 {summary.GearDays}일" : "장비를 바꾼 날";
         LevelText = PowerWording.Signed(summary.FromLevel);
         OtherText = PowerWording.Signed(summary.FromOther);
+        var skipped = logs.Count(PowerGain.IsPresetSwitch);
+        SkippedText = skipped > 0 ? $"프리셋이 바뀐 {skipped}일은 합계에 넣지 않았습니다." : null;
         Largest =
         [
             .. summary.Largest.Select(gain => new LargestGainModel(

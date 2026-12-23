@@ -18,6 +18,9 @@ public sealed partial class MainWindow : Window
     // 최소화하기 전의 상태. 다시 앞으로 꺼낼 때 쓴다.
     private WindowState shownState = WindowState.Normal;
 
+    // 되살릴 크기. 창이 보통 상태로 화면에 놓인 뒤 한 번 더 맞춘다.
+    private Size? pendingSize;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -39,7 +42,10 @@ public sealed partial class MainWindow : Window
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == WindowStateProperty && WindowState != WindowState.Minimized) shownState = WindowState;
+        if (change.Property != WindowStateProperty) return;
+        if (WindowState != WindowState.Minimized) shownState = WindowState;
+        // 최대화한 채 켰으면 보통 크기로 돌아오는 첫 순간에 맞춘다.
+        if (WindowState == WindowState.Normal) Dispatcher.UIThread.Post(ApplyPendingSize);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -51,6 +57,7 @@ public sealed partial class MainWindow : Window
     protected override async void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
+        ApplyPendingSize();
         if (DataContext is not MainModel model) return;
         dayCheck.Start();
         await model.OpenAsync();
@@ -78,8 +85,10 @@ public sealed partial class MainWindow : Window
     /// <summary>창을 보이기 전에 부른다. 저장한 자리가 지금의 화면 밖이면 크기만 되살리고 가운데에 띄운다.</summary>
     private void Restore(WindowPlacement saved)
     {
-        Width = Math.Max(saved.Width, MinWidth);
-        Height = Math.Max(saved.Height, MinHeight);
+        var size = new Size(Math.Max(saved.Width, MinWidth), Math.Max(saved.Height, MinHeight));
+        Width = size.Width;
+        Height = size.Height;
+        pendingSize = size;
         var screens = Screens.All.Select(screen => (screen.WorkingArea.X, screen.WorkingArea.Y, screen.WorkingArea.Width, screen.WorkingArea.Height));
         if (saved.IsReachable(screens))
         {
@@ -87,6 +96,19 @@ public sealed partial class MainWindow : Window
             Position = new PixelPoint(saved.X, saved.Y);
         }
         if (saved.IsMaximized) WindowState = WindowState.Maximized;
+    }
+
+    /// <summary>
+    /// 보이기 전에 넣은 크기는 그때 잡힌 배율로 셈한 것이다. 배율이 다른 모니터가 있으면 창이 제자리에 놓이면서
+    /// 환산하다 조금 깎여, 켤 때마다 창이 2픽셀씩 줄었다. 놓인 뒤의 배율로 한 번 더 맞춘다.
+    /// </summary>
+    private void ApplyPendingSize()
+    {
+        if (pendingSize is not { } size || WindowState != WindowState.Normal || !IsVisible) return;
+        pendingSize = null;
+        if (ClientSize == size) return;
+        Width = size.Width;
+        Height = size.Height;
     }
 
     /// <summary>

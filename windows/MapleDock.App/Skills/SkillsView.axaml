@@ -37,9 +37,10 @@
                HorizontalAlignment="Center" VerticalAlignment="Center"
                IsVisible="{Binding IsFilteredEmpty}" />
 
-    <Grid Grid.Row="1" ColumnDefinitions="516,*" ColumnSpacing="16"
+    <!-- 넓으면 좌우로, 좁으면(옥션을 옆에 열었을 때) 위아래로 나눈다. 배치는 코드에서 폭을 보고 바꾼다. -->
+    <Grid x:Name="Layout" Grid.Row="1" ColumnDefinitions="516,*" ColumnSpacing="16"
           IsVisible="{Binding !IsFilteredEmpty}">
-      <ScrollViewer>
+      <ScrollViewer x:Name="ListPane">
         <ItemsControl ItemsSource="{Binding Groups}" Margin="0,4,16,20">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><StackPanel Spacing="24" /></ItemsPanelTemplate>
@@ -89,7 +90,7 @@
         </ItemsControl>
       </ScrollViewer>
 
-      <ScrollViewer Grid.Column="1">
+      <ScrollViewer x:Name="DetailPane" Grid.Column="1">
         <Border Classes="panel" Margin="0,4,0,20" IsVisible="{Binding HasSelected}">
           <StackPanel Spacing="16">
             <StackPanel Orientation="Horizontal" Spacing="16">

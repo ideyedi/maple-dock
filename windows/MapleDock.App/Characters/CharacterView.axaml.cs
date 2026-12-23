@@ -12,6 +12,8 @@ public sealed partial class CharacterView : UserControl
         if (DataContext is CharacterModel model && sender is Button { Tag: CharacterPage page })
         {
             model.SelectPageCommand.Execute(page);
+            // 좁아서 탭 줄이 넘칠 때 고른 탭이 가려진 채로 남지 않게 한다.
+            (sender as Control)?.BringIntoView();
         }
     }
 }

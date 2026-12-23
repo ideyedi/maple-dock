@@ -82,6 +82,17 @@ internal sealed partial class MainModel : ObservableObject
     [ObservableProperty]
     public partial IReadOnlyList<SidebarItem> Items { get; private set; } = [];
 
+    /// <summary>
+    /// 캐릭터가 아닌 화면. 캐릭터 목록 아래에 늘 보이게 따로 둔다.
+    /// 목록 끝에 붙이면 캐릭터가 수십 개인 계정에서 한참 내려야 나온다.
+    /// </summary>
+    public IReadOnlyList<PageItem> Pages { get; } =
+    [
+        new(Destination.Enhancement, "강화 통계"),
+        new(Destination.Auction, "웹 옥션"),
+        new(Destination.Settings, "설정"),
+    ];
+
     [ObservableProperty]
     public partial IReadOnlyList<WorldChoice> Worlds { get; private set; } = [];
 
@@ -418,11 +429,6 @@ internal sealed partial class MainModel : ObservableObject
             items.Add(new HiddenHeaderItem(hidden.Count, showsHidden));
             if (showsHidden) items.AddRange(hidden.Select(item => new CharacterItem(item, item.Ocid == settings.MainCharacterOcid)));
         }
-        items.AddRange([
-            new HeaderItem("계정"), new PageItem(Destination.Enhancement, "강화 통계"),
-            new HeaderItem("거래"), new PageItem(Destination.Auction, "웹 옥션"),
-            new HeaderItem("앱"), new PageItem(Destination.Settings, "설정"),
-        ]);
         Items = items;
         KeepSelection();
         isRebuilding = false;

@@ -4,9 +4,10 @@
              xmlns:shared="using:MapleDock.App.Shared"
              x:Class="MapleDock.App.Equipment.EquipmentView"
              x:DataType="equipment:EquipmentModel">
-  <Grid ColumnDefinitions="412,*" ColumnSpacing="16" Margin="20,0">
-    <!-- 왼쪽: 프리셋 + 슬롯 그리드 + 장비 요약 통계 -->
-    <ScrollViewer>
+  <!-- 넓으면 좌우로, 좁으면(옥션을 옆에 열었을 때) 위아래로 나눈다. 배치는 코드에서 폭을 보고 바꾼다. -->
+  <Grid x:Name="Layout" ColumnDefinitions="412,*" ColumnSpacing="16" Margin="20,0">
+    <!-- 프리셋 + 슬롯 그리드 + 장비 요약 통계 -->
+    <ScrollViewer x:Name="SlotsPane">
       <StackPanel Margin="0,20" Spacing="14">
         <StackPanel Spacing="8">
           <ItemsControl ItemsSource="{Binding PresetTabs}">
@@ -143,8 +144,8 @@
       </StackPanel>
     </ScrollViewer>
 
-    <!-- 오른쪽: 아이템 상세 툴팁 + 프리셋 비교 -->
-    <ScrollViewer Grid.Column="1">
+    <!-- 아이템 상세 + 프리셋 비교 -->
+    <ScrollViewer x:Name="DetailPane" Grid.Column="1">
       <StackPanel Margin="0,20" Spacing="16">
         <ContentControl Content="{Binding SelectedDetail}"
                         IsVisible="{Binding SelectedDetail, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -160,10 +161,10 @@
                                     RenderOptions.BitmapInterpolationMode="None" />
               </Border>
               <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasStarforce}">
+                <WrapPanel ItemSpacing="8" IsVisible="{Binding HasStarforce}">
                   <ItemsControl ItemsSource="{Binding StarGroups}">
                     <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+                      <ItemsPanelTemplate><WrapPanel ItemSpacing="6" /></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="x:String">
@@ -172,7 +173,7 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                   <TextBlock Classes="secondary number" FontSize="13" Text="{Binding Starforce}" />
-                </StackPanel>
+                </WrapPanel>
                 <TextBlock Text="{Binding Name}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap" />
                 <TextBlock Classes="secondary" Text="{Binding Summary}" />
                 <TextBlock Classes="secondary" FontSize="12" Text="{Binding ExpiryText}" IsVisible="{Binding HasExpiry}" />
@@ -187,7 +188,7 @@
                 <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="기본" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="3" Classes="secondary" FontSize="12" Text="추가" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="4" Classes="secondary" FontSize="12" Text="주문서" HorizontalAlignment="Right" />
-                <TextBlock Grid.Column="5" Classes="secondary" FontSize="12" Text="스타포스" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="5" Classes="secondary" FontSize="12" Text="★" ToolTip.Tip="스타포스" HorizontalAlignment="Right" />
               </Grid>
               <Border Height="1" Background="{StaticResource LineBrush}" />
               <ItemsControl ItemsSource="{Binding Options}">

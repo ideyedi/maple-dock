@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App;
 using MapleDock.App.Characters;
+using MapleDock.App.Enhancement;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Update;
@@ -44,6 +45,24 @@ public class WindowTests : StoreTests
         app.Main.Selected = app.PageRow(Destination.Settings);
         Dispatcher.UIThread.RunJobs();
         Assert.Single(window.GetVisualDescendants().OfType<SettingsView>());
+
+        // 화면 줄은 캐릭터 목록과 따로 아래에 있다. 고르면 캐릭터 쪽 표시는 지워지고, 캐릭터를 고르면 되돌아온다.
+        var pages = Find<ListBox>(window, "PageList")!;
+        Assert.Equal(3, pages.ItemCount);
+        Assert.Equal(app.PageRow(Destination.Settings), pages.SelectedItem);
+        Assert.Null(Find<ListBox>(window, "List")!.SelectedItem);
+        Assert.DoesNotContain(app.Main.Items, item => item is PageItem);
+
+        pages.SelectedItem = app.PageRow(Destination.Enhancement);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(app.PageRow(Destination.Enhancement), app.Main.Selected);
+        Assert.Single(window.GetVisualDescendants().OfType<EnhancementView>());
+
+        Find<ListBox>(window, "List")!.SelectedItem = app.Row("시험하나");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(app.Row("시험하나"), app.Main.Selected);
+        Assert.Null(pages.SelectedItem);
+        Assert.StartsWith("시험하나, 크로아 비숍, 레벨 ", app.Row("시험하나").AccessibleName);
         window.Close();
     }
 
@@ -236,6 +255,40 @@ public class WindowTests : StoreTests
     }
 
     private static IEnumerable<string> Resources(StubTransport server) => server.Requests.Select(request => request.Address.Resource());
+
+    [AvaloniaTheory]
+    [InlineData(false, 1000, 1, 0)]
+    [InlineData(false, 460, 0, 1)]
+    [InlineData(true, 1000, 1, 0)]
+    [InlineData(true, 460, 0, 1)]
+    public void 장비와_스킬_화면은_좁으면_상세를_아래로_내린다(bool skills, double width, int column, int row)
+    {
+        UserControl view = skills ? new MapleDock.App.Skills.SkillsView() : new MapleDock.App.Equipment.EquipmentView();
+        var window = new Window { Width = width, Height = 700, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var detail = view.FindControl<ScrollViewer>("DetailPane")!;
+        Assert.Equal((column, row), (Grid.GetColumn(detail), Grid.GetRow(detail)));
+        // 옆으로 밀려 폭이 0 이 되면 고른 장비가 보이지 않는다.
+        Assert.True(detail.Bounds.Width > 300, $"상세 폭 {detail.Bounds.Width}");
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1000, 1, 0)]
+    [InlineData(460, 0, 1)]
+    public void 강화_통계는_좁으면_표를_위아래로_쌓는다(double width, int column, int row)
+    {
+        var view = new EnhancementView();
+        var window = new Window { Width = width, Height = 700, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var potential = view.FindControl<Border>("PotentialPanel")!;
+        Assert.Equal((column, row), (Grid.GetColumn(potential), Grid.GetRow(potential)));
+        window.Close();
+    }
 
     private static T? Find<T>(Window window, string name) where T : Control =>
         window.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name);
