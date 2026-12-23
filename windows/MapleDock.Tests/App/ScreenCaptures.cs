@@ -115,12 +115,13 @@ public class ScreenCaptures : StoreTests
                     {
                         Banner(banner with { CombatPower = "1억 2345만 6780", SummaryText = "", CharacterImage = new("https://example.com/person.png") }),
                         Banner(banner with { CombatPower = "123억 4567만 8901", SummaryText = "", CharacterImage = new("https://example.com/person.png") }),
+                        Banner(banner with { CombatPower = "1억 2345만 6780", SummaryText = "", CharacterImage = new("https://example.com/person-wide.png") }),
                         Banner(banner with { Note = " · 12월 23일 16:54 조회" }),
                     },
                 });
                 CharacterBanner Banner(BannerModel model) => new() { Width = width, DataContext = model };
             }
-            var window = new Window { Width = 2650, Height = 2300, Content = rows };
+            var window = new Window { Width = 2650, Height = 2560, Content = rows };
             window.Show();
             await Settle();
             Save(window, folder, $"banner-{job}");

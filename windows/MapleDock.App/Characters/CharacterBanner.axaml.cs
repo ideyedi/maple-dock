@@ -4,13 +4,26 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
 
 namespace MapleDock.App.Characters;
 
 public sealed partial class CharacterBanner : UserControl
 {
-    public CharacterBanner() => InitializeComponent();
+    /// <summary>받은 그림에서 캐릭터가 차지하는 자리. 그림을 받기 전에는 null.</summary>
+    private PixelRect? body;
+
+    public CharacterBanner()
+    {
+        InitializeComponent();
+        Character.PropertyChanged += (_, change) =>
+        {
+            if (change.Property != Image.SourceProperty) return;
+            body = Character.Source is Bitmap image ? CharacterSprite.Body(image) : null;
+            Arrange(Bounds.Width);
+        };
+    }
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -32,7 +45,7 @@ public sealed partial class CharacterBanner : UserControl
         if (width <= 0) return;
 
         var text = new BannerText(UnitWidth(model.Name, NameText), UnitWidth(model.Affiliation + model.Note, AffiliationText), UnitWidth(model.CombatPower ?? "", CombatPowerText));
-        var layout = model.IsFull ? BannerLayout.Full(width, text, model.CharacterImage is not null) : BannerLayout.Thin(width, text);
+        var layout = model.IsFull ? BannerLayout.Full(width, text, body?.Size) : BannerLayout.Thin(width, text);
         Words.Margin = layout.TextMargin;
         NameText.FontSize = layout.NameSize;
         AffiliationText.FontSize = NoteText.FontSize = BannerLayout.AffiliationSize;
@@ -40,8 +53,12 @@ public sealed partial class CharacterBanner : UserControl
 
         Illustration.IsVisible = layout.Illustration is not null;
         if (layout.Illustration is { } illustration) Place(Illustration, illustration);
-        Character.IsVisible = layout.CharacterLeft is not null;
-        if (layout.CharacterLeft is { } left) Place(Character, new Rect(left, BannerLayout.CharacterTop, BannerLayout.CharacterSize, BannerLayout.CharacterSize));
+        Character.IsVisible = layout.Character is not null;
+        if (layout.Character is { } place && body is { } drawn && Character.Source is Bitmap sprite)
+        {
+            var zoom = layout.CharacterZoom;
+            Place(Character, new Rect(place.X - drawn.X * zoom, place.Y - drawn.Y * zoom, sprite.PixelSize.Width * zoom, sprite.PixelSize.Height * zoom));
+        }
 
         // 배경은 폭에 맞추고 아래쪽을 남긴다. 좁으면 높이에 맞춘다.
         var backdrop = model.Backdrop.Size;
