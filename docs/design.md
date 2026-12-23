@@ -153,6 +153,7 @@ Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 
 
 ## 이미지
 
+- 넥슨(`nexon.com` 과 그 아래)의 https 주소만 받고 다른 주소로 돌리는 응답은 따라가지 않는다. 주소가 서버 응답에서 오므로, 응답이 잘못됐을 때 다른 곳에 접속하지 않게 한다. 12-23 까지 받은 응답의 이미지 3,867개는 모두 `open.api.nexon.com` 이었다
 스킬·장비·캐릭터 이미지는 Open API 응답의 주소로, 월드·직업 이미지는 메이플스토리 홈페이지 주소로 불러온다. 이 그림들의 파일은 리포와 앱에 넣지 않고, 기기에는 메모리에만 둔다. Avalonia 앱에 넣은 그림(`windows/MapleDock.App/Assets` 의 배너 배경, 메뉴, 빈 화면)은 따로 만든 것이다. 월드·직업의 이름과 번호 짝은 `Shared/MapleImage.swift` 와 `Shared/MapleImage.cs` 에 있다. 계열(전사·마법사·궁수·도적·해적)도 같은 번호로 가리고, 모르는 직업은 그림 없이 보인다.
 
 앱 아이콘의 원본은 `docs/icon.svg` 다. Mac 은 `AppIcon.appiconset`(1024 가운데 824 크기), 윈도우는 `MapleDock.ico`(가득 채움)로 뽑아 두었고, 원본을 바꾸면 둘 다 다시 뽑는다.
@@ -180,10 +181,15 @@ Mac 앱과 윈도우 앱의 구조와 동작 규칙. 타입과 파일 이름은 
 
 Avalonia 앱의 Mac 옥션(`windows/MapleDock.App/Auction/WebKit`):
 
-- SwiftUI 앱의 `AuctionSession`, `AuctionCookieStore`, `KeychainItem` 을 베끼지 않고 그대로 함께 컴파일해 `libMapleDockWeb.dylib` 을 만들고, `AuctionLibrary.swift` 가 C 함수 여섯으로 내놓는다. 팝업, 주소 제한, 쿠키 보관 규칙이 두 앱에서 같다. 이 파일들을 고치면 두 앱이 함께 바뀐다
+- SwiftUI 앱의 `AuctionSession`, `AuctionCookieStore`, `KeychainItem` 을 베끼지 않고 그대로 함께 컴파일해 `libMapleDockWeb.dylib` 을 만들고, `AuctionLibrary.swift` 가 C 함수 여덟으로 내놓는다. 팝업, 주소 제한, 쿠키 보관 규칙이 두 앱에서 같다. 이 파일들을 고치면 두 앱이 함께 바뀐다
 - 앱을 빌드하면 라이브러리도 함께 만들어진다(Mac 에서만, Xcode 명령줄 도구 필요). 웹뷰는 `NativeControlHost` 에 넣는다. 앱이 떠 있는 동안 웹뷰 하나를 계속 쓴다
-- 쿠키를 보관하는 키체인 이름은 `<앱 ID>.auction-session` 이다. 보관을 끄는 설정은 아직 화면에 없다. 로그인을 앱이 보관하므로 윈도우의 "로그인 상태 유지" 안내 띠는 보이지 않는다
+- 쿠키를 보관하는 키체인 이름은 `<앱 ID>.auction-session` 이다. 설정의 "앱을 다시 켜도 로그인 유지"로 끄면 보관한 것도 지운다. 로그인을 앱이 보관하므로 윈도우의 "로그인 상태 유지" 안내 띠는 보이지 않는다
 - Avalonia 앱에는 편집 메뉴가 없어 ⌘C·⌘V·⌘X·⌘A·⌘Z 가 웹뷰에 닿지 않는다. 웹뷰에 초점이 있을 때만 그 명령을 대신 보낸다
+
+윈도우 옥션에서 막은 것과 남은 틈(12-23 보안 점검):
+
+- 파일 내려받기와 개발자 도구를 막는다. 자물쇠는 https 일 때만 보이고, 아니면 "보안 연결 아님"을 적는다. http 를 아예 막는 것은 실제 PC 에서 로그인 흐름을 본 뒤에 정한다
+- 팝업(OTP 창)은 WebView2 가 스스로 띄워 위의 설정이 닿지 않을 수 있다. 직접 띄우려면 OTP 를 다시 시험해야 해 두었다
 
 공식 웹 옥션의 조건:
 

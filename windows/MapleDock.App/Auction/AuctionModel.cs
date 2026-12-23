@@ -26,8 +26,11 @@ internal interface IAuctionBrowser
 /// <summary>웹 옥션을 띄울 브라우저. 운영체제마다 다르다.</summary>
 internal interface IAuctionBrowserSource
 {
-    /// <summary>로그인할 때 따로 체크하지 않아도 앱을 껐다 켠 뒤 로그인이 남는다.</summary>
-    bool KeepsLogin { get; }
+    /// <summary>로그인 유지를 앱이 맡아, 켜고 끌 수 있다.</summary>
+    bool CanKeepLogin { get; }
+
+    /// <summary>로그인할 때 따로 체크하지 않아도 앱을 껐다 켠 뒤 로그인이 남는다. 끄면 보관한 것도 지운다.</summary>
+    bool KeepsLogin { get; set; }
 
     IAuctionBrowser Create();
 
@@ -57,8 +60,27 @@ internal sealed partial class AuctionModel(IAuctionBrowserSource browsers) : Obs
 
     /// <summary>지금 열린 페이지의 서버 이름. 로그인하기 전에 어느 사이트인지 볼 수 있게 한다.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsSignInTip))]
+    [NotifyPropertyChangedFor(nameof(NeedsSignInTip), nameof(IsSecure), nameof(IsInsecure))]
     public partial string? CurrentHost { get; private set; }
+
+    /// <summary>자물쇠는 https 일 때만 보인다. 서버 이름이 길면 앞의 http:// 가 잘리므로 따로 알린다.</summary>
+    public bool IsSecure => CurrentHost is { } host && !host.Contains("://", StringComparison.Ordinal);
+
+    public bool IsInsecure => CurrentHost?.StartsWith("http://", StringComparison.Ordinal) == true;
+
+    public bool CanKeepLogin => browsers.CanKeepLogin;
+
+    public bool KeepsLogin
+    {
+        get => browsers.KeepsLogin;
+        set
+        {
+            if (browsers.KeepsLogin == value) return;
+            browsers.KeepsLogin = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(NeedsSignInTip));
+        }
+    }
 
     [ObservableProperty]
     public partial string? ClearResult { get; private set; }

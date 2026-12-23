@@ -44,6 +44,11 @@
       <Border Classes="panel">
         <StackPanel Spacing="12">
           <TextBlock Classes="section" Text="웹 옥션" />
+          <StackPanel Spacing="4" IsVisible="{Binding Auction.CanKeepLogin}">
+            <CheckBox x:Name="KeepsLogin" Content="앱을 다시 켜도 로그인 유지" IsChecked="{Binding Auction.KeepsLogin}" />
+            <TextBlock Classes="secondary" TextWrapping="Wrap"
+                       Text="켜면 넥슨 로그인 쿠키를 이 Mac 의 로그인 키체인에 보관합니다. 같은 계정에서 실행되는 다른 프로그램도 읽을 수 있습니다. 끄면 보관한 것을 지웁니다." />
+          </StackPanel>
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding !Auction.IsConfirmingClear}">
             <TextBlock Classes="secondary" TextWrapping="Wrap" VerticalAlignment="Center" Text="로그인 상태는 이 기기에 남습니다." />
             <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding Auction.ClearResult}" VerticalAlignment="Center" />
