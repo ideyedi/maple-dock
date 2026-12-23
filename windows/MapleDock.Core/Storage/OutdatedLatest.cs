@@ -35,4 +35,8 @@ public sealed partial class SnapshotStore
     internal Task MarkRefreshFailedAsync(OutdatedLatest item, GameDate today) => Run(() => database.Execute(
         "UPDATE latest SET failed = $today WHERE ocid = $ocid AND resource = $resource",
         ("$today", today.ToString()), ("$ocid", item.Ocid), ("$resource", item.Resource)));
+
+    /// <summary>캐릭터를 찾지 못했으면 어느 종류를 불러도 실패하므로 그 캐릭터의 것을 모두 미룬다.</summary>
+    internal Task MarkRefreshFailedAsync(string ocid, GameDate today) => Run(() => database.Execute(
+        "UPDATE latest SET failed = $today WHERE ocid = $ocid", ("$today", today.ToString()), ("$ocid", ocid)));
 }

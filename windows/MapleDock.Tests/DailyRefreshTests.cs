@@ -117,6 +117,27 @@ public class DailyRefreshTests : StoreTests
     }
 
     [Fact]
+    public async Task 없는_캐릭터는_하루에_한_번만_부르고_다른_캐릭터는_그대로_받는다()
+    {
+        var store = Open();
+        await Save(store, CharacterResource.Basic, "gone", 5);
+        await Save(store, CharacterResource.Stat, "gone", 4);
+        await Save(store, CharacterResource.HexaMatrix, "gone", 2);
+        await Save(store, CharacterResource.Basic, "a", 3);
+        await Save(store, CharacterResource.Stat, "a", 1);
+        var server = Server(ocid => ocid == "gone" ? (400, Stub.Error("OPENAPI00003")) : (200, Body(300)));
+        Assert.Equal(["a", "a"], await Run(server, store));
+        Assert.Equal(["gone basic", "a basic", "a stat"], Calls(server));
+        // 같은 날 다시 켜면 나머지 종류도 부르지 않고, 보이던 값은 남는다.
+        Assert.Empty(await Run(server, store));
+        Assert.Equal(3, server.Requests.Count);
+        Assert.Equal(200, (await store.LatestAsync(CharacterResource.Basic, "gone"))?.Value.Level);
+
+        await Loader(server, store, 1000).RefreshOutdatedAsync(today: Today.AddDays(1), cancellation: Cancellation);
+        Assert.Equal(["gone basic", "a basic", "a stat"], Calls(server).Skip(3));
+    }
+
+    [Fact]
     public async Task 하나가_실패한_뒤_멈췄으면_같은_날_다시_켤_때_나머지를_잇는다()
     {
         var store = Open();
@@ -124,6 +145,19 @@ public class DailyRefreshTests : StoreTests
         await Save(store, CharacterResource.Basic, "a", 2);
         var first = new StubTransport(address => (400, Stub.Error(address.Resource() == "hexamatrix" ? "OPENAPI00009" : "OPENAPI00010")));
         await Assert.ThrowsAsync<OpenApiException>(() => Run(first, store));
+        var second = Server();
+        Assert.Equal(["a"], await Run(second, store));
+        Assert.Equal(["a basic"], Calls(second));
+    }
+
+    [Fact]
+    public async Task 없는_캐릭터를_미뤄도_다른_캐릭터는_같은_날_다시_켤_때_잇는다()
+    {
+        var store = Open();
+        await Save(store, CharacterResource.Basic, "gone", 3);
+        await Save(store, CharacterResource.Stat, "gone", 1);
+        await Save(store, CharacterResource.Basic, "a", 2);
+        await Assert.ThrowsAsync<OpenApiException>(() => Run(Server(ocid => (400, Stub.Error(ocid == "gone" ? "OPENAPI00003" : "OPENAPI00010"))), store));
         var second = Server();
         Assert.Equal(["a"], await Run(second, store));
         Assert.Equal(["a basic"], Calls(second));

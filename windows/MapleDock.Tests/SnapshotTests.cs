@@ -80,8 +80,8 @@ public class SnapshotTests : StoreTests
     }
 
     [Theory]
-    // 그 종류만의 오류면 나머지를 마저 받고, 한도 초과처럼 계속해도 소용없는 오류면 멈춘다.
-    [InlineData(400, "OPENAPI00009", 2), InlineData(429, "", 1)]
+    // 그 종류만의 오류면 나머지를 마저 받고, 한도 초과나 없는 캐릭터처럼 계속해도 소용없는 오류면 멈춘다.
+    [InlineData(400, "OPENAPI00009", 2), InlineData(429, "", 1), InlineData(400, "OPENAPI00003", 1)]
     public async Task 여럿을_받다가_하나가_실패하면(int status, string code, int calls)
     {
         var store = Open();

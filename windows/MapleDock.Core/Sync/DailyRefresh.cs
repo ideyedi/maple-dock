@@ -10,17 +10,24 @@ public sealed partial class SnapshotLoader
     /// <summary>저장해 둔 최신 값을 하루에 한 번 다시 받는다. 넥슨은 받은 데이터를 30일 안에 갱신하도록 요구한다.</summary>
     /// <remarks>
     /// 오늘 받은 것은 부르지 않으므로 중간에 멈춰도 다음에 남은 것부터 이어진다.
-    /// 그 종류만의 오류면 그것만 내일로 미루고, 계속해도 소용없는 오류는 던진다.
+    /// 그 종류만의 오류면 그것만, 없는 캐릭터면 그 캐릭터의 것을 모두 내일로 미루고, 계속해도 소용없는 오류는 던진다.
     /// </remarks>
     /// <param name="refreshed">새로 받은 캐릭터의 ocid.</param>
     public async Task RefreshOutdatedAsync(IProgress<string>? refreshed = null, GameDate? today = null, CancellationToken cancellation = default)
     {
         var now = today ?? GameDate.Containing(DateTimeOffset.UtcNow);
+        var unknown = new HashSet<string>();
         foreach (var item in await store.OutdatedLatestAsync(now).ConfigureAwait(false))
         {
+            if (unknown.Contains(item.Ocid)) continue;
             try
             {
                 if (await RefreshAsync(item, now, cancellation).ConfigureAwait(false)) refreshed?.Report(item.Ocid);
+            }
+            catch (OpenApiException error) when (error.Failure == OpenApiFailure.InvalidIdentifier)
+            {
+                unknown.Add(item.Ocid);
+                await store.MarkRefreshFailedAsync(item.Ocid, now).ConfigureAwait(false);
             }
             catch (Exception error) when (IsLimitedToResource(error))
             {
@@ -70,6 +77,6 @@ public sealed partial class SnapshotLoader
     /// </summary>
     private static bool IsLimitedToResource(Exception error) => error is JsonException or OpenApiException
     {
-        Failure: OpenApiFailure.InvalidIdentifier or OpenApiFailure.InvalidParameter or OpenApiFailure.DataNotReady or OpenApiFailure.MalformedResponse,
+        Failure: OpenApiFailure.InvalidParameter or OpenApiFailure.DataNotReady or OpenApiFailure.MalformedResponse,
     };
 }
