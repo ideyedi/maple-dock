@@ -1,63 +1,23 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:overview="using:MapleDock.App.Overview"
-             xmlns:shared="using:MapleDock.App.Shared"
+             xmlns:characters="using:MapleDock.App.Characters"
              x:Class="MapleDock.App.Overview.OverviewView"
              x:DataType="overview:OverviewModel">
   <UserControl.Styles>
     <Style Selector="UniformGrid.stats"><Setter Property="Rows" Value="1" /></Style>
-    <Style Selector="StackPanel.hero">
-      <Setter Property="Grid.Column" Value="1" />
-      <Setter Property="Margin" Value="0,0,0,20" />
-    </Style>
-    <Style Selector="SelectableTextBlock.power"><Setter Property="FontSize" Value="44" /></Style>
-    <!-- 옥션과 나란히 볼 때처럼 더 좁으면 이름과 전투력을 그림 아래로 내리고 스탯을 세로로 쌓는다. -->
+    <!-- 옥션과 나란히 볼 때처럼 좁으면 스탯을 세로로 쌓는다. -->
     <ContainerQuery Name="overview" Query="max-width:600">
       <Style Selector="UniformGrid.stats">
         <Setter Property="Rows" Value="0" />
         <Setter Property="Columns" Value="1" />
       </Style>
-      <Style Selector="StackPanel.hero">
-        <Setter Property="Grid.Column" Value="0" />
-        <Setter Property="Grid.Row" Value="1" />
-        <Setter Property="Grid.ColumnSpan" Value="2" />
-        <Setter Property="Margin" Value="0" />
-      </Style>
-      <Style Selector="SelectableTextBlock.power"><Setter Property="FontSize" Value="36" /></Style>
     </ContainerQuery>
   </UserControl.Styles>
   <Panel Container.Name="overview" Container.Sizing="Width">
     <ScrollViewer>
-      <StackPanel Margin="20" Spacing="24">
-        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="28">
-          <!-- 원본은 캐릭터 둘레의 여백이 넓어 키운 뒤 잘라 낸다. -->
-          <Panel Width="232" Height="208" ClipToBounds="True">
-            <Canvas>
-              <shared:RemoteImage Address="{Binding Basic.Image}" Width="440" Height="440" Canvas.Left="-104" Canvas.Top="-160"
-                                  RenderOptions.BitmapInterpolationMode="None" />
-            </Canvas>
-          </Panel>
-          <StackPanel Classes="hero" VerticalAlignment="Bottom" Spacing="4">
-            <TextBlock Classes="title" Text="{Binding Basic.Name}" TextTrimming="CharacterEllipsis" />
-            <!-- 월드·직업·길드. 홈페이지의 직업 카드 그림은 밝은 바탕에 글자가 박혀 있어 쓰지 않는다. -->
-            <WrapPanel x:Name="Tags" Margin="0,4,0,0">
-              <Border Classes="chip" Margin="0,0,6,6">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <shared:RemoteImage Address="{Binding WorldImage}" Width="14" Height="14" VerticalAlignment="Center"
-                                      IsVisible="{Binding WorldImage, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                      RenderOptions.BitmapInterpolationMode="None" />
-                  <TextBlock Text="{Binding Basic.World}" />
-                </StackPanel>
-              </Border>
-              <Border Classes="chip" Margin="0,0,6,6"><TextBlock Text="{Binding Basic.Job}" /></Border>
-              <Border Classes="chip" Margin="0,0,6,6" IsVisible="{Binding HasGuild}"><TextBlock Text="{Binding GuildText}" /></Border>
-            </WrapPanel>
-            <TextBlock Classes="secondary" Text="전투력" Margin="0,18,0,0" />
-            <SelectableTextBlock x:Name="CombatPowerText" Classes="number power" Text="{Binding CombatPower}" FontWeight="SemiBold" />
-            <Button x:Name="CopySummaryButton" Content="요약 복사" FontSize="12" Padding="10,4" Margin="0,4,0,0"
-                    IsVisible="{Binding HasSummaryText}" Click="OnCopySummary" />
-          </StackPanel>
-        </Grid>
+      <StackPanel Margin="16,0,16,16" Spacing="12">
+        <characters:CharacterBanner DataContext="{Binding Banner}" Margin="0,0,0,4" />
         <!-- 게임의 스탯창처럼 한 장에 모은 스탯. -->
         <Border Classes="panel">
           <ItemsControl ItemsSource="{Binding Columns}">
@@ -95,6 +55,9 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </Border>
+
+        <TextBlock Classes="muted number" Text="{Binding FetchedText}"
+                   IsVisible="{Binding FetchedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
         <!-- 이미 불러온 정보로 바로 보여 주는 캐릭터 점검 카드. -->
         <Border Classes="panel" IsVisible="{Binding HasDiagnostics}">

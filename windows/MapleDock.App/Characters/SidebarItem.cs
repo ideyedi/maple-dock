@@ -36,6 +36,7 @@ public sealed record CharacterItem(SavedCharacter Character, bool IsMain = false
     public override string AccessibleName => $"{Character.Name}, {Character.World} {Character.Job}, 레벨 {Character.Level}";
     public string Affiliation => $"{Character.World} · {Character.Job}";
     public Uri? WorldImage => MapleImage.World(Character.World);
+    public Uri? JobCard => MapleImage.JobCard(Character.Job);
     public string MainMenuText => IsMain ? "대표 캐릭터 해제" : "대표 캐릭터로 설정";
     public string MenuText => Character switch
     {

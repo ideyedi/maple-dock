@@ -8,69 +8,96 @@
     <KeyBinding Gesture="F5" Command="{Binding RefreshCommand}" />
     <KeyBinding Gesture="Ctrl+R" Command="{Binding RefreshCommand}" />
   </UserControl.KeyBindings>
+  <UserControl.Styles>
+    <Style Selector="Border.tab">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Border.tab Grid.face"><Setter Property="Margin" Value="6,0,9,0" /></Style>
+    <Style Selector="Border.tab TextBlock.name"><Setter Property="Margin" Value="5,0,0,0" /></Style>
+    <Style Selector="Border.badge">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="Margin" Value="5,0,0,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.tab"><Setter Property="ToolTip.ServiceEnabled" Value="False" /></Style>
+    <Style Selector="StackPanel.tabs"><Setter Property="Spacing" Value="2" /></Style>
+    <Style Selector="Button.action"><Setter Property="Padding" Value="10,0" /><Setter Property="Height" Value="32" /></Style>
+    <!-- 폭이 모자라면 오른쪽 버튼, 탭 차례로 그림만 남긴다(TabBarFit). 이름은 도구 설명으로 보인다. -->
+    <Style Selector="Grid.action-icons Button.action"><Setter Property="Padding" Value="8,0" /></Style>
+    <Style Selector="Grid.action-icons Button.action TextBlock"><Setter Property="IsVisible" Value="False" /></Style>
+    <Style Selector="Grid.tab-icons Border.tab Grid.face"><Setter Property="Margin" Value="6,0" /></Style>
+    <Style Selector="Grid.tab-icons Border.tab TextBlock.name"><Setter Property="IsVisible" Value="False" /></Style>
+    <Style Selector="Grid.tab-icons Button.tab"><Setter Property="ToolTip.ServiceEnabled" Value="True" /></Style>
+    <Style Selector="Grid.tab-icons Border.badge">
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Margin" Value="0,1,-5,0" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="Grid.tight Border.tab Grid.face"><Setter Property="Margin" Value="4,0" /></Style>
+    <Style Selector="Grid.tight StackPanel.tabs"><Setter Property="Spacing" Value="0" /></Style>
+  </UserControl.Styles>
   <DockPanel>
-    <Border DockPanel.Dock="Top" Padding="20,14,12,6">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-        <!-- 이름이 먼저 자리를 잡고, 좁으면 조회 시각이 줄어든다. -->
-        <DockPanel HorizontalSpacing="12" VerticalAlignment="Center">
-          <TextBlock x:Name="HeaderNameText" Text="{Binding HeaderName}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-          <TextBlock x:Name="SubtitleText" Classes="muted number" Text="{Binding Subtitle}" VerticalAlignment="Center" Margin="0,3,0,0"
-                     TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Subtitle}" />
-        </DockPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-          <!-- 웹 옥션은 캐릭터를 골라 들어가므로 캐릭터 화면에서 바로 옆에 연다. -->
-          <Button x:Name="AuctionButton" AutomationProperties.Name="옥션" Classes="ghost" Command="{Binding AuctionCommand}" IsVisible="{Binding HasAuction}"
-                  ToolTip.Tip="이 캐릭터 옆에 웹 옥션 열기 · 닫기">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <shared:LineIcon Data="{StaticResource StoreIcon}" />
-              <TextBlock Text="옥션" />
-            </StackPanel>
-          </Button>
-          <Button Classes="ghost" Command="{Binding RefreshCommand}" AutomationProperties.Name="새로고침" ToolTip.Tip="최신 값 다시 받기 (F5)">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <shared:LineIcon Data="{StaticResource RefreshIcon}" />
-              <TextBlock Text="새로고침" />
-            </StackPanel>
-          </Button>
-        </StackPanel>
-      </Grid>
-    </Border>
-    <!-- 전용 탭 막대: 9개 탭이 좁은 분할 뷰에서도 겹치지 않고 가로 스크롤되도록 한다. -->
-    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
-      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-        <ItemsControl x:Name="Tabs" ItemsSource="{Binding PageTabs}" Margin="8,0">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="characters:CharacterPageTab">
-              <Button Classes="ghost" Padding="0" CornerRadius="6,6,0,0"
-                      Tag="{Binding Page}" Click="OnSelectPage">
-                <StackPanel>
-                  <StackPanel Orientation="Horizontal" Spacing="5" Margin="10,9,10,8">
-                    <TextBlock Text="{Binding Title}" Foreground="{Binding Foreground}" FontSize="14" />
-                    <Border Background="{StaticResource MapleBrush}" CornerRadius="8" Padding="5,0" MinWidth="16" Height="16"
-                            VerticalAlignment="Center" IsVisible="{Binding HasBadge}">
+    <Grid x:Name="Bar" DockPanel.Dock="Top" Height="48" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="12,0">
+      <ItemsControl x:Name="Tabs" ItemsSource="{Binding PageTabs}" VerticalAlignment="Center">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Classes="tabs" Orientation="Horizontal" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="characters:CharacterPageTab">
+            <Button Classes="ghost tab" Padding="0" BorderThickness="0" Tag="{Binding Page}" Click="OnSelectPage"
+                    AutomationProperties.Name="{Binding AccessibleName}" ToolTip.Tip="{Binding Title}">
+              <Border Classes="tab" Background="{Binding Background}">
+                <Panel>
+                  <Grid Classes="face" ColumnDefinitions="Auto,Auto,Auto">
+                    <Image Source="{Binding Icon}" Width="22" Height="22" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <TextBlock Grid.Column="1" Classes="name" Text="{Binding Title}" Foreground="{Binding Foreground}" FontSize="14"
+                               VerticalAlignment="Center" />
+                    <Border Classes="badge" Background="{StaticResource MapleBrush}" CornerRadius="8" Padding="4,0" MinWidth="16" Height="16"
+                            IsVisible="{Binding HasBadge}">
                       <TextBlock Text="{Binding Badge}" Foreground="{StaticResource OnMapleBrush}"
                                  FontSize="11" FontWeight="SemiBold" Classes="number"
                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
-                  </StackPanel>
-                  <Border Height="2" Margin="10,0" CornerRadius="1" Background="{Binding IndicatorBrush}" />
-                </StackPanel>
-              </Button>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
-    </Border>
-    <Border DockPanel.Dock="Top" Classes="banner"
+                  </Grid>
+                  <Border Height="2" VerticalAlignment="Bottom" Background="{Binding IndicatorBrush}" />
+                </Panel>
+              </Border>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <!-- 웹 옥션은 캐릭터를 골라 들어가므로 캐릭터 화면에서 바로 옆에 연다. -->
+        <Button x:Name="AuctionButton" AutomationProperties.Name="옥션" Classes="ghost action" Command="{Binding AuctionCommand}" IsVisible="{Binding HasAuction}"
+                ToolTip.Tip="이 캐릭터 옆에 웹 옥션 열기 · 닫기">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <shared:LineIcon Data="{StaticResource StoreIcon}" />
+            <TextBlock Text="옥션" />
+          </StackPanel>
+        </Button>
+        <Button x:Name="RefreshButton" Classes="ghost action" Command="{Binding RefreshCommand}" AutomationProperties.Name="{Binding RefreshText}">
+          <ToolTip.Tip>
+            <StackPanel>
+              <TextBlock Text="최신 값 다시 받기 (F5)" />
+              <TextBlock Classes="number" Text="{Binding Subtitle}" IsVisible="{Binding Subtitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+          </ToolTip.Tip>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <shared:LineIcon Data="{StaticResource RefreshIcon}" />
+            <TextBlock Text="{Binding RefreshText}" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Grid>
+    <Border DockPanel.Dock="Top" Classes="banner" CornerRadius="8" Margin="16,0,16,8"
             IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
       <TextBlock x:Name="NoticeText" FontSize="13" Text="{Binding Notice}" TextWrapping="Wrap" />
     </Border>
-    <Border DockPanel.Dock="Top" Padding="12,8,12,8" Background="{StaticResource SurfaceBrush}"
-            BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1"
-            IsVisible="{Binding ShowsDayBar}">
+    <Border DockPanel.Dock="Top" Padding="8,4" Background="{StaticResource SurfaceBrush}"
+            CornerRadius="8" Margin="16,0,16,8" IsVisible="{Binding ShowsDayBar}">
       <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="8">
         <Button AutomationProperties.Name="앞 기록" Classes="ghost icon" Command="{Binding ShowEarlierDayCommand}" IsEnabled="{Binding CanShowEarlierDay}" ToolTip.Tip="앞 기록">
           <shared:LineIcon Data="{StaticResource ChevronLeftIcon}" />
@@ -82,6 +109,11 @@
         <Button Grid.Column="4" Content="최신 값 보기" Command="{Binding ShowLatestCommand}" />
       </Grid>
     </Border>
+    <ContentControl DockPanel.Dock="Top" Margin="16,0" Content="{Binding Banner}">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="characters:BannerModel"><characters:CharacterBanner /></DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
     <characters:ExperienceBar DockPanel.Dock="Bottom" DataContext="{Binding ActiveBasic}"
                               IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
     <ContentControl Content="{Binding PageContent}" />

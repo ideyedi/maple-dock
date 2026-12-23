@@ -19,9 +19,10 @@ public static class TestApplication
 {
     public static AppBuilder BuildAvaloniaApp()
     {
-        RemoteImage.Client = RemoteImage.CreateClient(new NoNetwork());
         // 화면을 그림으로 떠 볼 때만 실제로 그린다(ScreenCaptures).
         var draws = Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is { Length: > 0 };
+        var images = Environment.GetEnvironmentVariable("MAPLEDOCK_SHOT_IMAGES");
+        RemoteImage.Client = RemoteImage.CreateClient(draws && images is { Length: > 0 } ? new SavedImages(images) : new NoNetwork());
         var builder = AppBuilder.Configure<MapleDock.App.App>();
         if (draws) builder = builder.UseSkia();
         return builder.UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = !draws });
@@ -32,6 +33,13 @@ internal sealed class NoNetwork : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
         Task.FromException<HttpResponseMessage>(new HttpRequestException());
+}
+
+/// <summary>주소의 경로와 같은 자리에 받아 둔 그림을 준다.</summary>
+internal sealed class SavedImages(string folder) : HttpMessageHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        new() { Content = new ByteArrayContent(await File.ReadAllBytesAsync(Path.Combine(folder, request.RequestUri!.AbsolutePath.TrimStart('/')), cancellationToken)) };
 }
 
 internal sealed class MemoryKeyStore(string? key = null) : IApiKeyStore

@@ -29,6 +29,12 @@ internal static class ThemeBrushes
     private static readonly IBrush Epic = new ImmutableSolidColorBrush(Color.Parse("#A87DF0"));
     private static readonly IBrush Rare = new ImmutableSolidColorBrush(Color.Parse("#5CB3EB"));
 
+    private static readonly IBrush Warrior = new ImmutableSolidColorBrush(Color.Parse("#6FA42F"));
+    private static readonly IBrush Magician = new ImmutableSolidColorBrush(Color.Parse("#77AFE6"));
+    private static readonly IBrush Bowman = new ImmutableSolidColorBrush(Color.Parse("#E3984D"));
+    private static readonly IBrush Thief = new ImmutableSolidColorBrush(Color.Parse("#895FB3"));
+    private static readonly IBrush Pirate = new ImmutableSolidColorBrush(Color.Parse("#A83A45"));
+
     public static IBrush Grade(string? name) => name switch
     {
         "레전드리" => Legendary,
@@ -45,6 +51,17 @@ internal static class ThemeBrushes
         "에픽" => Epic,
         "레어" => Rare,
         _ => Secondary,
+    };
+
+    /// <summary>홈페이지 직업 그림의 계열 방패와 같은 색. 모르는 계열이면 null.</summary>
+    public static IBrush? Branch(JobBranch branch) => branch switch
+    {
+        JobBranch.Warrior => Warrior,
+        JobBranch.Magician => Magician,
+        JobBranch.Bowman => Bowman,
+        JobBranch.Thief => Thief,
+        JobBranch.Pirate => Pirate,
+        _ => null,
     };
 
     public static IBrush Preset(int? number) => number switch

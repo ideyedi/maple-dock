@@ -34,7 +34,7 @@ public sealed class ExperienceGauge : Control
         context.FillRectangle(Brush("MapleBrush"), bar.WithWidth(bar.Width * fraction));
         for (var tenth = 1; tenth < 10; tenth++)
         {
-            context.FillRectangle(Brush("BackgroundBrush"), new Rect(bar.Width * tenth / 10, 0, 1, bar.Height));
+            context.FillRectangle(Brush("SidebarBrush"), new Rect(bar.Width * tenth / 10, 0, 1, bar.Height));
         }
     }
 

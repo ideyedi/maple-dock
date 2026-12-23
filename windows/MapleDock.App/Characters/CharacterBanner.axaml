@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:characters="using:MapleDock.App.Characters"
+             xmlns:shared="using:MapleDock.App.Shared"
+             x:Class="MapleDock.App.Characters.CharacterBanner"
+             x:DataType="characters:BannerModel">
+  <!-- 자리와 크기는 폭을 보고 코드에서 정한다(BannerLayout). -->
+  <Border x:Name="Frame" CornerRadius="14" ClipToBounds="True" Background="{StaticResource BannerBrush}">
+    <Panel>
+      <Canvas>
+        <Image x:Name="Backdrop" Source="{Binding Backdrop}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
+      </Canvas>
+      <Border x:Name="Veil" />
+      <!-- 흰 바탕의 그림이라 곱하기로 겹쳐 흰색을 없앤다. 뒤에 배경이 빈틈없이 있어야 한다. -->
+      <Canvas x:Name="IllustrationLayer">
+        <shared:RemoteImage x:Name="Illustration" Address="{Binding JobIllustration}"
+                            RenderOptions.BitmapInterpolationMode="HighQuality" RenderOptions.BitmapBlendingMode="Multiply" />
+      </Canvas>
+      <Canvas ZIndex="2">
+        <shared:RemoteImage x:Name="Character" Address="{Binding CharacterImage}" RenderOptions.BitmapInterpolationMode="None" />
+      </Canvas>
+      <StackPanel x:Name="Words" ZIndex="3" VerticalAlignment="Bottom" Spacing="4">
+        <Grid ColumnDefinitions="Auto,*">
+          <!-- 직업 그림의 왼쪽 위에 있는 계열 방패만 오려 보인다. -->
+          <Canvas Width="34" Height="36" Margin="0,0,9,0" Background="{Binding ShieldBrush}" IsVisible="{Binding HasShield}"
+                  Clip="M17,0 L34,4.8 34,21.6 17,36 0,21.6 0,4.8Z">
+            <shared:RemoteImage Address="{Binding JobCard}" Width="154" Height="133" Stretch="Fill" Canvas.Left="-6.5" Canvas.Top="-9"
+                                RenderOptions.BitmapInterpolationMode="HighQuality" />
+          </Canvas>
+          <TextBlock x:Name="NameText" Grid.Column="1" Text="{Binding Name}" FontFamily="{StaticResource MapleFont}" FontWeight="Bold"
+                     Foreground="{StaticResource BannerTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </Grid>
+        <!-- 자리가 모자라면 길드 쪽을 줄이고 시각은 남긴다. -->
+        <Grid ColumnDefinitions="Auto,*,Auto" HorizontalAlignment="Left">
+          <shared:RemoteImage Address="{Binding WorldImage}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"
+                              IsVisible="{Binding WorldImage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                              RenderOptions.BitmapInterpolationMode="None" />
+          <TextBlock x:Name="AffiliationText" Grid.Column="1" Classes="number" Text="{Binding Affiliation}" FontWeight="Medium"
+                     Foreground="{StaticResource BannerSecondaryBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Affiliation}" />
+          <TextBlock x:Name="NoteText" Grid.Column="2" Classes="number" Text="{Binding Note}" FontWeight="Medium"
+                     Foreground="{StaticResource BannerSecondaryBrush}" />
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,8,0,0" IsVisible="{Binding IsFull}">
+          <TextBlock Text="전투력" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource BannerSecondaryBrush}" VerticalAlignment="Center" />
+          <Button x:Name="CopySummaryButton" Classes="onbanner" Content="요약 복사" IsVisible="{Binding HasSummaryText}" Click="OnCopySummary" />
+        </StackPanel>
+        <SelectableTextBlock x:Name="CombatPowerText" Text="{Binding CombatPower}" IsVisible="{Binding IsFull}" HorizontalAlignment="Left"
+                             FontFamily="{StaticResource MapleFont}" FontWeight="Bold" Foreground="{StaticResource BannerTextBrush}" />
+      </StackPanel>
+    </Panel>
+  </Border>
+</UserControl>

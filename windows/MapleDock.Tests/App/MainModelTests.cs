@@ -28,7 +28,7 @@ public class MainModelTests : StoreTests
         var model = Assert.IsType<CharacterModel>(app.Main.Detail);
         // 처음 받기가 끝나기 전에 다시 부르면 아무 일도 하지 않으므로 끝날 때까지 기다린다.
         await Until(() => model.Overview is OverviewModel && !model.IsRefreshing);
-        Assert.Equal("1234만 5678", ((OverviewModel)model.Overview).CombatPower);
+        Assert.Equal("1234만 5678", ((OverviewModel)model.Overview).Banner.CombatPower);
         var calls = server.Requests.Count;
 
         await model.RefreshCommand.ExecuteAsync(null);
