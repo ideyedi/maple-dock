@@ -45,10 +45,11 @@ public actor SnapshotLoader {
 
     /// 화면에 쓰는 최신 값 중 오래된 것만 다시 받는다. 받은 것이 있으면 true.
     public func refreshStale(ocid: String, now: Date = Date()) async throws -> Bool {
-        let basic = try await refreshIfStale(.basic, ocid: ocid, now: now)
-        let stat = try await refreshIfStale(.stat, ocid: ocid, now: now)
-        let equipment = try await refreshIfStale(.itemEquipment, ocid: ocid, now: now)
-        return basic || stat || equipment
+        try await refreshEach([
+            { try await self.refreshIfStale(.basic, ocid: ocid, now: now) },
+            { try await self.refreshIfStale(.stat, ocid: ocid, now: now) },
+            { try await self.refreshIfStale(.itemEquipment, ocid: ocid, now: now) },
+        ])
     }
 
     /// 모든 스킬 차수(0~6 + 1.5/2.5 + 하이퍼). 기존 저장 키(`skill-4/5/6`)와 호환된다.
@@ -56,11 +57,9 @@ public actor SnapshotLoader {
 
     /// 스킬은 그 화면을 열 때만 받는다. 받은 것이 있으면 true.
     public func refreshStaleSkills(ocid: String, now: Date = Date()) async throws -> Bool {
-        var fetched = false
-        for grade in Self.allSkillGradeKeys {
-            fetched = try await refreshIfStale(.skills(gradeKey: grade), ocid: ocid, now: now) || fetched
-        }
-        return try await refreshIfStale(.linkSkills, ocid: ocid, now: now) || fetched
+        try await refreshEach(Self.allSkillGradeKeys.map { grade in
+            { try await self.refreshIfStale(.skills(gradeKey: grade), ocid: ocid, now: now) }
+        } + [{ try await self.refreshIfStale(.linkSkills, ocid: ocid, now: now) }])
     }
 
     public func refreshStaleSymbols(ocid: String, now: Date = Date()) async throws -> Bool {
@@ -68,16 +67,18 @@ public actor SnapshotLoader {
     }
 
     public func refreshStaleHexa(ocid: String, now: Date = Date()) async throws -> Bool {
-        let matrix = try await refreshIfStale(.hexaMatrix, ocid: ocid, now: now)
-        let stat = try await refreshIfStale(.hexaMatrixStat, ocid: ocid, now: now)
-        return matrix || stat
+        try await refreshEach([
+            { try await self.refreshIfStale(.hexaMatrix, ocid: ocid, now: now) },
+            { try await self.refreshIfStale(.hexaMatrixStat, ocid: ocid, now: now) },
+        ])
     }
 
     public func refreshStaleExpiration(ocid: String, now: Date = Date()) async throws -> Bool {
-        let equipment = try await refreshIfStale(.itemEquipment, ocid: ocid, now: now)
-        let pets = try await refreshIfStale(.petEquipment, ocid: ocid, now: now)
-        let cash = try await refreshIfStale(.cashItemEquipment, ocid: ocid, now: now)
-        return equipment || pets || cash
+        try await refreshEach([
+            { try await self.refreshIfStale(.itemEquipment, ocid: ocid, now: now) },
+            { try await self.refreshIfStale(.petEquipment, ocid: ocid, now: now) },
+            { try await self.refreshIfStale(.cashItemEquipment, ocid: ocid, now: now) },
+        ])
     }
 
     /// 일정은 자정에 초기화되므로 받은 지 얼마 안 됐어도 어제 받은 것이면 다시 받는다.
@@ -88,6 +89,21 @@ public actor SnapshotLoader {
         }
         try await refresh(.scheduler, ocid: ocid)
         return true
+    }
+
+    /// 그 종류만의 오류면 나머지를 마저 받고 끝에 던진다. 계속해도 소용없는 오류는 거기서 던진다.
+    private func refreshEach(_ steps: [() async throws -> Bool]) async throws -> Bool {
+        var hasFetched = false
+        var failure: (any Error)?
+        for step in steps {
+            do {
+                hasFetched = try await step() || hasFetched
+            } catch where Self.isLimitedToResource(error) {
+                failure = failure ?? error
+            }
+        }
+        if let failure { throw failure }
+        return hasFetched
     }
 
     private func refreshIfStale<Response>(
@@ -101,9 +117,11 @@ public actor SnapshotLoader {
         return true
     }
 
-    /// 최신 값을 받아 덮어쓴다.
+    /// 최신 값을 받아 덮어쓴다. 풀리지 않는 응답은 저장하지 않아 보이던 값이 남는다.
     public func refresh<Response>(_ resource: CharacterResource<Response>, ocid: String) async throws {
-        let body = try await client.data(for: .character(resource, ocid: ocid))
+        let endpoint = Endpoint.character(resource, ocid: ocid)
+        let body = try await client.data(for: endpoint)
+        _ = try endpoint.decode(body)
         try await store.saveLatest(body, for: resource, ocid: ocid, fetchedAt: Date())
     }
 }
