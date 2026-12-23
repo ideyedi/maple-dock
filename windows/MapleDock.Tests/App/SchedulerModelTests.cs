@@ -105,9 +105,9 @@ public class SchedulerModelTests
     public void 노도핑과_흙도핑의_결과가_다르면_따로_적는다()
     {
         var boss = BossTable.Current.Find("진 힐라", "hard")!;
-        var power = Enumerable.Range(1000, 3000).Select(power => power * 10_000L).First(power =>
+        var power = Enumerable.Range(1000, 6000).Select(power => power * 10_000L).First(power =>
             BossCut.Make(boss, State with { Power = power }, DopingKind.Cheap, 20)!.Verdict == BossVerdict.Varies);
-        Assert.Equal(["노도핑 부족", "흙도핑 갈림"], Lines(new SchedulerModel(Bosses, Cut(State with { Power = power })), "진 힐라"));
+        Assert.Equal(["노도핑 빠듯함", "흙도핑 갈림"], Lines(new SchedulerModel(Bosses, Cut(State with { Power = power })), "진 힐라"));
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public class SchedulerModelTests
 
     [Theory]
     [InlineData(35_064_700, 2, "3,500만"), InlineData(99_600_000, 2, "1억"), InlineData(142_160_000, 2, "1.4억"), InlineData(1_240_000_000, 2, "12억")]
-    [InlineData(30_019_527, 4, "3,002만"), InlineData(4_310_000, 2, "430만"), InlineData(12_000, 2, "1만")]
+    [InlineData(123_460_000, 4, "1.235억"), InlineData(30_019_527, 4, "3,002만"), InlineData(4_310_000, 2, "430만"), InlineData(12_000, 2, "1만")]
     public void 전투력은_어림한_만큼만_보인다(long power, int digits, string expected) => Assert.Equal(expected, BossCutModel.PowerLabel(power, digits));
 
     [Fact]

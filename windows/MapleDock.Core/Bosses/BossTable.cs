@@ -19,9 +19,9 @@ public sealed record BossPhase(int Level, int Defence, double Hp, int Force = 0)
 public enum BossCaution
 {
     None,
-    /// <summary>전투력이 남아도 실패한 기록이 있어, 아주 크게 남을 때만 넉넉하다고 한다.</summary>
+    /// <summary>전투력이 남아도 실패할 수 있어, 아주 크게 남을 때만 넉넉하다고 한다.</summary>
     Margin,
-    /// <summary>제한 시간이 아닌 것이 성패를 가른다. 필요 전투력을 보이지 않는다.</summary>
+    /// <summary>식이 실제 기록과 맞지 않는다. 필요 전투력을 보이지 않고, 아주 크게 남을 때만 넉넉하다고 한다.</summary>
     NoCut,
 }
 

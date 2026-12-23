@@ -14,8 +14,9 @@
                    IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <WrapPanel ItemSpacing="10" LineSpacing="2">
           <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Gain}" Text="넉넉함" />
-          <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Star}" Text="갈림: 잡은 사람도 실패한 사람도 있음" />
-          <TextBlock Classes="secondary" FontSize="11" Text="부족" />
+          <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Star}" Text="갈림: 전투력은 되지만 실패할 수도 있음" />
+          <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Maple}" Text="빠듯함: 필요한 만큼은 안 됨" />
+          <TextBlock Classes="secondary" FontSize="11" Text="부족: 크게 모자람" />
           <TextBlock Classes="muted" FontSize="11" Text="데미지만 봅니다. 패턴에서 죽는 것은 셈에 없습니다" />
         </WrapPanel>
         <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{Binding Basis}" ToolTip.Tip="{x:Static hexa:BossCutModel.BasisTip}" />

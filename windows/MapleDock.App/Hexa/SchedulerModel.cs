@@ -14,7 +14,7 @@ public enum BossFilter
     Weekly,
     Monthly,
     Daily,
-    /// <summary>흙도핑이면 전투력이 크게 모자라지 않은 보스.</summary>
+    /// <summary>흙도핑이면 필요 전투력이 되는 보스.</summary>
     WorthTrying,
 }
 

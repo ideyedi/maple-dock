@@ -41,8 +41,10 @@ public enum BossLack
 public enum BossVerdict
 {
     Ample,
-    /// <summary>이 전투력으로 깬 사람도 실패한 사람도 있다.</summary>
+    /// <summary>필요 전투력은 되지만 실패도 하는 만큼이다.</summary>
     Varies,
+    /// <summary>필요 전투력에 모자라지만 이만큼 모자라고도 잡은 기록이 있다.</summary>
+    Tight,
     Short,
 }
 
@@ -50,7 +52,7 @@ public enum BossVerdict
 /// <param name="Low">클리어를 올린 사람들만 놓고 맞춘 값.</param>
 /// <param name="High">실패한 기록까지 넣어 맞춘 값.</param>
 /// <remarks>
-/// 2026-06-18 패치 뒤의 솔로 클리어 77건과 실패 16건에 맞췄다. 맞추는 데 쓰지 않은 사람의 클리어에서 열에 여덟은 시간이 1.5배 안으로 맞았다.
+/// 2026-06-18 패치 뒤의 솔로 클리어 77건과 실패 16건에 맞췄다. 시간을 맞히는 식이 아니라 필요 전투력을 어림하는 식이다.
 /// 근거와 다른 사이트와의 비교는 docs/design.md 의 "보스컷"에 있다.
 /// </remarks>
 public sealed record BossCut(long Low, long High, BossVerdict Verdict)
@@ -59,12 +61,13 @@ public sealed record BossCut(long Low, long High, BossVerdict Verdict)
     public const double LeastLanded = 0.5;
 
     // 시간(분) = e^Scale × (들어가는 데미지로 늘려 잡은 HP, 조) ÷ 6000 ÷ 도핑 ÷ (전투력 ÷ 6000만)^Growth
-    private static readonly (double Scale, double Growth) Clears = (6.7953, 1.1754);
-    private static readonly (double Scale, double Growth) WithFailures = (7.1622, 1.1686);
+    private static readonly (double Scale, double Growth) Clears = (6.8537, 1.1648);
+    private static readonly (double Scale, double Growth) WithFailures = (7.1045, 1.1646);
 
-    // 이 시간 안이면 남은 실패 기록이 없었고(16건), 이 시간을 넘으면 남은 클리어 기록이 없었다(77건).
+    // 맞춘 실패 16건은 모두 이보다 길게 나왔다.
     private const double AmpleMinutes = 7;
-    private const double ShortMinutes = 45;
+    // 한 사람씩 빼고 맞춰도 그 사람의 클리어(77건)가 이보다 길게 나온 적이 없다.
+    private const double ShortMinutes = 35;
 
     /// <summary>도핑으로 늘어나는 데미지. 20분 평균이고, 전투력(만)이 높을수록 덜 늘어난다.</summary>
     private static readonly (double Power, double Cheap, double Full)[] Gains =
@@ -80,7 +83,7 @@ public sealed record BossCut(long Low, long High, BossVerdict Verdict)
         return new BossCut(
             Required(load, limit, doping, Clears),
             Required(load, limit, doping, WithFailures),
-            minutes <= ample ? BossVerdict.Ample : minutes <= ShortMinutes ? BossVerdict.Varies : BossVerdict.Short);
+            minutes <= ample ? BossVerdict.Ample : minutes <= limit ? BossVerdict.Varies : minutes <= ShortMinutes ? BossVerdict.Tight : BossVerdict.Short);
     }
 
     /// <summary>데미지를 절반도 넣지 못하게 하는 것. 없으면 null.</summary>

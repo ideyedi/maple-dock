@@ -66,21 +66,21 @@ public class BossCutTests
 
     /// <summary>식을 맞춘 스크립트가 같은 스탯으로 낸 값(만). 옮겨 적다 틀리면 여기서 걸린다.</summary>
     [Theory]
-    [InlineData("진 힐라", "hard", DopingKind.None, 3864.4, 5276.4)]
-    [InlineData("진 힐라", "hard", DopingKind.Cheap, 3441.3, 4727.8)]
-    [InlineData("진 힐라", "hard", DopingKind.Full, 2874.0, 4003.1)]
-    [InlineData("검은 마법사", "hard", DopingKind.None, 7060.4, 9673.8)]
-    [InlineData("검은 마법사", "hard", DopingKind.Cheap, 6369.4, 8768.2)]
-    [InlineData("검은 마법사", "hard", DopingKind.Full, 5471.8, 7592.9)]
-    [InlineData("데미안", "hard", DopingKind.None, 1969.9, 2679.1)]
-    [InlineData("데미안", "hard", DopingKind.Cheap, 1723.3, 2361.8)]
-    [InlineData("데미안", "hard", DopingKind.Full, 1376.9, 1921.2)]
-    [InlineData("최초의 대적자", "easy", DopingKind.None, 9784.3, 13431.2)]
-    [InlineData("최초의 대적자", "easy", DopingKind.Cheap, 8875.1, 12241.9)]
-    [InlineData("최초의 대적자", "easy", DopingKind.Full, 7693.9, 10670.0)]
-    [InlineData("선택받은 세렌", "hard", DopingKind.None, 10868.9, 14929.2)]
-    [InlineData("선택받은 세렌", "hard", DopingKind.Cheap, 9876.5, 13631.8)]
-    [InlineData("선택받은 세렌", "hard", DopingKind.Full, 8579.6, 11906.6)]
+    [InlineData("진 힐라", "hard", DopingKind.None, 4046.9, 5019.0)]
+    [InlineData("진 힐라", "hard", DopingKind.Cheap, 3603.6, 4490.5)]
+    [InlineData("진 힐라", "hard", DopingKind.Full, 3014.0, 3791.4)]
+    [InlineData("검은 마법사", "hard", DopingKind.None, 7434.3, 9221.1)]
+    [InlineData("검은 마법사", "hard", DopingKind.Cheap, 6706.2, 8348.2)]
+    [InlineData("검은 마법사", "hard", DopingKind.Full, 5767.8, 7218.8)]
+    [InlineData("데미안", "hard", DopingKind.None, 2050.4, 2542.6)]
+    [InlineData("데미안", "hard", DopingKind.Cheap, 1793.5, 2237.2)]
+    [InlineData("데미안", "hard", DopingKind.Full, 1433.2, 1812.3)]
+    [InlineData("최초의 대적자", "easy", DopingKind.None, 10332.9, 12817.1)]
+    [InlineData("최초의 대적자", "easy", DopingKind.Cheap, 9373.1, 11669.1)]
+    [InlineData("최초의 대적자", "easy", DopingKind.Full, 8123.3, 10156.2)]
+    [InlineData("선택받은 세렌", "hard", DopingKind.None, 11489.3, 14251.8)]
+    [InlineData("선택받은 세렌", "hard", DopingKind.Cheap, 10440.9, 12998.8)]
+    [InlineData("선택받은 세렌", "hard", DopingKind.Full, 9067.7, 11337.6)]
     public void 필요한_전투력은_맞춘_식과_같다(string name, string difficulty, DopingKind doping, double low, double high)
     {
         var cut = BossCut.Make(Table.Find(name, difficulty)!, Strong, doping, 20)!;
@@ -106,9 +106,10 @@ public class BossCutTests
     }
 
     [Fact]
-    public void 전투력에_따라_넉넉함과_갈림과_부족으로_나뉜다()
+    public void 전투력에_따라_넉넉함과_갈림과_빠듯함과_부족으로_나뉜다()
     {
-        Assert.Equal((BossVerdict.Short, BossVerdict.Varies, BossVerdict.Ample), (At("진 힐라", 0.45), At("진 힐라", 1), At("진 힐라", 2.6)));
+        Assert.Equal((BossVerdict.Short, BossVerdict.Tight, BossVerdict.Tight), (At("진 힐라", 0.6), At("진 힐라", 0.65), At("진 힐라", 0.99)));
+        Assert.Equal((BossVerdict.Varies, BossVerdict.Varies, BossVerdict.Ample), (At("진 힐라", 1.01), At("진 힐라", 2.4), At("진 힐라", 2.5)));
         // 전투력이 남아도 실패한 기록이 있는 보스는 훨씬 더 남아야 한다.
         Assert.Equal((BossVerdict.Varies, BossVerdict.Ample), (At("데미안", 2.6), At("데미안", 5)));
 

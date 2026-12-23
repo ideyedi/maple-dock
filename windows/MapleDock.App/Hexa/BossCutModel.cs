@@ -28,7 +28,7 @@ internal sealed class BossCutModel(BossTable table, CombatState state, string jo
 
     /// <summary>이 캐릭터에게 식이 덜 맞을 까닭. 없으면 null.</summary>
     public string? Warning { get; } =
-        job is "제논" or "데몬어벤져" ? $"{job}은(는) 12월 17일에 전투력 계산이 바뀌어 더 어긋날 수 있습니다"
+        job is "제논" or "데몬어벤져" ? $"{job}{(job == "제논" ? "은" : "는")} 12월 17일에 전투력 계산이 바뀌어 더 어긋날 수 있습니다"
         : state.Power is < LeastPower or > MostPower ? "이 전투력대에서 혼자 잡은 기록이 적어 더 어긋날 수 있습니다"
         : null;
 
@@ -36,9 +36,9 @@ internal sealed class BossCutModel(BossTable table, CombatState state, string jo
 
     public static string BasisTip =>
         "2026년 6월 18일 패치 뒤에 혼자 20분 안에 잡았다고 올린 기록 77건과 실패 16건에 맞춘 식입니다. 범위의 앞은 잡은 사람들만, 뒤는 실패까지 넣어 셈한 값입니다.\n"
-        + "노도핑은 버프 물약 없이 본인 스킬과 길드 스킬만, 흙도핑은 세이람의 영약·익스트림 레드(블루)·반짝이는 빨간별까지입니다. 노도핑이라고 밝힌 클리어 기록은 없어 도핑의 효과만큼 셈해서 뺐습니다.\n"
+        + "노도핑은 버프 물약 없이 본인 스킬과 길드 스킬만, 흙도핑은 세이람의 영약·익스트림 레드(블루)·반짝이는 빨간별까지입니다. 노도핑과 전투력을 함께 밝힌 클리어 기록이 없어 도핑의 효과만큼 셈해서 뺐습니다.\n"
         + "다른 사이트의 컷은 대개 풀도핑이 바탕이라 이보다 낮습니다. 칸에 마우스를 올리면 풀도핑일 때의 값도 보입니다.\n"
-        + "직업과 숙련도, HEXA와 스킬 레벨은 셈에 없습니다. HEXA를 많이 올렸으면 실제로는 더 쉽습니다.\n"
+        + "기록은 스스로 올린 것이고 셋에 하나는 레테입니다. 직업과 숙련도, HEXA와 스킬 레벨은 셈에 없습니다. HEXA를 많이 올렸으면 실제로는 더 쉽습니다.\n"
         + "입장 레벨과 제한 시간은 넥슨 공식 안내, 보스의 HP·방어율·포스는 MapleStory Wiki(CC BY-NC-SA 3.0)의 커뮤니티 추정치입니다. 익스트림 세렌 2페이즈의 HP만 mitemprice.kr의 값으로 셈했습니다.";
 
     /// <summary>표에 없는 보스는 null.</summary>
@@ -52,7 +52,7 @@ internal sealed class BossCutModel(BossTable table, CombatState state, string jo
         var shortage = boss.Force != BossForce.None && owned < required ? $"포스 -{required - owned}" : null;
         List<string> facts =
         [
-            $"데미지가 {string.Join(" → ", boss.Phases.Select(phase => $"{BossCut.Landed(boss.Force, phase, state) * 100:0}%").Distinct())} 들어갑니다(레벨·방어율·포스)",
+            $"데미지가 {string.Join(" → ", boss.Phases.Select(phase => $"{BossCut.Landed(boss.Force, phase, state) * 100:0}%").Distinct())} 들어갑니다(레벨 보너스까지 넣은 값)",
             .. boss.Note is { } note ? [note] : (string[])[],
             .. boss.Force != BossForce.None ? [$"{(boss.Force == BossForce.Arcane ? "아케인포스" : "어센틱포스")} {owned} / {required}"] : (string[])[],
             $"HP 약 {HpText(boss.Hp)} · {table.Minutes}분 · 최대 {boss.Party}명",
@@ -62,8 +62,8 @@ internal sealed class BossCutModel(BossTable table, CombatState state, string jo
             var (text, tip) = lack switch
             {
                 BossLack.Level => ("레벨 부족", "레벨이 너무 낮아 데미지가 들어가지 않습니다"),
-                BossLack.Force => ("포스 부족", "포스가 모자라 데미지가 절반도 들어가지 않습니다"),
-                _ => ("방무 부족", "스탯창의 방어율 무시로는 데미지가 절반도 들어가지 않습니다. 스킬에 붙은 방어율 무시는 스탯창에 없어 실제와 다를 수 있습니다"),
+                BossLack.Force => ("포스 부족", "방어율과 포스로 데미지가 절반 넘게 깎입니다. 포스가 더 모자랍니다"),
+                _ => ("방무 부족", "방어율과 포스로 데미지가 절반 넘게 깎입니다. 방어율 무시가 더 모자랍니다. 스킬에 붙은 방어율 무시는 스탯창에 없어 실제와 다를 수 있습니다"),
             };
             return Blocked(text, string.Join('\n', [tip, .. facts]), shortage);
         }
@@ -76,15 +76,15 @@ internal sealed class BossCutModel(BossTable table, CombatState state, string jo
         [
             .. hasCut
                 ? [$"혼자 {table.Minutes}분에 잡는 데 필요한 전투력", $"노도핑 {Range(none)}", $"흙도핑 {Range(cheap)}", $"풀도핑 {Range(full)} (다른 사이트의 컷은 대개 이 기준)"]
-                : (string[])["전투력보다 다른 것이 성패를 갈라 필요 전투력을 보이지 않습니다"],
+                : (string[])["셈한 값이 실제 기록과 맞지 않는 보스라 필요 전투력을 보이지 않습니다"],
             boss.Clears > 0 ? $"이 보스를 혼자 잡은 기록 {boss.Clears}건이 식에 들어 있습니다" : "이 보스를 혼자 잡은 기록이 없어 다른 보스의 기록에 맞춘 식으로만 셈했습니다",
-            .. boss.Caution == BossCaution.Margin ? ["전투력이 남아도 실패하는 일이 잦은 보스입니다"] : (string[])[],
+            .. boss.Caution == BossCaution.Margin ? ["전투력이 남아도 실패할 수 있는 보스입니다"] : (string[])[],
             .. facts,
         ];
         return new BossCutCell(
             none.Verdict == cheap.Verdict ? [Line("", none)] : [Line("노도핑 ", none), Line("흙도핑 ", cheap)],
             hasCut ? [$"노도핑 {Range(none)}", $"흙도핑 {Range(cheap)}"] : [],
-            string.Join('\n', tips), shortage, cheap.Verdict != BossVerdict.Short);
+            string.Join('\n', tips), shortage, cheap.Verdict is BossVerdict.Ample or BossVerdict.Varies);
     }
 
     private static BossCutCell Blocked(string text, string tip, string? shortage) => new([new BossCutLine(text, ThemeBrushes.Secondary)], [], tip, shortage, false);
@@ -93,6 +93,7 @@ internal sealed class BossCutModel(BossTable table, CombatState state, string jo
     {
         BossVerdict.Ample => new($"{doping}넉넉함", ThemeBrushes.Gain),
         BossVerdict.Varies => new($"{doping}갈림", ThemeBrushes.Star),
+        BossVerdict.Tight => new($"{doping}빠듯함", ThemeBrushes.Maple),
         _ => new($"{doping}부족", ThemeBrushes.Secondary),
     };
 
@@ -104,7 +105,7 @@ internal sealed class BossCutModel(BossTable table, CombatState state, string jo
         var tens = power / 10_000d;
         var step = Math.Pow(10, Math.Max(0, Math.Floor(Math.Log10(Math.Max(1, tens))) + 1 - digits));
         var rounded = Math.Round(tens / step, MidpointRounding.AwayFromZero) * step;
-        return rounded >= 10_000 ? $"{(rounded / 10_000).ToString("#,0.##", CultureInfo.InvariantCulture)}억" : $"{rounded.ToString("#,0", CultureInfo.InvariantCulture)}만";
+        return rounded >= 10_000 ? $"{(rounded / 10_000).ToString("#,0.####", CultureInfo.InvariantCulture)}억" : $"{rounded.ToString("#,0", CultureInfo.InvariantCulture)}만";
     }
 
     private static string HpText(double trillions) => trillions switch

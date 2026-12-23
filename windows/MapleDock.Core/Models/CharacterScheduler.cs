@@ -57,16 +57,14 @@ public sealed record SchedulerEntry(
     };
 
     /// <summary>보스 난이도. 영어로 온다. 모르는 값은 온 그대로 둔다.</summary>
-    public string? DifficultyLabel => LabelOf(Difficulty);
-
-    public static string? LabelOf(string? difficulty) => difficulty?.ToLowerInvariant() switch
+    public string? DifficultyLabel => Difficulty?.ToLowerInvariant() switch
     {
         "easy" => "이지",
         "normal" => "노멀",
         "hard" => "하드",
         "chaos" => "카오스",
         "extreme" => "익스트림",
-        _ => difficulty,
+        _ => Difficulty,
     };
 
     internal static SchedulerEntry Read(JsonElement json)
