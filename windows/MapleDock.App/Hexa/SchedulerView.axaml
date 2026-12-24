@@ -110,7 +110,7 @@
                             <Panel Width="44" Height="44">
                               <Border CornerRadius="10" ClipToBounds="True" Background="{StaticResource RaisedBrush}">
                                 <Panel Opacity="{Binding PortraitOpacity}">
-                                  <TextBlock Classes="secondary" Text="{Binding Initial}" FontSize="18" FontWeight="SemiBold"
+                                  <TextBlock Classes="secondary" Text="{Binding Initial}" FontSize="18" FontWeight="SemiBold" AutomationProperties.AccessibilityView="Raw"
                                              HorizontalAlignment="Center" VerticalAlignment="Center"
                                              IsVisible="{Binding #Face.Source, Converter={x:Static ObjectConverters.IsNull}}" />
                                   <shared:BossPortrait x:Name="Face" Boss="{Binding FullName}" Stretch="UniformToFill"
@@ -119,7 +119,7 @@
                               </Border>
                               <Border Width="18" Height="18" CornerRadius="9" Background="{StaticResource MapleBrush}" Margin="0,0,-4,-4"
                                       HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding IsComplete}">
-                                <shared:LineIcon Data="{StaticResource CheckIcon}" Width="12" Height="12" Foreground="White" HorizontalAlignment="Center" />
+                                <shared:LineIcon Data="{StaticResource CheckIcon}" Width="12" Height="12" Foreground="{StaticResource OnMapleBrush}" HorizontalAlignment="Center" />
                               </Border>
                             </Panel>
                             <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">

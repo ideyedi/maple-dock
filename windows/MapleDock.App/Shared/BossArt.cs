@@ -53,17 +53,17 @@ internal static class BossArt
         if (Find(boss) is not { } art) return null;
         if (!Cache.TryGetValue(art.Address, out var loading)) Cache[art.Address] = loading = Fetch(art.Address);
         var faces = await loading;
-        // 실패한 것은 다음에 다시 받는다.
+        // 받지 못한 것은 다음에 다시 받는다. 받았는데 자를 수 없으면 비워 두고, 큰 그림을 되풀이해 받지 않는다.
         if (faces is null) Cache.Remove(art.Address);
-        return faces?[art.Face];
+        return faces?.GetValueOrDefault(art.Face);
     }
 
     private static async Task<Dictionary<PixelRect, Bitmap>?> Fetch(Uri address)
     {
         PixelRect[] faces = [.. Faces.Values.Where(art => art.Address == address).Select(art => art.Face)];
-        return await RemoteImage.FetchBytes(address) is { } body && await Task.Run(() => Cut(body, faces)) is { } cut
-            ? cut.ToDictionary(face => face.Key, face => ToBitmap(face.Key.Size, face.Value))
-            : null;
+        if (await RemoteImage.FetchBytes(address) is not { } body) return null;
+        var cut = await Task.Run(() => Cut(body, faces));
+        return cut?.ToDictionary(face => face.Key, face => ToBitmap(face.Key.Size, face.Value)) ?? [];
     }
 
     private static Bitmap ToBitmap(PixelSize size, byte[] pixels)

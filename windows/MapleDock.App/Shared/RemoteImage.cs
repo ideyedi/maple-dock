@@ -17,8 +17,9 @@ public sealed class RemoteImage : Image
     /// <summary>시험할 때 네트워크를 쓰지 않도록 바꿔 끼운다.</summary>
     internal static HttpClient Client { get; set; } = CreateClient(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false });
 
+    /// <summary>보스 얼굴이 든 공지 그림이 4MB 를 넘어, 느린 회선에서도 끝나게 1분을 준다.</summary>
     internal static HttpClient CreateClient(HttpMessageHandler handler) =>
-        new(handler) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = MaxBody };
+        new(handler) { Timeout = TimeSpan.FromMinutes(1), MaxResponseContentBufferSize = MaxBody };
 
     public Uri? Address
     {
