@@ -118,6 +118,8 @@ await once(server, "listening");
 
 chrome = spawn(CHROME, [
     "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${PROFILE}`, "--no-first-run", "--disable-component-update",
+    // 리눅스의 창 없는 Chrome 은 마우스가 없다고 알린다. 올려 보는 시험을 하게 있다고 정한다.
+    "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
     "--ignore-certificate-errors", `--host-resolver-rules=${["open.api.nexon.com", ...HOMEPAGES].map(host => `MAP ${host}:443 127.0.0.1:${server.address().port}`)}`, "about:blank"], { stdio: "ignore" });
 chrome.on("exit", () => { throw new Error("Chrome 이 꺼졌습니다."); });
 let target;
@@ -316,7 +318,7 @@ ok("칸에 이름이 뜸", await ev(`${gear.slot("모자")}.title`) === "모자:
 ok("비교 세 줄", await gear.rows() === "1 적용 중,시험용 무기 1,★8,유니크|2,시험용 무기 2,★13,레어|3,시험용 무기 3,★4,에픽" || await gear.rows());
 await loaded(); ok("숨은 프리셋의 그림은 아직 받지 않음", await ev(`[...document.querySelectorAll(".preset[hidden] img")].length > 40 && [...document.querySelectorAll(".preset[hidden] img")].every(x => !x.complete)`));
 await gear.pick("모자"); ok("칸을 누르면 상세가 바뀜", await gear.detail() === "시험용 모자 1" && await gear.chosen() === "모자");
-ok("기간은 보는 곳의 시각", (await text(".detail:not([hidden]) .expiry")) === await ev(`(() => { const t = new Date("2030-01-02T23:59+09:00"), two = n => String(n).padStart(2, "0"); return \`${"${t.getFullYear()}년 ${t.getMonth() + 1}월 ${t.getDate()}일 ${two(t.getHours())}:${two(t.getMinutes())}까지"}\`; })()`), await text(".detail:not([hidden]) .expiry"));
+ok("기간은 한국 시각", await text(".detail:not([hidden]) .expiry") === "2030년 1월 2일 23:59까지", await text(".detail:not([hidden]) .expiry"));
 await gear.preset(2); ok("프리셋을 바꿔도 자리가 남음", await gear.detail() === "시험용 모자 2" && await gear.chosen() === "모자" && await text(".preset:not([hidden]) .difference") === "프리셋 1과 다른 자리 25곳을 점으로 표시했습니다." || await text(".preset:not([hidden]) .difference"));
 ok("점 25", await ev(`document.querySelectorAll(".preset:not([hidden]) .differs").length`) === 25); await loaded(); await shot("equipment-preset2-1200");
 await click("#tab-overview"); await click("#tab-equipment"); ok("다른 탭에 다녀와도 고른 것이 남음", await gear.detail() === "시험용 모자 2");
@@ -387,6 +389,13 @@ for (const i of [17, 18, 19, 20]) await go(i);
 cost = await spent(() => go(15)); ok("마지막에 본 다섯 명은 남음", cost === "0 0", cost); cost = await spent(() => go(16)); ok("그보다 먼저 본 캐릭터는 다시 받음", cost === "2 1", cost); await go(20);
 nexon.list = characters.filter((_, i) => i !== 16); await click("#sync"); await until(`!document.querySelector("#sync").disabled`); nexon.list = characters; await click("#sync"); await until(`!document.querySelector("#sync").disabled && document.querySelector('#worlds [data-world=""] .count').textContent === "44"`);
 cost = await spent(() => go(16)); ok("목록에서 사라졌던 캐릭터는 다시 받음", cost === "2 1", cost); cost = await spent(() => go(20)); ok("나머지는 남음", cost === "0 0", cost);
+// 15번은 앞서 본 캐릭터, 20번은 보고 있던 캐릭터다.
+for (const i of [15, 20]) Object.assign(characters[i], { character_name: `새이름${i}`, character_level: 299 });
+await click("#sync"); await until(`!document.querySelector("#sync").disabled`);
+for (const i of [15, 20]) { cost = await spent(() => go(i, `새이름${i}`)); ok(`목록에서 달라진 ${i}번은 다시 받아 사이드바와 같음`, cost === "2 1" && await text("#switcher strong") === `새이름${i}` && await text("#panel-overview .experience strong") === "Lv. 299", cost); }
+cost = await spent(() => go(16)); ok("달라지지 않은 캐릭터는 남음", cost === "0 0", cost);
+for (const i of [15, 20]) Object.assign(characters[i], { character_name: `시험${i}`, character_level: 290 - i * 2 });
+await click("#sync"); await until(`!document.querySelector("#sync").disabled`); await go(20);
 nexon.list = characters.filter((_, i) => i !== 20); await click("#sync"); ok("보던 캐릭터가 사라지면 비우고 고르기로", await until(`${screen} === "picker" && !document.querySelector(".banner")`)); nexon.list = characters; await click("#sync"); await until(`!document.querySelector("#sync").disabled && document.querySelector('#worlds [data-world=""] .count').textContent === "44"`);
 nexon.delays["SECRET-OCID-21"] = 600; await click(`${card(21)} .pick`); await sleep(200); await go(22); cost = await spent(() => go(21)); ok("받다 만 캐릭터는 새로 받음", cost === "2 1" && await ev(`document.querySelector("#notice").hidden`), cost); delete nexon.delays["SECRET-OCID-21"];
 await size(360, 740); await go(17); await ev("scrollTo(0, 200)"); await nextFrame(); await go(18); ok("새로 연 화면은 맨 위", await ev("scrollY") === 0); await go(17); ok("휴대폰에서도 보던 자리", await ev("scrollY") === 200, await ev("scrollY")); await size(1200, 800);

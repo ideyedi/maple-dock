@@ -37,7 +37,7 @@ function openPicker(world) {
 function openCharacter(chosen) {
     show("character");
     picker.setActive(chosen);
-    character.open(chosen.ocid, {
+    character.open(chosen, {
         onBasic: (name, level) => picker.setBasic(chosen, name, level),
         onLook: look => picker.setLook(chosen, look),
         onRejectedKey: forgetKey,

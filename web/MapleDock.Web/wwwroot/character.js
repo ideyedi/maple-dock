@@ -43,11 +43,12 @@ let view;
 /** 앞서 본 캐릭터가 받아 둔 것과 떼어 낸 화면. ocid 로 찾고, 본 지 오래된 것이 앞이다. 이 창의 메모리에만 있다. */
 const seen = new Map();
 
-/** 앞서 본 캐릭터를 다시 열면 받아 둔 화면을 그대로 보인다. onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
-export function open(ocid, { onBasic, onLook, onRejectedKey }) {
+/** 앞서 본 캐릭터를 다시 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
+export function open({ ocid, name, level }, { onBasic, onLook, onRejectedKey }) {
     if (view?.ocid !== ocid) {
         leave();
-        const { panels = {}, ...kept } = seen.get(ocid) ?? { page: "overview", responses: {}, drawn: {}, urgent: 0, scrolled: {} };
+        const last = seen.get(ocid);
+        const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: "overview", responses: {}, drawn: {}, urgent: 0, scrolled: {} };
         seen.delete(ocid);
         if (seen.size === MAX_SEEN) seen.delete(seen.keys().next().value);
         view = {
@@ -64,6 +65,11 @@ export function open(ocid, { onBasic, onLook, onRejectedKey }) {
     }
     select(view.page);
     tabs.find(tab => tab.dataset.page === view.page).focus({ preventScroll: true });
+}
+
+function matches({ responses }, name, level) {
+    const { character_name, character_level } = JSON.parse(responses.basic.body);
+    return character_name === name && character_level === level;
 }
 
 /** 보던 것과 남겨 둔 것을 모두 버린다. */
