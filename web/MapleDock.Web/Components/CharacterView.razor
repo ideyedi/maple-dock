@@ -1,0 +1,88 @@
+<section class="card" aria-labelledby="character-name">
+    <div class="profile">
+        @if (NexonImage.Address(Basic.Image) is { } image)
+        {
+            <img src="@image" alt="" width="96" height="96">
+        }
+        <div>
+            <h2 id="character-name" tabindex="-1">@Basic.Name</h2>
+            <p class="secondary">@Basic.World · @Basic.Job · Lv. @Basic.Level</p>
+            <p class="secondary">길드 @(Basic.Guild ?? "없음")</p>
+        </div>
+    </div>
+    @if (Basic.ExperienceRate is { } rate)
+    {
+        <label class="experience">
+            <span>경험치 @rate%</span>
+            <progress max="100" value="@rate"></progress>
+        </label>
+    }
+    <dl class="power">
+        <dt>전투력</dt>
+        <dd>@(Stat.CombatPower?.ToKoreanGrouped() ?? "-")</dd>
+    </dl>
+    <dl class="stats">
+        @foreach (var (label, value) in StatText.Lines(Stat))
+        {
+            <div>
+                <dt>@label</dt>
+                <dd>@value</dd>
+            </div>
+        }
+    </dl>
+</section>
+<section class="card" aria-labelledby="gear-title">
+    <h2 id="gear-title">장비</h2>
+    @if (Gear.Equipped.Count == 0)
+    {
+        <p class="secondary">착용한 장비가 없습니다.</p>
+    }
+    <ul class="gear">
+        @foreach (var item in Gear.Equipped)
+        {
+            <li>
+                <div class="icon">
+                    @if (NexonImage.Address(item.Icon) is { } icon)
+                    {
+                        <img src="@icon" alt="" loading="lazy">
+                    }
+                </div>
+                <div class="item">
+                    <span class="muted">@item.Slot</span>
+                    <span>@item.Name</span>
+                </div>
+                <div class="enhancement">
+                    @if (item.Starforce > 0)
+                    {
+                        <span class="star">스타포스 @item.Starforce</span>
+                    }
+                    @Grade("잠재", item.Potential)
+                    @Grade("에디셔널", item.AdditionalPotential)
+                </div>
+            </li>
+        }
+    </ul>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public required CharacterBasic Basic { get; set; }
+
+    [Parameter, EditorRequired]
+    public required CharacterStat Stat { get; set; }
+
+    [Parameter, EditorRequired]
+    public required ItemEquipment Gear { get; set; }
+
+    private static RenderFragment? Grade(string kind, Potential? potential) => potential is null ? null :
+        @<span class="@GradeClass(potential.Grade)">@kind @potential.Grade</span>;
+
+    private static string? GradeClass(string grade) => grade switch
+    {
+        "레전드리" => "legendary",
+        "유니크" => "unique",
+        "에픽" => "epic",
+        "레어" => "rare",
+        _ => null,
+    };
+}

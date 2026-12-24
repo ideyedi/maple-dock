@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="NEXON Open API 키로 메이플스토리 캐릭터의 스탯과 장비를 봅니다.">
+    <title>MapleDock</title>
+    <link rel="stylesheet" href="app.css">
+    <script type="module" src="app.js"></script>
+</head>
+<body>
+    <header>
+        <h1>MapleDock</h1>
+        <div id="account-actions" hidden>
+            <button type="button" id="reload">다시 불러오기</button>
+            <button type="button" id="forget-key">키 지우기</button>
+        </div>
+    </header>
+    <main>
+        <section id="key-setup" aria-labelledby="key-title">
+            <h2 id="key-title">API 키를 넣어 주세요</h2>
+            <p class="secondary">키를 발급받은 넥슨 계정의 캐릭터를 불러옵니다</p>
+            <ol>
+                <li>넥슨 Open API에 로그인합니다</li>
+                <li>애플리케이션 등록에서 메이플스토리를 고르고, 타입은 개발 단계로 둡니다</li>
+                <li>등록하면 키가 발급됩니다. 내 애플리케이션의 상세 페이지에서 복사합니다</li>
+                <li>아래에 붙여 넣고 불러옵니다</li>
+            </ol>
+            <a class="button" href="https://openapi.nexon.com/ko/my-application/create-app/" target="_blank" rel="noopener noreferrer">키 발급받기</a>
+            @* 스크립트가 돌지 않아도 키가 폼으로 나가지 않게 입력칸에 name 을 주지 않는다. *@
+            <form id="key-form">
+                <label for="key">발급받은 키 붙여 넣기</label>
+                <div class="key-row">
+                    <input id="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="key-error key-notice">
+                    <button type="submit" class="primary">불러오기</button>
+                </div>
+                <p id="key-error" class="error" role="alert"></p>
+                <p id="key-notice" class="muted">키는 이 브라우저에만 둡니다. 함께 쓰는 컴퓨터에서는 다 쓴 뒤 키 지우기를 눌러 주세요. 받은 캐릭터 정보는 화면을 그릴 때만 서버를 거치고 저장하지 않습니다.</p>
+            </form>
+            <noscript><p class="error">이 화면은 자바스크립트가 켜져 있어야 쓸 수 있습니다.</p></noscript>
+        </section>
+        <div id="characters"></div>
+        <p id="status" role="status"></p>
+        <div id="character"></div>
+    </main>
+    <footer>
+        <p>Data based on NEXON Open API</p>
+        <p>넥슨과 관련 없는 서비스입니다.</p>
+        <p>API 키는 브라우저에만 남고 우리 서버로 보내지 않습니다.</p>
+    </footer>
+</body>
+</html>

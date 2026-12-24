@@ -14,7 +14,7 @@
 
 | 일 | 브랜치 | 만지는 곳 |
 |---|---|---|
-| 웹 버전 뼈대(Cloud Run) | `feature/web-skeleton` | `web/`, `.github/workflows/web.yml`. `windows/` 는 고치지 않는다 |
+| 웹 버전을 Cloud Run 에 올리고 기능을 채움 | `feature/web-…` | `web/`, `.github/workflows/web.yml`. `windows/` 는 고치지 않는다 |
 
 ## 전할 말
 

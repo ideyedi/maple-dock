@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="../windows/MapleDock.Core/MapleDock.Core.csproj" />
+  <Project Path="MapleDock.Web/MapleDock.Web.csproj" />
+  <Project Path="MapleDock.Web.Tests/MapleDock.Web.Tests.csproj" />
+</Solution>

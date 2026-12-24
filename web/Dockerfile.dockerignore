@@ -1,0 +1,10 @@
+# 이미지에 드는 것만 보낸다.
+*
+!web/Directory.Build.props
+!web/nuget.config
+!web/MapleDock.Web
+!windows/Directory.Build.props
+!windows/nuget.config
+!windows/MapleDock.Core
+**/bin
+**/obj

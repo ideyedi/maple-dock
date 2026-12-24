@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <!-- 화면은 서버가 그린 HTML 뿐이라 Blazor 의 스크립트가 필요 없다. -->
+    <RequiresAspNetWebAssets>false</RequiresAspNetWebAssets>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 웹은 저장하지 않는다. Core 에 딸려 오는 SQLite 의 플랫폼별 파일(32MB)은 뺀다. -->
+    <ProjectReference Include="../../windows/MapleDock.Core/MapleDock.Core.csproj" ExcludeAssets="native" />
+    <InternalsVisibleTo Include="MapleDock.Web.Tests" />
+  </ItemGroup>
+</Project>
