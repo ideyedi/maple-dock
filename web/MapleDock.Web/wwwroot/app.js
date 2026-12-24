@@ -11,7 +11,10 @@ const keyError = element("key-error");
 const syncButton = element("sync");
 const tools = element("tools");
 const libraryError = element("library-error");
-const screens = ["key-setup", "loading", "offline", "no-characters", "picker", "character"].map(element);
+const screens = ["key-setup", "loading", "offline", "list-failed", "no-characters", "picker", "character"].map(element);
+
+/** 서버는 한동안 부르지 않으면 꺼진다. 이보다 오래 다른 탭에 있다 돌아오면 미리 깨운다. */
+const AWAY = 5 * 60 * 1000;
 
 /** 받는 중인 캐릭터 목록. 새로 부르면 앞의 것을 버린다. */
 let syncing;
@@ -68,8 +71,13 @@ async function sync() {
             forgetKey(error.message);
             return;
         }
-        libraryError.textContent = messageOf(error);
-        if (isFirst) show(error.isOffline ? "offline" : "no-characters");
+        if (isFirst && !error.isOffline) {
+            element("list-failed").querySelector("p").textContent = messageOf(error);
+            show("list-failed");
+        } else {
+            libraryError.textContent = messageOf(error);
+            if (isFirst) show("offline");
+        }
     }
     if (syncing === mine) syncButton.disabled = false;
 }
