@@ -289,6 +289,25 @@ test("뒤에서 하는 호출을 그만두면 기다리던 다시 부르기도 �
     }
 });
 
+test("한 건이 거절되면 다시 부르기를 기다리던 다른 건도 바로 끝난다", async () => {
+    // a 가 2초를 기다리는 사이와, 또 실패해 10초를 기다리는 사이에 b 가 거절된다.
+    for (const [failures, later] of [[1, 500], [2, 2500]]) {
+        await pass(6000);
+        requests = [];
+        replies = [...Array(failures).fill(refusal(500)), refusal(400, "OPENAPI00005")];
+        const { signal } = new AbortController();
+        let ended;
+        receiveEach(["a", "b"], async (name, stopping) => {
+            if (name === "b") await new Promise(resolve => setTimeout(resolve, later));
+            return call(signal, { name, stopping, isBackground: true });
+        }).then(result => ended = result);
+        await pass(later + LATENCY + 50);
+        assert.ok(ended?.failure.isKeyRejected, `${failures}번 실패한 뒤`);
+        await pass(15_000);
+        assert.equal(names(), "a".repeat(failures) + "b");
+    }
+});
+
 test("다시 부르기를 기다리는 사이에 키를 지우면 보내지 않는다", async () => {
     replies = [OVER_LIMIT];
     const view = new AbortController();

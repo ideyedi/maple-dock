@@ -532,8 +532,8 @@ progress::-moz-progress-bar { background: var(--maple); }
 .enhancement-body { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 0; padding: 16px; }
 .enhancement-controls, .enhancement-fetch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .enhancement-fetch { column-gap: 10px; }
-.select { position: relative; min-width: 0; }
-.select select { appearance: none; min-width: 140px; max-width: min(100%, 240px); height: 32px; padding: 0 32px 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: inherit; font: inherit; text-overflow: ellipsis; }
+.select { position: relative; min-width: 0; max-width: min(100%, 240px); }
+.select select { appearance: none; width: 100%; min-width: 140px; height: 32px; padding: 0 32px 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: inherit; font: inherit; text-overflow: ellipsis; }
 .select .line-icon { position: absolute; top: 8px; right: 8px; color: var(--secondary); pointer-events: none; }
 .enhancement-parts, .enhancement-tables { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; }
 .enhancement-totals { display: flex; flex-wrap: wrap; gap: 14px 32px; }

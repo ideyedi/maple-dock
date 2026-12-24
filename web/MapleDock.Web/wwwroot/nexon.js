@@ -151,8 +151,9 @@ const takeTurn = (ticket, signals) => new Promise((resolve, reject) => {
  */
 export async function callNexon(path, signal, { stopping, isBackground = false } = {}) {
     const ticket = ++lastTicket;
+    const signals = [signal, stopping];
     const callInTurn = async () => {
-        await takeTurn(ticket, [signal, stopping]);
+        await takeTurn(ticket, signals);
         return callOnce(path, signal);
     };
     // 앞에서 하는 호출은 callOnce 가 다음 차례를 미뤄 두었으므로 여기서 더 기다리지 않는다.
@@ -162,19 +163,20 @@ export async function callNexon(path, signal, { stopping, isBackground = false }
         } catch (error) {
             if (!(isBackground ? error.isTransient : error.isOverLimit)) throw error;
         }
-        if (wait > 0) await pause(wait, signal);
+        if (wait > 0) await pause(wait, signals);
     }
     return callInTurn();
 }
 
 /** 그만두면 바로 끝난다. 끊긴 호출도 네트워크 오류로 와서, 이미 그만둔 것인지부터 본다. */
-async function pause(milliseconds, signal) {
-    signal.throwIfAborted();
+async function pause(milliseconds, signals) {
+    const check = () => signals.forEach(signal => signal?.throwIfAborted());
+    check();
     await new Promise(resolve => {
         setTimeout(resolve, milliseconds);
-        signal.addEventListener("abort", resolve, { once: true });
+        for (const signal of signals) signal?.addEventListener("abort", resolve, { once: true });
     });
-    signal.throwIfAborted();
+    check();
 }
 
 /** 받은 적이 없으면(undefined) 거짓이다. */

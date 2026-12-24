@@ -627,8 +627,13 @@ await history.fetch(); await history.received(1); await forget(); const forgotte
 await submit(KEY); await until(`${screen} === "character"`); await idle(); await showEnhancement(); ok("다음 키에서 앞의 이력이 보이지 않음", await guide() === "받아 둔 강화 이력이 없습니다" && await history.notice() === "");
 nexon.answers = { starforce: { body: '{"count":0,"starforce_history":[]}' }, cube: { body: '{"count":0,"next_cursor":""}' } }; await click("#enhancement [data-days='7']"); await history.fetch(); await history.done(15000); ok("강화하지 않은 기간", await guide() === "이 기간에는 강화하지 않았습니다", await guide()); await shot("enhancement-idle-1200");
 nexon.answers = { cube: { body: "{}" } }; await click("#enhancement [data-days='30']"); await history.fetch(); await history.done(); ok("풀리지 않는 응답은 0건으로 세지 않음", (await history.notice()).startsWith("응답을 해석하지 못했습니다.") && await history.status() === "호출 67건 이상", `${await history.notice()} ${await history.status()}`);
-nexon.answers = { cube: { body: JSON.stringify({ count: 1, cube_history: [{ ...historyOf("cube", new Date(Date.parse(nexon.lastDay) - 7 * DAY).toISOString().slice(0, 10), 1).cube_history[0], cube_type: HTML_NAME, character_name: HTML_NAME }] }) } }; await history.fetch(); await history.done();
+nexon.answers = { cube: { body: JSON.stringify({ count: 1, cube_history: [HTML_NAME, LONG_NAME].map((name, n) => ({ ...historyOf("cube", new Date(Date.parse(nexon.lastDay) - 7 * DAY).toISOString().slice(0, 10), 1).cube_history[n], cube_type: HTML_NAME, character_name: name })) }) } }; await history.fetch(); await history.done();
 ok("이력의 HTML 도 글자", (await history.rows("potential")).startsWith(HTML_NAME) && await ev(`!document.querySelector("#enhancement b, #enhancement [data-rows] img")`), await history.rows("potential")); nexon.answers = {};
+for (const w of [1200, 360, 320]) {
+    await size(w, 800); const [width, inset] = await ev(`(() => { const [list, arrow] = [...document.querySelector("#enhancement .select").children].map(x => x.getBoundingClientRect()); return [list.width, list.right - arrow.right]; })()`);
+    ok(`이름이 길어도 화살표가 고르는 칸 안에 ${w}`, width === 240 && inset === 8, `${width} ${inset}`);
+}
+await size(1200, 800);
 nexon.mode = "OPENAPI00005"; await history.fetch(); ok("이력을 받다 키가 거절되면 입력으로", await until(`${screen} === "key-setup" && document.querySelector("#key-error").textContent.includes("올바르지") && !document.querySelector("#enhancement tbody tr")`));
 
 // 목록이 없어도 쓴다
