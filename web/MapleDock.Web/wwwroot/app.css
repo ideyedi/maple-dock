@@ -77,7 +77,8 @@ a { color: inherit; }
 .error { color: var(--error); }
 .star { color: var(--star); }
 .world-icon { flex: none; image-rendering: pixelated; }
-.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* 폭이 모자라 그림만 남은 버튼과 탭의 글자도 화면 읽기에는 남긴다. */
+.visually-hidden, [data-fit~=action-icons] #refresh span, [data-fit~=tab-icons] .tab-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .line-icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
@@ -114,6 +115,8 @@ button:disabled { border-color: transparent; background: var(--surface); color: 
 .choice { height: 30px; padding: 0 12px; border-color: transparent; background: transparent; color: var(--secondary); }
 .choice:hover { border-color: transparent; background: var(--hover); color: var(--primary); }
 .choice[aria-pressed=true] { background: var(--raised); color: var(--primary); }
+/* 여럿 가운데 하나를 고르는 .choice 의 줄 */
+.choices { display: flex; flex-wrap: wrap; gap: 4px; }
 
 /* 왼쪽 목록 */
 aside { display: flex; flex-direction: column; min-height: 0; background: var(--sidebar); }
@@ -206,7 +209,12 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 [role=tab]:hover { background: var(--hover); color: var(--secondary); }
 [role=tab][aria-selected=true] { background: var(--raised); color: var(--primary); }
 [role=tab][aria-selected=true]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--maple); }
-#refresh { height: 32px; padding: 0 10px; }
+#refresh { flex: none; height: 32px; padding: 0 10px; border: 0; }
+/* 좁으면 버튼 글자, 탭 글자, 탭 여백 차례로 줄인다(tabs.js). */
+[data-fit~=action-icons] #refresh { padding: 0 8px; }
+[data-fit~=tab-icons] [role=tab] { padding: 0 6px; }
+[data-fit~=tight] [role=tablist] { gap: 0; }
+[data-fit~=tight] [role=tab] { padding: 0 4px; }
 #notice { flex: none; margin: 0 16px 8px; padding: 8px 20px; border-bottom: 1px solid var(--line); border-radius: 8px; background: var(--maple-soft); font-size: 13px; }
 
 .banner { position: relative; isolation: isolate; flex: none; overflow: hidden; border-radius: 14px; background: var(--banner); color: var(--banner-text); }
@@ -267,6 +275,8 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .track { fill: var(--raised); }
 .fill { fill: var(--maple); }
 .tick { fill: var(--sidebar); }
+.gauge { display: block; }
+.gauge .track { fill: var(--line); }
 
 /* 장비. 왼쪽에 프리셋과 칸, 오른쪽에 고른 장비를 두고 따로 민다. */
 #panel-equipment { container-type: inline-size; }
@@ -280,7 +290,6 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .epic { --grade: var(--grade-epic); }
 .rare { --grade: var(--grade-rare); }
 .grade { color: var(--grade, var(--secondary)); }
-.presets { display: flex; gap: 4px; }
 .preset { display: grid; gap: 12px; }
 .difference { margin-top: -4px; font-size: 12px; }
 /* 고른 칸의 테두리가 칸 밖으로 3 나오므로 그만큼 비워 둔다. */
@@ -312,7 +321,6 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .range { display: grid; grid-template-columns: 72px minmax(0, 1fr) 28px; align-items: center; gap: 10px; font-size: 12px; }
 .range svg { justify-self: center; min-width: min(200px, 100% + 28px); }
 .range .number { text-align: right; }
-.range .track { fill: var(--line); }
 .range .fill { fill: var(--star); }
 .grades { display: table; border-spacing: 0; table-layout: fixed; width: 100%; }
 .grades :is(th, td) { padding: 0 0 6px; text-align: right; font-weight: 400; vertical-align: baseline; }
@@ -359,6 +367,29 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .comparison li { display: grid; grid-template-columns: 68px minmax(0, 1fr) auto auto; align-items: baseline; gap: 12px; }
 .comparison li > :nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* 심볼과 HEXA */
+.sections, .sections section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.sections section { gap: 12px; }
+.tile-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.tile-line > :last-child:not(:first-child) { flex: none; }
+/* 폭이 남아도 카드를 늘리지 않는다. */
+.tile-list { display: flex; flex-wrap: wrap; gap: 12px; }
+.tile { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; width: 250px; }
+.tile-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.symbol { gap: 10px; }
+.symbol-head { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 12px; }
+.symbol-icon { display: grid; place-items: center; height: 52px; border: 1px solid var(--line); border-radius: 8px; background: var(--background); }
+.symbol-icon img { object-fit: contain; image-rendering: pixelated; }
+.symbol-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.symbol-text .number, .symbol-stats, .stat-grade { font-size: 12px; }
+.tile-growth { display: grid; gap: 4px; font-size: 11px; }
+.tile-head { gap: 8px; font-weight: 500; }
+.tile-level { color: var(--maple); font-weight: 400; }
+.tile-level.maxed { color: var(--star); }
+.hexa-stat { width: 280px; }
+.hexa-stat dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.gauge.maxed .fill { fill: var(--star); }
+
 .notices { display: block; height: auto; }
 .notices main { max-width: 760px; margin: 0 auto; padding: 16px; gap: 12px; }
 .notices h1 { font-size: 14px; }
@@ -378,8 +409,8 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
     .gear > :first-child > * { max-width: none; }
 }
 
-/* 휴대폰. 데스크톱에는 없는 폭이라 같은 재료로 사이드바를 위쪽 줄로 접고, 창 대신 문서를 밀어 본다. */
-@media (max-width: 700px) {
+/* 휴대폰. 데스크톱에는 없는 크기라 같은 재료로 사이드바를 위쪽 줄로 접고, 창 대신 문서를 밀어 본다. 가로로 들면 높이가 모자란다. */
+@media (max-width: 700px), (max-height: 500px) {
     body { display: flex; flex-direction: column; height: auto; min-height: 100vh; min-height: 100dvh; }
     aside { display: contents; }
     button:not([data-summary], #switcher), .button, footer a { min-height: 32px; }
@@ -405,6 +436,10 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
     .gear > .scroll, .preset { display: contents; }
     .statistics { order: 1; }
     .detail header, .comparison { scroll-margin-bottom: 52px; }
+    /* 한 칸짜리 카드 옆이 비지 않게 폭을 채운다. 도구 설명을 볼 수 없으니 이름은 줄을 바꿔 다 보인다. */
+    .tile-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); }
+    .tile { width: auto; }
+    .tile-name { white-space: normal; }
     .experience { position: sticky; bottom: 0; }
     /* 이보다 작으면 iOS 가 입력칸을 누를 때 화면을 확대한다. */
     #key { height: 36px; font-size: 16px; }

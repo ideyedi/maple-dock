@@ -1,0 +1,214 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace MapleDock.Web.Tests;
+
+public sealed class SymbolsHexaTests(WebApplicationFactory<Program> factory) : FragmentTests(factory)
+{
+    /// <summary>경험치 바도 class="fill" 이라 막대는 이 안만 본다.</summary>
+    private const string GaugeWidth = "class=\"gauge(?s:.*?)class=\"fill\" width=\"([^\"]*)\"";
+
+    private static string Symbols(params object[] symbols) => JsonSerializer.Serialize(new { symbol = symbols });
+
+    private static object Symbol(string name, int force) => new { symbol_name = name, symbol_force = force.ToString() };
+
+    private static string Matrix(params (string Name, int Level, string Type)[] cores) => JsonSerializer.Serialize(new
+    {
+        character_hexa_core_equipment = cores.Select(core => new { hexa_core_name = core.Name, hexa_core_level = core.Level, hexa_core_type = core.Type }),
+    });
+
+    private const string Stat = """
+        {"character_hexa_stat_core":[{"slot_id":"0","main_stat_name":"가","main_stat_level":8,"sub_stat_name_1":"나","sub_stat_level_1":6,"sub_stat_name_2":"다","sub_stat_level_2":7,"stat_grade":21}],
+         "character_hexa_stat_core_3":[{"slot_id":"2","main_stat_name":"라","main_stat_level":1,"sub_stat_name_1":"","sub_stat_level_1":0,"sub_stat_name_2":null,"stat_grade":0}],
+         "preset_hexa_stat_core":[{"slot_id":"0","main_stat_name":"마","main_stat_level":5,"stat_grade":5}]}
+        """;
+
+    private async Task<string> SymbolsPage(string symbols)
+    {
+        var (response, text) = await Post("symbols", Responses(("symbol-equipment", symbols)));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        AssertFramed("symbols", text);
+        return text;
+    }
+
+    private async Task<string> HexaPage(params (string Name, string Response)[] received)
+    {
+        var (response, text) = await Post("hexa", Responses(received));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        AssertFramed("hexa", text);
+        return text;
+    }
+
+    /// <summary>비었어도 배너와 경험치 바가 있다.</summary>
+    private static void AssertFramed(string page, string text)
+    {
+        Assert.Equal([page], Values(text, "data-page=\"([^\"]*)\""));
+        Assert.Contains("class=\"banner thin\"", text);
+        Assert.Contains("class=\"experience number\"", text);
+    }
+
+    [Fact]
+    public async Task 어센틱심볼이_먼저이고_합계는_구역마다_적는다()
+    {
+        const string section = "<h3>([^<]*)<", total = "</h3><span[^>]*>([^<]*)<";
+        var text = await SymbolsPage(Symbols(Symbol("아케인심볼 : 가", 220), Symbol("어센틱심볼 : 나", 70), Symbol("아케인심볼 : 다", 110), Symbol("그랜드 어센틱심볼 : 라", 30)));
+        Assert.Equal(["어센틱심볼", "아케인심볼"], Values(text, section));
+        Assert.Equal(["포스 +100", "포스 +330"], Values(text, total));
+        Assert.Equal(["나", "그랜드 라", "가", "다"], Values(text, "class=\"tile-name\">([^<]*)<"));
+
+        Assert.Equal(["아케인심볼"], Values(await SymbolsPage(Symbols(Symbol("아케인심볼 : 가", 220))), section));
+    }
+
+    [Fact]
+    public async Task 심볼의_스탯은_있는_것만_적는다()
+    {
+        var text = await SymbolsPage(Symbols(
+            new { symbol_name = "가", symbol_level = 7, symbol_force = "70", symbol_str = "0", symbol_int = "1700", symbol_drop_rate = "5%", symbol_meso_rate = "0%", symbol_exp_rate = "" },
+            Symbol("나", 0)));
+        Assert.Contains("Lv. 7 · 포스 +70", text);
+        Assert.Equal(["INT +1700 · 드롭 +5%"], Values(text, "class=\"symbol-stats[^>]*>([^<]*)<"));
+    }
+
+    [Fact]
+    public async Task 심볼의_성장을_막대와_글자로_적는다()
+    {
+        var text = await SymbolsPage(Symbols(
+            new { symbol_name = "가", symbol_growth_count = 420, symbol_require_growth_count = 900 },
+            new { symbol_name = "나", symbol_growth_count = 0, symbol_require_growth_count = 0 }));
+        Assert.Equal(["46.67%", "100%"], Values(text, GaugeWidth));
+        Assert.Contains("<span>성장 420 / 900</span><span>47%</span>", text);
+        Assert.Contains("<span>최대 레벨</span><span></span>", text);
+    }
+
+    [Fact]
+    public async Task 심볼_그림은_넥슨_주소만_그린다()
+    {
+        const string nexon = "https://open.api.nexon.com/static/maplestory/item/icon/A";
+        var text = await SymbolsPage(Symbols(new { symbol_name = "가", symbol_icon = nexon }, new { symbol_name = "나", symbol_icon = "https://example.com/icon.png" }));
+        Assert.Equal([nexon], Values(text, "class=\"symbol-icon\">\\s*<img src=\"([^\"]*)\""));
+        Assert.DoesNotContain("example.com", text);
+    }
+
+    [Fact]
+    public async Task 코어는_종류의_차례로_묶고_모르는_종류는_맨_뒤에_모은다()
+    {
+        var text = await HexaPage(("hexamatrix-stat", Stat), ("hexamatrix", Matrix(
+            ("가", 1, "공용 코어"), ("나", 29, "새 코어"), ("다", 30, "스킬 코어"), ("라", 31, "강화 코어"), ("마", 15, "마스터리 코어"), ("바", 1, "다른 코어"), ("사", 3, "스킬 코어"))));
+        Assert.Equal(["적용 중인 HEXA 스탯", "스킬 코어", "마스터리 코어", "강화 코어", "공용 코어", "기타", "프리셋 HEXA 스탯"], Values(text, "<h3>([^<]*)<"));
+        Assert.Equal(["2개", "1개", "1개", "1개", "2개"], Values(text, "</h3><span[^>]*>([^<]*)<"));
+        Assert.Equal(["다", "사", "마", "라", "가", "나", "바"], Values(text, "class=\"tile-name\" title=\"([^\"]*)\""));
+    }
+
+    [Fact]
+    public async Task 만렙부터_색이_바뀌고_막대가_가득_찬다()
+    {
+        var text = await HexaPage(("hexamatrix", Matrix(("가", 29, "스킬 코어"), ("나", 30, "스킬 코어"), ("다", 31, "스킬 코어"))));
+        Assert.Equal(["96.67%", "100%", "100%"], Values(text, GaugeWidth));
+        Assert.Equal(["", "maxed", "maxed"], Values(text, "class=\"gauge ([^\"]*)\""));
+        Assert.Equal(["Lv. 30", "Lv. 31"], Values(text, "class=\"tile-level number maxed\">([^<]*)<"));
+    }
+
+    [Fact]
+    public async Task HEXA_스탯은_없는_등급과_이름을_적지_않는다()
+    {
+        var text = await HexaPage(("hexamatrix-stat", Stat));
+        Assert.Equal(["슬롯 0", "슬롯 2", "슬롯 0"], Values(text, "<h4>([^<]*)<"));
+        Assert.Equal(["등급 21", "등급 5"], Values(text, "class=\"stat-grade secondary\">([^<]*)<"));
+        Assert.Equal(["메인 · 가", "부가 · 나", "부가 · 다", "메인 · 라", "메인 · 마"], Values(text, "<dt[^>]*>([^<]*)<"));
+        Assert.Equal(["Lv. 8", "Lv. 6", "Lv. 7", "Lv. 1", "Lv. 5"], Values(text, "<dd[^>]*>([^<]*)<"));
+    }
+
+    [Theory]
+    [InlineData("{}"), InlineData("""{"symbol":null}"""), InlineData("""{"symbol":[]}""")]
+    public async Task 빈_심볼은_없다고_알린다(string symbols) => Assert.Contains("장착한 심볼이 없습니다", await SymbolsPage(symbols));
+
+    /// <summary>하나를 받지 못했으면 없다고 단정하지 않는다.</summary>
+    [Fact]
+    public async Task 빈_HEXA_는_둘_다_받았을_때만_없다고_알린다()
+    {
+        const string empty = "활성화된 HEXA 코어가 없습니다", unknown = "아직 불러온 HEXA 정보가 없습니다";
+        Assert.Contains(empty, await HexaPage(("hexamatrix", "{}"), ("hexamatrix-stat", """{"character_hexa_stat_core":[]}""")));
+        Assert.Contains(unknown, await HexaPage(("hexamatrix", "{}")));
+        Assert.Contains(unknown, await HexaPage(("hexamatrix-stat", "{}")));
+    }
+
+    [Fact]
+    public async Task 풀리지_않는_HEXA_는_이름을_돌려주고_나머지를_그린다()
+    {
+        const string names = "data-unreadable=\"([^\"]*)\"";
+        var text = await HexaPage(("hexamatrix", Matrix(("가", 1, "스킬 코어"))), ("hexamatrix-stat", "[]"));
+        Assert.Equal(["hexamatrix-stat"], Values(text, names));
+        Assert.Contains("스킬 코어", text);
+
+        text = await HexaPage(("hexamatrix", "1"), ("hexamatrix-stat", "[]"));
+        Assert.Equal(["hexamatrix hexamatrix-stat"], Values(text, names));
+        Assert.Contains("아직 불러온 HEXA 정보가 없습니다", text);
+
+        Assert.DoesNotContain("data-unreadable", await HexaPage(("hexamatrix", "{}")));
+    }
+
+    [Theory]
+    [InlineData("symbols", "{}"), InlineData("symbols", """{"basic":{"character_name":"가"}}"""), InlineData("symbols", """{"symbol-equipment":{}}""")]
+    [InlineData("hexa", "{}"), InlineData("hexa", """{"hexamatrix":{},"hexamatrix-stat":{}}""")]
+    public async Task 꼭_있어야_하는_것이_없으면_400_이다(string fragment, string body) =>
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post(fragment, body)).Response.StatusCode);
+
+    [Theory]
+    [InlineData("""{"symbol":"없음"}"""), InlineData("""{"symbol":[{"symbol_name":"가","symbol_force":"1000000001"}]}""")]
+    public async Task 풀리지_않는_심볼은_400_이다(string symbols) =>
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post("symbols", Responses(("symbol-equipment", symbols)))).Response.StatusCode);
+
+    [Theory]
+    [InlineData(Fragments.MaxItems, HttpStatusCode.OK), InlineData(Fragments.MaxItems + 1, HttpStatusCode.RequestEntityTooLarge)]
+    public async Task 심볼과_HEXA_의_수를_제한한다(int count, HttpStatusCode expected)
+    {
+        static string Empty(int count) => string.Join(',', Enumerable.Repeat("{}", count));
+        Assert.Equal(expected, (await Post("symbols", Responses(("symbol-equipment", $$"""{"symbol":[{{Empty(count)}}]}""")))).Response.StatusCode);
+        // 코어와 두 가지 스탯을 더해 센다.
+        Assert.Equal(expected, (await Post("hexa", Responses(
+            ("hexamatrix", $$"""{"character_hexa_core_equipment":[{{Empty(count - 200)}}]}"""),
+            ("hexamatrix-stat", $$"""{"character_hexa_stat_core":[{{Empty(100)}}],"preset_hexa_stat_core":[{{Empty(100)}}]}""")))).Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task 이름에_든_HTML_은_글자로_보인다()
+    {
+        const string attack = "\"><img src=x onerror=alert(1)>";
+        foreach (var (fragment, name, body) in new[] { ("symbols", "symbol-equipment", Symbols(Symbol(attack, 1))), ("hexa", "hexamatrix", Matrix((attack, 1, "스킬 코어"))) })
+        {
+            var response = await client.PostAsync($"/fragments/{fragment}", new StringContent(Responses((name, body)), Encoding.UTF8, "application/json"), Cancellation);
+            var html = await response.Content.ReadAsStringAsync(Cancellation);
+            Assert.Contains("&lt;img src=x onerror=alert(1)&gt;", html);
+            Assert.DoesNotContain("<img src=x", html);
+        }
+    }
+
+    [Fact]
+    public async Task 조각에_스타일과_스크립트를_적지_않는다()
+    {
+        Assert.DoesNotMatch(InlineCode, await SymbolsPage(Symbols(Symbol("가", 1))));
+        Assert.DoesNotMatch(InlineCode, await HexaPage(("hexamatrix", Matrix(("가", 30, "스킬 코어"))), ("hexamatrix-stat", Stat)));
+    }
+
+    [Fact]
+    public async Task 심볼과_HEXA_를_받았으면_개요의_점검과_요약에도_적는다()
+    {
+        var (_, text) = await Post("overview", Responses(
+            ("stat", Fixture("stat")),
+            ("symbol-equipment", Symbols(new { symbol_name = "아케인심볼 : 가", symbol_force = "220", symbol_require_growth_count = 900 }, Symbol("어센틱심볼 : 나", 70))),
+            ("hexamatrix", Matrix(("가", 30, "스킬 코어"), ("나", 1, "스킬 코어")))));
+        Assert.Contains("성장 중인 심볼 1개", text);
+        Assert.Contains("HEXA 코어 1 / 2 만렙", text);
+        Assert.Contains("아케인포스 +220 / 어센틱포스 +70", Assert.Single(Values(text, "data-summary=\"([^\"]*)\"")));
+    }
+
+    [Fact]
+    public async Task 풀리지_않는_심볼과_HEXA_가_있어도_개요를_그린다()
+    {
+        var (response, text) = await Post("overview", Responses(("stat", Fixture("stat")), ("symbol-equipment", "[]"), ("hexamatrix", "1")));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal((await Post("overview", Responses(("stat", Fixture("stat"))))).Text, text);
+    }
+}

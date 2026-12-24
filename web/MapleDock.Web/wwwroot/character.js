@@ -7,6 +7,8 @@ import { callNexon, messageOf } from "./nexon.js";
 const PAGES = {
     overview: ["basic", "stat"],
     equipment: ["basic", "item-equipment"],
+    symbols: ["basic", "symbol-equipment"],
+    hexa: ["basic", "hexamatrix", "hexamatrix-stat"],
 };
 /** 받아 둔 채로 남길 캐릭터 수. 보고 있는 캐릭터도 센다. */
 const MAX_SEEN = 5;

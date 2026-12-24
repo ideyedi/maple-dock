@@ -12,7 +12,7 @@
     @* 세 프리셋과 모든 상세를 한 번에 보내고, 고른 것만 equipment.js 가 보인다. *@
     <div class="gear" data-preset="@active" data-slot="@slots.IndexOf("무기")">
         <div class="scroll">
-            <div class="presets" role="group" aria-label="프리셋">
+            <div class="choices" role="group" aria-label="프리셋">
                 @foreach (var number in Presets)
                 {
                     <button type="button" class="choice" data-preset="@number">@Gear.PresetTitle(number)</button>
@@ -53,11 +53,6 @@
     </div>
     <ExperienceBar Basic="Basic" />
 </div>
-@* 장비를 받으면 개요의 점검과 요약도 달라져 함께 다시 그린다. *@
-@if (Stat is not null)
-{
-    <OverviewPage Basic="Basic" Stat="Stat" Gear="Gear" />
-}
 
 @code {
     [Parameter, EditorRequired]
@@ -65,10 +60,6 @@
 
     [Parameter, EditorRequired]
     public required ItemEquipment Gear { get; set; }
-
-    /// <summary>개요를 먼저 열지 않았으면 null.</summary>
-    [Parameter]
-    public CharacterStat? Stat { get; set; }
 
     private static readonly int[] Presets = [1, 2, 3];
 

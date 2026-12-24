@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { full, thin } from "../MapleDock.Web/wwwroot/banner.js";
 import { arrange, labelOf, readChoices, saveChoices } from "../MapleDock.Web/wwwroot/choices.js";
 import { neighbor } from "../MapleDock.Web/wwwroot/equipment.js";
+import { fit } from "../MapleDock.Web/wwwroot/tabs.js";
 
 const choices = change => ({ world: "", main: "", hidden: new Set(), ...change });
 const character = (label, world) => ({ label, world });
@@ -98,4 +99,15 @@ test("화살표는 빈 자리를 건너뛰고 줄 밖으로 나가지 않는다"
     assert.equal(from(6, "Up"), 6, "위가 비었고 그 위도 없다");
     assert.equal(from(0, "Down", "Down", "Down"), 10);
     assert.equal(from(10, "Right"), 10);
+});
+
+test("탭 줄은 버튼, 탭, 여백 차례로 줄어든다", () => {
+    // TabBarFit.cs 의 시험(BannerTests.cs)과 같은 탭 아홉과 배지 하나. 웹에는 옥션 버튼이 없어 그만큼 좁은 폭에서 바뀐다.
+    const tabs = [24, 24, 24, 24, 34, 24, 24, 24, 24];
+    const steps = ["action-icons tab-icons tight", "action-icons tab-icons", "action-icons", ""];
+    const at = width => fit(width, tabs, 1, 64);
+    assert.deepEqual([...new Set(Array.from({ length: 700 }, (_, index) => at(360 + index)))], steps);
+    // 바뀌는 폭. 앞은 그 1px 아래다.
+    for (const [index, width] of [388, 707, 781].entries()) assert.deepEqual([at(width - 1), at(width)], [steps[index], steps[index + 1]]);
+    assert.equal(fit(360, [24, 24], 0, 64), "", "탭 둘은 휴대폰에서도 줄이지 않는다");
 });

@@ -1,0 +1,60 @@
+@using MapleDock.App.Hexa
+@{
+    var sections = new SymbolsModel(Symbols).Sections;
+}
+<div class="page-content" data-page="symbols">
+    <CharacterBanner Basic="Basic" />
+    @if (sections.Count > 0)
+    {
+        <div class="scroll" tabindex="0" role="group" aria-label="심볼">
+            <div class="sections">
+                @foreach (var section in sections)
+                {
+                    <section>
+                        <div class="tile-line"><h3>@section.Title</h3><span class="secondary number">@section.ForceText</span></div>
+                        <ul class="tile-list">
+                            @foreach (var symbol in section.Items)
+                            {
+                                <li class="panel tile symbol">
+                                    <div class="symbol-head">
+                                        <span class="symbol-icon">
+                                            @if (NexonImage.Address(symbol.Icon) is { } icon)
+                                            {
+                                                <img src="@icon" alt="" width="40" height="40" loading="lazy">
+                                            }
+                                        </span>
+                                        <div class="symbol-text">
+                                            <strong class="tile-name">@symbol.DisplayName</strong>
+                                            <span class="secondary number">@symbol.LevelForceText</span>
+                                        </div>
+                                    </div>
+                                    @if (symbol.HasStats)
+                                    {
+                                        <p class="symbol-stats secondary number">@symbol.StatText</p>
+                                    }
+                                    <div class="tile-growth secondary number">
+                                        <Gauge Value="symbol.Progress" />
+                                        <div class="tile-line"><span>@symbol.ProgressText</span><span>@symbol.PercentText</span></div>
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+            </div>
+        </div>
+    }
+    else
+    {
+        <Guide Title="장착한 심볼이 없습니다" />
+    }
+    <ExperienceBar Basic="Basic" />
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required CharacterBasic Basic { get; set; }
+
+    [Parameter, EditorRequired]
+    public required SymbolEquipment Symbols { get; set; }
+}

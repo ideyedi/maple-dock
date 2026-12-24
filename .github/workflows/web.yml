@@ -8,6 +8,7 @@ on:
       # 웹이 데스크톱 것을 그대로 쓰거나 견주는 파일.
       - "windows/MapleDock.App/Assets/**"
       - "windows/MapleDock.App/Equipment/EquipmentSlots.cs"
+      - "windows/MapleDock.App/Hexa/SymbolsModel.cs"
       - "windows/MapleDock.App/Overview/StatGroup.cs"
       - "windows/MapleDock.App/Shared/Icons.axaml"
       - "windows/MapleDock.App/Shared/MapleImage.cs"
@@ -25,6 +26,7 @@ on:
       - "windows/MapleDock.Core/**"
       - "windows/MapleDock.App/Assets/**"
       - "windows/MapleDock.App/Equipment/EquipmentSlots.cs"
+      - "windows/MapleDock.App/Hexa/SymbolsModel.cs"
       - "windows/MapleDock.App/Overview/StatGroup.cs"
       - "windows/MapleDock.App/Shared/Icons.axaml"
       - "windows/MapleDock.App/Shared/MapleImage.cs"
