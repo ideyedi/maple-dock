@@ -193,7 +193,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     {
         const string nexon = "https://open.api.nexon.com/static/maplestory/character/look/A";
         var (_, text) = await Post("overview", Responses(("basic", Fixture("basic").Replace("https://example.com/character", nexon)), ("stat", Fixture("stat"))));
-        Assert.Contains($"src=\"{nexon}\"", text);
+        Assert.Contains($"data-address=\"{nexon}\"", text);
         (_, text) = await Post("overview", Responses(("stat", Fixture("stat"))));
         Assert.DoesNotContain("example.com", text);
     }
