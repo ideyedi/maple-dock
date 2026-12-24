@@ -55,6 +55,8 @@ internal static class Fragments
                 Gear = gear,
             });
         }));
+
+        app.MapSkillFragments();
     }
 
     internal static async Task<IResult> RenderAsync(HttpRequest request, Func<byte[], IResult> render)

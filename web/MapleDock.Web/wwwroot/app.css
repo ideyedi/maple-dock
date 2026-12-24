@@ -164,10 +164,10 @@ main > *, .page, .page-content { min-width: 0; min-height: 0; }
 #key-form { display: grid; gap: 12px; }
 #key-form .button { justify-self: start; }
 .key-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-#key { min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--strong-line); border-radius: 8px; background: var(--sidebar); color: inherit; font: inherit; }
-#key::placeholder { color: var(--muted); opacity: .5; }
-#key:hover { border-color: var(--text-control-border-brush-pointer-over); }
-#key:focus { border-color: var(--maple); outline: none; }
+#key, .skill-search input { min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--strong-line); border-radius: 8px; background: var(--sidebar); color: inherit; font: inherit; }
+#key::placeholder, .skill-search input::placeholder { color: var(--muted); opacity: .5; }
+#key:hover, .skill-search input:hover { border-color: var(--text-control-border-brush-pointer-over); }
+#key:focus, .skill-search input:focus { border-color: var(--maple); outline: none; }
 #key-error { margin-top: -4px; }
 #key-error:empty { display: none; }
 
@@ -367,6 +367,42 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .comparison li { display: grid; grid-template-columns: 68px minmax(0, 1fr) auto auto; align-items: baseline; gap: 12px; }
 .comparison li > :nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* 스킬. 왼쪽에 묶음, 오른쪽에 고른 스킬의 설명을 두고 따로 민다. */
+.skills { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 0 16px; container-type: inline-size; }
+.skill-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.skill-tools .choices { column-gap: 2px; }
+.skill-search { display: flex; align-items: center; gap: 4px; width: 240px; }
+.skill-search input { flex: 1; width: 0; }
+.skill-search button { padding: 4px 8px; font-size: 11px; }
+/* 묶음이 들어갈 자리. 비어 있으면 사이도 벌리지 않는다. */
+.skills [data-resource] { display: contents; }
+.skills-empty { flex: 1; display: grid; place-items: center; }
+/* 한 줄 다섯 칸이 412 이고 나머지는 스크롤바의 자리다. */
+.skill-panes { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 428px minmax(0, 1fr); gap: 16px; }
+.skill-panes > .scroll { display: grid; margin-top: 0; padding: 4px 0 16px; scrollbar-width: thin; }
+.skill-list { align-content: start; gap: 24px; }
+.skill-group { display: grid; gap: 10px; }
+.skill-group > h3 { display: flex; align-items: center; gap: 6px; }
+.skill-count { font-weight: 400; }
+.skill-group ul { display: flex; flex-wrap: wrap; gap: 8px; }
+.skill { display: grid; grid-template: 34px minmax(0, 1fr) / minmax(0, 1fr); align-items: stretch; gap: 4px; width: 76px; height: 70px; padding: 6px 4px; border-color: var(--line); background: var(--surface); }
+/* 테두리 1.5. 넓어진 만큼은 그림자로 그려 안의 것이 밀리지 않는다. 배율이 낮으면 데스크톱처럼 2 로 보이게 한다(.slot 과 같다). */
+.skill[aria-pressed=true] { border-color: var(--primary); background: var(--raised); box-shadow: inset 0 0 0 .5px var(--primary); }
+@media (resolution < 1.34dppx) {
+    .skill[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--primary); }
+}
+.skill:focus-visible, .skill-detail:focus-visible { outline-offset: -2px; }
+.skill-picture { position: relative; display: grid; place-items: center; }
+.skill-picture img, .skill-frame img { object-fit: contain; image-rendering: pixelated; }
+.skill-level { position: absolute; right: 0; bottom: 0; padding: 1px 3px; border-radius: 4px; background: var(--background); font-size: 10px; font-weight: 600; }
+.skill-name { align-self: center; overflow: hidden; color: var(--secondary); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.skill[aria-pressed=true] .skill-name { color: var(--primary); }
+.skill-head { display: flex; align-items: center; gap: 16px; }
+.skill-head > :last-child { display: grid; gap: 4px; min-width: 0; }
+.skill-head h3 { font-size: 19px; }
+.skill-frame { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border: 1px solid var(--line); border-radius: 8px; background: var(--background); }
+.skill-effect, .skill-summary { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); white-space: pre-wrap; }
+
 .notices { display: block; height: auto; }
 .notices main { max-width: 760px; margin: 0 auto; padding: 16px; gap: 12px; }
 .notices h1 { font-size: 14px; }
@@ -384,6 +420,11 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
     .gear > .scroll { padding-inline: 16px; }
     .gear > :last-child { margin-top: 0; padding-top: 16px; }
     .gear > :first-child > * { max-width: none; }
+}
+
+/* 목록 옆에 설명이 읽힐 자리가 없으면 아래 절반으로 내린다. 데스크톱(SkillsView.axaml.cs)은 양옆 여백 32 까지 넣어 760 으로 잰다. */
+@container (width < 728px) {
+    .skill-panes { grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr); gap: 0; }
 }
 
 /* 휴대폰. 데스크톱에는 없는 크기라 같은 재료로 사이드바를 위쪽 줄로 접고, 창 대신 문서를 밀어 본다. 가로로 들면 높이가 모자란다. */
@@ -415,5 +456,19 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
     .detail header, .comparison { scroll-margin-bottom: 52px; }
     .experience { position: sticky; bottom: 0; }
     /* 이보다 작으면 iOS 가 입력칸을 누를 때 화면을 확대한다. */
-    #key { height: 36px; font-size: 16px; }
+    #key, .skill-search input { height: 36px; font-size: 16px; }
+    .skill-search { width: 100%; }
+    .skill-panes { display: block; }
+    /* 설명은 화면 아래에 붙여 두어 칸을 누를 때마다 보인다. 목록의 끝에서는 제자리에 놓인다. */
+    .skill-detail { position: sticky; bottom: 36px; max-height: 40vh; overflow-y: auto; background: var(--background); }
+    .skill-panes > .skill-detail { padding: 0 0 8px; }
+    .skill { scroll-margin-bottom: calc(40vh + 44px); }
+}
+/* 가로로 들어 옆에 둘 자리가 있으면 설명을 목록 옆에 붙여 둔다. 아래에 붙이면 목록을 거의 가린다. */
+@media (max-height: 500px) {
+    @container (width >= 728px) {
+        .skill-panes { display: grid; grid-template-rows: auto; }
+        .skill-panes > .skill-detail { top: 0; bottom: auto; align-self: start; max-height: calc(100vh - 36px); padding: 4px 0 8px; }
+        .skill { scroll-margin-bottom: 44px; }
+    }
 }

@@ -2,11 +2,14 @@ import { watchBanner } from "./banner.js";
 import { watchGear } from "./equipment.js";
 import { render } from "./fragments.js";
 import { callNexon, messageOf } from "./nexon.js";
+import { openSkills } from "./skills.js";
 
 /** 탭마다 드는 넥슨 응답. */
 const PAGES = {
     overview: ["basic", "stat"],
     equipment: ["basic", "item-equipment"],
+    // 껍데기에 드는 것이다. 스킬은 receiveSkills 가 받는다.
+    skills: ["basic"],
 };
 
 const element = id => document.getElementById(id);
@@ -49,7 +52,7 @@ const panel = page => element(`panel-${page}`);
 function select(page) {
     view.page = page;
     view.error = undefined;
-    if (!view.times[page]) fetchPage(page);
+    if (!view.times[page] || page === "skills" && !view.skills?.isComplete()) fetchPage(page);
     update();
 }
 
@@ -62,7 +65,7 @@ function fetchPage(page, { isRefresh = false } = {}) {
     mine.turn = mine.turn.then(async () => {
         try {
             // 저절로 받을 때는, 차례가 왔을 때 다른 탭을 보고 있으면 부르지 않는다.
-            if (mine === view && (isRefresh || mine.page === page)) await receive(mine, page, isRefresh);
+            if (mine === view && (isRefresh || mine.page === page)) await (page === "skills" ? receiveSkills(mine) : receive(mine, page, isRefresh));
         } catch (error) {
             if (mine !== view) return;
             if (error.isKeyRejected) {
@@ -104,6 +107,26 @@ async function receive(mine, page, isRefresh) {
     mine.onBasic(name, level);
 }
 
+/** 스킬은 응답이 열둘이라 껍데기를 먼저 붙이고 온 묶음부터 보인다. 무엇을 다시 받을지는 skills.js 가 고른다. */
+async function receiveSkills(mine) {
+    if (!mine.skills) {
+        await receive(mine, "skills", false);
+        if (mine !== view) return;
+        mine.skills = openSkills(panel("skills").firstElementChild);
+        update();
+    }
+    const { signal } = mine.closing;
+    const call = (name, stopping) => callNexon(skillAddress(name, mine.ocid), signal, { stopping });
+    await mine.skills.receive(call, (name, body) => render(name, body, signal), () => {
+        if (mine === view) update();
+    });
+}
+
+function skillAddress(name, ocid) {
+    if (name === "link-skill") return `character/link-skill?${new URLSearchParams({ ocid })}`;
+    return `character/skill?${new URLSearchParams({ ocid, character_skill_grade: name.replace("skill-", "") })}`;
+}
+
 function show(content) {
     const { page } = content.dataset;
     for (const slot of content.querySelectorAll(".fetched")) slot.textContent = fetchedText(view.times[page]);
@@ -136,6 +159,13 @@ function update() {
         panel(tab.dataset.page).hidden = !isSelected || !times[page];
     }
     const isFetching = fetching.size > 0;
+    if (view.skills) {
+        view.skills.update(isFetching);
+        const time = view.skills.fetchedAt();
+        const slot = panel("skills").querySelector(".fetched");
+        slot.textContent = isFetching ? "불러오는 중" : time ? fetchedText(time) : "";
+        slot.parentElement.hidden = slot.textContent === "";
+    }
     refresh.disabled = isFetching;
     refresh.querySelector("span").textContent = isFetching ? "불러오는 중" : "새로고침";
     notice.hidden = !error;
