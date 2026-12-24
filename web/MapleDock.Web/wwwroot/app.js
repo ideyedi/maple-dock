@@ -58,6 +58,7 @@ async function sync() {
         if (syncing !== mine) return;
         picker.fill(content, ocids, labels);
         if (picker.isEmpty()) {
+        character.keepOnly(ocids);
             character.close();
             show("no-characters");
         } else if (isFirst) {
