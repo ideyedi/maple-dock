@@ -79,14 +79,14 @@ function fetchPage(page, { isRefresh = false } = {}) {
 }
 
 async function receive(mine, page, isRefresh) {
-    // 하나가 실패하면 차례를 기다리던 나머지도 보내지 않는다.
+    const { signal } = mine.closing;
+    // 하나가 실패하면 차례를 기다리던 나머지는 보내지 않는다.
     const failing = new AbortController();
-    const signal = AbortSignal.any([mine.closing.signal, failing.signal]);
     const query = new URLSearchParams({ ocid: mine.ocid });
     const wanted = PAGES[page].filter(name => isRefresh || !(name in mine.responses));
     const responses = { ...mine.responses };
     try {
-        await Promise.all(wanted.map(async name => responses[name] = await callNexon(`character/${name}?${query}`, signal)));
+        await Promise.all(wanted.map(async name => responses[name] = await callNexon(`character/${name}?${query}`, signal, { stopping: failing.signal })));
     } catch (error) {
         failing.abort();
         throw error;

@@ -22,10 +22,10 @@
 | 12 | `link-skill` | `character/link-skill?ocid=…` |
 
 - 차례는 `SnapshotLoader.AllSkillGradeKeys` 뒤에 링크다. 자바스크립트에 목록을 또 적지 않고, 서버가 껍데기에 그린 자리의 `data-resource` 를 읽는다.
-- **앞의 응답을 받아 그린 뒤에 다음을 부른다.** 공용의 `receiveEach` 가 그렇게 한다. 0.2초 간격으로 보내던 때 이 탭이 429 로 끊긴 적이 있다([design.md](../design.md) "호출"). 멈춰야 하는 오류가 나면 남은 호출도 바로 멎는다.
+- **부르는 것은 제한기에 맡기고, 온 것은 정한 차례로 하나씩 그린다.** 공용의 `receiveEach` 가 그렇게 한다. 0.2초 간격으로 보내던 때 이 탭이 429 로 끊긴 적이 있어([design.md](../design.md) "구조") 제한기는 1150ms 에 다섯 건을 넘기지 않는다. 멈춰야 하는 오류가 나면 아직 보내지 않은 호출은 나가지 않는다.
 - **받은 지 15분이 안 된 것은 다시 부르지 않는다.** 공용의 규칙이다. 자리마다 받은 시각을 두고, 저절로 받을 때나 새로고침할 때나 같은 식으로 고른다. 일부만 실패한 뒤의 새로고침은 빠진 것만 부른다.
 - 처음 열 때 12건, 모두 15분이 지난 뒤의 새로고침도 12건이다. 개요 2건까지 더하면 캐릭터 하나에 14건이다(하루 한도 1,000건).
-- 간격이 230ms 라 다 받는 데 적어도 2.5초 남짓이다. 넥슨의 응답 시간은 재지 못했다.
+- 처음 세 건은 바로, 마지막은 2,530ms 에 나가 다 받는 데 2.6초 남짓이다. 넥슨은 한 건에 55~105ms 에 답했다(개요의 호출로 잼).
 
 ## 서버 조각
 
@@ -218,7 +218,7 @@ export function openSkills(page) {
     function update(isFetching) { /* 아래 "update 가 하는 일" */ }
 
     /**
-     * 받은 지 오래된 것만 차례로 받는다. call 은 넥슨 응답을, draw 는 그 묶음의 HTML 을 준다.
+     * 받은 지 오래된 것만 받아 차례로 그린다. call 은 넥슨 응답을, draw 는 그 묶음의 HTML 을 준다.
      * 하나도 부르지 않았으면 false. 끝난 뒤의 update 는 부른 쪽이 한다.
      */
     async function receive(call, draw, onChange) {
@@ -226,8 +226,8 @@ export function openSkills(page) {
         const isRefresh = resources.every(name => times.has(name));
         const wanted = resources.filter(name => !isRecent(times.get(name)));
         const held = [];
-        const { failure } = await receiveEach(wanted, async name => {
-            const content = await draw(name, await call(name));
+        const { failure } = await receiveEach(wanted, call, async (name, body) => {
+            const content = await draw(name, body);
             if (isRefresh) held.push([name, content]);
             else put(name, content);
             times.set(name, Date.now());
@@ -249,7 +249,7 @@ export function openSkills(page) {
 }
 ```
 
-`receive` 의 반복문은 돌려 본 뒤에 공용의 `receiveEach` 로 바꿔 적었다. 조각의 400·413 도 `isLimited` 라 같은 길로 간다.
+`receive` 의 반복문은 돌려 본 뒤에 공용의 `receiveEach` 로 바꿔 적었다. `call` 은 이름과 `stopping` 을 받는다. 조각의 400·413 도 `isLimited` 라 같은 길로 간다.
 
 `update(isFetching)` 가 하는 일. `character.js` 의 `update()` 가 부르고, 아래 이벤트에서는 마지막에 받은 값을 그대로 쓴다.
 
@@ -387,7 +387,7 @@ export function openSkills(page) {
 - `character.js`
   - `PAGES` 에 `skills: { calls: [] }` 를 둔다. 빠뜨리면 `close()` 가 이 패널을 비우지 않아 앞 캐릭터의 스킬이 남는다.
   - 넥슨 주소를 만드는 줄을 `addressOf` 로 뗀다(일정 탭이 먼저 떼었으면 거기에 더한다). `skill-<차수>` 만 `character/skill` 에 `character_skill_grade` 를 붙인다.
-  - 받기는 `receive` 대신 따로 한다. `basic` 이 없으면 받아 `responses` 에 넣고, 처음이면 `render("skills", …)` 의 껍데기를 `show()` 로 붙인 뒤(배너의 자리를 잡는 `watchBanner` 가 거기 있다) `mine.skills = openSkills(page)` 로 둔다. 그다음 `mine.skills.receive(이름 => callNexon(주소, signal), (이름, 본문) => render(이름, 본문, signal), 바뀜)`.
+  - 받기는 `receive` 대신 따로 한다. `basic` 이 없으면 받아 `responses` 에 넣고, 처음이면 `render("skills", …)` 의 껍데기를 `show()` 로 붙인 뒤(배너의 자리를 잡는 `watchBanner` 가 거기 있다) `mine.skills = openSkills(page)` 로 둔다. 그다음 `mine.skills.receive((이름, stopping) => callNexon(주소, signal, { stopping }), (이름, 본문) => render(이름, 본문, signal), 바뀜)`.
   - `update()` 가 `view.skills?.update(fetching.size > 0)` 를 부른다. 껍데기를 붙인 뒤, 묶음이 올 때마다, 끝난 뒤에 돌아야 한다. 끝은 지금 `fetchPage` 의 `finally` 가 한다. `바뀜` 은 `mine === view` 일 때만 `update()` 를 부른다. 키를 지운 뒤에는 `view` 가 없다.
   - 다시 받을지는 `isBehind` 대신 `isComplete()`, 조회 시각은 `fetchedAt()` 를 쓴다. `receive` 가 `false` 이고 사용자가 누른 새로고침이면 `tellBriefly` 로 15분 알림을 띄운다.
 - `app.css`: 위의 스킬 묶음. `#key` 의 입력칸 모양(700px 아래의 높이 36px, 글자 16px 까지)에 `.skill-search input` 을 더해 함께 쓴다. `input` 으로 넓히면 일정과 기록의 체크 상자까지 바뀐다.
@@ -414,7 +414,7 @@ export function openSkills(page) {
 
 **창 없는 Chrome 과 가짜 넥슨**
 
-1. 12건이 정한 순서로, 앞의 응답이 온 뒤에, 230ms 이상 띄워 나간다. 우리 서버로 간 본문과 주소에 `ocid` 가 없다.
+1. 12건이 정한 순서로 나가고 1150ms 에 다섯 건을 넘지 않는다. 뒤의 것이 먼저 와도 정한 순서로 그린다. 우리 서버로 간 본문과 주소에 `ocid` 가 없다.
 2. `skill-hyperactive` 를 붙잡아 두면 6차·5차가 보이고 고르기와 검색이 된다. 풀면 고른 것·묶음·검색어가 남은 채 채워진다.
 3. `skill-hyperactive` 에 `OPENAPI00009` → 12건을 다 부르고 나머지 묶음과 알림이 보인다. 다시 열면 1건만 부른다. 풀리지 않는 응답도 같다.
 4. `skill-hyperactive` 에 429 → 1초 뒤 한 번 더, 모두 4건에서 멈추고 두 묶음과 알림이 보인다. 네트워크가 끊겨도 받은 묶음이 남는다.
@@ -437,7 +437,7 @@ export function openSkills(page) {
 
 ## 확인하지 못한 것
 
-- 넥슨 응답 시간과 실제 스킬 수·글 길이. 실제 API 를 부르지 않았다. 지어낸 글로 40개를 채운 한 차수는 본문 100KB, 돌아온 HTML 80KB(압축 전)로 상한 1MiB 에 한참 못 미쳤다.
+- 스킬 API 의 응답 시간과 실제 스킬 수·글 길이. 실제로 부르지 않았다. 지어낸 글로 40개를 채운 한 차수는 본문 100KB, 돌아온 HTML 80KB(압축 전)로 상한 1MiB 에 한참 못 미쳤다.
 - 상한 300 을 채운 묶음의 크기는 재지 않았다. 위의 40개로 셈하면 600KB 쯤이다(추측).
 - 키를 헤더에 실어 주소마다 CORS 사전 요청이 한 번 더 간다. 넥슨이 이것도 한도에 세는지 모른다.
 - 데스크톱과 같은 키로 동시에 받으면 초당 한도를 나눠 쓴다. 호출량 초과로 한 번 다시 부르는 것으로 모자라면 받은 데까지 보이고, 새로고침으로 이어 받는다.

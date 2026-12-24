@@ -2,15 +2,15 @@
 
 탭을 나눠 만들기 전에 한 사람이 한 PR 로 넣는 것이다. 이름과 모양은 여기 적은 것 하나로 하고, 탭 문서는 이것이 있다고 보고 적었다. 2026-12-24 의 `web/`(개요, 장비)을 기준으로 했다. 코드와 어긋나면 코드가 맞다.
 
-`receiveEach` 와 3절의 받기 코드(`matchBasic` 은 빼고)는 가짜 넥슨과 가짜 화면을 두고 Node 로 돌려 봤다. 나머지는 돌려 보지 않았다.
+`receiveEach` 는 스킬(12건)과 하루 3건씩의 뒤에서 받기를 가짜 넥슨으로 Node 에서 돌려 봤다. 3절의 받기 코드(`matchBasic` 은 빼고)는 앞의 응답을 기다리던 때의 `receiveEach` 로 돌려 봤다. 나머지는 돌려 보지 않았다.
 
-이미 있어 더하지 않는 것: 230ms 간격, 호출량 초과 때 1초 미루고 한 번 다시 부르기(`isOverLimit`), `.choice`, `node --test MapleDock.Web.Tests/*.test.mjs`, `Assets` 폴더 전체의 연결 허용(`Dockerfile.dockerignore`, `web.yml`).
+이미 있어 더하지 않는 것: 호출의 차례와 간격(세 건까지 바로, 그 뒤 230ms, 1150ms 에 다섯 건), 호출량 초과 때 1초 미루고 한 번 다시 부르기(`isOverLimit`), 아직 보내지 않은 것만 그만두기(`callNexon` 의 `stopping`), 본 캐릭터를 다섯 명까지 남겨 두기(`seen`), `.choice`, `node --test MapleDock.Web.Tests/*.test.mjs`, `Assets` 폴더 전체의 연결 허용(`Dockerfile.dockerignore`, `web.yml`).
 
 ## 1. 정한 것
 
 | 무엇 | 정한 것 | 까닭 |
 |---|---|---|
-| 여러 건 받기 | `receiveEach`. 앞의 응답이 온 뒤에 다음을 부른다 | 데스크톱의 `RefreshEachAsync` 와 같다. 차례가 지켜지고, 멈출 때 오는 중이던 것을 버리지 않으며, 스킬도 같은 것을 쓴다 |
+| 여러 건 받기 | `receiveEach`. 제한기가 보내 주는 대로 부르고, 결과는 부른 차례로 하나씩 쓴다. 계속해도 소용없는 오류면 아직 보내지 않은 것을 그만둔다 | 사용자가 넥슨에서 받는 시간이 느리다고 해 PM 이 정했다(12-24). 앞의 응답을 기다리면 그만큼 늦어진다. 데스크톱의 `RefreshEachAsync` 는 기다린다. 멈출 때 오는 중이던 것은 버리지 않고, 스킬도 같은 것을 쓴다 |
 | 그 자료만의 오류 | `Failure` 의 `isLimited` | Core 의 `IsLimitedToResource` 와 같은 뜻이다. 나머지를 마저 받을지를 이것 하나로 가린다 |
 | 받은 응답 | `responses[이름] = { body, time }`. `body` 는 응답 원문, `time` 은 `Date` | 조회 시각, 15분 규칙, 보스컷의 시각이 모두 응답마다 다르다 |
 | 15분 규칙 | 새로고침도 15분이 안 된 것은 다시 부르지 않는다. 모든 탭이 같고 `isRecent` 하나를 쓴다. 부를 것이 없었으면 5초 동안 알린다 | 데스크톱의 규칙과 문구다. 서버 값도 평균 15분마다 바뀌고, 하루 1,000건을 아낀다 |
@@ -27,7 +27,7 @@
 
 - `Failure` 에 `isLimited` 를 더한다. `OPENAPI00004`, `OPENAPI00009` 에 켠다.
 - 200 인데 JSON 객체가 아닌 본문(`null`, 목록, 깨진 것)은 `isLimited` 인 "응답을 해석하지 못했습니다."로 던진다. 그대로 이어 붙이면 요청 본문 전체가 깨진다.
-- 한 호출은 15초에서 끊는다(`AbortSignal.any([signal, AbortSignal.timeout(15_000)])`). 데스크톱과 같은 시간이다. 차례로 받으므로, 끝내 오지 않는 응답 하나가 뒤의 탭까지 막는다.
+- 한 호출은 보낸 뒤 15초에서 끊는다. 데스크톱과 같은 시간이다. 결과를 차례로 쓰므로, 끝내 오지 않는 응답 하나가 뒤의 탭까지 막는다. 17.4 전의 Safari 에 없는 `AbortSignal.any` 는 쓰지 않는다. `callOnce` 에 `AbortController` 를 두고 `signal` 의 `abort` 와 `setTimeout` 이 그것을 끊게 하고, 끝나면 둘 다 뗀다.
 
 ```js
 /** 서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다. */
@@ -35,27 +35,51 @@ const UPDATE_INTERVAL = 15 * 60 * 1000;
 
 export const isRecent = (time, now = Date.now()) => now - time < UPDATE_INTERVAL;
 
-/** 차례로 받는다. 그 자료만의 오류면 나머지를 마저 받고, 계속해도 소용없는 오류면 멈춘다. 받은 것과 오류를 함께 돌려준다. */
-export async function receiveEach(names, call) {
+/**
+ * 한꺼번에 부르고(보내는 때는 callNexon 이 정한다) 결과는 names 의 차례로 하나씩 take 에 넘긴다.
+ * 그 자료만의 오류면 나머지를 마저 받는다. 계속해도 소용없는 오류면 아직 보내지 않은 것을 그만두고, 보낸 것까지만 받는다.
+ * take 가 돌려준 것과 오류를 함께 돌려준다.
+ */
+export async function receiveEach(names, call, take = (name, result) => result) {
+    const stopping = new AbortController();
     const received = {};
     let failure;
-    for (const name of names) {
-        try {
-            received[name] = await call(name);
-        } catch (error) {
-            if (!error.isLimited) return { received, failure: error };
+    const fail = error => {
+        // 멈춘 뒤의 오류는 멈춰서 난 것이거나 같은 까닭이다.
+        if (stopping.signal.aborted) return;
+        if (error.isLimited) {
             failure ??= error;
+        } else {
+            failure = error;
+            stopping.abort();
+        }
+    };
+    // 차례가 오기 전에 난 오류도 바로 나머지를 멈춘다.
+    const calls = names.map(name => call(name, stopping.signal).then(result => ({ result }), fail));
+    for (const [index, name] of names.entries()) {
+        const answer = await calls[index];
+        if (!answer) continue;
+        try {
+            received[name] = await take(name, answer.result);
+        } catch (error) {
+            fail(error);
+            if (!error.isLimited) break;
         }
     }
     return { received, failure };
 }
 ```
 
+- `call(name, stopping)` 은 `stopping` 을 `callNexon(주소, signal, { stopping })` 에 넘긴다. 넘기지 않으면 멈춘 뒤에도 남은 호출이 나간다.
+- `take` 는 앞의 것이 끝난 뒤에 다음을 부른다. 스킬이 묶음을 정한 차례로 그리고, 우리 서버에 한 번에 하나씩만 보낸다.
+- 호출량 초과로 다시 부르는 호출은 뒤에 부른 것보다 앞에 선다(`callNexon`). 하루 한도를 다 썼으면 그 한 번으로 드러나 나머지 열 건 남짓을 헛되이 보내지 않는다.
+- 스킬 12건은 0, 0, 0, 230, 460, 1150ms 에 나가고 그 뒤는 230ms 씩이다. 마지막은 2,530ms 로 처음부터 고르게 보낸 것과 같다.
+
 `fragments.js`: 400 과 413 만 `isLimited` 인 "응답을 해석하지 못했습니다."로 하고, 나머지는 "화면을 그리지 못했습니다. 잠시 뒤 다시 시도해 주세요."로 한다. 지금은 500 아래가 모두 앞의 문구라 실행 환경이 주는 429 도 여기 걸린다.
 
 ## 3. `character.js`
 
-`view` 에서 `times` 를 빼고 `drawn: {}` 을 둔다. `drawn[탭]` 은 그 탭을 그릴 때 쓴 `responses` 다.
+`view` 에서 `times` 를 빼고 `drawn: {}` 을 둔다. `drawn[탭]` 은 그 탭을 그릴 때 쓴 `responses` 다. 본 캐릭터를 남겨 두는 `open`, `leave` 의 `times` 도 `drawn` 으로 바꾼다. 하나라도 그렸으면 남긴다.
 
 ```js
 /**
@@ -80,8 +104,8 @@ async function receive(mine, page, isRefresh) {
     const wanted = [...new Set(["basic", ...calls])].filter(name =>
         !(name in mine.responses) || isRefresh && calls.includes(name) && !isRecent(mine.responses[name].time));
     if (isRefresh && wanted.length === 0) tellBriefly(mine, "받은 지 15분이 안 돼 다시 부르지 않았습니다. 서버 값도 평균 15분마다 바뀝니다.");
-    const { received, failure } = await receiveEach(wanted, async name =>
-        ({ body: await callNexon(`character/${name}?${query}`, mine.closing.signal), time: new Date() }));
+    const { received, failure } = await receiveEach(wanted, async (name, stopping) =>
+        ({ body: await callNexon(`character/${name}?${query}`, mine.closing.signal, { stopping }), time: new Date() }));
     if (mine !== view) return;
     // 키가 거절됐으면 그리지 않고 키 화면으로 간다.
     if (failure?.isKeyRejected) throw failure;
@@ -262,7 +286,7 @@ private static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement? 
 - `WebTests` 의 `client`, `Cancellation`, `Fixture`, `Responses`, `Values`, `Post`, `InlineCode` 를 탭의 시험 파일이 함께 쓰게 밑 클래스 `FragmentTests` 로 옮긴다. `Responses` 는 이름과 응답의 쌍을 받게 한다.
 - `장비를_그리고_개요를_받았으면_함께_고친다` 를 장비와 개요로 나눈다. 풀리지 않는 장비를 보낸 개요는 200 이다.
 - `nexon.test.mjs`: 객체가 아닌 200, 15초 제한, `fragments.js` 의 400·413 과 429 의 문구.
-- `browser.test.mjs`: `receiveEach` 의 차례, 이어 받기, 멈춤. `isRecent` 의 경계.
+- `nexon.test.mjs`: `receiveEach` 의 차례, 이어 받기, 멈춤(아직 보내지 않은 것은 나가지 않고 보낸 것은 남는다). `browser.test.mjs`: `isRecent` 의 경계.
 
 가짜 넥슨을 둔 브라우저로 볼 것(`e2e.mjs` 에 더한다):
 
@@ -294,7 +318,8 @@ private static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement? 
 
 공용 PR 에는 넣지 않는다. 먼저 하는 쪽이 넣고 뒤의 쪽은 그것을 쓴다.
 
-- **`callNexon(path, signal, { isBackground })`**: 뒤에서 여러 건을 받을 때다. 네트워크 오류, 호출량 초과, 까닭을 모르는 5xx 에 2초, 10초 뒤 두 번까지 다시 부른다(데스크톱의 `CallPriority.Background`). 이것을 가리려고 `Failure` 에 `isTransient` 를 둔다. 인자가 둘인 호출은 지금처럼 호출량 초과만 한 번 다시 부른다. 멈췄는지는 오류가 아니라 `signal.aborted` 로 본다.
+- **`callNexon(path, signal, { isBackground })`**: 뒤에서 여러 건을 받을 때다. 네트워크 오류, 호출량 초과, 까닭을 모르는 5xx 에 2초, 10초 뒤 두 번까지 다시 부른다(데스크톱의 `CallPriority.Background`). 이것을 가리려고 `Failure` 에 `isTransient` 를 둔다. `isBackground` 가 아닌 호출은 지금처럼 호출량 초과만 한 번 다시 부른다. 멈췄는지는 오류가 아니라 `signal.aborted` 로 본다.
+- **수백 건을 받을 때의 간격**: 따로 할 것이 없다. 처음 다섯 건을 앞당겨 보낸 뒤에는 1150ms 안에 늘 다섯 건이 차 있어 저절로 230ms 씩이다. `receiveEach` 에 수백 건을 한꺼번에 넘기지 않고 하루치(3건)씩 부른다. 그래야 그동안 다른 탭을 열어도 많아야 3건 뒤에 끼어든다.
 - **하루 횟수**: 성장 탭이 넣는다([history.md](history.md)). 들어간 뒤에는 강화 통계도 970건에서 함께 멈춘다.
 - **`<progress>` 의 모양**: 160×8, 바탕 `--line`, 채움 `--maple`. `app.css` 에 한 번만 적는다.
 - **`--preset2`**, 그림 `Empty/history.webp`(`empty/history.webp`)
