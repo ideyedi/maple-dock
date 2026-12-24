@@ -79,7 +79,7 @@ export async function receiveEach(names, call, take = (name, result) => result) 
 
 ## 3. `character.js`
 
-`view` 에서 `times` 를 빼고 `drawn: {}` 을 둔다. `drawn[탭]` 은 그 탭을 그릴 때 쓴 `responses` 다. 본 캐릭터를 남겨 두는 `open`, `leave` 의 `times` 도 `drawn` 으로 바꾼다. 하나라도 그렸으면 남긴다.
+`view` 에서 `times` 를 빼고 `drawn: {}` 을 둔다. `drawn[탭]` 은 그 탭을 그릴 때 쓴 `responses` 다. 본 캐릭터를 남겨 두는 `open`, `leave` 의 `times` 도 `drawn` 으로 바꾼다. 하나라도 그렸으면 남긴다. `open` 이 목록의 이름과 레벨을 견주는 `matches` 는 `basic.body` 를 읽게 바꾼다.
 
 ```js
 /**

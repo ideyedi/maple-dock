@@ -371,6 +371,13 @@ for (const i of [17, 18, 19, 20]) await go(i);
 cost = await spent(() => go(15)); ok("마지막에 본 다섯 명은 남음", cost === "0 0", cost); cost = await spent(() => go(16)); ok("그보다 먼저 본 캐릭터는 다시 받음", cost === "2 1", cost); await go(20);
 nexon.list = characters.filter((_, i) => i !== 16); await click("#sync"); await until(`!document.querySelector("#sync").disabled`); nexon.list = characters; await click("#sync"); await until(`!document.querySelector("#sync").disabled && document.querySelector('#worlds [data-world=""] .count').textContent === "44"`);
 cost = await spent(() => go(16)); ok("목록에서 사라졌던 캐릭터는 다시 받음", cost === "2 1", cost); cost = await spent(() => go(20)); ok("나머지는 남음", cost === "0 0", cost);
+// 15번은 앞서 본 캐릭터, 20번은 보고 있던 캐릭터다.
+for (const i of [15, 20]) Object.assign(characters[i], { character_name: `새이름${i}`, character_level: 299 });
+await click("#sync"); await until(`!document.querySelector("#sync").disabled`);
+for (const i of [15, 20]) { cost = await spent(() => go(i, `새이름${i}`)); ok(`목록에서 달라진 ${i}번은 다시 받아 사이드바와 같음`, cost === "2 1" && await text("#switcher strong") === `새이름${i}` && await text("#panel-overview .experience strong") === "Lv. 299", cost); }
+cost = await spent(() => go(16)); ok("달라지지 않은 캐릭터는 남음", cost === "0 0", cost);
+for (const i of [15, 20]) Object.assign(characters[i], { character_name: `시험${i}`, character_level: 290 - i * 2 });
+await click("#sync"); await until(`!document.querySelector("#sync").disabled`); await go(20);
 nexon.list = characters.filter((_, i) => i !== 20); await click("#sync"); ok("보던 캐릭터가 사라지면 비우고 고르기로", await until(`${screen} === "picker" && !document.querySelector(".banner")`)); nexon.list = characters; await click("#sync"); await until(`!document.querySelector("#sync").disabled && document.querySelector('#worlds [data-world=""] .count').textContent === "44"`);
 nexon.delays["SECRET-OCID-21"] = 600; await click(`${card(21)} .pick`); await sleep(200); await go(22); cost = await spent(() => go(21)); ok("받다 만 캐릭터는 새로 받음", cost === "2 1" && await ev(`document.querySelector("#notice").hidden`), cost); delete nexon.delays["SECRET-OCID-21"];
 await size(360, 740); await go(17); await ev("scrollTo(0, 200)"); await nextFrame(); await go(18); ok("새로 연 화면은 맨 위", await ev("scrollY") === 0); await go(17); ok("휴대폰에서도 보던 자리", await ev("scrollY") === 200, await ev("scrollY")); await size(1200, 800);
