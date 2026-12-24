@@ -1,15 +1,21 @@
 import { Failure, unreadable } from "./nexon.js";
 
-export const unreachable = () => new Failure("서버에 연결하지 못했습니다. 네트워크를 확인해 주세요.", { isOffline: true });
+/** 넥슨의 응답은 되풀이가 많아 압축하면 크게 준다. 압축할 줄 모르는 브라우저는 그대로 보낸다. */
+async function pack(json) {
+    const headers = { "Content-Type": "application/json" };
+    if (!globalThis.CompressionStream) return { headers, body: json };
+    const compressed = new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"));
+    return { headers: { ...headers, "Content-Encoding": "gzip" }, body: await new Response(compressed).arrayBuffer() };
+}
 
 /** 넥슨 응답을 우리 서버에 보내 화면 조각을 받는다. 조각은 화면에 붙일 때까지 그림을 부르지 않는다. */
 export async function render(fragment, json, signal) {
     let response, html;
     try {
-        response = await fetch(`/fragments/${fragment}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: json, signal });
+        response = await fetch(`/fragments/${fragment}`, { method: "POST", ...await pack(json), signal });
         html = await response.text();
     } catch {
-        throw unreachable();
+        throw new Failure("서버에 연결하지 못했습니다. 네트워크를 확인해 주세요.", { isOffline: true });
     }
     // 받은 자료 탓인 것은 이 둘뿐이다. 실행 환경도 429 를 준다.
     if ([400, 413].includes(response.status)) throw unreadable();

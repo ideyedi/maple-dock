@@ -19,8 +19,11 @@ const isHidden = character => choices.hidden.has(character.label);
 /** 저절로 열 대표 캐릭터. 정하지 않았거나 숨겼으면 없다. */
 export const mainCharacter = () => characters.find(character => character.label === choices.main && !isHidden(character));
 
-/** 마지막으로 연 캐릭터. 목록에서 사라졌으면 없다. */
-export const openedCharacter = () => characters.find(character => character.label === active);
+/** 이름표로 찾는다. 목록에서 사라졌으면 없다. */
+export const find = label => characters.find(character => character.label === label);
+
+/** 마지막으로 연 캐릭터. */
+export const openedCharacter = () => find(active);
 
 /** 사이드바 위에 보일 캐릭터. 고르기 화면에서는 데스크톱처럼 숨긴 캐릭터를 빼고 보던 캐릭터, 대표, 첫 캐릭터 차례로 찾는다. */
 export function activeCharacter() {
@@ -91,6 +94,9 @@ export function showWorld(name = choices.world) {
     picker.querySelector(".scroll").scrollTop = 0;
     picker.querySelector("h2").focus({ preventScroll: true });
 }
+
+/** 뒤로 가기로 돌아왔을 때. 열었던 카드가 보이는 데까지 민다. */
+export const focusOpened = () => openedCharacter()?.card.querySelector(".pick").focus();
 
 /** 카드의 버튼을 눌렀을 때. 캐릭터를 골랐으면 그 캐릭터를 돌려준다. */
 export function press(button) {

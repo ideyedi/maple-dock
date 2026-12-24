@@ -1,4 +1,5 @@
 // 방문자의 키와 넥슨 Open API 호출. 키는 이 파일 밖으로 나가지 않는다.
+import { labelOf } from "./choices.js";
 
 const NEXON = "https://open.api.nexon.com/maplestory/v1/";
 const STORED_KEY = "api-key";
@@ -64,6 +65,9 @@ export class Failure extends Error {
 
 export const unreadable = () => new Failure("응답을 해석하지 못했습니다.", { isLimited: true });
 
+/** 나중에 받는 모듈을 받지 못했다. */
+export const notLoaded = () => new Failure("화면을 불러오지 못했습니다. 네트워크를 확인하고 새로고침해 주세요.");
+
 /** 화면에 보일 문구. 원래 오류 내용은 보이지 않는다. */
 export const messageOf = error => error instanceof Failure ? error.message : "처리하지 못했습니다.";
 
@@ -75,6 +79,9 @@ export function hasKey() {
         return false;
     }
 }
+
+/** 다른 창이 같은 키인지 견줄 이름표. 키로 되돌릴 수 없다. */
+export const labelOfKey = () => labelOf(sessionStorage.getItem(STORED_KEY));
 
 export function removeKey() {
     sessionStorage.removeItem(STORED_KEY);

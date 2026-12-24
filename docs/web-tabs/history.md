@@ -13,7 +13,7 @@
 
 저장하지 않기로 하면 `days.js` 가 메모리에만 담게 하고 `dropExpired`, `clearDays`, 키 안내에 더한 문장을 뺀다. 화면과 규칙은 같다. 1번의 답은 강화 통계의 이력을 어디에 둘지에도 걸린다.
 
-웹에만 있는 문구 셋도 확인이 필요하다.
+웹에만 있는 문구 넷도 확인이 필요하다.
 
 - 키 안내에 더한 문장: `성장 탭에서 받은 날짜별 기록은 이 브라우저에만 30일까지 두고, 키 지우기를 누르면 함께 지웁니다.` 기록 탭이 생기면 `성장·기록 탭` 으로 고친다
 - 저장소를 열 수 없을 때: `이 브라우저에 기록을 저장하지 못했습니다. 창을 닫으면 사라집니다.`
@@ -123,17 +123,17 @@
 | `putDay(day)` | 한 줄을 쓴다. 다른 창이 같은 날에 더해 둔 필드는 남긴다 |
 | `hasUnsaved()` | 저장하지 못해 메모리에만 있는 줄이 있는지 |
 | `dropExpired()` | 30일이 지난 줄과 받은 때가 앞날인 줄을 지운다. `app.js` 가 시작할 때 키가 없어도 부르고 기다리지 않는다 |
-| `clearDays()` | 모두 지운다. `키 지우기` 버튼에서만 부른다 |
+| `clearDays()` | 모두 지운다. `키 지우기` 버튼과, 다른 창에서 같은 키를 지웠다는 알림에서만 부른다 |
 
-첫 화면의 60KB 를 지키려고 `days.js` 는 쓸 때 받는다. 시작할 때는 이 사이트의 데이터베이스가 있을 때만(`indexedDB.databases()`) 받아 `dropExpired` 를 부른다. 그 함수가 없는 옛 브라우저에서는 시작할 때 지우지 못하고 성장 탭을 열 때 지난 줄을 거른다.
+첫 화면의 45KB 를 지키려고 `days.js` 는 쓸 때 받는다. 시작할 때는 이 사이트의 데이터베이스가 있을 때만(`indexedDB.databases()`) 받아 `dropExpired` 를 부른다. 그 함수가 없는 옛 브라우저에서는 시작할 때 지우지 못하고 성장 탭을 열 때 지난 줄을 거른다.
 
-키가 거절됐을 때는 기록을 남기므로, `키 지우기` 버튼의 처리기만 `forgetKey()`(채우기도 멈춘다) 뒤에 `clearDays()` 를 부른다. 저장소를 열 수 없으면 받은 것을 메모리로만 보이고 알린다. 한 번 열지 못했거나 사이트 데이터를 지워 연결이 닫히면 다음에 새로 연다. `clearDays()` 는 열지 못해도 지우지 못한 것으로 알린다. 브라우저가 `indexedDB` 를 아예 막았을 때만 지울 것이 없다고 본다.
+키가 거절됐을 때는 기록을 남기므로 `forgetKey()`(채우기도 멈춘다)만 부른다. `키 지우기` 버튼과 다른 창의 알림은 `forgetAll()` 이 그 뒤에 `clearDays()` 까지 부른다. 알림을 받은 창도 지우는 것은, 먼저 지운 창보다 늦게 멈춰 그사이 다시 쌓을 수 있어서다. 저장소를 열 수 없으면 받은 것을 메모리로만 보이고 알린다. 한 번 열지 못했거나 사이트 데이터를 지워 연결이 닫히면 다음에 새로 연다. `clearDays()` 는 열지 못해도 지우지 못한 것으로 알린다. 브라우저가 `indexedDB` 를 아예 막았을 때만 지울 것이 없다고 본다.
 
 30일은 [plan.md](../plan.md)의 갱신 고지에 맞춘 값이다. Safari 는 7일 동안 사이트를 쓰지 않으면 더 일찍 지운다. 막을 수 없고 다시 채우면 된다.
 
 ## 받기: `wwwroot/records.js`
 
-버튼, 막대, 고른 기간과 프리셋은 `growth.js` 가 맡고 `records.js` 는 `document` 를 만지지 않는다. 둘은 성장 탭을 처음 열 때 받는다. `character.js` 는 날짜별 기록을 `days` 라는 이름의 응답처럼 다룬다(`PAGES.growth`).
+버튼, 막대, 고른 기간과 프리셋은 `growth.js` 가 맡고 `records.js` 는 `document` 를 만지지 않는다. 둘은 성장 탭을 처음 열 때 받고, 받지 못하면 그 탭에만 `화면을 불러오지 못했습니다. 네트워크를 확인하고 새로고침해 주세요.` 라고 알린다. `character.js` 는 날짜별 기록을 `days` 라는 이름의 응답처럼 다룬다(`PAGES.growth`).
 
 채우기는 한 번에 한 캐릭터만 하고 탭이나 캐릭터를 옮겨도 이어진다. `character.close()` 가 끊는 `view.closing` 에 묶지 않고 제 `AbortController` 를 둔다. 멈추는 것은 `멈추기`, `키 지우기`, 거절된 키, 창 닫기다.
 
@@ -303,7 +303,7 @@ function pack(basic, days) {
 | `wwwroot/character.js` | `PAGES` 에 탭 둘. 받기는 `records.js` 로 보낸다 | 겹침 |
 | `wwwroot/app.js` | `dropExpired`, `키 지우기` 처리기 | 강화 통계 |
 | `wwwroot/app.css` | 기간 줄(`.choices`), 차트, 날짜 줄, `<progress>` | 겹침 |
-| `Components/Home.razor` | `Pages` 에 `growth` `성장`, `history` `기록`(데스크톱 차례로 HEXA 다음, 만료 앞), `Modules` 에 새 모듈 둘, 키 안내 문장 | 겹침 |
+| `Components/Home.razor` | `Pages` 에 `growth` `성장`, `history` `기록`(데스크톱 차례로 HEXA 다음, 만료 앞), 키 안내 문장 | 겹침 |
 | `Fragments.cs` | 조각 둘, 상한을 인자로 | 겹침 |
 | `MapleDock.Web.csproj` | `Growth/HistoryRange.cs`, `Growth/PresetPowerText.cs`, `Shared/GameDateText.cs`, `History/HistoryText.cs` 연결. 그림 `Menu/growth.png`, `Menu/history.png`, `Empty/history.webp` | 겹침 |
 | `web/Dockerfile.dockerignore`, `.github/workflows/web.yml` 의 `paths` 두 곳 | 연결한 `.cs` 넷. 그림은 `Assets` 전체가 이미 들어 있다 | 겹침 |
@@ -318,7 +318,7 @@ function pack(basic, days) {
 지금 있는 시험 가운데 함께 고칠 것(`web/MapleDock.Web.Tests/WebTests.cs`):
 
 - `그림과_서체와_스타일을_지문이_붙은_주소로_준다`: 그림 이름 목록
-- `모듈을_모두_미리_받는다`: `Home.razor` 의 `Modules` 가 빠지면 실패한다
+- `처음부터_쓰는_모듈만_미리_받는다`: 탭의 모듈을 `Home.razor` 의 `Modules` 에 적으면 실패한다
 - `색이_데스크톱과_같다`: 색은 `app.css` 의 변수로만 적고 이름을 `ThemeBrushes.cs` 와 맞춘다. `--chart-line`, `--loss`, `--preset1`~`3` 을 더한다
 - `조각에_스타일과_스크립트를_적지_않는다`: 새 조각 둘을 더한다
 
@@ -347,7 +347,7 @@ function pack(basic, days) {
 
 - 처음 온 사람은 버튼을 누르고 1분 넘게 기다린다. 최근 날부터 채우므로 멈추면 그때까지의 차트를 볼 수 있다.
 - 키를 지우지 않고 창만 닫으면 키는 사라지고 날짜별 레벨·전투력·장비는 최대 30일 남는다. 이름은 없지만 개발자 도구로는 읽힌다.
-- 창 둘에서 함께 채우면 간격과 횟수가 어긋나 429 가 날 수 있고, 같은 때에 같은 날을 부르면 겹친다. 자료는 깨지지 않는다. 한 창에서 키를 지워도 다른 창이 채우던 것은 다시 쌓인다.
+- 창 둘에서 함께 채우면 간격과 횟수가 어긋나 429 가 날 수 있고, 같은 때에 같은 날을 부르면 겹친다. 자료는 깨지지 않는다. 한 창에서 키를 지우면 기록이 모두 지워지지만, 다른 키를 둔 창이 채우던 것은 다시 쌓인다. 같은 키를 둔 창은 함께 멈추고 지운다.
 
 ## 확인하지 못한 것
 

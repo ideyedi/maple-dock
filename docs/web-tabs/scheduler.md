@@ -465,7 +465,7 @@ async function openPng(body) {
 | `SecurityHeaders.cs` | `connect-src` 에 `https://lwi.nexon.com`. 없으면 얼굴 받기가 막힌다. `WebTests` 의 CSP 문자열도 고친다 |
 | `Fragments.cs` | `CharacterResponses` 에 `scheduler`, `stat-fetched-at`. `/fragments/scheduler` 와 항목 수의 상한. 개요에도 일정을 넘긴다 |
 | `Components/OverviewPage.razor` | 일정을 받아 `DiagnosticItem.Evaluate` 와 `CharacterSummaryText.Make` 에 넘긴다. 문구는 Core 에 있다 |
-| `Components/Home.razor` | `Pages` 의 맨 끝에 `scheduler`(값은 [common.md](common.md) 4절), `Modules` 에 `faces.js`·`scheduler.js`. 바닥글을 "서체·아이콘·보스 표 고지"로 |
+| `Components/Home.razor` | `Pages` 의 맨 끝에 `scheduler`(값은 [common.md](common.md) 4절). 바닥글을 "서체·아이콘·보스 표 고지"로 |
 | `Components/Notices.razor` | `Shown` 에 `"MapleStory Wiki"`. 보스 표는 CC BY-NC-SA 3.0 이라 출처를 반드시 보인다. 제목과 시험 `고지에_서체와_아이콘만_있다` 도 고친다 |
 | `wwwroot/app.css` | 색 다섯, 일정 토막 |
 | `MapleDock.Web.csproj` | `Menu/scheduler.png` |

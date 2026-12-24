@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace MapleDock.Web.Tests;
@@ -263,6 +264,58 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.Equal(expected, (await client.SendAsync(chunked, Cancellation)).StatusCode);
     }
 
+    private async Task<HttpResponseMessage> PostPacked(string fragment, byte[] body, string encoding = "gzip")
+    {
+        var content = new ByteArrayContent(body) { Headers = { ContentType = new MediaTypeHeaderValue("application/json"), ContentEncoding = { encoding } } };
+        return (await Post(fragment, content)).Response;
+    }
+
+    private static byte[] Gzip(string text)
+    {
+        using var compressed = new MemoryStream();
+        using (var gzip = new GZipStream(compressed, CompressionMode.Compress)) gzip.Write(Encoding.UTF8.GetBytes(text));
+        return compressed.ToArray();
+    }
+
+    /// <summary>한도는 푼 크기로 센다. 끝의 것은 60KB 로 압축한 64MB 다.</summary>
+    [Theory]
+    [InlineData(Fragments.MaxBody, HttpStatusCode.OK), InlineData(Fragments.MaxBody + 1, HttpStatusCode.RequestEntityTooLarge), InlineData(64 * 1024 * 1024, HttpStatusCode.RequestEntityTooLarge)]
+    public async Task 압축한_본문도_푼_크기를_제한한다(int size, HttpStatusCode expected) =>
+        Assert.Equal(expected, (await PostPacked("characters", Gzip("""{"account_list":[]}""".PadRight(size)))).StatusCode);
+
+    /// <summary>큰 본문을 끝까지 풀지 않는다. 끝이 없는 본문도 한도에서 멈춘다.</summary>
+    [Fact]
+    public async Task 한도를_넘으면_더_읽지_않는다()
+    {
+        var endless = new EndlessStream();
+        var context = new DefaultHttpContext { Request = { ContentType = "application/json", Body = endless } };
+        var result = await Fragments.RenderAsync(context.Request, _ => throw new InvalidOperationException());
+        Assert.Equal(StatusCodes.Status413PayloadTooLarge, Assert.IsAssignableFrom<IStatusCodeHttpResult>(result).StatusCode);
+        Assert.InRange(endless.Sent, Fragments.MaxBody, 2 * Fragments.MaxBody);
+    }
+
+    private sealed class EndlessStream : MemoryStream
+    {
+        public long Sent { get; private set; }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            buffer.Span.Fill((byte)' ');
+            Sent += buffer.Length;
+            return ValueTask.FromResult(buffer.Length);
+        }
+    }
+
+    [Fact]
+    public async Task 압축이_깨졌으면_400_이다()
+    {
+        var body = Gzip(Fixture("character-list"));
+        foreach (var (broken, encoding) in new[] { (Encoding.UTF8.GetBytes("{}"), "gzip"), (body[..^20], "gzip"), (body, "br"), (body, "deflate") })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostPacked("characters", broken, encoding)).StatusCode);
+        }
+    }
+
     [Theory]
     [InlineData(Fragments.MaxObjects, HttpStatusCode.OK), InlineData(Fragments.MaxObjects + 1, HttpStatusCode.RequestEntityTooLarge)]
     public async Task 묶음_수를_제한한다(int count, HttpStatusCode expected)
@@ -377,8 +430,8 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     public async Task 그림과_서체와_스타일을_지문이_붙은_주소로_준다()
     {
         var html = await client.GetStringAsync("/", Cancellation) + (await Post("overview", Responses(("stat", Fixture("stat"))))).Text;
-        var addresses = Values(html, "(?:src|href|data-font)=\"([^\":]+[.](?:webp|png|ttf|css))\"");
-        Assert.Equal(["app", "character", "enhancement", "equipment", "expiration", "growth", "hexa", "history", "maplestory-bold", "offline", "overview", "scheduler", "skills", "symbols", "thief"],
+        var addresses = Values(html, "(?:src|href|data-font)=\"([^\":]+[.](?:webp|png|ttf|css|svg|ico))\"");
+        Assert.Equal(["app", "character", "enhancement", "equipment", "expiration", "growth", "hexa", "history", "icon", "maplestory-bold", "offline", "overview", "scheduler", "skills", "symbols", "thief", "touch-icon"],
             addresses.Select(address => Path.GetFileName(address).Split('.')[0]).Distinct().Order(StringComparer.Ordinal));
         foreach (var address in addresses)
         {
@@ -387,9 +440,25 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         }
     }
 
-    /// <summary>모듈이 늘면 미리 받을 목록에도 넣는다. 빠지면 앞의 것을 읽은 뒤에야 받는다.</summary>
     [Fact]
-    public async Task 모듈을_모두_미리_받는다()
+    public async Task 검색_로봇은_첫_화면만_본다()
+    {
+        Assert.Equal(["User-agent: *", "Disallow: /fragments"], (await client.GetStringAsync("/robots.txt", Cancellation)).Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Assert.DoesNotContain("noindex", await client.GetStringAsync("/", Cancellation));
+    }
+
+    /// <summary>모듈이 받아지지 않은 것을 알리려면 모듈이 아니어야 하고 먼저 돌아야 한다.</summary>
+    [Fact]
+    public async Task 모듈보다_먼저_실패를_듣는다()
+    {
+        var html = await client.GetStringAsync("/", Cancellation);
+        Assert.Matches("<script defer src=\"load-failure[.][^\"]*\"></script>\\s*<script type=\"module\" src=\"app.js\"></script>", html);
+        Assert.Matches("<section id=\"load-failed\"[^>]* hidden", html);
+    }
+
+    /// <summary>처음부터 쓰는 모듈이 늘면 미리 받을 목록에도 넣는다. 빠지면 앞의 것을 읽은 뒤에야 받는다. 열 때 받는 모듈(import())은 넣지 않는다.</summary>
+    [Fact]
+    public async Task 처음부터_쓰는_모듈만_미리_받는다()
     {
         var html = await client.GetStringAsync("/", Cancellation);
         var preloaded = Values(html, "rel=\"modulepreload\" href=\"([^\"]*)\"");

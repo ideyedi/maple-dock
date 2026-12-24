@@ -56,7 +56,7 @@ test("골라 둔 것이 그대로 돌아온다", () => {
     assert.deepEqual(readChoices(), saved);
 });
 
-test("저장하는 이름표에 ocid 가 드러나지 않는다", async () => {
+test("이름표에 ocid 가 드러나지 않는다", async () => {
     const label = await labelOf("ocid-1");
     assert.match(label, /^[0-9a-f]{64}$/);
     assert.notEqual(label, await labelOf("ocid-2"));

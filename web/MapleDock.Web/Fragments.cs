@@ -146,18 +146,19 @@ internal static class Fragments
         // 다른 사이트가 폼으로 보낼 수 없는 형식만 받는다.
         if (!request.HasJsonContentType()) return Refuse(StatusCodes.Status415UnsupportedMediaType, "JSON 만 받습니다.");
 
-        if (await ReadBodyAsync(request) is not { } body || body.AsSpan().Count((byte)'{') > MaxObjects || body.AsSpan().CountAny("+&<>'\\"u8) > MaxEscapes) return RefuseTooLarge();
         try
         {
+            if (await ReadBodyAsync(request) is not { } body || body.AsSpan().Count((byte)'{') > MaxObjects || body.AsSpan().CountAny("+&<>'\\"u8) > MaxEscapes) return RefuseTooLarge();
             return render(body);
         }
-        catch (JsonException)
+        // 압축이 깨졌으면 InvalidDataException 이다.
+        catch (Exception error) when (error is JsonException or InvalidDataException)
         {
             return Refuse(StatusCodes.Status400BadRequest, "응답을 해석하지 못했습니다.");
         }
     }
 
-    /// <summary>길이를 알리지 않고 보내기도 하므로 읽으면서도 센다. 너무 크면 null.</summary>
+    /// <summary>압축해 보내면 푼 것을 센다. 푸는 만큼만 읽어, 작게 압축한 큰 본문도 한도에서 멈춘다. 너무 크면 null.</summary>
     private static async Task<byte[]?> ReadBodyAsync(HttpRequest request)
     {
         if (request.ContentLength > MaxBody) return null;

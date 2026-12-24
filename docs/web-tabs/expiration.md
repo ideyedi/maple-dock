@@ -168,7 +168,7 @@ export function watchKinds(content) {
 
 **배지** 개요와 만료 조각의 뿌리에 `data-urgent` 를 두고, 있으면 `show` 가 `view.urgent` 에 적는다. `update` 가 그것으로 만료 탭의 배지를 바꾸므로(`showUrgent`), `show` 뒤에는 `update` 를 부른다. 장비 조각에는 두지 않는다. 장비만 센 수로 줄어들기 때문이다. 0 이면 숨기고, 다른 캐릭터를 열거나 닫을 때도 숨긴다. 모양은 `CharacterView.axaml` 의 `Border.badge` 이고 탭이 그림만 남으면 그림의 오른쪽 위로 간다(위에서 1, 그림 밖으로 5). 탭의 여백이 6 이라 `overflow: hidden` 에 잘리지 않고, 여백까지 4 로 줄인 때만 1 이 잘린다. 창 없는 Chrome 에서 봤다.
 
-**`Home.razor`** `Pages` 의 기록과 일정 사이(아직 없으면 그 차례의 자리)에 만료(문구는 [common.md](common.md) 4절의 표), `Modules` 에 `expiration.js` 와 그것이 부르는 `tabs.js` 를 더한다. 만료 탭의 버튼 끝에 `hidden` 인 배지를 둔다.
+**`Home.razor`** `Pages` 의 기록과 일정 사이(아직 없으면 그 차례의 자리)에 만료(문구는 [common.md](common.md) 4절의 표)를 더한다. 만료 탭의 버튼 끝에 `hidden` 인 배지를 둔다.
 
 **`MapleDock.Web.csproj`** `DesktopAsset` 에 `Menu/expiration.png` 를 더한다. `Assets` 는 폴더째 들어가 있어 `Dockerfile.dockerignore` 와 `web.yml` 은 그대로다.
 

@@ -1,8 +1,6 @@
-import * as character from "./character.js";
 import { labelOf } from "./choices.js";
-import * as enhancement from "./enhancement.js";
 import { render } from "./fragments.js";
-import { callNexon, hasKey, messageOf, removeKey, saveKey } from "./nexon.js";
+import { callNexon, hasKey, labelOfKey, messageOf, notLoaded, removeKey, saveKey } from "./nexon.js";
 import * as picker from "./picker.js";
 
 const element = id => document.getElementById(id);
@@ -11,15 +9,21 @@ const saveButton = element("save-key");
 const keyError = element("key-error");
 const syncButton = element("sync");
 const tools = element("tools");
-const openEnhancement = element("open-enhancement");
+const enhancementButton = element("open-enhancement");
 const libraryError = element("library-error");
-const screens = ["key-setup", "loading", "offline", "list-failed", "no-characters", "picker", "character", "enhancement"].map(element);
+const screens = ["key-setup", "load-failed", "loading", "offline", "list-failed", "no-characters", "picker", "character", "enhancement"].map(element);
 
 /** 서버는 한동안 부르지 않으면 꺼진다. 이보다 오래 다른 탭에 있다 돌아오면 미리 깨운다. */
 const AWAY = 5 * 60 * 1000;
 
+/** 첫 화면에는 쓰지 않는 모듈. 키가 있을 때, 처음 열 때 받는다. */
+let character, enhancement;
 /** 받는 중인 캐릭터 목록. 새로 부르면 앞의 것을 버린다. */
 let syncing;
+/** 목록이 없는 동안 고르기 대신 보일 화면. */
+let emptyScreen;
+/** 키를 지운 것을 다른 창과 알리는 통로. */
+let removals;
 let leftAt;
 
 // 서체는 주소의 지문을 서버만 알아 CSS 대신 여기서 알린다. 그 글자가 화면에 나올 때 받는다.
@@ -30,26 +34,76 @@ const isAtEnhancement = () => document.body.dataset.screen === "enhancement";
 function show(id) {
     for (const screen of screens) screen.hidden = screen.id !== id;
     document.body.dataset.screen = id;
-    openEnhancement.ariaCurrent = isAtEnhancement() ? "true" : null;
+    enhancementButton.ariaCurrent = isAtEnhancement() ? "true" : null;
     window.scrollTo(0, 0);
+}
+
+/** 목록이 없어도 강화 통계는 쓰므로, 그 화면이면 돌아올 때 보인다. */
+function showEmpty(id) {
+    emptyScreen = id;
+    if (!isAtEnhancement()) show(id);
+}
+
+/** 받지 못하면 모듈 없이(undefined) 끝난다. 그사이 다른 화면으로 옮겨 갔을 수 있어 알리는 것은 부른 쪽이 한다. */
+const load = module => module.catch(() => undefined);
+
+/** 뒤로 가기와 새로고침으로 돌아올 자리를 브라우저의 기록에 적는다. 주소에는 아무것도 남기지 않고, 캐릭터는 이름표로만 적는다. 저절로 처음 연 화면은 새 자리가 아니다. 강화 통계는 저절로 열리지 않으므로, 목록을 기다리다 눌러도 새 자리다. */
+function remember(place) {
+    const { state } = history;
+    if (!state && place.screen !== "enhancement") history.replaceState(place, "");
+    else if (["screen", "label", "page"].some(name => state?.[name] !== place[name])) history.pushState(place, "");
+}
+
+/** 적어 둔 자리로 간다. 적은 것이 없으면 대표 캐릭터, 갈 곳이 없으면 고르기다. */
+function goTo(place) {
+    if (place?.screen === "enhancement") {
+        openEnhancement();
+        return;
+    }
+    if (picker.isEmpty()) {
+        show(emptyScreen);
+        return;
+    }
+    const chosen = place ? picker.find(place.label) : picker.mainCharacter();
+    if (chosen) {
+        openCharacter(chosen, place?.page);
+        return;
+    }
+    // 사라진 캐릭터의 자리는 고르기로 바꿔 적는다.
+    if (place?.label) history.replaceState(null, "");
+    openPicker();
+    picker.focusOpened();
 }
 
 function openPicker(world) {
     show("picker");
     picker.showWorld(world);
+    remember({ screen: "picker" });
 }
 
-function openCharacter(chosen) {
+async function openEnhancement() {
+    show("enhancement");
+    picker.update();
+    remember({ screen: "enhancement" });
+    enhancement ??= await load(import("./enhancement.js"));
+    if (!isAtEnhancement()) return;
+    if (enhancement) enhancement.open({ onRejectedKey: forgetKey });
+    else show("load-failed");
+}
+
+function openCharacter(chosen, page) {
     show("character");
     picker.setActive(chosen);
     character.open(chosen, {
+        page,
+        onPage: page => remember({ screen: "character", label: chosen.label, page }),
         onBasic: (name, level) => picker.setBasic(chosen, name, level),
         onLook: look => picker.setLook(chosen, look),
         onRejectedKey: forgetKey,
     });
 }
 
-/** 계정의 캐릭터를 불러온다. 처음이면 대표 캐릭터를 열고, 다시 부른 것이면 보던 화면을 그대로 둔다. 강화 통계는 목록이 없어도 쓰므로 처음이어도 그대로 둔다. */
+/** 계정의 캐릭터를 불러온다. 처음이면 보던 자리나 대표 캐릭터를 열고, 다시 부른 것이면 보던 화면을 그대로 둔다. */
 async function sync() {
     syncing?.abort();
     const mine = syncing = new AbortController();
@@ -57,36 +111,39 @@ async function sync() {
     tools.hidden = false;
     syncButton.disabled = true;
     libraryError.textContent = "";
-    if (isFirst && !isAtEnhancement()) show("loading");
+    if (isFirst) showEmpty("loading");
+    removals ??= openRemovals();
+    const loading = load(import("./character.js"));
     try {
         const { numbered, ocids } = withoutIdentifiers(await callNexon("character/list", mine.signal));
         const [content, labels] = await Promise.all([render("characters", numbered, mine.signal), Promise.all(ocids.map(labelOf))]);
+        character = await loading;
         if (syncing !== mine) return;
+        if (!character) {
+            if (isAtEnhancement()) libraryError.textContent = messageOf(notLoaded());
+            showEmpty("load-failed");
+            return;
+        }
         picker.fill(content, ocids, labels);
         character.keepOnly(ocids);
         if (picker.isEmpty()) {
             character.close();
-            if (!isAtEnhancement()) show("no-characters");
-        } else if (isFirst && !isAtEnhancement()) {
-            const main = picker.mainCharacter();
-            if (main) openCharacter(main);
-            else openPicker();
-        } else if (document.body.dataset.screen === "character" && !picker.openedCharacter()) openPicker();
+            showEmpty("no-characters");
+        } else if (isFirst ? !isAtEnhancement() : document.body.dataset.screen === "character" && !picker.openedCharacter()) goTo(history.state);
     } catch (error) {
         if (syncing !== mine) return;
         if (error.isKeyRejected) {
             forgetKey(error.message);
             return;
         }
-        if (isFirst && !error.isOffline && !isAtEnhancement()) {
+        if (!isFirst || error.isOffline || isAtEnhancement()) libraryError.textContent = messageOf(error);
+        if (isFirst) {
             element("list-failed").querySelector("p").textContent = messageOf(error);
-            show("list-failed");
-        } else {
-            libraryError.textContent = messageOf(error);
-            if (isFirst && !isAtEnhancement()) show("offline");
+            showEmpty(error.isOffline ? "offline" : "list-failed");
         }
+    } finally {
+        if (syncing === mine) syncButton.disabled = false;
     }
-    if (syncing === mine) syncButton.disabled = false;
 }
 
 /** ocid 에는 키의 뒷부분이 들어 있을 수 있다. 서버에는 번호로 바꿔 보내고 원래 값은 여기에만 둔다. 화면에 쓰지 않는 계정 식별자는 뺀다. */
@@ -102,9 +159,10 @@ function forgetKey(reason = "") {
     syncing?.abort();
     syncing = undefined;
     removeKey();
-    character.close();
+    character?.close();
     picker.clear();
-    enhancement.clear();
+    enhancement?.clear();
+    history.replaceState(null, "");
     tools.hidden = true;
     askToForget(false);
     syncButton.disabled = true;
@@ -112,6 +170,25 @@ function forgetKey(reason = "") {
     keyError.textContent = reason;
     show("key-setup");
     input.focus();
+}
+
+/** 키를 지우라고 했을 때. 날짜별 기록도 지운다. 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않으므로, 다른 창에서 지웠어도 창마다 한 번 더 지운다. */
+async function forgetAll(reason) {
+    forgetKey(reason);
+    try {
+        await (await import("./days.js")).clearDays();
+    } catch {
+        keyError.textContent = "날짜별 기록을 지우지 못했습니다. 키를 다시 넣고 한 번 더 지워 주세요.";
+    }
+}
+
+/** 창을 복제하면 키도 복사된다. 한 창에서 지우면 같은 키를 둔 다른 창에서도 지운다. 저장소를 막은 브라우저는 통로도 막을 수 있어 키를 저장한 뒤에 연다. */
+function openRemovals() {
+    const channel = new BroadcastChannel("removed-keys");
+    channel.addEventListener("message", async ({ data }) => {
+        if (hasKey() && data === await labelOfKey()) forgetAll("다른 창에서 키를 지웠습니다.");
+    });
+    return channel;
 }
 
 /** 데스크톱의 설정처럼 버튼 자리에서 한 번 더 묻는다. */
@@ -144,20 +221,12 @@ element("keep-key").addEventListener("click", () => {
     askToForget(false);
     element("forget-key").focus();
 });
-// 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않는다.
-element("remove-key").addEventListener("click", async () => {
-    forgetKey();
-    try {
-        await (await import("./days.js")).clearDays();
-    } catch {
-        keyError.textContent = "날짜별 기록을 지우지 못했습니다. 키를 다시 넣고 한 번 더 지워 주세요.";
-    }
+element("remove-key").addEventListener("click", () => {
+    // 이름표는 지우기 전의 키로 만든다.
+    labelOfKey().then(label => removals.postMessage(label));
+    forgetAll();
 });
-openEnhancement.addEventListener("click", () => {
-    show("enhancement");
-    picker.update();
-    enhancement.open({ onRejectedKey: forgetKey });
-});
+enhancementButton.addEventListener("click", openEnhancement);
 element("switcher").addEventListener("click", () => openPicker(picker.activeCharacter().world));
 element("worlds").addEventListener("click", event => {
     const row = event.target.closest("[data-world]");
@@ -184,7 +253,20 @@ async function dropOldDays() {
     if ((await indexedDB.databases()).length > 0) await (await import("./days.js")).dropExpired();
 }
 
+window.addEventListener("popstate", ({ state }) => {
+    if (hasKey()) goTo(state);
+});
+
+// 보던 자리는 화면마다 스스로 되돌린다.
+history.scrollRestoration = "manual";
+document.body.dataset.ready = "";
 allowSaving();
 // 저장소가 막혔으면 지울 것도 없다. 남은 것이 있어도 읽을 때 한 번 더 거른다.
 dropOldDays().catch(() => {});
-if (hasKey()) sync();
+if (hasKey()) {
+    if (history.state?.screen === "enhancement") openEnhancement();
+    sync();
+} else if (document.body.dataset.screen === "load-failed") {
+    // 확장 프로그램처럼 남의 스크립트가 낸 오류였다.
+    show("key-setup");
+}

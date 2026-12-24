@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { beforeEach, mock, test } from "node:test";
+import { gunzipSync } from "node:zlib";
 
 const NOW = Date.parse("2026-12-24T06:00+09:00");
 mock.timers.enable({ apis: ["setTimeout", "Date"], now: NOW });
@@ -30,7 +31,7 @@ beforeEach(async () => {
     globalThis.sessionStorage = globalThis.localStorage = { getItem: name => saved.get(name) ?? null, setItem: (name, value) => saved.set(name, value) };
     globalThis.fetch = async (url, options) => {
         if (url.startsWith("/fragments/")) {
-            posts.push(options.body);
+            posts.push(gunzipSync(options.body).toString());
             return new Response("<div>");
         }
         const { pathname, searchParams } = new URL(url), name = pathname.split("/").pop(), call = `${searchParams.get("date")} ${name}`;

@@ -80,7 +80,7 @@
 
 | 파일 | 할 일 |
 |---|---|
-| `Components/Home.razor` | `#tools` 의 "도구" 아래, "키 지우기" 위에 버튼. `<main>` 안 `#character` 뒤에 `<EnhancementPage />`. `Modules` 에 `enhancement.js`, `enhancement-history.js` |
+| `Components/Home.razor` | `#tools` 의 "도구" 아래, "키 지우기" 위에 버튼. `<main>` 안 `#character` 뒤에 `<EnhancementPage />` |
 | `wwwroot/app.js` | 화면 하나 더하기, 키를 지울 때 비우기, `sync` |
 | `wwwroot/picker.js` | `function update()` 를 내보낸다 |
 | `wwwroot/nexon.js` | `isBackground`, `isTransient`([common.md](common.md) 9절). 성장이 먼저 넣었으면 그것을 쓴다 |
@@ -571,6 +571,8 @@ const isTransient = isOverLimit || (response.status >= 500 && !NEXON_ERRORS[code
 
 ## `app.js`
 
+만들 때의 것이다. 지금은 `enhancement.js` 를 처음 열 때 `import()` 로 받는다.
+
 ```js
 import * as enhancement from "./enhancement.js";
 // screens 에 "enhancement" 를 더한다.
@@ -884,7 +886,7 @@ test("비율과 날짜를 데스크톱처럼 적는다", () => {
 - `그림과_서체와_스타일을_지문이_붙은_주소로_준다` 의 이름 목록에 `enhancement`(`equipment` 앞), `history`(`equipment` 뒤)를 더한다. 첫 화면의 그림을 모두 세므로 빠뜨리면 실패한다
 - 첫 화면에 `#enhancement` 가 감춰진 채 있고 `style=` 이 없다
 - `EnhancementView.axaml` 에 한글로 적힌 `Text`, `Content` 가 모두 첫 화면에 있다. 21가지 가운데 맨 아래 안내만 다르므로 그것은 첫 문장만 견준다(지금 맞는 것을 확인했다). `EnhancementModel.cs` 에서 만드는 문구는 `enhancement.js` 에 옮겨 적은 것이라 이 시험이 견주지 못한다
-- 이미 있는 `모듈을_모두_미리_받는다`, `색이_데스크톱과_같다` 가 통과한다
+- 이미 있는 `처음부터_쓰는_모듈만_미리_받는다`, `색이_데스크톱과_같다` 가 통과한다
 
 가짜 넥슨을 둔 브라우저로 볼 것(`web/MapleDock.Web.Tests/e2e.mjs` 에 더한다):
 

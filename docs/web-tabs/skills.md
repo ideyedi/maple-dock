@@ -390,7 +390,7 @@ export function openSkills(page) {
 ### 이 탭이 더하는 것
 
 - `Fragments.cs`: `MapFragments` 안에 `app.MapSkillFragments();`. `RenderAsync`, `Decode`, `RefuseTooLarge`, `CharacterResponses` 를 `internal` 로 바꾼다
-- `Home.razor`: `Pages` 의 장비 다음에 `skills`(값은 [common.md](common.md) 4절), `Modules` 에 `"skills.js"`
+- `Home.razor`: `Pages` 의 장비 다음에 `skills`(값은 [common.md](common.md) 4절)
 - `MapleDock.Web.csproj`: `Menu/skills.png` 를 `menu/skills.png` 로 연결한다. `Dockerfile.dockerignore` 와 `web.yml` 은 `Assets` 폴더째 들어 있어 그림 때문에 고칠 것은 없다.
 - `character.js`
   - `PAGES` 에 `skills: { calls: ["basic"] }` 를 둔다. 껍데기에 드는 것이다. 빠뜨리면 `close()` 가 이 패널을 비우지 않아 앞 캐릭터의 스킬이 남는다.
