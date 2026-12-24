@@ -39,7 +39,13 @@
         </p>
         @if (CombatPower is not null)
         {
-            <div class="power-label">전투력<button type="button" data-summary="@Summary">요약 복사</button></div>
+            <div class="power-label">
+                전투력
+                @if (Summary is not null)
+                {
+                    <button type="button" data-summary="@Summary">요약 복사</button>
+                }
+            </div>
             <p class="power maple">@CombatPower</p>
         }
     </div>

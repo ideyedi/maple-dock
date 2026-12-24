@@ -103,10 +103,18 @@
                 <button type="button" id="refresh" class="ghost" title="최신 값 다시 받기"><LineIcon Name="RefreshIcon" /><span>새로고침</span></button>
             </div>
             <p id="notice" role="alert" hidden></p>
+            @* 기록에서 이날 보기를 누르면 개요와 장비 대신 그날의 것을 보인다. 글과 갈 날은 day.js 가 적는다. *@
+            <div id="day-bar" role="group" aria-label="지난 기록" hidden>
+                <button type="button" class="ghost icon" title="앞 기록" aria-label="앞 기록" data-day="" disabled><LineIcon Name="ChevronLeftIcon" /></button>
+                <span class="number" role="status"></span>
+                <button type="button" class="ghost icon" title="뒤 기록" aria-label="뒤 기록" data-day="" disabled><LineIcon Name="ChevronRightIcon" /></button>
+                <button type="button" data-day="">최신 값 보기</button>
+            </div>
             @foreach (var (name, _, _, _) in Pages)
             {
                 <div class="page" id="panel-@name" role="tabpanel" aria-labelledby="tab-@name" hidden></div>
             }
+            <div class="page" id="panel-day" role="tabpanel" hidden></div>
             <Guide Id="page-loading" Title="정보를 불러오는 중" />
             <Guide Id="page-empty" Title="아직 불러온 정보가 없습니다" />
             <Guide Id="page-offline" Title="연결하지 못했습니다" Text="네트워크를 확인하고 다시 받아 주세요." Image="@Assets["empty/offline.webp"]" Action="다시 받기" ActionName="refresh" />

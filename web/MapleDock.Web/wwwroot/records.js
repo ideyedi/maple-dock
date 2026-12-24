@@ -76,6 +76,9 @@ export function pack(days, limits = LIMITS) {
 
 export const readHistory = async ocid => pack(await readDays(await labelOf(ocid)));
 
+/** 기록이 있는 날. 이른 날부터다. 이날 보기에서 앞뒤로 옮겨 다닌다. */
+export const recordedDates = async ocid => (await readDays(await labelOf(ocid))).filter(day => "character_level" in day).map(day => day.date);
+
 /** 서버가 조각에 적은 것: "2026-12-20 symbol-equipment hexamatrix,2026-12-19 …". 빈 글자면 없다. */
 const listOf = text => text ? text.split(",") : [];
 

@@ -218,7 +218,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 | 강화 통계 | 탭이 아니다 | | | `app.js`, `picker.js` |
 
 - `PAGES` 에서 빠지면 `close` 가 그 패널을 비우지 않아 앞 캐릭터의 것이 남는다.
-- 연결하는 `.cs` 는 `MapleDock.Web.csproj`, `web/Dockerfile.dockerignore`, `web.yml` 의 `paths` 두 곳에 함께 적는다. 시험만 읽는 파일(일정의 `Shared/BossArt.cs`, 스킬의 `Skills/SkillsModel.cs`, 강화 통계의 `Enhancement/EnhancementView.axaml`, 기록의 `History/HistoryModel.cs`·`HistoryView.axaml`)은 `MapleDock.Web.Tests.csproj` 와 `web.yml` 에만 적는다.
+- 연결하는 `.cs` 는 `MapleDock.Web.csproj`, `web/Dockerfile.dockerignore`, `web.yml` 의 `paths` 두 곳에 함께 적는다. 시험만 읽는 파일(일정의 `Shared/BossArt.cs`, 스킬의 `Skills/SkillsModel.cs`, 강화 통계의 `Enhancement/EnhancementView.axaml`, 기록의 `History/HistoryModel.cs`·`HistoryView.axaml`, 이날 보기의 `Characters/CharacterModel.cs`)은 `MapleDock.Web.Tests.csproj` 와 `web.yml` 에만 적는다.
 - 개요에 쓰는 응답을 더하는 탭은 `CharacterResponses`, `/fragments/overview`, `OverviewPage.razor` 의 `DiagnosticItem.Evaluate`·`CharacterSummaryText.Make` 에 넘기는 값도 고친다. `isComplete` 는 장비·펫·캐시·심볼·HEXA·오늘 일정을 모두 받았는가다.
 - CSP 를 고치는 것은 일정뿐이다. 보스 얼굴을 자르려고 `connect-src` 에 `https://lwi.nexon.com` 을 더한다.
 

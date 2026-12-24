@@ -131,18 +131,18 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         Assert.EndsWith("- 프리셋 1 적용 중 무기 사냥 지팡이 ★5 → ★6 스타포스 5 → 6 프리셋 2", Shown(text, "ol", 2));
     }
 
-    /// <summary>한 프리셋(전체면 null)의 요약이나 날짜 줄에 보이는 글.</summary>
+    /// <summary>한 프리셋(전체면 null)의 요약이나 날짜 줄에 보이는 글. 버튼은 뺀다.</summary>
     private static string Shown(string html, string element, int? preset)
     {
         var part = Assert.Single(Regex.Matches(html, $"<{element}[^>]* data-view=\"{preset}\".*?</{element}>", RegexOptions.Singleline)).Value;
-        return Regex.Replace(Regex.Replace(part, "<[^>]*>", " "), "\\s+", " ").Trim();
+        return Regex.Replace(Regex.Replace(part, "<button.*?</button>|<[^>]*>", " "), "\\s+", " ").Trim();
     }
 
     [Fact]
     public async Task 달라진_날에만_표시를_달고_증감을_색으로_가른다()
     {
         var (_, text) = await PostDays(Day(0, power: 900), Day(1, power: 1200, star: 18), Day(2), Day(3));
-        Assert.Equal([true, true, false, false], Regex.Matches(text, "<li( data-changed)?>\\s*<div class=\"day-line\"").Select(row => row.Groups[1].Success));
+        Assert.Equal([true, true, false, false], Regex.Matches(text, "<li( data-changed)?>\\s*<div class=\"day-top\"").Select(row => row.Groups[1].Success));
         Assert.Contains("<span class=\"number loss\">-300 (-25.0%)</span>", text);
         // 바뀐 것이 하나뿐이면 전투력을 그 줄에 붙이고 머리줄의 까닭은 뺀다.
         Assert.Contains("1200 +200 (+20.0%) 무기 시험 지팡이 ★17 → ★18 스타포스 17 → 18 전투력 +200 프리셋 1", Shown(text, "ol", null));
@@ -247,5 +247,59 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         var gear = json.RootElement.GetProperty("days").EnumerateArray().Select(day => packed.Read(Latest, day).Gear).ToList();
         Assert.Same(gear[0], gear[1]);
         Assert.NotSame(gear[1], gear[2]);
+    }
+
+    [Fact]
+    public async Task 날마다_이날_보기에_날짜를_적는다()
+    {
+        var (_, text) = await PostDays(Day(0), Day(1), Day(4));
+        Assert.Equal(new[] { 0, 1, 4 }.Select(ago => Latest.AddDays(-ago).ToString()), Values(text, "<button[^>]* data-day=\"([^\"]*)\">이날 보기<"));
+        Assert.Contains("Content=\"이날 보기\"", Fixture("HistoryView.axaml"));
+    }
+
+    private Task<(HttpResponseMessage Response, string Text)> PostPast(string fragment, params (string, string)[] responses) => Post(fragment, Responses([("is-past", "true"), .. responses]));
+
+    /// <summary>최신 값에만 두는 것은 함께 보내도 그리지 않는다.</summary>
+    [Fact]
+    public async Task 지난_하루의_개요에는_그날의_값만_있다()
+    {
+        var (_, latest) = await Post("overview", Responses(("stat", Fixture("stat")), ("item-equipment", Fixture("item-equipment"))));
+        var (response, past) = await PostPast("overview", ("stat", Fixture("stat")), ("item-equipment", Fixture("item-equipment")));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.DoesNotMatch(InlineCode, past);
+        foreach (var part in new[] { "data-urgent", "캐릭터 점검", "data-summary", "class=\"fetched" })
+        {
+            Assert.Contains(part, latest);
+            Assert.DoesNotContain(part, past);
+        }
+        const string power = "<p class=\"power maple\">([^<]*)<";
+        Assert.Equal(Values(latest, power), Values(past, power));
+    }
+
+    [Fact]
+    public async Task 지난_하루의_장비는_최신_값과_같게_그린다()
+    {
+        var gear = ("item-equipment", Fixture("item-equipment"));
+        Assert.Equal((await Post("equipment", Responses(gear))).Text, (await PostPast("equipment", gear)).Text);
+    }
+
+    [Theory]
+    [InlineData("overview", "stat", "{\"final_stat\":null}"), InlineData("equipment", "item-equipment", "{\"item_equipment\":null}")]
+    public async Task 지난_하루의_값이_비어_왔으면_안내한다(string fragment, string name, string body)
+    {
+        const string empty = "이날의 값은 서버가 비워 보냈습니다";
+        var (response, text) = await PostPast(fragment, (name, body));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.DoesNotMatch(InlineCode, text);
+        Assert.Contains($"data-page=\"{fragment}\"", text);
+        Assert.Contains($">{empty}<", text);
+        Assert.Contains("class=\"banner thin\"", text);
+        Assert.Contains($"\"{empty}\"", Fixture("CharacterModel.cs"));
+        // 그날의 기본 정보도 비었으면 배너와 경험치 바를 비워 둔다.
+        var (_, blank) = await Post(fragment, "{\"is-past\":true,\"basic\":{\"character_name\":null}}");
+        Assert.Contains($">{empty}<", blank);
+        Assert.DoesNotContain("banner", blank);
+        // 최신 값이면 풀리지 않는 것으로 알린다.
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post(fragment, Responses((name, body)))).Response.StatusCode);
     }
 }

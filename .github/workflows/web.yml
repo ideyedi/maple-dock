@@ -8,6 +8,7 @@ on:
       - "docs/icon.svg"
       # 웹이 데스크톱 것을 그대로 쓰거나 견주는 파일.
       - "windows/MapleDock.App/Assets/**"
+      - "windows/MapleDock.App/Characters/CharacterModel.cs"
       - "windows/MapleDock.App/Enhancement/EnhancementView.axaml"
       - "windows/MapleDock.App/Equipment/EquipmentSlots.cs"
       - "windows/MapleDock.App/Growth/HistoryRange.cs"
@@ -36,6 +37,7 @@ on:
       - "windows/MapleDock.Core/**"
       - "docs/icon.svg"
       - "windows/MapleDock.App/Assets/**"
+      - "windows/MapleDock.App/Characters/CharacterModel.cs"
       - "windows/MapleDock.App/Enhancement/EnhancementView.axaml"
       - "windows/MapleDock.App/Equipment/EquipmentSlots.cs"
       - "windows/MapleDock.App/Growth/HistoryRange.cs"

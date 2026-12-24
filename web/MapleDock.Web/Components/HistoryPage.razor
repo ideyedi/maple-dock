@@ -100,22 +100,25 @@
 
     private static RenderFragment Day(DayRowModel row) =>
         @<li data-changed="@row.HasChange">
-            <div class="day-line">
-                <span class="day-date number">@row.DateText</span>
-                <span class="day-level number">@row.LevelText</span>
-                <span class="number">@row.PowerText</span>
-                @if (row.HasPowerChange)
-                {
-                    <span class="number @ColorOf(row.PowerDelta)">@row.PowerChange</span>
-                }
-                @if (row.HasCause)
-                {
-                    <span class="muted">@row.CauseText</span>
-                }
-                @if (row.HasGap)
-                {
-                    <span class="muted">@row.GapText</span>
-                }
+            <div class="day-top">
+                <div class="day-line">
+                    <span class="day-date number">@row.DateText</span>
+                    <span class="day-level number">@row.LevelText</span>
+                    <span class="number">@row.PowerText</span>
+                    @if (row.HasPowerChange)
+                    {
+                        <span class="number @ColorOf(row.PowerDelta)">@row.PowerChange</span>
+                    }
+                    @if (row.HasCause)
+                    {
+                        <span class="muted">@row.CauseText</span>
+                    }
+                    @if (row.HasGap)
+                    {
+                        <span class="muted">@row.GapText</span>
+                    }
+                </div>
+                <button type="button" data-day="@row.Date">이날 보기</button>
             </div>
             @if (row.HasPresetChange)
             {

@@ -13,6 +13,7 @@ const BASE = new URL(process.argv[2] ?? "http://localhost:5000").origin;
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const FIXTURES = new URL("../../windows/MapleDock.Tests/Fixtures/", import.meta.url);
 const KEY = "fake-key-for-e2e";
+const LOOK_ADDRESS = "https://open.api.nexon.com/static/maplestory/character/look/";
 const TEMP = fs.mkdtempSync(join(tmpdir(), "maple-dock-e2e-"));
 const PROFILE = join(TEMP, "chrome");
 const SHOTS = process.argv[3] ?? join(TEMP, "shots");
@@ -114,9 +115,11 @@ const server = https.createServer({ key: fs.readFileSync(keyFile), cert: fs.read
     if (path.startsWith("history/")) return send(200, JSON.stringify(historyOf(name, date, (Date.parse(nexon.lastDay) - Date.parse(date)) / DAY)));
     const index = Number(ocid.split("-").pop()), sample = date ? recordOf(name, (Date.parse(nexon.lastDay) - Date.parse(date)) / DAY, 1) : sampleOf(name, index);
     if (date && !sample) return send(400, JSON.stringify({ error: { name: "OPENAPI00004" } }));
+    // 그날의 기본 정보는 지금과 다르다. 이날 보기에서 섞이면 드러난다.
+    if (date && name === "basic") return send(200, JSON.stringify({ ...JSON.parse(fixture(name)), character_name: `옛시험${index}`, character_guild_name: "옛길드", character_image: LOOK_ADDRESS + index, ...sample }));
     if (sample) return send(200, JSON.stringify(sample));
     const body = JSON.parse(fixture(name));
-    if (name === "basic") Object.assign(body, characters[index], { ocid: undefined, character_image: `https://open.api.nexon.com/static/maplestory/character/look/${index}` });
+    if (name === "basic") Object.assign(body, characters[index], { ocid: undefined, character_image: LOOK_ADDRESS + index });
     if (name === "item-equipment") Object.assign(body, gearOf(index));
     send(200, JSON.stringify(body));
 }).listen(0, "127.0.0.1");
@@ -185,6 +188,9 @@ const card = index => `.card[data-character="${index}"]`;
 const position = () => ev("document.querySelector('#picker .scroll').scrollTop + scrollY");
 const isActive = index => ev(`document.querySelector('${card(index)}').getAttribute("aria-current") === "true" && document.querySelectorAll(".card[aria-current]").length === 1`);
 const names = selector => ev(`[...document.querySelectorAll("${selector} > .card")].map(x => x.dataset.name).join("|")`);
+const idle = () => until(`!document.querySelector("#refresh").disabled`, 20000);
+/** 뒤에서 다시 그리는 개요까지 보냈다. */
+const settled = async () => { await idle(); for (let before = -1; before !== ours.length; await sleep(300)) before = ours.length; };
 const loaded = () => until("[...document.images].filter(x => x.checkVisibility() && x.getBoundingClientRect().top < innerHeight && x.getBoundingClientRect().bottom > 0).every(x => x.complete && x.naturalWidth) && document.fonts.status === 'loaded'", 10000);
 const overlaps = () => ev(`(() => {
     const box = x => x.getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -207,7 +213,7 @@ await size(1200, 800); await load(); await sleep(500);
 const first = [...urls.values()].map(url => url.slice(BASE.length)); const fonts = first.filter(url => url.includes(".ttf"));
 const fontBytes = await ev("performance.getEntriesByType('resource').filter(x => x.name.includes('.ttf')).reduce((n, x) => n + x.transferSize, 0)");
 console.log(`     첫 화면 ${first.length}건, 서체 빼고 ${Math.round((transferred - fontBytes) / 102.4) / 10}KB, 서체 ${Math.round(fontBytes / 1024)}KB`);
-ok("첫 화면은 서체 빼고 45KB 아래", transferred - fontBytes < 45 * 1024); ok("쓰지 않는 모듈은 받지 않음", !first.some(url => /character|enhancement|growth|history|records|days/.test(url)), first.join(" "));
+ok("첫 화면은 서체 빼고 45KB 아래", transferred - fontBytes < 45 * 1024); ok("쓰지 않는 모듈은 받지 않음", !first.some(url => /character|enhancement|growth|history|records|days?\b/.test(url)), first.join(" "));
 ok("같은 파일을 두 번 받지 않음", new Set(first).size === first.length, first.join(" "));
 ok("서체 한 번", fonts.length === 1, fonts.join());
 ok("첫 화면은 키 입력", await ev(`${screen} === "key-setup" && document.querySelector("#save-key").disabled`));
@@ -326,7 +332,7 @@ const gear = {
     open: async i => { await click(`${card(i)} .pick`); await click("#tab-equipment"); await until(`!document.querySelector("#panel-equipment").hidden`); },
 };
 // 장비가 보인 뒤에 개요를 뒤에서 다시 그리는 요청이 하나 더 나간다.
-await gear.open(1); await sleep(300); const posts = ours.length, nexonCalls = nexon.calls.length;
+await gear.open(1); await settled(); const posts = ours.length, nexonCalls = nexon.calls.length;
 ok("처음에는 적용 중인 프리셋의 무기", await gear.detail() === "시험용 무기 1" && await gear.chosen() === "무기" && await text(".choice[aria-pressed=true]") === "프리셋 1 적용 중");
 ok("칸에 이름이 뜸", await ev(`${gear.slot("모자")}.title`) === "모자: 시험용 모자 1");
 ok("비교 세 줄", await gear.rows() === "1 적용 중,시험용 무기 1,★8,유니크|2,시험용 무기 2,★13,레어|3,시험용 무기 3,★4,에픽" || await gear.rows());
@@ -432,9 +438,6 @@ ok("잠깐이면 부르지 않음", await woken(4) === ""); ok("오래면 빈 �
 
 // 심볼부터 일정까지의 탭. 부르는 수, 거르기, 일부만 실패했을 때, 저절로 다시 받는 일정을 본다.
 const SKILLS = [..."6 5 hyperactive hyperpassive 4 3 2.5 2 1.5 1 0".split(" ").map(grade => `skill-${grade}`), "link-skill"].sort().join();
-const idle = () => until(`!document.querySelector("#refresh").disabled`, 20000);
-/** 뒤에서 다시 그리는 개요까지 보냈다. */
-const settled = async () => { await idle(); for (let before = -1; before !== posted().length; await sleep(300)) before = posted().length; };
 const open = async page => { await click(`#tab-${page}`); await idle(); };
 const notice = () => ev(`document.querySelector("#notice").hidden ? "" : document.querySelector("#notice").textContent`);
 /** 그동안 부른 넥슨 자료의 이름. 띄우지 않고 보낸 것은 닿는 차례가 바뀌기도 해 이름 순서로 늘어놓는다. 보내는 차례는 nexon.test.mjs 가 본다. */
@@ -709,7 +712,7 @@ for (const [i, presets] of [[14, 1], [15, 2], [16, 3]]) {
     }
     await size(1200, 800);
 }
-ok("바뀐 것과 까닭이 데스크톱 그림과 같음", (await records.shown(".days > li")).split("|")[9].endsWith("Lv. 251 64.5% 1억 540만 7402 +123만 4567 (+1.2%) 시험 지팡이 ★14 → ★15 전투력은 " + await ev(`(day => [day.getUTCFullYear() - 2000, day.getUTCMonth() + 1, day.getUTCDate()].join("."))(new Date(Date.parse("${nexon.lastDay}") - 12 * ${DAY}))`) + " 기록과 비교 적용 프리셋 3 → 1"), (await records.shown(".days > li")).split("|")[9]);
+ok("바뀐 것과 까닭이 데스크톱 그림과 같음", (await records.shown(".days > li")).split("|")[9].endsWith("Lv. 251 64.5% 1억 540만 7402 +123만 4567 (+1.2%) 시험 지팡이 ★14 → ★15 전투력은 " + await ev(`(day => [day.getUTCFullYear() - 2000, day.getUTCMonth() + 1, day.getUTCDate()].join("."))(new Date(Date.parse("${nexon.lastDay}") - 12 * ${DAY}))`) + " 기록과 비교 이날 보기 적용 프리셋 3 → 1"), (await records.shown(".days > li")).split("|")[9]);
 await records.preset(2); ok("프리셋을 고르면 그 프리셋의 날만", await records.count() === 5 && await records.shown(".day-filter p") === "기록 5일 중 달라진 날 5일" && await records.shown(".power-totals dl > :first-child") === "합계 +123만 4567", `${await records.count()} ${await records.shown(".day-filter p")}`);
 await records.preset(1); await records.changedOnly(); const oneChanged = await records.count(); ok("달라진 날만 보기", oneChanged > 0 && oneChanged < 27 && await records.shown(".day-filter p") === `기록 27일 중 달라진 날 ${oneChanged}일` && await ev(`[...document.querySelectorAll("#panel-history .days > li")].filter(x => x.checkVisibility()).every(x => "changed" in x.dataset)`), `${oneChanged} ${await records.shown(".day-filter p")}`);
 await ev(`document.querySelector("#panel-history .check input").focus()`); calledNames = await calledBy(async () => { await refresh(); await idle(); }); ok("새로고침은 기본 정보만 받고, 다시 그려도 고른 것과 초점이 남음", calledNames === "basic" && await records.chosen() === "프리셋 1 true" && await records.count() === oneChanged && await ev(`document.activeElement === document.querySelector("#panel-history .check input")`), `${calledNames} ${await records.chosen()}`);
@@ -733,6 +736,42 @@ await go(24); await open("history"); await loaded(); ok("받아 둔 것이 없�
 await open("growth"); await growth.range(30); await growth.press("fill"); await growth.received(2); await open("history"); const whileFilling = await records.count(); await until(`document.querySelector("#panel-history .day-filter p")?.textContent.startsWith("기록 30일")`, 40000); ok("채우는 동안 열면 받은 날까지, 다 채우면 저절로 모두", whileFilling >= 2 && whileFilling < 30 && await records.count() === 30 && !(await records.shown(".power-changes")).includes("원인에서 빠졌을 수"), `${whileFilling} ${await records.count()} ${await records.shown(".power-changes")}`);
 await cutOff("*/fragments/history"); await go(25); await open("history"); ok("서버에 닿지 못하면 알림", await notice() === UNREACHABLE, await notice()); await cutOff(); await open("symbols"); await open("history"); ok("다시 열면 열림", await notice() === "" && await guide() === "저장된 과거 기록이 없습니다", await notice());
 const historyPosts = posted().filter(request => request.url.endsWith("/history")); ok("기록 조각에 이름표와 받은 때를 보내지 않음", historyPosts.length > 8 && !historyPosts.some(request => /[0-9a-f]{64}|"label"|received/.test(request.postData)));
+
+// 기록의 이날 보기. 그날의 기본 정보는 이름과 길드가 지금과 다르다.
+const day = {
+    bar: () => ev(`(bar => bar.checkVisibility() ? bar.querySelector("span").textContent : "")(document.querySelector("#day-bar"))`),
+    dateOf: row => ev(`document.querySelector("#panel-history .days > li:nth-child(${row}) .day-date").textContent + " 기록"`),
+    open: async row => { await click(`#panel-history .days:not([hidden]) > li:nth-child(${row}) button`); await idle(); },
+    press: async name => { await click(`#day-bar [title="${name}"]`); await idle(); },
+    latest: async () => { await click("#day-bar > :last-child"); await idle(); },
+    shows: page => ev(`(panel => panel.checkVisibility() ? [panel.firstElementChild.dataset.page, panel.querySelector("h2")?.textContent, panel.querySelector(".power")?.textContent].join() : "")(document.querySelector("#panel-day"))`),
+    pages: () => ev(`[...document.querySelectorAll("#character .page")].filter(x => x.checkVisibility()).map(x => x.id).join()`),
+};
+await go(14); await open("overview"); await settled(); const today = await ev(`document.querySelector("#panel-overview").textContent`), sidebar = await text("#switcher"), latestPower = await text("#panel-overview .power");
+await open("history"); await ev(`document.querySelector("#panel-history .days > li:nth-child(10)").scrollIntoView()`); await nextFrame(); const rowScroll = await ev(`document.querySelector("#panel-history .scroll").scrollTop`), tenth = await day.dateOf(10);
+await ev(`{ const push = history.pushState; window.pushed = 0; history.pushState = function (...place) { pushed++; push.apply(this, place); }; }`);
+calledNames = await calledBy(() => day.open(10)); ok("이날 보기는 그날의 기본 정보와 스탯을 받아 개요를 엶", calledNames === "basic,stat" && nexon.calls.slice(-2).every(call => call.date) && await day.bar() === tenth && await day.shows() === "overview,옛시험14,1억 540만 7402", `${calledNames} ${await day.bar()} ${await day.shows()}`);
+ok("최신 값의 화면은 숨고 탭과 초점은 개요", await day.pages() === "panel-day" && await ev(`document.activeElement.id === "tab-overview" && document.activeElement.ariaSelected === "true" && document.querySelector("#panel-day").getAttribute("aria-labelledby") === "tab-overview"`), await day.pages());
+ok("그날의 화면에 점검, 요약, 조회 시각이 없음", await ev(`!document.querySelector("#panel-day :is(.diagnostics, [data-summary], .fetched)")`)); ok("사이드바와 최신 값은 그대로", await text("#switcher") === sidebar && await ev(`document.querySelector("#panel-overview").textContent`) === today, await text("#switcher"));
+const dayPlace = JSON.parse(await ev("JSON.stringify(history.state)")); ok("자리에는 날짜만 더 적음", Object.keys(dayPlace).join() === "screen,label,page,day" && /^\d{4}-\d\d-\d\d$/.test(dayPlace.day) && await ev("location.pathname + location.search + location.hash") === "/", JSON.stringify(dayPlace));
+for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 640]]) {
+    await size(w, h); for (const page of ["overview", "equipment"]) { await open(page); await loaded(); ok(`이날 보기 ${page} ${w} 가로 스크롤 없음`, await noScroll()); if (w > 320) await shot(`day-${page}-${w}`, w < 700); if (w < 700) { const tiny = await smallTargets(); ok(`이날 보기 ${page} ${w} 누르는 곳 32px`, tiny === "", tiny); } }
+}
+await size(1200, 800); await open("overview"); calledNames = await calledBy(() => open("equipment")); ok("받아 둔 날의 탭을 오가도 부르지 않음", calledNames === "" && await day.shows() === "equipment,옛시험14,", `${calledNames} ${await day.shows()}`);
+const pushedBefore = await ev("pushed"); await ev(`document.querySelector('#day-bar [title="앞 기록"]').focus()`); calledNames = await calledBy(() => day.press("앞 기록")); ok("앞 기록은 보던 탭에 남아 그날의 것만 받음", calledNames === "basic,item-equipment" && await day.bar() === await day.dateOf(11) && (await text("#panel-day .detail:not([hidden]) h3, #panel-day .detail:not([hidden]) h2")).includes("시험 지팡이"), `${calledNames} ${await day.bar()}`);
+ok("앞뒤로 옮겨도 자리가 늘지 않고 초점은 버튼에", await ev("pushed") === pushedBefore && await ev(`document.activeElement.title`) === "앞 기록"); calledNames = await calledBy(() => day.press("뒤 기록")); ok("받아 둔 날로 돌아오면 부르지 않음", calledNames === "" && await day.bar() === tenth, calledNames);
+await ev(`{ const [earlier, later] = document.querySelectorAll("#day-bar .icon"); later.click(); later.click(); later.click(); }`); await idle(); ok("거듭 누르면 마지막 날만 보임", await day.bar() === await day.dateOf(7) && await ev(`document.querySelectorAll("#panel-day > *").length`) === 1 && await notice() === "", `${await day.bar()} ${await notice()}`);
+calledNames = await calledBy(() => open("symbols")); ok("다른 탭은 최신 값", await day.bar() === "" && await day.pages() === "panel-symbols" && await text("#panel-symbols h2") === "시험14", await day.pages()); await settled(); cost = await spent(() => open("equipment")); ok("장비로 돌아오면 보던 날", cost === "0 0" && await day.bar() === await day.dateOf(7), `${cost} ${await day.bar()}`);
+await day.latest(); ok("최신 값 보기", await day.bar() === "" && await day.pages() === "panel-equipment" && await text("#panel-equipment h2") === "시험14" && await ev(`document.activeElement.id`) === "tab-equipment", `${await day.pages()} ${await text("#panel-equipment h2")}`); await settled();
+cost = await spent(() => open("overview")); ok("최신 개요는 그대로", cost === "0 0" && await text("#panel-overview .power") === latestPower && await text("#switcher") === sidebar, `${cost} ${await text("#panel-overview .power")}`);
+await open("history"); await day.open(10); const isBack = await move("back", at("history", "시험14")); ok("뒤로 가면 기록의 보던 자리", isBack && await day.bar() === "" && await ev(`document.querySelector("#panel-history .scroll").scrollTop`) === rowScroll, `${cost} ${await ev(`document.querySelector("#panel-history .scroll").scrollTop`)} ${rowScroll}`);
+ok("앞으로 가면 그날", await move("forward", `document.querySelector("#panel-day")?.checkVisibility() && document.querySelector("#day-bar span").textContent === "${tenth}"`), cost);
+calledNames = await calledBy(async () => { await cdp("Page.reload"); await until(`document.querySelector("#panel-day h2")?.checkVisibility()`); await idle(); }); ok("F5 로 보던 날이 다시 열림", calledNames === "basic,list,stat" && await day.bar() === tenth && await day.shows() === "overview,옛시험14,1억 540만 7402" && await text("#switcher") === sidebar, `${calledNames} ${await day.bar()} ${await day.shows()}`);
+ok("F5 뒤에도 앞뒤로 옮김", await ev(`[...document.querySelectorAll("#day-bar .icon")].every(x => !x.disabled)`)); await day.latest(); ok("F5 뒤의 최신 값", await at("overview", "시험14") && await ev(at("overview", "시험14")) && await text("#panel-overview .power") === latestPower, await text("#panel-overview .power"));
+await open("history"); await day.open(1); ok("마지막 날에는 뒤 기록이 없음", await ev(`[...document.querySelectorAll("#day-bar .icon")].map(x => x.disabled).join()`) === "false,true"); await open("history"); await day.open(30); ok("첫날에는 앞 기록이 없음", await ev(`[...document.querySelectorAll("#day-bar .icon")].map(x => x.disabled).join()`) === "true,false");
+nexon.answers = { stat: { body: JSON.stringify({ final_stat: null }) } }; await open("history"); await day.open(20); ok("그날의 값이 비어 오면 안내", await text("#panel-day .guide h2") === "이날의 값은 서버가 비워 보냈습니다" && await text("#panel-day .banner h2") === "옛시험14" && await noScroll(), await day.shows()); await shot("day-empty-1200");
+nexon.answers = { stat: { status: 500, body: "{}" } }; await open("history"); await day.open(21); ok("받지 못하면 알리고 최신 값을 대신 보이지 않음", await notice() !== "" && await day.pages() === "" && await day.bar() === await day.dateOf(21), `${await notice()} ${await day.pages()}`); nexon.answers = {}; calledNames = await calledBy(async () => { await refresh(); await idle(); }); ok("새로고침하면 빠진 것만 다시 받음", calledNames === "stat" && await notice() === "" && await day.shows().then(shown => shown.startsWith("overview,옛시험14,")), `${calledNames} ${await notice()} ${await day.shows()}`);
+await go(15); ok("다른 캐릭터에는 최신 값", await day.bar() === "" && await day.pages() !== "panel-day", await day.pages()); await go(14); ok("돌아온 캐릭터도 최신 값", await day.bar() === "" && await ev(`!document.querySelector("#panel-day > *")`) && await text("#switcher") === sidebar, await day.pages());
 
 // 하루 횟수, 거절된 키, 키 지우기, 30일
 await setCalls(970); await go(16); await open("growth"); await growth.press("fill"); await growth.done(); ok("970건이면 까닭을 알리고 멈춤", await growth.notice() === "새로고침에 쓸 몫을 남기고 오늘의 호출을 다 썼습니다. 내일 남은 날부터 이어서 채울 수 있습니다.", await growth.notice()); calledNames = await calledBy(() => open("symbols")); ok("그래도 다른 탭은 열림", calledNames === "symbol-equipment" && await ev(`!document.querySelector("#panel-symbols").hidden`), calledNames); await setCalls(0); await go(16); await open("growth");
@@ -919,7 +958,8 @@ for (const file of ["growth.js", "records.js", "days.js"]) {
     await open("growth"); await cdp("Page.reload"); ok(`${file} 가 없으면 F5 에도 알림`, await until(`${screen} === "character" && document.querySelector("#notice").textContent === "${NOT_LOADED}"`)); if (file === "growth.js") await shot("growth-load-failed-1200"); await idle(); await open("overview"); ok("그 뒤에도 개요가 열림", await ev(at("overview", "시험30")) && await notice() === "", await notice());
     await open("growth"); await unblock(); await cdp("Page.reload"); ok("새로고침하면 성장이 열림", await until(at("growth", "시험30")) && await notice() === "", await notice()); await idle();
 }
-await block("history.js"); await visit(); await until(at("overview", "시험30")); await idle(); await open("history"); ok("history.js 가 없으면 기록에만 알림", await notice() === NOT_LOADED, await notice()); await open("growth"); ok("history.js 가 없어도 성장은 열림", await ev(at("growth", "시험30")) && await notice() === "", await notice()); await unblock(); await cdp("Page.reload"); await until(at("growth", "시험30")); await idle();
+await block("history.js"); await visit(); await until(at("overview", "시험30")); await idle(); await open("history"); ok("history.js 가 없으면 기록에만 알림", await notice() === NOT_LOADED, await notice()); await open("growth"); ok("history.js 가 없어도 성장은 열림", await ev(at("growth", "시험30")) && await notice() === "", await notice()); await unblock();
+await seedDays(30, 1); await block("day.js"); await visit(); await until(at("overview", "시험30")); await idle(); await open("history"); await day.open(3); ok("day.js 가 없으면 알리고 최신 값을 대신 보이지 않음", await notice() === NOT_LOADED && await day.pages() === "", `${await notice()} ${await day.pages()}`); await open("history"); ok("day.js 가 없어도 기록은 열림", await ev(at("history", "시험30")) && await notice() === "", await notice()); await unblock(); await cdp("Page.reload"); await until(at("growth", "시험30")); await idle();
 const release = async () => { for (const requestId of held.splice(0)) await cdp("Fetch.continueRequest", { requestId }); await cdp("Fetch.disable"); };
 const hold = file => cdp("Fetch.enable", { patterns: [{ urlPattern: `*/${file}` }] }), isHeld = async () => { while (!held.length) await sleep(40); };
 await visit(); await until(`${screen} === "character"`); await idle(); await hold("enhancement.js"); await click("#open-enhancement"); await isHeld(); await ev("history.back()"); await until(at("overview", "시험30")); await answer503(); await sleep(200); ok("늦게 실패한 모듈이 옮겨 간 화면을 덮지 않음", await ev(at("overview", "시험30")));

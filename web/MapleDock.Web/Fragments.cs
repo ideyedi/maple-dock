@@ -40,6 +40,11 @@ internal static class Fragments
         app.MapPost("/fragments/overview", (HttpRequest request) => RenderAsync(request, body =>
         {
             var responses = CharacterResponses.Read(body);
+            if (responses.IsPast)
+            {
+                var (past, record) = (DecodePast(CharacterResource.Basic, responses.Basic), DecodePast(CharacterResource.Stat, responses.Stat));
+                return past is null || record is null ? EmptyDay("overview", past) : new RazorComponentResult<OverviewPage>(new { Basic = past, Stat = record, IsPast = true });
+            }
             return new RazorComponentResult<OverviewPage>(new
             {
                 Basic = Decode(CharacterResource.Basic, responses.Basic),
@@ -57,13 +62,11 @@ internal static class Fragments
         app.MapPost("/fragments/equipment", (HttpRequest request) => RenderAsync(request, body =>
         {
             var responses = CharacterResponses.Read(body);
-            var gear = Decode(CharacterResource.ItemEquipment, responses.ItemEquipment);
+            var basic = responses.IsPast ? DecodePast(CharacterResource.Basic, responses.Basic) : Decode(CharacterResource.Basic, responses.Basic);
+            var gear = responses.IsPast ? DecodePast(CharacterResource.ItemEquipment, responses.ItemEquipment) : Decode(CharacterResource.ItemEquipment, responses.ItemEquipment);
+            if (basic is null || gear is null) return EmptyDay("equipment", basic);
             if (gear.Presets.Sum(items => items.Count) > MaxItems) return RefuseTooLarge();
-            return new RazorComponentResult<EquipmentPage>(new
-            {
-                Basic = Decode(CharacterResource.Basic, responses.Basic),
-                Gear = gear,
-            });
+            return new RazorComponentResult<EquipmentPage>(new { Basic = basic, Gear = gear });
         }));
 
         app.MapPost("/fragments/symbols", (HttpRequest request) => RenderAsync(request, body =>
@@ -208,11 +211,20 @@ internal static class Fragments
         }
     }
 
+    /// <summary>지난 날의 응답. 값이 비어 온 날은 풀리지 않아, 데스크톱처럼 없는 것으로 친다.</summary>
+    private static T? DecodePast<T>(CharacterResource<T> resource, JsonElement? response) where T : class => DecodeReadable(resource, response, "", []);
+
+    private static RazorComponentResult<EmptyDayPage> EmptyDay(string page, CharacterBasic? basic) => new(new { Page = page, Basic = basic });
+
     private static string? Join(List<string> unreadable) => unreadable.Count > 0 ? string.Join(' ', unreadable) : null;
 
     /// <summary>브라우저가 지금까지 받은 넥슨 응답. 이름은 넥슨의 주소와 같다.</summary>
     internal sealed class CharacterResponses
     {
+        /// <summary>지난 하루의 개요나 장비다. 그날의 응답만 들어 있다.</summary>
+        [JsonPropertyName("is-past")]
+        public bool IsPast { get; init; }
+
         public JsonElement? Basic { get; init; }
         public JsonElement? Stat { get; init; }
 

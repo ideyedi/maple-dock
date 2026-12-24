@@ -177,7 +177,7 @@
                 </table>
                 <template data-row="characters"><tr><th scope="row" data-text></th><td data-text></td><td data-text></td><td data-text></td></tr></template>
             </section>
-            <p class="muted">강화 이력에 남은 시도만 셉니다. 이력 없이 오른 별이나 잠재능력 등급(보상·이벤트 등)은 들어가지 않습니다.</p>
+            <p class="muted">강화 이력에 남은 시도만 셉니다. 이력 없이 오른 별이나 잠재능력 등급(보상·이벤트 등)은 들어가지 않아, 기록 탭의 장비 변화와 다를 수 있습니다.</p>
         </div>
     </div>
 </section>

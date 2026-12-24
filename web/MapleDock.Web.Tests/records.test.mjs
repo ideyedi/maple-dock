@@ -11,7 +11,7 @@ performance.now = () => Date.now();
 const { clearDays, isUsable, putDay, readDay, readDays } = await import("../MapleDock.Web/wwwroot/days.js");
 const { labelOf } = await import("../MapleDock.Web/wwwroot/choices.js");
 const { koreanDay } = await import("../MapleDock.Web/wwwroot/nexon.js");
-const { currentFill, fill, forget, growthOf, noticeOf, pack, readGrowth, readHistory, shrink, stop } = await import("../MapleDock.Web/wwwroot/records.js");
+const { currentFill, fill, forget, growthOf, noticeOf, pack, readGrowth, readHistory, recordedDates, shrink, stop } = await import("../MapleDock.Web/wwwroot/records.js");
 
 const OCID = "dummy-ocid", LABEL = await labelOf(OCID);
 const { responses, row } = JSON.parse(fs.readFileSync(new URL("day.json", import.meta.url), "utf8"));
@@ -110,6 +110,8 @@ test("기록 조각에는 같은 장비를 한 번만 적고, 되돌리면 이�
     assert.ok(!sent.includes(LABEL) && !sent.includes("received"));
     for (const day of days) await putDay({ ...day, received: Date.now() });
     assert.equal(await readHistory(OCID), sent);
+    // 서버에 기록이 없는 날로는 옮겨 가지 않는다.
+    assert.deepEqual(await recordedDates(OCID), ["2026-12-19", "2026-12-20", "2026-12-21"]);
     assert.deepEqual(unpack(pack([])), { isCut: false, items: [], days: [] });
 });
 

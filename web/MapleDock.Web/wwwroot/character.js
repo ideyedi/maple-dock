@@ -11,12 +11,12 @@ const EXPIRING = ["item-equipment", "pet-equipment", "cashitem-equipment"];
 const HEXA = ["hexamatrix", "hexamatrix-stat"];
 /**
  * 탭마다 쓰는 넥슨 응답. calls 는 그 탭이 받는 것(부르는 차례), optional 은 그 가운데 없어도 그리는 것,
- * extras 는 다른 탭에서 받아 두었으면 함께 보내는 것, dated 는 조회 시각을 셀 것(없으면 calls)이다.
+ * extras 는 다른 탭에서 받아 두었으면 함께 보내는 것, dated 는 조회 시각을 셀 것(없으면 calls), past 는 지난 하루를 볼 때 받는 그날의 것이다.
  * days 와 records 는 넥슨이 아니라 이 브라우저에 둔 날짜별 기록이다. 탭마다 줄이는 것이 달라 따로 둔다.
  */
 const PAGES = {
-    overview: { calls: ["basic", "stat"], extras: [...EXPIRING, "symbol-equipment", "hexamatrix", "scheduler"] },
-    equipment: { calls: ["item-equipment"] },
+    overview: { calls: ["basic", "stat"], extras: [...EXPIRING, "symbol-equipment", "hexamatrix", "scheduler"], past: ["basic", "stat"] },
+    equipment: { calls: ["item-equipment"], past: ["basic", "item-equipment"] },
     // 껍데기에 드는 것이다. 스킬은 receiveSkills 가 받는다.
     skills: { calls: ["basic"] },
     symbols: { calls: ["symbol-equipment"] },
@@ -40,6 +40,7 @@ const tabList = screen.querySelector("[role=tablist]");
 const tabs = [...tabList.querySelectorAll("[role=tab]")];
 const refresh = element("refresh");
 const notice = element("notice");
+const dayBar = element("day-bar");
 const guides = ["page-loading", "page-empty", "page-offline"].map(element);
 
 /**
@@ -47,13 +48,13 @@ const guides = ["page-loading", "page-empty", "page-offline"].map(element);
  * responses 는 받은 응답 { body, time }, drawn 은 탭마다 그릴 때 쓴 응답이다. 같은 것인지로 견주므로 고치지 않고 새로 만들어 바꾼다.
  */
 let view;
-/** 받은 모듈. */
+/** 받은 모듈. 이름은 탭의 것이고, day 는 이날 보기의 day.js 다. */
 const loaded = {};
 /** 앞서 본 캐릭터가 받아 둔 것과 떼어 낸 화면. ocid 로 찾고, 본 지 오래된 것이 앞이다. 이 창의 메모리에만 있다. */
 const seen = new Map();
 
-/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. onPage 는 보이는 탭을, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
-export function open({ ocid, name, level }, { page, onPage, onBasic, onLook, onRejectedKey }) {
+/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. day 가 있으면 개요와 장비는 그날의 것을 보인다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
+export function open({ ocid, name, level }, { page, day, onPage, onBasic, onLook, onRejectedKey }) {
     if (view?.ocid !== ocid || !matches(view, name, level)) {
         leave();
         const last = seen.get(ocid);
@@ -73,9 +74,12 @@ export function open({ ocid, name, level }, { page, onPage, onBasic, onLook, onR
         // 배너의 자리는 다시 붙은 것을 banner.js 의 ResizeObserver 가 보고 정한다.
         for (const [name, content] of Object.entries(panels)) panel(name).append(content);
     }
+    view.day = day;
     select(page in PAGES ? page : view.page);
-    tabs.find(tab => tab.dataset.page === view.page).focus({ preventScroll: true });
+    focusTab();
 }
+
+const focusTab = () => tabs.find(tab => tab.dataset.page === view.page).focus({ preventScroll: true });
 
 /** 받아 둔 기본 정보가 목록과 같은가. 아직 받지 않았으면 다를 것이 없다. */
 function matches({ responses: { basic } }, name, level) {
@@ -120,6 +124,7 @@ function leave() {
 function drop() {
     view?.closing.abort();
     view = undefined;
+    loaded.day?.forget();
     for (const page of Object.keys(PAGES)) panel(page).replaceChildren();
 }
 
@@ -129,19 +134,53 @@ const scrolls = page => [...panel(page).querySelectorAll(".scroll")];
 /** 받아 둔 화면이 있으면 보던 자리까지 그대로 보이고, 빠졌거나 그사이 달라진 것만 받는다. */
 function select(page) {
     view.page = page;
-    view.onPage(page);
+    view.onPage(page, view.day);
     view.error = view.brief = undefined;
-    if (isBehind(view, page)) fetchPage(page);
+    if (isPast(view)) fetchDay();
+    else if (isBehind(view, page)) fetchPage(page);
     update();
-    const at = view.scrolled[page];
+    const at = isPast(view) ? undefined : view.scrolled[page];
     window.scrollTo(0, at?.top ?? 0);
     if (at) for (const [index, box] of scrolls(page).entries()) box.scrollTop = at.boxes[index];
 }
 
 // 화면을 떼거나 숨기면 자리를 잃어 밀 때마다 적어 둔다. 칸의 scroll 은 위로 퍼지지 않아 내려올 때 듣는다. 휴대폰 폭에서는 칸 대신 문서를 민다.
 document.addEventListener("scroll", () => {
-    if (view && !screen.hidden) view.scrolled[view.page] = { top: window.scrollY, boxes: scrolls(view.page).map(box => box.scrollTop) };
+    if (view && !screen.hidden && !isPast(view)) view.scrolled[view.page] = { top: window.scrollY, boxes: scrolls(view.page).map(box => box.scrollTop) };
 }, { capture: true, passive: true });
+
+/** 최신 값 대신 지난 하루를 보이는 중인가. 다른 탭은 날짜를 골라 두었어도 늘 최신 값이다. */
+const isPast = ({ day, page }) => Boolean(day) && "past" in PAGES[page];
+
+/** 그날의 개요를 연다. 이미 지난 하루를 보고 있으면 탭은 그대로다. 날짜가 비면 최신 값으로 돌아간다. */
+function openDay(day) {
+    const page = isPast(view) ? view.page : "overview";
+    view.day = day || undefined;
+    select(page);
+}
+
+/** 지난 하루는 day.js 가 따로 받아 그린다. 최신 값의 응답, 화면, 받는 차례와 섞지 않는다. */
+async function fetchDay() {
+    const mine = view, { day, page } = view;
+    const past = mine.past = { isFetching: true, isDrawn: false };
+    const isShown = () => mine === view && past === mine.past;
+    try {
+        loaded.day ??= await import("./day.js").catch(() => {
+            throw notLoaded();
+        });
+        if (!isShown()) return;
+        await loaded.day.showDay(mine.ocid, day, page, PAGES[page].past);
+        past.isDrawn = true;
+    } catch (error) {
+        // 다른 탭으로 옮겨 갔으면 알리지 않는다. 돌아오면 다시 받는다.
+        if (!isShown() || !isPast(mine)) return;
+        if (error.isKeyRejected) mine.onRejectedKey(error.message);
+        else mine.error = error;
+    } finally {
+        past.isFetching = false;
+        if (isShown()) update();
+    }
+}
 
 const latestRecorded = (time = new Date()) => recentDays(1, time.getTime())[0];
 
@@ -413,17 +452,20 @@ const fetchedText = time => `${time.getMonth() + 1}월 ${time.getDate()}일 ${[t
 
 function update() {
     const { page, responses, drawn, skills, urgent, fetching, importing, error, brief } = view;
-    const isFetching = fetching.size > 0 || importing.has(page);
-    const isDrawn = page in drawn;
+    const past = isPast(view) ? view.past : undefined;
+    const isFetching = fetching.size > 0 || importing.has(page) || past?.isFetching;
+    const isDrawn = past ? past.isDrawn : page in drawn;
     for (const tab of tabs) {
         const isSelected = tab.dataset.page === page;
         tab.ariaSelected = isSelected;
         tab.tabIndex = isSelected ? 0 : -1;
-        panel(tab.dataset.page).hidden = !isSelected || !isDrawn;
+        panel(tab.dataset.page).hidden = !isSelected || !isDrawn || Boolean(past);
     }
+    dayBar.hidden = !past || !loaded.day;
+    panel("day").hidden = !past || !isDrawn;
     showUrgent(urgent);
     skills?.update(isFetching);
-    if (isDrawn) {
+    if (isDrawn && !past) {
         const time = fetchedAt(view, page);
         write(panel(page).querySelector(".fetched"), isFetching ? "불러오는 중" : time ? fetchedText(time) : "");
         if (page === "growth") loaded.growth.updateGrowth(panel(page).firstElementChild, view.ocid, drawn.growth.days !== responses.days);
@@ -434,7 +476,7 @@ function update() {
     notice.hidden = !error && !brief;
     notice.textContent = error ? messageOf(error) : brief?.text ?? "";
     const hasNothing = Object.keys(responses).length === 0;
-    const guide = isDrawn ? undefined : isFetching ? "page-loading" : error?.isOffline && hasNothing ? "page-offline" : "page-empty";
+    const guide = isDrawn ? undefined : isFetching ? "page-loading" : error?.isOffline && (past || hasNothing) ? "page-offline" : "page-empty";
     const { loading, empty } = tabs.find(tab => tab.dataset.page === page).dataset;
     write(element("page-loading").querySelector("h2"), loading);
     write(element("page-empty").querySelector("h2"), empty);
@@ -454,8 +496,14 @@ screen.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) return;
     if ("page" in button.dataset) select(button.dataset.page);
-    else if (button === refresh || button.dataset.action === "refresh") {
-        fetchPage(view.page, { isRefresh: true });
+    else if ("day" in button.dataset) {
+        openDay(button.dataset.day);
+        // 누른 버튼이 사라졌다. 앞뒤 버튼은 남는다.
+        if (!button.checkVisibility()) focusTab();
+    } else if (button === refresh || button.dataset.action === "refresh") {
+        // 지난 하루는 달라지지 않으므로 받지 못했을 때만 다시 받는다. 받았으면 데스크톱처럼 최신 값을 받아 둔다.
+        if (isPast(view) && !view.past.isDrawn) select(view.page);
+        else fetchPage(view.page, { isRefresh: true });
         update();
     } else if ("summary" in button.dataset) copySummary(button);
 });

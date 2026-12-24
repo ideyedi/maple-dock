@@ -13,7 +13,7 @@
     <!-- 스킬 묶음의 이름이 데스크톱과 같은지 견준다. -->
     <Content Include="../../windows/MapleDock.App/Skills/SkillsModel.cs" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
     <!-- 강화 통계와 기록의 문구가 데스크톱과 같은지 견준다. -->
-    <Content Include="../../windows/MapleDock.App/Enhancement/EnhancementView.axaml;../../windows/MapleDock.App/History/HistoryModel.cs;../../windows/MapleDock.App/History/HistoryView.axaml" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../windows/MapleDock.App/Characters/CharacterModel.cs;../../windows/MapleDock.App/Enhancement/EnhancementView.axaml;../../windows/MapleDock.App/History/HistoryModel.cs;../../windows/MapleDock.App/History/HistoryView.axaml" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

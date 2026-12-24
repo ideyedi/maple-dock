@@ -47,11 +47,12 @@ function showEmpty(id) {
 /** 받지 못하면 모듈 없이(undefined) 끝난다. 그사이 다른 화면으로 옮겨 갔을 수 있어 알리는 것은 부른 쪽이 한다. */
 const load = module => module.catch(() => undefined);
 
-/** 뒤로 가기와 새로고침으로 돌아올 자리를 브라우저의 기록에 적는다. 주소에는 아무것도 남기지 않고, 캐릭터는 이름표로만 적는다. 저절로 처음 연 화면은 새 자리가 아니다. 강화 통계는 저절로 열리지 않으므로, 목록을 기다리다 눌러도 새 자리다. */
+/** 뒤로 가기와 새로고침으로 돌아올 자리를 브라우저의 기록에 적는다. 주소에는 아무것도 남기지 않고, 캐릭터는 이름표로만 적는다. day 는 이날 보기로 보는 지난 날짜다. 앞뒤 날로 옮기는 것은 새 자리가 아니어서, 뒤로 가면 기록으로 돌아온다. 저절로 처음 연 화면은 새 자리가 아니다. 강화 통계는 저절로 열리지 않으므로, 목록을 기다리다 눌러도 새 자리다. */
 function remember(place) {
     const { state } = history;
-    if (!state && place.screen !== "enhancement") history.replaceState(place, "");
-    else if (["screen", "label", "page"].some(name => state?.[name] !== place[name])) history.pushState(place, "");
+    const isSame = ["screen", "label", "page"].every(name => state?.[name] === place[name]);
+    if (!state && place.screen !== "enhancement" || isSame && state.day && place.day) history.replaceState(place, "");
+    else if (!isSame || state.day !== place.day) history.pushState(place, "");
 }
 
 /** 적어 둔 자리로 간다. 적은 것이 없으면 대표 캐릭터, 갈 곳이 없으면 고르기다. */
@@ -66,7 +67,7 @@ function goTo(place) {
     }
     const chosen = place ? picker.find(place.label) : picker.mainCharacter();
     if (chosen) {
-        openCharacter(chosen, place?.page);
+        openCharacter(chosen, place?.page, place?.day);
         return;
     }
     // 사라진 캐릭터의 자리는 고르기로 바꿔 적는다.
@@ -91,12 +92,12 @@ async function openEnhancement() {
     else show("load-failed");
 }
 
-function openCharacter(chosen, page) {
+function openCharacter(chosen, page, day) {
     show("character");
     picker.setActive(chosen);
     character.open(chosen, {
-        page,
-        onPage: page => remember({ screen: "character", label: chosen.label, page }),
+        page, day,
+        onPage: (page, day) => remember({ screen: "character", label: chosen.label, page, day }),
         onBasic: (name, level) => picker.setBasic(chosen, name, level),
         onLook: look => picker.setLook(chosen, look),
         onRejectedKey: forgetKey,

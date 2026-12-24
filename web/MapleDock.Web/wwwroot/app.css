@@ -123,6 +123,7 @@ button:disabled { border-color: transparent; background: var(--surface); color: 
 .ghost, .ghost:disabled { border-color: transparent; background: transparent; }
 .ghost:hover { border-color: transparent; background: var(--hover); }
 .ghost:active { background: var(--pressed); }
+.icon { flex: none; width: 32px; height: 32px; padding: 0; }
 
 .choice { height: 30px; padding: 0 12px; border-color: transparent; background: transparent; color: var(--secondary); }
 .choice:hover { border-color: transparent; background: var(--hover); color: var(--primary); }
@@ -239,6 +240,9 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 [data-fit~=tab-icons] .badge { position: absolute; top: 1px; right: 1px; }
 [data-fit~=tight] .badge { right: -1px; }
 #notice { flex: none; margin: 0 16px 8px; padding: 8px 20px; border-bottom: 1px solid var(--line); border-radius: 8px; background: var(--maple-soft); font-size: 13px; }
+#day-bar { flex: none; display: flex; align-items: center; gap: 8px; margin: 0 16px 8px; padding: 4px 8px; border-radius: 8px; background: var(--surface); }
+#day-bar span { font-weight: 600; word-break: keep-all; }
+#day-bar > :last-child { flex: none; margin-left: auto; }
 
 .banner { position: relative; isolation: isolate; flex: none; overflow: hidden; border-radius: 14px; background: var(--banner); color: var(--banner-text); }
 .banner.full { height: 250px; margin-bottom: 16px; }
@@ -277,7 +281,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .power-label button::after { content: ""; position: absolute; inset: -5px; }
 .power { justify-self: start; font-size: 44px; white-space: nowrap; }
 
-#panel-overview .scroll { container-type: inline-size; }
+[data-page=overview] .scroll { container-type: inline-size; }
 .panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .panel { padding: 16px; border-radius: 12px; background: var(--surface); }
 .stats { display: grid; align-content: start; gap: 20px; }
@@ -302,7 +306,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .gauge .track { fill: var(--line); }
 
 /* 장비. 왼쪽에 프리셋과 칸, 오른쪽에 고른 장비를 두고 따로 민다. */
-#panel-equipment { container-type: inline-size; }
+.page-content[data-page=equipment] { container-type: inline-size; }
 .gear { flex: 1; min-height: 0; display: grid; grid-template-columns: 364px minmax(0, 1fr); }
 .gear > .scroll { display: grid; align-content: start; gap: 12px; }
 .gear > :first-child { padding-right: 0; }
@@ -575,7 +579,11 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .day-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
 .days { padding: 0; }
 .days > li { display: grid; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
-.day-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+/* 데스크톱은 바뀐 것이 없는 날에도 그 자리의 간격을 둔다. */
+.days > li:not(:has(.changes)) { padding-bottom: 24px; }
+.day-top { display: flex; align-items: start; gap: 14px; }
+.day-top button { flex: none; }
+.day-line { flex: 1; min-height: 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .day-date { width: 170px; font-weight: 600; }
 .day-level { width: 130px; }
 .preset-change { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 14px; }
