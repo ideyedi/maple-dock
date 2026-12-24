@@ -93,10 +93,11 @@ const server = https.createServer({ key: fs.readFileSync(keyFile), cert: fs.read
     if (url.pathname.startsWith("/static/")) {
         const index = Number(url.pathname.split("/").pop());
         const isCors = "origin" in request.headers;
-        nexon.looks.push(isCors ? `${index} CORS` : `${index}`);
+        const frame = url.searchParams.get("action") ?? "", key = `${index}${frame && ` ${frame}`}`;
+        nexon.looks.push(isCors ? `${key} CORS` : key);
         // 넥슨의 CDN 은 처음 준 것을 남긴다. CORS 로 처음 부른 그림은 빈 그림이 남는다.
-        if (!nexon.cdn.has(index)) nexon.cdn.set(index, isCors || index === nexon.noImage ? NO_IMAGE : LOOK);
-        return response.writeHead(200, { "content-type": "image/png", vary: "Origin", ...(nexon.cors ? cors : {}) }).end(isCors && !nexon.corsLook ? NO_IMAGE : nexon.cdn.get(index));
+        if (!nexon.cdn.has(key)) nexon.cdn.set(key, isCors || index === nexon.noImage ? NO_IMAGE : LOOK);
+        return response.writeHead(200, { "content-type": "image/png", vary: "Origin", ...(nexon.cors ? cors : {}) }).end(isCors && !nexon.corsLook ? NO_IMAGE : nexon.cdn.get(key));
     }
     if (!url.pathname.startsWith("/maplestory/v1/")) return response.writeHead(404).end();
     const ocid = url.searchParams.get("ocid"), path = url.pathname.slice("/maplestory/v1/".length);
@@ -189,7 +190,7 @@ const overlaps = () => ev(`(() => {
     const box = x => x.getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     const banner = document.querySelector(".page:not([hidden]) .banner"), look = banner.querySelector(".look");
     if (!look || look.hidden) return true;
-    const b = box(look), body = { left: b.left + 208, right: b.left + 340, top: b.top + 230, bottom: b.top + 400 };
+    const b = box(look), zoom = b.width / 300, body = { left: b.left + 104 * zoom, right: b.left + 170 * zoom, top: b.top + 115 * zoom, bottom: b.top + 200 * zoom };
     return ![...banner.querySelectorAll("h2, .affiliation-text, .power")].some(x => { const r = document.createRange(); r.selectNodeContents(x); return hit(r.getBoundingClientRect(), body); });
 })()`);
 const smallTargets = () => ev(`[...document.querySelectorAll("button, a.button, a, input")].filter(x => x.checkVisibility()).map(x => { const r = (x.closest("label") ?? x).getBoundingClientRect(), a = getComputedStyle(x, "::after"); const extra = a.content !== "none" && a.top.startsWith("-") ? -2 * parseFloat(a.top) : 0; return [x.textContent.trim().slice(0, 12), Math.round(r.width + extra), Math.round(r.height + extra)]; }).filter(([, w, h]) => w < 32 || h < 32).map(String).join(" / ")`);
@@ -300,7 +301,7 @@ for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 6
     }
 }
 await size(1200, 800);
-for (const w of [1500, 1300, 1100, 1000, 900, 820, 760, 720, 660, 560, 480, 420]) { await size(w, 800); await click(`${card(1)} .pick`); await until(`!document.querySelector("#panel-overview").hidden`); await loaded(); await sleep(100); ok(`배너 ${w}`, await overlaps() === true && await noScroll() === true); await click("#switcher"); }
+for (const w of [1500, 1300, 1100, 1000, 900, 820, 760, 720, 660, 560, 480, 420]) { await size(w, 800); await click(`${card(1)} .pick`); await click("#tab-overview"); await until(`!document.querySelector("#panel-overview").hidden`); await loaded(); await sleep(100); ok(`배너 ${w}`, await overlaps() === true && await noScroll() === true); ok(`배너 ${w} 에도 내 캐릭터가 섬`, await ev(`!document.querySelector("#panel-overview .look").hidden`)); await shot(`banner-${w}`); await click("#switcher"); }
 await size(1200, 800);
 
 // 터치 기기. 새로 열어 화면 밖 그림을 미리 받지 않는지도 본다.
@@ -417,10 +418,11 @@ await forget(); await submit(KEY); await until(`${screen} === "character"`); cos
 // 캐릭터 그림. 앞 캐릭터의 그림이 늦게 와 섞이지 않게 다 받고 센다.
 await until(`document.querySelector("#panel-overview .look").naturalWidth === 300`); nexon.looks.length = 0; await go(23); await until(`document.querySelector("#panel-overview .look").naturalWidth === 300`); await click("#switcher"); await loaded(); await sleep(200);
 ok("그림은 그냥 받은 뒤 CORS 로 받고, 카드는 다시 받지 않음", nexon.looks.join() === "23,23 CORS" && await ev(`(() => { const look = document.querySelector('${card(23)} .look'); return !look.hidden && look.naturalWidth === 300; })()`), nexon.looks.join());
-nexon.looks.length = 0; nexon.cdn.delete(24); nexon.noImage = 24; await click(`${card(24)} .pick`); await until(`document.querySelector("#panel-overview h2")?.textContent === "시험24"`); await loaded(); await sleep(300); ok("빈 그림은 배너에 두지 않고 CORS 로 다시 부르지 않음", nexon.looks.join() === "24" && await ev(`document.querySelector("#panel-overview .look").hidden`), nexon.looks.join()); await shot("no-image-1200");
+nexon.looks.length = 0; nexon.cdn.delete("24"); nexon.noImage = 24; await click(`${card(24)} .pick`); await until(`document.querySelector("#panel-overview h2")?.textContent === "시험24"`); await loaded(); await sleep(300); ok("빈 그림은 배너에 두지 않고 CORS 로 다시 부르지 않음", nexon.looks.join() === "24,24 A00.1" && await ev(`document.querySelector("#panel-overview .look").hidden`), nexon.looks.join()); await shot("no-image-1200");
 await click("#switcher"); ok("카드는 직업 그림 그대로", await ev(`document.querySelector('${card(24)} .look').hidden && !document.querySelector('${card(24)} .job').hidden`)); nexon.noImage = undefined;
 nexon.corsLook = false; await click(`${card(22)} .pick`); await loaded(); ok("CORS 로만 빈 그림이 와도 캐릭터가 섬", await until(`(() => { const look = document.querySelector("#panel-overview .look"); return look.naturalWidth === 300 && !look.hidden && !look.crossOrigin; })()`)); nexon.corsLook = true;
 await click("#switcher"); ok("그때도 카드에 캐릭터 그림", await until(`(() => { const look = document.querySelector('${card(22)} .look'); return !look.hidden && look.naturalWidth === 300; })()`));
+nexon.looks.length = 0; nexon.cdn.set("26", NO_IMAGE); await click(`${card(26)} .pick`); await until(`document.querySelector("#panel-overview h2")?.textContent === "시험26"`); ok("CDN 에 빈 그림이 남았으면 다음 프레임으로 받음", await until(`(() => { const look = document.querySelector("#panel-overview .look"); return look?.naturalWidth === 300 && !look.hidden; })()`) && nexon.looks.join() === "26,26 A00.1,26 A00.1 CORS", nexon.looks.join()); await click("#switcher");
 
 // 오래 떠나 있다 돌아오면 서버를 깨운다
 await ev(`window.leaveFor = minutes => { const { now } = Date, turn = hidden => { Object.defineProperty(document, "hidden", { configurable: true, value: hidden }); document.dispatchEvent(new Event("visibilitychange")); }; turn(true); Date.now = () => now() + minutes * 60000; turn(false); Date.now = now; }`);
