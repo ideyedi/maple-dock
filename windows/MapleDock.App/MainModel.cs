@@ -224,6 +224,10 @@ internal sealed partial class MainModel : ObservableObject
         return true;
     }
 
+    /// <summary>창으로 돌아왔을 때 부른다. 일정 탭을 보고 있었으면 게임에서 달라진 것을 받는다.</summary>
+    public Task RefreshOldScheduleAsync() =>
+        !IsAuctionOpen && Detail is CharacterModel model ? model.RefreshOldScheduleAsync() : Task.CompletedTask;
+
     /// <summary>저장된 최신 값을 하루에 한 번 뒤에서 다시 받는다. 사용자가 부른 일이 아니라 실패해도 알리지 않는다.</summary>
     private async Task RefreshOutdatedAsync(DateTimeOffset? at = null)
     {

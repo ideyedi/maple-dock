@@ -43,7 +43,7 @@ internal sealed record CharacterPageTab(CharacterPage Page, string Title, bool I
 
 internal sealed record DayValues(GameDate Date, CharacterBasic? Basic, CharacterStat? Stat, ItemEquipment? Equipment);
 
-/// <summary>한 캐릭터의 최신 값과 탭 화면. 저장된 것을 먼저 보여 주고, 없을 때만 저절로 받아 온다.</summary>
+/// <summary>한 캐릭터의 최신 값과 탭 화면. 저장된 것을 먼저 보여 주고, 없을 때만 저절로 받아 온다(일정은 오래됐을 때도).</summary>
 internal sealed partial class CharacterModel : ObservableObject, IDisposable
 {
     private readonly string ocid;
@@ -61,6 +61,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private Dictionary<GameDate, DayValues> readyDays = [];
     private bool hasAllSkills;
     private (DateTimeOffset? Oldest, DateTimeOffset? Newest) skillsFetchedAt;
+    // 오래된 일정을 저절로 다시 받아 본 때. 실패해도 창으로 돌아올 때마다 부르지 않게 한다.
+    private DateTimeOffset scheduleTriedAt;
     private readonly Dictionary<CharacterPage, (object Key, object Content)> pages = [];
     private GrowthModel? growthModel;
     private HistoryModel? historyModel;
@@ -359,8 +361,28 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 var data = DataOf(page);
                 await Capture(data.Read);
                 if (data.IsMissing()) await FetchAsync(page, data, isWanted: () => ActivePage == page);
+                else await RefreshOldScheduleAsync();
                 break;
         }
+    }
+
+    /// <summary>
+    /// 일정은 게임을 하는 동안 바뀐다. 일정 탭을 열거나 보고 있던 창으로 돌아왔을 때, 받은 지 15분이 지났으면 다시 받는다.
+    /// 오늘 받은 것이 있으면 일정 한 건만 부른다.
+    /// </summary>
+    public async Task RefreshOldScheduleAsync()
+    {
+        if (ActivePage != CharacterPage.Scheduler || access.Client is null) return;
+        var now = DateTimeOffset.UtcNow;
+        var data = DataOf(CharacterPage.Scheduler);
+        if (TodayScheduler is { } today)
+        {
+            if (now - today.FetchedAt < SnapshotLoader.UpdateInterval) return;
+            data = data with { Refresh = loader => loader.RefreshStaleSchedulerAsync(ocid, cancellation: closed) };
+        }
+        if (now - scheduleTriedAt < SnapshotLoader.UpdateInterval) return;
+        scheduleTriedAt = now;
+        await FetchAsync(CharacterPage.Scheduler, data, isWanted: () => ActivePage == CharacterPage.Scheduler);
     }
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]

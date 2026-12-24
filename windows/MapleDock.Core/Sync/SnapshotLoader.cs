@@ -21,7 +21,7 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
     public static IReadOnlyList<string> AllSkillGradeKeys { get; } = ["6", "5", "hyperactive", "hyperpassive", "4", "3", "2.5", "2", "1.5", "1", "0"];
 
     /// <summary>서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다.</summary>
-    private static readonly TimeSpan UpdateInterval = TimeSpan.FromMinutes(15);
+    public static readonly TimeSpan UpdateInterval = TimeSpan.FromMinutes(15);
 
     private readonly Lock gate = new();
     private readonly Dictionary<(string Ocid, string Resource, GameDate Date), Task> loading = [];

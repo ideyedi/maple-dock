@@ -102,6 +102,30 @@ public class SchedulerModelTests
     }
 
     [Fact]
+    public void 남은_보스와_해볼_만에는_잡은_보스가_없다()
+    {
+        SchedulerEntry Entry(string name, string difficulty, string cycle, bool isComplete) => new(name, null, difficulty, cycle, null, true, null, null, null, isComplete);
+        var model = new SchedulerModel(new CharacterScheduler([], [],
+        [
+            Entry("스우", "normal", "bossWeekly", true), Entry("스우", "hard", "bossWeekly", false),
+            Entry("진 힐라", "normal", "bossWeekly", false),
+            Entry("검은 마법사", "hard", "bossMonthly", true), Entry("검은 마법사", "extreme", "bossMonthly", false),
+            // 일간과 주간은 따로 잡는다. 일간은 난이도를 합치는지 몰라 온 그대로 본다.
+            Entry("매그너스", "easy", "bossDaily", true), Entry("매그너스", "normal", "bossDaily", false), Entry("매그너스", "hard", "bossWeekly", false),
+        ], 1, 12), Cut(State with { Power = 900_000_000 }));
+        Assert.Equal(["전체", "남은 보스", "해볼 만", "완료", "주간", "월간", "일간"], model.Sections.Single().BossFilters.Select(tab => tab.Title));
+
+        model.SelectBossFilterCommand.Execute(BossFilter.Remaining);
+        Assert.Equal(["진 힐라 노멀", "매그너스 노멀", "매그너스 하드"], Shown());
+        model.SelectBossFilterCommand.Execute(BossFilter.WorthTrying);
+        Assert.Equal(["진 힐라 노멀"], Shown());
+        model.SelectBossFilterCommand.Execute(BossFilter.Completed);
+        Assert.Equal(["스우 노멀", "검은 마법사 하드", "매그너스 이지"], Shown());
+
+        IEnumerable<string> Shown() => model.Sections.Single().Entries.Select(row => $"{row.FullName} {row.Difficulty}");
+    }
+
+    [Fact]
     public void 노도핑과_흙도핑의_결과가_다르면_따로_적는다()
     {
         var boss = BossTable.Current.Find("진 힐라", "hard")!;
