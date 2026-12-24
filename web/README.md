@@ -17,7 +17,10 @@ cd web
 ASPNETCORE_ENVIRONMENT=Development dotnet run --project MapleDock.Web  # http://localhost:5000
 dotnet run --project MapleDock.Web.Tests
 node --test MapleDock.Web.Tests/*.test.mjs
+node MapleDock.Web.Tests/e2e.mjs http://localhost:5000  # 띄워 둔 웹을 창 없는 Chrome 으로 써 본다
 ```
+
+`e2e.mjs` 는 Chrome 과 `openssl` 이 있어야 하고 CI 에서는 돌지 않습니다. 넥슨 Open API 는 가짜 서버로 대신하므로 키가 필요 없습니다. Chrome 이 macOS 의 기본 위치에 없으면 `CHROME` 에 실행 파일 경로를 적고, 스크린샷을 남기려면 주소 뒤에 폴더를 적습니다.
 
 이미지는 리포 루트에서 만듭니다. `PORT` 로 받은 포트(없으면 8080)로 듣습니다.
 
