@@ -127,6 +127,16 @@ internal static class Fragments
             });
         }));
 
+        app.MapPost("/fragments/growth", (HttpRequest request) => RenderAsync(request, body =>
+        {
+            var basic = Decode(CharacterResource.Basic, CharacterResponses.Read(body).Basic);
+            return new RazorComponentResult<GrowthPage>(new
+            {
+                Basic = basic,
+                Model = GrowthModel.Read(body, basic.CreatedOn, GameDate.LatestRecorded(DateTimeOffset.UtcNow)),
+            });
+        }));
+
         app.MapSkillFragments();
     }
 

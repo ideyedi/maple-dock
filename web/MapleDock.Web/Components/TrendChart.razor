@@ -1,0 +1,28 @@
+@* 좌표를 폭에 맞춰 늘이고, 굵기는 CSS 의 non-scaling-stroke 로 지킨다. *@
+<div class="chart @Class" role="img" aria-label="@Label">
+    <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+        <path class="guides" d="M0 0H1000M0 50H1000M0 100H1000" />
+        @foreach (var line in Trend?.Lines ?? [])
+        {
+            <path class="@line.Kind" d="@line.Path" stroke-width="@line.Width" />
+        }
+    </svg>
+    @if (Trend is not null)
+    {
+        <span>@Trend.Start</span>
+        <span>@Trend.End</span>
+    }
+</div>
+
+@code {
+    /// <summary>그릴 것이 없으면 null. 안내선만 보인다.</summary>
+    [Parameter, EditorRequired]
+    public required Trend? Trend { get; set; }
+
+    /// <summary>화면 읽기에 들려줄 제목과 요약.</summary>
+    [Parameter, EditorRequired]
+    public required string Label { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+}

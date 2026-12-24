@@ -299,6 +299,68 @@ test("뒤에서 하는 호출을 그만두면 기다리던 다시 부르기도 �
     }
 });
 
+/** 한국 시각으로 날이 바뀌기까지 남은 시간. */
+const untilMidnight = () => DAY - (Date.now() + 9 * 3_600_000) % DAY;
+const DAY = 86_400_000;
+const dailyCount = () => JSON.parse(localStorage.getItem("calls")).count;
+const setDailyCount = count => {
+    call();
+    localStorage.setItem("calls", JSON.stringify({ ...JSON.parse(localStorage.getItem("calls")), count }));
+};
+
+test("하루 970건부터는 뒤에서 하는 호출만 막는다", async () => {
+    setDailyCount(968);
+    await pass(2000);
+    // 다시 부른 것까지 센다.
+    replies = [OVER_LIMIT];
+    const retried = call(undefined, { name: "a", isBackground: true });
+    await pass(4000);
+    await retried;
+    assert.equal(dailyCount(), 970);
+    const blocked = call(undefined, { name: "b", isBackground: true });
+    await assert.rejects(blocked, error => error.isDailyLimit && !error.isTransient && messageOf(error) === "새로고침에 쓸 몫을 남기고 오늘의 호출을 다 썼습니다.");
+    const open = call(undefined, { name: "c" });
+    await pass(1000);
+    await open;
+    assert.deepEqual([names(), dailyCount()], ["aac", 971]);
+    // 새로고침해도 남는다.
+    await assert.rejects(call(undefined, { isBackground: true, nexon: await reload() }), error => error.isDailyLimit);
+});
+
+test("하루 횟수는 한국 자정에 처음으로 돌아간다", async () => {
+    setDailyCount(970);
+    mock.timers.tick(untilMidnight() - 1000);
+    await assert.rejects(call(undefined, { isBackground: true }), error => error.isDailyLimit);
+    mock.timers.tick(1000);
+    const next = call(undefined, { isBackground: true });
+    await pass(1000);
+    await next;
+    assert.equal(dailyCount(), 1);
+});
+
+test("하루 횟수를 저장하지 못하거나 값이 깨졌어도 이 창에서 부른 것은 센다", async () => {
+    setDailyCount(0);
+    for (const broken of ["{", "null", '{"date":1}', '{"count":"1"}']) {
+        localStorage.setItem("calls", broken);
+        const next = call(undefined, { isBackground: true });
+        await pass(2000);
+        await next;
+    }
+    assert.ok(dailyCount() >= 4);
+});
+
+test("앞서 센 수가 저장소에 남은 채 더 적지 못해도 970건에서 멈춘다", async () => {
+    setDailyCount(968);
+    const nexon = await reload();
+    localStorage.setItem = () => { throw new DOMException("가득 참", "QuotaExceededError"); };
+    await pass(2000);
+    requests = [];
+    const calls = [..."abc"].map(name => call(undefined, { name, isBackground: true, nexon }));
+    await pass(3000);
+    await assert.rejects(calls[2], error => error.isDailyLimit);
+    assert.equal(names(), "ab");
+});
+
 test("한 건이 거절되면 다시 부르기를 기다리던 다른 건도 바로 끝난다", async () => {
     // a 가 2초를 기다리는 사이와, 또 실패해 10초를 기다리는 사이에 b 가 거절된다.
     for (const [failures, later] of [[1, 500], [2, 2500]]) {

@@ -1,7 +1,8 @@
 // 일정 탭의 거르기와, 저절로 다시 받을 때. node --test 로 돌린다.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arrange, dueResponses, koreanDay } from "../MapleDock.Web/wwwroot/scheduler.js";
+import { koreanDay } from "../MapleDock.Web/wwwroot/nexon.js";
+import { arrange, dueResponses } from "../MapleDock.Web/wwwroot/scheduler.js";
 
 const entry = (name, change) => ({ name, cycle: "bossWeekly", isRegistered: true, isDone: false, isRemaining: true, isWorth: false, ...change });
 const entries = [

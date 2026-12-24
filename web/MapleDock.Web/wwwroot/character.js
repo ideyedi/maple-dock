@@ -1,8 +1,9 @@
 import { arrange as arrangeBanner, isLook, watchBanner } from "./banner.js";
+import { recentDays } from "./enhancement-history.js";
 import { watchGear } from "./equipment.js";
 import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
-import { callNexon, isRecent, messageOf, receiveEach, unreadable } from "./nexon.js";
+import { callNexon, isRecent, messageOf, notLoaded, receiveEach, unreadable } from "./nexon.js";
 import { dueResponses, isToday, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
 
@@ -11,6 +12,7 @@ const HEXA = ["hexamatrix", "hexamatrix-stat"];
 /**
  * 탭마다 쓰는 넥슨 응답. calls 는 그 탭이 받는 것(부르는 차례), optional 은 그 가운데 없어도 그리는 것,
  * extras 는 다른 탭에서 받아 두었으면 함께 보내는 것, dated 는 조회 시각을 셀 것(없으면 calls)이다.
+ * days 만 넥슨이 아니라 이 브라우저에 둔 날짜별 기록이다.
  */
 const PAGES = {
     overview: { calls: ["basic", "stat"], extras: [...EXPIRING, "symbol-equipment", "hexamatrix", "scheduler"] },
@@ -19,6 +21,7 @@ const PAGES = {
     skills: { calls: ["basic"] },
     symbols: { calls: ["symbol-equipment"] },
     hexa: { calls: HEXA, optional: HEXA },
+    growth: { calls: ["basic", "days"], dated: [] },
     expiration: { calls: EXPIRING, optional: EXPIRING },
     scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], dated: ["scheduler"] },
 };
@@ -40,6 +43,8 @@ const guides = ["page-loading", "page-empty", "page-offline"].map(element);
  * responses 는 받은 응답 { body, time }, drawn 은 탭마다 그릴 때 쓴 응답이다. 같은 것인지로 견주므로 고치지 않고 새로 만들어 바꾼다.
  */
 let view;
+/** 성장 탭의 모듈(growth.js). 첫 화면을 늦추지 않게 처음 열 때 받는다. */
+let growth;
 /** 앞서 본 캐릭터가 받아 둔 것과 떼어 낸 화면. ocid 로 찾고, 본 지 오래된 것이 앞이다. 이 창의 메모리에만 있다. */
 const seen = new Map();
 
@@ -56,6 +61,7 @@ export function open({ ocid, name, level }, { page, onPage, onBasic, onLook, onR
             ocid, onPage, onBasic, onLook, onRejectedKey,
             closing: new AbortController(),
             fetching: new Set(),
+            isLoadingGrowth: false,
             turn: Promise.resolve(),
             error: undefined,
             brief: undefined,
@@ -74,8 +80,9 @@ function matches({ responses: { basic } }, name, level) {
     return character_name === name && character_level === level;
 }
 
-/** 보던 것과 남겨 둔 것을 모두 버린다. */
+/** 보던 것과 남겨 둔 것을 모두 버리고 기록 채우기도 멈춘다. */
 export function close() {
+    growth?.forget();
     drop();
     seen.clear();
 }
@@ -132,16 +139,19 @@ document.addEventListener("scroll", () => {
     if (view && !screen.hidden) view.scrolled[view.page] = { top: window.scrollY, boxes: scrolls(view.page).map(box => box.scrollTop) };
 }, { capture: true, passive: true });
 
+const latestRecorded = (time = new Date()) => recentDays(1, time.getTime())[0];
+
 /**
  * 지금 넥슨에서 받을 응답의 이름. isRefresh 는 새로고침을 누른 것, isReturning 은 일정을 보던 창으로 돌아온 것이고, 둘 다 아니면 탭을 연 것이다.
- * 새로고침해도 받은 지 15분이 안 된 것은 다시 부르지 않는다. 일정은 날이 바뀌었으면 부른다.
+ * 새로고침해도 받은 지 15분이 안 된 것은 다시 부르지 않는다. 일정은 날이 바뀌었으면 부르고, 날짜별 기록은 조회할 수 있는 날이 늘었으면 다시 읽는다.
  */
 function wantedOf({ responses, scheduleTriedAt }, page, { isRefresh = false, isReturning = false } = {}) {
     const { calls } = PAGES[page];
     const times = Object.fromEntries(Object.entries(responses).map(([name, { time }]) => [name, time]));
-    const names = isRefresh ? calls.filter(name => !isRecent(times[name]) || name === "scheduler" && !isToday(times[name]))
+    const lacksDays = name => name === "days" && latestRecorded(times.days) !== latestRecorded();
+    const names = isRefresh ? calls.filter(name => !isRecent(times[name]) || name === "scheduler" && !isToday(times[name]) || lacksDays(name))
         : page === "scheduler" ? dueResponses(times, scheduleTriedAt, new Date(), { isOpening: !isReturning })
-        : calls.filter(name => !(name in responses));
+        : calls.filter(name => !(name in responses) || lacksDays(name));
     // 배너와 경험치 바에 쓰여 어느 탭이든 있어야 한다. 창으로 돌아온 것만으로 거듭 부르지는 않는다.
     const needsBasic = !("basic" in responses) && (names.length > 0 || !isReturning);
     return [...new Set(needsBasic ? ["basic", ...names] : names)];
@@ -169,13 +179,18 @@ const isBehind = (mine, page, how) => page === "skills"
 /** 앞의 받기가 끝나기를 기다렸다가 받는다. 다른 캐릭터로 옮겨 갔으면 늦게 온 것을 버린다. how 는 wantedOf 에 넘긴다. */
 function fetchPage(page, how = {}) {
     const mine = view;
+    if (page === "growth" && !growth) {
+        loadGrowth(mine, how);
+        return;
+    }
     if (mine.fetching.has(page)) return;
     mine.fetching.add(page);
     mine.error = mine.brief = undefined;
     mine.turn = mine.turn.then(async () => {
         try {
             // 저절로 받을 때는, 차례가 왔을 때 다른 탭을 보고 있으면 부르지 않는다.
-            if (mine === view && (how.isRefresh || mine.page === page)) await (page === "skills" ? receiveSkills : receive)(mine, page, how);
+            if (mine !== view || !how.isRefresh && mine.page !== page) return;
+            await (page === "skills" ? receiveSkills : receive)(mine, page, how);
         } catch (error) {
             if (mine !== view) return;
             if (error.isKeyRejected) {
@@ -200,7 +215,7 @@ async function receive(mine, page, how) {
     const keepsSchedule = page === "scheduler" && !how.isRefresh && isToday(mine.responses.scheduler?.time);
     if (wanted.includes("scheduler")) mine.scheduleTriedAt = new Date();
     const { received, failure } = await receiveEach(wanted, async (name, stopping) =>
-        ({ body: await callNexon(addressOf(name, mine.ocid), mine.closing.signal, { stopping }), time: new Date() }));
+        ({ body: await (name === "days" ? growth.readGrowth(mine.ocid) : callNexon(addressOf(name, mine.ocid), mine.closing.signal, { stopping })), time: new Date() }));
     if (mine !== view) return;
     // 키가 거절됐으면 그리지 않고 키 화면으로 간다.
     if (failure?.isKeyRejected) throw failure;
@@ -230,6 +245,47 @@ async function receiveSkills(mine, page, { isRefresh }) {
         });
     if (isRefresh && !hasCalled) tellNothingNew(mine, page);
 }
+
+/** 성장의 모듈을 받은 뒤에 그 탭을 받는다. 차례(turn)와 fetching 에 넣지 않아, 모듈이 늦어도 다른 탭을 받고 새로고침할 수 있다. */
+async function loadGrowth(mine, how) {
+    if (mine.isLoadingGrowth) return;
+    mine.isLoadingGrowth = true;
+    mine.error = mine.brief = undefined;
+    try {
+        growth = await import("./growth.js");
+    } catch {
+        // 다른 탭으로 옮겨 갔으면 알리지 않는다. 돌아오면 다시 받는다.
+        if (mine.page === "growth") mine.error = notLoaded();
+    }
+    mine.isLoadingGrowth = false;
+    if (mine !== view) return;
+    if (growth && mine.page === "growth") fetchPage("growth", how);
+    update();
+}
+
+/** 채우기가 끝난 캐릭터의 날짜별 기록을 버려 다시 읽게 한다. */
+function dropDays(ocid) {
+    const mine = view?.ocid === ocid ? view : seen.get(ocid);
+    if (mine) mine.responses = Object.fromEntries(Object.entries(mine.responses).filter(([name]) => name !== "days"));
+}
+
+const growthHandlers = {
+    onProgress: () => {
+        if (view?.page === "growth") update();
+    },
+    /** 막대와 멈추기는 바로 숨기고, 다시 그리는 것은 받던 탭이 끝난 뒤에 한다. 그 캐릭터를 보고 있지 않으면 다음에 열 때 그린다. */
+    onEnd: ocid => {
+        dropDays(ocid);
+        if (view?.page === "growth") update();
+        (view?.turn ?? Promise.resolve()).then(() => {
+            // 받던 탭이 그리면서 옛 기록을 되돌려 놓았을 수 있다.
+            dropDays(ocid);
+            if (view?.page !== "growth") return;
+            if (isBehind(view, "growth")) fetchPage("growth");
+            update();
+        });
+    },
+};
 
 function addressOf(name, ocid) {
     const query = new URLSearchParams({ ocid });
@@ -269,7 +325,7 @@ async function redraw(mine, page, responses, keepsSchedule) {
     if (broken.length > 0) throw unreadable();
 }
 
-/** 넥슨이 준 원문을 그대로 이어 보낸다. */
+/** 넥슨이 준 원문을 그대로 이어 보낸다. days 는 records.js 가 줄여 둔 것이다. */
 async function draw(mine, page, responses) {
     const parts = Object.entries(inputsOf(page, responses)).map(([name, { body }]) => `"${name}":${body}`);
     // 보스컷에 스탯을 언제 받았는지 적는다.
@@ -302,6 +358,7 @@ function show(content) {
     if (page === "expiration") watchKinds(content);
     const schedule = content.querySelector(".schedule");
     if (schedule) watchSchedule(schedule, panel(page).querySelector(".schedule"));
+    if (page === "growth") growth.watchGrowth(content, panel(page).firstElementChild, { ocid: view.ocid, basic: view.responses.basic.body, onRejectedKey: view.onRejectedKey, ...growthHandlers });
     // 장비 조각에는 없다. 장비만 센 수로 줄어들지 않게 한다.
     if ("urgent" in content.dataset) view.urgent = Number(content.dataset.urgent);
     const look = content.querySelector(".look");
@@ -348,8 +405,8 @@ function fetchedAt({ drawn, skills }, page) {
 const fetchedText = time => `${time.getMonth() + 1}월 ${time.getDate()}일 ${[time.getHours(), time.getMinutes()].map(number => String(number).padStart(2, "0")).join(":")} 조회`;
 
 function update() {
-    const { page, responses, drawn, skills, urgent, fetching, error, brief } = view;
-    const isFetching = fetching.size > 0;
+    const { page, responses, drawn, skills, urgent, fetching, isLoadingGrowth, error, brief } = view;
+    const isFetching = fetching.size > 0 || page === "growth" && isLoadingGrowth;
     const isDrawn = page in drawn;
     for (const tab of tabs) {
         const isSelected = tab.dataset.page === page;
@@ -362,6 +419,7 @@ function update() {
     if (isDrawn) {
         const time = fetchedAt(view, page);
         write(panel(page).querySelector(".fetched"), isFetching ? "불러오는 중" : time ? fetchedText(time) : "");
+        if (page === "growth") growth.updateGrowth(panel(page).firstElementChild, view.ocid, drawn.growth.days !== responses.days);
     }
 
     refresh.disabled = isFetching;

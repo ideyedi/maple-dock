@@ -60,6 +60,21 @@ export function historyOf(kind, date, daysAgo) {
     return { count: items.length, next_cursor: null, [`${kind}_history`]: items };
 }
 
+const RECORDED = 30;
+/** 날짜별 기록. 마지막 날부터 30일치만 있고 그 앞은 undefined 다. 데스크톱 그림과 견주려고 ScreenCaptures.cs 의 SeedPresets 와 같게 둔다. presets 는 쓴 프리셋의 수다. */
+export function recordOf(name, daysAgo, presets) {
+    const at = RECORDED - 1 - daysAgo, step = size => Math.floor(at / size);
+    if (at < 0) return undefined;
+    const preset = [4, 5].includes(at % 7) ? step(7) % presets + 1 : 1;
+    const weapon = (name, star) => [{ item_equipment_slot: "무기", item_name: name, starforce: String(star), item_icon: ICON }];
+    return {
+        "basic": { character_level: 250 + step(12), character_exp_rate: `${at % 12 * 8}.500` },
+        "stat": { final_stat: [{ stat_name: "최소 스탯공격력", stat_value: "1" }, { stat_name: "전투력", stat_value: String([98_000_000, 61_000_000, 84_000_000][preset - 1] + step(3) * 1_234_567) }] },
+        "item-equipment": { preset_no: presets > 1 && at === 16 ? null : preset, item_equipment_preset_1: weapon("시험 지팡이", 12 + step(6)), item_equipment_preset_2: weapon("사냥 지팡이", 5 + step(9)), item_equipment_preset_3: weapon("보조 지팡이", 10) },
+        "symbol-equipment": { symbol: [{ symbol_name: "아케인심볼 : 시험", symbol_level: 1 + step(3), symbol_icon: ICON }] },
+    }[name];
+}
+
 /** 자료의 이름은 character.js 가 쓰는 것이다. 여기에 없으면 undefined. */
 export function sampleOf(name, index) {
     if (name in SAMPLES) return SAMPLES[name](index === 0, index === 3);

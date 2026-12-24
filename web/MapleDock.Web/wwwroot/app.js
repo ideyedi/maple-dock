@@ -1,6 +1,6 @@
 import { labelOf } from "./choices.js";
 import { render } from "./fragments.js";
-import { callNexon, hasKey, labelOfKey, messageOf, removeKey, saveKey } from "./nexon.js";
+import { callNexon, hasKey, labelOfKey, messageOf, notLoaded, removeKey, saveKey } from "./nexon.js";
 import * as picker from "./picker.js";
 
 const element = id => document.getElementById(id);
@@ -120,7 +120,7 @@ async function sync() {
         character = await loading;
         if (syncing !== mine) return;
         if (!character) {
-            if (isAtEnhancement()) libraryError.textContent = "화면을 불러오지 못했습니다. 네트워크를 확인하고 새로고침해 주세요.";
+            if (isAtEnhancement()) libraryError.textContent = messageOf(notLoaded());
             showEmpty("load-failed");
             return;
         }
@@ -154,7 +154,7 @@ function withoutIdentifiers(response) {
     return { numbered, ocids };
 }
 
-/** 대표와 숨긴 캐릭터는 남긴다. */
+/** 대표와 숨긴 캐릭터, 날짜별 기록은 남긴다. */
 function forgetKey(reason = "") {
     syncing?.abort();
     syncing = undefined;
@@ -172,11 +172,21 @@ function forgetKey(reason = "") {
     input.focus();
 }
 
+/** 키를 지우라고 했을 때. 날짜별 기록도 지운다. 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않으므로, 다른 창에서 지웠어도 창마다 한 번 더 지운다. */
+async function forgetAll(reason) {
+    forgetKey(reason);
+    try {
+        await (await import("./days.js")).clearDays();
+    } catch {
+        keyError.textContent = "날짜별 기록을 지우지 못했습니다. 키를 다시 넣고 한 번 더 지워 주세요.";
+    }
+}
+
 /** 창을 복제하면 키도 복사된다. 한 창에서 지우면 같은 키를 둔 다른 창에서도 지운다. 저장소를 막은 브라우저는 통로도 막을 수 있어 키를 저장한 뒤에 연다. */
 function openRemovals() {
     const channel = new BroadcastChannel("removed-keys");
     channel.addEventListener("message", async ({ data }) => {
-        if (hasKey() && data === await labelOfKey()) forgetKey("다른 창에서 키를 지웠습니다.");
+        if (hasKey() && data === await labelOfKey()) forgetAll("다른 창에서 키를 지웠습니다.");
     });
     return channel;
 }
@@ -214,7 +224,7 @@ element("keep-key").addEventListener("click", () => {
 element("remove-key").addEventListener("click", () => {
     // 이름표는 지우기 전의 키로 만든다.
     labelOfKey().then(label => removals.postMessage(label));
-    forgetKey();
+    forgetAll();
 });
 enhancementButton.addEventListener("click", openEnhancement);
 element("switcher").addEventListener("click", () => openPicker(picker.activeCharacter().world));
@@ -238,6 +248,11 @@ document.addEventListener("visibilitychange", () => {
     }
 });
 
+/** 30일이 지난 날짜별 기록은 키가 없어도 지운다. 기록을 둔 적이 없는 브라우저에서는 그 모듈을 받지 않는다. */
+async function dropOldDays() {
+    if ((await indexedDB.databases()).length > 0) await (await import("./days.js")).dropExpired();
+}
+
 window.addEventListener("popstate", ({ state }) => {
     if (hasKey()) goTo(state);
 });
@@ -246,6 +261,8 @@ window.addEventListener("popstate", ({ state }) => {
 history.scrollRestoration = "manual";
 document.body.dataset.ready = "";
 allowSaving();
+// 저장소가 막혔으면 지울 것도 없다. 남은 것이 있어도 읽을 때 한 번 더 거른다.
+dropOldDays().catch(() => {});
 if (hasKey()) {
     if (history.state?.screen === "enhancement") openEnhancement();
     sync();
