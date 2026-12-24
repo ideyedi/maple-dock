@@ -41,6 +41,8 @@ internal static class Fragments
                 Stat = Decode(CharacterResource.Stat, responses.Stat),
                 // 풀리지 않는다는 것은 그 응답을 받은 탭이 이미 알려, 이름은 돌려주지 않는다.
                 Gear = DecodeReadable(CharacterResource.ItemEquipment, responses.ItemEquipment, "item-equipment", []),
+                Pets = DecodeReadable(CharacterResource.PetEquipment, responses.PetEquipment, "pet-equipment", []),
+                Cash = DecodeReadable(CharacterResource.CashItemEquipment, responses.CashItemEquipment, "cashitem-equipment", []),
             });
         }));
 
@@ -53,6 +55,24 @@ internal static class Fragments
             {
                 Basic = Decode(CharacterResource.Basic, responses.Basic),
                 Gear = gear,
+            });
+        }));
+
+        app.MapPost("/fragments/expiration", (HttpRequest request) => RenderAsync(request, body =>
+        {
+            var responses = CharacterResponses.Read(body);
+            var unreadable = new List<string>();
+            var gear = DecodeReadable(CharacterResource.ItemEquipment, responses.ItemEquipment, "item-equipment", unreadable);
+            var pets = DecodeReadable(CharacterResource.PetEquipment, responses.PetEquipment, "pet-equipment", unreadable);
+            var cash = DecodeReadable(CharacterResource.CashItemEquipment, responses.CashItemEquipment, "cashitem-equipment", unreadable);
+            var items = ExpirationItem.Collect(gear, pets, cash);
+            if (items.Count > MaxRows) return RefuseTooLarge();
+            return new RazorComponentResult<ExpirationPage>(new
+            {
+                Basic = Decode(CharacterResource.Basic, responses.Basic),
+                Items = items,
+                HasPetsAndCash = pets is not null && cash is not null,
+                Unreadable = unreadable.Count > 0 ? string.Join(' ', unreadable) : null,
             });
         }));
     }
@@ -117,6 +137,12 @@ internal static class Fragments
 
         [JsonPropertyName("item-equipment")]
         public JsonElement? ItemEquipment { get; init; }
+
+        [JsonPropertyName("pet-equipment")]
+        public JsonElement? PetEquipment { get; init; }
+
+        [JsonPropertyName("cashitem-equipment")]
+        public JsonElement? CashItemEquipment { get; init; }
 
         public static CharacterResponses Read(byte[] body) =>
             JsonSerializer.Deserialize<CharacterResponses>(body, JsonSerializerOptions.Web) ?? throw new JsonException();

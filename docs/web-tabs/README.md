@@ -12,7 +12,7 @@
 | 1 | 심볼, HEXA | [symbols-hexa.md](symbols-hexa.md) | 1건, 2건 | 바로 만들 수 있음 |
 | 2 | 일정 | [scheduler.md](scheduler.md) | 1~3건 | 바로 만들 수 있음. 보스 얼굴만 먼저 정할 것 |
 | 3 | 스킬 | [skills.md](skills.md) | 12건 | 바로 만들 수 있음 |
-| 4 | 만료 | [expiration.md](expiration.md) | 2~3건 | 바로 만들 수 있음 |
+| 4 | 만료 | [expiration.md](expiration.md) | 2~3건 | 화면을 만들었음. 일부 실패와 개요 다시 그리기는 공용 변경의 브라우저 쪽을 기다린다 |
 | 5 | 강화 통계 | [enhancement.md](enhancement.md) | 0건. 버튼을 누르면 7일 21건, 30일 90건, 90일 270건 이상 | 바로 만들 수 있음 |
 | 6 | 성장 | [history.md](history.md) | 0건. 버튼을 누르면 90일 270건 이상 | 먼저 정할 것: 기록을 브라우저에 둘지. 만들기 전에 270건을 이어 받아 잰다 |
 | 7 | 기록 | [history.md](history.md) | 0건. 성장과 같은 기록을 쓴다 | 앱 쪽을 기다림: 날짜를 견주는 코드를 SQLite 와 붓에서 떼기 |

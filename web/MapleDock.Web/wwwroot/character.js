@@ -1,5 +1,6 @@
 import { watchBanner } from "./banner.js";
 import { watchGear } from "./equipment.js";
+import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
 import { callNexon, messageOf } from "./nexon.js";
 
@@ -7,6 +8,7 @@ import { callNexon, messageOf } from "./nexon.js";
 const PAGES = {
     overview: ["basic", "stat"],
     equipment: ["basic", "item-equipment"],
+    expiration: ["basic", "item-equipment", "pet-equipment", "cashitem-equipment"],
 };
 
 const element = id => document.getElementById(id);
@@ -29,6 +31,7 @@ export function open(ocid, { onBasic, onLook, onRejectedKey }) {
         page: "overview",
         responses: {},
         times: {},
+        urgent: 0,
         fetching: new Set(),
         turn: Promise.resolve(),
         error: undefined,
@@ -109,12 +112,15 @@ function show(content) {
     for (const slot of content.querySelectorAll(".fetched")) slot.textContent = fetchedText(view.times[page]);
     const gear = content.querySelector(".gear");
     if (gear) watchGear(gear);
+    if (page === "expiration") watchKinds(content);
+    // 장비 조각에는 없다. 장비만 센 수로 줄어들지 않게 한다.
+    if ("urgent" in content.dataset) view.urgent = Number(content.dataset.urgent);
     const look = content.querySelector(".look");
     const { onLook } = view;
     look?.addEventListener("load", () => onLook(look.src), { once: true });
     const scrolled = panel(page).querySelector(".scroll")?.scrollTop;
     panel(page).replaceChildren(content);
-    if (scrolled) panel(page).querySelector(".scroll").scrollTop = scrolled;
+    if (scrolled) panel(page).querySelector(".scroll")?.scrollTo(0, scrolled);
     watchBanner(content.querySelector(".banner"));
 }
 
@@ -135,6 +141,7 @@ function update() {
         tab.tabIndex = isSelected ? 0 : -1;
         panel(tab.dataset.page).hidden = !isSelected || !times[page];
     }
+    showUrgent(view.urgent);
     const isFetching = fetching.size > 0;
     refresh.disabled = isFetching;
     refresh.querySelector("span").textContent = isFetching ? "불러오는 중" : "새로고침";

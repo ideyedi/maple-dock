@@ -80,6 +80,10 @@
                     {
                         <button type="button" role="tab" id="tab-@name" data-page="@name" aria-controls="panel-@name" aria-selected="false" tabindex="-1" title="@title" data-loading="@loading" data-empty="@empty">
                             <img src="@Assets[$"menu/{name}.png"]" alt="" width="22" height="22" loading="lazy"><span class="tab-name">@title</span>
+                            @if (name == "expiration")
+                            {
+                                <span class="badge number" hidden></span>
+                            }
                         </button>
                     }
                 </div>
@@ -100,12 +104,13 @@
 
 @code {
     /// <summary>app.js 가 불러오는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 서로 부르는 이름이 고정돼 있어 지문은 붙이지 않는다.</summary>
-    private static readonly string[] Modules = ["nexon.js", "fragments.js", "choices.js", "picker.js", "banner.js", "equipment.js", "character.js"];
+    private static readonly string[] Modules = ["nexon.js", "fragments.js", "choices.js", "picker.js", "banner.js", "equipment.js", "tabs.js", "expiration.js", "character.js"];
 
     /// <summary>탭의 차례와, 받는 중과 아직 없을 때의 안내. 데스크톱과 같다.</summary>
     private static readonly (string Name, string Title, string Loading, string Empty)[] Pages =
     [
         ("overview", "개요", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
         ("equipment", "장비", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
+        ("expiration", "만료", "만료일 정보를 불러오는 중", "아직 불러온 만료일 정보가 없습니다"),
     ];
 }
