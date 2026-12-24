@@ -367,6 +367,29 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .comparison li { display: grid; grid-template-columns: 68px minmax(0, 1fr) auto auto; align-items: baseline; gap: 12px; }
 .comparison li > :nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* 심볼과 HEXA */
+.sections, .sections section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.sections section { gap: 12px; }
+.tile-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.tile-line > :last-child:not(:first-child) { flex: none; }
+/* 폭이 남아도 카드를 늘리지 않는다. */
+.tile-list { display: flex; flex-wrap: wrap; gap: 12px; }
+.tile { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; width: 250px; }
+.tile-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.symbol { gap: 10px; }
+.symbol-head { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 12px; }
+.symbol-icon { display: grid; place-items: center; height: 52px; border: 1px solid var(--line); border-radius: 8px; background: var(--background); }
+.symbol-icon img { object-fit: contain; image-rendering: pixelated; }
+.symbol-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.symbol-text .number, .symbol-stats, .stat-grade { font-size: 12px; }
+.tile-growth { display: grid; gap: 4px; font-size: 11px; }
+.tile-head { gap: 8px; font-weight: 500; }
+.tile-level { color: var(--maple); font-weight: 400; }
+.tile-level.maxed { color: var(--star); }
+.hexa-stat { width: 280px; }
+.hexa-stat dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.gauge.maxed .fill { fill: var(--star); }
+
 .notices { display: block; height: auto; }
 .notices main { max-width: 760px; margin: 0 auto; padding: 16px; gap: 12px; }
 .notices h1 { font-size: 14px; }
@@ -413,6 +436,10 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
     .gear > .scroll, .preset { display: contents; }
     .statistics { order: 1; }
     .detail header, .comparison { scroll-margin-bottom: 52px; }
+    /* 한 칸짜리 카드 옆이 비지 않게 폭을 채운다. 도구 설명을 볼 수 없으니 이름은 줄을 바꿔 다 보인다. */
+    .tile-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); }
+    .tile { width: auto; }
+    .tile-name { white-space: normal; }
     .experience { position: sticky; bottom: 0; }
     /* 이보다 작으면 iOS 가 입력칸을 누를 때 화면을 확대한다. */
     #key { height: 36px; font-size: 16px; }

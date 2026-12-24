@@ -7,6 +7,8 @@ import { callNexon, messageOf } from "./nexon.js";
 const PAGES = {
     overview: ["basic", "stat"],
     equipment: ["basic", "item-equipment"],
+    symbols: ["basic", "symbol-equipment"],
+    hexa: ["basic", "hexamatrix", "hexamatrix-stat"],
 };
 
 const element = id => document.getElementById(id);

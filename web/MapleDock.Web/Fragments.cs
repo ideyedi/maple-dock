@@ -21,7 +21,7 @@ internal static class Fragments
     /// <summary>HTML 에서 바꿔 적어야 하는 글자는 1바이트가 그릴 때마다 수십 바이트의 메모리를 쓴다. 같은 시험 자료에는 400개쯤 있다. 이모지처럼 여러 바이트인 글자는 세지 않고 본문 크기로만 막는다.</summary>
     public const int MaxEscapes = 20_000;
 
-    /// <summary>한 벌이 서른 자리쯤이라 프리셋 셋이 백 벌을 넘지 않는다. 장비 하나를 그리는 데 드는 메모리가 읽을 때의 수십 배라 따로 막는다.</summary>
+    /// <summary>한 벌이 서른 자리쯤이라 프리셋 셋이 백 벌을 넘지 않는다. 장비 하나를 그리는 데 드는 메모리가 읽을 때의 수십 배라 따로 막는다. 카드로 그리는 심볼과 HEXA 에도 건다.</summary>
     public const int MaxItems = 300;
 
     /// <summary>한 줄씩 그리는 목록(만료, 일정)의 줄 수.</summary>
@@ -41,6 +41,8 @@ internal static class Fragments
                 Stat = Decode(CharacterResource.Stat, responses.Stat),
                 // 풀리지 않는다는 것은 그 응답을 받은 탭이 이미 알려, 이름은 돌려주지 않는다.
                 Gear = DecodeReadable(CharacterResource.ItemEquipment, responses.ItemEquipment, "item-equipment", []),
+                Symbols = DecodeReadable(CharacterResource.SymbolEquipment, responses.SymbolEquipment, "symbol-equipment", []),
+                HexaMatrix = DecodeReadable(CharacterResource.HexaMatrix, responses.HexaMatrix, "hexamatrix", []),
             });
         }));
 
@@ -53,6 +55,34 @@ internal static class Fragments
             {
                 Basic = Decode(CharacterResource.Basic, responses.Basic),
                 Gear = gear,
+            });
+        }));
+
+        app.MapPost("/fragments/symbols", (HttpRequest request) => RenderAsync(request, body =>
+        {
+            var responses = CharacterResponses.Read(body);
+            var symbols = Decode(CharacterResource.SymbolEquipment, responses.SymbolEquipment);
+            if (symbols.Symbols.Count > MaxItems) return RefuseTooLarge();
+            return new RazorComponentResult<SymbolsPage>(new
+            {
+                Basic = Decode(CharacterResource.Basic, responses.Basic),
+                Symbols = symbols,
+            });
+        }));
+
+        app.MapPost("/fragments/hexa", (HttpRequest request) => RenderAsync(request, body =>
+        {
+            var responses = CharacterResponses.Read(body);
+            var unreadable = new List<string>();
+            var matrix = DecodeReadable(CharacterResource.HexaMatrix, responses.HexaMatrix, "hexamatrix", unreadable);
+            var stat = DecodeReadable(CharacterResource.HexaMatrixStat, responses.HexaMatrixStat, "hexamatrix-stat", unreadable);
+            if ((matrix?.Cores.Count ?? 0) + (stat is null ? 0 : stat.ActiveCores.Count + stat.PresetCores.Count) > MaxItems) return RefuseTooLarge();
+            return new RazorComponentResult<HexaPage>(new
+            {
+                Basic = Decode(CharacterResource.Basic, responses.Basic),
+                Matrix = matrix,
+                Stat = stat,
+                Unreadable = unreadable.Count > 0 ? string.Join(' ', unreadable) : null,
             });
         }));
     }
@@ -117,6 +147,14 @@ internal static class Fragments
 
         [JsonPropertyName("item-equipment")]
         public JsonElement? ItemEquipment { get; init; }
+
+        [JsonPropertyName("symbol-equipment")]
+        public JsonElement? SymbolEquipment { get; init; }
+
+        public JsonElement? HexaMatrix { get; init; }
+
+        [JsonPropertyName("hexamatrix-stat")]
+        public JsonElement? HexaMatrixStat { get; init; }
 
         public static CharacterResponses Read(byte[] body) =>
             JsonSerializer.Deserialize<CharacterResponses>(body, JsonSerializerOptions.Web) ?? throw new JsonException();

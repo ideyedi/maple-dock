@@ -9,7 +9,7 @@
 | 차례 | 화면 | 문서 | 처음 열 때 넥슨 호출 | 상태 |
 |---|---|---|---|---|
 | 0 | 공용 변경 | [common.md](common.md) | | 바로 만들 수 있음. 나머지가 모두 이것을 기다린다 |
-| 1 | 심볼, HEXA | [symbols-hexa.md](symbols-hexa.md) | 1건, 2건 | 바로 만들 수 있음 |
+| 1 | 심볼, HEXA | [symbols-hexa.md](symbols-hexa.md) | 1건, 2건 | 화면을 만들었음. 일부 실패와 개요 다시 그리기는 공용 변경의 브라우저 쪽을 기다린다 |
 | 2 | 일정 | [scheduler.md](scheduler.md) | 1~3건 | 바로 만들 수 있음. 보스 얼굴만 먼저 정할 것 |
 | 3 | 스킬 | [skills.md](skills.md) | 12건 | 바로 만들 수 있음 |
 | 4 | 만료 | [expiration.md](expiration.md) | 2~3건 | 바로 만들 수 있음 |

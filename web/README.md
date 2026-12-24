@@ -1,6 +1,6 @@
 # MapleDock 웹
 
-메이플스토리 캐릭터의 개요와 장비를 브라우저에서 보는 웹 버전(가칭)입니다. 응답을 읽는 코드는 데스크톱과 같은 `windows/MapleDock.Core` 를, 그림과 서체와 표시 규칙은 `windows/MapleDock.App` 의 파일을 그대로 씁니다.
+메이플스토리 캐릭터의 개요, 장비, 심볼, HEXA 를 브라우저에서 보는 웹 버전(가칭)입니다. 응답을 읽는 코드는 데스크톱과 같은 `windows/MapleDock.Core` 를, 그림과 서체와 표시 규칙은 `windows/MapleDock.App` 의 파일을 그대로 씁니다.
 
 ## 구조
 
