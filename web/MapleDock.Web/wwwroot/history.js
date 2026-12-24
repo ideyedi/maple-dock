@@ -62,5 +62,11 @@ const pressedIn = content => content.querySelector("[data-preset][aria-pressed=t
 function sameAs(content, held) {
     if ("preset" in held.dataset) return content.querySelector(`[data-preset="${held.dataset.preset}"]`);
     if (held.matches(".more-days")) return content.querySelector(".more-days:not([hidden])");
-    return undefined;
+    // "이날 보기" 이거나, "이전 기록 더 보기" 뒤에 초점을 받은 줄이다.
+    const isRow = held.matches(".days > li"), { day } = (isRow ? held.querySelector("[data-day]") : held).dataset;
+    const button = [...content.querySelectorAll(`[data-day="${day}"]`)].find(button => button.checkVisibility());
+    if (!isRow || !button) return button;
+    const row = button.closest("li");
+    row.tabIndex = -1;
+    return row;
 }

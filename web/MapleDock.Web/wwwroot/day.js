@@ -7,59 +7,82 @@ import { recordedDates } from "./records.js";
 
 /** 받아 둔 채로 남길 날의 수. 보고 있는 날도 센다. */
 const MAX_DAYS = 5;
-/** 데스크톱의 GameDateText.LongText. Intl 의 한국어 요일은 브라우저마다 모양이 다르다. */
-function longText(date) {
-    const day = new Date(date);
-    return `${day.getUTCFullYear()}년 ${day.getUTCMonth() + 1}월 ${day.getUTCDate()}일 (${"일월화수목금토"[day.getUTCDay()]})`;
-}
 
 const panel = document.getElementById("panel-day");
-const [earlier, later] = document.querySelectorAll("#day-bar .icon");
-const title = document.querySelector("#day-bar span");
+const [earlier, later, latest] = document.querySelectorAll("#day-bar button");
 
 /** 날짜마다 받은 응답과 탭마다의 화면. 본 지 오래된 것이 앞이다. */
 const days = new Map();
 /** 기록이 있는 날. 이른 날부터다. */
 let dates = [];
-let closing;
+/** dates 를 읽는 중이거나 읽은 것. 모든 줄을 읽어야 해서 기록이 늘었을 때만 다시 읽는다. */
+let reading;
+/** 보고 있는 날 { date, closing, turn }. turn 은 그날의 탭을 차례로 받게 한다. */
+let shown;
+/** 마지막으로 연 것. */
+let wanted;
 
-/** 그날의 한 탭을 받아 붙인다. 저장한 기록은 필드를 줄인 것이라 그날의 응답(names)을 다시 받는다. 새로 부르면 앞의 것은 끊는다. */
-export async function showDay(ocid, date, page, names) {
-    closing?.abort();
-    const { signal } = closing = new AbortController();
-    panel.setAttribute("aria-labelledby", `tab-${page}`);
-    title.textContent = `${longText(date)} 기록`;
-    point(date);
-    recordedDates(ocid).then(found => {
-        if (signal.aborted) return;
-        dates = found;
-        point(date);
-    }, () => {});
-
-    const { responses, contents } = keep(date);
-    if (!(page in contents)) {
-        const { received, failure } = await receiveEach(names.filter(name => !(name in responses)), (name, stopping) =>
-            callNexon(`character/${name}?${new URLSearchParams({ ocid, date })}`, signal, { stopping }));
-        Object.assign(responses, received);
-        if (failure) throw failure;
-        const parts = names.map(name => `"${name}":${responses[name]}`);
-        const content = (await render(page, `{"is-past":true,${parts}}`, signal)).querySelector("[data-page]");
-        // 지난 하루에는 조회 시각이 없다.
-        content.querySelector(".note")?.remove();
-        const gear = content.querySelector(".gear");
-        if (gear) watchGear(gear);
-        const banner = content.querySelector(".banner");
-        if (banner) watchBanner(banner);
-        contents[page] = content;
+/** 그날의 한 탭을 받아 붙인다. 저장한 기록은 필드를 줄인 것이라 그날의 응답(names)을 다시 받는다. 다른 날을 열면 받던 것을 끊고, 같은 날이면 받던 것을 기다려 거듭 부르지 않는다. */
+export function showDay(ocid, date, page, names) {
+    if (shown?.date !== date) {
+        shown?.closing.abort();
+        shown = { date, closing: new AbortController(), turn: Promise.resolve() };
     }
-    if (!signal.aborted) panel.replaceChildren(contents[page]);
+    panel.setAttribute("aria-labelledby", `tab-${page}`);
+    point();
+    readDates(ocid);
+
+    const mine = wanted = {}, { signal } = shown.closing, { responses, contents } = keep(date);
+    return shown.turn = shown.turn.catch(() => {}).then(async () => {
+        // 기다리는 사이 다른 탭이나 다른 날을 열었으면 부르지 않는다.
+        if (mine !== wanted) return;
+        contents[page] ??= await receive(responses, { ocid, date, page, names }, signal);
+        if (mine === wanted) panel.replaceChildren(contents[page]);
+    });
 }
+
+async function receive(responses, { ocid, date, page, names }, signal) {
+    const { received, failure } = await receiveEach(names.filter(name => !(name in responses)), (name, stopping) =>
+        callNexon(`character/${name}?${new URLSearchParams({ ocid, date })}`, signal, { stopping }).catch(error => {
+            // 서버에 그날의 것이 없으면 비어 온 것과 같다.
+            if (error.isAbsent) return "null";
+            throw error;
+        }));
+    Object.assign(responses, received);
+    if (failure) throw failure;
+    const parts = names.map(name => `"${name}":${responses[name]}`);
+    const content = (await render(page, `{"is-past":true,${parts}}`, signal)).querySelector("[data-page]");
+    // 지난 하루에는 조회 시각이 없다.
+    content.querySelector(".note")?.remove();
+    const gear = content.querySelector(".gear");
+    if (gear) watchGear(gear);
+    const banner = content.querySelector(".banner");
+    if (banner) watchBanner(banner);
+    return content;
+}
+
+function readDates(ocid) {
+    if (reading) return;
+    const mine = reading = recordedDates(ocid);
+    mine.then(found => {
+        if (mine !== reading) return;
+        dates = found;
+        point();
+    }, () => {
+        if (mine === reading) reading = undefined;
+    });
+}
+
+/** 기록이 늘었을 수 있다. 다음에 날을 열 때 다시 읽는다. */
+export const forgetDates = () => reading = undefined;
 
 /** 받던 것을 끊고 모두 버린다. */
 export function forget() {
-    closing?.abort();
+    shown?.closing.abort();
+    shown = wanted = undefined;
     days.clear();
     dates = [];
+    forgetDates();
     panel.replaceChildren();
 }
 
@@ -71,10 +94,12 @@ function keep(date) {
     return day;
 }
 
-/** 앞뒤 버튼이 갈 날을 적는다. 갈 날이 없으면 누르지 못한다. */
-function point(date) {
+/** 앞뒤 버튼이 갈 날을 적는다. 갈 날이 없으면 누르지 못하므로 초점을 옆 버튼으로 옮긴다. */
+function point() {
+    const { date } = shown, held = document.activeElement;
     for (const [button, to] of [[earlier, dates.findLast(day => day < date)], [later, dates.find(day => day > date)]]) {
         button.dataset.day = to ?? "";
         button.disabled = !to;
     }
+    if ([earlier, later].includes(held) && held.disabled) [earlier, later, latest].find(button => !button.disabled).focus();
 }

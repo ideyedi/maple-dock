@@ -597,7 +597,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 @container (width < 680px) {
     .changes li { grid-template-columns: auto 1fr auto auto; }
     .change-text { grid-area: 2 / 1 / auto / -1; margin-top: 4px; }
-    .largest-cause { grid-area: 2 / 2 / auto / -1; }
+    .largest-cause { grid-area: 2 / 2 / auto / -1; white-space: normal; }
 }
 
 /* 받는 중의 진행 */

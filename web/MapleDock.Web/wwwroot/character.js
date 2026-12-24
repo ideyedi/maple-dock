@@ -159,9 +159,16 @@ function openDay(day) {
     select(page);
 }
 
-/** 지난 하루는 day.js 가 따로 받아 그린다. 최신 값의 응답, 화면, 받는 차례와 섞지 않는다. */
+/** 데스크톱의 GameDateText.LongText. Intl 의 한국어 요일은 브라우저마다 모양이 다르다. */
+function longText(date) {
+    const day = new Date(date);
+    return `${day.getUTCFullYear()}년 ${day.getUTCMonth() + 1}월 ${day.getUTCDate()}일 (${"일월화수목금토"[day.getUTCDay()]})`;
+}
+
+/** 지난 하루는 day.js 가 따로 받아 그린다. 최신 값의 응답, 화면, 받는 차례와 섞지 않는다. 날짜 줄은 day.js 를 받지 못해도 최신 값으로 돌아갈 수 있게 여기서 보인다. */
 async function fetchDay() {
     const mine = view, { day, page } = view;
+    dayBar.querySelector("span").textContent = `${longText(day)} 기록`;
     const past = mine.past = { isFetching: true, isDrawn: false };
     const isShown = () => mine === view && past === mine.past;
     try {
@@ -405,6 +412,7 @@ function show(content) {
     if (schedule) watchSchedule(schedule, panel(page).querySelector(".schedule"));
     if (page === "growth") loaded.growth.watchGrowth(content, panel(page).firstElementChild, { ocid: view.ocid, basic: view.responses.basic.body, onRejectedKey: view.onRejectedKey, ...growthHandlers });
     if (page === "history") loaded.history.watchHistory(content, panel(page).firstElementChild);
+    if (page in MODULES) loaded.day?.forgetDates();
     // 장비 조각에는 없다. 장비만 센 수로 줄어들지 않게 한다.
     if ("urgent" in content.dataset) view.urgent = Number(content.dataset.urgent);
     const look = content.querySelector(".look");
@@ -461,7 +469,7 @@ function update() {
         tab.tabIndex = isSelected ? 0 : -1;
         panel(tab.dataset.page).hidden = !isSelected || !isDrawn || Boolean(past);
     }
-    dayBar.hidden = !past || !loaded.day;
+    dayBar.hidden = !past;
     panel("day").hidden = !past || !isDrawn;
     showUrgent(urgent);
     skills?.update(isFetching);
@@ -498,7 +506,7 @@ screen.addEventListener("click", event => {
     if ("page" in button.dataset) select(button.dataset.page);
     else if ("day" in button.dataset) {
         openDay(button.dataset.day);
-        // 누른 버튼이 사라졌다. 앞뒤 버튼은 남는다.
+        // 누른 버튼이 사라졌다. 앞뒤 버튼은 남고, 더 갈 날이 없으면 day.js 가 초점을 옮긴다.
         if (!button.checkVisibility()) focusTab();
     } else if (button === refresh || button.dataset.action === "refresh") {
         // 지난 하루는 달라지지 않으므로 받지 못했을 때만 다시 받는다. 받았으면 데스크톱처럼 최신 값을 받아 둔다.

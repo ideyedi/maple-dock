@@ -95,7 +95,7 @@
             preset,
             HistorySummary.From(logs, preset),
             HistorySummary.MissingText(logs.Count(log => Model.Missing.Contains(log.Record.Date) && (preset is null || log.Record.Preset == preset))),
-            [.. logs.Select(log => DayRowModel.From(log, preset))]);
+            [.. logs.Select(log => DayRowModel.From(log, preset, Model.IsCut))]);
     }
 
     private static RenderFragment Day(DayRowModel row) =>
@@ -118,7 +118,7 @@
                         <span class="muted">@row.GapText</span>
                     }
                 </div>
-                <button type="button" data-day="@row.Date">이날 보기</button>
+                <button type="button" aria-label="@row.DateText 이날 보기" data-day="@row.Date">이날 보기</button>
             </div>
             @if (row.HasPresetChange)
             {

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using MapleDock.App.History;
 using MapleDock.Core.Models;
 using MapleDock.Core.Storage;
 
@@ -8,11 +9,14 @@ namespace MapleDock.Web;
 /// <summary>기록 탭에 그릴 것. 브라우저가 저장해 둔 날짜별 기록에서 만든다.</summary>
 /// <param name="Logs">최근 날부터.</param>
 /// <param name="Missing">전투력이 달라졌는데 심볼·HEXA 를 받지 않은 날.</param>
-/// <param name="IsCut">한 번에 보낼 수 있는 크기를 넘어 앞의 날을 뺐다.</param>
+/// <param name="IsCut">한 번에 보내거나 그릴 수 있는 크기를 넘어 앞의 날을 뺐다.</param>
 public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameDate> Missing, bool IsCut)
 {
     /// <summary>바뀐 것 하나가 HTML 몇 줄이 된다. 작은 본문이 큰 화면으로 불어나지 않게 한다.</summary>
     internal const int MaxChanges = 10_000;
+
+    /// <summary>줄에 적는 글자 수. 이름 하나를 여러 날이 되풀이해 가리킬 수 있어 따로 센다. 전체와 프리셋 셋에 그리고 바꿔 적는 글자는 여섯 배가 되어, HTML 은 이것의 24배까지 된다.</summary>
+    internal const int MaxText = 1_000_000;
 
     /// <param name="body">`records` 에 records.js 의 pack 이 묶은 것이 든 본문.</param>
     /// <param name="last">조회할 수 있는 가장 최근 날.</param>
@@ -33,10 +37,22 @@ public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameD
         var packed = new PackedDays(records);
         // 하루씩 풀어 견주고 버린다. 모든 날의 장비를 한꺼번에 들지 않는다.
         var logs = DayLog.From(rows.Select(row => packed.Read(row.Key, row.Value)), saved);
-        if (packed.IsTooLarge || logs.Sum(log => log.Gear.Count + log.Symbols.Count + log.Hexa.Count) > MaxChanges) return null;
-        var missing = PowerDetail.From([.. logs.Select(log => log.Record).Reverse()], GameDate.FirstRecorded, last, absent, saved);
-        return new HistoryModel(logs, missing.Select(detail => detail.Date).ToHashSet(), records.Flag("isCut") is true);
+        if (packed.IsTooLarge) return null;
+        var (changes, text) = (0, 0L);
+        var shown = logs.TakeWhile(log =>
+        {
+            changes += log.Gear.Count + log.Symbols.Count + log.Hexa.Count;
+            text += LengthOf(log);
+            return changes <= MaxChanges && text <= MaxText;
+        }).ToList();
+        var missing = PowerDetail.From([.. shown.Select(log => log.Record).Reverse()], GameDate.FirstRecorded, last, absent, saved);
+        return new HistoryModel(shown, missing.Select(detail => detail.Date).ToHashSet(), records.Flag("isCut") is true || shown.Count < logs.Count);
     });
+
+    /// <summary>까닭은 그날의 줄과, 가장 크게 오른 날의 글과 title 에 적는다.</summary>
+    private static long LengthOf(DayLog log) =>
+        3L * (log.Gain is { } gain ? PowerWording.Cause(gain).Length : 0)
+        + DayRowModel.From(log, null).Changes.Sum(change => (long)change.Label.Length + change.Title.Length + change.Details.Sum(detail => detail.Length));
 
     /// <summary>받았으면 줄에 이 이름이 있다. records.js 의 KEPT 에서 첫 필드다.</summary>
     private static readonly (string Name, string Field)[] Details =

@@ -166,9 +166,16 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
     [Fact]
     public async Task 앞의_날을_뺐으면_알린다()
     {
-        const string cut = "기록이 많아 최근 2일만 보입니다.";
-        Assert.DoesNotContain(cut, (await PostDays(Day(0), Day(1))).Text);
-        Assert.Contains(cut, (await Post("history", Responses(("records", Pack([Day(0), Day(1)], isCut: true))))).Text);
+        const string cut = "기록이 많아 최근 3일만 보입니다.";
+        JsonObject[] days = [Day(0, preset: 2), Day(1), Day(2)];
+        var (_, whole) = await PostDays(days);
+        Assert.DoesNotContain(cut, whole);
+        Assert.Contains("프리셋 2의 첫 기록", whole);
+        Assert.EndsWith(" 첫 기록", Shown(whole, "ol", null));
+        // 앞의 기록이 브라우저에 있으므로 첫 기록이라고 적지 않는다.
+        var (_, text) = await Post("history", Responses(("records", Pack(days, isCut: true))));
+        Assert.Contains(cut, text);
+        Assert.DoesNotContain("첫 기록", text);
     }
 
     /// <summary>연결해 쓰지 못하는 것은 옮겨 적었다. 날수가 든 문구 가운데 history.js 의 것은 e2e.mjs 가 본다.</summary>
@@ -224,15 +231,37 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
     }
 
     [Fact]
-    public async Task 작은_본문이_크게_불어나면_그리기_전에_막는다()
+    public async Task 바뀐_것이_너무_많으면_그릴_수_있는_최근_날만_보인다()
     {
         // 하루걸러 서로 다른 장비 100개로 바뀐다.
         string Swapping(int count) => $$"""{"items":[{{string.Join(',', Enumerable.Range(0, 200).Select(at => $$"""{"item_equipment_slot":"{{at % 100}}","item_name":"{{at}}"}"""))}}],"days":[{{string.Join(',', Enumerable.Range(0, count).Select(day =>
             $$"""{"date":"{{Latest.AddDays(-day)}}","character_level":1,"item_equipment_preset_1":[{{string.Join(',', Enumerable.Range(day % 2 * 100, 100))}}]}"""))}}]}""";
-        Assert.Equal(HistoryModel.MaxChanges, Read(Swapping(101))!.Logs.Sum(log => log.Gear.Count));
-        Assert.Null(Read(Swapping(102)));
-        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await Post("history", Responses(("records", Swapping(102))))).Response.StatusCode);
-        // 하나로 긴 항목을 되풀이해 가리킨다. 풀리지 않는 장비라 바뀐 것은 없다.
+        Assert.Equal((101, false), (Read(Swapping(101))!.Logs.Count, Read(Swapping(101))!.IsCut));
+        var cut = Read(Swapping(300))!;
+        Assert.Equal((100, Latest, true), (cut.Logs.Count, cut.Logs[0].Record.Date, cut.IsCut));
+        Assert.Equal(HistoryModel.MaxChanges, cut.Logs.Sum(log => log.Gear.Count));
+        Assert.Contains("기록이 많아 최근 100일만 보입니다.", (await Post("history", Responses(("records", Swapping(300))))).Text);
+    }
+
+    [Theory]
+    [InlineData('a', 100_000, 200), InlineData('<', 29_000, 300), InlineData('a', 900_000, 20)]
+    public async Task 긴_이름을_날마다_되풀이해_가리켜도_HTML_이_커지지_않는다(char letter, int length, int count)
+    {
+        // 하루걸러 이름이 긴 두 장비를 오가고 프리셋 셋을 돌아가며 쓴다.
+        var items = Enumerable.Range(0, 2).Select(at => $$"""{"item_equipment_slot":"무기","item_name":"{{at}}{{new string(letter, length)}}"}""");
+        var days = Enumerable.Range(0, count).Select(day => $$"""
+            {"date":"{{Latest.AddDays(-day)}}","character_level":270,"final_stat":[{{2 + day}}],"preset_no":{{day % 3 + 1}},"item_equipment_preset_1":[{{day % 2}}],"item_equipment_preset_2":[{{day % 2}}],"item_equipment_preset_3":[{{day % 2}}]}
+            """);
+        var powers = Enumerable.Range(0, count).Select(day => $$"""{"stat_name":"전투력","stat_value":"{{1000 + day * day}}"}""");
+        var (response, _) = await Post("history", Responses(("records", $$"""{"items":[{{string.Join(',', items.Concat(powers))}}],"days":[{{string.Join(',', days)}}]}""")));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.InRange((await response.Content.ReadAsStringAsync(Cancellation)).Length, 0, 25 * HistoryModel.MaxText);
+    }
+
+    [Fact]
+    public void 긴_항목을_되풀이해_가리키면_풀다가_멈춘다()
+    {
+        // 풀리지 않는 장비라 바뀐 것은 없다.
         var repeated = $$"""{"items":["{{new string('a', 100_000)}}"],"days":[{{string.Join(',', Enumerable.Range(1, 90).Select(day =>
             $$"""{"date":"{{Latest.AddDays(-day)}}","character_level":1,"symbol":[{{string.Join(',', Enumerable.Repeat(0, day))}}]}"""))}}]}""";
         Assert.Null(Read(repeated));
@@ -253,7 +282,9 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
     public async Task 날마다_이날_보기에_날짜를_적는다()
     {
         var (_, text) = await PostDays(Day(0), Day(1), Day(4));
-        Assert.Equal(new[] { 0, 1, 4 }.Select(ago => Latest.AddDays(-ago).ToString()), Values(text, "<button[^>]* data-day=\"([^\"]*)\">이날 보기<"));
+        GameDate[] dates = [Latest, Latest.AddDays(-1), Latest.AddDays(-4)];
+        Assert.Equal(dates.Select(date => date.ToString()), Values(text, "<button[^>]* data-day=\"([^\"]*)\">이날 보기<"));
+        Assert.Equal(dates.Select(date => $"{date.LongText()} 이날 보기"), Values(text, "<button[^>]* aria-label=\"([^\"]*)\" data-day"));
         Assert.Contains("Content=\"이날 보기\"", Fixture("HistoryView.axaml"));
     }
 
@@ -295,10 +326,15 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         Assert.Contains($">{empty}<", text);
         Assert.Contains("class=\"banner thin\"", text);
         Assert.Contains($"\"{empty}\"", Fixture("CharacterModel.cs"));
+        // 서버에 그 자료만 없으면 day.js 가 null 로 보낸다.
+        Assert.Equal(text, (await PostPast(fragment, (name, "null"))).Text);
         // 그날의 기본 정보도 비었으면 배너와 경험치 바를 비워 둔다.
-        var (_, blank) = await Post(fragment, "{\"is-past\":true,\"basic\":{\"character_name\":null}}");
-        Assert.Contains($">{empty}<", blank);
-        Assert.DoesNotContain("banner", blank);
+        foreach (var basic in new[] { "{\"character_name\":null}", "null" })
+        {
+            var (_, blank) = await Post(fragment, $$"""{"is-past":true,"basic":{{basic}}}""");
+            Assert.Contains($">{empty}<", blank);
+            Assert.DoesNotContain("banner", blank);
+        }
         // 최신 값이면 풀리지 않는 것으로 알린다.
         Assert.Equal(HttpStatusCode.BadRequest, (await Post(fragment, Responses((name, body)))).Response.StatusCode);
     }
