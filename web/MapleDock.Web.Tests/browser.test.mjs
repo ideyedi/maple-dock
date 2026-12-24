@@ -77,10 +77,17 @@ test("배너의 글자, 얼굴, 내 캐릭터가 겹치지 않는다", () => {
                     assert.ok(faceLeft + .28 * illustration.width <= width, `얼굴이 잘림 ${seen}`);
                 }
                 if (character) {
-                    assert.ok(character.x >= layout.textRight, `글자와 캐릭터 ${seen}`);
                     assert.ok(character.x + character.width <= faceLeft + 1, `캐릭터와 얼굴 ${seen}`);
-                    assert.equal(character.y + character.height, 232, "발이 풀밭에 닿는다");
+                    if (character.zoom === 2) {
+                        assert.ok(character.x >= layout.textRight, `글자와 캐릭터 ${seen}`);
+                        assert.equal(character.y + character.height, 232, "발이 풀밭에 닿는다");
+                    } else {
+                        // 글자는 이 아래에서 시작한다. e2e 가 브라우저에서 확인한다.
+                        assert.equal(character.y + character.height, layout.isStacked ? 96 : 80, "발이 글자 위에 있다");
+                    }
                 }
+                if (width >= 328) assert.ok(character, `내 캐릭터가 섬 ${seen}`);
+                assert.equal(full(width, text, face, null).character, null);
                 const beside = thin(width, text, face).illustration;
                 if (beside) assert.ok(beside.x + (face.x + .14) * beside.width <= width, `얇은 배너의 얼굴 ${seen}`);
             }
