@@ -69,3 +69,12 @@ jobs:
 
       - name: 이미지 만들기 확인
         run: docker build --platform linux/amd64 -f web/Dockerfile -t maple-dock-web .
+
+      # 배포하는 것과 같은 이미지를 써 본다. 넥슨은 e2e.mjs 의 가짜 서버가 대신한다.
+      - name: 이미지를 띄워 브라우저로 시험
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: |
+          docker run --rm -d --memory 512m -p 127.0.0.1:5000:8080 maple-dock-web
+          curl -sSf --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:5000/
+          node web/MapleDock.Web.Tests/e2e.mjs http://127.0.0.1:5000
