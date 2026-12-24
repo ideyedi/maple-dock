@@ -1,33 +1,32 @@
 @using MapleDock.App.Equipment
 @{
-    var presets = Gear.Presets.Select((items, index) => new GearPreset(index + 1, items)).ToList();
-    var applied = presets.Find(preset => preset.Number == Gear.ActivePreset);
+    var active = Gear.ActivePreset is >= 1 and <= 3 and var applied ? applied : 1;
     // 프리셋끼리 같은 장비가 많아, 상세는 서로 다른 것만 그리고 칸에는 그 번호를 적는다.
     var items = Gear.Presets.SelectMany(items => items).ToList();
-    var details = items.DistinctBy(EquipmentRules.Shown).ToList();
-    var numbers = details.Select((item, number) => (Key: EquipmentRules.Shown(item), number)).ToDictionary(detail => detail.Key, detail => detail.number);
+    var same = items.GroupBy(Shown).ToList();
+    var numbers = same.SelectMany((group, number) => group.Select(item => (item, number))).ToDictionary(detail => detail.item, detail => detail.number);
     var slots = EquipmentSlots.Arranged(items).OfType<string>().Distinct().ToList();
 }
 <div class="page-content" data-page="equipment">
     <CharacterBanner Basic="Basic" />
     @* 세 프리셋과 모든 상세를 한 번에 보내고, 고른 것만 equipment.js 가 보인다. *@
-    <div class="gear" data-preset="@(applied?.Number ?? 1)" data-slot="@slots.IndexOf("무기")">
+    <div class="gear" data-preset="@active" data-slot="@slots.IndexOf("무기")">
         <div class="scroll">
             <div class="presets" role="group" aria-label="프리셋">
-                @foreach (var preset in presets)
+                @foreach (var number in Presets)
                 {
-                    <button type="button" class="choice" data-preset="@preset.Number">@($"프리셋 {preset.Number}{(preset == applied ? " 적용 중" : "")}")</button>
+                    <button type="button" class="choice" data-preset="@number">@Gear.PresetTitle(number)</button>
                 }
             </div>
-            @foreach (var preset in presets)
+            @foreach (var number in Presets)
             {
-                <PresetPanel Preset="preset" Applied="applied" First="presets[0]" Slots="slots" DetailNumbers="numbers" />
+                <PresetPanel Gear="Gear" Number="number" Slots="slots" DetailNumbers="numbers" />
             }
         </div>
         <div class="scroll">
-            @for (var number = 0; number < details.Count; number++)
+            @for (var number = 0; number < same.Count; number++)
             {
-                <ItemDetail Number="number" Item="details[number]" />
+                <ItemPanel Number="number" Item="ItemDetail.From(same[number].First())" />
             }
             @for (var number = 0; number < slots.Count; number++)
             {
@@ -37,14 +36,13 @@
                     <section class="panel">
                         <h3>프리셋 비교</h3>
                         <ul>
-                            @foreach (var preset in presets)
+                            @foreach (var preset in Gear.ComparePresets(slot))
                             {
-                                var item = preset[slot];
                                 <li>
-                                    <span class="secondary">@($"{preset.Number}{(preset == applied ? " 적용 중" : "")}")</span>
-                                    <span>@(item?.Name ?? "비어 있음")</span>
-                                    <span class="star number">@(item?.Starforce > 0 ? $"★{item.Starforce}" : "")</span>
-                                    <span class="grade @EquipmentRules.GradeClass(item?.Potential?.Grade)">@item?.Potential?.Grade</span>
+                                    <span class="secondary">@preset.Label</span>
+                                    <span>@preset.Name</span>
+                                    <span class="star number">@preset.StarforceText</span>
+                                    <span class="grade @GradeStyle.ClassOf(preset.Grade)">@preset.Grade</span>
                                 </li>
                             }
                         </ul>
@@ -71,4 +69,14 @@
     /// <summary>개요를 먼저 열지 않았으면 null.</summary>
     [Parameter]
     public CharacterStat? Stat { get; set; }
+
+    private static readonly int[] Presets = [1, 2, 3];
+
+    /// <summary>상세에 보이는 것 전부. 모두 같은 장비는 상세를 한 번만 그린다.</summary>
+    private static object Shown(EquippedItem item)
+    {
+        var detail = ItemDetail.From(item);
+        return (detail.Name, detail.Icon, detail.Starforce, detail.Summary, detail.ExpiryText, item.Potential, item.AdditionalPotential,
+            detail.SoulName, detail.SoulOption, string.Join('/', detail.Options));
+    }
 }

@@ -1,23 +1,24 @@
 @using System.Globalization
 @using MapleDock.App.Equipment
 @{
+    var items = Gear.Preset(Number);
     // 적용 중인 프리셋을 모르면 데스크톱처럼 칸의 점만 1번과 견준다.
-    var compared = Applied ?? First;
-    var statistics = EquipmentStatistics.From(Preset.Items, Applied?.Items);
+    var active = Gear.Preset(Gear.ActivePreset ?? 1);
+    var statistics = EquipmentStatistics.From(items, Gear.ActivePreset is null ? null : active);
     var most = Math.Max(statistics.Starforce.Max(range => range.Count), 1);
 }
-<section class="preset" data-preset="@Preset.Number" aria-label="프리셋 @Preset.Number">
-    <p class="difference secondary">@Difference</p>
+<section class="preset" data-preset="@Number" aria-label="프리셋 @Number">
+    <p class="difference secondary">@Gear.DifferenceText(Number)</p>
     <div class="slots" role="radiogroup" aria-label="장비 칸">
-        @foreach (var slot in EquipmentSlots.Arranged(Preset.Items))
+        @foreach (var slot in EquipmentSlots.Arranged(items))
         {
             if (slot is null)
             {
                 <span></span>
                 continue;
             }
-            var item = Preset[slot];
-            <button type="button" role="radio" class="slot @EquipmentRules.GradeClass(item?.Potential?.Grade)" data-slot="@Slots.IndexOf(slot)" data-item="@(item is null ? null : DetailNumbers[EquipmentRules.Shown(item)])" aria-label="@(item is null ? slot : $"{slot}: {item.Name}")">
+            var item = items.FirstOrDefault(candidate => candidate.Slot == slot);
+            <button type="button" role="radio" class="slot @GradeStyle.ClassOf(item?.Potential?.Grade)" data-slot="@Slots.IndexOf(slot)" data-item="@(item is null ? null : DetailNumbers[item])" aria-label="@(item is null ? slot : $"{slot}: {item.Name}")">
                 @if (item is null)
                 {
                     <span class="secondary">@slot</span>
@@ -26,11 +27,11 @@
                 {
                     <img src="@icon" alt="" width="40" height="40" loading="lazy">
                 }
-                @if (item?.Starforce > 0)
+                @if (item is { StarforceText.Length: > 0 })
                 {
-                    <span class="starforce star number">★@item.Starforce</span>
+                    <span class="starforce star number">@item.StarforceText</span>
                 }
-                @if (Preset.Differs(compared, slot))
+                @if (!EquippedItem.IsSameGear(item, active.FirstOrDefault(candidate => candidate.Slot == slot)))
                 {
                     <span class="differs"></span>
                 }
@@ -57,7 +58,7 @@
                 @foreach (var grade in statistics.Grades)
                 {
                     <tr>
-                        <th class="grade @EquipmentRules.GradeClass(grade.Name)">@grade.Name</th>
+                        <th class="grade @GradeStyle.ClassOf(grade.Name)">@grade.Name</th>
                         <td class="number @Dim(grade.Potential)">@grade.Potential</td>
                         <td class="number @Dim(grade.AdditionalPotential)">@grade.AdditionalPotential</td>
                     </tr>
@@ -90,26 +91,18 @@
 
 @code {
     [Parameter, EditorRequired]
-    public required GearPreset Preset { get; set; }
-
-    /// <summary>적용 중인 프리셋. 응답에 없으면 null.</summary>
-    [Parameter, EditorRequired]
-    public required GearPreset? Applied { get; set; }
+    public required ItemEquipment Gear { get; set; }
 
     [Parameter, EditorRequired]
-    public required GearPreset First { get; set; }
+    public required int Number { get; set; }
 
     /// <summary>모든 프리셋의 자리. 칸에는 이 차례를 적는다.</summary>
     [Parameter, EditorRequired]
     public required List<string> Slots { get; set; }
 
-    /// <summary>장비마다 상세의 번호. 열쇠는 EquipmentRules.Shown 이다.</summary>
+    /// <summary>장비마다 상세의 번호.</summary>
     [Parameter, EditorRequired]
-    public required IReadOnlyDictionary<object, int> DetailNumbers { get; set; }
-
-    private string Difference => Applied is null || Applied == Preset ? "지금 적용 중인 장비입니다."
-        : Preset.DifferingSlots(Applied) is > 0 and var count ? $"프리셋 {Applied.Number}과 다른 자리 {count}곳을 점으로 표시했습니다."
-        : $"프리셋 {Applied.Number}과 같습니다.";
+    public required IReadOnlyDictionary<EquippedItem, int> DetailNumbers { get; set; }
 
     private static string? Dim(int count) => count == 0 ? "secondary" : null;
 }

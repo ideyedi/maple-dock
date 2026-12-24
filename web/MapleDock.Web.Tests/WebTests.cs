@@ -144,7 +144,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : IClassFix
         Assert.Equal(["★★★★★", "★★★★★", "★★"], Values(text, "<span class=\"star\"[^>]*>(★+)<"));
         Assert.Equal(["STR+3010812", "올스탯+6%6%"], Values(text, "<tr><th>(.*?)</tr>").Where(row => !row.StartsWith("옵션") && !row.StartsWith("잠재")).Select(row => Regex.Replace(row, "<[^>]*>", "")));
         Assert.Contains("부위 · 주문서 4회, 남은 횟수 1", text);
-        Assert.Contains("<time datetime=\"2030-01-02T23:59:00.0000000+09:00\"></time>까지", text);
+        Assert.Contains("2030년 1월 2일 23:59까지", text);
         Assert.Contains("class=\"grade legendary\">잠재능력 레전드리<", text);
         Assert.Contains("class=\"grade \">에디셔널 잠재능력 모르는등급<", text);
         Assert.Contains("기간 만료", await Equipment(Gear(1, [("무기", "가", ",\"date_expire\":\"expired\"")])));

@@ -102,7 +102,6 @@ async function receive(mine, page, isRefresh) {
 function show(content) {
     const { page } = content.dataset;
     for (const slot of content.querySelectorAll(".fetched")) slot.textContent = fetchedText(view.times[page]);
-    for (const time of content.querySelectorAll("time")) time.textContent = localTimeText(new Date(time.dateTime));
     const gear = content.querySelector(".gear");
     if (gear) watchGear(gear);
     const look = content.querySelector(".look");
@@ -114,11 +113,7 @@ function show(content) {
     watchBanner(content.querySelector(".banner"));
 }
 
-const clockText = time => `${time.getMonth() + 1}월 ${time.getDate()}일 ${[time.getHours(), time.getMinutes()].map(number => String(number).padStart(2, "0")).join(":")}`;
-
-const fetchedText = time => `${clockText(time)} 조회`;
-
-const localTimeText = time => `${time.getFullYear()}년 ${clockText(time)}`;
+const fetchedText = time => `${time.getMonth() + 1}월 ${time.getDate()}일 ${[time.getHours(), time.getMinutes()].map(number => String(number).padStart(2, "0")).join(":")} 조회`;
 
 function update() {
     const { page, times, fetching, error } = view;
