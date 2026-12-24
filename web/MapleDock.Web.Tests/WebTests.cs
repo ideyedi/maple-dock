@@ -338,7 +338,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     {
         var html = await client.GetStringAsync("/", Cancellation) + (await Post("overview", Responses(("stat", Fixture("stat"))))).Text;
         var addresses = Values(html, "(?:src|href|data-font)=\"([^\":]+[.](?:webp|png|ttf|css))\"");
-        Assert.Equal(["app", "character", "equipment", "hexa", "maplestory-bold", "offline", "overview", "symbols", "thief"],
+        Assert.Equal(["app", "character", "equipment", "hexa", "maplestory-bold", "offline", "overview", "scheduler", "symbols", "thief"],
             addresses.Select(address => Path.GetFileName(address).Split('.')[0]).Distinct().Order(StringComparer.Ordinal));
         foreach (var address in addresses)
         {
@@ -386,11 +386,12 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     }
 
     [Fact]
-    public async Task 고지에_서체와_아이콘만_있다()
+    public async Task 고지에_서체와_아이콘과_보스_표만_있다()
     {
         var html = WebUtility.HtmlDecode(await client.GetStringAsync("/notices", Cancellation));
         Assert.Contains("FONTRIX", html);
         Assert.Contains("ISC License", html);
+        Assert.Contains("CC BY-NC-SA 3.0", html);
         Assert.DoesNotContain("Avalonia", html);
     }
 }

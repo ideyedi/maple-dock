@@ -1,0 +1,212 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using MapleDock.Core.Bosses;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace MapleDock.Web.Tests;
+
+public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : FragmentTests(factory)
+{
+    private const string FetchedAt = "\"2026-12-24T08:30:00.000Z\"";
+
+    private static string Content(string name, int now, int max, bool isRegistered = true) =>
+        $$"""{"content_name":"{{name}}","type":"contents","registration_flag":"{{isRegistered}}","now_count":{{now}},"max_count":{{max}} }""";
+
+    private static string Boss(string name, string difficulty, string cycle, bool isComplete = false, bool isRegistered = true) =>
+        $$"""{"content_name":"{{name}}","difficulty":"{{difficulty}}","cycle":"{{cycle}}","registration_flag":"{{isRegistered}}","complete_flag":"{{isComplete}}"}""";
+
+    private static string Schedule(string[] daily, string[] weekly, string[] boss, int? cleared = 1, int? limit = 12) => $$"""
+        {"daily_contents":[{{string.Join(',', daily)}}],"weekly_contents":[{{string.Join(',', weekly)}}],"boss_contents":[{{string.Join(',', boss)}}],
+         "weekly_boss_clear_count":{{cleared?.ToString() ?? "null"}},"weekly_boss_clear_limit_count":{{limit?.ToString() ?? "null"}} }
+        """;
+
+    private static string Bosses(params string[] boss) => Schedule([], [], boss);
+
+    private static string WithStat(string schedule, string? stat = null, string fetchedAt = FetchedAt) =>
+        Responses(("scheduler", schedule), ("stat", stat ?? Fixture("stat")), ("stat-fetched-at", fetchedAt));
+
+    private async Task<string> Draw(string json)
+    {
+        var (response, text) = await Post("scheduler", json);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(["scheduler"], Values(text, "data-page=\"([^\"]*)\""));
+        Assert.DoesNotMatch(InlineCode, text);
+        return text;
+    }
+
+    private static List<string> Names(string text) => Values(text, "class=\"entry-name\"[^>]*>([^<]*)<");
+
+    /// <summary>보스마다 칸에 달린 속성과 내용.</summary>
+    private static List<string> Cells(string text) => Values(text, "(<li class=\"boss\"(?s:.*?)</li>)");
+
+    /// <summary>그 속성이 있는 보스의 이름.</summary>
+    private static List<string> With(string text, string attribute) => [.. Cells(text).Where(cell => Regex.IsMatch(cell[..cell.IndexOf('>')], $" {attribute}[ =]?")).SelectMany(Names)];
+
+    private static string Words(string html) => Regex.Replace(html, "(<[^>]*>|\\s)+", " ").Trim();
+
+    [Fact]
+    public async Task 세_묶음을_차례대로_그린다()
+    {
+        var text = await Draw(Responses(("scheduler", Schedule(
+            [Content("[일일 퀘스트] 가", 2, 7), Content("[일일 퀘스트] 나", 1, 1, isRegistered: false)],
+            [Content("[주간] 다", 1, 3)],
+            [Boss("라", "hard", "bossWeekly", isComplete: true), Boss("마", "모르는난이도", "모르는주기", isRegistered: false)]))));
+        Assert.Equal(["일일 콘텐츠", "주간 콘텐츠", "보스"], Values(text, "<h3[^>]*>([^<]*)<"));
+        // 되풀이되는 말머리만 뗀다. 온 이름은 title 에 있다.
+        Assert.Equal(["가", "나", "[주간] 다", "라", "마"], Names(text));
+        Assert.Equal(["[일일 퀘스트] 가", "[일일 퀘스트] 나", "[주간] 다", "라", "마"], Values(text, "class=\"entry-name\" title=\"([^\"]*)\""));
+        Assert.Equal(["2 / 7", "1 / 1", "1 / 3"], Values(text, "class=\"entry-count number\">([^<]*)<"));
+        Assert.Equal([" data-registered", " data-done", " data-registered"], Values(text, "<li class=\"entry\"([^>]*)>"));
+        Assert.Contains("주간 보스 결정석 1 / 12", text);
+        Assert.Contains("class=\"panel bosses\" data-done=\"1\" data-total=\"12\"", text);
+        Assert.Equal(["라"], With(text, "data-done"));
+        Assert.Equal(["라"], With(text, "data-registered"));
+        Assert.Equal(["라 완료 라 하드 주간", "마 마 모르는난이도 모르는주기"], Cells(text).Select(Words));
+        Assert.Contains("class=\"difficulty easy\">모르는난이도<", text);
+    }
+
+    [Fact]
+    public async Task 묶음이_비었으면_그리지_않는다()
+    {
+        Assert.Equal(["주간 콘텐츠"], Values(await Draw(Responses(("scheduler", Schedule([], [Content("가", 0, 1)], [])))), "<h3[^>]*>([^<]*)<"));
+    }
+
+    [Fact]
+    public async Task 한_난이도를_잡은_보스는_남은_보스가_아니다()
+    {
+        string[] bosses = [Boss("윌", "normal", "bossWeekly", isComplete: true), Boss("윌", "hard", "bossWeekly"), Boss("윌", "easy", "bossDaily"), Boss("스우", "normal", "bossWeekly"), Boss("시즌 보스 가", "normal", "bossWeekly")];
+        Assert.Equal(["윌", "스우", "시즌 보스 가"], With(await Draw(Responses(("scheduler", Bosses(bosses)))), "data-remaining"));
+        // 열둘을 채우면 주간 보스는 시즌 보스만 남는다.
+        Assert.Equal(["윌", "시즌 보스 가"], With(await Draw(Responses(("scheduler", Schedule([], [], bosses, cleared: 12)))), "data-remaining"));
+    }
+
+    [Fact]
+    public async Task 해볼_만한_것은_남은_보스에서만_고른다()
+    {
+        var text = await Draw(WithStat(Bosses(Boss("윌", "normal", "bossWeekly"), Boss("진 힐라", "normal", "bossWeekly"))));
+        Assert.Equal(["윌"], With(text, "data-worth"));
+        Assert.Equal(["전체", "남은 보스", "해볼 만", "완료", "주간", "월간", "일간"], Values(text, "data-filter=\"[^\"]*\">([^<]*)<"));
+        text = await Draw(WithStat(Bosses(Boss("윌", "normal", "bossWeekly", isComplete: true))));
+        Assert.Empty(With(text, "data-worth"));
+    }
+
+    [Fact]
+    public async Task 보스컷을_칸에_적는다()
+    {
+        var text = await Draw(WithStat(Bosses(
+            Boss("윌", "normal", "bossWeekly"), Boss("스우", "hard", "bossWeekly"), Boss("루시드", "hard", "bossWeekly"), Boss("검은 마법사", "hard", "bossMonthly"), Boss("모르는 보스", "easy", "bossDaily"))));
+        var cells = Cells(text);
+        Assert.Matches("노도핑 [0-9,]+만~[0-9,]+만 갈림 흙도핑 [0-9,]+만~[0-9,]+만 갈림$", Words(cells[0]));
+        Assert.Contains("<strong class=\"star\">갈림<", cells[0]);
+        Assert.Contains("<strong class=\"secondary\">부족<", cells[1]);
+        Assert.Contains("<strong class=\"warning\">빠듯함<", cells[1]);
+        Assert.Equal("루 루시드 하드 주간 부족", Words(cells[2]));
+        Assert.Equal("검 검은 마법사 하드 월간 입장 255", Words(cells[3]));
+        // 표에 없는 보스에는 결과도 설명도 없다.
+        Assert.Equal("모 모르는 보스 이지 일간", Words(cells[4]));
+        Assert.Equal(["윌 노멀 보스컷 자세히", "스우 하드 보스컷 자세히", "루시드 하드 보스컷 자세히", "검은 마법사 하드 보스컷 자세히"], Values(text, "aria-label=\"([^\"]*자세히)\""));
+        Assert.Contains("data-show=\"bosses\"", text);
+        // 셈의 한계와 출처를 빠뜨리지 않는다.
+        Assert.All(
+            [
+                "내 전투력 1,235만", BossCutText.Explanation, BossCutText.Doping, BossCutText.Ample, BossCutText.Varies, BossCutText.Tight, BossCutText.Short,
+                BossCutText.Unknown, BossCutText.Limit, BossCutText.Source, "이 전투력대에서 혼자 잡은 기록이 적어",
+            ],
+            expected => Assert.Contains(expected, text));
+    }
+
+    [Fact]
+    public async Task 넉넉한_결과와_모자란_포스를_적는다()
+    {
+        var stat = Regex.Replace(Fixture("stat"), "(\"아케인포스\",\"stat_value\":)\"900\"", "$1\"500\"");
+        Assert.Contains("주간 · 포스 -", Words(Assert.Single(Cells(await Draw(WithStat(Bosses(Boss("윌", "normal", "bossWeekly")), stat))))));
+        stat = Regex.Replace(Fixture("stat"), "(\"전투력\",\"stat_value\":)\"[0-9]+\"", "$1\"300000000\"");
+        Assert.Contains("<strong class=\"ok\">넉넉함<", await Draw(WithStat(Bosses(Boss("윌", "normal", "bossWeekly")), stat)));
+    }
+
+    [Theory]
+    [InlineData("\"2026-12-24T15:30:00Z\"", "스탯 12월 25일 00:30 조회"), InlineData("\"2026-12-24T14:59:00.000Z\"", "스탯 12월 24일 23:59 조회")]
+    public async Task 스탯의_조회_시각은_한국_시각이다(string fetchedAt, string expected) =>
+        Assert.Contains(expected, await Draw(WithStat(Bosses(Boss("윌", "normal", "bossWeekly")), fetchedAt: fetchedAt)));
+
+    [Theory]
+    [InlineData("null"), InlineData("\"어제\""), InlineData("1"), InlineData("\"9999-12-31T23:59:59Z\"")]
+    public async Task 스탯의_시각이_없거나_읽을_수_없으면_400_이다(string fetchedAt) =>
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post("scheduler", WithStat(Bosses(Boss("윌", "normal", "bossWeekly")), fetchedAt: fetchedAt))).Response.StatusCode);
+
+    /// <summary>접속하지 않은 캐릭터는 스탯이 비어 온다. 그 때문에 일정까지 잃지 않는다.</summary>
+    [Theory]
+    [InlineData(null, null), InlineData("{}", "stat"), InlineData("""{"final_stat":[{"stat_name":"전투력","stat_value":"100000000"}]}""", null)]
+    public async Task 스탯이_모자라면_보스컷만_뺀다(string? stat, string? unreadable)
+    {
+        var schedule = Bosses(Boss("윌", "normal", "bossWeekly"));
+        var text = await Draw(stat is null ? Responses(("scheduler", schedule)) : WithStat(schedule, stat));
+        Assert.Equal("윌 윌 노멀 주간", Words(Assert.Single(Cells(text))));
+        Assert.All(["해볼 만", "보스컷", "내 전투력", "scheduler-tip\" title"], unexpected => Assert.DoesNotContain(unexpected, text));
+        Assert.Equal(unreadable is null ? [] : [unreadable], Values(text, "data-unreadable=\"([^\"]*)\""));
+    }
+
+    [Theory]
+    [InlineData("{}", "등록된 스케줄러 항목이 없습니다", false)]
+    [InlineData("null", "아직 불러온 스케줄러 정보가 없습니다", false)]
+    [InlineData("[]", "아직 불러온 스케줄러 정보가 없습니다", true)]
+    public async Task 일정이_없으면_까닭을_적는다(string schedule, string expected, bool isUnreadable)
+    {
+        var text = await Draw(Responses(("scheduler", schedule)));
+        Assert.Contains(expected, text);
+        Assert.DoesNotContain("class=\"schedule", text);
+        Assert.Equal(isUnreadable ? ["scheduler"] : [], Values(text, "data-unreadable=\"([^\"]*)\""));
+        // 이름과 경험치는 그대로 보인다.
+        Assert.Contains("Lv. 251", text);
+    }
+
+    [Fact]
+    public async Task 기본_정보가_없으면_400_이다()
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post("scheduler", "{}")).Response.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post("scheduler", Responses(("basic", "{}"), ("scheduler", "{}")))).Response.StatusCode);
+    }
+
+    /// <summary>레벨이 낮은 캐릭터는 보스가 있어도 전체가 0 으로 온다. 수가 오지 않으면 브라우저가 센다.</summary>
+    [Fact]
+    public async Task 보스의_전체가_없으면_결정석을_적지_않는다()
+    {
+        string[] bosses = [Boss("가", "easy", "bossDaily")];
+        var text = await Draw(Responses(("scheduler", Schedule([], [], bosses, 0, 0))));
+        Assert.DoesNotContain("결정석", text);
+        Assert.Contains("data-done=\"0\" data-total=\"0\"", text);
+        Assert.Contains("class=\"panel bosses\">", await Draw(Responses(("scheduler", Schedule([], [], bosses, null, null)))));
+    }
+
+    [Fact]
+    public async Task 온_글자는_글자로_보인다()
+    {
+        const string attack = "<img src=x onerror=alert(1)>' x=";
+        var response = await client.PostAsync("/fragments/scheduler", new StringContent(WithStat(Schedule([Content(attack, 0, 1)], [], [Boss(attack, attack, attack)])), new System.Net.Http.Headers.MediaTypeHeaderValue("application/json")), Cancellation);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync(Cancellation);
+        Assert.Contains("&lt;img src=x onerror=alert(1)&gt;", html);
+        Assert.DoesNotContain("<img src=x", html);
+        Assert.Contains("data-cycle=\"&lt;img", html);
+    }
+
+    [Theory]
+    [InlineData(Fragments.MaxRows, HttpStatusCode.OK), InlineData(Fragments.MaxRows + 1, HttpStatusCode.RequestEntityTooLarge)]
+    public async Task 항목_수를_제한한다(int count, HttpStatusCode expected)
+    {
+        var schedule = Schedule(
+            [.. Enumerable.Repeat(Content("가", 0, 1), 100)], [.. Enumerable.Repeat(Content("나", 0, 1), 100)], [.. Enumerable.Repeat(Boss("윌", "normal", "bossWeekly"), count - 200)]);
+        Assert.Equal(expected, (await Post("scheduler", WithStat(schedule))).Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task 일정을_받았으면_개요의_점검과_요약에도_적는다()
+    {
+        var (_, text) = await Post("overview", Responses(("stat", Fixture("stat")), ("scheduler", Bosses(Boss("윌", "normal", "bossWeekly")))));
+        Assert.Contains("주간 보스 결정석 11개 남음", text);
+        Assert.Contains("주간 보스 결정석: 1 / 12", Assert.Single(Values(text, "data-summary=\"([^\"]*)\"")));
+        var (response, broken) = await Post("overview", Responses(("stat", Fixture("stat")), ("scheduler", "[]")));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.DoesNotContain("결정석", broken);
+    }
+}

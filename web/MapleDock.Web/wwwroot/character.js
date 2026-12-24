@@ -2,6 +2,7 @@ import { isLook, watchBanner } from "./banner.js";
 import { watchGear } from "./equipment.js";
 import { render } from "./fragments.js";
 import { callNexon, messageOf } from "./nexon.js";
+import { watchSchedule } from "./scheduler.js";
 
 /** 탭마다 드는 넥슨 응답. */
 const PAGES = {
@@ -9,6 +10,7 @@ const PAGES = {
     equipment: ["basic", "item-equipment"],
     symbols: ["basic", "symbol-equipment"],
     hexa: ["basic", "hexamatrix", "hexamatrix-stat"],
+    scheduler: ["basic", "scheduler", "stat"],
 };
 /** 받아 둔 채로 남길 캐릭터 수. 보고 있는 캐릭터도 센다. */
 const MAX_SEEN = 5;
@@ -160,6 +162,8 @@ function show(content) {
     for (const slot of content.querySelectorAll(".fetched")) slot.textContent = fetchedText(view.times[page]);
     const gear = content.querySelector(".gear");
     if (gear) watchGear(gear);
+    const schedule = content.querySelector(".schedule");
+    if (schedule) watchSchedule(schedule, panel(page).querySelector(".schedule"));
     const look = content.querySelector(".look");
     const { onLook } = view;
     look?.addEventListener("load", () => {
