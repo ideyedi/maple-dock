@@ -1,0 +1,45 @@
+// 탭 줄이 폭에 맞춰 줄어드는 차례. 데스크톱의 Characters/TabBarFit.cs 와 같은 셈이고, 옆으로 밀어 보는 줄은 두지 않는다.
+
+// 줄의 양쪽 여백과, 탭과 버튼 사이.
+const MARGINS = 12 + 12 + 8;
+const TAB_GAP = 2;
+// 탭 하나에서 글자를 뺀 폭: 여백 6 + 그림 22 + 사이 5 + 여백 9.
+const TAB_FRAME = 42;
+const ICON_TAB = 34;
+const BADGE = 21;
+// 버튼 하나에서 글자를 뺀 폭: 여백 10 + 그림 16 + 사이 6 + 여백 10.
+const ACTION_FRAME = 42;
+const ICON_ACTION = 32;
+
+/**
+ * 줄일 것. action-icons 는 버튼을, tab-icons 는 탭까지 그림만 남기고, tight 는 그림만 남은 탭의 여백도 줄인다. 앞의 것은 뒤에도 남는다.
+ * width 는 양쪽 여백까지 넣은 폭, tabTexts 와 actionText 는 글자의 폭, badges 는 배지가 있는 탭의 수다.
+ */
+export function fit(width, tabTexts, badges, actionText) {
+    const tabs = tabTexts.reduce((sum, text) => sum + text + TAB_FRAME + TAB_GAP, badges * BADGE);
+    if (MARGINS + tabs + ACTION_FRAME + actionText <= width) return "";
+    if (MARGINS + tabs + ICON_ACTION <= width) return "action-icons";
+    return MARGINS + tabTexts.length * (ICON_TAB + TAB_GAP) + ICON_ACTION <= width ? "action-icons tab-icons" : "action-icons tab-icons tight";
+}
+
+/** 배지가 생기거나 없어져도 탭의 폭이 달라져 다시 부른다. */
+export function fitTabs() {
+    const bar = document.querySelector(".bar");
+    const width = bar.parentElement.clientWidth;
+    // 캐릭터 화면이 숨어 있다.
+    if (width === 0) return;
+    const names = [...bar.querySelectorAll(".tab-name")];
+    const badges = bar.querySelectorAll(".badge:not([hidden])").length;
+    // 받는 동안 버튼의 글자가 길어져도 줄이 바뀌지 않게 긴 쪽으로 센다.
+    bar.dataset.fit = fit(width, names.map(name => textWidth(name, name.textContent)), badges, textWidth(bar.querySelector("#refresh"), "불러오는 중"));
+}
+
+function textWidth(line, text) {
+    const pen = document.createElement("canvas").getContext("2d");
+    const { fontWeight, fontSize, fontFamily } = getComputedStyle(line);
+    pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+    return pen.measureText(text).width;
+}
+
+// 시험은 화면 없이 셈만 부른다.
+if (globalThis.document) new ResizeObserver(fitTabs).observe(document.querySelector(".bar"));

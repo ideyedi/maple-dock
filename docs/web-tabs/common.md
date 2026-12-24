@@ -2,6 +2,8 @@
 
 탭을 나눠 만들기 전에 한 사람이 한 PR 로 넣는 것이다. 이름과 모양은 여기 적은 것 하나로 하고, 탭 문서는 이것이 있다고 보고 적었다. 2026-12-24 의 `web/`(개요, 장비)을 기준으로 했다. 코드와 어긋나면 코드가 맞다.
 
+4절부터 6절까지와 7절의 `FragmentTests` 는 넣었다. 남은 것은 2절과 3절(브라우저 쪽)과 그 시험, 10절의 문서다.
+
 `receiveEach` 와 3절의 받기 코드(`matchBasic` 은 빼고)는 가짜 넥슨과 가짜 화면을 두고 Node 로 돌려 봤다. 나머지는 돌려 보지 않았다.
 
 이미 있어 더하지 않는 것: 230ms 간격, 호출량 초과 때 1초 미루고 한 번 다시 부르기(`isOverLimit`), `.choice`, `node --test MapleDock.Web.Tests/*.test.mjs`, `Assets` 폴더 전체의 연결 허용(`Dockerfile.dockerignore`, `web.yml`).
@@ -177,13 +179,13 @@ async function redrawOverview(mine) {
 
 ## 4. `Fragments.cs` 와 컴포넌트
 
-- `MaxRows` 는 만료와 일정 가운데 먼저 하는 쪽이 더한다. `RenderAsync`, `Decode`, `RefuseTooLarge`, `CharacterResponses` 는 다른 파일에서 쓰는 스킬 탭이 `internal` 로 바꾼다.
+- `MaxRows`(500)를 더하고, 다른 파일에서도 쓰게 `RenderAsync`, `Decode`, `DecodeReadable`, `RefuseTooLarge`, `CharacterResponses` 를 `internal` 로 한다.
 - `/fragments/equipment` 에서 `Stat` 을 빼고, `EquipmentPage.razor` 의 `Stat` 과 그 안의 `OverviewPage` 를 지운다.
 - `/fragments/overview` 는 `basic` 과 `stat` 만 꼭 있어야 한다. 나머지는 풀리지 않으면 없는 것으로 친다. 이름은 돌려주지 않는다. 그 응답을 받은 탭이 이미 알렸다.
 
 ```csharp
 /// <summary>풀리지 않으면 이름을 적고 없는 것으로 친다. 이름은 Core 안에서만 보여 따로 받는다.</summary>
-private static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement? response, string name, List<string> unreadable) where T : class
+internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement? response, string name, List<string> unreadable) where T : class
 {
     try
     {
@@ -246,16 +248,17 @@ private static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement? 
 - `.presets` 를 `.choices` 로, `.range .track` 을 `.gauge .track` 으로 바꾼다. 경험치 바의 `.track`(`--raised`)은 그대로다.
 - 이미 쓰는 이름이 많다: `.grade`(잠재능력 등급의 색), `.stats`, `.statistics`, `.stars`, `.starforce`, `.range`, `.count`, `.total`, `.detail`, `.option`, `.panels`, `.card`. 탭의 것은 탭 이름을 앞에 붙이거나 `#panel-이름` 아래에 적는다.
 - 색은 `:root` 의 변수로만 적고 이름을 `Theme.axaml`, `ThemeBrushes.cs` 와 맞춘다. 데스크톱의 이름에 숫자가 든 것(`Preset2`)이 있어 시험 `색이_데스크톱과_같다` 의 변수 이름을 `[a-z0-9-]+` 로 넓힌다.
-- 700px 아래의 것은 파일 맨 뒤의 묶음 안에 넣는다. 순서로 이기므로 앞에 두면 안 된다.
-- 가로로 든 휴대폰(844×390)에서는 장비와 스킬의 목록이 거의 보이지 않는다. 칸 대신 문서를 미는 700px 규칙을 낮은 화면(높이 500px 아래)에도 걸기를 권한다. 화면으로는 보지 않았다.
+- 휴대폰의 것은 파일 맨 뒤의 묶음 안에 넣는다. 순서로 이기므로 앞에 두면 안 된다.
+- 가로로 든 휴대폰(844×390)에서는 장비와 스킬의 목록이 거의 보이지 않아, 칸 대신 문서를 미는 700px 규칙을 높이 500px 까지의 화면에도 건다. 스크립트에서 같은 것을 가릴 때는 `equipment.js` 처럼 `matchMedia("(max-width: 700px), (max-height: 500px)")` 를 쓴다.
 
 ## 6. 탭 줄
 
 탭이 넷이면 360px 에서 탭 이름과 새로고침이 두 줄로 꺾인다. `Characters/TabBarFit.cs` 의 줄이는 차례를 옮긴다: 새로고침 글자, 탭 글자, 그림만 남은 탭의 여백.
 
-- 셈은 `wwwroot/tabs.js` 에 화면 없이 도는 함수로 두고 `TabBarFit.cs` 와 같은 수로 시험한다. `ResizeObserver` 로 `.bar` 의 폭을 보고 결과를 `data-fit` 에 적으면 CSS 가 숨긴다.
-- 숨긴 글자는 화면 읽기에 남기고(`visually-hidden` 과 같은 방법) `title` 을 둔다.
-- 셈으로는 탭 아홉이 여백까지 줄이면 334 라 360 에 들어간다. 화면으로는 보지 않았다.
+- 셈은 `wwwroot/tabs.js` 의 `fit` 이고 화면 없이 시험한다. `app.js` 와 따로 `Home.razor` 가 부르고, `ResizeObserver` 로 `.bar` 를 보다가 `.bar` 의 `data-fit` 에 적는다. 값은 데스크톱의 클래스와 같은 `action-icons`, `tab-icons`, `tight` 를 공백으로 이은 것이라 CSS 는 `[data-fit~=tab-icons]` 처럼 고른다.
+- 탭의 글자는 `.tab-name` 에 둔다. 숨긴 글자는 화면 읽기에 남기고(`visually-hidden` 과 같은 방법) `title` 을 둔다.
+- 배지는 탭 버튼 안의 `.badge` 다. `hidden` 이 아닌 것만 센다. 보이거나 숨긴 뒤에는 `fitTabs()` 를 부른다.
+- 탭 아홉은 창 없는 Chrome 에서 361px 에 들어간다. 여백까지 줄여 새로고침과의 사이가 35 남는다.
 
 ## 7. 시험
 

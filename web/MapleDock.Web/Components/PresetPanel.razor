@@ -1,4 +1,3 @@
-@using System.Globalization
 @using MapleDock.App.Equipment
 @{
     var items = Gear.Preset(Number);
@@ -46,7 +45,7 @@
                 {
                     <li class="range">
                         <span class="secondary">@range.Label</span>
-                        <svg width="100%" height="6" aria-hidden="true"><rect class="track" width="100%" height="6" rx="3" /><rect class="fill" width="@string.Create(CultureInfo.InvariantCulture, $"{100.0 * range.Count / most:0.##}%")" height="6" rx="3" /></svg>
+                        <Gauge Value="(double)range.Count / most" />
                         <span class="number @Dim(range.Count)">@range.Count</span>
                     </li>
                 }

@@ -44,8 +44,8 @@ export function watchGear(gear) {
         if (!button) return;
         ({ preset = preset, slot = slot } = button.dataset);
         update();
-        // 휴대폰에서는 상세가 칸 아래에 있어, 화면 밖이면 이름이 보일 만큼만 민다.
-        if (button.matches(".slot") && matchMedia("(max-width: 700px)").matches) {
+        // 휴대폰에서는(app.css 와 같은 크기) 상세가 칸 아래에 있어, 화면 밖이면 이름이 보일 만큼만 민다.
+        if (button.matches(".slot") && matchMedia("(max-width: 700px), (max-height: 500px)").matches) {
             gear.querySelector(".detail:not([hidden]) header, .comparison:not([hidden])").scrollIntoView({ behavior: "smooth", block: "nearest" });
         }
     });

@@ -1,0 +1,14 @@
+@using System.Globalization
+@* 값은 곁의 글자로도 적혀 있어 화면 읽기에는 숨긴다. *@
+<svg class="gauge" width="100%" height="6" aria-hidden="true">
+    <rect class="track" width="100%" height="6" rx="3" />
+    <rect class="fill" width="@Percent" height="6" rx="3" />
+</svg>
+
+@code {
+    /// <summary>0부터 1까지. 넘으면 끝에 맞춘다.</summary>
+    [Parameter, EditorRequired]
+    public required double Value { get; set; }
+
+    private string Percent => (Math.Clamp(Value, 0, 1) * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+}

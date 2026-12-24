@@ -11,6 +11,7 @@
         <link rel="modulepreload" href="@module">
     }
     <script type="module" src="app.js"></script>
+    <script type="module" src="tabs.js"></script>
 </head>
 <body data-screen="key-setup" data-font="@Assets["maplestory-bold.ttf"]">
     <h1 class="visually-hidden">MapleDock</h1>
@@ -75,17 +76,17 @@
         <section id="character" aria-label="캐릭터" hidden>
             <div class="bar">
                 <div role="tablist" aria-label="캐릭터 정보">
-                    @foreach (var (name, title) in Pages)
+                    @foreach (var (name, title, loading, empty) in Pages)
                     {
-                        <button type="button" role="tab" id="tab-@name" data-page="@name" aria-controls="panel-@name" aria-selected="false" tabindex="-1">
-                            <img src="@Assets[$"menu/{name}.png"]" alt="" width="22" height="22" loading="lazy">@title
+                        <button type="button" role="tab" id="tab-@name" data-page="@name" aria-controls="panel-@name" aria-selected="false" tabindex="-1" title="@title" data-loading="@loading" data-empty="@empty">
+                            <img src="@Assets[$"menu/{name}.png"]" alt="" width="22" height="22" loading="lazy"><span class="tab-name">@title</span>
                         </button>
                     }
                 </div>
                 <button type="button" id="refresh" class="ghost" title="최신 값 다시 받기"><LineIcon Name="RefreshIcon" /><span>새로고침</span></button>
             </div>
             <p id="notice" role="alert" hidden></p>
-            @foreach (var (name, _) in Pages)
+            @foreach (var (name, _, _, _) in Pages)
             {
                 <div class="page" id="panel-@name" role="tabpanel" aria-labelledby="tab-@name" hidden></div>
             }
@@ -101,5 +102,10 @@
     /// <summary>app.js 가 불러오는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 서로 부르는 이름이 고정돼 있어 지문은 붙이지 않는다.</summary>
     private static readonly string[] Modules = ["nexon.js", "fragments.js", "choices.js", "picker.js", "banner.js", "equipment.js", "character.js"];
 
-    private static readonly (string Name, string Title)[] Pages = [("overview", "개요"), ("equipment", "장비")];
+    /// <summary>탭의 차례와, 받는 중과 아직 없을 때의 안내. 데스크톱과 같다.</summary>
+    private static readonly (string Name, string Title, string Loading, string Empty)[] Pages =
+    [
+        ("overview", "개요", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
+        ("equipment", "장비", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
+    ];
 }
