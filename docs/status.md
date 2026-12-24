@@ -14,7 +14,8 @@
 
 | 일 | 브랜치 | 만지는 곳 |
 |---|---|---|
-| 웹: 넥슨에서 받는 시간 줄이기, 공용 변경, 그다음 남은 탭을 차례로 옮긴다. 하나가 끝날 때마다 병합하고 배포한다 | `feature/web-*` | `web/`, `web.yml`, `docs/web-tabs/` |
+| 웹: 강화 통계. 그다음 성장, 기록. 하나가 끝날 때마다 병합하고 배포한다 | `feature/web-*` | `web/`, `web.yml`, `docs/web-tabs/` |
+| 앱: 날짜를 견주는 규칙을 웹도 쓰게 떼고, 성장의 전투력을 프리셋별로 나누기 | `feature/history-core` | `windows/MapleDock.Core`, `windows/MapleDock.App` 의 성장·기록 |
 
 ## 전할 말
 
