@@ -13,7 +13,7 @@
     {"name": "루시드", "difficulty": "easy", "caution": "noCut", "entryLevel": 220, "party": 6, "force": "arcane", "phases": [{"level": 230, "defence": 300, "force": 360, "hp": 8.22}]},
     {"name": "루시드", "difficulty": "normal", "caution": "noCut", "entryLevel": 220, "party": 6, "force": "arcane", "phases": [{"level": 230, "defence": 300, "force": 360, "hp": 16.44}]},
     {"name": "루시드", "difficulty": "hard", "caution": "noCut", "note": "마지막 페이즈는 12.8조를 45초 안에 깎아야 합니다", "entryLevel": 220, "party": 6, "force": "arcane", "phases": [{"level": 230, "defence": 300, "force": 360, "hp": 87.73}]},
-    {"name": "윌", "difficulty": "easy", "caution": "noCut", "entryLevel": 235, "party": 6, "force": "arcane", "phases": [{"level": 235, "defence": 300, "force": 560, "hp": 11.27}]},
+    {"name": "윌", "difficulty": "easy", "caution": "margin", "entryLevel": 235, "party": 6, "force": "arcane", "phases": [{"level": 235, "defence": 300, "force": 560, "hp": 11.27}]},
     {"name": "윌", "difficulty": "normal", "caution": "margin", "entryLevel": 235, "party": 6, "force": "arcane", "phases": [{"level": 250, "defence": 300, "force": 760, "hp": 16.91}]},
     {"name": "윌", "difficulty": "hard", "clears": 5, "entryLevel": 235, "party": 6, "force": "arcane", "phases": [{"level": 250, "defence": 300, "force": 760, "hp": 84.55}]},
     {"name": "더스크", "difficulty": "normal", "caution": "margin", "note": "촉수가 눈을 가린 동안 줄어드는 데미지는 셈에 없어 더 걸립니다", "entryLevel": 245, "party": 6, "force": "arcane", "phases": [{"level": 255, "defence": 300, "force": 730, "hp": 17.2}]},

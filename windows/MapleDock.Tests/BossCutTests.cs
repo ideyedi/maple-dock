@@ -131,6 +131,12 @@ public class BossCutTests
         Assert.Equal(BossVerdict.Ample, BossCut.Make(boss with { Caution = BossCaution.None }, state, DopingKind.Cheap, 20)!.Verdict);
     }
 
+    [Theory]
+    [InlineData("루시드", "easy", BossCaution.NoCut), InlineData("루시드", "normal", BossCaution.NoCut), InlineData("윌", "easy", BossCaution.Margin)]
+    [InlineData("윌", "normal", BossCaution.Margin), InlineData("더스크", "normal", BossCaution.Margin), InlineData("듄켈", "normal", BossCaution.Margin)]
+    public void 식에_기록이_없는_낮은_보스는_따로_다룬다(string name, string difficulty, BossCaution expected) =>
+        Assert.Equal(expected, Table.Find(name, difficulty)!.Caution);
+
     [Fact]
     public void 데미지가_절반도_들어가지_않으면_까닭을_대고_셈하지_않는다()
     {
