@@ -13,7 +13,7 @@ namespace MapleDock.Web;
 public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameDate> Missing, bool IsCut)
 {
     /// <summary>바뀐 것 하나가 HTML 몇 줄이 된다. 작은 본문이 큰 화면으로 불어나지 않게 한다.</summary>
-    internal const int MaxChanges = 10_000;
+    internal const int MaxChanges = 5_000;
 
     /// <summary>줄에 적는 글자 수. 이름 하나를 여러 날이 되풀이해 가리킬 수 있어 따로 센다. 전체와 프리셋 셋에 그리고 바꿔 적는 글자는 여섯 배가 되어, HTML 은 이것의 24배까지 된다.</summary>
     internal const int MaxText = 1_000_000;
@@ -45,7 +45,8 @@ public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameD
             text += LengthOf(log);
             return changes <= MaxChanges && text <= MaxText;
         }).ToList();
-        var missing = PowerDetail.From([.. shown.Select(log => log.Record).Reverse()], GameDate.FirstRecorded, last, absent, saved);
+        // 가장 앞에 보이는 날도 뺀 날과 견준 것이라 모든 날로 찾는다.
+        var missing = PowerDetail.From([.. logs.Select(log => log.Record).Reverse()], GameDate.FirstRecorded, last, absent, saved);
         return new HistoryModel(shown, missing.Select(detail => detail.Date).ToHashSet(), records.Flag("isCut") is true || shown.Count < logs.Count);
     });
 

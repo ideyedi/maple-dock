@@ -236,11 +236,25 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         // 하루걸러 서로 다른 장비 100개로 바뀐다.
         string Swapping(int count) => $$"""{"items":[{{string.Join(',', Enumerable.Range(0, 200).Select(at => $$"""{"item_equipment_slot":"{{at % 100}}","item_name":"{{at}}"}"""))}}],"days":[{{string.Join(',', Enumerable.Range(0, count).Select(day =>
             $$"""{"date":"{{Latest.AddDays(-day)}}","character_level":1,"item_equipment_preset_1":[{{string.Join(',', Enumerable.Range(day % 2 * 100, 100))}}]}"""))}}]}""";
-        Assert.Equal((101, false), (Read(Swapping(101))!.Logs.Count, Read(Swapping(101))!.IsCut));
+        Assert.Equal((51, false), (Read(Swapping(51))!.Logs.Count, Read(Swapping(51))!.IsCut));
         var cut = Read(Swapping(300))!;
-        Assert.Equal((100, Latest, true), (cut.Logs.Count, cut.Logs[0].Record.Date, cut.IsCut));
+        Assert.Equal((50, Latest, true), (cut.Logs.Count, cut.Logs[0].Record.Date, cut.IsCut));
         Assert.Equal(HistoryModel.MaxChanges, cut.Logs.Sum(log => log.Gear.Count));
-        Assert.Contains("기록이 많아 최근 100일만 보입니다.", (await Post("history", Responses(("records", Swapping(300))))).Text);
+        Assert.Contains("기록이 많아 최근 50일만 보입니다.", (await Post("history", Responses(("records", Swapping(300))))).Text);
+    }
+
+    [Fact]
+    public void 뺀_날과_견준_가장_앞_날도_받지_않은_것을_센다()
+    {
+        // 50일만 보이고, 그 가운데 가장 앞 날에만 전투력이 달라진다. 심볼과 HEXA 는 어느 날도 받지 않았다.
+        string Gear(int from) => $"[{string.Join(',', Enumerable.Range(from, 100))}]";
+        var items = Enumerable.Range(0, 200).Select(at => $$"""{"item_equipment_slot":"{{at % 100}}","item_name":"{{at}}"}""")
+            .Concat(new[] { 1000, 2000 }.Select(power => $$"""{"stat_name":"전투력","stat_value":"{{power}}"}"""));
+        var days = Enumerable.Range(0, 80).Select(day =>
+            $$"""{"date":"{{Latest.AddDays(-day)}}","character_level":270,"final_stat":[{{(day < 50 ? 201 : 200)}}],"preset_no":1,"item_equipment_preset_1":{{Gear(day % 2 * 100)}}}""");
+        var model = Read($$"""{"items":[{{string.Join(',', items)}}],"days":[{{string.Join(',', days)}}]}""")!;
+        Assert.Equal((50, true), (model.Logs.Count, model.IsCut));
+        Assert.Contains(model.Logs[^1].Record.Date, model.Missing);
     }
 
     [Theory]

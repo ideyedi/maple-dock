@@ -328,6 +328,7 @@ const growthHandlers = {
     /** 막대와 멈추기는 바로 숨기고, 다시 그리는 것은 받던 탭이 끝난 뒤에 한다. 그 캐릭터를 보고 있지 않으면 다음에 열 때 그린다. */
     onEnd: ocid => {
         dropDays(ocid);
+        loaded.day?.forgetDates();
         if (view?.page === "growth") update();
         (view?.turn ?? Promise.resolve()).then(() => {
             // 받던 탭이 그리면서 옛 기록을 되돌려 놓았을 수 있다.

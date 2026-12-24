@@ -9,7 +9,8 @@ import { recordedDates } from "./records.js";
 const MAX_DAYS = 5;
 
 const panel = document.getElementById("panel-day");
-const [earlier, later, latest] = document.querySelectorAll("#day-bar button");
+const bar = document.getElementById("day-bar");
+const [earlier, later, latest] = bar.querySelectorAll("button");
 
 /** 날짜마다 받은 응답과 탭마다의 화면. 본 지 오래된 것이 앞이다. */
 const days = new Map();
@@ -17,7 +18,7 @@ const days = new Map();
 let dates = [];
 /** dates 를 읽는 중이거나 읽은 것. 모든 줄을 읽어야 해서 기록이 늘었을 때만 다시 읽는다. */
 let reading;
-/** 보고 있는 날 { date, closing, turn }. turn 은 그날의 탭을 차례로 받게 한다. */
+/** 보고 있는 날 { ocid, date, closing, turn }. turn 은 그날의 탭을 차례로 받게 한다. */
 let shown;
 /** 마지막으로 연 것. */
 let wanted;
@@ -26,7 +27,7 @@ let wanted;
 export function showDay(ocid, date, page, names) {
     if (shown?.date !== date) {
         shown?.closing.abort();
-        shown = { date, closing: new AbortController(), turn: Promise.resolve() };
+        shown = { ocid, date, closing: new AbortController(), turn: Promise.resolve() };
     }
     panel.setAttribute("aria-labelledby", `tab-${page}`);
     point();
@@ -73,8 +74,11 @@ function readDates(ocid) {
     });
 }
 
-/** 기록이 늘었을 수 있다. 다음에 날을 열 때 다시 읽는다. */
-export const forgetDates = () => reading = undefined;
+/** 기록이 늘었을 수 있다. 지난 하루를 보는 중이면 앞뒤 버튼이 갈 날도 달라지므로 바로, 아니면 다음에 날을 열 때 다시 읽는다. */
+export function forgetDates() {
+    reading = undefined;
+    if (shown && !bar.hidden) readDates(shown.ocid);
+}
 
 /** 받던 것을 끊고 모두 버린다. */
 export function forget() {
