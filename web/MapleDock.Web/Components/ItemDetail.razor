@@ -1,0 +1,88 @@
+@{
+    var options = EquipmentRules.Options(Item).ToList();
+}
+<article class="panel detail" data-item="@Number">
+    <header>
+        <div class="item-icon @EquipmentRules.GradeClass(Item.Potential?.Grade)">
+            @if (NexonImage.Address(Item.Icon) is { } icon)
+            {
+                <img src="@icon" alt="" width="60" height="60" loading="lazy">
+            }
+        </div>
+        <div>
+            @if (Item.Starforce > 0)
+            {
+                <p class="stars">
+                    @foreach (var stars in EquipmentRules.Stars(Item.Starforce))
+                    {
+                        <span class="star" aria-hidden="true">@stars</span>
+                    }
+                    <span class="secondary number"><span class="visually-hidden">스타포스 </span>@Item.Starforce</span>
+                </p>
+            }
+            <h3 class="maple">@Item.Name</h3>
+            <p class="secondary">@EquipmentRules.Summary(Item)</p>
+            @if (Item.Expiry is { } expiry)
+            {
+                <p class="expiry secondary">
+                    @if (expiry.At is { } at)
+                    {
+                        @* 보는 곳의 시각은 브라우저만 안다. *@
+                        <time datetime="@at.ToString("O")"></time><text>까지</text>
+                    }
+                    else
+                    {
+                        <text>기간 만료</text>
+                    }
+                </p>
+            }
+        </div>
+    </header>
+    @if (options.Count > 0)
+    {
+        <table class="options">
+            <thead><tr class="secondary"><th>옵션</th><th>총합</th><th>기본</th><th class="additional">추가</th><th class="scrolled">주문서</th><th class="star" title="스타포스" aria-label="스타포스">★</th></tr></thead>
+            <tbody>
+                @foreach (var option in options)
+                {
+                    <tr><th>@option.Label</th><td>@option.Total</td><td>@option.Base</td><td>@option.Additional</td><td>@option.Scroll</td><td>@option.Starforce</td></tr>
+                }
+            </tbody>
+        </table>
+    }
+    @if (Item.Potential is not null || Item.AdditionalPotential is not null)
+    {
+        <div class="potentials">
+            @PotentialLines("잠재능력", Item.Potential)
+            @PotentialLines("에디셔널 잠재능력", Item.AdditionalPotential)
+        </div>
+    }
+    @if (Item.SoulName is not null)
+    {
+        <div class="soul">
+            <h4>@Item.SoulName</h4>
+            @if (Item.SoulOption is not null)
+            {
+                <p>@Item.SoulOption</p>
+            }
+        </div>
+    }
+</article>
+
+@code {
+    /// <summary>칸이 이 번호로 상세를 가리킨다.</summary>
+    [Parameter, EditorRequired]
+    public required int Number { get; set; }
+
+    [Parameter, EditorRequired]
+    public required EquippedItem Item { get; set; }
+
+    private static RenderFragment? PotentialLines(string title, Potential? potential) => potential is null ? null :
+        @<section>
+            <h4 class="grade @EquipmentRules.GradeClass(potential.Grade)">@title @potential.Grade</h4>
+            @foreach (var line in potential.Lines)
+            {
+                <p>@line</p>
+            }
+        </section>;
+}

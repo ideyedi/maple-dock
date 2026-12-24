@@ -1,0 +1,36 @@
+<section id="@Id" class="guide" hidden>
+    @if (Image is not null)
+    {
+        <img src="@Image" alt="" width="200" height="200" loading="lazy">
+    }
+    <h2 class="maple" role="status">@Title</h2>
+    @if (Text is not null)
+    {
+        <p class="secondary">@Text</p>
+    }
+    @if (Action is not null)
+    {
+        <button type="button" class="primary" data-action="@ActionName">@Action</button>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Id { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string Title { get; set; }
+
+    [Parameter]
+    public string? Text { get; set; }
+
+    [Parameter]
+    public string? Image { get; set; }
+
+    [Parameter]
+    public string? Action { get; set; }
+
+    /// <summary>버튼을 눌렀을 때 할 일. 스크립트가 이 이름으로 가린다.</summary>
+    [Parameter]
+    public string? ActionName { get; set; }
+}

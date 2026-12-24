@@ -1,0 +1,26 @@
+@using System.Globalization
+@* 게임 화면처럼 맨 아래를 가로지르는 경험치 바. 열 칸으로 나눈다. *@
+<div class="experience number">
+    <strong>Lv. @Basic.Level</strong>
+    <svg width="100%" height="8" aria-hidden="true">
+        <rect class="track" width="100%" height="8" />
+        <rect class="fill" width="@Percent" height="8" />
+        @for (var tenth = 1; tenth < 10; tenth++)
+        {
+            <rect class="tick" x="@(tenth * 10)%" width="1" height="8" />
+        }
+    </svg>
+    @if (Basic.ExperienceRate is { } rate)
+    {
+        <span class="secondary"><span class="visually-hidden">경험치 </span>@rate%</span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required CharacterBasic Basic { get; set; }
+
+    private string Percent => double.TryParse(Basic.ExperienceRate, NumberStyles.Float, CultureInfo.InvariantCulture, out var rate)
+        ? Math.Clamp(rate, 0, 100).ToString(CultureInfo.InvariantCulture) + "%"
+        : "0";
+}

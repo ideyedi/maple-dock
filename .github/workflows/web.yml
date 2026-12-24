@@ -5,6 +5,15 @@ on:
     paths:
       - "web/**"
       - "windows/MapleDock.Core/**"
+      # 웹이 데스크톱 것을 그대로 쓰거나 견주는 파일.
+      - "windows/MapleDock.App/Assets/**"
+      - "windows/MapleDock.App/Equipment/EquipmentSlots.cs"
+      - "windows/MapleDock.App/Overview/StatGroup.cs"
+      - "windows/MapleDock.App/Shared/Icons.axaml"
+      - "windows/MapleDock.App/Shared/MapleImage.cs"
+      - "windows/MapleDock.App/Shared/Theme.axaml"
+      - "windows/MapleDock.App/Shared/ThemeBrushes.cs"
+      - "windows/MapleDock.App/THIRD-PARTY-NOTICES.txt"
       # Core 의 빌드 설정과 시험 자료도 windows 쪽 것을 쓴다.
       - "windows/Directory.Build.props"
       - "windows/MapleDock.Tests/Fixtures/**"
@@ -14,6 +23,14 @@ on:
     paths:
       - "web/**"
       - "windows/MapleDock.Core/**"
+      - "windows/MapleDock.App/Assets/**"
+      - "windows/MapleDock.App/Equipment/EquipmentSlots.cs"
+      - "windows/MapleDock.App/Overview/StatGroup.cs"
+      - "windows/MapleDock.App/Shared/Icons.axaml"
+      - "windows/MapleDock.App/Shared/MapleImage.cs"
+      - "windows/MapleDock.App/Shared/Theme.axaml"
+      - "windows/MapleDock.App/Shared/ThemeBrushes.cs"
+      - "windows/MapleDock.App/THIRD-PARTY-NOTICES.txt"
       - "windows/Directory.Build.props"
       - "windows/MapleDock.Tests/Fixtures/**"
       - ".github/workflows/web.yml"
@@ -48,6 +65,7 @@ jobs:
           dotnet restore MapleDock.Web.slnx --locked-mode
           dotnet build MapleDock.Web.slnx --no-restore
           dotnet run --no-build --project MapleDock.Web.Tests
+          node --test MapleDock.Web.Tests/*.test.mjs
 
       - name: 이미지 만들기 확인
         run: docker build --platform linux/amd64 -f web/Dockerfile -t maple-dock-web .

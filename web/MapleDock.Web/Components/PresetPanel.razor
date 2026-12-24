@@ -1,0 +1,115 @@
+@using System.Globalization
+@using MapleDock.App.Equipment
+@{
+    // 적용 중인 프리셋을 모르면 데스크톱처럼 칸의 점만 1번과 견준다.
+    var compared = Applied ?? First;
+    var statistics = EquipmentStatistics.From(Preset.Items, Applied?.Items);
+    var most = Math.Max(statistics.Starforce.Max(range => range.Count), 1);
+}
+<section class="preset" data-preset="@Preset.Number" aria-label="프리셋 @Preset.Number">
+    <p class="difference secondary">@Difference</p>
+    <div class="slots" role="radiogroup" aria-label="장비 칸">
+        @foreach (var slot in EquipmentSlots.Arranged(Preset.Items))
+        {
+            if (slot is null)
+            {
+                <span></span>
+                continue;
+            }
+            var item = Preset[slot];
+            <button type="button" role="radio" class="slot @EquipmentRules.GradeClass(item?.Potential?.Grade)" data-slot="@Slots.IndexOf(slot)" data-item="@(item is null ? null : DetailNumbers[EquipmentRules.Shown(item)])" aria-label="@(item is null ? slot : $"{slot}: {item.Name}")">
+                @if (item is null)
+                {
+                    <span class="secondary">@slot</span>
+                }
+                else if (NexonImage.Address(item.Icon) is { } icon)
+                {
+                    <img src="@icon" alt="" width="40" height="40" loading="lazy">
+                }
+                @if (item?.Starforce > 0)
+                {
+                    <span class="starforce star number">★@item.Starforce</span>
+                }
+                @if (Preset.Differs(compared, slot))
+                {
+                    <span class="differs"></span>
+                }
+            </button>
+        }
+    </div>
+    <div class="panel statistics">
+        <section>
+            <h3>스타포스<span class="secondary number">합계 @statistics.TotalStarforce</span></h3>
+            <ul>
+                @foreach (var range in statistics.Starforce)
+                {
+                    <li class="range">
+                        <span class="secondary">@range.Label</span>
+                        <svg width="100%" height="6" aria-hidden="true"><rect class="track" width="100%" height="6" rx="3" /><rect class="fill" width="@string.Create(CultureInfo.InvariantCulture, $"{100.0 * range.Count / most:0.##}%")" height="6" rx="3" /></svg>
+                        <span class="number @Dim(range.Count)">@range.Count</span>
+                    </li>
+                }
+            </ul>
+        </section>
+        <table class="grades">
+            <thead><tr><th>잠재능력 등급</th><th class="secondary">잠재</th><th class="secondary">에디셔널</th></tr></thead>
+            <tbody>
+                @foreach (var grade in statistics.Grades)
+                {
+                    <tr>
+                        <th class="grade @EquipmentRules.GradeClass(grade.Name)">@grade.Name</th>
+                        <td class="number @Dim(grade.Potential)">@grade.Potential</td>
+                        <td class="number @Dim(grade.AdditionalPotential)">@grade.AdditionalPotential</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (statistics.OptionTotals.Count > 0)
+        {
+            <section>
+                <h3>주요 옵션 합계</h3>
+                <dl>
+                    @foreach (var total in statistics.OptionTotals)
+                    {
+                        <div class="total">
+                            <dt class="secondary">@total.Label</dt>
+                            <dd class="number">
+                                +@total.Value@total.Unit
+                                @if (total.Delta != 0)
+                                {
+                                    <span class="@(total.Delta > 0 ? "more" : "secondary")">(@(total.Delta > 0 ? "+" : "")@total.Delta@total.Unit)</span>
+                                }
+                            </dd>
+                        </div>
+                    }
+                </dl>
+            </section>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public required GearPreset Preset { get; set; }
+
+    /// <summary>적용 중인 프리셋. 응답에 없으면 null.</summary>
+    [Parameter, EditorRequired]
+    public required GearPreset? Applied { get; set; }
+
+    [Parameter, EditorRequired]
+    public required GearPreset First { get; set; }
+
+    /// <summary>모든 프리셋의 자리. 칸에는 이 차례를 적는다.</summary>
+    [Parameter, EditorRequired]
+    public required List<string> Slots { get; set; }
+
+    /// <summary>장비마다 상세의 번호. 열쇠는 EquipmentRules.Shown 이다.</summary>
+    [Parameter, EditorRequired]
+    public required IReadOnlyDictionary<object, int> DetailNumbers { get; set; }
+
+    private string Difference => Applied is null || Applied == Preset ? "지금 적용 중인 장비입니다."
+        : Preset.DifferingSlots(Applied) is > 0 and var count ? $"프리셋 {Applied.Number}과 다른 자리 {count}곳을 점으로 표시했습니다."
+        : $"프리셋 {Applied.Number}과 같습니다.";
+
+    private static string? Dim(int count) => count == 0 ? "secondary" : null;
+}

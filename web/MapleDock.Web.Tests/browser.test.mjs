@@ -1,0 +1,101 @@
+// 화면 없이 도는 브라우저 쪽 규칙. node --test 로 돌린다.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { full, thin } from "../MapleDock.Web/wwwroot/banner.js";
+import { arrange, labelOf, readChoices, saveChoices } from "../MapleDock.Web/wwwroot/choices.js";
+import { neighbor } from "../MapleDock.Web/wwwroot/equipment.js";
+
+const choices = change => ({ world: "", main: "", hidden: new Set(), ...change });
+const character = (label, world) => ({ label, world });
+const summary = ({ worlds, chosen, shown, hidden }) => [
+    worlds.map(({ name, count }) => `${name || "전체"}${count}`).join(" "), chosen.name, shown.map(({ label }) => label).join(""), hidden.map(({ label }) => label).join("")];
+// 레벨 순이다.
+const characters = [character("a", "루나"), character("b", "스카니아"), character("c", "크로아"), character("d", "스카니아"), character("e", "루나"), character("f", "스카니아")];
+
+test("월드는 캐릭터가 많은 순서, 같으면 이름 순서이고 맨 앞은 전체다", () => {
+    assert.deepEqual(summary(arrange(characters, choices())), ["전체6 스카니아3 루나2 크로아1", "", "abcdef", ""]);
+    assert.deepEqual(summary(arrange([...characters, character("g", "크로아")], choices()))[0], "전체7 스카니아3 루나2 크로아2");
+});
+
+test("모두 한 월드면 그 월드만 둔다", () => {
+    const one = [character("a", "루나"), character("b", "루나")];
+    assert.deepEqual(summary(arrange(one, choices())), ["루나2", "루나", "ab", ""]);
+    // 다른 월드에 숨긴 캐릭터가 있으면 거기로 갈 수 있게 전체를 둔다.
+    assert.equal(summary(arrange([...one, character("c", "크로아")], choices({ hidden: new Set("c") })))[0], "전체2 루나2");
+});
+
+test("대표가 맨 앞이고 나머지 순서는 그대로다", () => {
+    assert.equal(summary(arrange(characters, choices({ main: "d" })))[2], "dabcef");
+    assert.equal(summary(arrange(characters, choices({ main: "d", world: "루나" })))[2], "ae");
+});
+
+test("숨긴 캐릭터는 수에서 빠지고 고른 월드의 것만 아래에 놓인다", () => {
+    const hidden = new Set("abc");
+    assert.deepEqual(summary(arrange(characters, choices({ hidden, world: "스카니아" }))), ["전체3 스카니아2 루나1", "스카니아", "df", "b"]);
+    assert.deepEqual(summary(arrange(characters, choices({ hidden, world: "크로아" }))), ["전체3 스카니아2 루나1", "", "def", "abc"], "줄이 없어진 월드는 첫 줄로 바뀐다");
+    assert.deepEqual(summary(arrange(characters, choices({ hidden: new Set("abcdef") }))), ["전체0", "", "", "abcdef"]);
+});
+
+test("저장소가 없거나 깨졌거나 막혀도 처음 상태로 돈다", () => {
+    const stub = getItem => globalThis.localStorage = { getItem, setItem() { throw new Error("막힘"); } };
+    for (const saved of [null, "", "{", "null", "[]", "3", '{"world":1,"main":{},"hidden":"a"}']) {
+        stub(() => saved);
+        assert.deepEqual(readChoices(), choices(), `${saved}`);
+    }
+    stub(() => { throw new Error("막힘"); });
+    assert.deepEqual(readChoices(), choices());
+    saveChoices(choices());
+});
+
+test("골라 둔 것이 그대로 돌아온다", () => {
+    let stored = null;
+    globalThis.localStorage = { getItem: () => stored, setItem: (_, value) => stored = value };
+    const saved = choices({ world: "루나", main: "a", hidden: new Set("bc") });
+    saveChoices(saved);
+    assert.deepEqual(readChoices(), saved);
+});
+
+test("저장하는 이름표에 ocid 가 드러나지 않는다", async () => {
+    const label = await labelOf("ocid-1");
+    assert.match(label, /^[0-9a-f]{64}$/);
+    assert.notEqual(label, await labelOf("ocid-2"));
+});
+
+test("배너의 글자, 얼굴, 내 캐릭터가 겹치지 않는다", () => {
+    const body = { x: 104, y: 120, width: 92, height: 80 };
+    for (let width = 280; width <= 1700; width += 7) {
+        for (const name of [2, 6, 12]) {
+            for (const face of [{ x: .23, y: .58 }, { x: .42, y: .35 }, { x: .56, y: .36 }]) {
+                const text = { name, affiliation: 12, power: 6 };
+                const layout = full(width, text, face, body);
+                const { illustration, character } = layout;
+                const seen = `${width} ${name} ${face.x}`;
+                const faceLeft = illustration.x + (face.x - .14) * illustration.width;
+                if (!layout.isStacked) {
+                    assert.ok(illustration.x >= layout.textRight, `글자가 일러스트를 가림 ${seen}`);
+                    assert.ok(faceLeft + .28 * illustration.width <= width, `얼굴이 잘림 ${seen}`);
+                }
+                if (character) {
+                    assert.ok(character.x >= layout.textRight, `글자와 캐릭터 ${seen}`);
+                    assert.ok(character.x + character.width <= faceLeft + 1, `캐릭터와 얼굴 ${seen}`);
+                    assert.equal(character.y + character.height, 232, "발이 풀밭에 닿는다");
+                }
+                const beside = thin(width, text, face).illustration;
+                if (beside) assert.ok(beside.x + (face.x + .14) * beside.width <= width, `얇은 배너의 얼굴 ${seen}`);
+            }
+        }
+    }
+});
+
+test("화살표는 빈 자리를 건너뛰고 줄 밖으로 나가지 않는다", () => {
+    // 게임 장비창의 위 두 줄과 모르는 자리 하나.
+    const cells = [true, false, true, false, true, true, true, true, false, true, true];
+    const from = (at, ...keys) => keys.reduce((now, key) => neighbor(cells, now, `Arrow${key}`), at);
+    assert.equal(from(0, "Right"), 2);
+    assert.equal(from(4, "Right"), 4, "다음 줄로 넘어가지 않는다");
+    assert.equal(from(5, "Left"), 5);
+    assert.equal(from(9, "Left"), 7);
+    assert.equal(from(6, "Up"), 6, "위가 비었고 그 위도 없다");
+    assert.equal(from(0, "Down", "Down", "Down"), 10);
+    assert.equal(from(10, "Right"), 10);
+});

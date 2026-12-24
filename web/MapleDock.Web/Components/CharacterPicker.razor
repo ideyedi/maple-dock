@@ -1,28 +1,77 @@
 @{
-    var characters = List.Accounts.SelectMany(account => account.Characters).OrderByDescending(character => character.Level).ToList();
+    // 순서는 데스크톱의 캐릭터 목록과 같다(SavedCharacter). 대표와 숨김은 브라우저만 알아 picker.js 가 옮긴다.
+    var characters = List.Accounts.SelectMany(account => account.Characters)
+        .OrderByDescending(character => character.Level).ThenBy(character => character.Name, StringComparer.Ordinal).ToList();
 }
-<section aria-labelledby="characters-title">
-    <h2 id="characters-title">캐릭터</h2>
-    @if (characters.Count == 0)
-    {
-        <p class="secondary">이 계정에 불러올 캐릭터가 없습니다.</p>
-    }
-    <ul class="characters">
-        @foreach (var character in characters)
+<nav aria-label="월드">
+    <p class="heading">월드</p>
+    <ul>
+        @World("")
+        @foreach (var world in characters.Select(character => character.World).Where(world => world.Length > 0).Distinct())
         {
-            <li>
-                <button type="button" data-character="@character.Ocid">
-                    <strong>@character.Name</strong>
-                    <span class="secondary">@character.Job</span>
-                    <span class="muted">@character.World · Lv. @character.Level</span>
-                </button>
-            </li>
+            @World(world)
         }
     </ul>
+</nav>
+<section aria-labelledby="world-title">
+    <div class="world-bar">
+        <img class="world-icon" alt="" width="18" height="18" hidden>
+        <h2 id="world-title" tabindex="-1"></h2>
+        <span class="world-count secondary number"></span>
+    </div>
+    <div class="scroll">
+        <ul class="cards shown">
+            @foreach (var character in characters)
+            {
+                <li class="card" data-character="@character.Ocid" data-name="@character.Name" data-world="@character.World" data-level="@character.Level">
+                    <button type="button" class="pick" data-action="pick" aria-label="@($"{character.Name}, {character.World} {character.Job}, 레벨 {character.Level}")">
+                        <span class="picture">
+                            <img class="look" alt="" width="300" height="300" hidden>
+                            @if (MapleImage.JobCard(character.Job) is { } job)
+                            {
+                                <img class="job" src="@job" alt="" width="112" height="98" loading="lazy">
+                            }
+                            else
+                            {
+                                <span class="job muted">그림 없음</span>
+                            }
+                        </span>
+                        <span class="card-text">
+                            <strong>@character.Name</strong>
+                            <span><span class="number">Lv. @character.Level</span><span class="secondary">@character.Job</span></span>
+                        </span>
+                    </button>
+                    @if (MapleImage.World(character.World) is { } icon)
+                    {
+                        <img class="world-icon" src="@icon" alt="" title="@character.World" width="16" height="16" loading="lazy">
+                    }
+                    <button type="button" class="ghost hide" data-action="hide">숨기기</button>
+                    <button type="button" class="ghost star" data-action="main" aria-label="대표 캐릭터로 설정" title="대표 캐릭터로 설정">☆</button>
+                </li>
+            }
+        </ul>
+        <button type="button" class="ghost hidden-toggle muted" data-action="toggle-hidden" hidden></button>
+        <ul class="cards hidden-cards"></ul>
+    </div>
 </section>
 
 @code {
     /// <summary>식별자 자리에는 브라우저가 매긴 번호가 들어 있다.</summary>
     [Parameter, EditorRequired]
     public required CharacterList List { get; set; }
+
+    /// <summary>월드 한 줄. 이름이 비어 있으면 모든 월드다. 수와 순서는 숨긴 캐릭터에 따라 달라져 브라우저가 채운다.</summary>
+    private static RenderFragment World(string name) =>
+        @<li>
+            <button type="button" class="row" data-world="@name">
+                <span class="row-icon">
+                    @if (MapleImage.World(name) is { } icon)
+                    {
+                        <img class="world-icon" src="@icon" alt="" width="16" height="16">
+                    }
+                </span>
+                <span class="row-title">@(name.Length == 0 ? "전체" : name)</span>
+                <span class="count secondary number"></span>
+            </button>
+        </li>;
 }

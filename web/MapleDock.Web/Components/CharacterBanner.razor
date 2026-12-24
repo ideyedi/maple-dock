@@ -1,0 +1,62 @@
+@using System.Globalization
+@{
+    var face = MapleImage.JobFace(Basic.Job);
+    var branch = MapleImage.Branch(Basic.Job);
+    var affiliation = string.Join(" · ", new[] { Basic.World, Basic.Job, Basic.Guild is { } guild ? $"{guild} 길드" : null }.OfType<string>());
+}
+@* 자리와 크기는 폭을 보고 banner.js 가 정한다. *@
+<div class="banner @(CombatPower is null ? "thin" : "full")" data-face-x="@Invariant(face.X)" data-face-y="@Invariant(face.Y)">
+    <img class="backdrop" src="@Assets[$"hero/{Backdrop(branch)}.webp"]" alt="" width="1920" height="706">
+    <div class="veil"></div>
+    @if (MapleImage.JobIllustration(Basic.Job) is { } illustration)
+    {
+        <img class="illustration" src="@illustration" alt="" hidden>
+    }
+    @if (CombatPower is not null && NexonImage.Address(Basic.Image) is { } look)
+    {
+        @* 캐릭터가 차지하는 자리를 재려면 그림의 점을 읽어야 해 CORS 로 받는다. *@
+        <img class="look" src="@look" crossorigin="anonymous" alt="" hidden>
+    }
+    <div class="words">
+        <div class="name">
+            @if (branch != JobBranch.Unknown)
+            {
+                @* 직업 그림의 왼쪽 위에 있는 계열 방패만 오려 보인다. *@
+                <span class="shield @branch.ToString().ToLowerInvariant()"><img src="@MapleImage.JobCard(Basic.Job)" alt="" width="154" height="133"></span>
+            }
+            <h2 class="maple">@Basic.Name</h2>
+        </div>
+        <p class="affiliation number">
+            @if (MapleImage.World(Basic.World) is { } world)
+            {
+                <img class="world-icon" src="@world" alt="" width="14" height="14">
+            }
+            <span class="affiliation-text" title="@affiliation">@affiliation</span>
+            @if (CombatPower is null)
+            {
+                <span class="note">· <span class="fetched"></span></span>
+            }
+        </p>
+        @if (CombatPower is not null)
+        {
+            <div class="power-label">전투력<button type="button" data-summary="@Summary">요약 복사</button></div>
+            <p class="power maple">@CombatPower</p>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required CharacterBasic Basic { get; set; }
+
+    /// <summary>비어 있으면 얇은 배너.</summary>
+    [Parameter]
+    public string? CombatPower { get; set; }
+
+    [Parameter]
+    public string? Summary { get; set; }
+
+    private static string Backdrop(JobBranch branch) => branch == JobBranch.Unknown ? "default" : branch.ToString().ToLowerInvariant();
+
+    private static string Invariant(double value) => value.ToString(CultureInfo.InvariantCulture);
+}

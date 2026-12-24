@@ -1,0 +1,152 @@
+// 배너에서 글자, 직업 일러스트, 내 캐릭터의 자리. 구도와 수는 데스크톱의 BannerLayout.cs 와 같다.
+// 글자는 아무것도 가리지 않고, 내 캐릭터는 일러스트 앞에 서되 얼굴은 가리지 않는다.
+// 자리가 모자라면 일러스트를 오른쪽 밖으로 밀고, 그다음 내 캐릭터를 숨기고, 그래도 일러스트의 얼굴이 잘리면 위아래로 나눈다.
+
+const THIN_HEIGHT = 84;
+const AFFILIATION_SIZE = 14;
+/** 내 캐릭터의 발이 닿는 높이. 배경의 풀밭이다. */
+const GROUND = 232;
+/** 내 캐릭터는 도트가 고르게 보이도록 원본의 정확히 2배로만 그린다. */
+const ZOOM = 2;
+/** 300×300 원본에서 발바닥이 있는 줄. */
+const FEET = 200;
+const PICTURE_RATIO = 782 / 642;
+/** 얼굴 가운데에서 머리 옆까지의 폭. 일러스트 폭에 대한 비율이다. */
+const HALF_FACE = 0.14;
+const GAP = 24;
+/** 위아래로 나눌 때 얼굴이 이보다 낮으면 흰 막에 가려진다. */
+const STACKED_FACE = 64;
+/** 내 캐릭터를 세우려고 일러스트를 오른쪽으로 밀 수 있는 폭. */
+const MAX_PUSH = 120;
+/** 이름 앞의 방패와 월드 이름 앞의 아이콘이 차지하는 폭. */
+const SHIELD = 43;
+const WORLD = 20;
+/** 이보다 옅은 점은 그림자나 번진 가장자리로 본다. */
+const FAINT = 24;
+/** 넥슨이 그림의 점을 읽지 못하게 하면 쓰는 자리. 무기까지 든 흔한 폭이다. */
+const USUAL_BODY = { x: 104, y: 120, width: 92, height: 80 };
+
+const picture = height => ({ width: height * PICTURE_RATIO, height });
+const hidesFace = (width, left, size, face) => left + size.width * (face.x + HALF_FACE) > width;
+const textWidth = (text, nameSize, powerSize) => Math.max(SHIELD + text.name * nameSize, WORLD + text.affiliation * AFFILIATION_SIZE, text.power * powerSize);
+
+/**
+ * 개요의 배너. text 는 글자 크기 1 일 때의 폭, face 는 일러스트에서 얼굴의 자리(비율),
+ * body 는 원본에서 내 캐릭터가 차지하는 자리이고 그림이 없으면 null 이다.
+ */
+export function full(width, text, face, body) {
+    const isNarrow = width < 600;
+    const powerSize = isNarrow ? 34 : 44;
+    const textRight = 28 + textWidth(text, 30, powerSize);
+    const size = picture(isNarrow ? 240 : 326);
+    const rest = width - 26 - size.width;
+    let left = Math.max(rest, textRight);
+    let character = null;
+    if (body && !isNarrow) {
+        const from = textRight + GAP;
+        const drawn = body.width * ZOOM;
+        const roomy = Math.max(rest, from + drawn - (face.x - HALF_FACE) * size.width);
+        if (roomy - rest <= MAX_PUSH && !hidesFace(width, roomy, size, face)) {
+            left = Math.max(roomy, textRight);
+            character = { x: Math.round(Math.max(from, left - drawn - GAP)), y: GROUND - (FEET - body.y) * ZOOM, width: drawn, height: body.height * ZOOM };
+        }
+    }
+    if (width < 480 || hidesFace(width, left, size, face)) return stacked(width, text, face);
+    return { powerSize, illustration: { x: left, y: isNarrow ? 10 : -22, ...size }, character, textRight, isStacked: false };
+}
+
+/** 개요가 아닌 화면의 얇은 배너. 얼굴까지 보일 자리가 없으면 일러스트를 두지 않는다. */
+export function thin(width, text, face) {
+    const textRight = Math.min(22 + textWidth(text, 22, 0), width - 22);
+    const beside = height => {
+        const size = picture(height);
+        const left = Math.max(width - 20 - size.width, textRight);
+        return hidesFace(width, left, size, face) ? null : { x: left, y: THIN_HEIGHT / 2 - face.y * height, ...size };
+    };
+    return { illustration: beside(270) ?? beside(200), character: null, textRight, isStacked: false };
+}
+
+/** 일러스트는 오른쪽 위에, 글자는 아래에 둔다. */
+function stacked(width, text, face) {
+    const size = picture(200);
+    return {
+        powerSize: Math.min(34, Math.max(24, (width - 40) / Math.max(1, text.power))),
+        illustration: { x: width - size.width + 10, y: Math.min(-4, STACKED_FACE - face.y * size.height), ...size },
+        character: null,
+        textRight: width,
+        isStacked: true,
+    };
+}
+
+const resized = globalThis.ResizeObserver && new ResizeObserver(entries => entries.forEach(entry => arrange(entry.target)));
+
+/** 폭이 바뀌거나 서체와 그림이 오면 자리를 다시 정한다. */
+export function watchBanner(banner) {
+    resized.observe(banner);
+    document.fonts.load("700 30px Maplestory", banner.textContent).then(() => arrange(banner), () => {});
+    const look = banner.querySelector(".look");
+    look?.addEventListener("load", () => arrange(banner));
+    // 다른 사이트에 그림을 내주지 않으면 점을 읽는 것만 포기하고 그림은 보인다.
+    look?.addEventListener("error", () => look.removeAttribute("crossorigin"), { once: true });
+}
+
+function arrange(banner) {
+    const width = banner.clientWidth;
+    // 다른 탭을 보고 있으면 폭이 없다. 보일 때 다시 부른다.
+    if (width === 0) return;
+    const { faceX, faceY } = banner.dataset;
+    const face = { x: Number(faceX), y: Number(faceY) };
+    const [name, affiliation, power] = [".name h2", ".affiliation", ".power"].map(part => unitWidth(banner.querySelector(part)));
+    const text = { name, affiliation, power };
+    const look = banner.querySelector(".look");
+    const body = look?.naturalWidth ? bodyOf(look) : null;
+    const layout = banner.classList.contains("full") ? full(width, text, face, body) : thin(width, text, face);
+
+    banner.classList.toggle("stacked", layout.isStacked);
+    banner.style.setProperty("--text-end", `${Math.min(1, layout.textRight / width) * 100}%`);
+    if (layout.powerSize) banner.querySelector(".power").style.fontSize = `${layout.powerSize}px`;
+    place(banner.querySelector(".illustration"), layout.illustration);
+    place(look, layout.character && {
+        x: layout.character.x - body.x * ZOOM,
+        y: layout.character.y - body.y * ZOOM,
+        width: look.naturalWidth * ZOOM,
+        height: look.naturalHeight * ZOOM,
+    });
+}
+
+function place(image, at) {
+    if (!image) return;
+    image.hidden = !at;
+    if (!at) return;
+    Object.assign(image.style, { left: `${at.x}px`, top: `${at.y}px`, width: `${at.width}px`, height: `${at.height}px` });
+}
+
+/** 글자 크기 1 일 때의 폭. */
+function unitWidth(line) {
+    if (!line) return 0;
+    const pen = document.createElement("canvas").getContext("2d");
+    const { fontWeight, fontFamily } = getComputedStyle(line);
+    pen.font = `${fontWeight} 100px ${fontFamily}`;
+    return pen.measureText(line.textContent.replace(/\s+/g, " ").trim()).width / 100;
+}
+
+/** 캐릭터가 그려진 자리(원본 픽셀). 원본은 둘레가 넓게 비어 있고 장비에 따라 크기가 달라 비치지 않는 곳을 잰다. */
+function bodyOf(image) {
+    const { naturalWidth: width, naturalHeight: height } = image;
+    const pen = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d");
+    pen.drawImage(image, 0, 0);
+    let points;
+    try {
+        points = pen.getImageData(0, 0, width, height).data;
+    } catch {
+        return USUAL_BODY;
+    }
+    let [left, top, right, bottom] = [width, height, -1, -1];
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            if (points[(y * width + x) * 4 + 3] < FAINT) continue;
+            [left, right, top, bottom] = [Math.min(left, x), Math.max(right, x), Math.min(top, y), y];
+        }
+    }
+    return right < 0 ? null : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+}
