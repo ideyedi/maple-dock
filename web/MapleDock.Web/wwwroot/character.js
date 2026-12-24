@@ -61,6 +61,7 @@ export function open({ ocid, name, level }, { page, onPage, onBasic, onLook, onR
             ocid, onPage, onBasic, onLook, onRejectedKey,
             closing: new AbortController(),
             fetching: new Set(),
+            isLoadingGrowth: false,
             turn: Promise.resolve(),
             error: undefined,
             brief: undefined,
@@ -178,6 +179,10 @@ const isBehind = (mine, page, how) => page === "skills"
 /** 앞의 받기가 끝나기를 기다렸다가 받는다. 다른 캐릭터로 옮겨 갔으면 늦게 온 것을 버린다. how 는 wantedOf 에 넘긴다. */
 function fetchPage(page, how = {}) {
     const mine = view;
+    if (page === "growth" && !growth) {
+        loadGrowth(mine, how);
+        return;
+    }
     if (mine.fetching.has(page)) return;
     mine.fetching.add(page);
     mine.error = mine.brief = undefined;
@@ -185,7 +190,6 @@ function fetchPage(page, how = {}) {
         try {
             // 저절로 받을 때는, 차례가 왔을 때 다른 탭을 보고 있으면 부르지 않는다.
             if (mine !== view || !how.isRefresh && mine.page !== page) return;
-            if (page === "growth") await loadGrowth();
             await (page === "skills" ? receiveSkills : receive)(mine, page, how);
         } catch (error) {
             if (mine !== view) return;
@@ -242,26 +246,45 @@ async function receiveSkills(mine, page, { isRefresh }) {
     if (isRefresh && !hasCalled) tellNothingNew(mine, page);
 }
 
-async function loadGrowth() {
+/** 성장의 모듈을 받은 뒤에 그 탭을 받는다. 차례(turn)와 fetching 에 넣지 않아, 모듈이 늦어도 다른 탭을 받고 새로고침할 수 있다. */
+async function loadGrowth(mine, how) {
+    if (mine.isLoadingGrowth) return;
+    mine.isLoadingGrowth = true;
+    mine.error = mine.brief = undefined;
     try {
-        growth ??= await import("./growth.js");
+        growth = await import("./growth.js");
     } catch {
-        throw notLoaded();
+        // 다른 탭으로 옮겨 갔으면 알리지 않는다. 돌아오면 다시 받는다.
+        if (mine.page === "growth") mine.error = notLoaded();
     }
+    mine.isLoadingGrowth = false;
+    if (mine !== view) return;
+    if (growth && mine.page === "growth") fetchPage("growth", how);
+    update();
+}
+
+/** 채우기가 끝난 캐릭터의 날짜별 기록을 버려 다시 읽게 한다. */
+function dropDays(ocid) {
+    const mine = view?.ocid === ocid ? view : seen.get(ocid);
+    if (mine) mine.responses = Object.fromEntries(Object.entries(mine.responses).filter(([name]) => name !== "days"));
 }
 
 const growthHandlers = {
     onProgress: () => {
         if (view?.page === "growth") update();
     },
-    /** 받은 기록으로 다시 그린다. 그 캐릭터를 보고 있지 않으면 다음에 열 때 그린다. */
-    onEnd: ocid => (view?.turn ?? Promise.resolve()).then(() => {
-        const mine = view?.ocid === ocid ? view : seen.get(ocid);
-        if (mine) mine.responses = Object.fromEntries(Object.entries(mine.responses).filter(([name]) => name !== "days"));
-        if (view?.page !== "growth") return;
-        if (isBehind(view, "growth")) fetchPage("growth");
-        update();
-    }),
+    /** 막대와 멈추기는 바로 숨기고, 다시 그리는 것은 받던 탭이 끝난 뒤에 한다. 그 캐릭터를 보고 있지 않으면 다음에 열 때 그린다. */
+    onEnd: ocid => {
+        dropDays(ocid);
+        if (view?.page === "growth") update();
+        (view?.turn ?? Promise.resolve()).then(() => {
+            // 받던 탭이 그리면서 옛 기록을 되돌려 놓았을 수 있다.
+            dropDays(ocid);
+            if (view?.page !== "growth") return;
+            if (isBehind(view, "growth")) fetchPage("growth");
+            update();
+        });
+    },
 };
 
 function addressOf(name, ocid) {
@@ -382,8 +405,8 @@ function fetchedAt({ drawn, skills }, page) {
 const fetchedText = time => `${time.getMonth() + 1}월 ${time.getDate()}일 ${[time.getHours(), time.getMinutes()].map(number => String(number).padStart(2, "0")).join(":")} 조회`;
 
 function update() {
-    const { page, responses, drawn, skills, urgent, fetching, error, brief } = view;
-    const isFetching = fetching.size > 0;
+    const { page, responses, drawn, skills, urgent, fetching, isLoadingGrowth, error, brief } = view;
+    const isFetching = fetching.size > 0 || page === "growth" && isLoadingGrowth;
     const isDrawn = page in drawn;
     for (const tab of tabs) {
         const isSelected = tab.dataset.page === page;
@@ -396,11 +419,7 @@ function update() {
     if (isDrawn) {
         const time = fetchedAt(view, page);
         write(panel(page).querySelector(".fetched"), isFetching ? "불러오는 중" : time ? fetchedText(time) : "");
-        if (page === "growth") {
-            const isOld = drawn.growth.days !== responses.days;
-            // 채우기가 막 끝났으면 그 기록으로 다시 그릴 때까지 둔다.
-            if (!isOld || !isFetching) growth.updateGrowth(panel(page).firstElementChild, view.ocid, isOld);
-        }
+        if (page === "growth") growth.updateGrowth(panel(page).firstElementChild, view.ocid, drawn.growth.days !== responses.days);
     }
 
     refresh.disabled = isFetching;
