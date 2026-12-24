@@ -27,6 +27,9 @@
 앱을 맡은 쪽에 (2026-12-24):
 
 - **웹이 `MapleDock.Core` 를 참조한다:** 모델과 `Endpoint.Decode` 의 공개 형식을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 여기에 적어 주면 웹 쪽에서 맞춘다.
+- **웹이 `MapleDock.App` 의 파일을 그대로 쓴다:** `Overview/StatGroup.cs`, `Equipment/EquipmentSlots.cs`, `Shared/MapleImage.cs`, `Shared/Icons.axaml`, `THIRD-PARTY-NOTICES.txt`, `Assets` 의 `Hero`·`Fonts`·`Empty`(character, offline)·`Menu`(overview, equipment). 색은 `Shared/Theme.axaml`, `Shared/ThemeBrushes.cs` 와 견준다. 디자인이나 이 파일들을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 적어 달라.
+- **옮겨 적은 규칙은 시험이 잡지 못한다:** `Characters/BannerLayout.cs`(배너의 자리), `MainModel.Rebuild`(월드와 캐릭터의 순서), `Equipment/EquipmentModel.cs`(장비의 비교 규칙과 문구)는 웹에 옮겨 적었다. 바꾸면 여기에 적어 달라.
+- **부탁(급하지 않음):** `EquipmentModel.cs` 에서 붓을 쓰지 않는 것(`SameGear`, 다른 자리 세기, `ItemDetailModel` 의 옵션 이름표·별 묶음·주문서 문구)을 `MapleDock.Core` 로 옮겨 주면 웹의 `EquipmentRules.cs` 를 지우고 함께 쓴다.
 - **데스크톱의 원칙은 그대로다:** 서버를 두지 않고 키와 자료를 기기 밖으로 보내지 않는다. 웹의 원칙은 [plan.md](plan.md)의 "지키는 것"에 따로 적었다.
 
 ## 다음에 할 것
