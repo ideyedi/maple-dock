@@ -164,7 +164,7 @@ export function watchKinds(content) {
     },
 ```
 
-**개요** `/fragments/overview` 가 펫과 캐시도 받고, `OverviewPage` 가 셋을 `ExpirationItem.Collect` 로 모아 `DiagnosticItem.Evaluate` 에 넘긴다. 지금은 장비만 넘긴다.
+**개요** `/fragments/overview` 가 펫과 캐시도 받고, `OverviewPage` 가 셋을 `ExpirationItem.Collect` 로 모아 `DiagnosticItem.Evaluate` 에 넘긴다.
 
 **배지** 개요와 만료 조각의 뿌리에 `data-urgent` 를 두고, 있으면 `show` 가 `view.urgent` 에 적는다. `update` 가 그것으로 만료 탭의 배지를 바꾸므로(`showUrgent`), `show` 뒤에는 `update` 를 부른다. 장비 조각에는 두지 않는다. 장비만 센 수로 줄어들기 때문이다. 0 이면 숨기고, 다른 캐릭터를 열거나 닫을 때도 숨긴다. 모양은 `CharacterView.axaml` 의 `Border.badge` 이고 탭이 그림만 남으면 그림의 오른쪽 위로 간다(위에서 1, 그림 밖으로 5). 탭의 여백이 6 이라 `overflow: hidden` 에 잘리지 않고, 여백까지 4 로 줄인 때만 1 이 잘린다. 창 없는 Chrome 에서 봤다.
 

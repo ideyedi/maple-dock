@@ -323,6 +323,17 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.Equal("no-referrer", Assert.Single(response.Headers.GetValues("Referrer-Policy")));
     }
 
+    /// <summary>주소만 받은 사람이 보는 글이다. 화면이 늘면 이 글도 늘린다.</summary>
+    [Fact]
+    public async Task 페이지_설명과_링크_미리보기에_화면의_이름이_있다()
+    {
+        var html = await client.GetStringAsync("/", Cancellation);
+        var description = Assert.Single(Values(html, "name=\"description\" content=\"([^\"]*)\""));
+        Assert.Equal(description, Assert.Single(Values(html, "property=\"og:description\" content=\"([^\"]*)\"")));
+        // 개요에서 보는 것은 스탯이다.
+        Assert.All(Values(html, "class=\"tab-name\">([^<]*)<").Select(name => name == "개요" ? "스탯" : name), name => Assert.Contains(name, description));
+    }
+
     /// <summary>스크립트가 돌지 않으면 폼이 그대로 제출된다. 이름이 없는 입력칸은 실리지 않는다.</summary>
     [Fact]
     public async Task 키_입력칸은_폼으로_나가지_않는다()

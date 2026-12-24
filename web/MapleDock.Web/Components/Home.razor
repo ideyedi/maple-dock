@@ -3,7 +3,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="NEXON Open API 키로 메이플스토리 캐릭터의 스탯과 장비를 봅니다.">
+    <meta name="description" content="@Description">
+    @* 메신저에 주소를 붙였을 때의 미리보기. *@
+    <meta property="og:title" content="MapleDock">
+    <meta property="og:description" content="@Description">
     <title>MapleDock</title>
     <link rel="stylesheet" href="@Assets["app.css"]">
     @foreach (var module in Modules)
@@ -109,6 +112,8 @@
 </html>
 
 @code {
+    private const string Description = "NEXON Open API 키로 메이플스토리 캐릭터의 스탯, 장비, 스킬, 심볼, HEXA, 만료일, 일정을 봅니다.";
+
     /// <summary>app.js 가 불러오는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 서로 부르는 이름이 고정돼 있어 지문은 붙이지 않는다.</summary>
     private static readonly string[] Modules = ["nexon.js", "fragments.js", "choices.js", "picker.js", "banner.js", "equipment.js", "skills.js", "tabs.js", "expiration.js", "scheduler.js", "character.js"];
 

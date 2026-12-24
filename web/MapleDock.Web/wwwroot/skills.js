@@ -22,8 +22,8 @@ export function openSkills(page) {
     const listSlots = all(".skill-list [data-resource]");
     const resources = listSlots.map(slot => slot.dataset.resource);
     const guides = all(".guide");
-    const [content, input, clear, empty, panes, detail] =
-        [".skills", "input", "[data-action=clear-query]", ".skills-empty", ".skill-panes", ".skill-detail"].map(find);
+    const [content, input, clear, empty, panes, list, detail] =
+        [".skills", "input", "[data-action=clear-query]", ".skills-empty", ".skill-panes", ".skill-list", ".skill-detail"].map(find);
     /** 자리마다 받은 시각. */
     const times = new Map();
     /** 자리마다 온 묶음. 스킬이 없는 자리는 들어 있지 않다. */
@@ -136,6 +136,8 @@ export function openSkills(page) {
             return;
         }
         update();
+        // 고른 묶음의 첫 줄부터 보인다.
+        if (button.matches(".choice")) list.scrollTop = 0;
     });
     input.addEventListener("input", update);
     input.addEventListener("compositionstart", () => isComposing = true);
