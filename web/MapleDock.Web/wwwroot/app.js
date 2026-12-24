@@ -1,7 +1,7 @@
 import * as character from "./character.js";
 import { labelOf } from "./choices.js";
 import { render } from "./fragments.js";
-import { callNexon, Failure, hasKey, messageOf, removeKey, saveKey } from "./nexon.js";
+import { callNexon, hasKey, messageOf, removeKey, saveKey } from "./nexon.js";
 import * as picker from "./picker.js";
 
 const element = id => document.getElementById(id);
@@ -87,13 +87,9 @@ async function sync() {
 /** ocid 에는 키의 뒷부분이 들어 있을 수 있다. 서버에는 번호로 바꿔 보내고 원래 값은 여기에만 둔다. 화면에 쓰지 않는 계정 식별자는 뺀다. */
 function withoutIdentifiers(response) {
     const ocids = [];
-    try {
-        const numbered = JSON.stringify(JSON.parse(response), (name, value) =>
-            name === "account_id" ? undefined : name === "ocid" && value ? String(ocids.push(value) - 1) : value);
-        return { numbered, ocids };
-    } catch {
-        throw new Failure("응답을 해석하지 못했습니다.");
-    }
+    const numbered = JSON.stringify(JSON.parse(response), (name, value) =>
+        name === "account_id" ? undefined : name === "ocid" && value ? String(ocids.push(value) - 1) : value);
+    return { numbered, ocids };
 }
 
 /** 대표와 숨긴 캐릭터는 남긴다. */
@@ -104,11 +100,18 @@ function forgetKey(reason = "") {
     character.close();
     picker.clear();
     tools.hidden = true;
+    askToForget(false);
     syncButton.disabled = true;
     libraryError.textContent = "";
     keyError.textContent = reason;
     show("key-setup");
     input.focus();
+}
+
+/** 데스크톱의 설정처럼 버튼 자리에서 한 번 더 묻는다. */
+function askToForget(isAsking) {
+    element("forget-key").hidden = isAsking;
+    element("forget-confirm").hidden = !isAsking;
 }
 
 const allowSaving = () => saveButton.disabled = input.value === "";
@@ -127,7 +130,15 @@ element("key-form").addEventListener("submit", event => {
     allowSaving();
     sync();
 });
-element("forget-key").addEventListener("click", () => forgetKey());
+element("forget-key").addEventListener("click", () => {
+    askToForget(true);
+    element("keep-key").focus();
+});
+element("keep-key").addEventListener("click", () => {
+    askToForget(false);
+    element("forget-key").focus();
+});
+element("remove-key").addEventListener("click", () => forgetKey());
 element("switcher").addEventListener("click", () => openPicker(picker.activeCharacter().world));
 element("worlds").addEventListener("click", event => {
     const row = event.target.closest("[data-world]");

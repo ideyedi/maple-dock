@@ -146,6 +146,8 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 .row-title { flex: 1; min-width: 0; }
 .count { margin: 0 8px; font-size: 13px; }
 #tools .row { height: 36px; padding-left: 13px; gap: 11px; justify-content: start; }
+#forget-confirm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 6px 20px; font-size: 12px; }
+#forget-confirm p { grid-column: 1 / -1; }
 #library-error { padding: 8px 16px 0; font-size: 12px; }
 #library-error:empty { display: none; }
 footer { display: grid; gap: 3px; padding: 8px 16px 14px; color: var(--muted); font-size: 11px; }
@@ -558,6 +560,11 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
     footer { order: 2; }
     footer a { display: inline-flex; align-items: center; }
     .scroll, #key-setup { overflow: visible; }
+    /* 문서를 밀어도 탭과 새로고침, 그 알림은 위에 남는다. 초점과 scrollIntoView 는 그 아래로 온다. */
+    html { scroll-padding-top: 48px; }
+    .bar, #notice { position: sticky; z-index: 1; }
+    .bar { top: 0; margin: 0; padding: 0 12px; background: var(--background); }
+    #notice { top: 48px; background: linear-gradient(var(--maple-soft) 0 0) var(--background); }
     /* 칸을 누르면 상세가 바로 아래에 보이도록 합계는 맨 뒤로 보낸다. */
     .gear { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; }
     .gear > .scroll, .preset { display: contents; }
@@ -589,7 +596,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 @media (max-height: 500px) {
     @container (width >= 728px) {
         .skill-panes { display: grid; grid-template-rows: auto; }
-        .skill-panes > .skill-detail { top: 0; bottom: auto; align-self: start; max-height: calc(100vh - 36px); padding: 4px 0 8px; }
+        .skill-panes > .skill-detail { top: 48px; bottom: auto; align-self: start; max-height: calc(100vh - 48px - 36px); padding: 4px 0 8px; }
         .skill { scroll-margin-bottom: 44px; }
     }
 }

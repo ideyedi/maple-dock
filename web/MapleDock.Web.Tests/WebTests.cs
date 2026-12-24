@@ -87,6 +87,21 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.Contains("스타포스", Assert.Single(Values(text, "data-summary=\"([^\"]*)\"")));
     }
 
+    /// <summary>하나라도 받지 않았으면 이상이 없다고 단정하지 않는다.</summary>
+    [Fact]
+    public async Task 점검할_것을_모두_받았을_때만_특이_사항이_없다고_적는다()
+    {
+        (string Name, string Response)[] received =
+        [
+            ("item-equipment", Fixture("item-equipment")), ("pet-equipment", "{}"), ("cashitem-equipment", "{}"),
+            ("symbol-equipment", "{\"symbol\":[]}"), ("hexamatrix", "{\"character_hexa_core_equipment\":[]}"),
+            ("scheduler", "{\"daily_contents\":[],\"weekly_contents\":[],\"boss_contents\":[]}"),
+        ];
+        async Task<string> Overview(IEnumerable<(string, string)> some) => (await Post("overview", Responses([("stat", Fixture("stat")), .. some]))).Text;
+        Assert.Contains("모두 살펴봤습니다", await Overview(received));
+        foreach (var missing in received) Assert.Contains("받은 자료에서는 특이 사항 없음", await Overview(received.Where(item => item != missing)));
+    }
+
     /// <summary>풀리지 않는 것은 받지 않은 것으로 친다. 그 때문에 개요까지 잃지 않는다.</summary>
     [Theory]
     [InlineData("{}"), InlineData("[]"), InlineData("1")]

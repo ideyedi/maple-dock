@@ -1,4 +1,5 @@
 // 일정 탭에서 거르기와 끝낸 수, 칸의 설명, 언제 다시 받을지. 거르는 규칙은 데스크톱의 Hexa/SchedulerModel.cs 와 같다.
+import { isRecent } from "./nexon.js";
 
 /** 버튼의 이름은 SchedulerPage.razor 의 Filters 와 같다. */
 const FILTERS = {
@@ -20,16 +21,15 @@ export function arrange(entries, { filter, registeredOnly }, fixed = {}) {
 /** 한국 날짜. 일정은 한국 자정에 새로 시작한다. */
 export const koreanDay = time => new Date(time.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-/** 서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다. */
-const isRecent = (time, now) => now - time < 15 * 60 * 1000;
+/** 받은 적이 없으면(undefined) 거짓이다. */
+export const isToday = (time, now = new Date()) => time !== undefined && koreanDay(time) === koreanDay(now);
 
 /** 저절로 받을 응답의 이름. times 는 응답마다 받은 시각, triedAt 은 저절로든 새로고침이든 일정을 마지막으로 부른 시각이다. isOpening 은 창으로 돌아온 것이 아니라 탭을 연 것인가다. */
 export function dueResponses(times, triedAt, now, { isOpening }) {
-    const isToday = time => time !== undefined && koreanDay(time) === koreanDay(now);
-    const hasToday = isToday(times.scheduler);
+    const hasToday = isToday(times.scheduler, now);
     if (hasToday && isRecent(times.scheduler, now)) return [];
     // 실패해도 15분은 다시 부르지 않는다. 오늘 받은 것이 없으면 탭을 열 때마다 불러 본다.
-    if ((hasToday || !isOpening) && isRecent(triedAt, now) && isToday(triedAt)) return [];
+    if ((hasToday || !isOpening) && isRecent(triedAt, now) && isToday(triedAt, now)) return [];
     return hasToday ? ["scheduler"] : ["scheduler", ...["basic", "stat"].filter(name => !isRecent(times[name], now))];
 }
 

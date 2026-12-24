@@ -11,7 +11,6 @@
         <link rel="modulepreload" href="@module">
     }
     <script type="module" src="app.js"></script>
-    <script type="module" src="tabs.js"></script>
 </head>
 <body data-screen="key-setup" data-font="@Assets["maplestory-bold.ttf"]">
     <h1 class="visually-hidden">MapleDock</h1>
@@ -32,6 +31,11 @@
         <div id="tools" hidden>
             <p class="heading">도구</p>
             <button type="button" id="forget-key" class="row"><LineIcon Name="LockIcon" />키 지우기</button>
+            <div id="forget-confirm" role="group" aria-labelledby="forget-question" hidden>
+                <p id="forget-question" class="secondary">저장된 API 키를 지울까요? 받아 둔 캐릭터 정보도 지워지고, 대표와 숨긴 캐릭터는 남습니다.</p>
+                <button type="button" id="keep-key">취소</button>
+                <button type="button" id="remove-key">키 지우기</button>
+            </div>
         </div>
         <p id="library-error" class="error" role="alert"></p>
         <footer>

@@ -6,7 +6,7 @@
 - 화면의 크기·간격·문구는 axaml 을 그대로 따른다. 여기에는 axaml 만 봐서는 알기 어려운 것만 적는다.
 - 다른 탭과 함께 쓰는 것은 [common.md](common.md)에 있고 먼저 들어가 있다고 본다.
 - 확인하지 못한 것은 맨 끝에 모았다.
-- 2절부터 7절까지와 9절은 만들었다. 남은 것은 `character.js` 에 잇는 일(10절)과 보스 얼굴(8절)이다.
+- 보스 얼굴(8절)만 빼고 만들었다.
 
 ## 1. 넥슨 API
 
@@ -438,7 +438,7 @@ async function openPng(body) {
 
 ## 10. 다른 탭과 함께 만지는 파일
 
-`PAGES` 에 이름만 넣고 `watchSchedule` 만 이었다. 아래 `character.js` 의 나머지가 들어가기 전에는 일정의 주소가 틀려 탭이 열리지 않는다. 표의 것은 보스 얼굴에 드는 것(CSP, `faces.js`, `Shared/BossArt.cs`)만 빼고 넣었다.
+표의 것은 보스 얼굴에 드는 것(CSP, `faces.js`, `Shared/BossArt.cs`)만 빼고 넣었다.
 
 받기, 일부 실패, 안내 문구, 개요 다시 그리기, 탭 줄은 [common.md](common.md)에 있다. 이 탭이 더하는 것만 적는다.
 
@@ -521,7 +521,7 @@ async function openPng(body) {
 
 **확인하지 못한 것**
 
-- `character.js` 의 나머지(10장)와 창으로 돌아올 때 받는 것은 만들어 보지 않았다. `dueResponses` 는 시험만 했고 아직 아무도 부르지 않는다.
+- 창으로 돌아오는 것은 창 없는 Chrome 에 `focus` 를 보내 봤다(`e2e.mjs`). 실제 창과 휴대폰에서 오가 보지는 않았다.
 - 항목 500개는 그려지는지만 보았다. 512MiB 컨테이너에서 동시에 4건은 재지 않았다.
 - 웹 조각을 실제 응답으로 그려 보지 않았다. 콘텐츠와 보스가 몇 개 오는지, 한 난이도를 끝냈을 때 다른 난이도도 완료로 오는지 모른다.
 - Safari, Firefox, 휴대폰의 메모리와 시간. `DecompressionStream` 은 Safari 16.4, `popover` 는 17 부터로 알고 있다. 틀은 17.4 전의 Safari 에서도 돌게 `AbortSignal.any` 를 쓰지 않는다.

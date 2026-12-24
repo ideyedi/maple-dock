@@ -8,11 +8,11 @@
 - 두 칸에 `scroll` 클래스를 함께 단다. 휴대폰의 규칙과 보던 자리를 남기는 것이 이 이름으로 찾는다.
 - 가로로 든 휴대폰(높이 500px 까지)에서는 설명 칸을 목록 옆에 붙여 둔다. 아래에 붙이면 목록을 거의 가린다.
 - 고른 칸의 테두리는 배율이 낮으면 2px 로 보인다. 데스크톱의 캡처와 같다.
-- "브라우저로 볼 것"은 가짜 넥슨을 둔 Chrome 으로 한 번 다 봤다. `e2e.mjs` 에는 아직 넣지 않았다.
+- "브라우저로 볼 것"은 `e2e.mjs` 가 가짜 넥슨으로 본다. 데스크톱의 그림과 견주는 것(9)은 한 번 눈으로 했다.
 
 기준이 되는 데스크톱 코드: `windows/MapleDock.App/Skills/`(`SkillsView.axaml`, `SkillsModel.cs`), `windows/MapleDock.App/Characters/CharacterModel.cs` 의 `ReadSkills`·`BuildPage`·`SkillsReceived`·`FetchAsync`, `windows/MapleDock.Core/Sync/SnapshotLoader.cs`, `windows/MapleDock.Core/Models/CharacterSkills.cs`.
 
-여기 적은 코드 가운데 C# 과 Razor 는 `web/` 의 사본에 넣어 빌드하고 조각의 응답까지 봤다. `skills.js` 와 CSS 는 지어낸 HTML 에 붙여 창 없는 Chrome 에서 CSP 를 켜고 돌렸다. `character.js` 와 잇는 부분은 돌려 보지 않았다. 추측은 추측이라고 적었다. 다른 탭과 함께 쓰는 것은 [common.md](common.md)에 있고 먼저 들어가 있다고 본다.
+여기 적은 코드 가운데 C# 과 Razor 는 `web/` 의 사본에 넣어 빌드하고 조각의 응답까지 봤다. `skills.js` 와 CSS 는 지어낸 HTML 에 붙여 창 없는 Chrome 에서 CSP 를 켜고 돌렸다. 추측은 추측이라고 적었다. 다른 탭과 함께 쓰는 것은 [common.md](common.md)에 있고 먼저 들어가 있다고 본다.
 
 ## 흐름
 
@@ -385,7 +385,7 @@ export function openSkills(page) {
 
 ## 다른 탭과 함께 만지는 파일
 
-먼저 들어가 있어야 하는 것은 [common.md](common.md)에 있다: `isLimited`, `receiveEach`, `isRecent`, `{ body, time }`, 보일 것과 받을 것의 구분, `.fetched` 를 `update` 가 채우는 것, 5초 알림(`tellBriefly`), 안내 문구, `.choices`.
+먼저 들어가 있어야 하는 것은 [common.md](common.md)에 있다: `isLimited`, `receiveEach`, `isRecent`, `{ body, time }`, 보일 것과 받을 것의 구분, `.fetched` 를 `update` 가 채우는 것, 5초 알림(`tellNothingNew`), 안내 문구, `.choices`.
 
 ### 이 탭이 더하는 것
 
@@ -393,15 +393,14 @@ export function openSkills(page) {
 - `Home.razor`: `Pages` 의 장비 다음에 `skills`(값은 [common.md](common.md) 4절), `Modules` 에 `"skills.js"`
 - `MapleDock.Web.csproj`: `Menu/skills.png` 를 `menu/skills.png` 로 연결한다. `Dockerfile.dockerignore` 와 `web.yml` 은 `Assets` 폴더째 들어 있어 그림 때문에 고칠 것은 없다.
 - `character.js`
-  - `PAGES` 에 `skills: { calls: [] }` 를 둔다. 빠뜨리면 `close()` 가 이 패널을 비우지 않아 앞 캐릭터의 스킬이 남는다.
+  - `PAGES` 에 `skills: { calls: ["basic"] }` 를 둔다. 껍데기에 드는 것이다. 빠뜨리면 `close()` 가 이 패널을 비우지 않아 앞 캐릭터의 스킬이 남는다.
   - 넥슨 주소를 만드는 줄을 `addressOf` 로 뗀다(일정 탭이 먼저 떼었으면 거기에 더한다). `skill-<차수>` 만 `character/skill` 에 `character_skill_grade` 를 붙인다.
   - 받기는 `receive` 대신 따로 한다. `basic` 이 없으면 받아 `responses` 에 넣고, 처음이면 `render("skills", …)` 의 껍데기를 `show()` 로 붙인 뒤(배너의 자리를 잡는 `watchBanner` 가 거기 있다) `mine.skills = openSkills(page)` 로 둔다. 그다음 `mine.skills.receive((이름, stopping) => callNexon(주소, signal, { stopping }), (이름, 본문) => render(이름, 본문, signal), 바뀜)`.
   - `update()` 가 `view.skills?.update(fetching.size > 0)` 를 부른다. 껍데기를 붙인 뒤, 묶음이 올 때마다, 끝난 뒤에 돌아야 한다. 끝은 지금 `fetchPage` 의 `finally` 가 한다. `바뀜` 은 `mine === view` 일 때만 `update()` 를 부른다. 키를 지운 뒤에는 `view` 가 없다.
-  - 다시 받을지는 `isBehind` 대신 `isComplete()`, 조회 시각은 `fetchedAt()` 를 쓴다. `receive` 가 `false` 이고 사용자가 누른 새로고침이면 `tellBriefly` 로 15분 알림을 띄운다.
+  - 다시 받을지는 `isBehind` 대신 `isComplete()`, 조회 시각은 `fetchedAt()` 를 쓴다. `receive` 가 `false` 이고 사용자가 누른 새로고침이면 `tellNothingNew` 로 15분 알림을 띄운다.
 - `app.css`: 위의 스킬 묶음. `#key` 의 입력칸 모양(700px 아래의 높이 36px, 글자 16px 까지)에 `.skill-search input` 을 더해 함께 쓴다. `input` 으로 넓히면 일정과 기록의 체크 상자까지 바뀐다.
 - `WebTests.cs`: 지문 시험의 기대 목록에 `skills`(`overview` 와 `thief` 사이). `조각에_스타일과_스크립트를_적지_않는다` 에도 스킬 조각을 넣는다.
 - `MapleDock.Web.Tests.csproj` 의 `Content` 와 `.github/workflows/web.yml` 의 paths 두 곳에 `windows/MapleDock.App/Skills/SkillsModel.cs`. 이름을 견주는 시험이 읽는다. 앱에는 넣지 않으므로 `Dockerfile.dockerignore` 에는 더하지 않는다.
-- `browser.test.mjs`: `choices.js` 에도 `arrange` 가 있으니 `import * as skills` 로 부른다.
 - 문서: `docs/design.md` 의 "웹"(탭 목록과 아래의 다른 점), `web/README.md` 의 첫 문장, `docs/status.md` 의 "앱을 맡은 쪽에". 마지막 것에는 가져다 쓰는 그림에 `skills`, Core 로 옮겨 주면 좋은 것에 `TitleForGradeKey`·`ShortTitleForTitle`, 그리고 설명 글의 `secondary` 가 화면에 듣지 않는다는 것을 적는다.
 
 ## 시험
@@ -440,7 +439,6 @@ export function openSkills(page) {
 | 700px 아래에서 검색칸이 한 줄을 다 쓴다 | 240 이면 옆에 놓을 것이 없어 자리만 남는다 |
 | 다시 열면 처음부터 받는다 | 웹은 응답을 저장하지 않는다 |
 | `basic` 이 실패하면 스킬도 보이지 않는다 | 배너와 경험치 바가 껍데기에 있다. 다른 탭도 같다 |
-| 개요를 새로고침해도 이 탭의 배너와 경험치 바는 연 때의 값이다 | 장비 탭과 같다. 고치려면 배너를 탭 밖으로 빼야 한다 |
 | 새로고침 때 고른 스킬을 그 묶음 안에서 이름으로 찾는다 | 데스크톱은 전체에서 찾아, 이름이 같은 링크 스킬이 있으면 다른 묶음으로 옮겨 갈 수 있다 |
 
 ## 확인하지 못한 것

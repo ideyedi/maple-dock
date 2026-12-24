@@ -1,43 +1,5 @@
 // 스킬 탭. 받은 묶음을 제자리에 끼우고, 검색과 고르기는 받아 둔 HTML 안에서 한다.
-
-/** 서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다. */
-const UPDATE_INTERVAL = 15 * 60 * 1000;
-
-const isRecent = (time, now = Date.now()) => now - time < UPDATE_INTERVAL;
-
-/**
- * 한꺼번에 부르고(보내는 때는 callNexon 이 정한다) 결과는 names 의 차례로 하나씩 take 에 넘긴다.
- * 그 자료만의 오류면 나머지를 마저 받는다. 계속해도 소용없는 오류면 아직 보내지 않은 것을 그만두고, 보낸 것까지만 받는다.
- * take 가 돌려준 것과 오류를 함께 돌려준다.
- */
-export async function receiveEach(names, call, take = (name, result) => result) {
-    const stopping = new AbortController();
-    const received = {};
-    let failure;
-    const fail = error => {
-        // 멈춘 뒤의 오류는 멈춰서 난 것이거나 같은 까닭이다.
-        if (stopping.signal.aborted) return;
-        if (error.isLimited) {
-            failure ??= error;
-        } else {
-            failure = error;
-            stopping.abort();
-        }
-    };
-    // 차례가 오기 전에 난 오류도 바로 나머지를 멈춘다.
-    const calls = names.map(name => call(name, stopping.signal).then(result => ({ result }), fail));
-    for (const [index, name] of names.entries()) {
-        const answer = await calls[index];
-        if (!answer) continue;
-        try {
-            received[name] = await take(name, answer.result);
-        } catch (error) {
-            fail(error);
-            if (!error.isLimited) break;
-        }
-    }
-    return { received, failure };
-}
+import { isRecent, receiveEach } from "./nexon.js";
 
 /** 데스크톱의 SkillsModel.Rebuild 와 같은 규칙이다. group 이 비면 전체, 없어진 묶음이어도 전체다. */
 export function arrange(groups, { group, query, selected }) {

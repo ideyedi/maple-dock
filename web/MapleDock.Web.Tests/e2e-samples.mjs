@@ -1,0 +1,47 @@
+// e2e.mjs 의 가짜 넥슨이 시험 자료(Fixtures)에 없는 응답으로 주는 것. 모두 지어낸 것이다.
+// 0번 캐릭터는 비어 있고, 3번은 길고 많고, 나머지는 보통이다.
+const ICON = "https://open.api.nexon.com/static/maplestory/item/icon/A";
+const each = (count, item) => Array.from({ length: count }, (_, n) => item(n));
+const day = days => new Date(Date.now() + days * 86_400_000 + 9 * 3_600_000).toISOString().slice(0, 10) + "T23:59+09:00";
+
+const symbol = (name, isMaxed, fields) => ({ symbol_name: name, symbol_icon: ICON, symbol_force: "220", symbol_level: 11, symbol_int: "2200", symbol_growth_count: isMaxed ? 0 : 420, symbol_require_growth_count: isMaxed ? 0 : 900, ...fields });
+const CORES = ["스킬 코어", "마스터리 코어", "강화 코어", "공용 코어", "새로운 코어"];
+const core = (name, level, type) => ({ hexa_core_name: name, hexa_core_level: level, hexa_core_type: CORES[type] });
+const hexaStat = (slot, main) => ({ slot_id: slot, main_stat_name: main, main_stat_level: 8, sub_stat_name_1: "보스 데미지 증가", sub_stat_level_1: 6, sub_stat_name_2: "주력 스탯 증가", sub_stat_level_2: 7, stat_grade: 20 });
+const pet = (n, name, days) => ({ [`pet_${n}_name`]: name, [`pet_${n}_nickname`]: name, [`pet_${n}_icon`]: ICON, [`pet_${n}_date_expire`]: day(days) });
+const cash = (slot, name, days) => ({ cash_item_equipment_slot: slot, cash_item_name: name, cash_item_icon: ICON, date_expire: day(days), date_option_expire: null });
+const content = (name, now, max, isRegistered = true) => ({ content_name: name, type: "contents", registration_flag: String(isRegistered), now_count: now, max_count: max });
+const boss = (name, difficulty, cycle, isComplete = false, isRegistered = true) => ({ content_name: name, difficulty, cycle, registration_flag: String(isRegistered), complete_flag: String(isComplete) });
+const skill = (name, level) => ({ skill_name: name, skill_level: level, skill_icon: ICON, skill_description: "[마스터 레벨 : 30]\n앞에 있는 적을 여러 번 공격한다.", skill_effect: "MP 120 소비, 최대 8명의 적을 450%의 데미지로 6번 공격" });
+
+/** 차수마다 스킬 수. 없으면 다섯이고, 1.5차와 2.5차는 비어 묶음이 열이 된다. */
+const SKILLS = { 6: 6, 5: 14, 4: 11, hyperpassive: 9, 1.5: 0, 2.5: 0 };
+const LONG = "이름이 아주아주 길게 지어진 시험용";
+
+const SAMPLES = {
+    "symbol-equipment": (isEmpty, isLong) => ({ symbol: isEmpty ? [] : isLong
+        ? each(16, n => symbol(`${n < 6 ? "아케인심볼" : n < 14 ? "어센틱심볼" : "그랜드 어센틱심볼"} : ${n % 5 === 2 ? `${LONG} 지역` : `지역 ${n}`}`, false, { symbol_str: "12200", symbol_hp: "95200", symbol_drop_rate: "5%", symbol_meso_rate: "5%", symbol_exp_rate: "10%", symbol_growth_count: 1234, symbol_require_growth_count: 29000 }))
+        : each(9, n => symbol(`${n < 6 ? "아케인심볼" : "어센틱심볼"} : 시험 지역 ${n + 1}`, n < 6)) }),
+    "hexamatrix": (isEmpty, isLong) => ({ character_hexa_core_equipment: isEmpty ? null : isLong
+        ? each(30, n => core(n % 3 ? `코어 ${n}` : `${LONG} 스킬 VI/${LONG} 스킬 VI 강화`, n + 2, n % 5))
+        : each(9, n => core(`시험 코어 ${n + 1}`, n * 3 + 6, n < 2 ? 0 : n < 5 ? 1 : n < 8 ? 2 : 3)) }),
+    "hexamatrix-stat": (isEmpty, isLong) => isEmpty ? {} : { character_hexa_stat_core: [hexaStat("0", isLong ? `${LONG} 스탯의 데미지 증가` : "크리티컬 데미지 증가")], preset_hexa_stat_core: [hexaStat("0", "공격력 증가")] },
+    "pet-equipment": (isEmpty, isLong) => isEmpty ? {} : { ...pet(1, isLong ? `${LONG} 펫` : "시험 펫 1", 3), ...pet(2, "시험 펫 2", 20) },
+    "cashitem-equipment": (isEmpty, isLong) => ({ cash_item_equipment_base: isEmpty ? [] : isLong
+        ? each(40, n => cash(`자리 ${n}`, `${LONG} 캐시 ${n}`, n + 1)) : [cash("모자", "시험 캐시 모자", -2), cash("신발", "시험 캐시 신발", 100)] }),
+    "scheduler": (isEmpty, isLong) => isEmpty ? { daily_contents: [], weekly_contents: [], boss_contents: [] } : {
+        daily_contents: each(isLong ? 30 : 4, n => content(isLong && n % 3 === 0 ? `[일일 퀘스트] ${LONG} 지역 ${n}` : `[일일 퀘스트] 시험 지역 ${n}`, n % 2, 1, n % 4 !== 3)),
+        weekly_contents: each(3, n => content(`시험 주간 ${n}`, n, 3)),
+        boss_contents: [boss("자쿰", "chaos", "bossWeekly", true), boss("윌", "normal", "bossWeekly"), boss("윌", "hard", "bossWeekly", false, false), boss("검은 마법사", "hard", "bossMonthly"), ...isLong ? each(24, n => boss(`${LONG} 보스 ${n}`, "extreme", "bossWeekly")) : []],
+        weekly_boss_clear_count: 1, weekly_boss_clear_limit_count: 12,
+    },
+    "link-skill": () => ({ character_link_skill: each(12, n => skill(`시험 링크 ${n + 1}`, n % 3 + 1)), character_owned_link_skill: skill("시험 내 링크", 2) }),
+};
+
+/** 자료의 이름은 character.js 가 쓰는 것이다. 여기에 없으면 undefined. */
+export function sampleOf(name, index) {
+    if (name in SAMPLES) return SAMPLES[name](index === 0, index === 3);
+    if (!name.startsWith("skill-")) return undefined;
+    const grade = name.slice("skill-".length);
+    return { character_skill: each(SKILLS[grade] ?? 5, n => skill(`${grade}차 ${n % 4 === 1 ? "아주 긴 이름의 " : ""}시험 스킬 ${n + 1}`, n * 7 % 30 + 1)) };
+}

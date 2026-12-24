@@ -2,7 +2,7 @@
 
 장비·펫·캐시의 기간제 항목을 남은 기간이 짧은 순으로 보이고, 종류로 거른다. 기준 화면은 `windows/MapleDock.App/Hexa/ExpirationView.axaml`, 규칙은 `Hexa/ExpirationModel.cs` 와 `windows/MapleDock.Core/Models/PetEquipment.cs` 다.
 
-2026-12-24 의 `main` 과 웹 틀(개요·장비)을 보고 적었다. 서버 쪽 코드(조각, 화면, 개요의 점검), 종류 고르기, 배지, CSS, 시험은 넣었고 창 없는 Chrome 에서 가짜 넥슨으로 봤다. 남은 것은 [common.md](common.md) 3절을 기다리는 것(`character.js` 의 `optional` 과 `extras`, 일부 실패, 안내 문구, 개요 다시 그리기)과 `e2e.mjs` 에 더할 것이다. 추측은 추측이라고 적었다. 다른 탭과 함께 쓰는 것은 [common.md](common.md)에 있고 먼저 들어가 있다고 본다.
+2026-12-24 의 `main` 과 웹 틀(개요·장비)을 보고 적었다. 모두 만들었고, 아래의 브라우저에서 볼 것은 `e2e.mjs` 가 가짜 넥슨으로 본다. 추측은 추측이라고 적었다. 다른 탭과 함께 쓰는 것은 [common.md](common.md)에 있고 먼저 들어가 있다고 본다.
 
 ## 날짜
 
