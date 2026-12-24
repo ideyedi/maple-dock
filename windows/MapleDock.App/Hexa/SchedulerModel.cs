@@ -3,6 +3,7 @@ using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MapleDock.App.Shared;
+using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 
 namespace MapleDock.App.Hexa;
@@ -14,7 +15,9 @@ public enum BossFilter
     Weekly,
     Monthly,
     Daily,
-    /// <summary>흙도핑이면 필요 전투력이 되는 보스.</summary>
+    /// <summary>아직 잡지 않은 보스.</summary>
+    Remaining,
+    /// <summary>아직 잡지 않은 보스 가운데 흙도핑이면 필요 전투력이 되는 것.</summary>
     WorthTrying,
 }
 
@@ -148,7 +151,8 @@ internal sealed partial class SchedulerModel : ObservableObject
             BossFilter.Weekly => [.. bossBase.Where(entry => entry.Cycle == "bossWeekly")],
             BossFilter.Monthly => [.. bossBase.Where(entry => entry.Cycle == "bossMonthly")],
             BossFilter.Daily => [.. bossBase.Where(entry => entry.Cycle == "bossDaily")],
-            BossFilter.WorthTrying => [.. bossBase.Where(entry => cut?.Cell(entry) is { IsWorthTrying: true })],
+            BossFilter.Remaining => FilterRegistered(scheduler.RemainingBosses()),
+            BossFilter.WorthTrying => [.. FilterRegistered(scheduler.RemainingBosses()).Where(entry => cut?.Cell(entry) is { IsWorthTrying: true })],
             _ => bossBase,
         };
 
@@ -180,6 +184,7 @@ internal sealed partial class SchedulerModel : ObservableObject
             ?
             [
                 new BossFilterTab(BossFilter.All, "전체", BossFilter == BossFilter.All),
+                new BossFilterTab(BossFilter.Remaining, "남은 보스", BossFilter == BossFilter.Remaining),
                 .. cut is not null ? [new BossFilterTab(BossFilter.WorthTrying, "해볼 만", BossFilter == BossFilter.WorthTrying)] : (BossFilterTab[])[],
                 new BossFilterTab(BossFilter.Completed, "완료", BossFilter == BossFilter.Completed),
                 new BossFilterTab(BossFilter.Weekly, "주간", BossFilter == BossFilter.Weekly),

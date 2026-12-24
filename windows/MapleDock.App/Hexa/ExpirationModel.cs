@@ -20,50 +20,20 @@ internal sealed class ExpirationRowModel
     public required IBrush BadgeBrush { get; init; }
     public required string DateText { get; init; }
 
-    public static ExpirationRowModel From(ExpirationItem item)
+    public static ExpirationRowModel From(ExpirationItem item, DateTimeOffset now) => new()
     {
-        string badgeText;
-        IBrush badgeBrush;
-        string dateText;
-        if (item.Expiry.At is not { } at)
+        Name = item.Name,
+        Subtitle = $"{item.CategoryLabel} · {item.Slot}",
+        Icon = item.Icon,
+        BadgeText = item.Expiry.BadgeText(now),
+        BadgeBrush = item.Urgency(now) switch
         {
-            badgeText = "만료됨";
-            badgeBrush = ExpiredBrush;
-            dateText = "기간 만료";
-        }
-        else
-        {
-            var today = DateOnly.FromDateTime(DateTimeOffset.Now.DateTime);
-            var target = DateOnly.FromDateTime(at.ToLocalTime().DateTime);
-            var days = target.DayNumber - today.DayNumber;
-            if (days < 0)
-            {
-                badgeText = "만료됨";
-                badgeBrush = ExpiredBrush;
-            }
-            else if (days == 0)
-            {
-                badgeText = "오늘 만료";
-                badgeBrush = ThemeBrushes.Maple;
-            }
-            else
-            {
-                badgeText = $"D-{days}";
-                badgeBrush = days <= 7 ? ThemeBrushes.Maple : ThemeBrushes.Primary;
-            }
-            dateText = at.LocalTimeText();
-        }
-
-        return new ExpirationRowModel
-        {
-            Name = item.Name,
-            Subtitle = $"{item.CategoryLabel} · {item.Slot}",
-            Icon = item.Icon,
-            BadgeText = badgeText,
-            BadgeBrush = badgeBrush,
-            DateText = dateText,
-        };
-    }
+            ExpirationUrgency.Expired => ExpiredBrush,
+            ExpirationUrgency.Soon => ThemeBrushes.Maple,
+            _ => ThemeBrushes.Primary,
+        },
+        DateText = item.Expiry.DateText,
+    };
 }
 
 internal sealed record UrgencyBadge(string Text, IBrush Foreground);
@@ -114,7 +84,8 @@ internal sealed partial class ExpirationModel : ObservableObject
             new ExpirationFilterTab(ExpirationCategory.Cash, $"캐시 ({source.Count(item => item.Category == ExpirationCategory.Cash)})", Category == ExpirationCategory.Cash),
         ];
 
-        var summary = ExpirationSummary.From(source);
+        var now = DateTimeOffset.UtcNow;
+        var summary = ExpirationSummary.From(source, now);
         var badges = new List<UrgencyBadge>();
         if (summary.Expired > 0) badges.Add(new($"만료 {summary.Expired}", ExpiredBrush));
         if (summary.WithinWeek > 0) badges.Add(new($"7일 내 {summary.WithinWeek}", ThemeBrushes.Maple));
@@ -124,7 +95,7 @@ internal sealed partial class ExpirationModel : ObservableObject
         var filtered = Category is { } selected
             ? source.Where(item => item.Category == selected).ToList()
             : [.. source];
-        Rows = [.. filtered.Select(ExpirationRowModel.From)];
+        Rows = [.. filtered.Select(item => ExpirationRowModel.From(item, now))];
         IsEmpty = Rows.Count == 0;
         HasRows = Rows.Count > 0;
     }

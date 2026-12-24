@@ -43,7 +43,7 @@ internal sealed record CharacterPageTab(CharacterPage Page, string Title, bool I
 
 internal sealed record DayValues(GameDate Date, CharacterBasic? Basic, CharacterStat? Stat, ItemEquipment? Equipment);
 
-/// <summary>한 캐릭터의 최신 값과 탭 화면. 저장된 것을 먼저 보여 주고, 없을 때만 저절로 받아 온다.</summary>
+/// <summary>한 캐릭터의 최신 값과 탭 화면. 저장된 것을 먼저 보여 주고, 없을 때만 저절로 받아 온다(일정은 오래됐을 때도).</summary>
 internal sealed partial class CharacterModel : ObservableObject, IDisposable
 {
     private readonly string ocid;
@@ -61,6 +61,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private Dictionary<GameDate, DayValues> readyDays = [];
     private bool hasAllSkills;
     private (DateTimeOffset? Oldest, DateTimeOffset? Newest) skillsFetchedAt;
+    // 일정을 마지막으로 불러 본 때. 실패해도 창으로 돌아올 때마다 부르지 않게 한다.
+    private DateTimeOffset scheduleTriedAt;
     private readonly Dictionary<CharacterPage, (object Key, object Content)> pages = [];
     private GrowthModel? growthModel;
     private HistoryModel? historyModel;
@@ -359,9 +361,36 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 var data = DataOf(page);
                 await Capture(data.Read);
                 if (data.IsMissing()) await FetchAsync(page, data, isWanted: () => ActivePage == page);
+                else await RefreshOldScheduleAsync();
                 break;
         }
     }
+
+    /// <summary>
+    /// 일정은 게임을 하는 동안 바뀐다. 일정 탭을 열거나 보고 있던 창으로 돌아왔을 때, 받은 지 15분이 지났으면 다시 받는다.
+    /// 오늘 받은 것이 있으면 일정 한 건만 부른다.
+    /// </summary>
+    public async Task RefreshOldScheduleAsync()
+    {
+        if (ActivePage != CharacterPage.Scheduler || access.Client is null) return;
+        var now = DateTimeOffset.UtcNow;
+        var data = DataOf(CharacterPage.Scheduler);
+        if (TodayScheduler is { } today)
+        {
+            if (now - today.FetchedAt < SnapshotLoader.UpdateInterval) return;
+            data = data with { Refresh = Tried(loader => loader.RefreshStaleSchedulerAsync(ocid, cancellation: closed, keepsContent: true)) };
+        }
+        // 자정에 새로 시작하므로 어제 불러 본 것은 세지 않는다.
+        if (now - scheduleTriedAt < SnapshotLoader.UpdateInterval && GameDate.Containing(scheduleTriedAt) == GameDate.Containing(now)) return;
+        await FetchAsync(CharacterPage.Scheduler, data, isWanted: () => ActivePage == CharacterPage.Scheduler);
+    }
+
+    /// <summary>차례를 기다리다 다른 탭으로 가면 부르지 않으므로, 정말 부를 때 적는다.</summary>
+    private Func<SnapshotLoader, Task<bool>> Tried(Func<SnapshotLoader, Task<bool>> refresh) => loader =>
+    {
+        scheduleTriedAt = DateTimeOffset.UtcNow;
+        return refresh(loader);
+    };
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     private Task RefreshAsync() => FetchAsync(ActivePage, DataOf(ActivePage));
@@ -375,7 +404,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Symbols => new(ReadSymbols, () => Symbols is null, loader => loader.RefreshStaleSymbolsAsync(ocid, cancellation: closed)),
         CharacterPage.Hexa => new(ReadHexa, () => HexaMatrix is null || HexaStat is null, loader => loader.RefreshStaleHexaAsync(ocid, cancellation: closed)),
         CharacterPage.Expiration => new(ReadExpiration, () => Equipment is null || Pets is null || Cash is null, loader => loader.RefreshStaleExpirationAsync(ocid, cancellation: closed)),
-        CharacterPage.Scheduler => new(ReadSchedulerPage, () => TodayScheduler is null, loader => loader.RefreshStaleBossCutAsync(ocid, cancellation: closed)),
+        CharacterPage.Scheduler => new(ReadSchedulerPage, () => TodayScheduler is null, Tried(loader => loader.RefreshStaleBossCutAsync(ocid, cancellation: closed))),
         _ => new(ReadSaved, () => Basic is null || Stat is null || Equipment is null, loader => loader.RefreshStaleAsync(ocid, cancellation: closed)),
     };
 
@@ -527,7 +556,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     /// <summary>지난 날짜를 골랐어도 일정은 오늘 것이라 최신 스탯으로 견준다.</summary>
     private BossCutModel? BossCut() =>
-        CombatState.From(Basic?.Value, Stat?.Value) is { } state ? new BossCutModel(BossTable.Current, state, Basic!.Value.Job, Stat!.FetchedAt) : null;
+        CombatState.From(Basic?.Value, Stat?.Value) is { } state ? new BossCutModel(BossTable.Current, state, Basic!.Value.Job, Stat!.FetchedAt.ToLocalTime()) : null;
 
     /// <summary>개요에 곁들이는 자료. 읽지 못해도 알리지 않는다.</summary>
     private async Task ReadRestLeniently()

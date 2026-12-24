@@ -5,6 +5,7 @@ using MapleDock.App.Hexa;
 using MapleDock.App.Overview;
 using MapleDock.App.Shared;
 using MapleDock.App.Skills;
+using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 using MapleDock.Core.Storage;
 
@@ -344,12 +345,12 @@ public class CharacterModelTests : StoreTests
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
         var content = Assert.IsType<SchedulerModel>(model.PageContent);
         var before = Cell();
-        Assert.Equal(["부족", "부족"], before.Rows.Select(row => row.Verdict));
+        Assert.Equal(["부족", "부족"], before.Rows.Select(row => row.Text));
 
         await store.SaveLatestAsync(Stub.Utf8(Stats(900_000_000)), CharacterResource.Stat, "a", DateTimeOffset.UtcNow);
         await model.ReloadAsync();
         Assert.Same(content, model.PageContent);
-        Assert.Equal(["넉넉함", "넉넉함"], Cell().Rows.Select(row => row.Verdict));
+        Assert.Equal(["넉넉함", "넉넉함"], Cell().Rows.Select(row => row.Text));
         // 필요 전투력은 내 전투력이 아니라 레벨·방어율 무시·포스로 정해진다.
         Assert.Equal(before.Rows.Select(row => row.Range), Cell().Rows.Select(row => row.Range));
 
@@ -374,6 +375,92 @@ public class CharacterModelTests : StoreTests
         Assert.Contains(isOld ? "4 / 12" : "3 / 12", Summary());
 
         string Summary() => Assert.IsType<OverviewModel>(model.Overview).Banner.SummaryText!;
+    }
+
+    [AvaloniaTheory]
+    [InlineData(20, true), InlineData(5, false)]
+    public async Task 일정_탭을_열거나_창으로_돌아오면_오래된_일정만_다시_받는다(int minutesAgo, bool isOld)
+    {
+        var store = Open();
+        if (await SaveToday(store, minutesAgo) is not { } savedAt) return;
+        var server = Replying(name => name == "character-state" ? (200, Boss.Replace(":3,", ":4,", StringComparison.Ordinal)) : null);
+        var model = await Model(server, store);
+        await model.OpenAsync();
+        // 다른 탭을 보고 있으면 창으로 돌아와도 받지 않는다.
+        await model.RefreshOldScheduleAsync();
+        Assert.Empty(Calls(server));
+
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        Assert.Equal(isOld ? ["character-state"] : [], Calls(server));
+        Assert.Equal($"주간 보스 결정석 {(isOld ? 4 : 3)} / 12", Assert.IsType<SchedulerModel>(model.PageContent).CrystalSummary);
+        Assert.Null(model.Notice);
+
+        // 방금 불러 봤으면 창을 오갈 때마다 부르지 않는다.
+        await store.SaveLatestAsync(Stub.Utf8(Boss), CharacterResource.Scheduler, "a", savedAt);
+        await model.ReloadAsync();
+        await model.RefreshOldScheduleAsync();
+        Assert.Equal(isOld ? 1 : 0, Calls(server).Count());
+    }
+
+    [AvaloniaTheory]
+    [InlineData(400, true), InlineData(200, false)]
+    public async Task 오래된_일정을_받지_못하거나_비어_와도_보이던_일정이_남는다(int status, bool isNoticed)
+    {
+        var store = Open();
+        if (await SaveToday(store, 20) is null) return;
+        var server = Replying(name => name == "character-state" ? (status, status == 200 ? "{}" : Stub.Error("OPENAPI00009")) : null);
+        var model = await Model(server, store);
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        var content = Assert.IsType<SchedulerModel>(model.PageContent);
+        Assert.Equal("주간 보스 결정석 3 / 12", content.CrystalSummary);
+        Assert.Equal(isNoticed, model.Notice is not null);
+        await model.RefreshOldScheduleAsync();
+        Assert.Equal(["character-state"], Calls(server));
+        Assert.Same(content, model.PageContent);
+    }
+
+    [AvaloniaFact]
+    public async Task 차례를_기다리다_탭을_떠났으면_다시_열_때_일정을_받는다()
+    {
+        var store = Open();
+        if (await SaveToday(store, 20) is null) return;
+        using var held = new Held("symbol-equipment");
+        var server = Replying(held.Reply);
+        var model = await Model(server, store);
+        await model.OpenAsync();
+        var symbols = model.SelectPageCommand.ExecuteAsync(CharacterPage.Symbols);
+        await Until(() => held.IsAsked);
+        var waiting = model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        held.Release();
+        await Task.WhenAll(symbols, waiting);
+        Assert.DoesNotContain("character-state", Calls(server));
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        Assert.Contains("character-state", Calls(server));
+    }
+
+    [AvaloniaFact]
+    public async Task 오늘_받은_일정이_없을_때도_실패하면_창을_오갈_때마다_부르지_않는다()
+    {
+        var server = Replying(name => name == "character-state" ? (400, Stub.Error("OPENAPI00009")) : null);
+        var model = await Model(server, Open());
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        await model.RefreshOldScheduleAsync();
+        Assert.Single(Calls(server), "character-state");
+    }
+
+    /// <summary>개요와 일정을 몇 분 전에 받아 둔 것으로 한다. 그때가 어제면(자정 직후) 시험할 수 없어 null.</summary>
+    private static async Task<DateTimeOffset?> SaveToday(SnapshotStore store, int minutesAgo)
+    {
+        var savedAt = DateTimeOffset.UtcNow.AddMinutes(-minutesAgo);
+        if (GameDate.Containing(savedAt) != GameDate.Containing(DateTimeOffset.UtcNow)) return null;
+        await store.SaveLatestAsync(Stub.Utf8(Stub.FixtureText("basic")), CharacterResource.Basic, "a", savedAt);
+        await store.SaveLatestAsync(Stub.Utf8(Stub.FixtureText("stat")), CharacterResource.Stat, "a", savedAt);
+        await store.SaveLatestAsync(Stub.Utf8(FullGear), CharacterResource.ItemEquipment, "a", savedAt);
+        await store.SaveLatestAsync(Stub.Utf8(Boss), CharacterResource.Scheduler, "a", savedAt);
+        return savedAt;
     }
 
     [AvaloniaFact]

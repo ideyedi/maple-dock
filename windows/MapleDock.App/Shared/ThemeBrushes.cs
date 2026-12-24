@@ -1,5 +1,7 @@
+using Avalonia.Data.Converters;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using MapleDock.Core.Bosses;
 
 namespace MapleDock.App.Shared;
 
@@ -48,6 +50,15 @@ internal static class ThemeBrushes
         _ => Easy,
     };
 
+    /// <summary>보스컷의 결과를 적는 글자색. 셈하지 않은 것은 null 로 온다.</summary>
+    public static readonly FuncValueConverter<BossVerdict?, IBrush> Verdict = new(verdict => verdict switch
+    {
+        BossVerdict.Ample => Gain,
+        BossVerdict.Varies => Star,
+        BossVerdict.Tight => Maple,
+        _ => Secondary,
+    });
+
     public static IBrush Grade(string? name) => name switch
     {
         "레전드리" => Legendary,
@@ -56,6 +67,10 @@ internal static class ThemeBrushes
         "레어" => Rare,
         _ => Line,
     };
+
+    /// <summary>등급에서 테두리 색과 글자색으로. 등급이 없으면 null 이나 빈칸으로 온다.</summary>
+    public static readonly FuncValueConverter<string?, IBrush> GradeToBorder = new(Grade);
+    public static readonly FuncValueConverter<string?, IBrush> GradeToText = new(GradeText);
 
     public static IBrush GradeText(string? name) => name switch
     {
