@@ -9,14 +9,17 @@
       <StackPanel Spacing="6">
         <TextBlock Classes="number" FontWeight="SemiBold" Text="{Binding PowerText}" />
         <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
-                   Text="칸의 숫자는 이 캐릭터의 레벨·방어율 무시·포스로 혼자 20분 안에 잡는 데 필요한 전투력입니다. 보스 프리셋으로 조회한 스탯이어야 맞습니다. 프리셋을 바꿨으면 15분쯤 뒤에 새로고침하세요." />
+                   Text="칸의 숫자는 이 캐릭터의 레벨·방어율 무시·포스로 혼자(솔플) 20분 안에 잡는 데 필요한 전투력입니다. 솔플 가능 구간은 넉넉함과 갈림입니다. 보스 프리셋으로 조회한 스탯이어야 맞습니다. 프리셋을 바꿨으면 15분쯤 뒤에 새로고침하세요." />
         <TextBlock FontSize="12" Foreground="{x:Static shared:ThemeBrushes.Star}" TextWrapping="Wrap" Text="{Binding Warning}"
                    IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
+                   Text="노도핑: 버프 물약 없이 본인 스킬과 길드 스킬만 · 흙도핑: 세이람의 영약, 익스트림 레드(블루), 반짝이는 빨간별까지" />
         <WrapPanel ItemSpacing="10" LineSpacing="2">
-          <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Gain}" Text="넉넉함" />
-          <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Star}" Text="갈림: 전투력은 되지만 실패할 수도 있음" />
-          <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Maple}" Text="빠듯함: 필요한 만큼은 안 됨" />
+          <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Gain}" Text="넉넉함: 솔플 가능, 시간이 많이 남음" />
+          <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Star}" Text="갈림: 솔플할 전투력은 되지만 실패할 수도 있음" />
+          <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Maple}" Text="빠듯함: 솔플하기에는 조금 모자람" />
           <TextBlock Classes="secondary" FontSize="11" Text="부족: 크게 모자람" />
+          <TextBlock Classes="secondary" FontSize="11" Text="어림 못 함: 셈이 실제 기록이나 다른 사이트와 맞지 않는 보스" />
           <TextBlock Classes="muted" FontSize="11" Text="데미지만 봅니다. 패턴에서 죽는 것은 셈에 없습니다" />
         </WrapPanel>
         <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{Binding Basis}" ToolTip.Tip="{x:Static hexa:BossCutModel.BasisTip}" />
