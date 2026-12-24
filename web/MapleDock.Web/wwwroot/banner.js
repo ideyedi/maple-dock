@@ -1,12 +1,13 @@
 // 배너에서 글자, 직업 일러스트, 내 캐릭터의 자리. 구도와 수는 데스크톱의 BannerLayout.cs 와 같다.
 // 글자는 아무것도 가리지 않고, 내 캐릭터는 일러스트 앞에 서되 얼굴은 가리지 않는다.
-// 자리가 모자라면 일러스트를 오른쪽 밖으로 밀고, 그다음 내 캐릭터를 숨기고, 그래도 일러스트의 얼굴이 잘리면 위아래로 나눈다.
+// 자리가 모자라면 일러스트를 오른쪽 밖으로 밀고, 그다음 줄이고, 그래도 일러스트의 얼굴이 잘리면 위아래로 나눈다.
+// 데스크톱은 그때 내 캐릭터를 숨기지만, 웹은 창이 좁을 때가 많아 글자 위에 작게 세운다.
 
 const THIN_HEIGHT = 84;
 const AFFILIATION_SIZE = 14;
 /** 내 캐릭터의 발이 닿는 높이. 배경의 풀밭이다. */
 const GROUND = 232;
-/** 내 캐릭터는 도트가 고르게 보이도록 원본의 정확히 2배로만 그린다. */
+/** 내 캐릭터는 도트가 고르게 보이도록 원본의 정확히 2배로 그린다. 글자 위에 세울 때만 1배다. */
 const ZOOM = 2;
 /** 원본의 폭과 높이. */
 const LOOK_SIZE = 300;
@@ -37,24 +38,37 @@ const textWidth = (text, nameSize, powerSize) => Math.max(SHIELD + text.name * n
  * body 는 원본에서 내 캐릭터가 차지하는 자리이고 그림이 없으면 null 이다.
  */
 export function full(width, text, face, body) {
-    const isNarrow = width < 600;
-    const powerSize = isNarrow ? 34 : 44;
+    const wide = beside(width, text, face, body, { powerSize: 44, height: 326, y: -22 });
+    if (width >= 600 && (wide.character || !body)) return hidesFace(width, wide.illustration.x, wide.illustration, face) ? stacked(width, text, face, body) : wide;
+    const narrow = beside(width, text, face, body, { powerSize: 34, height: 240, y: 10 });
+    if (width < 480 || hidesFace(width, narrow.illustration.x, narrow.illustration, face)) return stacked(width, text, face, body);
+    narrow.character ??= above(28, 80, narrow.illustration, face, body);
+    return narrow;
+}
+
+/** 글자, 내 캐릭터, 일러스트를 옆으로 나란히 둔다. */
+function beside(width, text, face, body, { powerSize, height, y }) {
     const textRight = 28 + textWidth(text, 30, powerSize);
-    const size = picture(isNarrow ? 240 : 326);
+    const size = picture(height);
     const rest = width - 26 - size.width;
     let left = Math.max(rest, textRight);
     let character = null;
-    if (body && !isNarrow) {
+    if (body) {
         const from = textRight + GAP;
         const drawn = body.width * ZOOM;
         const roomy = Math.max(rest, from + drawn - (face.x - HALF_FACE) * size.width);
         if (roomy - rest <= MAX_PUSH && !hidesFace(width, roomy, size, face)) {
             left = Math.max(roomy, textRight);
-            character = { x: Math.round(Math.max(from, left - drawn - GAP)), y: GROUND - (FEET - body.y) * ZOOM, width: drawn, height: body.height * ZOOM };
+            character = { x: Math.round(Math.max(from, left - drawn - GAP)), y: GROUND - (FEET - body.y) * ZOOM, width: drawn, height: body.height * ZOOM, zoom: ZOOM };
         }
     }
-    if (width < 480 || hidesFace(width, left, size, face)) return stacked(width, text, face);
-    return { powerSize, illustration: { x: left, y: isNarrow ? 10 : -22, ...size }, character, textRight, isStacked: false };
+    return { powerSize, illustration: { x: left, y, ...size }, character, textRight, isStacked: false };
+}
+
+/** 옆에 자리가 없을 때. 글자 위의 빈 곳에 원본 크기로 세운다. ground 는 발이 닿는 높이이고, 일러스트의 얼굴을 가리면 두지 않는다. */
+function above(x, ground, illustration, face, body) {
+    if (!body || x + body.width > illustration.x + (face.x - HALF_FACE) * illustration.width) return null;
+    return { x, y: ground - (FEET - body.y), width: body.width, height: body.height, zoom: 1 };
 }
 
 /** 개요가 아닌 화면의 얇은 배너. 얼굴까지 보일 자리가 없으면 일러스트를 두지 않는다. */
@@ -69,12 +83,13 @@ export function thin(width, text, face) {
 }
 
 /** 일러스트는 오른쪽 위에, 글자는 아래에 둔다. */
-function stacked(width, text, face) {
+function stacked(width, text, face, body) {
     const size = picture(200);
+    const illustration = { x: width - size.width + 10, y: Math.min(-4, STACKED_FACE - face.y * size.height), ...size };
     return {
         powerSize: Math.min(34, Math.max(24, (width - 40) / Math.max(1, text.power))),
-        illustration: { x: width - size.width + 10, y: Math.min(-4, STACKED_FACE - face.y * size.height), ...size },
-        character: null,
+        illustration,
+        character: above(20, 96, illustration, face, body),
         textRight: width,
         isStacked: true,
     };
@@ -98,12 +113,15 @@ export function watchBanner(banner) {
 /**
  * 캐릭터가 차지하는 자리를 재려면 그림의 점을 읽어야 해 CORS 로 받는다. 그런데 넥슨은 CDN 에 없는 그림을 CORS 로 부르면 빈 그림을 주고,
  * CDN 이 그것을 몇 시간씩 남겨 그냥 불러도 빈 그림이 온다. 그냥 먼저 받아 CDN 에 제 그림이 남게 한다.
+ * 이미 빈 그림이 남은 것은 선 자세의 다음 프레임으로 부른다. CDN 에 따로 남아 제 그림이 온다.
  */
-function loadLook(look) {
-    const { address } = look.dataset;
+function loadLook(look, address = look.dataset.address, next = nextFrame(address)) {
     const plain = new Image();
     plain.addEventListener("load", () => {
-        if (!isLook(plain)) return;
+        if (!isLook(plain)) {
+            if (next) loadLook(look, next, null);
+            return;
+        }
         // CORS 로는 받지 못하면 점을 읽는 것만 포기하고 그림은 보인다.
         const giveUp = () => look.removeAttribute("crossorigin");
         look.addEventListener("error", giveUp, { once: true });
@@ -114,6 +132,12 @@ function loadLook(look) {
         look.src = address;
     });
     plain.src = address;
+}
+
+function nextFrame(address) {
+    const url = new URL(address);
+    url.searchParams.set("action", "A00.1");
+    return url.href;
 }
 
 /** 폭이나 글자가 바뀐 뒤에 부른다. */
@@ -134,10 +158,10 @@ export function arrange(banner) {
     if (layout.powerSize) banner.querySelector(".power").style.fontSize = `${layout.powerSize}px`;
     place(banner.querySelector(".illustration"), layout.illustration);
     place(look, layout.character && {
-        x: layout.character.x - body.x * ZOOM,
-        y: layout.character.y - body.y * ZOOM,
-        width: look.naturalWidth * ZOOM,
-        height: look.naturalHeight * ZOOM,
+        x: layout.character.x - body.x * layout.character.zoom,
+        y: layout.character.y - body.y * layout.character.zoom,
+        width: look.naturalWidth * layout.character.zoom,
+        height: look.naturalHeight * layout.character.zoom,
     });
 }
 
