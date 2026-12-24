@@ -112,6 +112,8 @@ await once(server, "listening");
 
 chrome = spawn(CHROME, [
     "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${PROFILE}`, "--no-first-run", "--disable-component-update",
+    // 리눅스의 창 없는 Chrome 은 마우스가 없다고 알린다. 올려 보는 시험을 하게 있다고 정한다.
+    "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
     "--ignore-certificate-errors", `--host-resolver-rules=${["open.api.nexon.com", ...HOMEPAGES].map(host => `MAP ${host}:443 127.0.0.1:${server.address().port}`)}`, "about:blank"], { stdio: "ignore" });
 chrome.on("exit", () => { throw new Error("Chrome 이 꺼졌습니다."); });
 let target;
@@ -300,7 +302,7 @@ ok("칸에 이름이 뜸", await ev(`${gear.slot("모자")}.title`) === "모자:
 ok("비교 세 줄", await gear.rows() === "1 적용 중,시험용 무기 1,★8,유니크|2,시험용 무기 2,★13,레어|3,시험용 무기 3,★4,에픽" || await gear.rows());
 await loaded(); ok("숨은 프리셋의 그림은 아직 받지 않음", await ev(`[...document.querySelectorAll(".preset[hidden] img")].length > 40 && [...document.querySelectorAll(".preset[hidden] img")].every(x => !x.complete)`));
 await gear.pick("모자"); ok("칸을 누르면 상세가 바뀜", await gear.detail() === "시험용 모자 1" && await gear.chosen() === "모자");
-ok("기간은 보는 곳의 시각", (await text(".detail:not([hidden]) .expiry")) === await ev(`(() => { const t = new Date("2030-01-02T23:59+09:00"), two = n => String(n).padStart(2, "0"); return \`${"${t.getFullYear()}년 ${t.getMonth() + 1}월 ${t.getDate()}일 ${two(t.getHours())}:${two(t.getMinutes())}까지"}\`; })()`), await text(".detail:not([hidden]) .expiry"));
+ok("기간은 한국 시각", await text(".detail:not([hidden]) .expiry") === "2030년 1월 2일 23:59까지", await text(".detail:not([hidden]) .expiry"));
 await gear.preset(2); ok("프리셋을 바꿔도 자리가 남음", await gear.detail() === "시험용 모자 2" && await gear.chosen() === "모자" && await text(".preset:not([hidden]) .difference") === "프리셋 1과 다른 자리 25곳을 점으로 표시했습니다." || await text(".preset:not([hidden]) .difference"));
 ok("점 25", await ev(`document.querySelectorAll(".preset:not([hidden]) .differs").length`) === 25); await loaded(); await shot("equipment-preset2-1200");
 await click("#tab-overview"); await click("#tab-equipment"); ok("다른 탭에 다녀와도 고른 것이 남음", await gear.detail() === "시험용 모자 2");
