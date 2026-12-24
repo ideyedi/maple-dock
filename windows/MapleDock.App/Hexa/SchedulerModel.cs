@@ -21,10 +21,13 @@ public enum BossFilter
 internal sealed record BossFilterTab(BossFilter Filter, string Title, bool IsSelected);
 
 /// <param name="Name">칸에 보일 이름. 되풀이되는 말머리는 뗀다.</param>
+/// <param name="Difficulty">보스의 난이도. 보스가 아니면 null.</param>
 /// <param name="FullName">받은 그대로의 이름. 툴팁에 보인다.</param>
 internal sealed record SchedulerEntryRow(
     string Name,
     string FullName,
+    string? Difficulty,
+    IBrush DifficultyBrush,
     string? Detail,
     string? CountText,
     bool IsComplete,
@@ -33,17 +36,23 @@ internal sealed record SchedulerEntryRow(
     BossCutCell? Cut = null)
 {
     public bool HasDetail => Detail is not null;
+    public bool HasDifficulty => Difficulty is not null;
+    /// <summary>얼굴 그림이 없는 보스에 대신 둔다.</summary>
+    public string Initial => FullName.Length > 0 ? FullName[..1] : "";
+    /// <summary>끝낸 보스는 이름처럼 얼굴도 흐리게 한다.</summary>
+    public double PortraitOpacity => IsComplete ? 0.45 : 1;
     public bool HasCount => CountText is not null;
 
     public static SchedulerEntryRow From(SchedulerEntry entry, IReadOnlyDictionary<string, string> names, BossCutCell? cut)
     {
         var detailParts = new List<string>();
-        if (entry.DifficultyLabel is { Length: > 0 } difficulty) detailParts.Add(difficulty);
         if (entry.CycleLabel is { } cycle) detailParts.Add(cycle);
         if (cut?.Shortage is { } shortage) detailParts.Add(shortage);
         return new SchedulerEntryRow(
             names.GetValueOrDefault(entry.Name, entry.Name),
             entry.Name,
+            entry.DifficultyLabel is { Length: > 0 } difficulty ? difficulty : null,
+            ThemeBrushes.Difficulty(entry.Difficulty),
             detailParts.Count > 0 ? string.Join(" · ", detailParts) : null,
             entry.CountText,
             entry.IsComplete,
@@ -67,6 +76,9 @@ internal sealed record SchedulerSectionModel(
     /// <summary>레벨이 낮은 캐릭터는 보스가 있어도 전체가 0 으로 온다.</summary>
     public bool HasProgress => Total > 0;
     public bool IsEmpty => Entries.Count == 0;
+    /// <summary>보스는 얼굴이 있는 큰 칸으로 그린다.</summary>
+    public IReadOnlyList<SchedulerEntryRow> Bosses => ShowsBossFilters ? Entries : [];
+    public IReadOnlyList<SchedulerEntryRow> Contents => ShowsBossFilters ? [] : Entries;
 }
 
 internal sealed partial class SchedulerModel : ObservableObject

@@ -6,16 +6,20 @@ using MapleDock.Core.Models;
 
 namespace MapleDock.App.Hexa;
 
-/// <param name="Text">"갈림"이나 "흙도핑 갈림"처럼 짧게.</param>
+/// <param name="Text">"부족"이나 "흙도핑 부족"처럼 짧게.</param>
 internal sealed record BossCutLine(string Text, IBrush Brush);
 
+/// <summary>도핑 하나의 필요 전투력과, 내 전투력과 견준 결과.</summary>
+/// <param name="Range">"3,800만~5,100만"처럼 필요 전투력.</param>
+internal sealed record BossCutRow(string Doping, string Range, string Verdict, IBrush Brush);
+
 /// <summary>보스 한 칸에 보일 보스컷.</summary>
-/// <param name="Lines">내 전투력과 견준 결과. 노도핑과 흙도핑이 같으면 하나만 둔다.</param>
-/// <param name="Ranges">"노도핑 3,800만~5,100만"처럼 필요 전투력. 셈할 수 없으면 비운다.</param>
+/// <param name="Rows">노도핑과 흙도핑. 필요 전투력을 보이지 않는 보스면 비운다.</param>
+/// <param name="Lines">필요 전투력 없이 결과나 까닭만 말할 때. Rows 가 있으면 비운다. 노도핑과 흙도핑이 같으면 하나만 둔다.</param>
 /// <param name="Shortage">"포스 -180"처럼 짧게. 모자라지 않으면 null.</param>
-internal sealed record BossCutCell(IReadOnlyList<BossCutLine> Lines, IReadOnlyList<string> Ranges, string Tip, string? Shortage, bool IsWorthTrying)
+internal sealed record BossCutCell(IReadOnlyList<BossCutRow> Rows, IReadOnlyList<BossCutLine> Lines, string Tip, string? Shortage, bool IsWorthTrying)
 {
-    public bool HasRanges => Ranges.Count > 0;
+    public bool HasRows => Rows.Count > 0;
 }
 
 /// <summary>이 캐릭터의 스탯으로 보스마다 필요한 전투력을 셈한다.</summary>
@@ -85,19 +89,31 @@ internal sealed class BossCutModel(BossTable table, CombatState state, string jo
         // 식이 맞지 않는 보스는 노도핑으로도 아주 크게 남거나 흙도핑으로도 아주 모자랄 때만 결과를 말한다.
         if (!hasCut && none.Verdict != BossVerdict.Ample && cheap.Verdict != BossVerdict.Short) return Blocked("어림 못 함", string.Join('\n', tips), shortage);
         return new BossCutCell(
-            none.Verdict == cheap.Verdict ? [Line("", none)] : [Line("노도핑 ", none), Line("흙도핑 ", cheap)],
-            hasCut ? [$"노도핑 {Range(none)}", $"흙도핑 {Range(cheap)}"] : [],
+            hasCut ? [Row("노도핑", none), Row("흙도핑", cheap)] : [],
+            hasCut ? [] : none.Verdict == cheap.Verdict ? [Line("", none)] : [Line("노도핑 ", none), Line("흙도핑 ", cheap)],
             string.Join('\n', tips), shortage, cheap.Verdict is BossVerdict.Ample or BossVerdict.Varies);
     }
 
-    private static BossCutCell Blocked(string text, string tip, string? shortage) => new([new BossCutLine(text, ThemeBrushes.Secondary)], [], tip, shortage, false);
+    private static BossCutCell Blocked(string text, string tip, string? shortage) => new([], [new BossCutLine(text, ThemeBrushes.Secondary)], tip, shortage, false);
 
-    private static BossCutLine Line(string doping, BossCut cut) => cut.Verdict switch
+    private static BossCutRow Row(string doping, BossCut cut)
     {
-        BossVerdict.Ample => new($"{doping}넉넉함", ThemeBrushes.Gain),
-        BossVerdict.Varies => new($"{doping}갈림", ThemeBrushes.Star),
-        BossVerdict.Tight => new($"{doping}빠듯함", ThemeBrushes.Maple),
-        _ => new($"{doping}부족", ThemeBrushes.Secondary),
+        var (text, brush) = Verdict(cut);
+        return new(doping, Range(cut), text, brush);
+    }
+
+    private static BossCutLine Line(string doping, BossCut cut)
+    {
+        var (text, brush) = Verdict(cut);
+        return new(doping + text, brush);
+    }
+
+    private static (string Text, IBrush Brush) Verdict(BossCut cut) => cut.Verdict switch
+    {
+        BossVerdict.Ample => ("넉넉함", ThemeBrushes.Gain),
+        BossVerdict.Varies => ("갈림", ThemeBrushes.Star),
+        BossVerdict.Tight => ("빠듯함", ThemeBrushes.Maple),
+        _ => ("부족", ThemeBrushes.Secondary),
     };
 
     private static string Range(BossCut cut) => $"{PowerLabel(cut.Low, 2)}~{PowerLabel(cut.High, 2)}";

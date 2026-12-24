@@ -344,14 +344,14 @@ public class CharacterModelTests : StoreTests
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
         var content = Assert.IsType<SchedulerModel>(model.PageContent);
         var before = Cell();
-        Assert.Equal("부족", before.Lines.Single().Text);
+        Assert.Equal(["부족", "부족"], before.Rows.Select(row => row.Verdict));
 
         await store.SaveLatestAsync(Stub.Utf8(Stats(900_000_000)), CharacterResource.Stat, "a", DateTimeOffset.UtcNow);
         await model.ReloadAsync();
         Assert.Same(content, model.PageContent);
-        Assert.Equal("넉넉함", Cell().Lines.Single().Text);
+        Assert.Equal(["넉넉함", "넉넉함"], Cell().Rows.Select(row => row.Verdict));
         // 필요 전투력은 내 전투력이 아니라 레벨·방어율 무시·포스로 정해진다.
-        Assert.Equal(before.Ranges, Cell().Ranges);
+        Assert.Equal(before.Rows.Select(row => row.Range), Cell().Rows.Select(row => row.Range));
 
         BossCutCell Cell() => content.Sections.Single().Entries.Single().Cut!;
     }

@@ -55,12 +55,25 @@ public sealed class RemoteImage : Image
     }
 
     /// <summary>주소는 서버 응답에서 온다. 응답이 잘못돼도 다른 곳에 접속하지 않게 넥슨의 https 주소만 받고, 다른 주소로 돌리는 응답은 따라가지 않는다.</summary>
-    internal static async Task<Bitmap?> FetchBitmap(Uri address)
+    internal static async Task<byte[]?> FetchBytes(Uri address)
     {
         if (address.Scheme != Uri.UriSchemeHttps || !IsNexon(address.IdnHost)) return null;
         try
         {
-            return new Bitmap(new MemoryStream(await Client.GetByteArrayAsync(address)));
+            return await Client.GetByteArrayAsync(address);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    internal static async Task<Bitmap?> FetchBitmap(Uri address)
+    {
+        if (await FetchBytes(address) is not { } body) return null;
+        try
+        {
+            return new Bitmap(new MemoryStream(body));
         }
         catch (Exception)
         {

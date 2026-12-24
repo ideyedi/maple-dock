@@ -90,8 +90,8 @@ public class SchedulerModelTests
     public void 필요한_전투력과_견준_결과가_칸에_보인다()
     {
         var model = new SchedulerModel(Bosses, Cut(State));
-        Assert.Equal(["갈림"], Lines(model, "진 힐라"));
-        Assert.Collection(Row(model, "진 힐라").Cut!.Ranges, none => Assert.StartsWith("노도핑 ", none), cheap => Assert.StartsWith("흙도핑 ", cheap));
+        Assert.Equal(["노도핑 갈림", "흙도핑 갈림"], Lines(model, "진 힐라"));
+        Assert.All(Row(model, "진 힐라").Cut!.Rows, row => Assert.Matches("^[0-9.,]+[만억]~[0-9.,]+[만억]$", row.Range));
         Assert.Contains("풀도핑 ", Row(model, "진 힐라").Cut!.Tip);
         Assert.Contains("기록 6건", Row(model, "진 힐라").Cut!.Tip);
         Assert.Equal(["입장 295"], Lines(model, "유피테르"));
@@ -114,7 +114,7 @@ public class SchedulerModelTests
     public void 식이_맞지_않는_보스는_아주_크게_남거나_모자랄_때만_결과를_말한다()
     {
         var cell = Row(new SchedulerModel(Bosses, Cut(State)), "루시드").Cut!;
-        Assert.Empty(cell.Ranges);
+        Assert.Empty(cell.Rows);
         Assert.Equal("어림 못 함", cell.Lines.Single().Text);
         Assert.False(cell.IsWorthTrying);
         Assert.Contains("45초", cell.Tip);
@@ -137,9 +137,9 @@ public class SchedulerModelTests
     public void 포스가_모자라거나_방어율_무시가_모자라면_그렇게_적고_컷을_셈하지_않는다()
     {
         var model = new SchedulerModel(Bosses, Cut(new(265, 80, 400, 200, 50_000_000)));
-        Assert.Equal("하드 · 주간 · 포스 -500", Row(model, "진 힐라").Detail);
+        Assert.Equal(("하드", "주간 · 포스 -500"), (Row(model, "진 힐라").Difficulty, Row(model, "진 힐라").Detail));
         Assert.Equal(["방무 부족"], Lines(model, "선택받은 세렌"));
-        Assert.Empty(Row(model, "선택받은 세렌").Cut!.Ranges);
+        Assert.Empty(Row(model, "선택받은 세렌").Cut!.Rows);
         Assert.Equal(["포스 부족"], Lines(new SchedulerModel(Bosses, Cut(State with { Arcane = 200 })), "진 힐라"));
     }
 
@@ -182,7 +182,7 @@ public class SchedulerModelTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var shown = window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible && control is Button or TextBlock).ToList();
-        Assert.Contains(shown.OfType<TextBlock>(), text => text.Text?.StartsWith("흙도핑 ", StringComparison.Ordinal) == true);
+        Assert.Contains(shown.OfType<TextBlock>(), text => text.Text == "흙도핑");
         Assert.Empty(shown.Where(control => control.TranslatePoint(new(control.Bounds.Width, 0), window)!.Value.X > width).Select(control => $"{control.GetType().Name} {(control as TextBlock)?.Text}"));
         window.Close();
     }
@@ -211,7 +211,8 @@ public class SchedulerModelTests
 
     private static SchedulerEntryRow Row(SchedulerModel model, string name) => model.Sections.Single().Entries.Single(row => row.FullName == name);
 
-    private static IEnumerable<string> Lines(SchedulerModel model, string name) => Row(model, name).Cut!.Lines.Select(line => line.Text);
+    private static IEnumerable<string> Lines(SchedulerModel model, string name) => Row(model, name).Cut is { } cut
+        ? [.. cut.Rows.Select(row => $"{row.Doping} {row.Verdict}"), .. cut.Lines.Select(line => line.Text)] : (string[])[];
 
     private static SchedulerModel Model(IEnumerable<string> daily) =>
         new(new CharacterScheduler([.. daily.Select(name => Entry(name, isRegistered: true))], [], [], null, null));

@@ -14,7 +14,6 @@
 
 | 일 | 브랜치 | 만지는 곳 |
 |---|---|---|
-| 일정 탭의 보스 칸을 얼굴 그림이 있는 프로필 모양으로 정리 | `feature/boss-profile` | `windows/MapleDock.App/Hexa/`, `Shared/MapleImage.cs`, `Shared/RemoteImage.cs` |
 | 인프라 | 시작할 때 적는다 | 시작할 때 적는다 |
 
 ## 전할 말
