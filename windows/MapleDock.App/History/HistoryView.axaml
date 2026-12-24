@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:history="using:MapleDock.App.History"
+             xmlns:shared="using:MapleDock.App.Shared"
              x:Class="MapleDock.App.History.HistoryView"
              x:DataType="history:HistoryModel">
   <UserControl.Styles>
@@ -32,19 +33,19 @@
     <ScrollViewer IsVisible="{Binding HasRows}">
       <StackPanel Margin="16" Spacing="12">
         <!-- 기록이 있는 기간에 전투력이 무엇 때문에 얼마나 달라졌는지. -->
-        <Border x:Name="PowerSummary" Classes="panel" IsVisible="{Binding HasSummary}">
+        <Border x:Name="PowerSummary" Classes="panel" IsVisible="{Binding Summary, Converter={x:Static ObjectConverters.IsNotNull}}">
           <StackPanel Spacing="16">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Classes="section" Text="전투력 변화" />
-              <TextBlock Grid.Column="1" Classes="muted number" Text="{Binding PeriodText}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Classes="muted number" Text="{Binding Summary?.PeriodText}" VerticalAlignment="Center" />
             </Grid>
             <WrapPanel>
               <StackPanel Spacing="2" Margin="0,0,40,8">
                 <TextBlock Classes="secondary" FontSize="12" Text="합계" />
                 <TextBlock x:Name="PowerTotal" Classes="number" FontSize="24" FontWeight="SemiBold"
-                           Text="{Binding TotalText}" Foreground="{Binding TotalBrush}" />
+                           Text="{Binding Summary?.TotalText}" Foreground="{Binding Summary?.Total, Converter={x:Static shared:ThemeBrushes.Change}}" />
               </StackPanel>
-              <ItemsControl ItemsSource="{Binding Shares}" VerticalAlignment="Bottom">
+              <ItemsControl ItemsSource="{Binding Summary?.Shares}" VerticalAlignment="Bottom">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
@@ -59,10 +60,10 @@
               </ItemsControl>
             </WrapPanel>
 
-            <StackPanel Spacing="8" IsVisible="{Binding HasLargest}">
+            <StackPanel Spacing="8" IsVisible="{Binding Summary?.HasLargest}">
               <Border Height="1" Background="{StaticResource LineBrush}" />
               <TextBlock Classes="secondary" FontSize="12" Text="가장 크게 오른 날" />
-              <ItemsControl ItemsSource="{Binding Largest}">
+              <ItemsControl ItemsSource="{Binding Summary?.Largest}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
@@ -78,12 +79,12 @@
               </ItemsControl>
             </StackPanel>
 
-            <TextBlock x:Name="SkippedText" Classes="secondary" FontSize="12" TextWrapping="Wrap" Text="{Binding SkippedText}"
-                       IsVisible="{Binding SkippedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock x:Name="SkippedText" Classes="secondary" FontSize="12" TextWrapping="Wrap" Text="{Binding Summary?.SkippedText}"
+                       IsVisible="{Binding Summary?.SkippedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock x:Name="MissingText" Classes="secondary" FontSize="12" TextWrapping="Wrap" Text="{Binding MissingText}"
                        IsVisible="{Binding MissingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
-                       Text="앞 기록과 같은 프리셋인 날끼리만 견줍니다. 유니온·어빌리티·스킬처럼 기록에 남지 않는 변화는 '그 밖'에 들어갑니다." />
+                       Text="{x:Static history:HistorySummary.Note}" />
           </StackPanel>
         </Border>
 
@@ -110,7 +111,7 @@
                         <TextBlock Classes="number" FontWeight="SemiBold" Text="{Binding DateText}" Width="170" VerticalAlignment="Center" />
                         <TextBlock Classes="number" Text="{Binding LevelText}" Width="130" VerticalAlignment="Center" />
                         <TextBlock Classes="number" Text="{Binding PowerText}" VerticalAlignment="Center" />
-                        <TextBlock Classes="number" Text="{Binding PowerChange}" Foreground="{Binding PowerBrush}"
+                        <TextBlock Classes="number" Text="{Binding PowerChange}" Foreground="{Binding PowerDelta, Converter={x:Static shared:ThemeBrushes.Change}}"
                                    VerticalAlignment="Center" IsVisible="{Binding HasPowerChange}" />
                         <TextBlock Classes="muted" Text="{Binding CauseText}" VerticalAlignment="Center"
                                    IsVisible="{Binding HasCause}" />
@@ -146,7 +147,7 @@
                                 </ItemsControl.ItemTemplate>
                               </ItemsControl>
                             </StackPanel>
-                            <TextBlock Grid.Column="2" Classes="number" Text="{Binding PowerText}" Foreground="{Binding PowerBrush}"
+                            <TextBlock Grid.Column="2" Classes="number" Text="{Binding PowerText}" Foreground="{Binding PowerDelta, Converter={x:Static shared:ThemeBrushes.Change}}"
                                        IsVisible="{Binding HasPowerText}" />
                             <TextBlock Grid.Column="3" Classes="muted" Text="{Binding PresetText}" IsVisible="{Binding HasPresetText}" />
                           </Grid>

@@ -42,7 +42,7 @@
 
 1. **재기.** 실제 키로 90일 270건을 이어 받아 429 횟수, 걸린 시간, 넥슨 통계에 잡힌 건수, 접속하지 않은 날의 응답을 본다. 429 가 잦으면 간격부터 늘린다. 수백 건을 이어 받아도 되는지는 아직 아무도 재지 않았다.
 2. **성장 탭.** 저장, 채우기, 프리셋별 선, 심볼·HEXA 까지. 지금 공개된 Core 로 만들 수 있고 이것만으로 병합할 수 있다. 심볼·HEXA 는 기록 탭이 생길 때까지 화면에 쓰이지 않지만, 셈과 문구가 데스크톱과 같도록 함께 넣는다.
-3. **기록 탭.** 아래 "앱 쪽에 부탁할 것"이 끝난 뒤.
+3. **기록 탭.** 쓸 함수와 글은 아래 "앱 쪽에 부탁할 것"에 있다.
 4. **이날 보기.** 그날의 3건을 다시 받아 개요와 장비를 그리고 날짜 줄(앞 기록, 날짜, 뒤 기록, `최신 값 보기`)을 둔다. 저장한 줄은 필드를 줄인 것이라 그것으로는 그릴 수 없다. 그때까지 버튼을 그리지 않는다.
 
 ## 부르는 API
@@ -145,11 +145,11 @@
 
 `details` 는 그날 이미 받은 심볼·HEXA 의 이름이다. 장비를 싣지 않아 전체 기간도 233KB, `{` 2,200개로 지금 상한 안이다.
 
-- `days` 의 값은 `Endpoint.Decode` 로 풀지 않는다. 빈 값이 오류가 된다. 하루마다 `DailyRecord` 를 만들고, 읽지 못했거나 범위를 벗어난 값(레벨 0~1,000, 경험치 0~100, 전투력 0~1,000조)은 null 로 둔다. `DailyHistory.cs` 의 `SaveSummary` 와 같은 규칙이다.
+- `days` 의 값은 `Endpoint.Decode` 로 풀지 않는다. 빈 값이 오류가 된다. 하루마다 `DailyRecord` 를 만들고, 읽지 못했거나 범위를 벗어난 값(레벨 0~1,000, 경험치 0~100, 전투력 0~1,000조)은 null 로 둔다. `DaySummary` 가 이 규칙이다.
 - 날짜는 `GameDate.Parse` 로 읽는다. 2023-12-21 부터 `GameDate.LatestRecorded` 까지가 아니거나 겹치면 400. 이것으로 날수도 묶인다.
 - 기간의 첫날은 `HistoryRange.FirstDay` 이고 가장 이른 날은 생성일과 2023-12-21 가운데 늦은 쪽이다.
 - 하루 성장량은 **전체 기록으로** `DailyGrowth.From` 을 부른 뒤 기간으로 자른다. 먼저 자르면 첫 막대가 빠진다.
-- 심볼·HEXA 를 받을 날은 `PowerGain.From(new DayLog(뒤, 앞, [], [], []))` 이 null 이 아닌 이웃한 두 기록이다. 기간에 드는지는 뒤의 날로 보고 앞 기록은 기간 밖이어도 넣는다. 심볼은 200, HEXA 둘은 260 레벨부터이고 레벨을 모르는 날은 받는다. `details` 에 있는 것과 `absent` 인 날은 뺀다(`PowerDetail.cs` 의 `PowerDetails`).
+- 심볼·HEXA 를 받을 날은 `PowerGain.From(new DayLog(뒤, 앞, [], [], []))` 이 null 이 아닌 이웃한 두 기록이다. 기간에 드는지는 뒤의 날로 보고 앞 기록은 기간 밖이어도 넣는다. 심볼은 200, HEXA 둘은 260 레벨부터이고 레벨을 모르는 날은 받는다. `details` 에 있는 것과 `absent` 인 날은 뺀다(`PowerDetail.From`).
 
 ### `POST /fragments/history`
 
@@ -235,7 +235,7 @@ function pack(basic, days) {
 
 ### 기록
 
-문구의 원본은 `HistoryModel.cs` 다. 요약, 장비, 심볼·HEXA 를 견주는 규칙은 Core 에 있다.
+문구는 `HistoryText.cs` 를 연결해 쓴다. 요약, 장비, 심볼·HEXA 를 견주는 규칙은 Core 에 있다.
 
 - 저장된 모든 날을 최근 날부터 보인다. 서버가 모든 줄을 그리고 브라우저가 60줄까지 보인다. `이전 기록 더 보기 (N일 남음)` 은 120줄씩 늘리고, `달라진 날만 보기` 를 바꾸면 60줄로 돌아간다.
 - 요약 카드는 견줄 수 있는 날이 하나라도 있을 때만 보인다. 심볼·HEXA 가 없는 날의 수는 고른 기간이 아니라 전체에서 센다.
@@ -252,12 +252,18 @@ function pack(basic, days) {
 
 ## 앱 쪽에 부탁할 것
 
-웹 쪽은 `windows/` 를 고치지 않는다. [status.md](../status.md)의 "앱을 맡은 쪽에"에 옮겨 적는다. `main` 에는 아직 없다.
+둘 다 됐다(2026-12-24). 날을 견주는 규칙과 글이 SQLite 와 `IBrush` 를 모르고, 데스크톱도 같은 것을 쓴다. `MapleDock.Core` 의 internal 은 `MapleDock.Web` 에 열려 있다.
 
-1. **날짜를 견주는 코드를 SQLite 에서 떼기.** `SnapshotStore.DayLogsAsync` 의 날끼리 견주는 부분, `SaveSummary` 가 응답에서 값을 뽑는 부분, `PowerDetails` 가 날을 고르는 부분을 SQLite 를 모르는 함수로 떼고 `MapleDock.Core.csproj` 의 `InternalsVisibleTo` 에 `MapleDock.Web` 을 더한다. 저장소도 그 함수를 쓴다.
-2. **글을 `IBrush` 에서 떼기.** `HistoryModel.cs` 의 `PowerWording`, `DayRowModel`, `ChangeLineModel` 을 `IBrush` 가 없는 파일로 뗀다. 웹이 연결해 쓴다.
+| 쓰는 것 | 하는 일 |
+|---|---|
+| `DaySummary.Level`, `CombatPower`, `Gear` | `basic`, `stat`, `item-equipment` 응답에서 쓰는 값만 뽑는다. 범위를 벗어난 값은 null |
+| `LevelText.Symbols`, `Cores`, `Stats` | `symbol-equipment`, `hexamatrix`, `hexamatrix-stat` 에서 레벨을 뽑는다. 받지 않은 날은 부르지 않고 null 로 둔다 |
+| `JsonReading.ParseOrDefault(body, 읽는 함수)` | 풀리지 않는 응답을 빈 값으로 친다. 위의 함수는 모두 이것으로 부른다 |
+| `DayLog.From(days)` | 날짜순 `DayState` 를 받아 최근 날부터 변화를 돌려준다. 장비가 앞날과 같은 것을 알면 같은 목록(같은 참조)을 넘긴다. 그러면 견주지 않는다 |
+| `PowerDetail.From(records, first, last, absent, saved)` | 심볼·HEXA 를 더 받을 날. `records` 는 기간으로 자르지 않은 모든 기록이다 |
+| `History/HistoryText.cs` | 기록 탭의 글: 요약(`HistorySummary`), 하루 한 줄(`DayRowModel`), 바뀐 것 한 줄(`ChangeLineModel`). 웹이 연결해 쓴다. 색은 `PowerDelta`, `Total` 의 부호를 보고 웹에서 정한다. `Shared/GameDateText.cs` 가 함께 있어야 한다 |
 
-기다리는 동안 웹에 베끼지 않는다. 두 벌이 되면 한쪽만 고쳐진다. 성장 탭이 잠시 갖는 것은 값 읽기와 날 고르기 30줄쯤이고 1번이 오면 지운다.
+같은 응답이면 저장소를 거친 것과 같은지는 `DayLogTests` 의 `저장소_없이_응답에서_만들어도_같다` 가 본다.
 
 ## 만질 파일
 
@@ -271,8 +277,8 @@ function pack(basic, days) {
 | `wwwroot/app.css` | 기간 줄(`.choices`), 차트, 날짜 줄, `<progress>` | 겹침 |
 | `Components/Home.razor` | `Pages` 에 `growth` `성장`, `history` `기록`(데스크톱 차례로 HEXA 다음, 만료 앞), `Modules` 에 새 모듈 둘, 키 안내 문장 | 겹침 |
 | `Fragments.cs` | 조각 둘, 상한을 인자로 | 겹침 |
-| `MapleDock.Web.csproj` | `Growth/HistoryRange.cs`, `Shared/GameDateText.cs` 연결. 그림 `Menu/growth.png`, `Menu/history.png`, `Empty/history.webp` | 겹침 |
-| `web/Dockerfile.dockerignore`, `.github/workflows/web.yml` 의 `paths` 두 곳 | 연결한 `.cs` 둘. 그림은 `Assets` 전체가 이미 들어 있다 | 겹침 |
+| `MapleDock.Web.csproj` | `Growth/HistoryRange.cs`, `Shared/GameDateText.cs`, `History/HistoryText.cs` 연결. 그림 `Menu/growth.png`, `Menu/history.png`, `Empty/history.webp` | 겹침 |
+| `web/Dockerfile.dockerignore`, `.github/workflows/web.yml` 의 `paths` 두 곳 | 연결한 `.cs` 셋. 그림은 `Assets` 전체가 이미 들어 있다 | 겹침 |
 | `docs/design.md`, `docs/plan.md`, `docs/status.md`, `web/README.md` | 저장하는 것과 지우는 때, 연결한 파일, 부탁할 것 | 겹침 |
 
 웹 서버의 시간대는 상관없다. `GameDate` 가 한국 날짜를 스스로 센다. `GameDateText` 의 `LocalTimeText` 만 서버 시간대를 쓰므로 부르지 않는다.

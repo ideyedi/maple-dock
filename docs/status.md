@@ -32,6 +32,8 @@
   - 만료: `ItemExpiry` 의 `BadgeText`, `DateText`, `DaysLeft` 와 `ExpirationItem.Urgency`. 서버의 시간대와 관계없이 한국 시각이다.
   - 일정 이름: `SchedulerNames.Shorten`. 거르기 전의 묶음을 통째로 넘겨야 필터를 바꿔도 이름이 그대로다.
   - 장비: `ItemEquipment` 의 `Preset`, `PresetTitle`, `DifferenceText`, `ComparePresets`, 칸의 점은 `EquippedItem.IsSameGear`, 상세와 옵션 표는 `ItemDetail.From`. 색은 등급 이름을 보고 웹에서 정한다. `Equipment/EquipmentSlots.cs` 와 `Overview/StatGroup.cs` 는 웹이 연결해 쓰므로 옮기지 않았다.
+- **기록 탭에 쓸 것을 떼었다:** 날끼리 견주기(`DayLog.From`), 응답에서 값 뽑기(`DaySummary`, `LevelText`), 심볼·HEXA 를 더 받을 날(`PowerDetail.From`)이 SQLite 를 모르고, 기록 탭의 글은 `History/HistoryText.cs` 를 연결해 쓰면 된다. Core 의 internal 도 웹에 열었다. 쓰는 법은 [web-tabs/history.md](web-tabs/history.md#앱-쪽에-부탁할-것)에 있다.
+- **보스컷의 출처 글이 터치에도 맞다:** "마우스를 올리거나 칸을 누르면"으로 고쳤다(`BossCutText.Source`).
 - **일정은 오래되면 다시 받는다:** 탭을 열거나 창으로 돌아올 때 15분이 지났으면 일정 한 건만 부른다. 웹도 같은 규칙이면 된다.
 
 앱을 맡은 쪽에 (2026-12-24):
@@ -43,7 +45,6 @@
 - **스킬 탭을 웹에 옮겨 적었다:** 고르기와 검색(`SkillsModel` 의 `Rebuild`, `Update`, `Matches`)은 시험이 잡지 못한다. 묶음 이름(`TitleForGradeKey`, `ShortTitleForTitle`)은 웹 시험이 `SkillsModel.cs` 를 읽어 견준다. 이 둘을 Core 로 옮겨 주면 가져다 쓴다(급하지 않다).
 - **스킬 설명의 `secondary` 가 화면에 듣지 않는 것으로 보인다:** `SkillsView.axaml` 은 설명에 `secondary` 를 달았지만 캡처에서는 효과와 같은 색이다. 웹은 보이는 대로 맞췄다.
 - **강화 통계의 안내가 바로 지워지는 것으로 보인다:** `EnhancementModel.RunFetchAsync` 가 멈춤이나 실패를 `Notice` 에 적은 뒤, `finally` 에서 부르는 `LoadAsync` 가 `Notice` 를 비운다. 코드로만 읽었고 화면에서 보지는 않았다.
-- **기록 탭을 웹에 만들려면 Core 가 필요하다(급하지 않다):** 날끼리 견주는 부분(`SnapshotStore.DayLogsAsync`, `SaveSummary`, `PowerDetails`)을 SQLite 를 모르는 함수로, `HistoryModel.cs` 의 문구를 `IBrush` 가 없는 파일로 떼어 주면 웹이 가져다 쓴다. 자세한 것은 [web-tabs/history.md](web-tabs/history.md#앱-쪽에-부탁할-것)에 있다. 그때까지 웹에 베끼지 않는다.
 - **데스크톱의 원칙은 그대로다:** 서버를 두지 않고 키와 자료를 기기 밖으로 보내지 않는다. 웹의 원칙은 [plan.md](plan.md)의 "지키는 것"에 따로 적었다.
 
 ## 다음에 할 것

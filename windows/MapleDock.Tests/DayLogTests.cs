@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
@@ -172,5 +173,57 @@ public class DayLogTests : StoreTests
                 new PowerShare(PowerCause.Mixed, 100, 1), new PowerShare(PowerCause.Other, 10, 1),
             ],
             PowerGainSummary.From(logs).Shares);
+    }
+
+    /// <summary>웹은 저장소 없이 응답에서 바로 만든다. 같은 응답이면 같은 변화가 나와야 한다.</summary>
+    [Fact]
+    public async Task 저장소_없이_응답에서_만들어도_같다()
+    {
+        string[] old = [Item("무기", "검", 17, "유니크"), Item("모자", "모자")], current = [Item("무기", "검", 18, "레전드리"), Item("모자", "모자")];
+        (string Level, string Power, string Gear, string? Symbols, string? Cores, string? Stat)[] days =
+        [
+            ("270", "1000", Body([old, old]), Symbols(("아케인심볼 : 가", 5)), Cores(("오리진", 1)), """{"character_hexa_stat_core_4":[{"slot_id":"0","main_stat_name":"보스 데미지","main_stat_level":3}]}"""),
+            ("271", "1200", Body([current, old]), Symbols(("아케인심볼 : 가", 6)), Cores(("오리진", 2)), """{"character_hexa_stat_core_4":[{"slot_id":"0","main_stat_name":"보스 데미지","main_stat_level":4}]}"""),
+            // 비어 온 날, 심볼·HEXA 를 받지 않은 날, 풀리지 않는 장비가 온 날.
+            ("null", "", """{"preset_no":null}""", null, null, null),
+            ("271", "900", Body([current, old], preset: 2), null, null, null),
+            ("272", "950", """{"preset_no":2,"item_equipment_preset_1":[{"item_name":"검"}]}""", null, null, null),
+        ];
+        var store = Open();
+        var states = new List<DayState>();
+        foreach (var (index, day) in days.Index())
+        {
+            var date = Day.AddDays(index);
+            var basic = Stub.Utf8($$"""{"character_level":{{day.Level}},"character_exp_rate":"10.000"}""");
+            var stat = Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{day.Power}}"}]}""");
+            await store.SaveRecordAsync(basic, CharacterResource.Basic, "a", date);
+            await store.SaveRecordAsync(stat, CharacterResource.Stat, "a", date);
+            await store.SaveRecordAsync(Stub.Utf8(day.Gear), CharacterResource.ItemEquipment, "a", date);
+            if (day.Symbols is not null) await store.SaveRecordAsync(Stub.Utf8(day.Symbols), CharacterResource.SymbolEquipment, "a", date);
+            if (day.Cores is not null) await store.SaveRecordAsync(Stub.Utf8(day.Cores), CharacterResource.HexaMatrix, "a", date);
+            if (day.Stat is not null) await store.SaveRecordAsync(Stub.Utf8(day.Stat), CharacterResource.HexaMatrixStat, "a", date);
+
+            var (level, rate) = JsonReading.ParseOrDefault(basic, DaySummary.Level);
+            var (preset, gear) = JsonReading.ParseOrDefault(Stub.Utf8(day.Gear), DaySummary.Gear);
+            states.Add(new DayState(
+                new DailyRecord(date, level, rate, JsonReading.ParseOrDefault(stat, DaySummary.CombatPower), preset), gear,
+                JsonReading.ParseOrDefault(Stub.Utf8(day.Symbols ?? "{}"), LevelText.Symbols),
+                JsonReading.ParseOrDefault(Stub.Utf8(day.Cores ?? "{}"), LevelText.Cores),
+                JsonReading.ParseOrDefault(Stub.Utf8(day.Stat ?? "{}"), LevelText.Stats)));
+        }
+
+        var logs = await store.DayLogsAsync("a");
+        Assert.Equal(JsonSerializer.Serialize(logs), JsonSerializer.Serialize(DayLog.From(states)));
+        Assert.Equal((1, 1, 2), (logs[3].Gear.Count, logs[3].Symbols.Count, logs[3].Hexa.Count));
+
+        // 더 받을 날도 저장소 없이 고를 수 있다. 이미 받은 것과 서버에 없는 날은 뺀다.
+        List<DailyRecord> records = [.. states.Select(state => state.Record)];
+        var second = Day.AddDays(1);
+        List<PowerDetail> Details(HashSet<GameDate> absent, params (string, GameDate)[] saved) =>
+            PowerDetail.From(records, second, Day.AddDays(4), absent, saved.ToHashSet());
+        Assert.Equal(
+            [new PowerDetail(second, true, true, true), new PowerDetail(Day, false, true, true)],
+            Details([], (CharacterResource.SymbolEquipment.Name, Day)).TakeLast(2));
+        Assert.DoesNotContain(second, Details([second]).Select(detail => detail.Date));
     }
 }

@@ -59,6 +59,9 @@ internal static class ThemeBrushes
         _ => Secondary,
     });
 
+    /// <summary>오르고 내린 값을 적는 글자색.</summary>
+    public static readonly FuncValueConverter<long, IBrush> Change = new(change => change > 0 ? Gain : change < 0 ? Loss : Secondary);
+
     public static IBrush Grade(string? name) => name switch
     {
         "레전드리" => Legendary,

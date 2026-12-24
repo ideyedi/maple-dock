@@ -59,25 +59,19 @@ internal static class LevelText
 /// <summary>전투력이 왜 달라졌는지 가르는 데 더 받을 하루.</summary>
 internal sealed record PowerDetail(GameDate Date, bool Symbols, bool Hexa, bool HexaStat)
 {
-    public int CallCount => (Symbols ? 1 : 0) + (Hexa ? 1 : 0) + (HexaStat ? 1 : 0);
-}
-
-public sealed partial class SnapshotStore
-{
     // 심볼은 200, HEXA 는 260 레벨부터 있다. 그 아래에서는 부르지 않는다.
     private const int SymbolLevel = 200, HexaLevel = 260;
 
-    /// <summary>전투력이 달라졌는데 심볼·HEXA 기록을 받지 않은 날 수. 성장 화면에서 채울 수 있는 기간만 센다.</summary>
-    public Task<int> PowerDetailDaysAsync(string ocid, GameDate? today = null) => Run(() =>
-        PowerDetails(ocid, GameDate.FirstRecorded, GameDate.LatestRecorded(DateTimeOffset.UtcNow), today).Count);
-
-    internal Task<List<PowerDetail>> PowerDetailsAsync(string ocid, GameDate first, GameDate last, GameDate? today = null) =>
-        Run(() => PowerDetails(ocid, first, last, today));
+    public int CallCount => (Symbols ? 1 : 0) + (Hexa ? 1 : 0) + (HexaStat ? 1 : 0);
 
     /// <summary>모든 날을 받으면 호출이 두 배가 되므로, 전투력이 달라진 날과 견줄 앞 기록만 최근 날짜부터 고른다.</summary>
-    private List<PowerDetail> PowerDetails(string ocid, GameDate first, GameDate last, GameDate? today)
+    /// <param name="records">날짜순의 모든 기록. 기간의 첫날과 견줄 앞 기록은 기간 밖에 있을 수 있다.</param>
+    /// <param name="absent">서버에 기록이 없는 날.</param>
+    /// <param name="saved">이미 받은 심볼·HEXA 의 종류와 날짜.</param>
+    public static List<PowerDetail> From(
+        IReadOnlyList<DailyRecord> records, GameDate first, GameDate last,
+        IReadOnlySet<GameDate> absent, IReadOnlySet<(string Resource, GameDate Date)> saved)
     {
-        var records = History(ocid, GameDate.FirstRecorded);
         var needed = new Dictionary<GameDate, DailyRecord>();
         foreach (var (before, after) in records.Zip(records.Skip(1)))
         {
@@ -85,17 +79,10 @@ public sealed partial class SnapshotStore
             needed[before.Date] = before;
             needed[after.Date] = after;
         }
-        if (needed.Count == 0) return [];
-        var absent = AbsentDays(ocid, today);
-        var saved = database.Rows(
-            "SELECT resource, date FROM record WHERE ocid = $ocid AND resource IN ($symbols, $hexa, $stat)",
-            row => (row.GetString(0), row.GetString(1)),
-            ("$ocid", ocid), ("$symbols", CharacterResource.SymbolEquipment.Name),
-            ("$hexa", CharacterResource.HexaMatrix.Name), ("$stat", CharacterResource.HexaMatrixStat.Name)).ToHashSet();
         return
         [
             .. needed.Values
-                .Where(record => !absent.Contains(record.Date.ToString()))
+                .Where(record => !absent.Contains(record.Date))
                 .Select(record => new PowerDetail(
                     record.Date,
                     Misses(record, CharacterResource.SymbolEquipment.Name, SymbolLevel),
@@ -105,7 +92,24 @@ public sealed partial class SnapshotStore
                 .OrderByDescending(detail => detail.Date),
         ];
 
-        bool Misses(DailyRecord record, string resource, int level) =>
-            !(record.Level < level) && !saved.Contains((resource, record.Date.ToString()));
+        bool Misses(DailyRecord record, string resource, int level) => !(record.Level < level) && !saved.Contains((resource, record.Date));
     }
+}
+
+public sealed partial class SnapshotStore
+{
+    /// <summary>전투력이 달라졌는데 심볼·HEXA 기록을 받지 않은 날 수. 성장 화면에서 채울 수 있는 기간만 센다.</summary>
+    public Task<int> PowerDetailDaysAsync(string ocid, GameDate? today = null) => Run(() =>
+        PowerDetails(ocid, GameDate.FirstRecorded, GameDate.LatestRecorded(DateTimeOffset.UtcNow), today).Count);
+
+    internal Task<List<PowerDetail>> PowerDetailsAsync(string ocid, GameDate first, GameDate last, GameDate? today = null) =>
+        Run(() => PowerDetails(ocid, first, last, today));
+
+    private List<PowerDetail> PowerDetails(string ocid, GameDate first, GameDate last, GameDate? today) => PowerDetail.From(
+        History(ocid, GameDate.FirstRecorded), first, last, AbsentDays(ocid, today),
+        database.Rows(
+            "SELECT resource, date FROM record WHERE ocid = $ocid AND resource IN ($symbols, $hexa, $stat)",
+            row => (row.GetString(0), GameDate.Parse(row.GetString(1))!.Value),
+            ("$ocid", ocid), ("$symbols", CharacterResource.SymbolEquipment.Name),
+            ("$hexa", CharacterResource.HexaMatrix.Name), ("$stat", CharacterResource.HexaMatrixStat.Name)).ToHashSet());
 }

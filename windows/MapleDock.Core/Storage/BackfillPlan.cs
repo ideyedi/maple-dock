@@ -45,7 +45,7 @@ public sealed partial class SnapshotStore
         for (var day = last; day >= first; day = day.AddDays(-1))
         {
             var missing = Backfilled.Length - saved.GetValueOrDefault(day.ToString());
-            if (missing <= 0 || absent.Contains(day.ToString())) continue;
+            if (missing <= 0 || absent.Contains(day)) continue;
             days.Add(day);
             callCount += missing;
         }
@@ -53,8 +53,8 @@ public sealed partial class SnapshotStore
         return new BackfillPlan(first, last, days, details.Count, callCount + details.Sum(detail => detail.CallCount));
     });
 
-    private HashSet<string> AbsentDays(string ocid, GameDate? today) => database.Rows(
+    private HashSet<GameDate> AbsentDays(string ocid, GameDate? today) => database.Rows(
         "SELECT date FROM absent WHERE ocid = $ocid AND checked > $since",
-        row => row.GetString(0),
+        row => GameDate.Parse(row.GetString(0))!.Value,
         ("$ocid", ocid), ("$since", (today ?? GameDate.Containing(DateTimeOffset.UtcNow)).AddDays(-AbsentPeriod).ToString())).ToHashSet();
 }

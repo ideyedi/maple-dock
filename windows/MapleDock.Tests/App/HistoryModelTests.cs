@@ -42,13 +42,12 @@ public class HistoryModelTests : StoreTests
         Assert.StartsWith("+10 (+0.", model.Rows[1].PowerChange);
         Assert.Equal("그 밖의 변화", model.Rows[1].CauseText);
 
-        Assert.True(model.HasSummary);
-        Assert.Equal("+340", model.TotalText);
-        Assert.Equal([new PowerShareModel("그 밖 34일", "+340")], model.Shares);
+        Assert.Equal("+340", model.Summary?.TotalText);
+        Assert.Equal([new PowerShareModel("그 밖 34일", "+340")], model.Summary!.Shares);
         // 달라진 날과 그 앞날의 심볼·HEXA 를 받지 않았다.
         Assert.StartsWith("68일은 심볼·HEXA 기록을 받지 않아", model.MissingText);
-        Assert.Equal(3, model.Largest.Count);
-        Assert.Null(model.SkippedText);
+        Assert.Equal(3, model.Summary.Largest.Count);
+        Assert.Null(model.Summary.SkippedText);
 
         model.ShowMoreCommand.Execute(null);
         Assert.Equal(70, model.Rows.Count);
@@ -86,8 +85,8 @@ public class HistoryModelTests : StoreTests
         Assert.StartsWith("+100 ", model.Rows[1].PowerChange);
 
         // 합계에는 같은 프리셋끼리 견준 날만 들어가고, 빠진 날 수를 알린다.
-        Assert.Equal("+100", model.TotalText);
-        Assert.Equal("프리셋이 바뀐 1일은 합계에 넣지 않았습니다.", model.SkippedText);
+        Assert.Equal("+100", model.Summary?.TotalText);
+        Assert.Equal("프리셋이 바뀐 1일은 합계에 넣지 않았습니다.", model.Summary!.SkippedText);
     }
 
     [Fact]
@@ -125,7 +124,7 @@ public class HistoryModelTests : StoreTests
         await model.LoadAsync();
 
         Assert.All(model.Rows!, row => Assert.Null(row.CauseText));
-        Assert.Null(model.SkippedText);
+        Assert.Null(model.Summary?.SkippedText);
     }
 
     [Fact]

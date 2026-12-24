@@ -1,0 +1,29 @@
+using System.Globalization;
+using System.Text.Json;
+using MapleDock.Core.Models;
+
+namespace MapleDock.Core.Storage;
+
+/// <summary>
+/// 날짜를 넣어 받은 응답에서 추이와 날짜별 변화에 쓰는 값만 뽑는다. 심볼과 HEXA 는 <see cref="LevelText"/> 가 뽑는다.
+/// 접속하지 않은 날 등은 값이 비어 올 수 있고, 게임에 나올 수 없는 값도 비워 둔다.
+/// </summary>
+internal static class DaySummary
+{
+    /// <summary><c>basic</c> 의 레벨과 경험치 비율.</summary>
+    public static (int? Level, double? ExperienceRate) Level(JsonElement json) => (
+        json.OptionalInteger("character_level") is >= 0 and <= 1_000 and var level ? level : null,
+        double.TryParse(json.OptionalText("character_exp_rate"), NumberStyles.Float, CultureInfo.InvariantCulture, out var rate) && rate is >= 0 and <= 100 ? rate : null);
+
+    /// <summary><c>stat</c> 의 전투력.</summary>
+    public static long? CombatPower(JsonElement json)
+    {
+        var power = json
+            .OptionalItems("final_stat", stat => (Name: stat.OptionalText("stat_name"), Value: stat.OptionalText("stat_value")))
+            ?.FirstOrDefault(stat => stat.Name == "전투력").Value;
+        return long.TryParse(power, out var number) && number is >= 0 and <= 1_000_000_000_000_000 ? number : null;
+    }
+
+    /// <summary><c>item-equipment</c> 의 적용 프리셋 번호와 세 프리셋의 장비.</summary>
+    public static (int? Preset, List<GearItem>? Gear) Gear(JsonElement json) => (json.OptionalInteger("preset_no"), GearItem.Read(json));
+}
