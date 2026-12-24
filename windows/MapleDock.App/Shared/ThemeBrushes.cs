@@ -68,6 +68,10 @@ internal static class ThemeBrushes
         _ => Line,
     };
 
+    /// <summary>등급에서 테두리 색과 글자색으로. 등급이 없으면 null 이나 빈칸으로 온다.</summary>
+    public static readonly FuncValueConverter<string?, IBrush> GradeToBorder = new(Grade);
+    public static readonly FuncValueConverter<string?, IBrush> GradeToText = new(GradeText);
+
     public static IBrush GradeText(string? name) => name switch
     {
         "레전드리" => Legendary,

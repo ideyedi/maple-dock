@@ -1,0 +1,94 @@
+namespace MapleDock.Core.Models;
+
+/// <summary>옵션 표의 한 줄. 붙지 않은 칸은 빈칸이다.</summary>
+public sealed record ItemOptionRow(string Label, string Total, string Base, string Additional, string Scroll, string StarforceBonus);
+
+public sealed record PotentialSection(string Title, string Grade, IReadOnlyList<string> Lines);
+
+/// <summary>장비 하나를 게임 툴팁처럼 화면에 적을 말로 바꾼 것. 색은 화면이 등급을 보고 정한다.</summary>
+public sealed class ItemDetail
+{
+    private static readonly (ItemOption Key, string Label, string Unit)[] OptionLabels =
+    [
+        (ItemOption.Str, "STR", ""), (ItemOption.Dex, "DEX", ""), (ItemOption.Int, "INT", ""), (ItemOption.Luk, "LUK", ""),
+        (ItemOption.AllStat, "올스탯", "%"), (ItemOption.MaxHp, "최대 HP", ""), (ItemOption.MaxMp, "최대 MP", ""),
+        (ItemOption.MaxHpRate, "최대 HP", "%"), (ItemOption.MaxMpRate, "최대 MP", "%"),
+        (ItemOption.AttackPower, "공격력", ""), (ItemOption.MagicPower, "마력", ""), (ItemOption.Armor, "방어력", ""),
+        (ItemOption.Speed, "이동속도", ""), (ItemOption.Jump, "점프력", ""),
+        (ItemOption.BossDamage, "보스 데미지", "%"), (ItemOption.IgnoreArmor, "방어율 무시", "%"), (ItemOption.Damage, "데미지", "%"),
+    ];
+
+    public required string Name { get; init; }
+    public required Uri? Icon { get; init; }
+    /// <summary>잠재능력 등급. 없으면 null.</summary>
+    public required string? Grade { get; init; }
+    public required int Starforce { get; init; }
+    /// <summary>별을 다섯 개씩 묶은 것.</summary>
+    public required IReadOnlyList<string> StarGroups { get; init; }
+    public required string Summary { get; init; }
+    public required string? ExpiryText { get; init; }
+    public required IReadOnlyList<ItemOptionRow> Options { get; init; }
+    public required IReadOnlyList<PotentialSection> Potentials { get; init; }
+    public required string? SoulName { get; init; }
+    public required string? SoulOption { get; init; }
+
+    public bool HasStarforce => Starforce > 0;
+    public bool HasOptions => Options.Count > 0;
+    public bool HasExpiry => ExpiryText is not null;
+    public bool HasPotentials => Potentials.Count > 0;
+    public bool HasSoul => SoulName is not null;
+    public bool HasSoulOption => SoulOption is not null;
+
+    public static ItemDetail From(EquippedItem item)
+    {
+        var summaryParts = new List<string> { item.Part };
+        if (item.ScrollUpgrades > 0 || item.ScrollUpgradesLeft > 0)
+        {
+            summaryParts.Add($"주문서 {item.ScrollUpgrades}회, 남은 횟수 {item.ScrollUpgradesLeft}");
+        }
+
+        var stars = Math.Min(Math.Max(item.Starforce, 0), 30);
+        var starGroups = new List<string>();
+        for (var start = 0; start < stars; start += 5)
+        {
+            starGroups.Add(new string('★', Math.Min(5, stars - start)));
+        }
+
+        var optionRows = OptionLabels
+            .Where(row => item.Total[row.Key] != 0)
+            .Select(row => new ItemOptionRow(
+                row.Label,
+                $"+{item.Total[row.Key]}{row.Unit}",
+                FormatPart(item.Base[row.Key], row.Unit),
+                FormatPart(item.Additional[row.Key], row.Unit),
+                FormatPart(item.Scroll[row.Key], row.Unit),
+                FormatPart(item.StarforceBonus[row.Key], row.Unit)))
+            .ToList();
+
+        return new ItemDetail
+        {
+            Name = item.Name,
+            Icon = item.Icon,
+            Grade = item.Potential?.Grade,
+            StarGroups = starGroups,
+            Starforce = item.Starforce,
+            Summary = string.Join(" · ", summaryParts),
+            ExpiryText = item.Expiry is { } expiry
+                ? expiry.At is null ? expiry.DateText : $"{expiry.DateText}까지"
+                : null,
+            Options = optionRows,
+            Potentials =
+            [
+                .. new[]
+                {
+                    item.Potential is { } potential ? new PotentialSection($"잠재능력 {potential.Grade}", potential.Grade, potential.Lines) : null,
+                    item.AdditionalPotential is { } additional ? new PotentialSection($"에디셔널 잠재능력 {additional.Grade}", additional.Grade, additional.Lines) : null,
+                }.OfType<PotentialSection>(),
+            ],
+            SoulName = item.SoulName,
+            SoulOption = item.SoulOption,
+        };
+    }
+
+    private static string FormatPart(int value, string unit) => value == 0 ? "" : $"{value}{unit}";
+}

@@ -1,10 +1,10 @@
-namespace MapleDock.App.Hexa;
+namespace MapleDock.Core.Models;
 
 /// <summary>
 /// 일정 항목의 이름을 좁은 칸에 맞게 줄인다. "[일일 퀘스트] 아무개 돕기"처럼 같은 말머리를 단 항목이 묶음에 여럿이면
 /// 말머리가 칸을 다 차지해 정작 다른 뒷부분이 잘린다. 어떤 말머리가 오는지는 문서에 없어 글자를 정해 두지 않고 되풀이되는지만 본다.
 /// </summary>
-internal static class SchedulerNames
+public static class SchedulerNames
 {
     /// <summary>묶음의 온 이름에서 보일 이름으로 가는 표. 줄이지 않은 이름은 그대로 들어 있다.</summary>
     public static IReadOnlyDictionary<string, string> Shorten(IEnumerable<string> names)

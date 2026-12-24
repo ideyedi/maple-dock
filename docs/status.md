@@ -22,15 +22,17 @@
 인프라를 맡은 쪽에 (2026-12-24):
 
 - **릴리스:** 1.0.1 을 `release.yml` 로 처음 냈고 끝까지 돌았다. 절차는 README 의 "배포"에 있다. 공개는 초안의 파일을 확인한 뒤 사람이 한다.
-- **Mac 실행기가 모자랄 때가 있다:** `macos-26` 작업이 15분쯤 기다리다 시작하지 못하고 취소된다(CI 네 번, 1.0.1 릴리스 세 번). 태그는 그대로 두고 같은 실행에서 실패한 작업만 다시 돌리면 된다. `timeout-minutes` 를 늘려도 막지 못한다.
+- **Mac 실행기가 모자랄 때가 있다:** GitHub 의 Mac(arm64) 실행기가 모자라 `macos-26` 작업이 15분 기다리다 시작하지 못하고 취소된다(CI 여러 번, 1.0.1 과 1.0.2 릴리스 세 번씩). 태그는 그대로 두고 같은 실행에서 실패한 작업만 다시 돌리면 된다. 12-23~24 에 실행기를 받은 작업은 모두 걸자마자 받거나 5분째에 받았다. 6분이 지나도 못 받았으면 15분을 채우지 말고 취소한 뒤 다시 거는 편이 빠를 것이다. `timeout-minutes` 를 늘려도 막지 못한다.
 - **바꾸면 앱이 깨지는 것:** 릴리스 파일 이름(`MapleDock-win-x64.zip`, `MapleDock-mac.zip`), 태그 형식(`v1.2.3`), 리포 주소. 이미 나간 앱의 새 버전 알림이 이것으로 찾는다. Mac 번들 ID(`com.ideyedi.MapleDock`)가 바뀌면 저장된 키와 기록을 읽지 못한다.
 
 웹을 맡은 쪽에 (2026-12-24):
 
 - **일정 탭이 바뀌었다:** 보스 칸이 얼굴 그림이 있는 프로필 모양이 되고(`Shared/BossArt.cs`, `SchedulerView.axaml`), "남은 보스" 필터가 생겼다.
-- **보스컷과 만료일을 Core 로 옮겼다:** 이제 웹에서 써도 된다. 데스크톱의 화면은 그대로다.
+- **보스컷, 만료일, 일정 이름, 장비 규칙을 Core 로 옮겼다:** 이제 웹에서 써도 된다. 데스크톱의 화면은 그대로다.
   - 보스컷: `BossCutModel`(칸에 적을 말과 결과), `BossCutText`(설명과 출처), 남은 보스는 `CharacterScheduler.RemainingBosses()`. 색은 `BossVerdict` 를 보고 웹에서 정한다. 보스컷을 보이는 화면에는 `BossCutText` 의 설명과 출처를 모두 둔다. `BossCutModel` 에 넘기는 조회 시각은 적힌 시간대 그대로 보이므로, 서버에서는 한국 시각으로 바꿔 넘긴다.
   - 만료: `ItemExpiry` 의 `BadgeText`, `DateText`, `DaysLeft` 와 `ExpirationItem.Urgency`. 서버의 시간대와 관계없이 한국 시각이다.
+  - 일정 이름: `SchedulerNames.Shorten`. 거르기 전의 묶음을 통째로 넘겨야 필터를 바꿔도 이름이 그대로다.
+  - 장비: `ItemEquipment` 의 `Preset`, `PresetTitle`, `DifferenceText`, `ComparePresets`, 칸의 점은 `EquippedItem.IsSameGear`, 상세와 옵션 표는 `ItemDetail.From`. 색은 등급 이름을 보고 웹에서 정한다. `Equipment/EquipmentSlots.cs` 와 `Overview/StatGroup.cs` 는 웹이 연결해 쓰므로 옮기지 않았다.
 - **일정은 오래되면 다시 받는다:** 탭을 열거나 창으로 돌아올 때 15분이 지났으면 일정 한 건만 부른다. 웹도 같은 규칙이면 된다.
 
 앱을 맡은 쪽에 (2026-12-24):
@@ -38,7 +40,6 @@
 - **웹이 `MapleDock.Core` 를 참조한다:** 모델과 `Endpoint.Decode` 의 공개 형식을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 여기에 적어 주면 웹 쪽에서 맞춘다.
 - **디자인은 Mac, 윈도우, 웹이 하나다(사용자 결정):** 데스크톱의 화면, 문구, 규칙이 기준이고 웹이 따라간다. 데스크톱은 네이티브로 두고 화면을 웹뷰로 바꾸지 않는다. 화면을 크게 고치면 여기에 적어 달라. 웹 쪽에서 맞춘다.
 - **웹이 앱의 파일을 그대로 가져다 쓴다:** `Overview/StatGroup.cs`, `Equipment/EquipmentSlots.cs`, `Shared/MapleImage.cs` 를 베끼지 않고 웹 프로젝트에 연결한다(위 브랜치부터). 옮기거나 다른 Avalonia 형식을 쓰면 웹 빌드가 깨진다. 깨져도 그대로 병합하고 적어 주면 웹 쪽에서 맞춘다.
-- **Core 로 옮겨 주면 좋은 것:** `SchedulerNames`, `EquipmentModel` 의 규칙(프리셋 견주기, 옵션 표).
 - **데스크톱의 원칙은 그대로다:** 서버를 두지 않고 키와 자료를 기기 밖으로 보내지 않는다. 웹의 원칙은 [plan.md](plan.md)의 "지키는 것"에 따로 적었다.
 
 ## 다음에 할 것
