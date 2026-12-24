@@ -2,7 +2,7 @@
 
 탭을 나눠 만들기 전에 한 사람이 한 PR 로 넣는 것이다. 이름과 모양은 여기 적은 것 하나로 하고, 탭 문서는 이것이 있다고 보고 적었다. 2026-12-24 의 `web/`(개요, 장비)을 기준으로 했다. 코드와 어긋나면 코드가 맞다.
 
-2절부터 7절까지는 넣었고 `nexon.test.mjs`, `FragmentTests` 를 잇는 시험들, 가짜 넥슨을 둔 `e2e.mjs` 가 본다. 9절은 강화 통계나 성장을 먼저 만드는 쪽이 넣는다.
+2절부터 7절까지는 넣었고 `nexon.test.mjs`, `FragmentTests` 를 잇는 시험들, 가짜 넥슨을 둔 `e2e.mjs` 가 본다. 9절은 하루 횟수만 빼고 강화 통계와 함께 넣었다.
 
 이미 있어 더하지 않는 것: 호출의 차례와 간격(세 건까지 바로, 그 뒤 230ms, 1150ms 에 다섯 건), 호출량 초과 때 1초 미루고 한 번 다시 부르기(`isOverLimit`), 아직 보내지 않은 것만 그만두기(`callNexon` 의 `stopping`), 본 캐릭터를 다섯 명까지 남겨 두기(`seen`), `.choice`, `node --test MapleDock.Web.Tests/*.test.mjs`, `Assets` 폴더 전체의 연결 허용(`Dockerfile.dockerignore`, `web.yml`).
 
@@ -225,9 +225,9 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 
 ## 9. 성장·기록과 강화 통계가 함께 쓰는 것
 
-공용 PR 에는 넣지 않는다. 먼저 하는 쪽이 넣고 뒤의 쪽은 그것을 쓴다.
+강화 통계가 넣었다. 하루 횟수만 성장이 넣는다.
 
-- **`callNexon(path, signal, { isBackground })`**: 뒤에서 여러 건을 받을 때다. 네트워크 오류, 호출량 초과, 까닭을 모르는 5xx 에 2초, 10초 뒤 두 번까지 다시 부른다(데스크톱의 `CallPriority.Background`). 이것을 가리려고 `Failure` 에 `isTransient` 를 둔다. `isBackground` 가 아닌 호출은 지금처럼 호출량 초과만 한 번 다시 부른다. 멈췄는지는 오류가 아니라 `signal.aborted` 로 본다.
+- **`callNexon(path, signal, { isBackground })`**: 뒤에서 여러 건을 받을 때다. 네트워크 오류, 호출량 초과, 까닭을 모르는 5xx 에 2초, 10초 뒤 두 번까지 다시 부른다(데스크톱의 `CallPriority.Background`). 이것을 가리려고 `Failure` 에 `isTransient` 를 둔다. `isBackground` 가 아닌 호출은 지금처럼 호출량 초과만 한 번 다시 부른다. 멈췄는지는 오류가 아니라 `signal.aborted` 로 본다. 보낸 것이 끊기면 네트워크 오류로 온다.
 - **수백 건을 받을 때의 간격**: 따로 할 것이 없다. 처음 다섯 건을 앞당겨 보낸 뒤에는 1150ms 안에 늘 다섯 건이 차 있어 저절로 230ms 씩이다. `receiveEach` 에 수백 건을 한꺼번에 넘기지 않고 하루치(3건)씩 부른다. 그래야 그동안 다른 탭을 열어도 많아야 3건 뒤에 끼어든다.
 - **하루 횟수**: 성장 탭이 넣는다([history.md](history.md)). 들어간 뒤에는 강화 통계도 970건에서 함께 멈춘다.
 - **`<progress>` 의 모양**: 160×8, 바탕 `--line`, 채움 `--maple`. `app.css` 에 한 번만 적는다.

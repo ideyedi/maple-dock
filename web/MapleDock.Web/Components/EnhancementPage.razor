@@ -1,0 +1,83 @@
+<section id="enhancement" aria-labelledby="enhancement-title" hidden>
+    <header class="enhancement-head">
+        <h2 id="enhancement-title" tabindex="-1">강화 통계</h2>
+        <p class="muted">계정 전체의 스타포스, 큐브, 잠재능력 재설정</p>
+    </header>
+    <div class="enhancement-body scroll">
+        <div class="enhancement-controls">
+            <div class="choices" role="group" aria-label="기간">
+                <button type="button" class="choice" data-days="7" aria-pressed="true">7일</button>
+                <button type="button" class="choice" data-days="30" aria-pressed="false">30일</button>
+                <button type="button" class="choice" data-days="90" aria-pressed="false">90일</button>
+            </div>
+            <div class="select" data-part="character-box" hidden>
+                <select data-part="character" aria-label="캐릭터"></select>
+                <LineIcon Name="ChevronDownIcon" />
+            </div>
+            <div class="enhancement-fetch">
+                <div class="enhancement-fetch" data-part="fetching" hidden>
+                    <progress aria-label="이력 받기"></progress>
+                    <span class="number" data-part="progress-text"></span>
+                    <button type="button" data-part="stop">멈추기</button>
+                </div>
+                <span class="secondary number" data-part="status" role="status"></span>
+                <button type="button" data-part="fetch">이력 받기</button>
+            </div>
+        </div>
+        <p class="secondary" data-part="notice" role="alert"></p>
+        <Guide Id="enhancement-missing" Title="받아 둔 강화 이력이 없습니다" Text="위의 이력 받기를 누르면 어제까지의 이력을 받아 옵니다." Image="@Assets["empty/history.webp"]" />
+        <Guide Id="enhancement-none" Title="이 기간에는 강화하지 않았습니다" />
+        @* 숫자와 줄은 enhancement.js 가 채운다. 줄의 모양은 template 에 있다. *@
+        <div class="enhancement-parts" data-part="statistics" hidden>
+            <dl class="panel enhancement-totals">
+                <div data-tile="starforce"><dt class="secondary">스타포스 시도</dt><dd class="total-value number" data-text></dd><dd class="secondary number" data-text></dd></div>
+                <div data-tile="destroyed"><dt class="secondary">파괴</dt><dd class="total-value number" data-text></dd><dd class="secondary number" data-text></dd></div>
+                <div data-tile="potential"><dt class="secondary">큐브·재설정</dt><dd class="total-value number" data-text></dd><dd class="secondary number" data-text></dd></div>
+                <div data-tile="days"><dt class="secondary">강화한 날</dt><dd class="total-value number" data-text></dd><dd class="secondary number" data-text></dd></div>
+            </dl>
+            <section class="panel" aria-labelledby="days-title">
+                <div class="tile-line">
+                    <h3 id="days-title">날짜별 횟수</h3>
+                    <p class="legend secondary"><span>스타포스</span><span class="cube-part">큐브·재설정</span></p>
+                </div>
+                <ol class="day-bars" data-rows="days"></ol>
+                <p class="day-axis muted number"><span data-part="first-day"></span><span data-part="last-day"></span></p>
+                <template data-row="days"><li><span class="visually-hidden" data-text></span><i class="cube-part"></i><i class="star-part"></i></li></template>
+            </section>
+            <div class="enhancement-tables">
+                <section class="panel">
+                    <div class="tile-line">
+                        <h3 id="starforce-title">스타포스</h3>
+                        <p class="secondary number" data-part="starforce-summary"></p>
+                    </div>
+                    <table class="enhancement-table starforce-table" aria-labelledby="starforce-title">
+                        <thead><tr><th scope="col">단계</th><th scope="col">시도</th><th scope="col">성공</th><th scope="col">성공률</th><th scope="col">파괴</th></tr></thead>
+                        <tbody class="number" data-rows="starforce"></tbody>
+                    </table>
+                    <template data-row="starforce"><tr><th scope="row" data-text></th><td data-text></td><td data-text></td><td><span data-text></span><span class="rate-bar"><span></span></span></td><td data-text></td></tr></template>
+                    <p class="enhancement-note secondary" data-part="scroll-notice"></p>
+                </section>
+                <section class="panel">
+                    <div class="tile-line">
+                        <h3 id="potential-title">큐브와 잠재능력 재설정</h3>
+                        <p class="secondary number" data-part="potential-summary"></p>
+                    </div>
+                    <table class="enhancement-table potential-table" aria-labelledby="potential-title">
+                        <thead><tr><th scope="col">종류</th><th scope="col">사용</th><th scope="col">등급 상승</th><th scope="col">상승률</th></tr></thead>
+                        <tbody class="number" data-rows="potential"></tbody>
+                    </table>
+                    <template data-row="potential"><tr><th scope="row" data-text></th><td data-text></td><td data-text></td><td><span data-text></span><span class="rate-bar"><span></span></span></td></tr></template>
+                </section>
+            </div>
+            <section class="panel" data-part="characters" hidden>
+                <h3 id="owners-title">캐릭터별</h3>
+                <table class="enhancement-table owner-table" aria-labelledby="owners-title">
+                    <thead><tr><th scope="col">캐릭터</th><th scope="col">스타포스 시도</th><th scope="col">파괴</th><th scope="col">큐브·재설정</th></tr></thead>
+                    <tbody class="number" data-rows="characters"></tbody>
+                </table>
+                <template data-row="characters"><tr><th scope="row" data-text></th><td data-text></td><td data-text></td><td data-text></td></tr></template>
+            </section>
+            <p class="muted">강화 이력에 남은 시도만 셉니다. 이력 없이 오른 별이나 잠재능력 등급(보상·이벤트 등)은 들어가지 않습니다.</p>
+        </div>
+    </div>
+</section>

@@ -128,7 +128,8 @@ function showLook({ label, card }) {
     card.querySelector(".job").hidden = true;
 }
 
-function update() {
+/** 보던 화면이 바뀌면 월드 줄의 선택 표시도 바뀐다. */
+export function update() {
     const current = activeCharacter();
     updateSwitcher(current);
     if (isEmpty()) return;

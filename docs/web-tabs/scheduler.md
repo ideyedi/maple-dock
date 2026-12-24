@@ -176,17 +176,19 @@ export function arrange(entries, { filter, registeredOnly }, fixed = {}) {
 /** 한국 날짜. 일정은 한국 자정에 새로 시작한다. */
 export const koreanDay = time => new Date(time.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
+/** 받은 적이 없으면(undefined) 거짓이다. */
+export const isToday = (time, now = new Date()) => time !== undefined && koreanDay(time) === koreanDay(now);
+
 /** 저절로 받을 응답의 이름. times 는 응답마다 받은 시각, triedAt 은 저절로든 새로고침이든 일정을 마지막으로 부른 시각이다. */
 export function dueResponses(times, triedAt, now, { isOpening }) {
-    const isToday = time => time !== undefined && koreanDay(time) === koreanDay(now);
-    const hasToday = isToday(times.scheduler);
+    const hasToday = isToday(times.scheduler, now);
     if (hasToday && isRecent(times.scheduler, now)) return [];
-    if ((hasToday || !isOpening) && isRecent(triedAt, now) && isToday(triedAt)) return [];
+    if ((hasToday || !isOpening) && isRecent(triedAt, now) && isToday(triedAt, now)) return [];
     return hasToday ? ["scheduler"] : ["scheduler", ...["basic", "stat"].filter(name => !isRecent(times[name], now))];
 }
 ```
 
-- `isRecent` 는 지금 이 파일에 있다. `nexon.js` 에 생기면 그것을 쓰고 지운다. 받은 적이 없어 `undefined` 면 거짓이다.
+- `isRecent` 는 `nexon.js` 의 것을 쓴다. 받은 적이 없어 `undefined` 면 거짓이다.
 - 불러올 때 `document` 를 만지지 않는다. `node --test` 가 이 파일을 부른다. 손잡이는 `character.js` 가 조각을 붙이기 전에 부르는 `watchSchedule(새 .schedule, 보이던 .schedule)` 이 그 조각에 건다. 고른 것은 화면에만 있고, 보이던 것에서 새 것으로 옮긴다.
 - 창으로 돌아온 것은 `window` 의 `focus` 와 `visibilitychange`(보이게 됐을 때)로 안다. 게임 창에서 돌아올 때는 앞의 것만, 휴대폰에서는 뒤의 것만 올 수 있어 둘 다 듣는다. 부르기 전에 `triedAt` 을 적으므로 두 번 부르지 않는다.
 - 다른 칸의 툴팁을 누르면 닫혔다 열리지 않고 글만 바뀌게 한다: 팝오버가 열려 있고 글이 다르면 `preventDefault()` 한 뒤 글을 바꾼다.

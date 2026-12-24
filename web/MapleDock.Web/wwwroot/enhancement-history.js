@@ -1,0 +1,146 @@
+// 강화 이력을 읽고 세는 규칙. 데스크톱의 EnhancementPage.cs, SnapshotLoader.EnhancementPagesAsync, Storage/Enhancement.cs 와 같다.
+// 데스크톱은 SQLite 로 세어 그 코드를 함께 쓸 수 없다.
+
+import { unreadable } from "./nexon.js";
+
+const KINDS = ["starforce", "cube", "potential"];
+const GRADES = ["레어", "에픽", "유니크", "레전드리"];
+/** 한 장이 1,000건이라 하루에 이만큼 쓸 수 없다. 넘으면 cursor 가 끝나지 않는 것이다. */
+const MAX_PAGES = 50;
+const HOUR = 3_600_000;
+
+/** 지금 조회할 수 있는 가장 최근 날(한국 날짜)까지 count 일. 전날 기록은 다음 날 02:00 부터 나온다. */
+export function recentDays(count, now = Date.now()) {
+    const last = now + (9 - 2 - 24) * HOUR;
+    return Array.from({ length: count }, (_, index) => new Date(last - (count - 1 - index) * 24 * HOUR).toISOString().slice(0, 10));
+}
+
+export const keyOf = (kind, day) => `${kind} ${day}`;
+
+/** 아직 받지 않은 것. 최근 날부터, 하루 안에서는 스타포스, 큐브, 재설정 순서다. */
+export const missing = (received, days) =>
+    days.toReversed().flatMap(day => KINDS.map(kind => ({ kind, day }))).filter(({ kind, day }) => !received.has(keyOf(kind, day)));
+
+/** 하루의 한 종류를 끝까지 받는다. call 은 주소를 받아 응답 글자를 돌려준다. */
+export async function receiveDay(kind, day, call) {
+    const tries = new Map();
+    const seen = new Set();
+    let cursor;
+    do {
+        // 다음 장은 cursor 로만 부른다.
+        const query = new URLSearchParams({ count: 1000, ...(cursor ? { cursor } : { date: day }) });
+        const page = readPage(kind, await call(`history/${kind}?${query}`));
+        const ofDay = page.tries.filter(item => item.day === day);
+        // 건수는 있는데 그날의 것이 하나도 없으면 날짜 형식이 예상과 다른 것이다. 0건으로 세면 안 된다.
+        if (!cursor && page.count > 0 && ofDay.length === 0) throw unreadable();
+        for (const item of ofDay) tries.set(item.id, item);
+        // 다음 장이 앞의 날로 이어지는지 문서에 없어, 다른 날이 나오면 거기서 멈춘다.
+        if (page.tries.length === 0 || ofDay.length < page.tries.length) break;
+        cursor = page.cursor;
+        if (cursor && (seen.has(cursor) || seen.size === MAX_PAGES - 1)) throw unreadable();
+        seen.add(cursor);
+    } while (cursor);
+    return [...tries.values()];
+}
+
+function readPage(kind, text) {
+    try {
+        const page = JSON.parse(text);
+        const read = kind === "starforce" ? starforceTry : potentialTry;
+        return {
+            // 이력이 없는 날도 건수는 0 으로 온다. 없으면 강화 이력이 아닌 응답이다.
+            count: integer(page.count),
+            cursor: page.next_cursor,
+            tries: (page[`${kind}_history`] ?? []).filter(item => item !== null).map(read),
+        };
+    } catch {
+        throw unreadable();
+    }
+}
+
+/** 같은 뜻의 수가 숫자로도, 숫자 글자로도 온다. */
+function integer(value) {
+    const number = typeof value === "string" && value !== "" ? Number(value) : value;
+    if (!Number.isInteger(number)) throw new TypeError();
+    return number;
+}
+
+const common = item => ({ id: item.id.toString(), day: item.date_create.slice(0, 10), character: item.character_name ?? "" });
+
+const starforceTry = item => {
+    const before = integer(item.before_starforce_count || 0);
+    return {
+        ...common(item),
+        star: before,
+        isSuccess: integer(item.after_starforce_count || 0) > before,
+        isDestroyed: (item.item_upgrade_result ?? "").includes("파괴"),
+        // 주문서나 특수 재화로 올린 것은 확률이 달라 보통 강화와 섞지 않는다.
+        isScroll: Boolean(item.upgrade_item),
+    };
+};
+
+const potentialTry = item => ({
+    ...common(item),
+    source: item.cube_type ?? (item.potential_type == null ? "알 수 없음" : `${item.potential_type} 재설정`),
+    // 결과 문구의 형식이 문서에 없어, 앞뒤 옵션의 등급을 직접 견준다.
+    isGradeUp: rose(item.before_potential_option, item.after_potential_option)
+        || rose(item.before_additional_potential_option, item.after_additional_potential_option),
+});
+
+const rose = (before, after) => rank(before) > 0 && rank(after) > rank(before);
+/** 가장 높은 등급의 순서. 등급이 없으면 0. */
+const rank = options => Math.max(0, ...(options ?? []).map(option => GRADES.indexOf(option?.grade) + 1));
+
+/** 받아 둔 이력에 나오는 캐릭터. 기간과 상관없다. */
+export const namesIn = received => [...new Set([...received.values()].flat().map(item => item.character))].sort(inOrder);
+
+/** character 가 없으면 계정 전체. 캐릭터별 횟수(characters)는 캐릭터를 골라도 계정 전체다. */
+export function count(received, days, character) {
+    const stars = new Map(), sources = new Map(), characters = new Map(), perDay = new Map();
+    let scrollTries = 0;
+    for (const day of days) {
+        for (const kind of KINDS) {
+            for (const item of received.get(keyOf(kind, day)) ?? []) {
+                const isStarforce = kind === "starforce";
+                const isChosen = character === undefined || item.character === character;
+                if (item.isScroll) {
+                    if (isChosen) scrollTries++;
+                    continue;
+                }
+                const owner = entry(characters, item.character, { name: item.character, starforce: 0, destroyed: 0, potential: 0 });
+                owner[isStarforce ? "starforce" : "potential"]++;
+                if (item.isDestroyed) owner.destroyed++;
+                if (!isChosen) continue;
+
+                entry(perDay, day, { starforce: 0, potential: 0 })[isStarforce ? "starforce" : "potential"]++;
+                const row = isStarforce
+                    ? entry(stars, item.star, { star: item.star, tries: 0, successes: 0, destroyed: 0 })
+                    : entry(sources, item.source, { source: item.source, tries: 0, successes: 0 });
+                row.tries++;
+                if (item.isSuccess || item.isGradeUp) row.successes++;
+                if (item.isDestroyed) row.destroyed++;
+            }
+        }
+    }
+    const total = item => item.starforce + item.potential;
+    return {
+        stars: [...stars.values()].sort((a, b) => b.star - a.star),
+        sources: [...sources.values()].sort((a, b) => b.tries - a.tries || inOrder(a.source, b.source)),
+        characters: [...characters.values()].sort((a, b) => total(b) - total(a) || inOrder(a.name, b.name)),
+        perDay,
+        scrollTries,
+    };
+}
+
+function entry(map, key, first) {
+    if (!map.has(key)) map.set(key, first);
+    return map.get(key);
+}
+
+const inOrder = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+
+/** 12.3%. 정수로 셈해 반올림이 데스크톱과 어긋나지 않게 한다. */
+export const percent = (part, total) => `${(Math.round(part * 1000 / Math.max(total, 1)) / 10).toFixed(1)}%`;
+
+/** 2026-12-07 은 26.12.7 */
+export const shortDay = day => day.slice(2).split("-").map(Number).join(".");

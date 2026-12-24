@@ -45,7 +45,7 @@
 | `/fragments/skill-6` … `/fragments/skill-0` (11개) | 그 차수의 넥슨 응답 그대로 | 묶음 하나 `SkillGroup`. 보일 스킬이 없으면 200 에 빈 본문 |
 | `/fragments/link-skill` | `link-skill` 응답 그대로 | 위와 같음 |
 
-- 경로는 `AllSkillGradeKeys` 를 돌며 하나씩 등록한다. `CharacterResource.Skills(string)` 은 아무 글자나 받으므로 경로 변수로 두지 않는다. 모르는 차수는 405 다(정적 파일이 GET 으로만 받는 자리에 걸린다. 다른 없는 조각도 같다).
+- 경로는 `AllSkillGradeKeys` 를 돌며 하나씩 등록한다. `CharacterResource.Skills(string)` 은 아무 글자나 받으므로 경로 변수로 두지 않는다. 모르는 차수는 404 다. 개발 환경에서는 405 다(정적 파일이 GET 으로만 받는 자리에 걸린다). 다른 없는 조각도 같다.
 - 한 묶음의 스킬이 `MaxItems`(300)를 넘으면 413 이다.
 - 응답마다 따로 보내므로 하나가 풀리지 않아도(400) 나머지에 번지지 않는다.
 - 공개 명세로는 스킬과 링크 응답에 `ocid` 와 `account_id` 가 없다.
@@ -412,7 +412,7 @@ export function openSkills(page) {
 3. 레벨 0 인 차수 스킬은 빠지고 링크는 남는다. 링크는 내 것이 먼저, 내 것이 비어 오면(`skill_name: null`) 받은 것만.
 4. `{}`, `{"character_skill":null}`, 전부 레벨 0 → 200 에 빈 본문.
 5. 효과나 설명이 없으면 그 문단이 없다.
-6. 스킬 300개는 200, 301개는 413. `null`, `[]`, `{"character_skill":"-"}`, 깨진 JSON → 400. `/fragments/skill-7` → 405.
+6. 스킬 300개는 200, 301개는 413. `null`, `[]`, `{"character_skill":"-"}`, 깨진 JSON → 400. `/fragments/skill-7` → 405(시험은 개발 환경이다).
 7. 그림은 넥슨 주소만. 이름·효과·설명에 든 HTML 은 글자로(칸, `title`, `aria-label`, `template` 모두).
 8. 인라인 스타일과 스크립트가 없다.
 9. 이름이 데스크톱과 같다: `SkillsModel.cs` 에서 `"6" => "6차 스킬"` 과 `"하이퍼 액티브" => "하이퍼A"` 꼴의 줄을 뽑아 견준다. 뽑은 줄이 없으면 실패한다.
