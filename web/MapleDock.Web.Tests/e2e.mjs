@@ -822,7 +822,9 @@ ok("보던 화면과 대표 유지", await ev(`${screen} === "character"`) && aw
 
 // 뒤로, 앞으로, F5
 await visit(); await sleep(200); ok("새로 와도 키가 남고 대표가 열림", await until(`document.querySelector("#panel-overview h2")?.textContent === "시험30"`)); await idle();
-await ev(`{ const push = history.pushState; window.pushed = 0; history.pushState = function (...place) { pushed++; push.apply(this, place); }; }`); await open("equipment"); await open("equipment"); await go(17); await open("symbols"); await showEnhancement();
+await ev(`{ const push = history.pushState; window.pushed = 0; history.pushState = function (...place) { pushed++; push.apply(this, place); }; }`); await open("equipment"); await open("equipment");
+// 장비 뒤에 개요를 다시 그리는 것이 끝나야, 돌아왔을 때 요청이 없다.
+await idle(); await sleep(300); await go(17); await open("symbols"); await showEnhancement();
 ok("화면마다 한 자리", await ev("pushed") === 5, await ev("pushed"));
 ok("뒤로: 강화 통계에서 보던 탭", await move("back", at("symbols", "시험17")), cost); ok("뒤로: 앞의 탭", await move("back", at("overview", "시험17")), cost);
 ok("뒤로: 고르기, 열었던 카드로", await move("back", `${screen} === "picker" && document.activeElement === document.querySelector('${card(17)} .pick')`), cost);
