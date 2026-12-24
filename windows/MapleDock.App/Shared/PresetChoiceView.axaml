@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shared="using:MapleDock.App.Shared"
+             x:Class="MapleDock.App.Shared.PresetChoiceView"
+             x:DataType="shared:PresetChoice"
+             IsVisible="{Binding HasChoice}">
+  <ItemsControl ItemsSource="{Binding Tabs}">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="shared:PresetTab">
+        <Button Classes="choice" Classes.selected="{Binding IsSelected}" Content="{Binding Title}" Tag="{Binding Preset}" Click="OnSelect" />
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

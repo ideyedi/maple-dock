@@ -3,5 +3,6 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <EmbeddedResource Include="Bosses/boss-table.json" LogicalName="boss-table.json" />
     <InternalsVisibleTo Include="MapleDock.Tests" />
+    <InternalsVisibleTo Include="MapleDock.Web" />
   </ItemGroup>
 </Project>

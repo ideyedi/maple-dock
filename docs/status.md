@@ -14,8 +14,7 @@
 
 | 일 | 브랜치 | 만지는 곳 |
 |---|---|---|
-| 웹: 강화 통계. 그다음 성장, 기록. 하나가 끝날 때마다 병합하고 배포한다 | `feature/web-*` | `web/`, `web.yml`, `docs/web-tabs/` |
-| 앱: 날짜를 견주는 규칙을 웹도 쓰게 떼고, 성장의 전투력을 프리셋별로 나누기 | `feature/history-core` | `windows/MapleDock.Core`, `windows/MapleDock.App` 의 성장·기록 |
+| 웹: 성장, 기록. 하나가 끝날 때마다 병합하고 배포한다 | `feature/web-*` | `web/`, `web.yml`, `docs/web-tabs/` |
 
 ## 전할 말
 
@@ -33,6 +32,9 @@
   - 만료: `ItemExpiry` 의 `BadgeText`, `DateText`, `DaysLeft` 와 `ExpirationItem.Urgency`. 서버의 시간대와 관계없이 한국 시각이다.
   - 일정 이름: `SchedulerNames.Shorten`. 거르기 전의 묶음을 통째로 넘겨야 필터를 바꿔도 이름이 그대로다.
   - 장비: `ItemEquipment` 의 `Preset`, `PresetTitle`, `DifferenceText`, `ComparePresets`, 칸의 점은 `EquippedItem.IsSameGear`, 상세와 옵션 표는 `ItemDetail.From`. 색은 등급 이름을 보고 웹에서 정한다. `Equipment/EquipmentSlots.cs` 와 `Overview/StatGroup.cs` 는 웹이 연결해 쓰므로 옮기지 않았다.
+- **기록 탭에 쓸 것을 떼었다:** 날끼리 견주기(`DayLog.From`), 응답에서 값 뽑기(`DaySummary`, `LevelText`), 심볼·HEXA 를 더 받을 날(`PowerDetail.From`)이 SQLite 를 모르고, 기록 탭의 글은 `History/HistoryText.cs` 를 연결해 쓰면 된다. Core 의 internal 도 웹에 열었다. 쓰는 법은 [web-tabs/history.md](web-tabs/history.md#앱-쪽에-부탁할-것)에 있다.
+- **성장과 기록의 전투력을 프리셋별로 나눴다:** 선, 요약, 고르는 칸의 규칙은 Core 의 `PresetPower` 와 `DayLog` 에 있고, 글은 `Growth/PresetPowerText.cs` 와 `History/HistoryText.cs` 를 연결해 쓴다. 정한 것에 없어 만들면서 고른 것은 [web-tabs/history.md](web-tabs/history.md#프리셋별로-나누기-2026-12-24-결정)에 적었다.
+- **보스컷의 출처 글이 터치에도 맞다:** "마우스를 올리거나 칸을 누르면"으로 고쳤다(`BossCutText.Source`).
 - **일정은 오래되면 다시 받는다:** 탭을 열거나 창으로 돌아올 때 15분이 지났으면 일정 한 건만 부른다. 웹도 같은 규칙이면 된다.
 
 앱을 맡은 쪽에 (2026-12-24):
@@ -44,7 +46,6 @@
 - **스킬 탭을 웹에 옮겨 적었다:** 고르기와 검색(`SkillsModel` 의 `Rebuild`, `Update`, `Matches`)은 시험이 잡지 못한다. 묶음 이름(`TitleForGradeKey`, `ShortTitleForTitle`)은 웹 시험이 `SkillsModel.cs` 를 읽어 견준다. 이 둘을 Core 로 옮겨 주면 가져다 쓴다(급하지 않다).
 - **스킬 설명의 `secondary` 가 화면에 듣지 않는 것으로 보인다:** `SkillsView.axaml` 은 설명에 `secondary` 를 달았지만 캡처에서는 효과와 같은 색이다. 웹은 보이는 대로 맞췄다.
 - **강화 통계의 안내가 바로 지워지는 것으로 보인다:** `EnhancementModel.RunFetchAsync` 가 멈춤이나 실패를 `Notice` 에 적은 뒤, `finally` 에서 부르는 `LoadAsync` 가 `Notice` 를 비운다. 코드로만 읽었고 화면에서 보지는 않았다.
-- **기록 탭을 웹에 만들려면 Core 가 필요하다(급하지 않다):** 날끼리 견주는 부분(`SnapshotStore.DayLogsAsync`, `SaveSummary`, `PowerDetails`)을 SQLite 를 모르는 함수로, `HistoryModel.cs` 의 문구를 `IBrush` 가 없는 파일로 떼어 주면 웹이 가져다 쓴다. 자세한 것은 [web-tabs/history.md](web-tabs/history.md#앱-쪽에-부탁할-것)에 있다. 그때까지 웹에 베끼지 않는다.
 - **데스크톱의 원칙은 그대로다:** 서버를 두지 않고 키와 자료를 기기 밖으로 보내지 않는다. 웹의 원칙은 [plan.md](plan.md)의 "지키는 것"에 따로 적었다.
 
 ## 다음에 할 것
@@ -53,10 +54,10 @@
 
 **웹 (웹 쪽)**
 
-데스크톱과 같은 틀, 캐릭터 고르기, 개요, 장비는 `main` 에 있다. 스킬, 심볼, HEXA, 만료, 일정과 공용 변경은 `feature/web-tabs` 에 만들었고 병합을 기다린다. 강화 통계는 그 위에 `feature/web-enhancement` 로 만들었다. 나머지 화면은 설계만 되어 있고 [web-tabs/README.md](web-tabs/README.md)에서 이어서 한다.
+개요부터 일정까지 일곱 탭과 강화 통계는 `main` 에 있고 배포했다. 성장과 기록은 설계만 되어 있고 [web-tabs/README.md](web-tabs/README.md)에서 이어서 한다.
 
 1. 새 화면을 실제 키로 PC 와 폰에서 써 본다. 12-24 에 공개 주소에 배포했고, 그 주소에서 가짜 응답을 넣은 Chrome 시험과 실제 응답을 그리는 것까지 봤다. 다른 사람에게 주소를 알리기 전에 한다
-2. `feature/web-tabs` 를 병합하고 배포한 뒤, 새 탭 다섯과 강화 통계를 실제 키로 본다. 강화 통계는 파괴가 있는 날의 수가 게임과 맞는지도 본다. 지금까지는 지어낸 응답으로만 봤다
+2. 강화 통계를 실제 키로 본다. 파괴가 있는 날의 수가 게임과 맞는지도 본다. 지금까지는 지어낸 응답으로만 봤다. 일곱 탭은 12-24 에 실제 키로 PC 에서 봤다
 3. 성장 → 기록
 
 사용자가 정할 것은 [web-tabs/README.md](web-tabs/README.md#사용자가-정할-것)에 추천과 함께 모아 두었다.
@@ -67,8 +68,7 @@
 
 1. 캐릭터 점검이 받지 않은 자료를 늘 알리게 한다. 지금은 다른 결과가 하나라도 있으면 그 말이 빠진다. 한벌옷을 "하의 비어 있음"으로 잘못 알리는지도 실제 응답으로 본다
 2. 성장·기록에서 빠진 며칠을 자동으로 채운다. 이미 채운 적이 있는 캐릭터의 최근 일주일만
-3. 성장의 전투력을 프리셋별로 나눈다. 규칙은 Core 에 두고 웹의 성장 탭과 함께 쓴다([정한 것](web-tabs/history.md#프리셋별로-나누기-2026-12-24-결정))
-4. 새 API 값(무기의 소울 잠재능력, 어센틱 스펙트럼)을 읽는다. 스펙트럼은 `DailyHistory.SummaryVersion` 을 올려야 해서, 기록을 다시 요약하는 동안(2명의 3년치로 약 8초) 비어 보이지 않게 안내를 먼저 넣는다
+3. 새 API 값(무기의 소울 잠재능력, 어센틱 스펙트럼)을 읽는다. 스펙트럼은 `DailyHistory.SummaryVersion` 을 올려야 해서, 기록을 다시 요약하는 동안(2명의 3년치로 약 8초) 비어 보이지 않게 안내를 먼저 넣는다
 
 **함께 쓰는 코드**
 

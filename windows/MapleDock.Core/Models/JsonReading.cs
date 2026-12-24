@@ -20,6 +20,19 @@ internal static class JsonReading
         }
     }
 
+    /// <summary>풀리지 않으면 비워 둔다.</summary>
+    public static T? ParseOrDefault<T>(byte[] body, Func<JsonElement, T> read)
+    {
+        try
+        {
+            return Parse(body, read);
+        }
+        catch (JsonException)
+        {
+            return default;
+        }
+    }
+
     /// <summary>비어 온 값은 정상이라 항목까지는 보지 않는다.</summary>
     public static bool IsObject(byte[] body)
     {

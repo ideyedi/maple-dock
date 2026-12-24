@@ -115,19 +115,32 @@ public sealed class GrowthChartCanvas : Canvas
         double X(GameDate d) => points.Count == 1 ? left + w / 2 : left + (d.Date.DayNumber - first) / (double)spanX * w;
         double Y(long v) => top + h - (v - minVal) / (double)spanY * h;
 
-        var line = new Polyline
+        // 선은 프리셋마다 따로 긋는다. 하나로 이으면 프리셋을 바꾼 날이 성장처럼 보인다.
+        var presets = PresetPower.From(points);
+        foreach (var power in presets)
         {
-            Stroke = ThemeBrushes.ChartLine,
-            StrokeThickness = 1.8,
-        };
-        foreach (var p in points) line.Points.Add(new Point(X(p.Date), Y(p.CombatPower!.Value)));
-        Children.Add(line);
+            var line = new Polyline
+            {
+                Stroke = ThemeBrushes.Preset(power.Preset),
+                StrokeThickness = 1.8,
+            };
+            foreach (var p in power.Records) line.Points.Add(new Point(X(p.Date), Y(p.CombatPower!.Value)));
+            Children.Add(line);
+        }
 
+        // 점은 다 찍으면 붙어 버려 솎되, 선마다 처음과 끝은 남긴다. 프리셋을 모르는 날은 선이 없으므로 솎지 않는다.
         var step = Math.Max(points.Count / 60, 1);
-        for (var i = 0; i < points.Count; i++)
+        foreach (var power in presets)
         {
-            if (i % step != 0 && i != points.Count - 1) continue;
-            var p = points[i];
+            foreach (var (i, p) in power.Records.Index())
+            {
+                if (i % step == 0 || i == power.Records.Count - 1) AddDot(p);
+            }
+        }
+        foreach (var p in PresetPower.Unknown(points)) AddDot(p);
+
+        void AddDot(DailyRecord p)
+        {
             var dot = new Ellipse
             {
                 Width = 6,

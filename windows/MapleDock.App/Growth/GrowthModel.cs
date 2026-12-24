@@ -80,8 +80,17 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
 
     public Guide EmptyGuide { get; } = new("저장된 과거 기록이 없습니다", "위의 기록 채우기를 누르면 어제까지의 기록을 받아 옵니다.", GuideArt.History);
 
+    public PresetChoice Presets { get; }
+
+    /// <summary>전투력 차트에 그릴 기록. 프리셋을 골랐으면 그 프리셋을 적용한 날만.</summary>
     [ObservableProperty]
-    public partial string PowerSummary { get; private set; } = "";
+    public partial IReadOnlyList<DailyRecord> PowerRecords { get; private set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPower))]
+    public partial IReadOnlyList<PresetPowerText> PowerSummary { get; private set; } = [];
+
+    public bool HasPower => PowerSummary.Count > 0;
 
     [ObservableProperty]
     public partial string LevelSummary { get; private set; } = "";
@@ -96,6 +105,7 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
         this.runner = runner;
         this.access = access;
         earliest = createdOn is { } created && created > GameDate.FirstRecorded ? created : GameDate.FirstRecorded;
+        Presets = new PresetChoice(ApplyPreset);
         BuildRangeTabs();
         this.runner.PropertyChanged += OnRunnerChanged;
         this.access.PropertyChanged += OnAccessChanged;
@@ -171,10 +181,8 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
         HasGrowth = growth.Count > 0;
         IsEmpty = !IsLoading && Error is null && filtered.Count == 0;
 
-        var powers = filtered.Where(r => r.CombatPower is not null).Select(r => r.CombatPower!.Value).ToList();
-        PowerSummary = powers.Count > 0
-            ? $"{powers[0].ToKoreanGrouped()} → {powers[^1].ToKoreanGrouped()} (최고 {powers.Max().ToKoreanGrouped()})"
-            : "기록 없음";
+        Presets.Update(PresetPower.Choices(filtered));
+        ApplyPreset();
 
         var levels = filtered.Where(r => DailyGrowth.Height(r) is not null).ToList();
         LevelSummary = levels.Count > 0
@@ -184,6 +192,12 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
         GrowthSummary = growth.Count > 0
             ? $"하루 평균 +{GameDateText.DecimalOne(growth.Average(g => g.Levels) * 100)}% (기간 합계 +{GameDateText.DecimalOne(growth.Sum(g => g.Levels) * 100)}%)"
             : "";
+    }
+
+    private void ApplyPreset()
+    {
+        PowerRecords = Presets.Selected is { } preset ? [.. Records.Where(record => record.Preset == preset)] : Records;
+        PowerSummary = PresetPowerText.From(PowerRecords);
     }
 
     private async Task UpdatePlanAsync()

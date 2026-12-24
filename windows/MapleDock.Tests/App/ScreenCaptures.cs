@@ -5,6 +5,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App;
 using MapleDock.App.Characters;
+using MapleDock.App.Growth;
+using MapleDock.App.History;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
@@ -65,6 +67,70 @@ public class ScreenCaptures : StoreTests
             await Settle();
             Save(window, folder, $"{prefix}-{(int)CharacterPage.Scheduler}-{CharacterPage.Scheduler}-tall");
             window.Height = height;
+        }
+    }
+
+    /// <summary>적용한 장비 프리셋이 하나, 둘, 셋일 때의 성장과 기록. 여럿이면 하나를 고른 것도 그린다.</summary>
+    [AvaloniaTheory]
+    [InlineData(1200, 800)]
+    [InlineData(1040, 680)]
+    public async Task 프리셋_화면_캡처(int width, int height)
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is not { Length: > 0 } root) return;
+        var folder = Path.Combine(root, $"{width}x{height}");
+        Directory.CreateDirectory(folder);
+        for (var count = 1; count <= 3; count++)
+        {
+            using var store = new SnapshotStore(Path.Combine(Path.GetDirectoryName(File)!, $"{count}.sqlite"));
+            await SeedPresets(store, count);
+            var app = new TestApp(store, new MemoryKeyStore("dummy"), new StubTransport(address => Sample(address) is { } json ? (200, json) : Server.Answer(address)));
+            var window = new MainWindow { DataContext = app.Main, Width = width, Height = height };
+            window.Show();
+            await Wait(() => app.Names.Any() && !app.Library.IsLoading);
+            app.Main.Selected = app.Row("시험하나");
+            var model = (CharacterModel)app.Main.Detail!;
+            await Wait(() => model.Overview is OverviewModel && !model.IsRefreshing);
+            await SaveBoth("4");
+            app.Main.ToggleAuctionSplitCommand.Execute(null);
+            await SaveBoth("4-split");
+            window.Close();
+
+            async Task SaveBoth(string prefix)
+            {
+                foreach (var page in new[] { CharacterPage.Growth, CharacterPage.History })
+                {
+                    await model.SelectPageCommand.ExecuteAsync(page);
+                    // 기록은 날짜 줄까지 한 장에 들어오게 창을 늘린다.
+                    window.Height = page == CharacterPage.History ? 1500 : height;
+                    var presets = page == CharacterPage.Growth ? ((GrowthModel)model.PageContent!).Presets : ((HistoryModel)model.PageContent!).Presets;
+                    await Settle();
+                    Save(window, folder, $"{prefix}-{page}-presets{count}");
+                    if (count == 1) continue;
+                    presets.SelectCommand.Execute(2);
+                    await Settle();
+                    Save(window, folder, $"{prefix}-{page}-presets{count}-second");
+                    presets.SelectCommand.Execute(null);
+                }
+            }
+        }
+    }
+
+    /// <summary>지난 서른 날. 이레마다 이틀씩 다른 프리셋을 쓰고, 둘 이상이면 번호가 비어 온 날도 하루 섞는다.</summary>
+    private static async Task SeedPresets(SnapshotStore store, int count)
+    {
+        const int days = 30;
+        var today = GameDate.Containing(DateTimeOffset.UtcNow);
+        for (var index = 0; index < days; index++)
+        {
+            var date = today.AddDays(index - days);
+            var preset = index % 7 is 4 or 5 ? index / 7 % count + 1 : 1;
+            var power = preset switch { 1 => 98_000_000, 2 => 61_000_000, _ => 84_000_000 } + index / 3 * 1_234_567L;
+            string Gear(string name, int star) => $$"""[{"item_equipment_slot":"무기","item_name":"{{name}}","starforce":"{{star}}"}]""";
+            await store.SaveRecordAsync(Stub.Utf8($$"""{"character_level":{{250 + index / 12}},"character_exp_rate":"{{index % 12 * 8}}.500"}"""), CharacterResource.Basic, "ocid-1", date);
+            await store.SaveRecordAsync(Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{power}}"}]}"""), CharacterResource.Stat, "ocid-1", date);
+            await store.SaveRecordAsync(
+                Stub.Utf8($$"""{"preset_no":{{(count > 1 && index == 16 ? "null" : preset)}},"item_equipment_preset_1":{{Gear("시험 지팡이", 12 + index / 6)}},"item_equipment_preset_2":{{Gear("사냥 지팡이", 5 + index / 9)}},"item_equipment_preset_3":{{Gear("보조 지팡이", 10)}}}"""),
+                CharacterResource.ItemEquipment, "ocid-1", date);
         }
     }
 
