@@ -44,14 +44,14 @@ function showEmpty(id) {
     if (!isAtEnhancement()) show(id);
 }
 
-/** 받지 못하면 새로고침하라고 알리고, 모듈 없이(undefined) 끝난다. */
-const load = module => module.catch(() => show("load-failed"));
+/** 받지 못하면 모듈 없이(undefined) 끝난다. 그사이 다른 화면으로 옮겨 갔을 수 있어 알리는 것은 부른 쪽이 한다. */
+const load = module => module.catch(() => undefined);
 
-/** 뒤로 가기와 새로고침으로 돌아올 자리를 브라우저의 기록에 적는다. 주소에는 아무것도 남기지 않고, 캐릭터는 이름표로만 적는다. 처음 연 화면은 새 자리가 아니다. */
+/** 뒤로 가기와 새로고침으로 돌아올 자리를 브라우저의 기록에 적는다. 주소에는 아무것도 남기지 않고, 캐릭터는 이름표로만 적는다. 저절로 처음 연 화면은 새 자리가 아니다. 강화 통계는 저절로 열리지 않으므로, 목록을 기다리다 눌러도 새 자리다. */
 function remember(place) {
     const { state } = history;
-    if (!state) history.replaceState(place, "");
-    else if (["screen", "label", "page"].some(name => state[name] !== place[name])) history.pushState(place, "");
+    if (!state && place.screen !== "enhancement") history.replaceState(place, "");
+    else if (["screen", "label", "page"].some(name => state?.[name] !== place[name])) history.pushState(place, "");
 }
 
 /** 적어 둔 자리로 간다. 적은 것이 없으면 대표 캐릭터, 갈 곳이 없으면 고르기다. */
@@ -86,8 +86,9 @@ async function openEnhancement() {
     picker.update();
     remember({ screen: "enhancement" });
     enhancement ??= await load(import("./enhancement.js"));
-    // 받는 사이에 다른 화면으로 옮겨 갔을 수 있다.
-    if (enhancement && isAtEnhancement()) enhancement.open({ onRejectedKey: forgetKey });
+    if (!isAtEnhancement()) return;
+    if (enhancement) enhancement.open({ onRejectedKey: forgetKey });
+    else show("load-failed");
 }
 
 function openCharacter(chosen, page) {
@@ -117,7 +118,12 @@ async function sync() {
         const { numbered, ocids } = withoutIdentifiers(await callNexon("character/list", mine.signal));
         const [content, labels] = await Promise.all([render("characters", numbered, mine.signal), Promise.all(ocids.map(labelOf))]);
         character = await loading;
-        if (syncing !== mine || !character) return;
+        if (syncing !== mine) return;
+        if (!character) {
+            if (isAtEnhancement()) libraryError.textContent = "화면을 불러오지 못했습니다. 네트워크를 확인하고 새로고침해 주세요.";
+            showEmpty("load-failed");
+            return;
+        }
         picker.fill(content, ocids, labels);
         character.keepOnly(ocids);
         if (picker.isEmpty()) {
@@ -135,8 +141,9 @@ async function sync() {
             element("list-failed").querySelector("p").textContent = messageOf(error);
             showEmpty(error.isOffline ? "offline" : "list-failed");
         }
+    } finally {
+        if (syncing === mine) syncButton.disabled = false;
     }
-    if (syncing === mine) syncButton.disabled = false;
 }
 
 /** ocid 에는 키의 뒷부분이 들어 있을 수 있다. 서버에는 번호로 바꿔 보내고 원래 값은 여기에만 둔다. 화면에 쓰지 않는 계정 식별자는 뺀다. */
@@ -242,4 +249,7 @@ allowSaving();
 if (hasKey()) {
     if (history.state?.screen === "enhancement") openEnhancement();
     sync();
+} else if (document.body.dataset.screen === "load-failed") {
+    // 확장 프로그램처럼 남의 스크립트가 낸 오류였다.
+    show("key-setup");
 }

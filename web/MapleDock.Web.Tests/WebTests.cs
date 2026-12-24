@@ -264,9 +264,9 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.Equal(expected, (await client.SendAsync(chunked, Cancellation)).StatusCode);
     }
 
-    private async Task<HttpResponseMessage> PostGzip(string fragment, byte[] body)
+    private async Task<HttpResponseMessage> PostPacked(string fragment, byte[] body, string encoding = "gzip")
     {
-        var content = new ByteArrayContent(body) { Headers = { ContentType = new MediaTypeHeaderValue("application/json"), ContentEncoding = { "gzip" } } };
+        var content = new ByteArrayContent(body) { Headers = { ContentType = new MediaTypeHeaderValue("application/json"), ContentEncoding = { encoding } } };
         return (await Post(fragment, content)).Response;
     }
 
@@ -281,7 +281,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     [Theory]
     [InlineData(Fragments.MaxBody, HttpStatusCode.OK), InlineData(Fragments.MaxBody + 1, HttpStatusCode.RequestEntityTooLarge), InlineData(64 * 1024 * 1024, HttpStatusCode.RequestEntityTooLarge)]
     public async Task 압축한_본문도_푼_크기를_제한한다(int size, HttpStatusCode expected) =>
-        Assert.Equal(expected, (await PostGzip("characters", Gzip("""{"account_list":[]}""".PadRight(size)))).StatusCode);
+        Assert.Equal(expected, (await PostPacked("characters", Gzip("""{"account_list":[]}""".PadRight(size)))).StatusCode);
 
     /// <summary>큰 본문을 끝까지 풀지 않는다. 끝이 없는 본문도 한도에서 멈춘다.</summary>
     [Fact]
@@ -310,9 +310,9 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     public async Task 압축이_깨졌으면_400_이다()
     {
         var body = Gzip(Fixture("character-list"));
-        foreach (var broken in new[] { Encoding.UTF8.GetBytes("{}"), body[..^20] })
+        foreach (var (broken, encoding) in new[] { (Encoding.UTF8.GetBytes("{}"), "gzip"), (body[..^20], "gzip"), (body, "br"), (body, "deflate") })
         {
-            Assert.Equal(HttpStatusCode.BadRequest, (await PostGzip("characters", broken)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostPacked("characters", broken, encoding)).StatusCode);
         }
     }
 
