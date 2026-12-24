@@ -89,7 +89,8 @@ jobs:
           dotnet restore MapleDock.Web.slnx --locked-mode
           dotnet build MapleDock.Web.slnx --no-restore
           dotnet run --no-build --project MapleDock.Web.Tests
-          node --test MapleDock.Web.Tests/*.test.mjs
+          # 몇 초면 끝난다. 12-25 에 한 번 끝나지 않고 멈췄는데 까닭을 찾지 못했다. 밖에서 끊으면 멈춘 파일의 이름이 남는다.
+          timeout 120 node --test MapleDock.Web.Tests/*.test.mjs
 
       - name: 이미지 만들기 확인
         run: docker build --platform linux/amd64 -f web/Dockerfile -t maple-dock-web .
