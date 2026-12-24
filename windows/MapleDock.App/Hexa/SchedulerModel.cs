@@ -167,16 +167,21 @@ internal sealed partial class SchedulerModel : ObservableObject
     }
 
     /// <summary>
-    /// 주간과 월간 보스는 난이도를 합쳐 한 번만 잡을 수 있어, 한 난이도를 잡았으면 다른 난이도도 뺀다.
-    /// 응답이 다른 난이도까지 완료로 주는지는 문서에 없다.
+    /// 같은 보스는 난이도를 합쳐 하루(주간은 한 주, 월간은 한 달)에 한 번만 잡을 수 있어, 한 난이도를 잡았으면 다른 난이도도 뺀다.
+    /// 응답이 다른 난이도까지 완료로 주는지는 문서에 없다. 주간 보스를 열둘 잡으면 그 주에는 더 도전할 수 없는데, 시즌 보스는 세지 않는다.
     /// </summary>
     private List<SchedulerEntry> Remaining(IEnumerable<SchedulerEntry> entries)
     {
         var cleared = scheduler.Boss
-            .Where(entry => entry.IsComplete && entry.Cycle is "bossWeekly" or "bossMonthly")
+            .Where(entry => entry.IsComplete)
             .Select(entry => (entry.Name, entry.Cycle))
             .ToHashSet();
-        return [.. entries.Where(entry => !entry.IsComplete && !cleared.Contains((entry.Name, entry.Cycle)))];
+        var isFull = scheduler is { WeeklyBossClearLimitCount: > 0 and var limit, WeeklyBossClearCount: { } count } && count >= limit;
+        return
+        [
+            .. entries.Where(entry => !cleared.Contains((entry.Name, entry.Cycle))
+                && !(isFull && entry.Cycle == "bossWeekly" && !entry.Name.StartsWith("시즌 보스", StringComparison.Ordinal))),
+        ];
     }
 
     /// <param name="all">거르기 전의 묶음. 말머리가 되풀이되는지를 여기서 봐야 거르는 조건을 바꿔도 이름이 그대로다.</param>

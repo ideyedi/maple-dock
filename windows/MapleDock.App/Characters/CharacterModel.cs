@@ -61,7 +61,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private Dictionary<GameDate, DayValues> readyDays = [];
     private bool hasAllSkills;
     private (DateTimeOffset? Oldest, DateTimeOffset? Newest) skillsFetchedAt;
-    // 오래된 일정을 저절로 다시 받아 본 때. 실패해도 창으로 돌아올 때마다 부르지 않게 한다.
+    // 일정을 마지막으로 불러 본 때. 실패해도 창으로 돌아올 때마다 부르지 않게 한다.
     private DateTimeOffset scheduleTriedAt;
     private readonly Dictionary<CharacterPage, (object Key, object Content)> pages = [];
     private GrowthModel? growthModel;
@@ -378,12 +378,19 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         if (TodayScheduler is { } today)
         {
             if (now - today.FetchedAt < SnapshotLoader.UpdateInterval) return;
-            data = data with { Refresh = loader => loader.RefreshStaleSchedulerAsync(ocid, cancellation: closed) };
+            data = data with { Refresh = Tried(loader => loader.RefreshStaleSchedulerAsync(ocid, cancellation: closed, keepsContent: true)) };
         }
-        if (now - scheduleTriedAt < SnapshotLoader.UpdateInterval) return;
-        scheduleTriedAt = now;
+        // 자정에 새로 시작하므로 어제 불러 본 것은 세지 않는다.
+        if (now - scheduleTriedAt < SnapshotLoader.UpdateInterval && GameDate.Containing(scheduleTriedAt) == GameDate.Containing(now)) return;
         await FetchAsync(CharacterPage.Scheduler, data, isWanted: () => ActivePage == CharacterPage.Scheduler);
     }
+
+    /// <summary>차례를 기다리다 다른 탭으로 가면 부르지 않으므로, 정말 부를 때 적는다.</summary>
+    private Func<SnapshotLoader, Task<bool>> Tried(Func<SnapshotLoader, Task<bool>> refresh) => loader =>
+    {
+        scheduleTriedAt = DateTimeOffset.UtcNow;
+        return refresh(loader);
+    };
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     private Task RefreshAsync() => FetchAsync(ActivePage, DataOf(ActivePage));
@@ -397,7 +404,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Symbols => new(ReadSymbols, () => Symbols is null, loader => loader.RefreshStaleSymbolsAsync(ocid, cancellation: closed)),
         CharacterPage.Hexa => new(ReadHexa, () => HexaMatrix is null || HexaStat is null, loader => loader.RefreshStaleHexaAsync(ocid, cancellation: closed)),
         CharacterPage.Expiration => new(ReadExpiration, () => Equipment is null || Pets is null || Cash is null, loader => loader.RefreshStaleExpirationAsync(ocid, cancellation: closed)),
-        CharacterPage.Scheduler => new(ReadSchedulerPage, () => TodayScheduler is null, loader => loader.RefreshStaleBossCutAsync(ocid, cancellation: closed)),
+        CharacterPage.Scheduler => new(ReadSchedulerPage, () => TodayScheduler is null, Tried(loader => loader.RefreshStaleBossCutAsync(ocid, cancellation: closed))),
         _ => new(ReadSaved, () => Basic is null || Stat is null || Equipment is null, loader => loader.RefreshStaleAsync(ocid, cancellation: closed)),
     };
 
