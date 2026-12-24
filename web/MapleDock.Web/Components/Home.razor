@@ -33,9 +33,10 @@
         <div id="worlds"></div>
         <div id="tools" hidden>
             <p class="heading">도구</p>
+            <button type="button" id="open-enhancement" class="row"><img src="@Assets["menu/enhancement.png"]" alt="" width="22" height="22" loading="lazy">강화 통계</button>
             <button type="button" id="forget-key" class="row"><LineIcon Name="LockIcon" />키 지우기</button>
             <div id="forget-confirm" role="group" aria-labelledby="forget-question" hidden>
-                <p id="forget-question" class="secondary">저장된 API 키를 지울까요? 받아 둔 캐릭터 정보도 지워지고, 대표와 숨긴 캐릭터는 남습니다.</p>
+                <p id="forget-question" class="secondary">저장된 API 키를 지울까요? 받아 둔 캐릭터 정보와 강화 이력도 지워지고, 대표와 숨긴 캐릭터는 남습니다.</p>
                 <button type="button" id="keep-key">취소</button>
                 <button type="button" id="remove-key">키 지우기</button>
             </div>
@@ -107,15 +108,16 @@
             <Guide Id="page-empty" Title="아직 불러온 정보가 없습니다" />
             <Guide Id="page-offline" Title="연결하지 못했습니다" Text="네트워크를 확인하고 다시 받아 주세요." Image="@Assets["empty/offline.webp"]" Action="다시 받기" ActionName="refresh" />
         </section>
+        <EnhancementPage />
     </main>
 </body>
 </html>
 
 @code {
-    private const string Description = "NEXON Open API 키로 메이플스토리 캐릭터의 스탯, 장비, 스킬, 심볼, HEXA, 만료일, 일정을 봅니다.";
+    private const string Description = "NEXON Open API 키로 메이플스토리 캐릭터의 스탯, 장비, 스킬, 심볼, HEXA, 만료일, 일정과 계정의 강화 통계를 봅니다.";
 
     /// <summary>app.js 가 불러오는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 서로 부르는 이름이 고정돼 있어 지문은 붙이지 않는다.</summary>
-    private static readonly string[] Modules = ["nexon.js", "fragments.js", "choices.js", "picker.js", "banner.js", "equipment.js", "skills.js", "tabs.js", "expiration.js", "scheduler.js", "character.js"];
+    private static readonly string[] Modules = ["nexon.js", "fragments.js", "choices.js", "picker.js", "banner.js", "equipment.js", "skills.js", "tabs.js", "expiration.js", "scheduler.js", "character.js", "enhancement-history.js", "enhancement.js"];
 
     /// <summary>탭의 차례와, 받는 중과 아직 없을 때의 안내. 데스크톱과 같다.</summary>
     private static readonly (string Name, string Title, string Loading, string Empty)[] Pages =

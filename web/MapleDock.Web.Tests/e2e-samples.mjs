@@ -43,6 +43,23 @@ const SAMPLES = {
     "link-skill": () => ({ character_link_skill: each(12, n => skill(`시험 링크 ${n + 1}`, n % 3 + 1)), character_owned_link_skill: skill("시험 내 링크", 2) }),
 };
 
+const star = (before, result, character) => ({ item_upgrade_result: result, before_starforce_count: before, after_starforce_count: result === "성공" ? before + 1 : result === "파괴" ? 12 : before, upgrade_item: "", character_name: character });
+const cube = (name, before, after, character) => ({ cube_type: name, character_name: character, before_potential_option: [{ value: "a", grade: before }], after_potential_option: [{ value: "b", grade: after }] });
+/** 강화 이력. 이름 뒤의 수는 마지막 날에서 며칠 앞인지다. 데스크톱 그림과 견주려고 ScreenCaptures.cs 의 SeedEnhancements 와 같게 두고, 30일부터 보이는 하루만 더했다. */
+const HISTORY = {
+    "starforce 0": [...each(14, n => star(17, n % 3 === 0 ? "성공" : "실패", "시험하나")), star(18, "성공", "시험하나"), star(18, "파괴", "시험하나")],
+    "starforce 2": each(9, n => star(15 + n % 3, n % 2 === 0 ? "성공" : "실패", "시험둘")),
+    "starforce 5": each(22, n => star(12 + n % 6, n % 4 !== 0 ? "성공" : "실패", "시험하나")),
+    "starforce 20": [star(10, "성공", "시험셋"), { ...star(0, "성공", "시험셋"), after_starforce_count: 17, upgrade_item: "17성 강화권" }],
+    "cube 1": each(18, n => cube("블랙 큐브", "유니크", n === 17 ? "레전드리" : "유니크", "시험하나")),
+    "cube 3": each(7, n => cube("화이트 에디셔널 큐브", "에픽", n === 3 ? "유니크" : "에픽", "시험둘")),
+};
+/** date 의 이력 한 장. */
+export function historyOf(kind, date, daysAgo) {
+    const items = (HISTORY[`${kind} ${daysAgo}`] ?? []).map((item, n) => ({ id: `${date} ${n}`, date_create: `${date}T01:00:00.000+09:00`, ...item }));
+    return { count: items.length, next_cursor: null, [`${kind}_history`]: items };
+}
+
 /** 자료의 이름은 character.js 가 쓰는 것이다. 여기에 없으면 undefined. */
 export function sampleOf(name, index) {
     if (name in SAMPLES) return SAMPLES[name](index === 0, index === 3);

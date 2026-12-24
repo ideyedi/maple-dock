@@ -61,8 +61,8 @@ async function pass(milliseconds) {
 }
 
 /** name 은 어느 호출인지 가리려고 주소에 붙인다. */
-const call = (signal = new AbortController().signal, { name = "", stopping, nexon = callNexon } = {}) => {
-    const result = nexon(`character/basic?ocid=${OCID}&name=${name}`, signal, { stopping });
+const call = (signal = new AbortController().signal, { name = "", stopping, isBackground, nexon = callNexon } = {}) => {
+    const result = nexon(`character/basic?ocid=${OCID}&name=${name}`, signal, { stopping, isBackground });
     // 시계를 돌리는 동안 실패해도 뒤에서 assert 로 본다.
     result.catch(() => {});
     return result;
@@ -243,6 +243,49 @@ test("다시 부르는 것은 데스크톱이 호출량 초과로 보는 오류�
         await pass(3000);
         await assert.rejects(failed, { name: "Error" });
         assert.equal(requests.length, count, reply.body ?? "끊김");
+    }
+});
+
+test("뒤에서 하는 호출은 잠깐의 오류에 2초, 10초를 기다려 두 번까지 다시 부른다", async () => {
+    for (const [reply, sentAt] of [
+        [OVER_LIMIT, [0, 2100, 12_200]],
+        [refusal(400, "OPENAPI00007"), [0, 2100, 12_200]],
+        [refusal(500), [0, 2100, 12_200]],
+        [refusal(500, "OPENAPI00001"), [0, 2100, 12_200]],
+        [new TypeError("끊김"), [0, 2100, 12_200]],
+        // 기다려도 풀리지 않는 것.
+        [refusal(503, "OPENAPI00011"), [0]],
+        [refusal(400, "OPENAPI00009"), [0]],
+        [refusal(429, "OPENAPI00005"), [0]],
+    ]) {
+        await pass(6000);
+        requests = [];
+        replies = [reply, reply, reply];
+        const failed = call(undefined, { isBackground: true });
+        await pass(15_000);
+        await assert.rejects(failed, { name: "Error" });
+        assert.deepEqual(requests.map(({ at }) => at - requests[0].at), sentAt, reply.body || String(reply.status));
+        replies = [];
+    }
+    replies = [refusal(500)];
+    const called = call(undefined, { isBackground: true });
+    await pass(3000);
+    assert.equal(await called, "{}");
+});
+
+test("뒤에서 하는 호출을 그만두면 기다리던 다시 부르기도 끝난다", async () => {
+    for (const elapsed of [50, 1000]) {
+        requests = [];
+        replies = [refusal(500)];
+        const view = new AbortController();
+        const dropped = call(view.signal, { isBackground: true });
+        await pass(elapsed);
+        view.abort();
+        await pass(20);
+        await assert.rejects(dropped, { name: "AbortError" }, `${elapsed}ms`);
+        await pass(15_000);
+        assert.equal(requests.length, 1);
+        replies = [];
     }
 });
 

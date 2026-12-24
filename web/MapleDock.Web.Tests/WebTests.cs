@@ -331,7 +331,20 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         var description = Assert.Single(Values(html, "name=\"description\" content=\"([^\"]*)\""));
         Assert.Equal(description, Assert.Single(Values(html, "property=\"og:description\" content=\"([^\"]*)\"")));
         // 개요에서 보는 것은 스탯이다.
-        Assert.All(Values(html, "class=\"tab-name\">([^<]*)<").Select(name => name == "개요" ? "스탯" : name), name => Assert.Contains(name, description));
+        Assert.All(Values(html, "class=\"tab-name\">([^<]*)<").Select(name => name == "개요" ? "스탯" : name).Append("강화 통계"), name => Assert.Contains(name, description));
+    }
+
+    /// <summary>표의 이름과 안내는 데스크톱의 화면에 적힌 것과 같다. 숫자가 든 문구는 enhancement.js 에 옮겨 적은 것이라 여기서 보지 못한다.</summary>
+    [Fact]
+    public async Task 강화_통계의_문구가_데스크톱과_같다()
+    {
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/", Cancellation));
+        var screen = Assert.Single(Values(html, "(<section id=\"enhancement\"(?s:.*?)</section>\\s*</main>)"));
+        Assert.Matches("^<section[^>]* hidden", screen);
+        var texts = Values(Fixture("EnhancementView.axaml"), " (?:Text|Content)=\"([^\"{]+)\"");
+        Assert.NotEmpty(texts);
+        // 웹에는 기록 탭이 없어 맨 아래 안내의 뒷부분이 다르다.
+        Assert.All(texts, text => Assert.Contains(text.EndsWith("다를 수 있습니다.") ? text[..text.IndexOf("들어가지 않", StringComparison.Ordinal)] : text, screen));
     }
 
     /// <summary>스크립트가 돌지 않으면 폼이 그대로 제출된다. 이름이 없는 입력칸은 실리지 않는다.</summary>
@@ -365,7 +378,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     {
         var html = await client.GetStringAsync("/", Cancellation) + (await Post("overview", Responses(("stat", Fixture("stat"))))).Text;
         var addresses = Values(html, "(?:src|href|data-font)=\"([^\":]+[.](?:webp|png|ttf|css))\"");
-        Assert.Equal(["app", "character", "equipment", "expiration", "hexa", "maplestory-bold", "offline", "overview", "scheduler", "skills", "symbols", "thief"],
+        Assert.Equal(["app", "character", "enhancement", "equipment", "expiration", "hexa", "history", "maplestory-bold", "offline", "overview", "scheduler", "skills", "symbols", "thief"],
             addresses.Select(address => Path.GetFileName(address).Split('.')[0]).Distinct().Order(StringComparer.Ordinal));
         foreach (var address in addresses)
         {

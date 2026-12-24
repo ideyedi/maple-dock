@@ -15,6 +15,8 @@ const COOLDOWN = 1000;
 const CALM = 5000;
 // 보낸 뒤 이만큼 기다린다. 데스크톱의 HttpTransport 와 같다.
 const TIMEOUT = 15_000;
+// 뒤에서 하는 호출이 잠깐의 오류를 만났을 때 다시 부르기 전에 기다리는 시간. 데스크톱의 RetryWaits 와 같다.
+const RETRY_WAITS = [2000, 10_000];
 // 서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다.
 const UPDATE_INTERVAL = 15 * 60 * 1000;
 
@@ -41,14 +43,15 @@ const waiting = [];
 let timer;
 let lastTicket = 0;
 
-/** 화면에 그대로 보여도 되는 문구만 담는다. isLimited 는 그 자료만의 오류라 나머지를 마저 받아도 되는가다. */
+/** 화면에 그대로 보여도 되는 문구만 담는다. isLimited 는 그 자료만의 오류라 나머지를 마저 받아도 되는가, isTransient 는 조금 뒤에 다시 부르면 될 수 있는가다. */
 export class Failure extends Error {
-    constructor(message, { isOffline = false, isKeyRejected = false, isOverLimit = false, isLimited = false } = {}) {
+    constructor(message, { isOffline = false, isKeyRejected = false, isOverLimit = false, isLimited = false, isTransient = false } = {}) {
         super(message);
         this.isOffline = isOffline;
         this.isKeyRejected = isKeyRejected;
         this.isOverLimit = isOverLimit;
         this.isLimited = isLimited;
+        this.isTransient = isTransient;
     }
 }
 
@@ -142,21 +145,36 @@ const takeTurn = (ticket, signals) => new Promise((resolve, reject) => {
 });
 
 /**
- * 호출량 초과로 거절됐을 때만 한 번 다시 부른다. 하루 한도면 또 거절돼 그대로 알린다. 데스크톱의 OpenApiClient 와 같은 규칙이다.
+ * 호출량 초과로 거절됐을 때만 한 번 다시 부른다. 하루 한도면 또 거절돼 그대로 알린다.
+ * 뒤에서 많이 하는 호출(isBackground)은 잠깐의 오류에도 기다렸다 두 번까지 다시 부른다. 데스크톱의 OpenApiClient 와 같은 규칙이다.
  * signal 은 보낸 것까지 끊고, stopping 은 아직 보내지 않은 것만 그만둔다.
  */
-export async function callNexon(path, signal, { stopping } = {}) {
+export async function callNexon(path, signal, { stopping, isBackground = false } = {}) {
     const ticket = ++lastTicket;
     const callInTurn = async () => {
         await takeTurn(ticket, [signal, stopping]);
         return callOnce(path, signal);
     };
-    try {
-        return await callInTurn();
-    } catch (error) {
-        if (!error.isOverLimit) throw error;
+    // 앞에서 하는 호출은 callOnce 가 다음 차례를 미뤄 두었으므로 여기서 더 기다리지 않는다.
+    for (const wait of isBackground ? RETRY_WAITS : [0]) {
+        try {
+            return await callInTurn();
+        } catch (error) {
+            if (!(isBackground ? error.isTransient : error.isOverLimit)) throw error;
+        }
+        if (wait > 0) await pause(wait, signal);
     }
     return callInTurn();
+}
+
+/** 그만두면 바로 끝난다. 끊긴 호출도 네트워크 오류로 와서, 이미 그만둔 것인지부터 본다. */
+async function pause(milliseconds, signal) {
+    signal.throwIfAborted();
+    await new Promise(resolve => {
+        setTimeout(resolve, milliseconds);
+        signal.addEventListener("abort", resolve, { once: true });
+    });
+    signal.throwIfAborted();
 }
 
 /** 받은 적이 없으면(undefined) 거짓이다. */
@@ -218,7 +236,7 @@ async function callOnce(path, signal) {
         });
         body = await response.text();
     } catch {
-        throw new Failure("네트워크에 연결하지 못했습니다.", { isOffline: true });
+        throw new Failure("네트워크에 연결하지 못했습니다.", { isOffline: true, isTransient: true });
     } finally {
         clearTimeout(timer);
         signal.removeEventListener("abort", cut);
@@ -236,8 +254,10 @@ async function callOnce(path, signal) {
     const isOverLimit = code === OVER_LIMIT;
     // 줄 서 있던 호출을 바로 이어 보내 봐야 또 거절된다. 차례를 기다리는 호출과 다시 부를 호출을 함께 미룬다.
     if (isOverLimit) refusedAt = performance.now();
+    // 점검처럼 까닭을 아는 오류는 조금 기다려 풀리지 않는다.
+    const isTransient = isOverLimit || response.status >= 500 && !NEXON_ERRORS[code];
     const message = NEXON_ERRORS[code] ?? `넥슨 서버 오류입니다(${code ?? `HTTP ${response.status}`}).`;
-    throw new Failure(message, { isKeyRejected: code === REJECTED_KEY, isOverLimit, isLimited: LIMITED.includes(code) });
+    throw new Failure(message, { isKeyRejected: code === REJECTED_KEY, isOverLimit, isLimited: LIMITED.includes(code), isTransient });
 }
 
 function parse(body) {
