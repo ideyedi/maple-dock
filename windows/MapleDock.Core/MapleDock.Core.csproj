@@ -4,5 +4,6 @@
     <EmbeddedResource Include="Bosses/boss-table.json" LogicalName="boss-table.json" />
     <InternalsVisibleTo Include="MapleDock.Tests" />
     <InternalsVisibleTo Include="MapleDock.Web" />
+    <InternalsVisibleTo Include="MapleDock.Web.Tests" />
   </ItemGroup>
 </Project>

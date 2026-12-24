@@ -50,6 +50,32 @@ export const growthOf = days => JSON.stringify(days.map(day => ({
 
 export const readGrowth = async ocid => growthOf(await readDays(await labelOf(ocid)));
 
+/** 기록 조각의 한도. 서버(Fragments.cs 의 MaxRecords…)의 것에서 기본 정보의 몫을 남겼다. 차례로 바이트, "{", HTML 에서 바꿔 적는 글자의 수다. */
+const LIMITS = [2 * 1024 * 1024 - 64 * 1024, 10_000 - 100, 60_000 - 1000];
+const encoder = new TextEncoder();
+const sizeOf = text => [encoder.encode(text).length + 1, text.split("{").length - 1, text.match(/[+&<>'\\]/g)?.length ?? 0];
+
+/** 기록 조각에 보내는 기록. 날마다 되풀이되는 장비 같은 항목은 items 에 한 번만 두고 번호로 가리킨다. 이름표와 받은 때는 뺀다. 최근 날부터 담고, 한도를 넘으면 남은 날을 뺀 것을 isCut 으로 알린다. */
+export function pack(days, limits = LIMITS) {
+    const items = [], rows = [], numbers = new Map();
+    const left = [...limits];
+    for (const { label, received, ...day } of [...days].reverse()) {
+        const added = [];
+        const row = JSON.stringify(day, (name, value) => Array.isArray(value) ? value.map(item => {
+            const text = JSON.stringify(item);
+            if (!numbers.has(text)) numbers.set(text, items.length + added.push(text) - 1);
+            return numbers.get(text);
+        }) : value);
+        for (const text of [row, ...added]) sizeOf(text).forEach((size, index) => left[index] -= size);
+        if (left.some(size => size < 0)) break;
+        items.push(...added);
+        rows.push(row);
+    }
+    return `{"isCut":${rows.length < days.length},"items":[${items}],"days":[${rows}]}`;
+}
+
+export const readHistory = async ocid => pack(await readDays(await labelOf(ocid)));
+
 /** 서버가 조각에 적은 것: "2026-12-20 symbol-equipment hexamatrix,2026-12-19 …". 빈 글자면 없다. */
 const listOf = text => text ? text.split(",") : [];
 
@@ -76,11 +102,11 @@ export function forget() {
     filling = notice = undefined;
 }
 
-/** plan 은 planOf 가 준 것이다. onProgress 는 하루가 끝날 때마다, onEnd 는 끝나거나 멈춘 뒤에 부른다. */
+/** plan 은 planOf 가 준 것이다. onProgress 는 하루가 끝날 때마다, onEnd 는 끝나거나 멈춘 뒤에 ocid 로 부른다. */
 export async function fill({ ocid, basic, range, plan }, { onProgress, onEnd, onRejectedKey }) {
     const mine = filling = { ocid, stopping: new AbortController(), isDetail: plan.days.length === 0, finished: 0, total: plan.days.length || plan.details.length };
     notice = undefined;
-    onProgress();
+    onProgress(ocid);
     let text;
     try {
         const skipped = await fillDays(mine, { ocid, basic, range, plan }, onProgress);
@@ -122,7 +148,7 @@ async function fillDays(mine, { ocid, basic, range, plan }, onProgress) {
     };
     const finishDay = () => {
         mine.finished++;
-        onProgress();
+        onProgress(ocid);
     };
 
     let skipped = 0;
@@ -141,7 +167,7 @@ async function fillDays(mine, { ocid, basic, range, plan }, onProgress) {
     const { details } = planOf(drawn.querySelector("[data-page]"), range);
     if (details.length > 0) {
         Object.assign(mine, { isDetail: true, finished: 0, total: details.length });
-        onProgress();
+        onProgress(ocid);
     }
     for (const [date, ...names] of details) {
         const day = await readDay(label, date);

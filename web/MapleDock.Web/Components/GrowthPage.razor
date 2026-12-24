@@ -73,16 +73,7 @@
             @<section class="panel">
                 <div class="power-head">
                     <h3>전투력 추이</h3>
-                    @if (presets.Count > 0)
-                    {
-                        <div class="choices" role="group" aria-label="프리셋">
-                            <button type="button" class="choice" data-preset="" aria-pressed="true">전체</button>
-                            @foreach (var preset in presets)
-                            {
-                                <button type="button" class="choice" data-preset="@preset" aria-pressed="false">프리셋 @preset</button>
-                            }
-                        </div>
-                    }
+                    <PresetChoices Presets="presets" />
                     @if (!hasPower)
                     {
                         <p class="growth-summary secondary">기록 없음</p>

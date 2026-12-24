@@ -21,7 +21,7 @@ resource "google_cloud_run_v2_service" "web" {
     service_account = google_service_account.web.email
     timeout         = "30s"
 
-    # 본문 1MiB 가 HTML 5MB 까지 불어난다. 한꺼번에 많이 그리다 메모리가 모자라지 않게 한다.
+    # 본문 1MiB(기록은 2MiB)가 HTML 5MB 까지 불어난다. 한꺼번에 많이 그리다 메모리가 모자라지 않게 한다.
     max_instance_request_concurrency = 4
 
     containers {

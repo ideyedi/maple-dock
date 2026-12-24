@@ -1,0 +1,251 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using MapleDock.App.Shared;
+using MapleDock.Core.Models;
+using MapleDock.Core.Storage;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace MapleDock.Web.Tests;
+
+public sealed class HistoryTests(WebApplicationFactory<Program> factory) : FragmentTests(factory)
+{
+    private static GameDate Latest => GameDate.LatestRecorded(DateTimeOffset.UtcNow);
+
+    /// <summary>브라우저에 저장된 하루. daysAgo 는 마지막 날에서 며칠 앞인지다. 장비는 부위와 별이고 프리셋 1 에 낀다.</summary>
+    private static JsonObject Day(int daysAgo, int? level = 270, long? power = 1000, int? preset = 1, int star = 17, int hunt = 5, int? symbol = null) => new()
+    {
+        ["date"] = Latest.AddDays(-daysAgo).ToString(),
+        ["character_level"] = level,
+        ["character_exp_rate"] = "12.500",
+        ["final_stat"] = new JsonArray(new JsonObject { ["stat_name"] = "전투력", ["stat_value"] = power?.ToString() }),
+        ["preset_no"] = preset,
+        ["item_equipment_preset_1"] = new JsonArray(Weapon("시험 지팡이", star)),
+        ["item_equipment_preset_2"] = new JsonArray(Weapon("사냥 지팡이", hunt)),
+        ["item_equipment_preset_3"] = null,
+        ["symbol"] = symbol is null ? null : new JsonArray(new JsonObject { ["symbol_name"] = "아케인심볼 : 시험 지역", ["symbol_level"] = symbol }),
+        ["character_hexa_core_equipment"] = null,
+        ["character_hexa_stat_core"] = null,
+    };
+
+    private static JsonObject Weapon(string name, int star) => new() { ["item_equipment_slot"] = "무기", ["item_name"] = name, ["starforce"] = $"{star}" };
+
+    private static JsonObject Without(JsonObject day, params string[] names)
+    {
+        foreach (var name in names) day.Remove(name);
+        return day;
+    }
+
+    /// <summary>심볼·HEXA 를 받지 않은 날.</summary>
+    private static JsonObject Partly(JsonObject day) => Without(day, "symbol", "character_hexa_core_equipment", "character_hexa_stat_core");
+
+    /// <summary>records.js 의 pack 처럼 묶는다. 브라우저의 것은 records.test.mjs 가 본다.</summary>
+    private static string Pack(IEnumerable<JsonObject> days, bool isCut = false)
+    {
+        List<string> items = [];
+        var rows = new JsonArray([.. days.Select(day => new JsonObject(day.Select(field => KeyValuePair.Create(field.Key, field.Value is JsonArray list
+            ? new JsonArray([.. list.Select(item =>
+            {
+                var text = item!.ToJsonString();
+                if (!items.Contains(text)) items.Add(text);
+                return (JsonNode)items.IndexOf(text);
+            })])
+            : field.Value?.DeepClone()))))]);
+        return $$"""{"isCut":{{(isCut ? "true" : "false")}},"items":[{{string.Join(',', items)}}],"days":{{rows.ToJsonString()}}}""";
+    }
+
+    private static HistoryModel? Read(string records) => HistoryModel.Read(Encoding.UTF8.GetBytes($$"""{"records":{{records}}}"""), Latest);
+
+    private Task<(HttpResponseMessage Response, string Text)> PostDays(params JsonObject[] days) => Post("history", Responses(("records", Pack(days))));
+
+    /// <summary>묶은 줄에서 만든 기록이 응답을 그대로 읽은 것과 같다. 그것이 저장소를 거친 것과 같은지는 windows 의 DayLogTests 가 본다.</summary>
+    [Fact]
+    public void 묶어_보내도_응답에서_바로_만든_기록과_같다()
+    {
+        JsonObject saved = JsonNode.Parse(Fixture("day"))!["row"]!.AsObject();
+        JsonObject Saved(int daysAgo, Action<JsonObject> change)
+        {
+            var day = saved.DeepClone().AsObject();
+            day["date"] = Latest.AddDays(-daysAgo).ToString();
+            change(day);
+            return day;
+        }
+        JsonObject[] days =
+        [
+            Saved(0, day => day["character_hexa_stat_core_4"]![0]!["main_stat_level"] = 9),
+            Saved(1, day => { day["final_stat"]![0]!["stat_value"] = "125000000"; day["symbol"]![0]!["symbol_level"] = 19; }),
+            Saved(2, day => day["item_equipment_preset_2"]![0]!["additional_potential_option_3"] = "공격력 +99"),
+            // 풀리지 않는 장비, 비어 온 날, 받지 않은 심볼·HEXA.
+            Saved(4, day => day["item_equipment_preset_1"] = new JsonArray(new JsonObject { ["item_name"] = "자리가 없는 장비" })),
+            new JsonObject { ["date"] = Latest.AddDays(-5).ToString(), ["character_level"] = null, ["final_stat"] = null, ["preset_no"] = null, ["item_equipment_preset_1"] = null },
+            Partly(Saved(6, _ => { })),
+            Saved(8, _ => { }),
+        ];
+        var received = new HashSet<(string, GameDate)>();
+        var states = days.Reverse().Select(day =>
+        {
+            var date = GameDate.Parse(day["date"]!.GetValue<string>())!.Value;
+            foreach (var (name, field) in new[] { ("symbol-equipment", "symbol"), ("hexamatrix", "character_hexa_core_equipment"), ("hexamatrix-stat", "character_hexa_stat_core") })
+            {
+                if (day.ContainsKey(field)) received.Add((name, date));
+            }
+            T? Value<T>(Func<JsonElement, T> read) => JsonReading.ParseOrDefault(Encoding.UTF8.GetBytes(day.ToJsonString()), read);
+            var (level, rate) = Value(DaySummary.Level);
+            var (preset, gear) = Value(DaySummary.Gear);
+            return new DayState(new DailyRecord(date, level, rate, Value(DaySummary.CombatPower), preset), gear, Value(LevelText.Symbols), Value(LevelText.Cores), Value(LevelText.Stats));
+        }).ToList();
+
+        var logs = Read(Pack(days))!.Logs;
+        Assert.Equal(JsonSerializer.Serialize(DayLog.From(states, received)), JsonSerializer.Serialize(logs));
+        Assert.Equal([1, 1, 0, 0, 0, 0, 0], logs.Select(log => log.Symbols.Count));
+        Assert.Contains(logs, log => log.Gear.Count > 0);
+        Assert.Contains(logs, log => log.Hexa.Count > 0);
+        // 차례는 상관없다.
+        Assert.Equal(JsonSerializer.Serialize(logs), JsonSerializer.Serialize(Read(Pack(days.Reverse()))!.Logs));
+    }
+
+    /// <summary>windows 의 HistoryModelTests 와 같은 자료다.</summary>
+    [Fact]
+    public async Task 요약과_줄이_데스크톱과_같다()
+    {
+        (int Preset, int Power)[] days = [(1, 1000), (1, 1100), (1, 1150), (2, 5000), (2, 5200), (1, 1300)];
+        var (response, text) = await PostDays([.. days.Index().Reverse().Select(day => Partly(Day(5 - day.Index, 260, day.Item.Power, day.Item.Preset, hunt: day.Index < 2 ? 5 : 6)))]);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.DoesNotMatch(InlineCode, text);
+        Assert.Equal(["전체", "프리셋 1", "프리셋 2"], Values(text, "data-preset[^>]*>([^<]*)<"));
+        Assert.Equal(["기록 6일 중 달라진 날 5일", "기록 4일 중 달라진 날 3일", "기록 3일 중 달라진 날 3일"], Values(text, "<p[^>]* data-view=\"\\d?\"[^>]*>([^<]*)<"));
+
+        var summary = Shown(text, "section", null);
+        Assert.Contains("프리셋 1 합계 +300 그 밖 3일 +300 프리셋 2 합계 +200 그 밖 1일 +200", summary);
+        Assert.Contains("+200 (+4.0%) 프리셋 2 · 그 밖의 변화", summary);
+        Assert.Contains("바로 앞이 아닌 기록과 견준 1일은 심볼·HEXA 기록을 받지 않아", summary);
+        Assert.Contains(" 5일은 심볼·HEXA 기록을 받지 않아", summary);
+        Assert.Contains(" 2일은 심볼·HEXA 기록을 받지 않아", Shown(text, "section", 2));
+
+        var rows = Shown(text, "ol", null);
+        Assert.Contains($"Lv. 260 12.5% 1300 +150 (+13.0%) 그 밖의 변화 전투력은 {Latest.AddDays(-3).ShortText()} 기록과 비교 적용 프리셋 2 → 1", rows);
+        Assert.Contains("5000 프리셋 2의 첫 기록 적용 프리셋 1 → 2", rows);
+        // 적용하지 않은 날은 그 프리셋의 장비가 바뀐 것만 보이고 전투력은 비운다.
+        Assert.EndsWith("- 프리셋 1 적용 중 무기 사냥 지팡이 ★5 → ★6 스타포스 5 → 6 프리셋 2", Shown(text, "ol", 2));
+    }
+
+    /// <summary>한 프리셋(전체면 null)의 요약이나 날짜 줄에 보이는 글.</summary>
+    private static string Shown(string html, string element, int? preset)
+    {
+        var part = Assert.Single(Regex.Matches(html, $"<{element}[^>]* data-view=\"{preset}\".*?</{element}>", RegexOptions.Singleline)).Value;
+        return Regex.Replace(Regex.Replace(part, "<[^>]*>", " "), "\\s+", " ").Trim();
+    }
+
+    [Fact]
+    public async Task 달라진_날에만_표시를_달고_증감을_색으로_가른다()
+    {
+        var (_, text) = await PostDays(Day(0, power: 900), Day(1, power: 1200, star: 18), Day(2), Day(3));
+        Assert.Equal([true, true, false, false], Regex.Matches(text, "<li( data-changed)?>\\s*<div class=\"day-line\"").Select(row => row.Groups[1].Success));
+        Assert.Contains("<span class=\"number loss\">-300 (-25.0%)</span>", text);
+        // 바뀐 것이 하나뿐이면 전투력을 그 줄에 붙이고 머리줄의 까닭은 뺀다.
+        Assert.Contains("1200 +200 (+20.0%) 무기 시험 지팡이 ★17 → ★18 스타포스 17 → 18 전투력 +200 프리셋 1", Shown(text, "ol", null));
+        // 모두 받아 까닭을 알고, 쓴 프리셋이 하나뿐이다.
+        Assert.DoesNotContain("원인에서 빠졌을 수", text);
+        Assert.DoesNotContain("data-preset", text);
+    }
+
+    [Fact]
+    public async Task 견줄_것이_없으면_요약이_없고_기록이_없으면_안내만_보인다()
+    {
+        var (_, one) = await PostDays(Day(0));
+        Assert.DoesNotContain("<section", one);
+        Assert.EndsWith("1000 첫 기록", Shown(one, "ol", null));
+        // 서버에 기록이 없는 날은 기록이 아니다.
+        var (_, none) = await PostDays(new JsonObject { ["date"] = Latest.ToString(), ["absent"] = true });
+        Assert.Contains("저장된 과거 기록이 없습니다", none);
+        Assert.DoesNotContain("<input", none);
+    }
+
+    [Fact]
+    public async Task 앞의_날을_뺐으면_알린다()
+    {
+        const string cut = "기록이 많아 최근 2일만 보입니다.";
+        Assert.DoesNotContain(cut, (await PostDays(Day(0), Day(1))).Text);
+        Assert.Contains(cut, (await Post("history", Responses(("records", Pack([Day(0), Day(1)], isCut: true))))).Text);
+    }
+
+    /// <summary>연결해 쓰지 못하는 것은 옮겨 적었다. 날수가 든 문구 가운데 history.js 의 것은 e2e.mjs 가 본다.</summary>
+    [Fact]
+    public async Task 옮겨_적은_문구가_데스크톱에_있다()
+    {
+        var desktop = Fixture("HistoryModel.cs") + Fixture("HistoryView.axaml");
+        var (_, text) = await PostDays(Day(0, power: 1100), Day(1));
+        var (_, empty) = await PostDays();
+        foreach (var expected in new[] { "전투력 변화", "가장 크게 오른 날", "달라진 날만 보기", "달라진 날이 없습니다.", "적용 프리셋" })
+        {
+            Assert.Contains($"\"{expected}\"", desktop);
+            if (expected != "적용 프리셋") Assert.Contains($">{expected}<", text);
+        }
+        foreach (var expected in new[] { "저장된 과거 기록이 없습니다", "성장 화면에서 기록 채우기를 누르면 날짜별 변화가 나옵니다." })
+        {
+            Assert.Contains($"\"{expected}\"", desktop);
+            Assert.Contains($">{expected}<", empty);
+        }
+        Assert.Contains("$\"기록 {all.Count}일 중 달라진 날 {changed}일\"", desktop);
+        Assert.Contains(">기록 2일 중 달라진 날 1일<", text);
+    }
+
+    [Fact]
+    public async Task 묶음이_어긋나면_400_이다()
+    {
+        var date = Latest.ToString();
+        async Task<HttpStatusCode> Status(string records) => (await Post("history", Responses(("records", records)))).Response.StatusCode;
+        string Row(string preset) => $$"""{"items":[{}],"days":[{"date":"{{date}}","character_level":1,"item_equipment_preset_1":{{preset}}}]}""";
+        Assert.Equal(HttpStatusCode.OK, await Status(Row("[0]")));
+        Assert.Equal(HttpStatusCode.OK, await Status(Row($"[{string.Join(',', Enumerable.Repeat(0, PackedDays.MaxList))}]")));
+        foreach (var records in new[]
+                 {
+                     Row("[1]"), Row("[-1]"), Row("[0.5]"), Row("[null]"), Row("[{}]"), Row($"[{string.Join(',', Enumerable.Repeat(0, PackedDays.MaxList + 1))}]"),
+                     "null", "[]", "{}", """{"items":{},"days":[]}""", """{"items":[]}""", Pack([Day(0), Day(0)]),
+                 })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, await Status(records));
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post("history", Responses())).Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task 이_조각만_큰_본문을_받는다()
+    {
+        async Task<HttpStatusCode> Status(string fragment, string padding) => (await Post(fragment, Responses(("records", Pack([Day(0)])), ("padding", padding), ("days", "[]")))).Response.StatusCode;
+        var long_ = $"\"{new string('a', Fragments.MaxBody)}\"";
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.RequestEntityTooLarge), (await Status("history", long_), await Status("growth", long_)));
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, await Status("history", $"\"{new string('a', Fragments.MaxRecordsBody)}\""));
+        string Objects(int count) => $"[{string.Join(',', Enumerable.Repeat("{}", count))}]";
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.RequestEntityTooLarge), (await Status("history", Objects(Fragments.MaxObjects)), await Status("history", Objects(Fragments.MaxRecordsObjects))));
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.RequestEntityTooLarge), (await Status("history", $"\"{new string('+', Fragments.MaxEscapes)}\""), await Status("history", $"\"{new string('+', Fragments.MaxRecordsEscapes + 1)}\"")));
+    }
+
+    [Fact]
+    public async Task 작은_본문이_크게_불어나면_그리기_전에_막는다()
+    {
+        // 하루걸러 서로 다른 장비 100개로 바뀐다.
+        string Swapping(int count) => $$"""{"items":[{{string.Join(',', Enumerable.Range(0, 200).Select(at => $$"""{"item_equipment_slot":"{{at % 100}}","item_name":"{{at}}"}"""))}}],"days":[{{string.Join(',', Enumerable.Range(0, count).Select(day =>
+            $$"""{"date":"{{Latest.AddDays(-day)}}","character_level":1,"item_equipment_preset_1":[{{string.Join(',', Enumerable.Range(day % 2 * 100, 100))}}]}"""))}}]}""";
+        Assert.Equal(HistoryModel.MaxChanges, Read(Swapping(101))!.Logs.Sum(log => log.Gear.Count));
+        Assert.Null(Read(Swapping(102)));
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await Post("history", Responses(("records", Swapping(102))))).Response.StatusCode);
+        // 하나로 긴 항목을 되풀이해 가리킨다. 풀리지 않는 장비라 바뀐 것은 없다.
+        var repeated = $$"""{"items":["{{new string('a', 100_000)}}"],"days":[{{string.Join(',', Enumerable.Range(1, 90).Select(day =>
+            $$"""{"date":"{{Latest.AddDays(-day)}}","character_level":1,"symbol":[{{string.Join(',', Enumerable.Repeat(0, day))}}]}"""))}}]}""";
+        Assert.Null(Read(repeated));
+    }
+
+    /// <summary>장비가 그대로인 날이 대부분이다. 날마다 다시 풀면 3년치가 몇 초 걸린다.</summary>
+    [Fact]
+    public void 번호가_같은_날은_장비를_다시_풀지_않는다()
+    {
+        using var json = JsonDocument.Parse(Pack([Day(0), Day(1), Day(2, star: 18)]));
+        var packed = new PackedDays(json.RootElement);
+        var gear = json.RootElement.GetProperty("days").EnumerateArray().Select(day => packed.Read(Latest, day).Gear).ToList();
+        Assert.Same(gear[0], gear[1]);
+        Assert.NotSame(gear[1], gear[2]);
+    }
+}

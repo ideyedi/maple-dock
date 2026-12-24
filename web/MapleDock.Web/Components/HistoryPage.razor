@@ -1,0 +1,154 @@
+@using MapleDock.App.History
+@using MapleDock.Core.Storage
+@* 전체와 프리셋마다의 모든 날을 그려 두고, 고른 것과 보이는 줄 수는 history.js 가 맡는다. *@
+<div class="page-content" data-page="history">
+    <CharacterBanner Basic="Basic" />
+    <div class="history scroll">
+        @if (Model.Logs.Count == 0)
+        {
+            <Guide Title="저장된 과거 기록이 없습니다" Text="성장 화면에서 기록 채우기를 누르면 날짜별 변화가 나옵니다." Image="@Assets["empty/history.webp"]" />
+        }
+        else
+        {
+            var presets = PresetPower.Choices(Model.Logs.Select(log => log.Record));
+            var views = presets.Cast<int?>().Prepend(null).Select(View).ToList();
+            <PresetChoices Presets="presets" />
+            @foreach (var view in views)
+            {
+                @if (view.Summary is { } summary)
+                {
+                    <section class="panel power-changes" data-view="@($"{view.Preset}")" hidden="@(view.Preset is not null)">
+                        <div class="section-top">
+                            <h3>전투력 변화</h3>
+                            <span class="muted number">@summary.PeriodText</span>
+                        </div>
+                        <div class="power-totals">
+                            @foreach (var total in summary.Totals)
+                            {
+                                <dl>
+                                    <div><dt class="secondary">@total.Caption</dt><dd class="total-value number @ColorOf(total.Total)">@total.TotalText</dd></div>
+                                    @foreach (var share in total.Shares)
+                                    {
+                                        <div><dt class="secondary">@share.Caption</dt><dd class="number">@share.Text</dd></div>
+                                    }
+                                </dl>
+                            }
+                        </div>
+                        @if (summary.HasLargest)
+                        {
+                            <div class="largest">
+                                <h4 class="secondary">가장 크게 오른 날</h4>
+                                <ul>
+                                    @foreach (var gain in summary.Largest)
+                                    {
+                                        <li><span class="secondary number">@gain.DateText</span><span class="number gain">@gain.ChangeText</span><span class="largest-cause" title="@gain.CauseText">@gain.CauseText</span></li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+                        @foreach (var note in new[] { summary.SkippedText, view.MissingText, HistorySummary.Note }.OfType<string>())
+                        {
+                            <p class="muted">@note</p>
+                        }
+                    </section>
+                }
+            }
+            @if (Model.IsCut)
+            {
+                <p class="secondary">기록이 많아 최근 @(Model.Logs.Count)일만 보입니다.</p>
+            }
+            <div class="day-filter">
+                @foreach (var view in views)
+                {
+                    <p class="secondary number" data-view="@($"{view.Preset}")" hidden="@(view.Preset is not null)">기록 @(view.Rows.Count)일 중 달라진 날 @(view.Rows.Count(row => row.HasChange))일</p>
+                }
+                <label class="check"><input type="checkbox">달라진 날만 보기</label>
+            </div>
+            <p class="no-change secondary" hidden>달라진 날이 없습니다.</p>
+            @foreach (var view in views)
+            {
+                <ol class="panel days" data-view="@($"{view.Preset}")" hidden="@(view.Preset is not null)">
+                    @foreach (var row in view.Rows)
+                    {
+                        @Day(row)
+                    }
+                </ol>
+            }
+            <button type="button" class="more-days" hidden></button>
+        }
+    </div>
+    <ExperienceBar Basic="Basic" />
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required CharacterBasic Basic { get; set; }
+
+    [Parameter, EditorRequired]
+    public required HistoryModel Model { get; set; }
+
+    /// <summary>전체나 한 프리셋을 골랐을 때 보일 것.</summary>
+    private (int? Preset, HistorySummary? Summary, string? MissingText, IReadOnlyList<DayRowModel> Rows) View(int? preset)
+    {
+        var logs = DayLog.ForPreset(Model.Logs, preset);
+        return (
+            preset,
+            HistorySummary.From(logs, preset),
+            HistorySummary.MissingText(logs.Count(log => Model.Missing.Contains(log.Record.Date) && (preset is null || log.Record.Preset == preset))),
+            [.. logs.Select(log => DayRowModel.From(log, preset))]);
+    }
+
+    private static RenderFragment Day(DayRowModel row) =>
+        @<li data-changed="@row.HasChange">
+            <div class="day-line">
+                <span class="day-date number">@row.DateText</span>
+                <span class="day-level number">@row.LevelText</span>
+                <span class="number">@row.PowerText</span>
+                @if (row.HasPowerChange)
+                {
+                    <span class="number @ColorOf(row.PowerDelta)">@row.PowerChange</span>
+                }
+                @if (row.HasCause)
+                {
+                    <span class="muted">@row.CauseText</span>
+                }
+                @if (row.HasGap)
+                {
+                    <span class="muted">@row.GapText</span>
+                }
+            </div>
+            @if (row.HasPresetChange)
+            {
+                <div class="preset-change"><span class="secondary">적용 프리셋</span><span class="number">@row.PresetChange</span></div>
+            }
+            @if (row.Changes.Count > 0)
+            {
+                <ul class="changes">
+                    @foreach (var change in row.Changes)
+                    {
+                        <li>
+                            <span class="secondary change-label">@change.Label</span>
+                            <div class="change-text">
+                                <p>@change.Title</p>
+                                @foreach (var detail in change.Details)
+                                {
+                                    <p class="muted">@detail</p>
+                                }
+                            </div>
+                            @if (change.HasPowerText)
+                            {
+                                <span class="change-power number @ColorOf(change.PowerDelta)">@change.PowerText</span>
+                            }
+                            @if (change.HasPresetText)
+                            {
+                                <span class="muted change-preset">@change.PresetText</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </li>;
+
+    /// <summary>데스크톱의 ThemeBrushes.Change 와 같다.</summary>
+    private static string ColorOf(long change) => change switch { > 0 => "gain", < 0 => "loss", _ => "secondary" };
+}

@@ -6,6 +6,7 @@ const TAB_GAP = 2;
 // 탭 하나에서 글자를 뺀 폭: 여백 6 + 그림 22 + 사이 5 + 여백 9.
 const TAB_FRAME = 42;
 const ICON_TAB = 34;
+const TIGHT_TAB = 32;
 const BADGE = 21;
 // 버튼 하나에서 글자를 뺀 폭: 여백 10 + 그림 16 + 사이 6 + 여백 10.
 const ACTION_FRAME = 42;
@@ -13,13 +14,15 @@ const ICON_ACTION = 32;
 
 /**
  * 줄일 것. action-icons 는 버튼을, tab-icons 는 탭까지 그림만 남기고, tight 는 그림만 남은 탭의 여백도 줄인다. 앞의 것은 뒤에도 남는다.
+ * edge 는 줄의 여백까지 없앤다. 폭 320 에서 탭 아홉과 새로고침이 누르는 곳의 하한인 32px 로 꼭 들어간다.
  * width 는 양쪽 여백까지 넣은 폭, tabTexts 와 actionText 는 글자의 폭, badges 는 배지가 있는 탭의 수다.
  */
 export function fit(width, tabTexts, badges, actionText) {
     const tabs = tabTexts.reduce((sum, text) => sum + text + TAB_FRAME + TAB_GAP, badges * BADGE);
     if (MARGINS + tabs + ACTION_FRAME + actionText <= width) return "";
     if (MARGINS + tabs + ICON_ACTION <= width) return "action-icons";
-    return MARGINS + tabTexts.length * (ICON_TAB + TAB_GAP) + ICON_ACTION <= width ? "action-icons tab-icons" : "action-icons tab-icons tight";
+    if (MARGINS + tabTexts.length * (ICON_TAB + TAB_GAP) + ICON_ACTION <= width) return "action-icons tab-icons";
+    return MARGINS + tabTexts.length * TIGHT_TAB + ICON_ACTION <= width ? "action-icons tab-icons tight" : "action-icons tab-icons tight edge";
 }
 
 /** 배지가 생기거나 없어져도 탭의 폭이 달라져 다시 부른다. */
