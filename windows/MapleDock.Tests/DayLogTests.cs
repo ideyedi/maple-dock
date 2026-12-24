@@ -246,9 +246,12 @@ public class DayLogTests : StoreTests
             ("null", "", """{"preset_no":null}""", null, null, null),
             ("271", "900", Body([current, old], preset: 2), null, null, null),
             ("272", "950", """{"preset_no":2,"item_equipment_preset_1":[{"item_name":"검"}]}""", null, null, null),
+            // 2번 프리셋의 앞 기록과 견주지만 두 날 모두 심볼·HEXA 를 받지 않았다.
+            ("272", "960", Body([current, old], preset: 2), null, null, null),
         ];
         var store = Open();
         var states = new List<DayState>();
+        var received = new HashSet<(string, GameDate)>();
         foreach (var (index, day) in days.Index())
         {
             var date = Day.AddDays(index);
@@ -257,9 +260,15 @@ public class DayLogTests : StoreTests
             await store.SaveRecordAsync(basic, CharacterResource.Basic, "a", date);
             await store.SaveRecordAsync(stat, CharacterResource.Stat, "a", date);
             await store.SaveRecordAsync(Stub.Utf8(day.Gear), CharacterResource.ItemEquipment, "a", date);
-            if (day.Symbols is not null) await store.SaveRecordAsync(Stub.Utf8(day.Symbols), CharacterResource.SymbolEquipment, "a", date);
-            if (day.Cores is not null) await store.SaveRecordAsync(Stub.Utf8(day.Cores), CharacterResource.HexaMatrix, "a", date);
-            if (day.Stat is not null) await store.SaveRecordAsync(Stub.Utf8(day.Stat), CharacterResource.HexaMatrixStat, "a", date);
+            async Task Receive<T>(string? body, CharacterResource<T> resource)
+            {
+                if (body is null) return;
+                await store.SaveRecordAsync(Stub.Utf8(body), resource, "a", date);
+                received.Add((resource.Name, date));
+            }
+            await Receive(day.Symbols, CharacterResource.SymbolEquipment);
+            await Receive(day.Cores, CharacterResource.HexaMatrix);
+            await Receive(day.Stat, CharacterResource.HexaMatrixStat);
 
             var (level, rate) = JsonReading.ParseOrDefault(basic, DaySummary.Level);
             var (preset, gear) = JsonReading.ParseOrDefault(Stub.Utf8(day.Gear), DaySummary.Gear);
@@ -271,8 +280,9 @@ public class DayLogTests : StoreTests
         }
 
         var logs = await store.DayLogsAsync("a");
-        Assert.Equal(JsonSerializer.Serialize(logs), JsonSerializer.Serialize(DayLog.From(states)));
-        Assert.Equal((1, 1, 2), (logs[3].Gear.Count, logs[3].Symbols.Count, logs[3].Hexa.Count));
+        Assert.Equal(JsonSerializer.Serialize(logs), JsonSerializer.Serialize(DayLog.From(states, received)));
+        Assert.Equal([true, false, false, false, false, false], logs.Select(log => log.MissesDetail));
+        Assert.Equal((1, 1, 2), (logs[4].Gear.Count, logs[4].Symbols.Count, logs[4].Hexa.Count));
 
         // 더 받을 날도 저장소 없이 고를 수 있다. 이미 받은 것과 서버에 없는 날은 뺀다.
         List<DailyRecord> records = [.. states.Select(state => state.Record)];

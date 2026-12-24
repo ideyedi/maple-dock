@@ -51,7 +51,7 @@ public sealed partial class SnapshotStore
             var level = levels[record.Date.ToString()];
             days.Add(new DayState(record, stored is null ? null : last?.Items, level.Symbols, level.Hexa, level.Stat));
         }
-        return DayLog.From(days);
+        return DayLog.From(days, SavedDetails(ocid));
 
         static string? Text(SqliteDataReader row, int column) => row.IsDBNull(column) ? null : row.GetString(column);
     });

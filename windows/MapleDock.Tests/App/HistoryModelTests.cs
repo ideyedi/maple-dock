@@ -63,12 +63,12 @@ public class HistoryModelTests : StoreTests
     }
 
     /// <summary>하루에 하나씩. 프리셋이 null 이면 장비 응답이 없는 날이다. 2번 프리셋의 무기는 셋째 날에 바뀐다.</summary>
-    private static async Task Save(SnapshotStore store, params (int? Preset, int Power)[] days)
+    private static async Task Save(SnapshotStore store, int level, params (int? Preset, int Power)[] days)
     {
         foreach (var (index, day) in days.Index())
         {
             var date = First.AddDays(index);
-            await store.SaveRecordAsync(Stub.Utf8("""{"character_level":260,"character_exp_rate":"10.000"}"""), CharacterResource.Basic, "a", date);
+            await store.SaveRecordAsync(Stub.Utf8($$"""{"character_level":{{level}},"character_exp_rate":"10.000"}"""), CharacterResource.Basic, "a", date);
             await store.SaveRecordAsync(
                 Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{day.Power}}"}]}"""), CharacterResource.Stat, "a", date);
             if (day.Preset is not { } preset) continue;
@@ -83,7 +83,7 @@ public class HistoryModelTests : StoreTests
     public async Task 전투력은_같은_프리셋끼리만_견주고_요약을_프리셋마다_적는다()
     {
         var store = Open();
-        await Save(store, (1, 1000), (1, 1100), (1, 1150), (2, 5000), (2, 5200), (1, 1300));
+        await Save(store, 260, (1, 1000), (1, 1100), (1, 1150), (2, 5000), (2, 5200), (1, 1300));
         var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
         using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
         await model.LoadAsync();
@@ -116,11 +116,44 @@ public class HistoryModelTests : StoreTests
         Assert.Equal(6, model.Rows.Count);
     }
 
+    /// <param name="first">첫날에 받은 심볼·HEXA. 돌아온 날은 늘 다 받는다.</param>
+    [Theory]
+    [InlineData(199, "", null)]
+    [InlineData(200, "", 1)]
+    [InlineData(259, "심볼", null)]
+    [InlineData(260, "심볼", 1)]
+    [InlineData(270, "심볼 HEXA", 1)]
+    // HEXA 스탯은 받았지만 비어 있다. 받지 않은 것으로 세지 않는다.
+    [InlineData(270, "심볼 HEXA 스탯", null)]
+    public async Task 돌아온_날은_심볼과_HEXA_를_받지_않은_것만_센다(int level, string first, int? skipped)
+    {
+        var store = Open();
+        await Save(store, level, (1, 1000), (2, 5000), (1, 1100));
+        foreach (var (day, received) in new[] { (0, first), (2, "심볼 HEXA 스탯") })
+        {
+            async Task Receive<T>(string name, CharacterResource<T> resource, string body)
+            {
+                if (received.Split(' ').Contains(name)) await store.SaveRecordAsync(Stub.Utf8(body), resource, "a", First.AddDays(day));
+            }
+            await Receive("심볼", CharacterResource.SymbolEquipment, $$"""{"symbol":[{"symbol_name":"아케인심볼 : 가","symbol_level":{{5 + day}}}]}""");
+            await Receive("HEXA", CharacterResource.HexaMatrix, """{"character_hexa_core_equipment":[{"hexa_core_name":"오리진","hexa_core_level":1}]}""");
+            await Receive("스탯", CharacterResource.HexaMatrixStat, "{}");
+        }
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync();
+
+        Assert.Equal(first.Contains("심볼") ? "심볼" : "그 밖의 변화", model.Rows![0].CauseText);
+        Assert.Equal(
+            skipped is null ? null : $"바로 앞이 아닌 기록과 견준 {skipped}일은 심볼·HEXA 기록을 받지 않아 원인에서 빠졌을 수 있습니다.",
+            model.Summary!.SkippedText);
+    }
+
     [Fact]
     public async Task 성장은_전투력만_프리셋마다_나눈다()
     {
         var store = Open();
-        await Save(store, (1, 1000), (2, 5000), (null, 7000), (1, 1300), (1, 1200));
+        await Save(store, 260, (1, 1000), (2, 5000), (null, 7000), (1, 1300), (1, 1200));
         var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
         using var model = new GrowthModel("a", null, store, new BackfillRunner(app.Access, store), app.Access);
         await model.LoadAsync();
@@ -177,7 +210,7 @@ public class HistoryModelTests : StoreTests
     public async Task 프리셋을_모르는_날은_견주지_않고_건너뛴다()
     {
         var store = Open();
-        await Save(store, (1, 1000), (null, 1100), (1, 1200));
+        await Save(store, 260, (1, 1000), (null, 1100), (1, 1200));
         var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
         using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
         await model.LoadAsync();

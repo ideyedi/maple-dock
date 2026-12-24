@@ -25,7 +25,7 @@ internal sealed record LargestGainModel(GameDate Date, string DateText, string C
 
 /// <summary>기록이 있는 기간의 전투력 변화.</summary>
 /// <param name="Totals">견준 날이 있는 프리셋마다 한 줄. 서로 다른 프리셋의 것은 더하지 않는다.</param>
-/// <param name="SkippedText">바로 앞이 아닌 기록과 견준 날이 있으면 그 수. 그런 날의 심볼·HEXA 는 따로 받지 않아 원인을 다 알지 못한다.</param>
+/// <param name="SkippedText">바로 앞이 아닌 기록과 견준 날 가운데 심볼·HEXA 를 받지 않아 원인을 다 알지 못하는 날이 있으면 그 수. 그런 날의 것은 따로 받지 않는다.</param>
 internal sealed record HistorySummary(
     string PeriodText, IReadOnlyList<PowerTotalModel> Totals, string? SkippedText, IReadOnlyList<LargestGainModel> Largest)
 {
@@ -41,7 +41,7 @@ internal sealed record HistorySummary(
         List<DayLog> changed = [.. logs.Where(log => log.Gain is not null)];
         if (changed.Count == 0) return null;
         List<GameDate> dates = [.. logs.Where(log => preset is null || log.Record.Preset == preset).Select(log => log.Record.Date)];
-        var skipped = changed.Count(log => log.SkipsForPower);
+        var skipped = changed.Count(log => log.SkipsForPower && log.MissesDetail);
         // 프리셋이 여럿일 때만 어느 프리셋의 것인지 적는다.
         var isMixed = preset is null && PresetPower.Choices(logs.Select(log => log.Record)).Count > 0;
         return new HistorySummary(

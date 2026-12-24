@@ -84,16 +84,23 @@ internal sealed record PowerDetail(GameDate Date, bool Symbols, bool Hexa, bool 
         [
             .. needed.Values
                 .Where(record => !absent.Contains(record.Date))
-                .Select(record => new PowerDetail(
-                    record.Date,
-                    Misses(record, CharacterResource.SymbolEquipment.Name, SymbolLevel),
-                    Misses(record, CharacterResource.HexaMatrix.Name, HexaLevel),
-                    Misses(record, CharacterResource.HexaMatrixStat.Name, HexaLevel)))
-                .Where(detail => detail.CallCount > 0)
+                .Select(record => Missing(record, saved))
+                .OfType<PowerDetail>()
                 .OrderByDescending(detail => detail.Date),
         ];
+    }
 
-        bool Misses(DailyRecord record, string resource, int level) => !(record.Level < level) && !saved.Contains((resource, record.Date));
+    /// <summary>그날 받지 않은 심볼·HEXA. 다 받았거나 아직 없는 레벨이면 null.</summary>
+    public static PowerDetail? Missing(DailyRecord record, IReadOnlySet<(string Resource, GameDate Date)> saved)
+    {
+        var detail = new PowerDetail(
+            record.Date,
+            Misses(CharacterResource.SymbolEquipment.Name, SymbolLevel),
+            Misses(CharacterResource.HexaMatrix.Name, HexaLevel),
+            Misses(CharacterResource.HexaMatrixStat.Name, HexaLevel));
+        return detail.CallCount > 0 ? detail : null;
+
+        bool Misses(string resource, int level) => !(record.Level < level) && !saved.Contains((resource, record.Date));
     }
 }
 
@@ -107,10 +114,12 @@ public sealed partial class SnapshotStore
         Run(() => PowerDetails(ocid, first, last, today));
 
     private List<PowerDetail> PowerDetails(string ocid, GameDate first, GameDate last, GameDate? today) => PowerDetail.From(
-        History(ocid, GameDate.FirstRecorded), first, last, AbsentDays(ocid, today),
-        database.Rows(
-            "SELECT resource, date FROM record WHERE ocid = $ocid AND resource IN ($symbols, $hexa, $stat)",
-            row => (row.GetString(0), GameDate.Parse(row.GetString(1))!.Value),
-            ("$ocid", ocid), ("$symbols", CharacterResource.SymbolEquipment.Name),
-            ("$hexa", CharacterResource.HexaMatrix.Name), ("$stat", CharacterResource.HexaMatrixStat.Name)).ToHashSet());
+        History(ocid, GameDate.FirstRecorded), first, last, AbsentDays(ocid, today), SavedDetails(ocid));
+
+    /// <summary>이미 받은 심볼·HEXA 의 종류와 날짜.</summary>
+    private HashSet<(string Resource, GameDate Date)> SavedDetails(string ocid) => database.Rows(
+        "SELECT resource, date FROM record WHERE ocid = $ocid AND resource IN ($symbols, $hexa, $stat)",
+        row => (row.GetString(0), GameDate.Parse(row.GetString(1))!.Value),
+        ("$ocid", ocid), ("$symbols", CharacterResource.SymbolEquipment.Name),
+        ("$hexa", CharacterResource.HexaMatrix.Name), ("$stat", CharacterResource.HexaMatrixStat.Name)).ToHashSet();
 }
