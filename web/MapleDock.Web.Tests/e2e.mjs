@@ -76,7 +76,7 @@ function gearOf(index) {
 }
 
 /** 가짜 넥슨의 상태. */
-const nexon = { mode: "ok", calls: [], delays: {}, cors: true, list: characters, active: 0 };
+const nexon = { mode: "ok", failing: undefined, calls: [], delays: {}, cors: true, list: characters, active: 0 };
 const [keyFile, certFile] = ["key.pem", "cert.pem"].map(name => join(TEMP, name));
 execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=open.api.nexon.com", "-keyout", keyFile, "-out", certFile], { stdio: "pipe" });
 const server = https.createServer({ key: fs.readFileSync(keyFile), cert: fs.readFileSync(certFile) }, (request, response) => {
@@ -90,7 +90,7 @@ const server = https.createServer({ key: fs.readFileSync(keyFile), cert: fs.read
     nexon.calls.push({ at: Date.now(), path, ocid, key: request.headers["x-nxopen-api-key"] });
     if (nexon.mode === "cut") return request.socket.destroy();
     const send = (status, body) => setTimeout(() => response.writeHead(status, { ...cors, "content-type": "application/json" }).end(body), nexon.delays[ocid ?? path] ?? 0);
-    if (nexon.mode === "500") return send(500, "<html>");
+    if (nexon.mode === "500" || path.endsWith(`/${nexon.failing}`)) return send(500, "<html>");
     if (nexon.mode !== "ok") return send(400, JSON.stringify({ error: { name: nexon.mode, message: "m" } }));
     if (path === "character/list") return send(200, JSON.stringify({ account_list: [{ account_id: "SECRET-ACCOUNT", character_list: nexon.list }] }));
     const chosen = characters.find(character => character.ocid === ocid);
@@ -146,6 +146,8 @@ const text = selector => ev(`document.querySelector(${JSON.stringify(selector)})
 const screen = "document.body.dataset.screen";
 const noScroll = () => ev("document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.scroll, #worlds, main')].every(x => x.clientWidth === 0 || x.scrollWidth <= x.clientWidth)");
 const card = index => `.card[data-character="${index}"]`;
+const position = () => ev("document.querySelector('#picker .scroll').scrollTop + scrollY");
+const isActive = index => ev(`document.querySelector('${card(index)}').getAttribute("aria-current") === "true" && document.querySelectorAll(".card[aria-current]").length === 1`);
 const names = selector => ev(`[...document.querySelectorAll("${selector} > .card")].map(x => x.dataset.name).join("|")`);
 const loaded = () => until("[...document.images].filter(x => x.checkVisibility() && x.getBoundingClientRect().top < innerHeight && x.getBoundingClientRect().bottom > 0).every(x => x.complete && x.naturalWidth) && document.fonts.status === 'loaded'", 10000);
 const overlaps = () => ev(`(() => {
@@ -179,6 +181,7 @@ ok("앞뒤 공백을 뗀 키", nexon.calls[0].key === KEY);
 // 고르기
 const rows = () => ev(`[...document.querySelectorAll("#worlds li:not([hidden]) .row")].map(x => x.querySelector(".row-title").textContent + x.querySelector(".count").textContent + (x.hasAttribute("aria-current") ? "*" : "")).join(" ")`);
 ok("월드 순서와 첫 월드", await rows() === "전체45* 스카니아25 루나12 크로아5 엘리시움3", await rows());
+ok("아직 연 캐릭터가 없으면 첫 캐릭터", await text("#switcher strong") === "시험0" && await isActive(0));
 ok("카드 45", await ev(`document.querySelectorAll(".shown .card").length === 45`));
 ok("HTML 이름은 글자", await ev(`document.querySelector('${card(4)} strong').textContent === ${JSON.stringify(HTML_NAME)} && !document.querySelector("b")`));
 ok("모르는 직업은 그림 없음", (await text(`${card(5)} span.job`)) === "그림 없음");
@@ -191,7 +194,8 @@ await click(`${card(30)} [data-action=main]`);
 ok("대표가 맨 앞", (await names(".shown")).startsWith("시험30|시험25"));
 await click(`${card(26)} [data-action=hide]`); await click(`${card(27)} [data-action=hide]`);
 ok("숨기면 수가 줄고 줄이 생김", await text(".world-count") === "10명" && await text(".hidden-toggle") === "숨긴 캐릭터 2명 펼치기");
-ok("숨긴 뒤 초점", await ev(`document.activeElement.classList.contains("hidden-toggle")`));
+ok("숨긴 뒤 초점", await ev(`document.activeElement === document.querySelector('${card(28)} .hide')`));
+ok("숨기기 버튼에 이름이 읽힘", await ev(`document.activeElement.ariaLabel`) === "시험28 숨기기");
 await click(".hidden-toggle"); ok("펼치기", await text(".hidden-toggle") === "숨긴 캐릭터 2명 접기" && await names(".hidden-cards") === "시험26|시험27" && await ev(`document.querySelector(".hidden-cards").checkVisibility()`));
 await loaded(); await shot("picker-hidden-1200");
 await click(`${card(26)} [data-action=hide]`); ok("다시 보이기", await text(".world-count") === "11명");
@@ -229,6 +233,10 @@ await click("#switcher"); ok("전환 버튼은 그 월드의 고르기", await t
 await loaded(); await shot("picker-active-1200");
 const spot = await ev(`(() => { const r = document.querySelector('${card(25)}').getBoundingClientRect(); return { x: r.left + 60, y: r.top + 80 }; })()`);
 await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...spot }); await sleep(150); ok("마우스를 올리면 숨기기가 보임", await ev(`getComputedStyle(document.querySelector('${card(25)} .hide')).opacity === "1" && getComputedStyle(document.querySelector('${card(28)} .hide')).opacity === "0"`)); await shot("picker-hover-1200");
+await click(`${card(30)} [data-action=main]`); await click(`${card(30)} [data-action=hide]`); ok("보던 캐릭터를 숨기면 첫 캐릭터로", await text("#switcher strong") === "시험0" && await ev(`!document.querySelector(".card[aria-current]")`));
+await click(`${card(30)} [data-action=hide]`); await click(`${card(30)} [data-action=main]`); ok("다시 보이면 보던 캐릭터로", await text("#switcher strong") === "시험30" && await isActive(30));
+await ev(`(() => { const other = window.open("/notices"), saved = JSON.parse(localStorage.choices); window.before = localStorage.choices; other.localStorage.setItem("choices", JSON.stringify({ ...saved, world: "크로아", hidden: [...saved.hidden, "0".repeat(64)] })); other.close(); })()`);
+await sleep(200); await click('#worlds [data-world="루나"]'); ok("다른 탭에서 숨긴 것이 지워지지 않음", await ev(`localStorage.choices.includes("0".repeat(64))`) && await text("#world-title") === "루나"); await ev(`localStorage.setItem("choices", window.before)`);
 const called = nexon.calls.length; await click(`${card(30)} .pick`); await sleep(400);
 ok("보던 캐릭터로 돌아오면 그대로", nexon.calls.length === called && await text("#panel-equipment h2") === "시험30" && await ev(`!document.querySelector("#panel-equipment").hidden`)); await click("#switcher");
 
@@ -236,6 +244,12 @@ ok("보던 캐릭터로 돌아오면 그대로", nexon.calls.length === called &
 for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 640]]) {
     await size(w, h); await click('#worlds [data-world=""]'); await loaded();
     ok(`고르기 ${w} 가로 스크롤 없음`, await noScroll()); if (w > 320) await shot(`picker-${w}`);
+    if (w === 1200 || w === 360) {
+        await click(`${card(2)} [data-action=hide]`); ok(`숨겨도 밀리지 않음 ${w}`, await position() === 0, await position()); await click(`${card(2)} [data-action=hide]`);
+        await ev(`document.querySelector('${card(35)}').scrollIntoView({ block: "center" })`); const at = await position();
+        await click(`${card(35)} [data-action=hide]`); await sleep(100); ok(`아래에서 숨겨도 밀리지 않음 ${w}`, at > 0 && await position() === at, `${at} ${await position()}`); await click(`${card(35)} [data-action=hide]`);
+        await click(`${card(35)} [data-action=main]`); await sleep(100); ok(`대표로 정해도 밀리지 않음 ${w}`, await position() === at, `${at} ${await position()}`); await click(`${card(30)} [data-action=main]`); await click('#worlds [data-world=""]');
+    }
     if (w < 700) { const tiny = await smallTargets(); ok(`고르기 ${w} 누르는 곳 32px`, tiny === "", tiny); ok(`카드 두 칸 ${w}`, await ev(`getComputedStyle(document.querySelector(".cards")).gridTemplateColumns.split(" ").length >= 2`)); }
     for (const i of [1, 3, 4, 5]) {
         await click(`${card(i)} .pick`); await until(`!document.querySelector("#panel-overview").hidden`); await loaded(); await sleep(150);
@@ -331,6 +345,12 @@ for (const [mode, expected] of [["OPENAPI00007", "호출량"], ["OPENAPI00010", 
     nexon.mode = mode; await click("#refresh"); ok(`${mode} 에도 보던 것이 남음`, await until(`document.querySelector("#notice").textContent.includes("${expected}") && !document.querySelector("#panel-overview").hidden`));
 }
 await shot("notice-1200");
+nexon.mode = "ok"; await click("#tab-equipment"); await until(`!document.querySelector("#panel-equipment").hidden`); await click("#tab-overview");
+Object.assign(characters[14], { character_name: "새이름", character_level: 300 }); await click("#refresh"); await until(`document.querySelector("#panel-overview h2").textContent === "새이름"`);
+ok("새 레벨이 사이드바, 카드, 장비 탭에도", await text("#switcher strong") === "새이름" && await text(".switcher-subtitle") === "스카니아 · Lv.300" && await text("#panel-equipment h2") === "새이름" && await text("#panel-equipment .experience strong") === "Lv. 300" && await text(`${card(14)} .card-text .number`) === "Lv. 300" && await ev(`document.querySelector(".shown .card").dataset.character`) === "14", await text("#switcher"));
+Object.assign(characters[14], { character_name: "시험14", character_level: 262 }); await click("#refresh"); await until(`document.querySelector("#switcher strong").textContent === "시험14"`);
+nexon.failing = "stat"; nexon.delays["SECRET-OCID-14"] = 300; await click("#refresh"); await click("#tab-equipment"); await until(`document.querySelector("#refresh").textContent.trim() === "새로고침"`);
+ok("개요의 오류가 장비 위에 남지 않음", await ev(`document.querySelector("#notice").hidden && !document.querySelector("#panel-equipment").hidden`)); nexon.failing = undefined; delete nexon.delays["SECRET-OCID-14"]; await click("#tab-overview");
 nexon.mode = "500"; await click("#sync"); ok("불러오기 오류는 아래에", await until(`document.querySelector("#library-error").textContent.includes("HTTP 500")`)); ok("보던 화면 그대로", await ev(`${screen} === "character"`));
 nexon.mode = "ok"; nexon.list = characters.slice(0, 40); await click("#sync"); ok("다시 불러오기", await until(`document.querySelector('#worlds [data-world=""] .count').textContent === "39" && !document.querySelector("#sync").disabled`));
 ok("보던 화면과 대표 유지", await ev(`${screen} === "character"`) && await text("#switcher strong") === "시험14"); nexon.list = characters;
@@ -345,13 +365,19 @@ ok("키 지우기는 대표를 남김", await ev(`sessionStorage.length === 0 &&
 nexon.list = []; await submit(KEY); ok("캐릭터가 없음", await until(`${screen} === "no-characters" && !document.querySelector("#worlds li")`)); await loaded(); await shot("empty-1200");
 nexon.list = characters.slice(0, 5); await click("#no-characters button"); ok("한 월드면 전체 줄 없음", await until(`document.querySelectorAll("#worlds li:not([hidden])").length === 1`));
 for (let i = 0; i < 5; i++) await click(`${card(i)} [data-action=hide]`);
-ok("모두 숨기면 전체만", await rows() === "전체0*" && await text(".hidden-toggle") === "숨긴 캐릭터 5명 펼치기" && await ev(`document.querySelector("#switcher").hidden`), await rows()); nexon.list = characters;
+ok("모두 숨기면 전체만", await rows() === "전체0*" && await text(".hidden-toggle") === "숨긴 캐릭터 5명 펼치기" && await ev(`document.querySelector("#switcher").hidden`), await rows());
+await size(360, 740); await click(".hidden-toggle"); await click(`${card(1)} .pick`); await until(`!document.querySelector("#panel-overview").hidden`);
+ok("숨긴 캐릭터를 열어도 돌아갈 길이 있음", await ev(`document.querySelector("#switcher").checkVisibility()`) && await text("#switcher strong") === "시험1"); await click("#switcher"); ok("고르기로 돌아옴", await ev(`${screen} === "picker" && document.querySelector("#switcher").hidden`));
+await size(1200, 800); nexon.list = characters;
 
 // 저장소가 깨졌거나 막힌 브라우저
 for (const broken of ["{", "null", "[]", '{"world":1,"hidden":5,"main":{}}']) { await ev(`localStorage.setItem("choices", ${JSON.stringify(broken)})`); await cdp("Page.reload"); await sleep(200); ok(`깨진 저장 ${broken}`, await until(`document.querySelectorAll(".shown .card").length === 45`)); }
 const { identifier } = await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `Object.defineProperty(window, "localStorage", { get() { throw new DOMException("막힘", "SecurityError"); } });` });
 await cdp("Page.reload"); ok("localStorage 가 막혀도 됨", await until(`document.querySelectorAll(".shown .card").length === 45`)); await click(`${card(2)} [data-action=main]`); ok("그동안은 대표가 바뀜", (await names(".shown")).startsWith("시험2|"));
 await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+const blocked = await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `for (const name of ["localStorage", "sessionStorage"]) Object.defineProperty(window, name, { get() { throw new DOMException("막힘", "SecurityError"); } });` });
+await load(); await submit(KEY); ok("저장소가 모두 막히면 까닭을 알림", await until(`${screen} === "key-setup" && document.querySelector("#key-error").textContent.startsWith("브라우저가 저장을 막아")`)); await shot("key-blocked-1200");
+await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier: blocked.identifier });
 // 그림을 CORS 로 내주지 않을 때
 nexon.cors = false; await cdp("Page.reload"); await until(`${screen} === "picker"`); await click(`${card(1)} .pick`);
 ok("CORS 가 없어도 캐릭터가 섬", await until(`document.querySelector("#panel-overview .look")?.naturalWidth === 300 && !document.querySelector("#panel-overview .look").hidden`)); await loaded(); await shot("no-cors-1200"); nexon.cors = true;

@@ -129,6 +129,14 @@ test("다시 부르기를 기다리는 사이에 키를 지우면 보내지 않�
     assert.equal(requests.length, 1);
 });
 
+test("키를 저장하지 못하면 까닭을 알린다", () => {
+    assert.throws(() => saveKey("키 키"), error => messageOf(error).startsWith("키 형식이 아닙니다."));
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, get() { throw new Error("막힘"); } });
+    assert.equal(hasKey(), false);
+    assert.throws(() => saveKey(KEY), error => messageOf(error).startsWith("브라우저가 저장을 막아"));
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, writable: true, value: storage() });
+});
+
 test("키는 넥슨으로 가는 요청의 머리글에만 있다", async () => {
     replies = [OVER_LIMIT];
     const called = call();

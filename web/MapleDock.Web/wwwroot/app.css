@@ -14,6 +14,7 @@
     --strong-line: #ffffff2b;
     --primary: #f2efe9;
     --secondary: #a7afbd;
+    --selected-secondary: #d6d2ca;
     --muted: #7c8594;
     --disabled: #5a6372;
     --maple: #f68600;
@@ -79,7 +80,7 @@ a { color: inherit; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .line-icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
-:focus-visible { outline: 2px solid var(--maple); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 h2:focus { outline: none; }
 
 /* 버튼: 기본은 조용한 면, 화면에서 가장 중요한 하나만 주황(primary), 도구 막대는 바탕 없는 ghost. */
@@ -132,6 +133,7 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 .row:hover { background: var(--hover); color: inherit; }
 .row:active { background: var(--pressed); }
 .row[aria-current] { background: var(--raised); }
+.row[aria-current] .count { color: var(--selected-secondary); }
 .row-icon { flex: none; width: 38px; padding-left: 4px; display: grid; justify-items: center; }
 .row-title { flex: 1; min-width: 0; }
 .count { margin: 0 8px; font-size: 13px; }
@@ -146,7 +148,8 @@ main > *, .page, .page-content { min-width: 0; min-height: 0; }
 #picker > section, #character, .page, .page-content { display: flex; flex-direction: column; }
 #picker, #picker > section, .page, .page-content { flex: 1; min-height: 0; }
 #picker { display: flex; flex-direction: column; }
-.scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 16px; }
+/* 맨 윗줄의 초점 테두리가 잘리지 않게 위로 4 를 넓힌다. 놓이는 자리는 그대로다. */
+.scroll { flex: 1; min-height: 0; overflow-y: auto; margin-top: -4px; padding: 4px 16px 16px; }
 
 #key-setup { overflow-y: auto; display: flex; }
 .key-column { width: 100%; max-width: 488px; margin: auto; padding: 24px; display: grid; gap: 24px; }
@@ -237,6 +240,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .note { flex: none; margin-left: .28em; }
 .power-label { display: flex; align-items: center; gap: 10px; margin-top: 8px; color: var(--banner-secondary); font-size: 13px; font-weight: 600; }
 .power-label button { position: relative; padding: 4px 10px; border-color: transparent; border-radius: 6px; background: var(--banner-text); color: var(--button-foreground-pointer-over); font-size: 12px; font-weight: 400; }
+.power-label button:focus-visible { outline-color: var(--banner-text); }
 .power-label button:hover { background: var(--banner-secondary); }
 /* 보이는 크기는 데스크톱과 같게 두고 누르는 곳만 넓힌다. */
 .power-label button::after { content: ""; position: absolute; inset: -5px; }
@@ -292,7 +296,8 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .slot:hover { border-color: var(--grade, var(--strong-line)); }
 .slot[aria-checked=true] { background: var(--raised); }
 .slot[aria-checked=true]::after { content: ""; position: absolute; inset: calc(-3px - var(--edge)); border: 2px solid var(--primary); border-radius: 11px; }
-.slot:focus-visible { outline-offset: 4px; }
+/* 고른 칸의 테두리와 색이 겹치지 않게 한다. */
+.slot:focus-visible { outline-color: var(--maple); outline-offset: 4px; }
 .slot img, .item-icon img { object-fit: contain; image-rendering: pixelated; }
 .slot > .secondary { align-self: center; margin: 2px; font-size: 11px; }
 .starforce { place-self: end; margin: 2px; padding: 1px 3px; border-radius: 4px; background: var(--background); font-size: 11px; font-weight: 600; }
@@ -369,7 +374,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 @container (width < 700px) {
     .gear { grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr); }
     .gear > .scroll { padding-inline: 16px; }
-    .gear > :last-child { padding-top: 16px; }
+    .gear > :last-child { margin-top: 0; padding-top: 16px; }
     .gear > :first-child > * { max-width: none; }
 }
 

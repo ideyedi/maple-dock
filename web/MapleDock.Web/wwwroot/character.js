@@ -20,11 +20,11 @@ const guides = ["page-loading", "page-empty", "page-offline"].map(element);
 /** 보고 있는 캐릭터. 다른 캐릭터를 열면 새로 만든다. */
 let view;
 
-/** 보던 캐릭터를 다시 열면 받아 둔 화면을 그대로 보인다. onLook 은 캐릭터 그림의 주소를, onRejectedKey 는 키가 거절된 까닭을 받는다. */
-export function open(ocid, { onLook, onRejectedKey }) {
+/** 보던 캐릭터를 다시 열면 받아 둔 화면을 그대로 보인다. onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림의 주소를, onRejectedKey 는 키가 거절된 까닭을 받는다. */
+export function open(ocid, { onBasic, onLook, onRejectedKey }) {
     if (view?.ocid !== ocid) close();
     view ??= {
-        ocid, onLook, onRejectedKey,
+        ocid, onBasic, onLook, onRejectedKey,
         closing: new AbortController(),
         page: "overview",
         responses: {},
@@ -69,7 +69,8 @@ function fetchPage(page, { isRefresh = false } = {}) {
                 mine.onRejectedKey(error.message);
                 return;
             }
-            mine.error = error;
+            // 다른 탭으로 옮겨 갔으면 알리지 않는다. 돌아오면 다시 받는다.
+            if (mine.page === page) mine.error = error;
         } finally {
             mine.fetching.delete(page);
             if (mine === view) update();
@@ -97,6 +98,10 @@ async function receive(mine, page, isRefresh) {
     mine.times[page] = new Date();
     // 장비를 받으면 개요의 점검과 요약도 함께 온다.
     for (const part of content.querySelectorAll("[data-page]")) show(part);
+    if (page === "overview" && mine.times.equipment) matchEquipment();
+    if (!wanted.includes("basic")) return;
+    const { character_name: name, character_level: level } = JSON.parse(responses.basic);
+    mine.onBasic(name, level);
 }
 
 function show(content) {
@@ -111,6 +116,13 @@ function show(content) {
     panel(page).replaceChildren(content);
     if (scrolled) panel(page).querySelector(".scroll").scrollTop = scrolled;
     watchBanner(content.querySelector(".banner"));
+}
+
+/** 개요만 새로 받았을 때 장비 탭에도 있는 이름과 레벨을 맞춘다. */
+function matchEquipment() {
+    for (const part of ["h2", ".affiliation-text", ".experience"]) {
+        panel("equipment").querySelector(part).replaceWith(panel("overview").querySelector(part).cloneNode(true));
+    }
 }
 
 const fetchedText = time => `${time.getMonth() + 1}월 ${time.getDate()}일 ${[time.getHours(), time.getMinutes()].map(number => String(number).padStart(2, "0")).join(":")} 조회`;

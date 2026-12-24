@@ -33,7 +33,11 @@ function openPicker(world) {
 function openCharacter(chosen) {
     show("character");
     picker.setActive(chosen);
-    character.open(chosen.ocid, { onLook: address => picker.setLook(chosen, address), onRejectedKey: forgetKey });
+    character.open(chosen.ocid, {
+        onBasic: (name, level) => picker.setBasic(chosen, name, level),
+        onLook: address => picker.setLook(chosen, address),
+        onRejectedKey: forgetKey,
+    });
 }
 
 /** 계정의 캐릭터를 불러온다. 처음이면 대표 캐릭터를 열고, 다시 부른 것이면 보던 화면을 그대로 둔다. */
@@ -57,7 +61,7 @@ async function sync() {
             const main = picker.mainCharacter();
             if (main) openCharacter(main);
             else openPicker();
-        } else if (document.body.dataset.screen === "character" && !picker.activeCharacter()) openPicker();
+        } else if (document.body.dataset.screen === "character" && !picker.openedCharacter()) openPicker();
     } catch (error) {
         if (syncing !== mine) return;
         if (error.isKeyRejected) {
@@ -102,8 +106,10 @@ const allowSaving = () => saveButton.disabled = input.value === "";
 input.addEventListener("input", allowSaving);
 element("key-form").addEventListener("submit", event => {
     event.preventDefault();
-    if (!saveKey(input.value)) {
-        keyError.textContent = "키 형식이 아닙니다. 공백이나 한글이 섞였는지 확인해 주세요.";
+    try {
+        saveKey(input.value);
+    } catch (error) {
+        keyError.textContent = messageOf(error);
         return;
     }
     input.value = "";
@@ -112,7 +118,7 @@ element("key-form").addEventListener("submit", event => {
     sync();
 });
 element("forget-key").addEventListener("click", () => forgetKey());
-element("switcher").addEventListener("click", () => openPicker());
+element("switcher").addEventListener("click", () => openPicker(picker.activeCharacter().world));
 element("worlds").addEventListener("click", event => {
     const row = event.target.closest("[data-world]");
     if (row) openPicker(row.dataset.world);

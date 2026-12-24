@@ -383,6 +383,8 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : IClassFix
             .Concat(Regex.Matches(Fixture("ThemeBrushes.cs"), "IBrush (\\w+) = new ImmutableSolidColorBrush\\(Color[.]Parse\\(\"(#\\w+)\""))
             .GroupBy(match => match.Groups[1].Value)
             .ToDictionary(group => group.Key, group => group.First().Groups[2].Value.ToLowerInvariant());
+        // 고른 줄의 보조 글자는 이름 없이 스타일에 바로 적혀 있다.
+        theme["SelectedSecondary"] = Regex.Match(Fixture("Theme.axaml"), "ListBoxItem:selected TextBlock[.]secondary\"><Setter Property=\"Foreground\" Value=\"(#\\w+)\"").Groups[1].Value.ToLowerInvariant();
         var css = await client.GetStringAsync("/app.css", Cancellation);
         var colors = Regex.Matches(css, "--([a-z-]+): (#\\w+);");
         Assert.NotEmpty(colors);
