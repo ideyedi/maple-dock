@@ -556,7 +556,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     /// <summary>지난 날짜를 골랐어도 일정은 오늘 것이라 최신 스탯으로 견준다.</summary>
     private BossCutModel? BossCut() =>
-        CombatState.From(Basic?.Value, Stat?.Value) is { } state ? new BossCutModel(BossTable.Current, state, Basic!.Value.Job, Stat!.FetchedAt) : null;
+        CombatState.From(Basic?.Value, Stat?.Value) is { } state ? new BossCutModel(BossTable.Current, state, Basic!.Value.Job, Stat!.FetchedAt.ToLocalTime()) : null;
 
     /// <summary>개요에 곁들이는 자료. 읽지 못해도 알리지 않는다.</summary>
     private async Task ReadRestLeniently()

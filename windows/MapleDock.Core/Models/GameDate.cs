@@ -6,7 +6,7 @@ namespace MapleDock.Core.Models;
 public readonly record struct GameDate : IComparable<GameDate>
 {
     // 시간대 이름은 기기마다 다를 수 있어 고정된 차이를 쓴다.
-    private static readonly TimeSpan Korea = TimeSpan.FromHours(9);
+    internal static readonly TimeSpan Korea = TimeSpan.FromHours(9);
     private readonly DateOnly date;
 
     private GameDate(DateOnly date) => this.date = date;

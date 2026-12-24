@@ -1,29 +1,29 @@
 using System.Globalization;
-using Avalonia.Media;
-using MapleDock.App.Shared;
-using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 
-namespace MapleDock.App.Hexa;
+namespace MapleDock.Core.Bosses;
 
 /// <param name="Text">"부족"이나 "흙도핑 부족"처럼 짧게.</param>
-internal sealed record BossCutLine(string Text, IBrush Brush);
+/// <param name="Verdict">글자색을 고를 때 쓴다. 셈하지 않았으면 null.</param>
+public sealed record BossCutLine(string Text, BossVerdict? Verdict);
 
 /// <summary>도핑 하나의 필요 전투력과, 내 전투력과 견준 결과.</summary>
 /// <param name="Range">"3,800만~5,100만"처럼 필요 전투력.</param>
-internal sealed record BossCutRow(string Doping, string Range, string Verdict, IBrush Brush);
+/// <param name="Text">"넉넉함"처럼 결과를 적은 말.</param>
+public sealed record BossCutRow(string Doping, string Range, string Text, BossVerdict Verdict);
 
 /// <summary>보스 한 칸에 보일 보스컷.</summary>
 /// <param name="Rows">노도핑과 흙도핑. 필요 전투력을 보이지 않는 보스면 비운다.</param>
 /// <param name="Lines">필요 전투력 없이 결과나 까닭만 말할 때. Rows 가 있으면 비운다. 노도핑과 흙도핑이 같으면 하나만 둔다.</param>
 /// <param name="Shortage">"포스 -180"처럼 짧게. 모자라지 않으면 null.</param>
-internal sealed record BossCutCell(IReadOnlyList<BossCutRow> Rows, IReadOnlyList<BossCutLine> Lines, string Tip, string? Shortage, bool IsWorthTrying)
+public sealed record BossCutCell(IReadOnlyList<BossCutRow> Rows, IReadOnlyList<BossCutLine> Lines, string Tip, string? Shortage, bool IsWorthTrying)
 {
     public bool HasRows => Rows.Count > 0;
 }
 
-/// <summary>이 캐릭터의 스탯으로 보스마다 필요한 전투력을 셈한다.</summary>
-internal sealed class BossCutModel(BossTable table, CombatState state, string job, DateTimeOffset statFetchedAt)
+/// <summary>이 캐릭터의 스탯으로 보스마다 필요한 전투력을 셈해 화면에 적을 말로 바꾼다. 색은 화면이 정한다.</summary>
+/// <param name="statFetchedAt">스탯을 받은 때. 화면에 보일 시간대로 바꿔 넘긴다.</param>
+public sealed class BossCutModel(BossTable table, CombatState state, string job, DateTimeOffset statFetchedAt)
 {
     /// <summary>맞추는 데 쓴 기록이 몇 건 안 되는 전투력대. 이 밖은 더 어긋날 수 있다.</summary>
     private const long LeastPower = 20_000_000, MostPower = 300_000_000;
@@ -36,14 +36,7 @@ internal sealed class BossCutModel(BossTable table, CombatState state, string jo
         : state.Power is < LeastPower or > MostPower ? "이 전투력대에서 혼자 잡은 기록이 적어 더 어긋날 수 있습니다"
         : null;
 
-    public string Basis { get; } = $"스탯 {statFetchedAt.ToLocalTime():M월 d일 HH:mm} 조회 · 보스 표 {table.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} · 셈한 근거";
-
-    public static string BasisTip =>
-        "2026년 6월 18일 패치 뒤에 혼자 20분 안에 잡았다고 올린 기록 77건과 실패 16건에 맞춘 식입니다. 범위의 앞은 잡은 사람들만, 뒤는 실패까지 넣어 셈한 값입니다. 앞의 값은 20분 안에 잡은 사람만 놓고 셈해, 보통 사람에게는 낮을 수 있습니다.\n"
-        + "노도핑은 버프 물약 없이 본인 스킬과 길드 스킬만, 흙도핑은 세이람의 영약·익스트림 레드(블루)·반짝이는 빨간별까지입니다. 노도핑과 전투력을 함께 밝힌 클리어 기록이 없어 도핑의 효과만큼 셈해서 뺐습니다.\n"
-        + "다른 사이트의 컷은 대개 풀도핑이 바탕이라 이보다 낮습니다. 필요 전투력이 보이는 칸에 마우스를 올리면 풀도핑일 때의 값도 보입니다.\n"
-        + "기록은 스스로 올린 것이고 셋에 하나는 레테입니다. 직업과 숙련도, HEXA와 스킬 레벨은 셈에 없습니다. HEXA를 많이 올렸으면 실제로는 더 쉽습니다.\n"
-        + "입장 레벨과 제한 시간은 넥슨 공식 안내, 보스의 HP·방어율·포스는 MapleStory Wiki(CC BY-NC-SA 3.0)의 커뮤니티 추정치입니다. 익스트림 세렌 2페이즈의 HP만 mitemprice.kr의 값으로 셈했습니다.";
+    public string Basis { get; } = $"스탯 {statFetchedAt:M월 d일 HH:mm} 조회 · 보스 표 {table.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} · 셈한 근거";
 
     /// <summary>표에 없는 보스는 null.</summary>
     public BossCutCell? Cell(SchedulerEntry entry)
@@ -94,26 +87,18 @@ internal sealed class BossCutModel(BossTable table, CombatState state, string jo
             string.Join('\n', tips), shortage, cheap.Verdict is BossVerdict.Ample or BossVerdict.Varies);
     }
 
-    private static BossCutCell Blocked(string text, string tip, string? shortage) => new([], [new BossCutLine(text, ThemeBrushes.Secondary)], tip, shortage, false);
+    private static BossCutCell Blocked(string text, string tip, string? shortage) => new([], [new BossCutLine(text, null)], tip, shortage, false);
 
-    private static BossCutRow Row(string doping, BossCut cut)
-    {
-        var (text, brush) = Verdict(cut);
-        return new(doping, Range(cut), text, brush);
-    }
+    private static BossCutRow Row(string doping, BossCut cut) => new(doping, Range(cut), Text(cut.Verdict), cut.Verdict);
 
-    private static BossCutLine Line(string doping, BossCut cut)
-    {
-        var (text, brush) = Verdict(cut);
-        return new(doping + text, brush);
-    }
+    private static BossCutLine Line(string doping, BossCut cut) => new(doping + Text(cut.Verdict), cut.Verdict);
 
-    private static (string Text, IBrush Brush) Verdict(BossCut cut) => cut.Verdict switch
+    private static string Text(BossVerdict verdict) => verdict switch
     {
-        BossVerdict.Ample => ("넉넉함", ThemeBrushes.Gain),
-        BossVerdict.Varies => ("갈림", ThemeBrushes.Star),
-        BossVerdict.Tight => ("빠듯함", ThemeBrushes.Maple),
-        _ => ("부족", ThemeBrushes.Secondary),
+        BossVerdict.Ample => "넉넉함",
+        BossVerdict.Varies => "갈림",
+        BossVerdict.Tight => "빠듯함",
+        _ => "부족",
     };
 
     private static string Range(BossCut cut) => $"{PowerLabel(cut.Low, 2)}~{PowerLabel(cut.High, 2)}";

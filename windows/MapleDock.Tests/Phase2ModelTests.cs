@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
@@ -116,6 +117,32 @@ public class Phase2ModelTests
         Assert.Equal(4, items.Count);
         Assert.Equal(["만료모자", "곧만료무기", "시험펫장비", "멍멍 (시험펫)"], items.Select(item => item.Name));
     }
+
+    [Theory]
+    // 한국 시각 12월 24일 00:30 이고, 세계 표준시로는 아직 23일이다.
+    [InlineData("2026-12-23T23:59+09:00", "만료됨", ExpirationUrgency.Expired, "2026년 12월 23일 23:59")]
+    [InlineData("2026-12-24T23:59+09:00", "오늘 만료", ExpirationUrgency.Soon, "2026년 12월 24일 23:59")]
+    [InlineData("2026-12-24T15:00Z", "D-1", ExpirationUrgency.Soon, "2026년 12월 25일 00:00")]
+    [InlineData("2026-12-31T00:00", "D-7", ExpirationUrgency.Soon, "2026년 12월 31일 00:00")]
+    [InlineData("2027-01-01", "D-8", ExpirationUrgency.Upcoming, "2027년 1월 1일 00:00")]
+    [InlineData("2027-01-23T23:59+09:00", "D-30", ExpirationUrgency.Upcoming, "2027년 1월 23일 23:59")]
+    [InlineData("2027-01-24T00:00+09:00", "D-31", ExpirationUrgency.Later, "2027년 1월 24일 00:00")]
+    [InlineData("2027-01-24T00:00:00.000-05:00", "D-31", ExpirationUrgency.Later, "2027년 1월 24일 14:00")]
+    [InlineData("9999-12-31T23:59", "D-2912085", ExpirationUrgency.Later, "9999년 12월 31일 23:59")]
+    [InlineData("expired", "만료됨", ExpirationUrgency.Expired, "기간 만료")]
+    public void 만료일은_기기의_시간대와_관계없이_한국_날짜로_센다(string text, string badge, ExpirationUrgency urgency, string date)
+    {
+        var now = DateTimeOffset.Parse("2026-12-23T15:30:00Z", CultureInfo.InvariantCulture);
+        var expiry = ItemExpiry.Parse(text)!;
+        Assert.Equal((badge, date), (expiry.BadgeText(now), expiry.DateText));
+        var item = new ExpirationItem("", ExpirationCategory.Cash, "", "", null, expiry);
+        Assert.Equal(urgency, item.Urgency(now));
+        Assert.Equal(urgency == ExpirationUrgency.Expired ? 1 : 0, ExpirationSummary.From([item], now).Expired);
+    }
+
+    [Theory]
+    [InlineData("0001-01-01"), InlineData("0001-01-01T00:00+09:00"), InlineData("0001-01-01T00:00:00+09:00"), InlineData("9999-12-31T23:59:59Z"), InlineData("언젠가")]
+    public void 읽을_수_없는_만료일은_없는_것으로_본다(string text) => Assert.Null(ItemExpiry.Parse(text));
 
     [Fact]
     public void 스케줄러_공식_스키마를_해석한다()
