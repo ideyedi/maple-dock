@@ -33,14 +33,38 @@ public class RemoteImageTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task 보스_그림은_받지_못했을_때만_다시_받는다()
+    {
+        const string boss = "시즌 보스 힐데";
+        var before = RemoteImage.Client;
+        var tooBig = new ImageServer(new byte[5 * 1024 * 1024 + 1]);
+        var tooSmall = new ImageServer(Dot);
+        try
+        {
+            RemoteImage.Client = RemoteImage.CreateClient(tooBig);
+            Assert.All(await Task.WhenAll(BossArt.Load(boss), BossArt.Load(boss)), Assert.Null);
+            Assert.Equal(1, tooBig.Calls);
+            RemoteImage.Client = RemoteImage.CreateClient(tooSmall);
+            Assert.Null(await BossArt.Load(boss));
+            Assert.Null(await BossArt.Load(boss));
+            Assert.Equal(1, tooSmall.Calls);
+        }
+        finally
+        {
+            RemoteImage.Client = before;
+        }
+    }
+
     private sealed class ImageServer(byte[] body) : HttpMessageHandler
     {
         public int Calls { get; private set; }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Calls++;
-            return Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent(body) });
+            await Task.Yield();
+            return new HttpResponseMessage { Content = new ByteArrayContent(body) };
         }
     }
 }

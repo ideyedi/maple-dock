@@ -14,11 +14,13 @@ internal sealed class StubTransport(Func<Uri, (int Status, string Body)> reply) 
 
     public ConcurrentQueue<(Uri Address, string? Key)> Requests { get; } = [];
 
-    public Task<(int Status, byte[] Body)> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
+    public async Task<(int Status, byte[] Body)> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
     {
         Requests.Enqueue((request.RequestUri!, request.Headers.GetValues("x-nxopen-api-key").Single()));
+        // 답을 붙잡아 두는 시험이 있다. 화면 스레드에서 불러도 막지 않게 늘 다른 스레드에서 답한다.
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         var (status, body) = reply(request.RequestUri!);
-        return Task.FromResult((status, Encoding.UTF8.GetBytes(body)));
+        return (status, Encoding.UTF8.GetBytes(body));
     }
 }
 

@@ -334,7 +334,8 @@ public class MainModelTests : StoreTests
         await store.SaveCharacterAsync(new Core.Storage.SavedCharacter("ocid-2", "옛이름", "스카니아", "은월", 199, Core.Storage.CharacterOrigin.Account));
         var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
         await app.Main.OpenAsync();
-        await Until(() => app.Names.SequenceEqual(["시험둘"]));
+        // 목록을 먼저 바꾸고 고른 줄을 뒤에 바꾸므로 둘 다 기다린다.
+        await Until(() => app.Names.SequenceEqual(["시험둘"]) && app.Main.Selected is CharacterItem { Character.Name: "시험둘" });
         var row = Assert.IsType<CharacterItem>(app.Main.Selected);
         Assert.Equal(("시험둘", 240), (row.Character.Name, row.Character.Level));
         Assert.IsType<CharacterModel>(app.Main.Detail);

@@ -32,6 +32,22 @@ internal static class ThemeBrushes
     private static readonly IBrush Thief = new ImmutableSolidColorBrush(Color.Parse("#895FB3"));
     private static readonly IBrush Pirate = new ImmutableSolidColorBrush(Color.Parse("#A83A45"));
 
+    /// <summary>게임의 보스 창에서 난이도를 나누는 색을 어둡게 맞춘 것. 위에 흰 글자를 놓는다.</summary>
+    private static readonly IBrush Easy = new ImmutableSolidColorBrush(Color.Parse("#66707F"));
+    private static readonly IBrush Normal = new ImmutableSolidColorBrush(Color.Parse("#287C8F"));
+    private static readonly IBrush Hard = new ImmutableSolidColorBrush(Color.Parse("#B83C62"));
+    private static readonly IBrush Chaos = new ImmutableSolidColorBrush(Color.Parse("#6A4C9C"));
+    private static readonly IBrush Extreme = new ImmutableSolidColorBrush(Color.Parse("#8E1F2B"));
+
+    public static IBrush Difficulty(string? name) => name?.ToLowerInvariant() switch
+    {
+        "normal" => Normal,
+        "hard" => Hard,
+        "chaos" => Chaos,
+        "extreme" => Extreme,
+        _ => Easy,
+    };
+
     public static IBrush Grade(string? name) => name switch
     {
         "레전드리" => Legendary,

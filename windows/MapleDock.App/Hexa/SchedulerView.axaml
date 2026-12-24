@@ -74,15 +74,14 @@
                 <TextBlock Classes="secondary" FontSize="12" Text="해당 조건의 항목이 없습니다."
                            IsVisible="{Binding IsEmpty}" />
 
-                <ItemsControl ItemsSource="{Binding Entries}">
+                <ItemsControl ItemsSource="{Binding Contents}" IsVisible="{Binding !ShowsBossFilters}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="hexa:SchedulerEntryRow">
-                      <Border Background="{StaticResource BackgroundBrush}" CornerRadius="8"
-                              Padding="10,8" Width="230" ToolTip.Tip="{Binding Cut.Tip}">
-                        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8">
+                      <Border Background="{StaticResource BackgroundBrush}" CornerRadius="8" Padding="10,8" Width="230">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                           <Panel Width="16" VerticalAlignment="Center">
                             <shared:LineIcon Data="{StaticResource CheckIcon}" Foreground="{StaticResource MapleBrush}" IsVisible="{Binding IsComplete}" />
                             <Ellipse Width="10" Height="10" Stroke="{StaticResource SecondaryBrush}" StrokeThickness="1.5" IsVisible="{Binding !IsComplete}" />
@@ -91,25 +90,71 @@
                             <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FullName}" />
                             <TextBlock Classes="muted" FontSize="11" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasDetail}" />
                           </StackPanel>
-                          <ItemsControl Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" ItemsSource="{Binding Cut.Ranges}" Margin="0,4,0,0"
-                                        IsVisible="{Binding Cut.HasRanges, FallbackValue=False}">
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="x:String">
-                                <TextBlock Classes="secondary number" FontSize="11" Text="{Binding}" />
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                          </ItemsControl>
-                          <ItemsControl Grid.Column="2" ItemsSource="{Binding Cut.Lines}" VerticalAlignment="Center"
-                                        IsVisible="{Binding Cut, Converter={x:Static ObjectConverters.IsNotNull}}">
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="hexa:BossCutLine">
-                                <TextBlock Classes="number" FontSize="11" Text="{Binding Text}" Foreground="{Binding Brush}" HorizontalAlignment="Right" />
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                          </ItemsControl>
                           <TextBlock Grid.Column="2" Classes="number" FontSize="11" Text="{Binding CountText}"
                                      Foreground="{Binding CountBrush}" VerticalAlignment="Center" IsVisible="{Binding HasCount}" />
                         </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <ItemsControl ItemsSource="{Binding Bosses}" IsVisible="{Binding ShowsBossFilters}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="hexa:SchedulerEntryRow">
+                      <Border Background="{StaticResource BackgroundBrush}" CornerRadius="10" Padding="10" Width="290" ToolTip.Tip="{Binding Cut.Tip}">
+                        <StackPanel Spacing="8" VerticalAlignment="Center">
+                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <Panel Width="44" Height="44">
+                              <Border CornerRadius="10" ClipToBounds="True" Background="{StaticResource RaisedBrush}">
+                                <Panel Opacity="{Binding PortraitOpacity}">
+                                  <TextBlock Classes="secondary" Text="{Binding Initial}" FontSize="18" FontWeight="SemiBold" AutomationProperties.AccessibilityView="Raw"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center"
+                                             IsVisible="{Binding #Face.Source, Converter={x:Static ObjectConverters.IsNull}}" />
+                                  <shared:BossPortrait x:Name="Face" Boss="{Binding FullName}" Stretch="UniformToFill"
+                                                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                </Panel>
+                              </Border>
+                              <Border Width="18" Height="18" CornerRadius="9" Background="{StaticResource MapleBrush}" Margin="0,0,-4,-4"
+                                      HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding IsComplete}">
+                                <shared:LineIcon Data="{StaticResource CheckIcon}" Width="12" Height="12" Foreground="{StaticResource OnMapleBrush}" HorizontalAlignment="Center" />
+                              </Border>
+                            </Panel>
+                            <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FullName}" />
+                              <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Border Background="{Binding DifficultyBrush}" CornerRadius="4" Padding="5,1" IsVisible="{Binding HasDifficulty}">
+                                  <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="White" Text="{Binding Difficulty}" />
+                                </Border>
+                                <TextBlock Classes="muted" FontSize="11" Text="{Binding Detail}" VerticalAlignment="Center" IsVisible="{Binding HasDetail}" />
+                              </StackPanel>
+                            </StackPanel>
+                            <ItemsControl Grid.Column="2" ItemsSource="{Binding Cut.Lines}" VerticalAlignment="Center"
+                                          IsVisible="{Binding Cut, Converter={x:Static ObjectConverters.IsNotNull}}">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="hexa:BossCutLine">
+                                  <TextBlock FontSize="12" Text="{Binding Text}" Foreground="{Binding Brush}" HorizontalAlignment="Right" />
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </Grid>
+                          <ItemsControl ItemsSource="{Binding Cut.Rows}" IsVisible="{Binding Cut.HasRows, FallbackValue=False}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate><StackPanel Spacing="3" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="hexa:BossCutRow">
+                                <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="10">
+                                  <TextBlock Classes="muted" FontSize="12" Text="{Binding Doping}" />
+                                  <TextBlock Grid.Column="1" Classes="number" FontSize="12" Text="{Binding Range}" />
+                                  <TextBlock Grid.Column="2" FontSize="12" FontWeight="SemiBold" Text="{Binding Verdict}" Foreground="{Binding Brush}" />
+                                </Grid>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
                       </Border>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>

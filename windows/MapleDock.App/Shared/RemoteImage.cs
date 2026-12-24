@@ -17,8 +17,9 @@ public sealed class RemoteImage : Image
     /// <summary>시험할 때 네트워크를 쓰지 않도록 바꿔 끼운다.</summary>
     internal static HttpClient Client { get; set; } = CreateClient(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false });
 
+    /// <summary>보스 얼굴이 든 공지 그림이 4MB 를 넘어, 느린 회선에서도 끝나게 1분을 준다.</summary>
     internal static HttpClient CreateClient(HttpMessageHandler handler) =>
-        new(handler) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = MaxBody };
+        new(handler) { Timeout = TimeSpan.FromMinutes(1), MaxResponseContentBufferSize = MaxBody };
 
     public Uri? Address
     {
@@ -55,12 +56,25 @@ public sealed class RemoteImage : Image
     }
 
     /// <summary>주소는 서버 응답에서 온다. 응답이 잘못돼도 다른 곳에 접속하지 않게 넥슨의 https 주소만 받고, 다른 주소로 돌리는 응답은 따라가지 않는다.</summary>
-    internal static async Task<Bitmap?> FetchBitmap(Uri address)
+    internal static async Task<byte[]?> FetchBytes(Uri address)
     {
         if (address.Scheme != Uri.UriSchemeHttps || !IsNexon(address.IdnHost)) return null;
         try
         {
-            return new Bitmap(new MemoryStream(await Client.GetByteArrayAsync(address)));
+            return await Client.GetByteArrayAsync(address);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    internal static async Task<Bitmap?> FetchBitmap(Uri address)
+    {
+        if (await FetchBytes(address) is not { } body) return null;
+        try
+        {
+            return new Bitmap(new MemoryStream(body));
         }
         catch (Exception)
         {
