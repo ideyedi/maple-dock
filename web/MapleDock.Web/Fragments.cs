@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 using MapleDock.Web.Components;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -41,6 +42,7 @@ internal static class Fragments
                 Stat = Decode(CharacterResource.Stat, responses.Stat),
                 // 풀리지 않는다는 것은 그 응답을 받은 탭이 이미 알려, 이름은 돌려주지 않는다.
                 Gear = DecodeReadable(CharacterResource.ItemEquipment, responses.ItemEquipment, "item-equipment", []),
+                Scheduler = DecodeReadable(CharacterResource.Scheduler, responses.Scheduler, "scheduler", []),
             });
         }));
 
@@ -53,6 +55,25 @@ internal static class Fragments
             {
                 Basic = Decode(CharacterResource.Basic, responses.Basic),
                 Gear = gear,
+            });
+        }));
+
+        app.MapPost("/fragments/scheduler", (HttpRequest request) => RenderAsync(request, body =>
+        {
+            var responses = CharacterResponses.Read(body);
+            List<string> unreadable = [];
+            var basic = Decode(CharacterResource.Basic, responses.Basic);
+            var scheduler = DecodeReadable(CharacterResource.Scheduler, responses.Scheduler, "scheduler", unreadable);
+            if (scheduler is not null && scheduler.Daily.Count + scheduler.Weekly.Count + scheduler.Boss.Count > MaxRows) return RefuseTooLarge();
+            // 접속하지 않은 캐릭터는 스탯이 비어 온다. 보스컷만 빼고 일정은 그린다.
+            var stat = DecodeReadable(CharacterResource.Stat, responses.Stat, "stat", unreadable);
+            var fetchedAt = responses.Stat is null ? default : KoreanTime(responses.StatFetchedAt ?? throw new JsonException());
+            return new RazorComponentResult<SchedulerPage>(new
+            {
+                Basic = basic,
+                Scheduler = scheduler,
+                Cut = CombatState.From(basic, stat) is { } state ? new BossCutModel(BossTable.Current, state, basic.Job, fetchedAt) : null,
+                Unreadable = unreadable.Count > 0 ? string.Join(' ', unreadable) : null,
             });
         }));
     }
@@ -88,6 +109,10 @@ internal static class Fragments
 
     private static IResult Refuse(int status, string reason) => Results.Text(reason, statusCode: status);
 
+    /// <summary>보스컷은 넘긴 시간대 그대로 적는다. 9999년 끝은 시간대를 옮기면 넘친다.</summary>
+    private static DateTimeOffset KoreanTime(DateTimeOffset time) =>
+        time.Year < 9999 ? time.ToOffset(TimeSpan.FromHours(9)) : throw new JsonException();
+
     internal static T Decode<T>(CharacterResource<T> resource, JsonElement? response) where T : class =>
         DecodeOptional(resource, response) ?? throw new JsonException();
 
@@ -117,6 +142,12 @@ internal static class Fragments
 
         [JsonPropertyName("item-equipment")]
         public JsonElement? ItemEquipment { get; init; }
+
+        public JsonElement? Scheduler { get; init; }
+
+        /// <summary>브라우저가 스탯을 받은 시각. 넥슨의 응답이 아니다.</summary>
+        [JsonPropertyName("stat-fetched-at")]
+        public DateTimeOffset? StatFetchedAt { get; init; }
 
         public static CharacterResponses Read(byte[] body) =>
             JsonSerializer.Deserialize<CharacterResponses>(body, JsonSerializerOptions.Web) ?? throw new JsonException();

@@ -2,11 +2,13 @@ import { watchBanner } from "./banner.js";
 import { watchGear } from "./equipment.js";
 import { render } from "./fragments.js";
 import { callNexon, messageOf } from "./nexon.js";
+import { watchSchedule } from "./scheduler.js";
 
 /** 탭마다 드는 넥슨 응답. */
 const PAGES = {
     overview: ["basic", "stat"],
     equipment: ["basic", "item-equipment"],
+    scheduler: ["basic", "scheduler", "stat"],
 };
 
 const element = id => document.getElementById(id);
@@ -109,6 +111,8 @@ function show(content) {
     for (const slot of content.querySelectorAll(".fetched")) slot.textContent = fetchedText(view.times[page]);
     const gear = content.querySelector(".gear");
     if (gear) watchGear(gear);
+    const schedule = content.querySelector(".schedule");
+    if (schedule) watchSchedule(schedule, panel(page).querySelector(".schedule"));
     const look = content.querySelector(".look");
     const { onLook } = view;
     look?.addEventListener("load", () => onLook(look.src), { once: true });

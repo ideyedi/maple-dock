@@ -26,6 +26,7 @@
     <DesktopAsset Include="$(DesktopAssets)Hero/*.webp" RelativePath="hero/%(Filename)%(Extension)" />
     <DesktopAsset Include="$(DesktopAssets)Menu/overview.png" RelativePath="menu/overview.png" />
     <DesktopAsset Include="$(DesktopAssets)Menu/equipment.png" RelativePath="menu/equipment.png" />
+    <DesktopAsset Include="$(DesktopAssets)Menu/scheduler.png" RelativePath="menu/scheduler.png" />
     <DesktopAsset Include="$(DesktopAssets)Fonts/Maplestory Bold.ttf" RelativePath="maplestory-bold.ttf" />
   </ItemGroup>
   <!-- wwwroot 밖의 파일은 Content 의 Link 로 이으면 로컬 실행에서 빈 응답이 나와, 제 폴더를 뿌리로 삼아 정적 자산에 더한다. -->

@@ -38,8 +38,8 @@
 
 - **웹이 `MapleDock.Core` 를 참조한다:** 모델과 `Endpoint.Decode` 의 공개 형식을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 여기에 적어 주면 웹 쪽에서 맞춘다.
 - **디자인은 Mac, 윈도우, 웹이 하나다(사용자 결정):** 데스크톱의 화면, 문구, 규칙이 기준이고 웹이 따라간다. 데스크톱은 네이티브로 두고 화면을 웹뷰로 바꾸지 않는다. 화면을 크게 고치면 여기에 적어 달라. 웹 쪽에서 맞춘다.
-- **웹이 `MapleDock.App` 의 파일을 그대로 쓴다:** `Overview/StatGroup.cs`, `Equipment/EquipmentSlots.cs`, `Shared/MapleImage.cs`, `Shared/Icons.axaml`, `THIRD-PARTY-NOTICES.txt`, `Assets` 의 `Hero`·`Fonts`·`Empty`(character, offline)·`Menu`(overview, equipment). 색은 `Shared/Theme.axaml`, `Shared/ThemeBrushes.cs` 와 견준다. 디자인이나 이 파일들을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 적어 달라.
-- **옮겨 적은 규칙은 시험이 잡지 못한다:** `Characters/BannerLayout.cs`(배너의 자리), `Characters/TabBarFit.cs`(탭 줄이 줄어드는 차례), `MainModel.Rebuild`(월드와 캐릭터의 순서)는 웹에 옮겨 적었다. 바꾸면 여기에 적어 달라.
+- **웹이 `MapleDock.App` 의 파일을 그대로 쓴다:** `Overview/StatGroup.cs`, `Equipment/EquipmentSlots.cs`, `Shared/MapleImage.cs`, `Shared/Icons.axaml`, `THIRD-PARTY-NOTICES.txt`, `Assets` 의 `Hero`·`Fonts`·`Empty`(character, offline)·`Menu`(overview, equipment, scheduler). 색은 `Shared/Theme.axaml`, `Shared/ThemeBrushes.cs` 와 견준다. 디자인이나 이 파일들을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 적어 달라.
+- **옮겨 적은 규칙은 시험이 잡지 못한다:** `Characters/BannerLayout.cs`(배너의 자리), `Characters/TabBarFit.cs`(탭 줄이 줄어드는 차례), `MainModel.Rebuild`(월드와 캐릭터의 순서), `Hexa/SchedulerModel.cs`(일정의 거르기와 끝낸 수), `CharacterModel.RefreshOldScheduleAsync`(일정을 다시 받는 때)는 웹에 옮겨 적었다. 바꾸면 여기에 적어 달라.
 - **강화 통계의 안내가 바로 지워지는 것으로 보인다:** `EnhancementModel.RunFetchAsync` 가 멈춤이나 실패를 `Notice` 에 적은 뒤, `finally` 에서 부르는 `LoadAsync` 가 `Notice` 를 비운다. 코드로만 읽었고 화면에서 보지는 않았다.
 - **기록 탭을 웹에 만들려면 Core 가 필요하다(급하지 않다):** 날끼리 견주는 부분(`SnapshotStore.DayLogsAsync`, `SaveSummary`, `PowerDetails`)을 SQLite 를 모르는 함수로, `HistoryModel.cs` 의 문구를 `IBrush` 가 없는 파일로 떼어 주면 웹이 가져다 쓴다. 자세한 것은 [web-tabs/history.md](web-tabs/history.md#앱-쪽에-부탁할-것)에 있다. 그때까지 웹에 베끼지 않는다.
 - **데스크톱의 원칙은 그대로다:** 서버를 두지 않고 키와 자료를 기기 밖으로 보내지 않는다. 웹의 원칙은 [plan.md](plan.md)의 "지키는 것"에 따로 적었다.

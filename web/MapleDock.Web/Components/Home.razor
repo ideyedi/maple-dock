@@ -39,7 +39,7 @@
             <p>이미지 출처: 넥슨 메이플스토리</p>
             <p>넥슨과 관련 없는 서비스입니다.</p>
             <p>API 키는 브라우저에만 남고 우리 서버로 보내지 않습니다.</p>
-            <p><a href="notices">서체와 아이콘 고지</a></p>
+            <p><a href="notices">서체·아이콘·보스 표 고지</a></p>
         </footer>
     </aside>
     <main>
@@ -100,12 +100,13 @@
 
 @code {
     /// <summary>app.js 가 불러오는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 서로 부르는 이름이 고정돼 있어 지문은 붙이지 않는다.</summary>
-    private static readonly string[] Modules = ["nexon.js", "fragments.js", "choices.js", "picker.js", "banner.js", "equipment.js", "character.js"];
+    private static readonly string[] Modules = ["nexon.js", "fragments.js", "choices.js", "picker.js", "banner.js", "equipment.js", "scheduler.js", "character.js"];
 
     /// <summary>탭의 차례와, 받는 중과 아직 없을 때의 안내. 데스크톱과 같다.</summary>
     private static readonly (string Name, string Title, string Loading, string Empty)[] Pages =
     [
         ("overview", "개요", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
         ("equipment", "장비", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
+        ("scheduler", "일정", "스케줄러 정보를 불러오는 중", "아직 불러온 스케줄러 정보가 없습니다"),
     ];
 }

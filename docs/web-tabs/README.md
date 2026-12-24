@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | 0 | 공용 변경 | [common.md](common.md) | | 바로 만들 수 있음. 나머지가 모두 이것을 기다린다 |
 | 1 | 심볼, HEXA | [symbols-hexa.md](symbols-hexa.md) | 1건, 2건 | 바로 만들 수 있음 |
-| 2 | 일정 | [scheduler.md](scheduler.md) | 1~3건 | 바로 만들 수 있음. 보스 얼굴만 먼저 정할 것 |
+| 2 | 일정 | [scheduler.md](scheduler.md) | 1~3건 | 화면은 만듦. `character.js` 에 잇는 일이 남음([10절](scheduler.md#10-다른-탭과-함께-만지는-파일)). 보스 얼굴은 정할 때까지 첫 글자 |
 | 3 | 스킬 | [skills.md](skills.md) | 12건 | 바로 만들 수 있음 |
 | 4 | 만료 | [expiration.md](expiration.md) | 2~3건 | 바로 만들 수 있음 |
 | 5 | 강화 통계 | [enhancement.md](enhancement.md) | 0건. 버튼을 누르면 7일 21건, 30일 90건, 90일 270건 이상 | 바로 만들 수 있음 |

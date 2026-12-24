@@ -6,6 +6,7 @@
 - 화면의 크기·간격·문구는 axaml 을 그대로 따른다. 여기에는 axaml 만 봐서는 알기 어려운 것만 적는다.
 - 다른 탭과 함께 쓰는 것은 [common.md](common.md)에 있고 먼저 들어가 있다고 본다.
 - 확인하지 못한 것은 맨 끝에 모았다.
+- 2절부터 7절까지와 9절은 만들었다. 남은 것은 `character.js` 에 잇는 일(10절)과 보스 얼굴(8절)이다.
 
 ## 1. 넥슨 API
 
@@ -80,7 +81,7 @@ static DateTimeOffset KoreanTime(DateTimeOffset time) =>
 **새로 쓰는 것**
 
 - `Components/SchedulerPage.razor`
-- `wwwroot/scheduler.js`, `wwwroot/faces.js`
+- `wwwroot/scheduler.js`. 얼굴을 넣기로 하면 `wwwroot/faces.js`
 - `web/MapleDock.Web.Tests/SchedulerTests.cs`, `web/MapleDock.Web.Tests/scheduler.test.mjs`
 - `wwwroot/app.css` 의 "일정" 토막
 
@@ -108,7 +109,8 @@ static DateTimeOffset KoreanTime(DateTimeOffset time) =>
 | 보스 칸 | 위의 둘과 `data-cycle`(온 글자 그대로), `data-remaining`, `data-worth` |
 | 보스 묶음 | `data-done`, `data-total`: 서버가 준 주간 횟수. null 이면 빠진다 |
 | 거르는 버튼 | `data-filter` |
-| 얼굴 | `data-boss`: 받은 그대로의 이름 |
+| "보스컷" | `data-show` |
+| 얼굴 | `data-boss`: 받은 그대로의 이름. 얼굴을 넣을 때 더한다 |
 
 - 참·거짓 속성은 Razor 가 거짓이면 뺀다. 스크립트와 CSS 는 속성이 있는지만 본다.
 - `data-remaining` 은 `RemainingBosses()` 에 든 것이다. 난이도를 합치는 규칙과 주간 열둘 제한이 여기 있으므로 브라우저에 다시 적지 않는다. `data-worth` 는 그 가운데 `Cell(entry).IsWorthTrying` 인 것이다.
@@ -184,8 +186,8 @@ export function dueResponses(times, triedAt, now, { isOpening }) {
 }
 ```
 
-- `isRecent` 는 `nexon.js` 의 것이다. 받은 적이 없어 `undefined` 면 거짓이다.
-- 불러올 때 `document` 를 만지지 않는다. `node --test` 가 이 파일을 부른다. 손잡이는 `character.js` 가 부르는 함수에서 `#panel-scheduler` 에 한 번만 건다. 그래야 조각이 바뀌어도 고른 것이 남는다.
+- `isRecent` 는 지금 이 파일에 있다. `nexon.js` 에 생기면 그것을 쓰고 지운다. 받은 적이 없어 `undefined` 면 거짓이다.
+- 불러올 때 `document` 를 만지지 않는다. `node --test` 가 이 파일을 부른다. 손잡이는 `character.js` 가 조각을 붙이기 전에 부르는 `watchSchedule(새 .schedule, 보이던 .schedule)` 이 그 조각에 건다. 고른 것은 화면에만 있고, 보이던 것에서 새 것으로 옮긴다.
 - 창으로 돌아온 것은 `window` 의 `focus` 와 `visibilitychange`(보이게 됐을 때)로 안다. 게임 창에서 돌아올 때는 앞의 것만, 휴대폰에서는 뒤의 것만 올 수 있어 둘 다 듣는다. 부르기 전에 `triedAt` 을 적으므로 두 번 부르지 않는다.
 - 다른 칸의 툴팁을 누르면 닫혔다 열리지 않고 글만 바뀌게 한다: 팝오버가 열려 있고 글이 다르면 `preventDefault()` 한 뒤 글을 바꾼다.
 
@@ -435,6 +437,8 @@ async function openPng(body) {
 
 ## 10. 다른 탭과 함께 만지는 파일
 
+`PAGES` 에 이름만 넣고 `watchSchedule` 만 이었다. 아래 `character.js` 의 나머지가 들어가기 전에는 일정의 주소가 틀려 탭이 열리지 않는다. 표의 것은 보스 얼굴에 드는 것(CSP, `faces.js`, `Shared/BossArt.cs`)만 빼고 넣었다.
+
 받기, 일부 실패, 안내 문구, 개요 다시 그리기, 탭 줄은 [common.md](common.md)에 있다. 이 탭이 더하는 것만 적는다.
 
 **`wwwroot/character.js`.** 개요의 `extras` 에 `scheduler` 를, `PAGES` 에 아래를 더한다.
@@ -451,7 +455,7 @@ async function openPng(body) {
 - 탭을 고를 때와, 일정 탭을 보던 창으로 돌아올 때는 `isBehind` 대신 `dueResponses` 가 준 이름만 받는다. 이름은 차례(`turn`)가 와서 정말 부를 때 고르고, 받아 둔 `basic` 이 없으면 더한다. 준 것이 없어도 `drawn` 과 다르면(개요에서 스탯을 새로 받음) 조각만 다시 받는다.
 - 오늘 받은 일정이 있어 일정 한 건만 저절로 다시 받았는데 조각에 `.schedule` 이 없고 보이던 화면에는 있으면, 새 응답과 조각을 버린다.
 - 개요에는 오늘 받은 일정만 보낸다. 날이 바뀐 뒤 개요를 열면 뒤에서 다시 그린다.
-- 조각을 붙인 뒤와 캐릭터를 닫은 뒤에 `scheduler.js` 에 알린다.
+- `show` 가 조각을 붙이기 전에 `watchSchedule` 을 부른다(넣었다). 고른 것이 화면에 있어 캐릭터를 닫을 때 알릴 것은 없다.
 
 | 파일 | 고칠 것 |
 |---|---|
@@ -509,14 +513,16 @@ async function openPng(body) {
 **돌려 본 것**
 
 - 2장의 처리와 4장의 칸은 새 `main` 의 Core 에 붙여 빌드하고, 지어낸 응답으로 조각을 받아 보았다. 빌드 경고는 없었다.
-- 5장과 `cutPng` 는 Node 로 돌렸다. 그 뒤에 `isRecent` 를 공용의 것으로 바꿔 적었다.
+- 5장과 `cutPng` 는 Node 로 돌렸다.
+- 2절부터 7절까지와 9절은 만든 뒤 `SchedulerTests.cs`, `scheduler.test.mjs` 로 시험했다. 창 없는 Chrome 에서 `ScreenCaptures.cs` 와 같은 자료로 1200×800, 768, 360 을 보았고, 1200 에서 칸의 자리가 데스크톱 그림과 3px 안으로 맞았다.
+- 가짜 넥슨을 두고 `character.js` 에 일정의 주소와 `stat-fetched-at` 만 임시로 넣어 써 보았다. 개요 뒤에 열면 일정 1건이고, 거르기는 호출 0건, 새로고침 뒤에 고른 것과 스크롤이 남으며, 스탯이 `{}` 로 오면 "해볼 만"에서 전체로 돌아가고, 문서에 스크롤이 생기지 않았다.
 - 얼굴 받기, 메모리, 칸 높이, 320·360px 에서 가로로 넘치지 않는 것은 손으로 적은 같은 모양의 HTML 을 창 없는 Chrome(Mac)에 띄워 쟀다. 막대는 그때 `<progress>` 였다. "남은 보스" 버튼을 넣기 전이라 버튼 줄은 다시 본다.
 
 **확인하지 못한 것**
 
-- `character.js` 의 변경(10장)과 창으로 돌아올 때 받는 것, 항목 500개의 상한은 만들어 보지 않았다.
-- 4장의 뼈대와 9장의 색과 배치를 Razor 가 그린 실제 조각에 입혀 보지 않았다.
+- `character.js` 의 나머지(10장)와 창으로 돌아올 때 받는 것은 만들어 보지 않았다. `dueResponses` 는 시험만 했고 아직 아무도 부르지 않는다.
+- 항목 500개는 그려지는지만 보았다. 512MiB 컨테이너에서 동시에 4건은 재지 않았다.
 - 웹 조각을 실제 응답으로 그려 보지 않았다. 콘텐츠와 보스가 몇 개 오는지, 한 난이도를 끝냈을 때 다른 난이도도 완료로 오는지 모른다.
 - Safari, Firefox, 휴대폰의 메모리와 시간. `DecompressionStream` 과 `popover` 를 지원하는 버전은 틀이 이미 쓰는 `AbortSignal.any` 와 비슷할 것으로 짐작한다.
 - 연결을 끊은 공지 그림을 다음에 캐시에서 쓰는지는 Chrome 에서만 보았다. 다른 브라우저는 다시 받을 수 있다.
-- 체크한 상자의 모양은 데스크톱 그림에 없다. 테마대로 주황 바탕에 어두운 체크(`--on-maple`)로 짐작했다.
+- 체크한 상자의 모양은 데스크톱 그림에 없다. 테마대로 주황 바탕에 어두운 체크(`--on-maple`)로 짐작해 넣었다.
