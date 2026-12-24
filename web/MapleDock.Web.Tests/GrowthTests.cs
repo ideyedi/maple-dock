@@ -112,6 +112,14 @@ public sealed class GrowthTests(WebApplicationFactory<Program> factory) : Fragme
     }
 
     [Fact]
+    public void 조회할_수_없는_날의_줄은_버린다()
+    {
+        var model = Read([Day(-1), Day(1), .. new[] { "2023-12-20", "2024-02-30", "2026-13-41", "" }.Select(date => new { date, character_level = 1 })]);
+        Assert.Equal(Last.AddDays(-1), Assert.Single(Range(model, HistoryRange.All).Records).Date);
+        Assert.Equal(29, Range(model, HistoryRange.Month).Days);
+    }
+
+    [Fact]
     public void 읽지_못한_값만_비운다()
     {
         var record = Assert.Single(Range(Read([new { date = Last.ToString(), character_level = "가", character_exp_rate = "1", final_stat = new[] { new { stat_name = "전투력", stat_value = "1000000000000001" } }, preset_no = 3 }]), HistoryRange.Month).Records);
@@ -225,16 +233,12 @@ public sealed class GrowthTests(WebApplicationFactory<Program> factory) : Fragme
     }
 
     [Fact]
-    public async Task 날짜가_틀리거나_겹치거나_범위_밖이면_400_이다()
+    public async Task 날짜가_겹치거나_줄을_풀지_못하면_400_이다()
     {
         async Task<HttpStatusCode> Status(params string[] dates) =>
             (await Post("growth", Responses(("days", JsonSerializer.Serialize(dates.Select(date => new { date, character_level = 1 })))))).Response.StatusCode;
         Assert.Equal(HttpStatusCode.OK, await Status(Latest.ToString(), "2023-12-21"));
         Assert.Equal(HttpStatusCode.BadRequest, await Status(Latest.ToString(), Latest.ToString()));
-        Assert.Equal(HttpStatusCode.BadRequest, await Status(Latest.AddDays(1).ToString()));
-        Assert.Equal(HttpStatusCode.BadRequest, await Status("2023-12-20"));
-        Assert.Equal(HttpStatusCode.BadRequest, await Status("2024-02-30"));
-        Assert.Equal(HttpStatusCode.BadRequest, await Status(""));
         foreach (var days in new[] { "null", "{}", "[1]", "[{}]", $"[{{\"date\":\"{Latest}\",\"details\":[1]}}]" })
         {
             Assert.Equal(HttpStatusCode.BadRequest, (await Post("growth", Responses(("days", days)))).Response.StatusCode);

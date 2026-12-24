@@ -11,6 +11,9 @@ let database;
 const unsaved = new Map();
 const keyOf = ({ label, date }) => `${label} ${date}`;
 
+/** 열지 못했거나 연결이 닫히면 잊어, 다음에 새로 연다. */
+const forget = () => database = undefined;
+
 const open = () => database ??= new Promise((resolve, reject) => {
     const request = indexedDB.open("maple-dock", VERSION);
     request.onupgradeneeded = () => {
@@ -18,11 +21,19 @@ const open = () => database ??= new Promise((resolve, reject) => {
         request.result.createObjectStore(STORE, { keyPath: ["label", "date"] }).createIndex("received", "received");
     };
     request.onsuccess = () => {
+        // 사이트 데이터를 지우면 브라우저가 닫는다.
+        request.result.onclose = forget;
         // 새 버전을 여는 다른 창을 막지 않는다.
-        request.result.onversionchange = () => request.result.close();
+        request.result.onversionchange = () => {
+            request.result.close();
+            forget();
+        };
         resolve(request.result);
     };
     request.onerror = () => reject(request.error);
+}).catch(error => {
+    forget();
+    throw error;
 });
 
 async function run(mode, act) {
@@ -35,7 +46,8 @@ async function run(mode, act) {
     return request?.result;
 }
 
-const isExpired = ({ received }, now) => !(now - received < PERIOD);
+/** 앞선 시계로 받아 받은 때가 지금보다 뒤인 줄도 지난 것으로 본다. 언제 받았는지 알 수 없다. */
+const isExpired = ({ received }, now) => !(received <= now && now - received < PERIOD);
 
 /** 우리 서버가 풀지 못할 줄 하나 때문에 탭이 계속 열리지 않는 일이 없게 한다. 목록이어야 할 값은 목록이거나 비어 있다. */
 export const isUsable = (day, now = Date.now()) => !isExpired(day, now) && /^\d{4}-\d\d-\d\d$/.test(day.date)
@@ -53,9 +65,20 @@ export async function readDays(label) {
     return [...days.values()].sort((a, b) => a.date < b.date ? -1 : 1);
 }
 
+/** 하루의 기록. 아직 받지 않았으면 undefined 다. 저장소를 열 수 없을 때와 읽지 못할 때는 readDays 와 같다. */
+export async function readDay(label, date) {
+    const mine = unsaved.get(keyOf({ label, date }));
+    if (mine || !await open().catch(() => undefined)) return mine;
+    const saved = await run("readonly", store => store.get([label, date]));
+    return saved && isUsable(saved) ? saved : undefined;
+}
+
+/** 다른 창이 그사이 같은 날에 더해 둔 것은 남긴다. */
 export async function putDay(day) {
     try {
-        await run("readwrite", store => store.put(day));
+        await run("readwrite", store => {
+            store.get([day.label, day.date]).onsuccess = ({ target: { result: saved } }) => store.put({ ...saved && isUsable(saved) ? saved : {}, ...day });
+        });
         unsaved.delete(keyOf(day));
     } catch {
         // 저장소가 막혔거나 가득 찼다.
@@ -65,15 +88,25 @@ export async function putDay(day) {
 
 export const hasUnsaved = () => unsaved.size > 0;
 
-/** 30일이 지난 줄을 지운다. */
+/** 30일이 지난 줄과 받은 때가 앞날인 줄을 지운다. */
 export const dropExpired = () => run("readwrite", store => {
-    const request = store.index("received").getAllKeys(IDBKeyRange.upperBound(Date.now() - PERIOD));
-    request.onsuccess = () => request.result.forEach(key => store.delete(key));
+    const now = Date.now();
+    for (const range of [IDBKeyRange.upperBound(now - PERIOD), IDBKeyRange.lowerBound(now, true)]) {
+        store.index("received").getAllKeys(range).onsuccess = ({ target }) => target.result.forEach(key => store.delete(key));
+    }
 });
+
+/** 브라우저가 저장소를 아예 막았는가. 이때는 저장한 적도 없다. */
+function isBlocked() {
+    try {
+        return !indexedDB;
+    } catch {
+        return true;
+    }
+}
 
 /** 모든 캐릭터의 기록을 지운다. 지우지 못했으면 오류를 던진다. */
 export async function clearDays() {
     unsaved.clear();
-    // 저장소를 열 수 없으면 지울 것도 없다.
-    if (await open().catch(() => undefined)) await run("readwrite", store => store.clear());
+    if (!isBlocked()) await run("readwrite", store => store.clear());
 }

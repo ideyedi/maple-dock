@@ -107,7 +107,7 @@ function readSent() {
 /** 한국 날짜. 일정과 하루 한도는 한국 자정에 새로 시작한다. */
 export const koreanDay = time => new Date(time.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-/** 다른 창에서 부른 것도 센다. 데스크톱이나 다른 브라우저의 몫은 몰라, 마지막 기준은 넥슨의 거절이다. */
+/** 다른 창에서 부른 것도 센다. 저장하지 못하면 이 창의 수가 더 크다. 데스크톱이나 다른 브라우저의 몫은 몰라, 마지막 기준은 넥슨의 거절이다. */
 function callsToday() {
     const date = koreanDay(new Date());
     let saved;
@@ -116,7 +116,8 @@ function callsToday() {
     } catch {
         // 저장소가 막혔거나 값이 깨졌다.
     }
-    return [saved, calls].find(day => day?.date === date && Number.isInteger(day.count)) ?? { date, count: 0 };
+    const counts = [saved, calls].filter(day => day?.date === date && Number.isInteger(day.count)).map(({ count }) => count);
+    return { date, count: Math.max(0, ...counts) };
 }
 
 function markSent() {

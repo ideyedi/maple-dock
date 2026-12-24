@@ -1,7 +1,7 @@
 // 날짜별 기록 채우기. 데스크톱의 Growth/BackfillRunner.cs, SnapshotLoader.BackfillAsync 와 같은 규칙이다.
 // 한 번에 한 캐릭터만 채우고, 다른 탭이나 캐릭터로 옮겨 가도 이어진다. 화면은 growth.js 가 맡고, 시험이 화면 없이 부른다.
 import { labelOf } from "./choices.js";
-import { hasUnsaved, putDay, readDays } from "./days.js";
+import { hasUnsaved, putDay, readDay, readDays } from "./days.js";
 import { render } from "./fragments.js";
 import { callNexon, koreanDay, messageOf, receiveEach } from "./nexon.js";
 
@@ -103,7 +103,10 @@ export async function fill({ ocid, basic, range, plan }, { onProgress, onEnd, on
     onEnd(ocid);
 }
 
-/** 빈 날을 최근 날부터 채우고, 전투력이 달라진 날의 심볼·HEXA 를 받는다. 서버에 기록이 없던 날의 수를 돌려준다. */
+/**
+ * 빈 날을 최근 날부터 채우고, 전투력이 달라진 날의 심볼·HEXA 를 받는다. 서버에 기록이 없던 날의 수를 돌려준다.
+ * plan 은 조각을 그린 때의 것이라 그 뒤에 이 창이나 다른 창이 받은 날이 들어 있을 수 있다. 부르기 직전에 저장된 것을 보고 건너뛴다.
+ */
 async function fillDays(mine, { ocid, basic, range, plan }, onProgress) {
     const { signal } = mine.stopping;
     const label = await labelOf(ocid);
@@ -115,7 +118,7 @@ async function fillDays(mine, { ocid, basic, range, plan }, onProgress) {
         if (failure && !failure.isAbsent) throw failure;
         // 갓 지난 날은 곧 준비될 수 있다. 일주일이 지나도 없으면 없는 날로 본다.
         const absent = failure && date < koreanDay(new Date(Date.now() - WEEK)) ? { absent: true } : undefined;
-        return { parts: Object.assign({}, ...Object.values(received), absent), absent, isAbsent: Boolean(failure) };
+        return { parts: Object.assign({}, ...Object.values(received), absent), isAbsent: Boolean(failure) };
     };
     const finishDay = () => {
         mine.finished++;
@@ -124,25 +127,26 @@ async function fillDays(mine, { ocid, basic, range, plan }, onProgress) {
 
     let skipped = 0;
     for (const date of plan.days) {
-        const { parts, absent, isAbsent } = await receiveDay(date, DAILY);
-        // 셋이 모두 와야 하루의 기록이다.
-        const day = isAbsent ? absent : parts;
-        if (day) await putDay({ label, date, received: Date.now(), ...day });
-        if (isAbsent) skipped++;
+        if (!await readDay(label, date)) {
+            const { parts, isAbsent } = await receiveDay(date, DAILY);
+            // 셋이 모두 와야 하루의 기록이다. 다시 부르지 않을 없는 날에는 온 것만이라도 남긴다.
+            if (!isAbsent || parts.absent) await putDay({ label, date, received: Date.now(), ...parts });
+            if (isAbsent) skipped++;
+        }
         finishDay();
     }
 
     // 어느 날의 전투력이 달라졌는지는 빈 날을 다 채워야 안다. 고르는 규칙은 서버의 Core 에 있다.
-    const saved = new Map((await readDays(label)).map(day => [day.date, day]));
-    const drawn = await render("growth", `{"basic":${basic},"days":${growthOf([...saved.values()])}}`, signal);
+    const drawn = await render("growth", `{"basic":${basic},"days":${growthOf(await readDays(label))}}`, signal);
     const { details } = planOf(drawn.querySelector("[data-page]"), range);
     if (details.length > 0) {
         Object.assign(mine, { isDetail: true, finished: 0, total: details.length });
         onProgress();
     }
     for (const [date, ...names] of details) {
-        const { parts } = await receiveDay(date, names);
-        await putDay({ ...saved.get(date), ...parts });
+        const day = await readDay(label, date);
+        const missing = day ? names.filter(name => !hasReceived(day, name)) : [];
+        if (missing.length > 0) await putDay({ ...day, ...(await receiveDay(date, missing)).parts });
         finishDay();
     }
     return skipped;

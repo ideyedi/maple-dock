@@ -682,7 +682,8 @@ progress::-moz-progress-bar { background: var(--maple); }
     .enhancement-totals { column-gap: 16px; }
     .enhancement-totals > div { min-width: calc(50% - 8px); }
     .growth .tile-line { flex-wrap: wrap; }
-    .growth-summary { white-space: normal; }
+    /* 숫자와 단위가 갈라지지 않게 빈칸에서만 줄을 바꾼다. */
+    .growth-summary { white-space: normal; word-break: keep-all; }
     .skill-search { width: 100%; }
     /* 묶음 버튼은 한 줄로 두고 옆으로 민다. 여러 줄이면 목록이 아래로 밀려 설명에 가린다. */
     .skill-tools .choices { flex-wrap: nowrap; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: thin; }

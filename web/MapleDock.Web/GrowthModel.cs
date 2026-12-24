@@ -25,8 +25,11 @@ public sealed record GrowthModel(IReadOnlyList<GameDate> Days, IReadOnlyList<str
         var seen = new HashSet<GameDate>();
         JsonReading.Parse(body, json => json.Items("days", day =>
         {
-            // 날마다 한 줄이고 조회할 수 있는 날만 받아, 줄 수도 이것으로 묶인다.
-            if (GameDate.Parse(day.Text("date")) is not { } date || date < GameDate.FirstRecorded || date > last || !seen.Add(date)) throw new JsonException();
+            var parsed = GameDate.Parse(day.Text("date"));
+            // 조회할 수 없는 날의 줄은 버린다. 브라우저에 남은 줄 하나 때문에 탭이 계속 열리지 않는 일이 없게 한다.
+            if (parsed is not { } date || date < GameDate.FirstRecorded || date > last) return parsed;
+            // 날마다 한 줄이라 줄 수도 이것으로 묶인다.
+            if (!seen.Add(date)) throw new JsonException();
             if (day.Flag("absent") is true) absent.Add(date);
             // 받은 날에는 값이 비어 왔어도 이름은 있다.
             if (day.TryGetProperty("character_level", out _)) records.Add(date, Record(date, day));

@@ -1,4 +1,5 @@
 import { arrange as arrangeBanner, isLook, watchBanner } from "./banner.js";
+import { recentDays } from "./enhancement-history.js";
 import { watchGear } from "./equipment.js";
 import { showUrgent, watchKinds } from "./expiration.js";
 import { render, unreachable } from "./fragments.js";
@@ -136,16 +137,19 @@ document.addEventListener("scroll", () => {
     if (view && !screen.hidden) view.scrolled[view.page] = { top: window.scrollY, boxes: scrolls(view.page).map(box => box.scrollTop) };
 }, { capture: true, passive: true });
 
+const latestRecorded = (time = new Date()) => recentDays(1, time.getTime())[0];
+
 /**
  * 지금 넥슨에서 받을 응답의 이름. isRefresh 는 새로고침을 누른 것, isReturning 은 일정을 보던 창으로 돌아온 것이고, 둘 다 아니면 탭을 연 것이다.
- * 새로고침해도 받은 지 15분이 안 된 것은 다시 부르지 않는다. 일정은 날이 바뀌었으면 부르고, 날짜별 기록은 빈 날이 늘었으므로 다시 읽는다.
+ * 새로고침해도 받은 지 15분이 안 된 것은 다시 부르지 않는다. 일정은 날이 바뀌었으면 부르고, 날짜별 기록은 조회할 수 있는 날이 늘었으면 다시 읽는다.
  */
 function wantedOf({ responses, scheduleTriedAt }, page, { isRefresh = false, isReturning = false } = {}) {
     const { calls } = PAGES[page];
     const times = Object.fromEntries(Object.entries(responses).map(([name, { time }]) => [name, time]));
-    const names = isRefresh ? calls.filter(name => !isRecent(times[name]) || name === "scheduler" && !isToday(times[name]))
+    const lacksDays = name => name === "days" && latestRecorded(times.days) !== latestRecorded();
+    const names = isRefresh ? calls.filter(name => !isRecent(times[name]) || name === "scheduler" && !isToday(times[name]) || lacksDays(name))
         : page === "scheduler" ? dueResponses(times, scheduleTriedAt, new Date(), { isOpening: !isReturning })
-        : calls.filter(name => !(name in responses) || name === "days" && !isToday(times.days));
+        : calls.filter(name => !(name in responses) || lacksDays(name));
     // 배너와 경험치 바에 쓰여 어느 탭이든 있어야 한다. 창으로 돌아온 것만으로 거듭 부르지는 않는다.
     const needsBasic = !("basic" in responses) && (names.length > 0 || !isReturning);
     return [...new Set(needsBasic ? ["basic", ...names] : names)];
@@ -391,8 +395,11 @@ function update() {
     if (isDrawn) {
         const time = fetchedAt(view, page);
         write(panel(page).querySelector(".fetched"), isFetching ? "불러오는 중" : time ? fetchedText(time) : "");
-        // 채우기가 막 끝났으면 그 기록으로 다시 그릴 때까지 둔다.
-        if (page === "growth" && "days" in responses) growth.updateGrowth(panel(page).firstElementChild, view.ocid);
+        if (page === "growth") {
+            const isOld = drawn.growth.days !== responses.days;
+            // 채우기가 막 끝났으면 그 기록으로 다시 그릴 때까지 둔다.
+            if (!isOld || !isFetching) growth.updateGrowth(panel(page).firstElementChild, view.ocid, isOld);
+        }
     }
 
     refresh.disabled = isFetching;

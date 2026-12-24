@@ -7,7 +7,7 @@ let lost;
 
 const pressed = content => content.querySelector("[data-range][aria-pressed=true]");
 
-/** 새로 그린 화면을 붙이기 전에 부른다. 고른 기간과 프리셋은 앞의 화면(previous)에서 옮긴다. handlers 는 records.js 의 fill 에 넘긴다. */
+/** 새로 그린 화면을 붙이기 전에 부른다. 고른 기간과 프리셋은 앞의 화면(previous)에서 옮긴다. handlers 는 records.js 의 fill 에 넘기고, 그 가운데 onProgress 는 updateGrowth 를 부른다. */
 export function watchGrowth(content, previous, { ocid, basic, ...handlers }) {
     if (previous) {
         choose(content, pressed(previous).dataset.range, presetIn(previous));
@@ -17,7 +17,7 @@ export function watchGrowth(content, previous, { ocid, basic, ...handlers }) {
         const { range } = pressed(content).dataset;
         if ("range" in dataset) {
             choose(content, dataset.range, presetIn(content));
-            updateGrowth(content, ocid);
+            handlers.onProgress();
         } else if ("preset" in dataset) choose(content, range, dataset.preset);
         else if (dataset.part === "stop") stop();
         else if (dataset.part === "fill") fill({ ocid, basic, range, plan: planOf(content, range) }, handlers);
@@ -40,8 +40,8 @@ function choose(content, range, preset) {
     }
 }
 
-/** 기간 옆의 상태와 버튼, 그 아래의 알림을 맞춘다. 화면에 붙은 뒤에 부른다. */
-export function updateGrowth(content, ocid) {
+/** 기간 옆의 상태와 버튼, 그 아래의 알림을 맞춘다. 화면에 붙은 뒤에 부른다. isOld 는 화면이 지금의 기록으로 그린 것이 아닌가이고, 그러면 맞지 않는 상태와 기록이 없다는 안내를 보이지 않는다. */
+export function updateGrowth(content, ocid, isOld) {
     const held = lost ?? (content.contains(document.activeElement) ? document.activeElement : undefined);
     lost = undefined;
     const part = name => content.querySelector(`[data-part="${name}"]`);
@@ -55,7 +55,8 @@ export function updateGrowth(content, ocid) {
         progress.value = filling.finished;
         part("progress-text").textContent = `${filling.isDetail ? "심볼·HEXA " : ""}${filling.finished} / ${filling.total}일`;
     }
-    part("status").textContent = isMine ? "" : filling ? "다른 캐릭터의 기록을 채우는 중입니다." : status;
+    part("status").textContent = isMine ? "" : filling ? "다른 캐릭터의 기록을 채우는 중입니다." : isOld ? "" : status;
+    for (const guide of content.querySelectorAll(".guide")) guide.hidden = isOld;
     part("fill").hidden = Boolean(filling) || Number(dayCount) + Number(detailCount) === 0;
     // 같은 글자면 두어 화면 읽기가 다시 읽지 않는다.
     const notice = noticeOf(ocid);

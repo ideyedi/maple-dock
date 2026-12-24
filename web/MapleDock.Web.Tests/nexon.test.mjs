@@ -339,6 +339,18 @@ test("하루 횟수를 저장하지 못하거나 값이 깨졌어도 이 창에�
     assert.ok(dailyCount() >= 4);
 });
 
+test("앞서 센 수가 저장소에 남은 채 더 적지 못해도 970건에서 멈춘다", async () => {
+    setDailyCount(968);
+    const nexon = await reload();
+    localStorage.setItem = () => { throw new DOMException("가득 참", "QuotaExceededError"); };
+    await pass(2000);
+    requests = [];
+    const calls = [..."abc"].map(name => call(undefined, { name, isBackground: true, nexon }));
+    await pass(3000);
+    await assert.rejects(calls[2], error => error.isDailyLimit);
+    assert.equal(names(), "ab");
+});
+
 test("한 건이 거절되면 다시 부르기를 기다리던 다른 건도 바로 끝난다", async () => {
     // a 가 2초를 기다리는 사이와, 또 실패해 10초를 기다리는 사이에 b 가 거절된다.
     for (const [failures, later] of [[1, 500], [2, 2500]]) {

@@ -7,7 +7,7 @@ const NOW = Date.parse("2026-12-24T06:00+09:00");
 mock.timers.enable({ apis: ["setTimeout", "Date"], now: NOW });
 performance.now = () => Date.now();
 
-const { clearDays, isUsable, putDay, readDays } = await import("../MapleDock.Web/wwwroot/days.js");
+const { clearDays, isUsable, putDay, readDay, readDays } = await import("../MapleDock.Web/wwwroot/days.js");
 const { labelOf } = await import("../MapleDock.Web/wwwroot/choices.js");
 const { koreanDay } = await import("../MapleDock.Web/wwwroot/nexon.js");
 const { currentFill, fill, forget, growthOf, noticeOf, readGrowth, shrink, stop } = await import("../MapleDock.Web/wwwroot/records.js");
@@ -127,6 +127,27 @@ test("서버에 기록이 없는 날은 건너뛰고, 7일이 넘게 지났을 �
     assert.ok(noticeOf(OCID).startsWith("3일은 서버에 기록이 없어 건너뛰었습니다."));
 });
 
+test("없는 날로 적을 때도 온 응답의 값은 데스크톱처럼 남긴다", async () => {
+    Object.assign(refusals, { "2026-12-23 stat": "OPENAPI00004", "2026-12-16 stat": "OPENAPI00004" });
+    await run(["2026-12-23", "2026-12-16"]);
+    const days = await readDays(LABEL);
+    assert.deepEqual(days.map(({ date, absent, character_level }) => [date, absent, character_level]), [["2026-12-16", true, 271]]);
+    assert.ok(!("final_stat" in days[0]));
+});
+
+test("화면을 그린 뒤에 받은 날과 심볼·HEXA 는 다시 부르지 않고 그대로 둔다", async () => {
+    const received = Date.now();
+    await putDay({ label: LABEL, date: "2026-12-23", received, character_level: 270, symbol: [] });
+    await putDay({ label: LABEL, date: "2026-12-22", received, absent: true });
+    details = "2026-12-23 symbol-equipment hexamatrix,2026-12-20 symbol-equipment";
+    const { seen } = await run(["2026-12-23", "2026-12-22", "2026-12-21"]);
+    assert.deepEqual(calls, ["2026-12-21 basic", "2026-12-21 stat", "2026-12-21 item-equipment", "2026-12-23 hexamatrix"]);
+    assert.deepEqual(seen, ["0/3", "1/3", "2/3", "3/3", "심볼·HEXA 0/2", "심볼·HEXA 1/2", "심볼·HEXA 2/2"]);
+    const day = await readDay(LABEL, "2026-12-23");
+    assert.deepEqual([day.received, day.character_level, day.symbol, day.character_hexa_core_equipment], [received, 270, [], row.character_hexa_core_equipment]);
+    assert.deepEqual(await dates(), ["2026-12-21", "2026-12-22", "2026-12-23"]);
+});
+
 test("멈추면 받던 하루를 버리고 남은 날부터 이어 받는다", async () => {
     await run(["2026-12-23", "2026-12-22", "2026-12-21"], { each: finished => finished === 1 && stop() });
     assert.deepEqual(await dates(), ["2026-12-23"]);
@@ -144,13 +165,6 @@ test("풀리지 않는 오류에는 그 까닭을 알리고 멈춘다", async ()
     assert.deepEqual(ended, [OCID]);
 });
 
-test("하루 970건을 부르면 내일 이어서 채울 수 있다고 알린다", async () => {
-    localStorage.setItem("calls", callsToday(967));
-    await run(["2026-12-23", "2026-12-22"]);
-    assert.equal(calls.length, 3);
-    assert.ok(noticeOf(OCID).startsWith("새로고침에 쓸 몫을 남기고 오늘의 호출을 다 썼습니다. 내일 남은 날부터 이어서 채울 수 있습니다."), noticeOf(OCID));
-});
-
 test("키가 거절되거나 키를 지우면 알림을 남기지 않는다", async () => {
     refusals.basic = "OPENAPI00005";
     const { ended, rejected } = await run(["2026-12-23"]);
@@ -161,10 +175,18 @@ test("키가 거절되거나 키를 지우면 알림을 남기지 않는다", as
     assert.deepEqual(await dates(), []);
 });
 
-test("깨졌거나 30일이 지난 줄은 쓰지 않는다", () => {
+test("깨졌거나 30일이 지났거나 받은 때가 앞날인 줄은 쓰지 않는다", () => {
     const day = { label: LABEL, date: "2026-12-20", received: NOW, character_level: null, final_stat: null };
     const DAY = 86_400_000;
     assert.ok(isUsable(day, NOW + 30 * DAY - 1));
     assert.ok(!isUsable(day, NOW + 30 * DAY));
-    for (const broken of [{ received: undefined }, { received: "x" }, { date: "26.12.20" }, { date: undefined }, { final_stat: {} }]) assert.ok(!isUsable({ ...day, ...broken }, NOW), JSON.stringify(broken));
+    for (const broken of [{ received: NOW + 1 }, { received: undefined }, { received: "x" }, { date: "26.12.20" }, { date: undefined }, { final_stat: {} }]) assert.ok(!isUsable({ ...day, ...broken }, NOW), JSON.stringify(broken));
+});
+
+// 횟수는 모듈에도 남아 맨 뒤에 둔다. 앞에 두면 다음 시험이 부르지 못한다.
+test("하루 970건을 부르면 내일 이어서 채울 수 있다고 알린다", async () => {
+    localStorage.setItem("calls", callsToday(967));
+    await run(["2026-12-23", "2026-12-22"]);
+    assert.equal(calls.length, 3);
+    assert.ok(noticeOf(OCID).startsWith("새로고침에 쓸 몫을 남기고 오늘의 호출을 다 썼습니다. 내일 남은 날부터 이어서 채울 수 있습니다."), noticeOf(OCID));
 });
