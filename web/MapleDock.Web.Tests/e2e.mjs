@@ -6,7 +6,7 @@ import fs from "node:fs";
 import https from "node:https";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { crc32, deflateSync } from "node:zlib";
+import { crc32, deflateSync, gunzipSync } from "node:zlib";
 import { historyOf, sampleOf } from "./e2e-samples.mjs";
 
 const BASE = new URL(process.argv[2] ?? "http://localhost:5000").origin;
@@ -142,12 +142,16 @@ let id = 0, checks = 0, failures = 0, transferred = 0;
 const waiting = new Map(), ours = [], problems = [], urls = new Map();
 /** Fetch.enable 로 붙잡아 둔 요청. */
 const held = [];
+/** 있으면 붙잡은 요청에 바로 이것으로 답한다. */
+let answering;
+/** 압축해 보낸 본문은 풀어 둔다. */
+const unpacked = request => request.headers["Content-Encoding"] === "gzip" ? { ...request, postData: gunzipSync(Buffer.concat(request.postDataEntries.map(({ bytes }) => Buffer.from(bytes, "base64")))).toString() } : request;
 socket.onmessage = ({ data }) => {
     const { id: answered, result, error, method, params } = JSON.parse(data);
     if (answered) return waiting.get(answered)(result ?? error);
-    if (method === "Network.requestWillBeSent" && params.request.url.startsWith(BASE)) { ours.push(params.request); urls.set(params.requestId, params.request.url); }
+    if (method === "Network.requestWillBeSent" && params.request.url.startsWith(BASE)) { ours.push(unpacked(params.request)); urls.set(params.requestId, params.request.url); }
     if (method === "Network.loadingFinished" && urls.has(params.requestId)) transferred += params.encodedDataLength;
-    if (method === "Fetch.requestPaused") held.push(params.requestId);
+    if (method === "Fetch.requestPaused") { if (answering) cdp(answering[0], { requestId: params.requestId, ...answering[1] }); else held.push(params.requestId); }
     if (method === "Runtime.exceptionThrown") problems.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
     if (method === "Log.entryAdded" && ["security", "javascript", "violation"].includes(params.entry.source)) problems.push(`${params.entry.source}: ${params.entry.text}`);
 };
@@ -163,7 +167,9 @@ const until = async (expression, ms = 8000) => {
 const ok = (name, passed, detail = "") => { checks++; if (passed !== true) failures++; console.log(`${passed === true ? "ok  " : "FAIL"} ${name}${passed === true ? "" : ` ${detail || JSON.stringify(passed)}`}`); };
 const size = async (width, height) => { await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 700 }); await sleep(150); };
 const shot = async (name, full = false) => fs.writeFileSync(join(SHOTS, `${name}.png`), Buffer.from((await cdp("Page.captureScreenshot", { captureBeyondViewport: full })).data, "base64"));
-const load = async () => { await cdp("Page.navigate", { url: `${BASE}/` }); await until("document.readyState === 'complete' && document.fonts.size === 1"); };
+/** 처음 온 것처럼 연다. Chrome 은 같은 주소로 다시 가도 보던 자리를 기억한다. */
+const visit = async () => { await ev(`history.replaceState(null, "")`); await cdp("Page.navigate", { url: `${BASE}/` }); };
+const load = async () => { await visit(); await until("document.readyState === 'complete' && document.fonts.size === 1"); };
 const press = async (key, code = key, keyCode = 0, text) => { await cdp("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: keyCode, text }); await cdp("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: keyCode }); };
 const click = selector => ev(`document.querySelector(${JSON.stringify(selector)}).click()`);
 /** 브라우저의 시계만 돌린다. 받은 지 15분이 안 되면 새로고침해도 부르지 않는다. */
@@ -200,6 +206,7 @@ await size(1200, 800); await load(); await sleep(500);
 const first = [...urls.values()].map(url => url.slice(BASE.length)); const fonts = first.filter(url => url.includes(".ttf"));
 const fontBytes = await ev("performance.getEntriesByType('resource').filter(x => x.name.includes('.ttf')).reduce((n, x) => n + x.transferSize, 0)");
 console.log(`     첫 화면 ${first.length}건, 서체 빼고 ${Math.round((transferred - fontBytes) / 102.4) / 10}KB, 서체 ${Math.round(fontBytes / 1024)}KB`);
+ok("첫 화면은 서체 빼고 45KB 아래", transferred - fontBytes < 45 * 1024); ok("쓰지 않는 모듈은 받지 않음", !first.some(url => /character|enhancement/.test(url)), first.join(" "));
 ok("같은 파일을 두 번 받지 않음", new Set(first).size === first.length, first.join(" "));
 ok("서체 한 번", fonts.length === 1, fonts.join());
 ok("첫 화면은 키 입력", await ev(`${screen} === "key-setup" && document.querySelector("#save-key").disabled`));
@@ -304,7 +311,7 @@ ok("터치에서는 숨기기가 늘 보임", await ev(`[...document.querySelect
 ok("버튼과 월드 아이콘이 겹치지 않음", await ev(`[...document.querySelectorAll(".card")].every(x => { const [i, h, s] = [".world-icon", ".hide", ".star"].map(y => x.querySelector(y).getBoundingClientRect()); return i.right <= h.left && h.right <= s.left + 1; })`));
 ok("화면 밖 그림은 받지 않음", await ev(`!document.querySelector('${card(44)} img.job').complete`)); await shot("picker-touch-360");
 await ev(`localStorage.setItem("choices", localStorage.kept); localStorage.removeItem("kept")`); await cdp("Emulation.setEmulatedMedia", { features: [] }); await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
-await size(1200, 800); await cdp("Page.reload"); await until(`${screen} === "character"`); await click("#switcher"); await click('#worlds [data-world=""]');
+await size(1200, 800); await visit(); await until(`${screen} === "character"`); await click("#switcher"); await click('#worlds [data-world=""]');
 
 // 장비 탭
 const gear = {
@@ -317,7 +324,8 @@ const gear = {
     empty: () => ev(`[...document.querySelectorAll(".comparison > p")].filter(x => x.checkVisibility()).map(x => x.textContent).join("|")`),
     open: async i => { await click(`${card(i)} .pick`); await click("#tab-equipment"); await until(`!document.querySelector("#panel-equipment").hidden`); },
 };
-await gear.open(1); const posts = ours.length, nexonCalls = nexon.calls.length;
+// 장비가 보인 뒤에 개요를 뒤에서 다시 그리는 요청이 하나 더 나간다.
+await gear.open(1); await sleep(300); const posts = ours.length, nexonCalls = nexon.calls.length;
 ok("처음에는 적용 중인 프리셋의 무기", await gear.detail() === "시험용 무기 1" && await gear.chosen() === "무기" && await text(".choice[aria-pressed=true]") === "프리셋 1 적용 중");
 ok("칸에 이름이 뜸", await ev(`${gear.slot("모자")}.title`) === "모자: 시험용 모자 1");
 ok("비교 세 줄", await gear.rows() === "1 적용 중,시험용 무기 1,★8,유니크|2,시험용 무기 2,★13,레어|3,시험용 무기 3,★4,에픽" || await gear.rows());
@@ -371,7 +379,7 @@ ok("마지막 것", await until(`document.querySelector("#panel-overview h2")?.t
 ok("초당 5건 이하", Math.max(...nexon.calls.map(call => nexon.calls.filter(other => other.at >= call.at && other.at < call.at + 1000).length)) <= 5);
 
 // 받는 시간. 한동안 부르지 않았으면 처음 여는 데 드는 세 건을 띄우지 않고 부른다.
-await sleep(1200); nexon.calls.length = 0; await cdp("Page.reload"); await until(`document.querySelector("#panel-overview h2")?.textContent === "시험30"`);
+await sleep(1200); nexon.calls.length = 0; await visit(); await until(`document.querySelector("#panel-overview h2")?.textContent === "시험30"`);
 ok("목록, 기본 정보, 스탯을 띄우지 않고 부름", nexon.calls.map(call => call.name).sort().join() === "basic,list,stat" && nexon.calls[2].at - nexon.calls[1].at < 150, JSON.stringify(nexon.calls.map(({ at, name }) => [at - nexon.calls[0].at, name])));
 ok("저장한 시각에 ocid 없음", await ev(`/^[\\[\\d,\\]]+$/.test(sessionStorage.sent) && sessionStorage.length === 2`));
 
@@ -476,6 +484,7 @@ await cdp("Network.setBlockedURLs", { urls: [] }); await open("overview"); cost 
 
 // 개요를 뒤에서 다시 그리는 것이 늦어도 다음 탭은 기다리지 않는다
 await show(8); await cdp("Fetch.enable", { patterns: [{ urlPattern: "*/fragments/overview" }] }); await open("symbols"); await open("hexa");
+for (let i = 0; i < 20 && held.length < 2; i++) await sleep(50);
 ok("개요를 기다리지 않음", held.length === 2 && await ev(CORES_LEFT) === 11 && !(await text("#panel-overview")).includes("성장 중인 심볼"), held.length);
 for (const requestId of held.splice(0)) await cdp("Fetch.continueRequest", { requestId }); await cdp("Fetch.disable"); ok("끝에 남는 개요에 둘 다", await drawnOverview(["성장 중인 심볼", "HEXA 코어"]));
 nexon.delays["SECRET-OCID-9"] = 500; calledNames = await calledBy(async () => { await click("#switcher"); await click(`${card(9)} .pick`); await sleep(200); await open("symbols"); }); ok("개요를 받다 옮겨도 하나만 더", calledNames === "basic,stat,symbol-equipment" && await drawnOverview(["성장 중인 심볼"]), calledNames);
@@ -594,7 +603,7 @@ const history = {
     bars: () => ev(`[...document.querySelectorAll(".day-bars li")].map(x => [...x.querySelectorAll("i")].map(y => Math.round(y.getBoundingClientRect().height)).join("+")).join()`),
 };
 const focused = selector => ev(`document.activeElement === document.querySelector("#enhancement ${selector}")`);
-const showEnhancement = () => click("#open-enhancement");
+const showEnhancement = async () => { await click("#open-enhancement"); await until(`document.activeElement === document.querySelector("#enhancement h2")`); };
 cost = await spent(showEnhancement);
 ok("강화 통계를 여는 것만으로는 부르지 않음", cost === "0 0" && await ev(`${screen} === "enhancement"`) && await focused("h2") && await guide() === "받아 둔 강화 이력이 없습니다" && await history.status() === "호출 21건 이상", `${cost} ${await guide()} ${await history.status()}`);
 ok("도구 줄만 골라짐", await ev(`[...document.querySelectorAll("aside [aria-current]")].map(x => x.id).join()`) === "open-enhancement"); await loaded(); await shot("enhancement-none-1200");
@@ -647,7 +656,7 @@ nexon.mode = "ok"; await click("#sync"); ok("처음 받은 목록도 화면을 �
 
 // 첫 목록을 받지 못했을 때
 for (const [mode, expected] of [["OPENAPI00010", "넥슨 점검 중입니다."], ["OPENAPI00007", "넥슨 API 호출량을 넘었습니다. 잠시 뒤 다시 시도해 주세요."], ["500", "넥슨 서버 오류입니다(HTTP 500)."]]) {
-    nexon.mode = mode; await cdp("Page.reload"); await sleep(100); ok(`첫 목록 ${mode}`, await until(`${screen} === "list-failed" && document.querySelector("#list-failed p").textContent === "${expected}" && document.querySelector("#library-error").textContent === ""`), await ev(screen));
+    nexon.mode = mode; await visit(); await sleep(100); ok(`첫 목록 ${mode}`, await until(`${screen} === "list-failed" && document.querySelector("#list-failed p").textContent === "${expected}" && document.querySelector("#library-error").textContent === ""`), await ev(screen));
 }
 await loaded(); await shot("list-failed-1200"); nexon.mode = "ok"; await click("#list-failed button"); ok("다시 받으면 열림", await until(`document.querySelector("#panel-overview h2")?.textContent === "시험30"`));
 await click("#switcher"); await click('#worlds [data-world=""]'); await click(`${card(13)} .pick`);
@@ -670,8 +679,56 @@ nexon.mode = "500"; await click("#sync"); ok("불러오기 오류는 아래에",
 nexon.mode = "ok"; nexon.list = characters.slice(0, 40); await click("#sync"); ok("다시 불러오기", await until(`document.querySelector('#worlds [data-world=""] .count').textContent === "39" && !document.querySelector("#sync").disabled`));
 ok("보던 화면과 대표 유지", await ev(`${screen} === "character"`) && await text("#switcher strong") === "시험14"); nexon.list = characters;
 
-// F5, 대표, 키
-await cdp("Page.reload"); ok("F5 뒤 키가 남고 대표가 열림", await until(`document.querySelector("#panel-overview h2")?.textContent === "시험30"`));
+// 뒤로, 앞으로, F5
+await visit(); await sleep(200); ok("새로 와도 키가 남고 대표가 열림", await until(`document.querySelector("#panel-overview h2")?.textContent === "시험30"`)); await idle();
+const move = async (step, expected) => { cost = await spent(async () => { await ev(`history.${step}()`); await until(expected); await nextFrame(); }); return await ev(expected) === true && cost === "0 0"; };
+const at = (page, name) => `${screen} === "character" && document.querySelector("#tab-${page}").ariaSelected === "true" && document.querySelector("#panel-${page} h2")?.checkVisibility() && document.querySelector("#panel-${page} h2").textContent === "${name}"`;
+await ev(`{ const push = history.pushState; window.pushed = 0; history.pushState = function (...place) { pushed++; push.apply(this, place); }; }`); await open("equipment"); await open("equipment"); await go(17); await open("symbols"); await showEnhancement();
+ok("화면마다 한 자리", await ev("pushed") === 5, await ev("pushed"));
+ok("뒤로: 강화 통계에서 보던 탭", await move("back", at("symbols", "시험17")), cost); ok("뒤로: 앞의 탭", await move("back", at("overview", "시험17")), cost);
+ok("뒤로: 고르기, 열었던 카드로", await move("back", `${screen} === "picker" && document.activeElement === document.querySelector('${card(17)} .pick')`), cost);
+ok("뒤로: 앞의 캐릭터의 탭", await move("back", at("equipment", "시험30")), cost); ok("뒤로: 처음 연 화면", await move("back", at("overview", "시험30")), cost);
+ok("앞으로", await move("forward", at("equipment", "시험30")) && await move("forward", `${screen} === "picker"`) && await move("forward", at("overview", "시험17")) && await move("forward", at("symbols", "시험17")) && await move("forward", `${screen} === "enhancement"`), cost);
+await cdp("Page.reload"); ok("강화 통계에서 F5", await until(`${screen} === "enhancement" && document.activeElement === document.querySelector("#enhancement h2") && !document.querySelector("#sync").disabled`));
+await ev("history.back()"); ok("F5 뒤에도 뒤로", await until(at("symbols", "시험17"))); await idle();
+nexon.calls.length = 0; await cdp("Page.reload"); ok("F5 는 보던 캐릭터와 탭", await until(at("symbols", "시험17"))); await idle(); ok("F5 에 드는 호출만", nexon.calls.map(call => call.name).sort().join() === "basic,list,symbol-equipment", nexon.calls.map(call => call.name).join());
+const place = await ev("JSON.stringify(history.state)"); ok("주소와 기록에 이름·ocid·키 없음", await ev("location.href") === `${BASE}/` && /^\{"screen":"character","label":"[0-9a-f]{64}","page":"symbols"\}$/.test(place), place);
+nexon.list = characters.filter((_, i) => i !== 17); await cdp("Page.reload"); ok("보던 캐릭터가 사라졌으면 고르기", await until(`${screen} === "picker"`) && await ev(`history.state.screen === "picker"`)); nexon.list = characters;
+nexon.mode = "500"; await cdp("Page.reload"); await until(`${screen} === "list-failed"`); await showEnhancement(); ok("목록이 없으면 뒤로 와도 그 안내", await move("back", `${screen} === "list-failed"`), cost); nexon.mode = "ok"; await visit(); await until(`${screen} === "character"`); await idle();
+await showEnhancement(); await forget(); await ev("history.back()"); await sleep(200); ok("키를 지웠으면 뒤로 가도 키 화면", await ev(`${screen} === "key-setup"`)); await submit(KEY); await until(`${screen} === "character"`); await idle();
+nexon.answers = { list: { wait: 1000 } }; await visit(); await until(`${screen} === "loading"`); await showEnhancement(); nexon.answers = {}; await until(`!document.querySelector("#sync").disabled`); await ev("void (window.stayed = true)");
+await ev("history.back()"); ok("목록을 기다리다 연 강화 통계에서도 뒤로", await until(`window.stayed && ${at("overview", "시험30")}`)); await idle(); ok("다시 앞으로", await move("forward", `${screen} === "enhancement"`), cost); await visit(); await until(`${screen} === "character"`); await idle();
+
+// 같은 키를 둔 다른 창
+await ev(`(() => { window.told = []; new BroadcastChannel("removed-keys").onmessage = ({ data }) => told.push(data); window.same = open("/"); })()`); await ev(`void (window.different = open("/"))`);
+ok("복제한 창에도 키가 있음", await until(`[same, different].every(x => x.document.body?.dataset.screen === "character")`, 15000)); await ev(`different.sessionStorage.setItem("api-key", "another-key")`);
+await forget(); ok("한 창에서 지우면 같은 키를 둔 창에서도 지움", await until(`same.document.body.dataset.screen === "key-setup" && same.sessionStorage.length === 0 && same.document.querySelector("#key-error").textContent === "다른 창에서 키를 지웠습니다."`));
+ok("다른 키를 둔 창은 그대로", await ev(`different.document.body.dataset.screen === "character" && different.sessionStorage.getItem("api-key") === "another-key"`)); ok("키를 알리지 않음", await ev(`told.length === 1 && /^[0-9a-f]{64}$/.test(told[0])`), await ev("told.join()"));
+await ev("same.close(); different.close()"); await submit(KEY); await until(`${screen} === "character"`); await idle();
+
+// 모듈을 받지 못했을 때
+const block = async (file, answer = ["Fetch.failRequest", { errorReason: "ConnectionFailed" }]) => { answering = answer; await cdp("Fetch.enable", { patterns: [{ urlPattern: `*/${file}` }] }); };
+const recover = async expected => { answering = undefined; await cdp("Fetch.disable"); await click("#load-failed button"); return until(expected); };
+const loadFailed = () => until(`${screen} === "load-failed" && document.querySelector("#load-failed").checkVisibility() && !document.querySelector("#key-setup").checkVisibility()`);
+await block("nexon.js"); await visit(); ok("처음부터 쓰는 모듈이 없으면 알림", await loadFailed()); await shot("load-failed-1200"); ok("새로고침하면 열림", await recover(`${screen} === "character"`)); await idle();
+await block("fragments.js", ["Fetch.fulfillRequest", { responseCode: 200, responseHeaders: [{ name: "Content-Type", value: "text/javascript" }], body: "" }]); const known = problems.length; await visit(); ok("앞뒤가 다른 모듈이 섞여도 알림", await loadFailed()); problems.splice(known); ok("새로고침하면 열림", await recover(`${screen} === "character"`)); await idle();
+await block("character.js"); await visit(); ok("캐릭터의 모듈이 없으면 알림", await loadFailed()); await showEnhancement(); await ev("history.back()"); ok("다른 화면에 다녀와도 그 알림", await loadFailed());
+await ev("history.forward()"); await until(`${screen} === "enhancement"`); await cdp("Page.reload"); ok("캐릭터의 모듈이 없어도 강화 통계는 쓰고 까닭을 알림", await until(`document.querySelector("#library-error").textContent.startsWith("화면을 불러오지") && !document.querySelector("#sync").disabled`) && await ev(`${screen} === "enhancement"`)); await ev("history.back()"); await loadFailed(); ok("새로고침하면 열림", await recover(`${screen} === "character"`)); await idle();
+await block("enhancement.js"); await click("#open-enhancement"); ok("강화 통계의 모듈이 없으면 알림", await loadFailed()); ok("새로고침하면 누른 화면", await recover(`${screen} === "enhancement" && document.activeElement === document.querySelector("#enhancement h2")`));
+const hold = file => cdp("Fetch.enable", { patterns: [{ urlPattern: `*/${file}` }] }), isHeld = async () => { while (!held.length) await sleep(40); };
+await visit(); await until(`${screen} === "character"`); await idle(); await hold("enhancement.js"); await click("#open-enhancement"); await isHeld(); await ev("history.back()"); await until(at("overview", "시험30")); await answer503(); await sleep(200); ok("늦게 실패한 모듈이 옮겨 간 화면을 덮지 않음", await ev(at("overview", "시험30")));
+await hold("character.js"); await visit(); await isHeld(); await until("!document.querySelector('#tools').hidden"); await forget(); await answer503(); await sleep(200); ok("키를 지운 뒤에 실패해도 키 화면", await ev(`${screen} === "key-setup"`));
+// 확장 프로그램처럼 남의 스크립트가 낸 오류
+await hold("picker.js"); await visit(); await isHeld(); const own = problems.length; await until(`setTimeout(() => { throw new Error("남의 오류"); }), ${screen} === "load-failed"`);
+for (const requestId of held.splice(0)) await cdp("Fetch.continueRequest", { requestId }); await cdp("Fetch.disable"); ok("남의 오류가 있어도 앱이 뜨면 키 화면", await until(`"ready" in document.body.dataset && ${screen} === "key-setup" && document.querySelector("#key").checkVisibility() && !document.querySelector("#load-failed").checkVisibility()`)); problems.splice(own); await submit(KEY); await until(`${screen} === "character"`); await idle();
+
+// 압축할 줄 모르는 브라우저
+ok("본문을 압축해 보냄", posted().every(request => request.headers["Content-Encoding"] === "gzip"));
+const old = await cdp("Page.addScriptToEvaluateOnNewDocument", { source: "delete window.CompressionStream;" }); const packed = posted().length;
+await visit(); ok("압축하지 못해도 열림", await until(`document.querySelector("#panel-overview h2")?.textContent === "시험30"`) && posted().slice(packed).length === 2 && posted().slice(packed).every(request => !("Content-Encoding" in request.headers))); await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier: old.identifier });
+
+// 대표, 키
+await visit(); await until(`document.querySelector("#panel-overview h2")?.textContent === "시험30"`);
 await loaded(); console.log(`     대표를 여는 동안 레이아웃 밀림 ${await ev("window.shifts.toFixed(4)")}`);
 nexon.mode = "OPENAPI00005"; await refresh();
 ok("거절된 키는 지우고 입력으로", await until(`${screen} === "key-setup" && document.querySelector("#key-error").textContent.includes("올바르지") && sessionStorage.length === 0 && !document.querySelector(".card")`)); await shot("key-rejected-1200");
@@ -707,7 +764,7 @@ ok("스크립트 없이 제출해도 요청 없음", ours.length === count); awa
 
 const sent = JSON.stringify(ours); ok(`우리 서버로 간 ${ours.length}건에 키·ocid·계정 없음`, !sent.includes(KEY) && !sent.includes("SECRET"));
 ok("강화 이력도 없음", !sent.includes("_history") && !sent.includes("시험하나"));
-ok("본문까지 확인함", ours.some(request => request.postData?.includes("character_list")) && ours.some(request => request.postData?.includes('"basic"')));
+ok("본문까지 확인함", posted().every(request => request.postData) && ours.some(request => request.postData?.includes("character_list")) && ours.some(request => request.postData?.includes('"basic"')));
 
 console.log(failures ? `${checks}건 가운데 ${failures}건 실패` : `${checks}건 모두 통과`);
 process.exit(failures ? 1 : 0);

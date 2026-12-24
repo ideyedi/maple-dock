@@ -5,11 +5,13 @@ on:
     paths:
       - "web/**"
       - "windows/MapleDock.Core/**"
+      - "docs/icon.svg"
       # 웹이 데스크톱 것을 그대로 쓰거나 견주는 파일.
       - "windows/MapleDock.App/Assets/**"
       - "windows/MapleDock.App/Enhancement/EnhancementView.axaml"
       - "windows/MapleDock.App/Equipment/EquipmentSlots.cs"
       - "windows/MapleDock.App/Hexa/SymbolsModel.cs"
+      - "windows/MapleDock.App/MapleDock.ico"
       - "windows/MapleDock.App/Overview/StatGroup.cs"
       - "windows/MapleDock.App/Shared/Icons.axaml"
       - "windows/MapleDock.App/Shared/MapleImage.cs"
@@ -26,10 +28,12 @@ on:
     paths:
       - "web/**"
       - "windows/MapleDock.Core/**"
+      - "docs/icon.svg"
       - "windows/MapleDock.App/Assets/**"
       - "windows/MapleDock.App/Enhancement/EnhancementView.axaml"
       - "windows/MapleDock.App/Equipment/EquipmentSlots.cs"
       - "windows/MapleDock.App/Hexa/SymbolsModel.cs"
+      - "windows/MapleDock.App/MapleDock.ico"
       - "windows/MapleDock.App/Overview/StatGroup.cs"
       - "windows/MapleDock.App/Shared/Icons.axaml"
       - "windows/MapleDock.App/Shared/MapleImage.cs"

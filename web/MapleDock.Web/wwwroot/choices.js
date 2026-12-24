@@ -23,9 +23,9 @@ export function saveChoices({ world, main, hidden }) {
     }
 }
 
-/** 저장할 때 쓰는 캐릭터의 이름표. ocid 에는 키의 일부가 들어 있을 수 있어 그대로 저장하지 않는다. */
-export async function labelOf(ocid) {
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ocid));
+/** 저장하거나 다른 창에 알릴 때 쓰는, 되돌릴 수 없는 이름표. ocid 에는 키의 일부가 들어 있을 수 있어 그대로 저장하지 않는다. */
+export async function labelOf(secret) {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
     return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 

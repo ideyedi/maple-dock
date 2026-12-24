@@ -291,7 +291,7 @@ function pack(basic, days) {
 | `wwwroot/character.js` | `PAGES` 에 탭 둘. 받기는 `records.js` 로 보낸다 | 겹침 |
 | `wwwroot/app.js` | `dropExpired`, `키 지우기` 처리기 | 강화 통계 |
 | `wwwroot/app.css` | 기간 줄(`.choices`), 차트, 날짜 줄, `<progress>` | 겹침 |
-| `Components/Home.razor` | `Pages` 에 `growth` `성장`, `history` `기록`(데스크톱 차례로 HEXA 다음, 만료 앞), `Modules` 에 새 모듈 둘, 키 안내 문장 | 겹침 |
+| `Components/Home.razor` | `Pages` 에 `growth` `성장`, `history` `기록`(데스크톱 차례로 HEXA 다음, 만료 앞), 키 안내 문장 | 겹침 |
 | `Fragments.cs` | 조각 둘, 상한을 인자로 | 겹침 |
 | `MapleDock.Web.csproj` | `Growth/HistoryRange.cs`, `Growth/PresetPowerText.cs`, `Shared/GameDateText.cs`, `History/HistoryText.cs` 연결. 그림 `Menu/growth.png`, `Menu/history.png`, `Empty/history.webp` | 겹침 |
 | `web/Dockerfile.dockerignore`, `.github/workflows/web.yml` 의 `paths` 두 곳 | 연결한 `.cs` 넷. 그림은 `Assets` 전체가 이미 들어 있다 | 겹침 |
@@ -304,7 +304,7 @@ function pack(basic, days) {
 지금 있는 시험 가운데 함께 고칠 것(`web/MapleDock.Web.Tests/WebTests.cs`):
 
 - `그림과_서체와_스타일을_지문이_붙은_주소로_준다`: 그림 이름 목록
-- `모듈을_모두_미리_받는다`: `Home.razor` 의 `Modules` 가 빠지면 실패한다
+- `처음부터_쓰는_모듈만_미리_받는다`: 탭의 모듈을 `Home.razor` 의 `Modules` 에 적으면 실패한다
 - `색이_데스크톱과_같다`: 색은 `app.css` 의 변수로만 적고 이름을 `ThemeBrushes.cs` 와 맞춘다. `--chart-line`, `--loss`, `--preset1`~`3` 을 더한다
 - `조각에_스타일과_스크립트를_적지_않는다`: 새 조각 둘을 더한다
 

@@ -43,8 +43,8 @@ let view;
 /** 앞서 본 캐릭터가 받아 둔 것과 떼어 낸 화면. ocid 로 찾고, 본 지 오래된 것이 앞이다. 이 창의 메모리에만 있다. */
 const seen = new Map();
 
-/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
-export function open({ ocid, name, level }, { onBasic, onLook, onRejectedKey }) {
+/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. onPage 는 보이는 탭을, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
+export function open({ ocid, name, level }, { page, onPage, onBasic, onLook, onRejectedKey }) {
     if (view?.ocid !== ocid || !matches(view, name, level)) {
         leave();
         const last = seen.get(ocid);
@@ -53,7 +53,7 @@ export function open({ ocid, name, level }, { onBasic, onLook, onRejectedKey }) 
         if (seen.size === MAX_SEEN) seen.delete(seen.keys().next().value);
         view = {
             ...kept,
-            ocid, onBasic, onLook, onRejectedKey,
+            ocid, onPage, onBasic, onLook, onRejectedKey,
             closing: new AbortController(),
             fetching: new Set(),
             turn: Promise.resolve(),
@@ -61,9 +61,9 @@ export function open({ ocid, name, level }, { onBasic, onLook, onRejectedKey }) 
             brief: undefined,
         };
         // 배너의 자리는 다시 붙은 것을 banner.js 의 ResizeObserver 가 보고 정한다.
-        for (const [page, content] of Object.entries(panels)) panel(page).append(content);
+        for (const [name, content] of Object.entries(panels)) panel(name).append(content);
     }
-    select(view.page);
+    select(page in PAGES ? page : view.page);
     tabs.find(tab => tab.dataset.page === view.page).focus({ preventScroll: true });
 }
 
@@ -118,6 +118,7 @@ const scrolls = page => [...panel(page).querySelectorAll(".scroll")];
 /** 받아 둔 화면이 있으면 보던 자리까지 그대로 보이고, 빠졌거나 그사이 달라진 것만 받는다. */
 function select(page) {
     view.page = page;
+    view.onPage(page);
     view.error = view.brief = undefined;
     if (isBehind(view, page)) fetchPage(page);
     update();
