@@ -295,7 +295,7 @@ internal sealed class ItemDetailModel
             Starforce = item.Starforce,
             Summary = string.Join(" · ", summaryParts),
             ExpiryText = item.Expiry is { } expiry
-                ? expiry.At is { } at ? $"{at.LocalTimeText()}까지" : "기간 만료"
+                ? expiry.At is null ? expiry.DateText : $"{expiry.DateText}까지"
                 : null,
             Options = optionRows,
             Potentials =

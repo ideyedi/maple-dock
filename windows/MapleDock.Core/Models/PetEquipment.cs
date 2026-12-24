@@ -93,13 +93,13 @@ public sealed record ExpirationSummary(int Expired, int WithinWeek, int WithinMo
 
     public static ExpirationSummary From(IEnumerable<ExpirationItem> items, DateTimeOffset? now = null)
     {
-        var today = DateOnly.FromDateTime((now ?? DateTimeOffset.Now).ToLocalTime().DateTime);
+        var at = now ?? DateTimeOffset.UtcNow;
         var expired = 0;
         var week = 0;
         var month = 0;
         foreach (var item in items)
         {
-            switch (item.Urgency(today))
+            switch (item.Urgency(at))
             {
                 case ExpirationUrgency.Expired: expired++; break;
                 case ExpirationUrgency.Soon: week++; break;
@@ -119,15 +119,14 @@ public sealed record ExpirationItem(
     Uri? Icon,
     ItemExpiry Expiry)
 {
-    public ExpirationUrgency Urgency(DateOnly today)
+    public ExpirationUrgency Urgency(DateTimeOffset now) => Expiry.DaysLeft(now) switch
     {
-        if (Expiry.At is not { } at) return ExpirationUrgency.Expired;
-        var days = DateOnly.FromDateTime(at.ToLocalTime().DateTime).DayNumber - today.DayNumber;
-        if (days < 0) return ExpirationUrgency.Expired;
-        if (days <= 7) return ExpirationUrgency.Soon;
-        if (days <= 30) return ExpirationUrgency.Upcoming;
-        return ExpirationUrgency.Later;
-    }
+        null or < 0 => ExpirationUrgency.Expired,
+        <= 7 => ExpirationUrgency.Soon,
+        <= 30 => ExpirationUrgency.Upcoming,
+        _ => ExpirationUrgency.Later,
+    };
+
     public string CategoryLabel => Category switch
     {
         ExpirationCategory.Equipment => "장비",

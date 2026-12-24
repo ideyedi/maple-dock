@@ -246,7 +246,7 @@ public class SchedulerModelTests
     private static SchedulerEntryRow Row(SchedulerModel model, string name) => model.Sections.Single().Entries.Single(row => row.FullName == name);
 
     private static IEnumerable<string> Lines(SchedulerModel model, string name) => Row(model, name).Cut is { } cut
-        ? [.. cut.Rows.Select(row => $"{row.Doping} {row.Verdict}"), .. cut.Lines.Select(line => line.Text)] : (string[])[];
+        ? [.. cut.Rows.Select(row => $"{row.Doping} {row.Text}"), .. cut.Lines.Select(line => line.Text)] : (string[])[];
 
     private static SchedulerModel Model(IEnumerable<string> daily) =>
         new(new CharacterScheduler([.. daily.Select(name => Entry(name, isRegistered: true))], [], [], null, null));

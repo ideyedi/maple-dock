@@ -12,6 +12,21 @@ public sealed record CharacterScheduler(
 {
     public bool IsEmpty => Daily.Count == 0 && Weekly.Count == 0 && Boss.Count == 0;
 
+    /// <summary>
+    /// 아직 잡을 수 있는 보스. 같은 보스는 난이도를 합쳐 하루(주간은 한 주, 월간은 한 달)에 한 번만 잡을 수 있어, 한 난이도를 잡았으면 다른 난이도도 뺀다.
+    /// 응답이 다른 난이도까지 완료로 주는지는 문서에 없다. 주간 보스를 열둘 잡으면 그 주에는 더 도전할 수 없는데, 시즌 보스는 세지 않는다.
+    /// </summary>
+    public IReadOnlyList<SchedulerEntry> RemainingBosses()
+    {
+        var cleared = Boss.Where(entry => entry.IsComplete).Select(entry => (entry.Name, entry.Cycle)).ToHashSet();
+        var isFull = WeeklyBossClearLimitCount is > 0 and var limit && WeeklyBossClearCount >= limit;
+        return
+        [
+            .. Boss.Where(entry => !cleared.Contains((entry.Name, entry.Cycle))
+                && !(isFull && entry.Cycle == "bossWeekly" && !entry.Name.StartsWith("시즌 보스", StringComparison.Ordinal))),
+        ];
+    }
+
     internal static CharacterScheduler Read(JsonElement json)
     {
         var daily = json.OptionalItems("daily_contents", SchedulerEntry.Read)

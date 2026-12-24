@@ -41,14 +41,28 @@ public sealed record ItemExpiry(DateTimeOffset? At)
         var trimmed = text.Trim();
         if (trimmed.Length == 0) return null;
         if (trimmed == "expired") return new ItemExpiry((DateTimeOffset?)null);
-        if (DateTimeOffset.TryParseExact(trimmed, "yyyy-MM-dd'T'HH:mmzzz", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at))
-        {
-            return new ItemExpiry(at);
-        }
-        return DateTimeOffset.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var iso)
-            ? new ItemExpiry(iso)
-            : null;
+        if (!DateTimeOffset.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at)) return null;
+        // 시간대가 없으면 기기의 시간대가 아니라 한국 시각으로 본다.
+        var hasZone = !DateTime.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var time) || time.Kind != DateTimeKind.Unspecified;
+        var ticks = hasZone ? at.UtcTicks : at.UtcTicks - GameDate.Korea.Ticks;
+        // 한국 시각으로 적을 수 없는 1년과 9999년의 끝은 만료일로 보지 않는다.
+        return ticks >= 0 && ticks <= DateTime.MaxValue.Ticks - GameDate.Korea.Ticks ? new ItemExpiry(new DateTimeOffset(ticks, TimeSpan.Zero)) : null;
     }
+
+    /// <summary>끝나는 날까지 남은 날. 기기가 어디에 있든 한국 날짜로 센다. 지난 날이면 음수, 이미 끝났다고 왔으면 null.</summary>
+    public int? DaysLeft(DateTimeOffset now) =>
+        At is { } at ? GameDate.Containing(at).Date.DayNumber - GameDate.Containing(now).Date.DayNumber : null;
+
+    /// <summary>한국 시각으로 `2026년 12월 21일 14:30`. 이미 끝났다고 왔으면 "기간 만료".</summary>
+    public string DateText => At is { } at ? at.ToOffset(GameDate.Korea).ToString("yyyy년 M월 d일 HH:mm", CultureInfo.InvariantCulture) : "기간 만료";
+
+    /// <summary>"D-3"처럼 짧게.</summary>
+    public string BadgeText(DateTimeOffset now) => DaysLeft(now) switch
+    {
+        null or < 0 => "만료됨",
+        0 => "오늘 만료",
+        { } days => $"D-{days}",
+    };
 }
 
 public sealed class EquippedItem

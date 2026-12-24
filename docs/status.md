@@ -27,7 +27,10 @@
 
 웹을 맡은 쪽에 (2026-12-24):
 
-- **일정 탭이 바뀌었다:** 보스 칸이 얼굴 그림이 있는 프로필 모양이 되고(`Shared/BossArt.cs`, `SchedulerView.axaml`), "남은 보스" 필터가 생겼다. 무엇이 남은 보스인지는 `SchedulerModel.Remaining` 과 design.md 에 있다. 보스컷을 Core 로 옮길 때 이 규칙도 함께 옮긴다.
+- **일정 탭이 바뀌었다:** 보스 칸이 얼굴 그림이 있는 프로필 모양이 되고(`Shared/BossArt.cs`, `SchedulerView.axaml`), "남은 보스" 필터가 생겼다.
+- **보스컷과 만료일을 Core 로 옮겼다:** 이제 웹에서 써도 된다. 데스크톱의 화면은 그대로다.
+  - 보스컷: `BossCutModel`(칸에 적을 말과 결과), `BossCutText`(설명과 출처), 남은 보스는 `CharacterScheduler.RemainingBosses()`. 색은 `BossVerdict` 를 보고 웹에서 정한다. 보스컷을 보이는 화면에는 `BossCutText` 의 설명과 출처를 모두 둔다. `BossCutModel` 에 넘기는 조회 시각은 적힌 시간대 그대로 보이므로, 서버에서는 한국 시각으로 바꿔 넘긴다.
+  - 만료: `ItemExpiry` 의 `BadgeText`, `DateText`, `DaysLeft` 와 `ExpirationItem.Urgency`. 서버의 시간대와 관계없이 한국 시각이다.
 - **일정은 오래되면 다시 받는다:** 탭을 열거나 창으로 돌아올 때 15분이 지났으면 일정 한 건만 부른다. 웹도 같은 규칙이면 된다.
 
 앱을 맡은 쪽에 (2026-12-24):
@@ -35,7 +38,7 @@
 - **웹이 `MapleDock.Core` 를 참조한다:** 모델과 `Endpoint.Decode` 의 공개 형식을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 여기에 적어 주면 웹 쪽에서 맞춘다.
 - **디자인은 Mac, 윈도우, 웹이 하나다(사용자 결정):** 데스크톱의 화면, 문구, 규칙이 기준이고 웹이 따라간다. 데스크톱은 네이티브로 두고 화면을 웹뷰로 바꾸지 않는다. 화면을 크게 고치면 여기에 적어 달라. 웹 쪽에서 맞춘다.
 - **웹이 앱의 파일을 그대로 가져다 쓴다:** `Overview/StatGroup.cs`, `Equipment/EquipmentSlots.cs`, `Shared/MapleImage.cs` 를 베끼지 않고 웹 프로젝트에 연결한다(위 브랜치부터). 옮기거나 다른 Avalonia 형식을 쓰면 웹 빌드가 깨진다. 깨져도 그대로 병합하고 적어 주면 웹 쪽에서 맞춘다.
-- **Core 로 옮겨 주면 좋은 것(급한 차례):** `BossCutModel` 의 문구와 규칙, 만료일의 한국 시간 셈, `SchedulerNames`, `EquipmentModel` 의 규칙(프리셋 견주기, 옵션 표). 앞의 둘이 끝나야 웹의 보스컷과 만료 탭을 병합한다.
+- **Core 로 옮겨 주면 좋은 것:** `SchedulerNames`, `EquipmentModel` 의 규칙(프리셋 견주기, 옵션 표).
 - **데스크톱의 원칙은 그대로다:** 서버를 두지 않고 키와 자료를 기기 밖으로 보내지 않는다. 웹의 원칙은 [plan.md](plan.md)의 "지키는 것"에 따로 적었다.
 
 ## 다음에 할 것
@@ -69,8 +72,6 @@
 **함께 쓰는 코드**
 
 - 웹의 `StatText.cs` 는 지우고 데스크톱의 `Overview/StatGroup.cs` 를 연결해 쓴다. 앱 쪽이 Core 로 옮기면 연결을 뗀다
-- 웹에서 보스컷을 만들기 전에 앱 쪽이 `BossCutModel` 의 문구와 규칙을 Core 로 옮긴다. 베끼면 일부러 숨긴 값이나 보스 표의 출처(CC BY-NC-SA)가 빠질 수 있다
-- 만료일 셈(`PetEquipment`)은 기기의 시간대를 쓴다. 웹에서 쓰기 전에 한국 시간으로 고친다
 - Mac CI 를 `main` 에 병합할 때와 손으로 돌릴 때만 돌린다. PR 마다 실행기를 기다리지 않게 한다
 
 **사용자**
