@@ -14,8 +14,8 @@
     }
     @if (CombatPower is not null && NexonImage.Address(Basic.Image) is { } look)
     {
-        @* 캐릭터가 차지하는 자리를 재려면 그림의 점을 읽어야 해 CORS 로 받는다. *@
-        <img class="look" src="@look" crossorigin="anonymous" alt="" hidden>
+        @* 부르는 차례가 있어 banner.js 가 받는다. *@
+        <img class="look" data-address="@look" alt="" hidden>
     }
     <div class="words">
         <div class="name">

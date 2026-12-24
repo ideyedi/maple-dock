@@ -307,7 +307,7 @@ function show(content) {
     const { onLook } = view;
     look?.addEventListener("load", () => {
         if (isLook(look)) onLook(look);
-    }, { once: true });
+    });
     const scrolled = panel(page).querySelector(".scroll")?.scrollTop;
     panel(page).replaceChildren(content);
     if (scrolled) panel(page).querySelector(".scroll")?.scrollTo(0, scrolled);
