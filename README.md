@@ -148,6 +148,7 @@ Mac 에서 직접 묶을 수도 있습니다. Microsoft 가 배포하는 .NET SD
 - [기획 (docs/plan.md)](docs/plan.md)
 - [설계 (docs/design.md)](docs/design.md)
 - [웹 버전 (web/README.md)](web/README.md)
+- [웹의 남은 탭 설계 (docs/web-tabs/)](docs/web-tabs/README.md)
 - [윈도우 앱 점검 기록 (docs/windows-review-2026-12-23.md)](docs/windows-review-2026-12-23.md)
 - [릴리스 노트 (docs/releases/)](docs/releases/)
 - [초기 설계서와 변경 사항 (docs/first-draft.md)](docs/first-draft.md)
