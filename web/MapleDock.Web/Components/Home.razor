@@ -102,13 +102,14 @@
 
 @code {
     /// <summary>app.js 가 불러오는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 서로 부르는 이름이 고정돼 있어 지문은 붙이지 않는다.</summary>
-    private static readonly string[] Modules = ["nexon.js", "fragments.js", "choices.js", "picker.js", "banner.js", "equipment.js", "scheduler.js", "character.js"];
+    private static readonly string[] Modules = ["nexon.js", "fragments.js", "choices.js", "picker.js", "banner.js", "equipment.js", "skills.js", "scheduler.js", "character.js"];
 
     /// <summary>탭의 차례와, 받는 중과 아직 없을 때의 안내. 데스크톱과 같다.</summary>
     private static readonly (string Name, string Title, string Loading, string Empty)[] Pages =
     [
         ("overview", "개요", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
         ("equipment", "장비", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
+        ("skills", "스킬", "스킬을 불러오는 중", "아직 불러온 스킬이 없습니다"),
         ("symbols", "심볼", "심볼을 불러오는 중", "아직 불러온 심볼이 없습니다"),
         ("hexa", "HEXA", "HEXA 정보를 불러오는 중", "아직 불러온 HEXA 정보가 없습니다"),
         ("scheduler", "일정", "스케줄러 정보를 불러오는 중", "아직 불러온 스케줄러 정보가 없습니다"),

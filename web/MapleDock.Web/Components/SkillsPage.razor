@@ -1,0 +1,38 @@
+@* 묶음은 하나씩 와서 제 이름(data-resource)의 자리에 들어간다. 늦게 와도 순서가 맞고, 고르기와 검색은 skills.js 가 한다. *@
+<div class="page-content" data-page="skills">
+    <CharacterBanner Basic="Basic" />
+    <Guide Id="skills-loading" Title="스킬을 불러오는 중" />
+    <Guide Id="skills-missing" Title="아직 불러온 스킬이 없습니다" />
+    <Guide Id="skills-none" Title="배운 스킬이 없습니다" />
+    <div class="skills" hidden>
+        <div class="skill-tools">
+            <div class="skill-search">
+                <input type="text" placeholder="스킬 이름·효과 검색" aria-label="스킬 이름·효과 검색" autocomplete="off" spellcheck="false" enterkeyhint="search">
+                <button type="button" data-action="clear-query" hidden>지우기</button>
+            </div>
+            <div class="choices" role="group" aria-label="스킬 종류">
+                <button type="button" class="choice" data-group="" aria-pressed="true">전체</button>
+                @foreach (var resource in SkillFragments.Resources)
+                {
+                    <div data-resource="@resource"></div>
+                }
+            </div>
+        </div>
+        <p class="skills-empty secondary" role="status" hidden>조건에 맞는 스킬이 없습니다</p>
+        <div class="skill-panes">
+            <div class="skill-list scroll">
+                @foreach (var resource in SkillFragments.Resources)
+                {
+                    <div data-resource="@resource"></div>
+                }
+            </div>
+            <div class="skill-detail scroll" role="region" aria-label="스킬 설명" tabindex="0"><div class="panel"></div></div>
+        </div>
+    </div>
+    <ExperienceBar Basic="Basic" />
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required CharacterBasic Basic { get; set; }
+}

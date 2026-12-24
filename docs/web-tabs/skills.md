@@ -1,6 +1,14 @@
 # 웹 스킬 탭
 
-데스크톱의 스킬 탭을 웹에 옮기는 구현 문서다. 2026-12-24 의 `main` 에 있는 데스크톱과, 장비 탭까지 만든 `web/` 를 보고 썼다. 아직 만들지 않았다.
+데스크톱의 스킬 탭을 웹에 옮기는 구현 문서다. 2026-12-24 의 `main` 에 있는 데스크톱과, 장비 탭까지 만든 `web/` 를 보고 썼다. 만들었다. 아래에 적은 코드와 다르면 코드가 맞다.
+
+만들면서 달라진 것:
+
+- 넥슨은 한꺼번에 부르고(보내는 때는 `callNexon` 이 정한다) 온 것을 정한 차례로 그린다. 앞의 응답을 기다리면 그만큼 늦어진다.
+- 두 칸에 `scroll` 클래스를 함께 단다. 휴대폰의 규칙과 보던 자리를 남기는 것이 이 이름으로 찾는다.
+- 가로로 든 휴대폰(높이 500px 까지)에서는 설명 칸을 목록 옆에 붙여 둔다. 아래에 붙이면 목록을 거의 가린다.
+- 고른 칸의 테두리는 배율이 낮으면 2px 로 보인다. 데스크톱의 캡처와 같다.
+- "브라우저로 볼 것"은 가짜 넥슨을 둔 Chrome 으로 한 번 다 봤다. `e2e.mjs` 에는 아직 넣지 않았다.
 
 기준이 되는 데스크톱 코드: `windows/MapleDock.App/Skills/`(`SkillsView.axaml`, `SkillsModel.cs`), `windows/MapleDock.App/Characters/CharacterModel.cs` 의 `ReadSkills`·`BuildPage`·`SkillsReceived`·`FetchAsync`, `windows/MapleDock.Core/Sync/SnapshotLoader.cs`, `windows/MapleDock.Core/Models/CharacterSkills.cs`.
 
@@ -303,7 +311,7 @@ export function openSkills(page) {
 
 ## 화면
 
-치수와 색은 `SkillsView.axaml` 과 아래 CSS 에 있다. axaml 만 봐서는 알기 어려운 것:
+치수와 색은 `SkillsView.axaml` 과 `app.css` 에 있다. axaml 만 봐서는 알기 어려운 것:
 
 - 고른 칸의 모양은 `SkillsModel.cs` 에 있다: 바탕 `--raised`, 테두리 1.5 `--primary`, 이름 `--primary`.
 - **효과와 설명은 같은 색(`--primary`)으로 보인다.** axaml 은 설명에 `secondary` 를 달았지만 데스크톱의 화면 그림(`ScreenCaptures`)에서 재면 둘이 같다. 스타일이 `TextBlock.secondary` 로만 적혀 있어 `SelectableTextBlock` 에는 듣지 않는 것으로 보인다(추측). 웹은 보이는 대로 맞춘다.
@@ -441,5 +449,4 @@ export function openSkills(page) {
 - 상한 300 을 채운 묶음의 크기는 재지 않았다. 위의 40개로 셈하면 600KB 쯤이다(추측).
 - 키를 헤더에 실어 주소마다 CORS 사전 요청이 한 번 더 간다. 넥슨이 이것도 한도에 세는지 모른다.
 - 데스크톱과 같은 키로 동시에 받으면 초당 한도를 나눠 쓴다. 호출량 초과로 한 번 다시 부르는 것으로 모자라면 받은 데까지 보이고, 새로고침으로 이어 받는다.
-- 가로로 든 휴대폰(844×390)에서는 배너, 도구 줄, 경험치 바를 빼면 두 칸이 62px 씩 남아 스킬 한 줄도 다 보이지 않는다. 장비 탭도 같은 구조다. 방법은 [common.md](common.md) 5절에 있다.
 - 조합을 알리지 않는 입력기에서는 검색하는 동안 고른 스킬이 옮겨 갈 수 있다.

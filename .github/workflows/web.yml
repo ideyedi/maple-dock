@@ -14,6 +14,7 @@ on:
       - "windows/MapleDock.App/Shared/MapleImage.cs"
       - "windows/MapleDock.App/Shared/Theme.axaml"
       - "windows/MapleDock.App/Shared/ThemeBrushes.cs"
+      - "windows/MapleDock.App/Skills/SkillsModel.cs"
       - "windows/MapleDock.App/THIRD-PARTY-NOTICES.txt"
       # Core 의 빌드 설정과 시험 자료도 windows 쪽 것을 쓴다.
       - "windows/Directory.Build.props"
@@ -32,6 +33,7 @@ on:
       - "windows/MapleDock.App/Shared/MapleImage.cs"
       - "windows/MapleDock.App/Shared/Theme.axaml"
       - "windows/MapleDock.App/Shared/ThemeBrushes.cs"
+      - "windows/MapleDock.App/Skills/SkillsModel.cs"
       - "windows/MapleDock.App/THIRD-PARTY-NOTICES.txt"
       - "windows/Directory.Build.props"
       - "windows/MapleDock.Tests/Fixtures/**"

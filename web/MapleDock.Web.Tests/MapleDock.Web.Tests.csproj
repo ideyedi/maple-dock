@@ -9,6 +9,8 @@
     <Content Include="../../windows/MapleDock.Tests/Fixtures/*.json" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
     <!-- 색이 데스크톱과 같은지 견준다. -->
     <Content Include="../../windows/MapleDock.App/Shared/Theme.axaml;../../windows/MapleDock.App/Shared/ThemeBrushes.cs" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 스킬 묶음의 이름이 데스크톱과 같은지 견준다. -->
+    <Content Include="../../windows/MapleDock.App/Skills/SkillsModel.cs" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

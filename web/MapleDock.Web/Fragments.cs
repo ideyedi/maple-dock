@@ -106,6 +106,8 @@ internal static class Fragments
                 Unreadable = unreadable.Count > 0 ? string.Join(' ', unreadable) : null,
             });
         }));
+
+        app.MapSkillFragments();
     }
 
     internal static async Task<IResult> RenderAsync(HttpRequest request, Func<byte[], IResult> render)
