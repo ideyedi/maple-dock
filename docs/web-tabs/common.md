@@ -206,7 +206,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 
 ## 8. 탭마다 더하는 것
 
-서로 겹치는 파일이다. 나란히 만들면 뒤에 병합하는 쪽이 맞춘다. 모든 탭이 `Home.razor` 의 `Pages`, `character.js` 의 `PAGES`, `MapleDock.Web.csproj` 의 메뉴 그림, `WebTests.cs` 의 지문 시험(이름 목록)과 `조각에_스타일과_스크립트를_적지_않는다` 에 제 것을 더한다. 새 모듈은 `Home.razor` 의 `Modules` 에도 적는다.
+서로 겹치는 파일이다. 나란히 만들면 뒤에 병합하는 쪽이 맞춘다. 모든 탭이 `Home.razor` 의 `Pages`, `character.js` 의 `PAGES`, `MapleDock.Web.csproj` 의 메뉴 그림, `WebTests.cs` 의 지문 시험(이름 목록)과 `조각에_스타일과_스크립트를_적지_않는다` 에 제 것을 더한다. 새 모듈은 `character.js` 나 `enhancement.js` 가 부르면 저절로 나중에 받는다. `Home.razor` 의 `Modules` 에는 `app.js` 가 처음부터 쓰는 것만 적는다.
 
 | 탭 | `PAGES` | 개요의 `extras` | 연결하는 앱의 파일 | 그 밖 |
 |---|---|---|---|---|

@@ -15,10 +15,12 @@ builder.Services.AddSingleton(HtmlEncoder.Create(UnicodeRanges.All));
 // 시험 자료의 장비 조각이 200KB 에서 18KB 로 준다. 기본값인 가장 빠른 단계에서는 br 이 25KB 로 더 커 gzip 만 쓴다.
 // Cloud Run 이 TLS 를 풀고 http 로 넘기므로 EnableForHttps 는 필요 없다.
 builder.Services.AddResponseCompression(options => options.Providers.Add<GzipCompressionProvider>());
+builder.Services.AddRequestDecompression();
 
 var app = builder.Build();
 app.UseSecurityHeaders();
 app.UseResponseCompression();
+app.UseRequestDecompression();
 app.MapStaticAssets();
 var pages = app.MapGroup("").WithMetadata(FingerprintedAssets.Of(app));
 pages.MapGet("/", () => new RazorComponentResult<Home>());

@@ -8,11 +8,13 @@
     <meta property="og:title" content="MapleDock">
     <meta property="og:description" content="@Description">
     <title>MapleDock</title>
+    <SiteIcons />
     <link rel="stylesheet" href="@Assets["app.css"]">
     @foreach (var module in Modules)
     {
         <link rel="modulepreload" href="@module">
     }
+    <script defer src="@Assets["load-failure.js"]"></script>
     <script type="module" src="app.js"></script>
 </head>
 <body data-screen="key-setup" data-font="@Assets["maplestory-bold.ttf"]">
@@ -77,6 +79,7 @@
                 <noscript><p class="error">이 화면은 자바스크립트가 켜져 있어야 쓸 수 있습니다.</p></noscript>
             </div>
         </section>
+        <Guide Id="load-failed" Title="화면을 불러오지 못했습니다" Text="네트워크를 확인하고 새로고침해 주세요." Action="새로고침" />
         <Guide Id="loading" Title="캐릭터를 불러오는 중" />
         <Guide Id="offline" Title="연결하지 못했습니다" Text="네트워크를 확인하고 다시 받아 주세요." Image="@Assets["empty/offline.webp"]" Action="다시 받기" ActionName="sync" />
         @* 까닭은 app.js 가 적는다. *@
@@ -116,8 +119,8 @@
 @code {
     private const string Description = "NEXON Open API 키로 메이플스토리 캐릭터의 스탯, 장비, 스킬, 심볼, HEXA, 만료일, 일정과 계정의 강화 통계를 봅니다.";
 
-    /// <summary>app.js 가 불러오는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 서로 부르는 이름이 고정돼 있어 지문은 붙이지 않는다.</summary>
-    private static readonly string[] Modules = ["nexon.js", "fragments.js", "choices.js", "picker.js", "banner.js", "equipment.js", "skills.js", "tabs.js", "expiration.js", "scheduler.js", "character.js", "enhancement-history.js", "enhancement.js"];
+    /// <summary>app.js 가 처음부터 쓰는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 캐릭터와 강화 통계의 모듈은 app.js 가 쓸 때 받는다. 서로 부르는 이름이 고정돼 있어 지문은 붙이지 않는다.</summary>
+    private static readonly string[] Modules = ["nexon.js", "fragments.js", "choices.js", "picker.js"];
 
     /// <summary>탭의 차례와, 받는 중과 아직 없을 때의 안내. 데스크톱과 같다.</summary>
     private static readonly (string Name, string Title, string Loading, string Empty)[] Pages =

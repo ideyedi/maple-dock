@@ -1,6 +1,7 @@
 // 넥슨 호출의 차례와 간격과 재시도, 키와 식별자가 나가는 곳. 화면 없이 되는 데까지만 본다. node --test 로 돌린다.
 import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
+import { gunzipSync } from "node:zlib";
 
 const KEY = "test_dummy-key";
 const OCID = "dummy-ocid";
@@ -21,7 +22,7 @@ const storage = () => {
     };
 };
 
-const { callNexon, hasKey, isRecent, messageOf, receiveEach, removeKey, saveKey } = await import("../MapleDock.Web/wwwroot/nexon.js");
+const { callNexon, hasKey, isRecent, labelOfKey, messageOf, receiveEach, removeKey, saveKey } = await import("../MapleDock.Web/wwwroot/nexon.js");
 const { render } = await import("../MapleDock.Web/wwwroot/fragments.js");
 const { labelOf, saveChoices } = await import("../MapleDock.Web/wwwroot/choices.js");
 
@@ -58,6 +59,15 @@ async function pass(milliseconds) {
         mock.timers.tick(10);
         await new Promise(setImmediate);
     }
+}
+
+/** 우리 서버에 보내고 끝날 때까지 시계를 돌린다. 본문을 압축하는 시간은 시계와 상관없다. 돌려주는 것은 실패한 까닭이다. */
+async function renderFailure(json) {
+    let failure;
+    // 응답을 화면 조각으로 바꾸는 데는 DOM 이 필요해 200 이어도 실패한다.
+    render("overview", json, new AbortController().signal).catch(error => failure = error);
+    while (!failure) await pass(10);
+    return failure;
 }
 
 /** name 은 어느 호출인지 가리려고 주소에 붙인다. */
@@ -435,10 +445,8 @@ test("받은 지 15분이 안 됐는지 가린다", () => {
 test("우리 서버의 오류는 받은 자료 탓인 것만 그 자료의 오류다", async () => {
     for (const [status, isLimited] of [[400, true], [413, true], [405, false], [415, false], [429, false], [500, false], [503, false]]) {
         replies = [refusal(status)];
-        const failed = render("overview", "{}", new AbortController().signal);
-        failed.catch(() => {});
-        await pass(200);
-        await assert.rejects(failed, error => error.isLimited === isLimited && messageOf(error) === (isLimited ? "응답을 해석하지 못했습니다." : "화면을 그리지 못했습니다. 잠시 뒤 다시 시도해 주세요."), String(status));
+        const error = await renderFailure("{}");
+        assert.deepEqual([error.isLimited, messageOf(error)], [isLimited, isLimited ? "응답을 해석하지 못했습니다." : "화면을 그리지 못했습니다. 잠시 뒤 다시 시도해 주세요."], String(status));
     }
 });
 
@@ -456,10 +464,7 @@ test("키는 넥슨으로 가는 요청의 머리글에만 있다", async () => 
     await pass(2000);
     await called;
     const json = '{"basic":{},"stat":{}}';
-    // 응답을 화면 조각으로 바꾸는 데는 DOM 이 필요하다. 보내는 것까지만 본다.
-    const drawn = render("overview", json, new AbortController().signal).catch(() => {});
-    await pass(500);
-    await drawn;
+    await renderFailure(json);
 
     const toNexon = requests.filter(({ url }) => url.startsWith(NEXON));
     const toServer = requests.filter(({ url }) => !url.startsWith(NEXON));
@@ -470,9 +475,26 @@ test("키는 넥슨으로 가는 요청의 머리글에만 있다", async () => 
         assert.ok(!url.includes(KEY));
     }
     // 받은 본문 말고는 아무것도 덧붙이지 않는다. 본문에서 식별자를 빼는 일은 app.js 가 한다.
-    const [{ at, signal, ...sent }] = toServer;
+    const [{ at, signal, body, ...sent }] = toServer;
     assert.equal(toServer.length, 1);
-    assert.deepEqual(sent, { url: "/fragments/overview", method: "POST", headers: { "Content-Type": "application/json" }, body: json });
+    assert.deepEqual(sent, { url: "/fragments/overview", method: "POST", headers: { "Content-Type": "application/json", "Content-Encoding": "gzip" } });
+    assert.equal(gunzipSync(body).toString(), json);
+});
+
+test("압축할 줄 모르는 브라우저는 그대로 보낸다", async () => {
+    const { CompressionStream } = globalThis;
+    delete globalThis.CompressionStream;
+    await renderFailure("{}");
+    globalThis.CompressionStream = CompressionStream;
+    const [{ headers, body }] = requests;
+    assert.deepEqual({ headers, body }, { headers: { "Content-Type": "application/json" }, body: "{}" });
+});
+
+test("다른 창에 알리는 이름표에 키가 드러나지 않는다", async () => {
+    const label = await labelOfKey();
+    assert.match(label, /^[0-9a-f]{64}$/);
+    saveKey("another-key");
+    assert.notEqual(await labelOfKey(), label);
 });
 
 test("localStorage 에 키와 ocid 가 남지 않는다", async () => {
