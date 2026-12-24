@@ -60,14 +60,7 @@ internal static class QaDriver
         switch (verb)
         {
             case "shot":
-                using (var bitmap = new RenderTargetBitmap(new PixelSize((int)window.ClientSize.Width, (int)window.ClientSize.Height)))
-                {
-                    bitmap.Render(window);
-                    using var file = File.Create(Path.Combine(Folder, rest + ".png"));
-#pragma warning disable CS0618
-                    bitmap.Save(file);
-#pragma warning restore CS0618
-                }
+                Save(window, rest);
                 return "ok";
             // 지금 보이는 글. 그림을 보지 않고 값을 확인할 때 쓴다.
             case "texts":
@@ -127,12 +120,40 @@ internal static class QaDriver
                 var sent = Click(center.X, center.Y);
                 await Task.Delay(400);
                 return $"enabled={target.IsEffectivelyEnabled} hit={(reaches ? "target" : hit?.GetType().Name ?? "none")} native={sent}";
+            // 적은 말이 모두 든 칸의 툴팁을 띄워 그림으로 남기고 글을 적는다. 툴팁은 따로 뜨는 창이라 shot 에는 나오지 않는다.
+            case "tip":
+                var words = rest.Split(' ');
+                var host = window.GetVisualDescendants().OfType<Control>().FirstOrDefault(control =>
+                    control.IsEffectivelyVisible && ToolTip.GetTip(control) is string && words[1..].All(TextOf(control).Contains));
+                if (host is null) return "NOT FOUND";
+                host.BringIntoView();
+                await Task.Delay(300);
+                ToolTip? shown = null;
+                using (Control.LoadedEvent.AddClassHandler<ToolTip>((tip, _) => shown = tip))
+                {
+                    ToolTip.SetIsOpen(host, true);
+                    await Task.Delay(500);
+                }
+                if (shown is null || TopLevel.GetTopLevel(shown) is not { } popup) return "NOT SHOWN";
+                Save(popup, words[0]);
+                ToolTip.SetIsOpen(host, false);
+                return $"{popup.ClientSize} {ToolTip.GetTip(host)}";
             case "quit":
                 Dispatcher.UIThread.Post(window.Close, DispatcherPriority.Background);
                 return "ok";
             default:
                 return "unknown";
         }
+    }
+
+    private static void Save(TopLevel view, string name)
+    {
+        using var bitmap = new RenderTargetBitmap(new PixelSize((int)view.ClientSize.Width, (int)view.ClientSize.Height));
+        bitmap.Render(view);
+        using var file = File.Create(Path.Combine(Folder, name + ".png"));
+#pragma warning disable CS0618
+        bitmap.Save(file);
+#pragma warning restore CS0618
     }
 
     private static Control? Find(Window window, string name) =>
@@ -145,5 +166,8 @@ internal static class QaDriver
     private static string NameOf(Control control) =>
         AutomationProperties.GetName(control) is { Length: > 0 } name ? name
         : control is ContentControl { Content: string text } ? text
-        : string.Join(" ", control.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
+        : TextOf(control);
+
+    private static string TextOf(Control control) =>
+        string.Join(" ", control.GetVisualDescendants().Prepend(control).OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
 }

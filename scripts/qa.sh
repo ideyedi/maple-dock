@@ -4,7 +4,7 @@
 #   scripts/package-avalonia.sh com.ideyedi.MapleDock.qa   # 앱을 묶는다
 #   scripts/qa.sh open                                     # 띄운다. 처음이면 설정에서 키를 넣는다
 #   scripts/qa.sh "click 스킬" idle "shot skills"          # 차례로 하고 결과를 적는다
-# 명령: shot 이름, webshot 이름, texts, names, click 이름, jobs, pick 번호, scroll 값, size 폭 높이, idle, sleep 밀리초, quit
+# 명령: shot 이름, webshot 이름, tip 이름 칸의말, texts, names, click 이름, jobs, pick 번호, scroll 값, size 폭 높이, idle, sleep 밀리초, quit
 # 그림은 자료 폴더에 남는다. 실제 캐릭터가 나오므로 리포에 넣지 않는다.
 set -euo pipefail
 

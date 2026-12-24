@@ -121,6 +121,16 @@ public class SchedulerModelTests
         Assert.DoesNotContain("혼자 잡은 기록", cell.Tip);
         Assert.Equal(["부족"], Lines(new SchedulerModel(Bosses, Cut(State with { Power = 5_000_000 })), "루시드"));
         Assert.Equal(["넉넉함"], Lines(new SchedulerModel(Bosses, Cut(State with { Power = 900_000_000 })), "루시드"));
+
+        // 흙도핑으로만 크게 남을 때도 말하지 않는다. 노도핑이 "갈림"이라고 하면 셈한 값을 믿는 것이 된다.
+        var easy = BossTable.Current.Find("루시드", "easy")!;
+        var state = State with { Power = Enumerable.Range(500, 5000).Select(power => power * 10_000L).First(power => At(power, DopingKind.Cheap) == BossVerdict.Ample) };
+        Assert.Equal(BossVerdict.Varies, At(state.Power, DopingKind.None));
+        var mixed = Cut(state).Cell(new("루시드", null, "easy", "bossWeekly", null, true, null, null, null, false))!;
+        Assert.Equal("어림 못 함", mixed.Lines.Single().Text);
+        Assert.False(mixed.IsWorthTrying);
+
+        BossVerdict At(long power, DopingKind doping) => BossCut.Make(easy, State with { Power = power }, doping, 20)!.Verdict;
     }
 
     [Fact]
