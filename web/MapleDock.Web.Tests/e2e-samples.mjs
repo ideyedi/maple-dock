@@ -12,10 +12,15 @@ const pet = (n, name, days) => ({ [`pet_${n}_name`]: name, [`pet_${n}_nickname`]
 const cash = (slot, name, days) => ({ cash_item_equipment_slot: slot, cash_item_name: name, cash_item_icon: ICON, date_expire: day(days), date_option_expire: null });
 const content = (name, now, max, isRegistered = true) => ({ content_name: name, type: "contents", registration_flag: String(isRegistered), now_count: now, max_count: max });
 const boss = (name, difficulty, cycle, isComplete = false, isRegistered = true) => ({ content_name: name, difficulty, cycle, registration_flag: String(isRegistered), complete_flag: String(isComplete) });
-const skill = (name, level) => ({ skill_name: name, skill_level: level, skill_icon: ICON, skill_description: "[마스터 레벨 : 30]\n앞에 있는 적을 여러 번 공격한다.", skill_effect: "MP 120 소비, 최대 8명의 적을 450%의 데미지로 6번 공격" });
+const skill = (name, level, fields) => ({ skill_name: name, skill_level: level, skill_icon: ICON, skill_description: "[마스터 레벨 : 30]\n앞에 있는 적을 여러 번 공격한다.", skill_effect: "MP 120 소비, 최대 8명의 적을 450%의 데미지로 6번 공격", ...fields });
 
 /** 차수마다 스킬 수. 없으면 다섯이고, 1.5차와 2.5차는 비어 묶음이 열이 된다. */
 const SKILLS = { 6: 6, 5: 14, 4: 11, hyperpassive: 9, 1.5: 0, 2.5: 0 };
+/** 3번 캐릭터의 스킬 설명. */
+const LONG_SKILL = {
+    skill_description: `[마스터 레벨 : 30]\n${"앞에 있는 적을 여러 번 공격하고 잠시 동안 자신과 가까이 있는 파티원의 능력을 올린다. ".repeat(4)}`,
+    skill_effect: "MP 1200 소비, 최대 15명의 적을 1450%의 데미지로 12번 공격\n60초 동안 보스 몬스터 공격 시 데미지 30%, 방어율 무시 20% 증가\n재사용 대기시간 120초, 재사용 대기시간 초기화의 효과를 받지 않음",
+};
 const LONG = "이름이 아주아주 길게 지어진 시험용";
 
 const SAMPLES = {
@@ -43,5 +48,6 @@ export function sampleOf(name, index) {
     if (name in SAMPLES) return SAMPLES[name](index === 0, index === 3);
     if (!name.startsWith("skill-")) return undefined;
     const grade = name.slice("skill-".length);
-    return { character_skill: each(SKILLS[grade] ?? 5, n => skill(`${grade}차 ${n % 4 === 1 ? "아주 긴 이름의 " : ""}시험 스킬 ${n + 1}`, n * 7 % 30 + 1)) };
+    const isLong = index === 3, count = SKILLS[grade] ?? 5;
+    return { character_skill: each(isLong ? Math.max(count, 1) : count, n => skill(`${grade}차 ${n % 4 === 1 ? "아주 긴 이름의 " : ""}시험 스킬 ${n + 1}`, n * 7 % 30 + 1, isLong ? LONG_SKILL : {})) };
 }

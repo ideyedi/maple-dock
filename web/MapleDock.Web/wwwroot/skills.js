@@ -28,6 +28,8 @@ export function openSkills(page) {
     const times = new Map();
     /** 자리마다 온 묶음. 스킬이 없는 자리는 들어 있지 않다. */
     const groups = new Map();
+    /** 받아 두고 아직 그리지 못한 응답 { body, time }. */
+    const undrawn = new Map();
     let group = "";
     let selected;
     /** 설명 칸에 있는 스킬. */
@@ -92,19 +94,27 @@ export function openSkills(page) {
 
     /**
      * 빠진 것과 받은 지 15분이 지난 것만 받아 차례로 그린다. call 은 넥슨 응답을, draw 는 그 묶음의 HTML 을 준다.
-     * onChange 는 하나를 그릴 때마다 부른다. 넥슨을 하나도 부르지 않았으면 false.
+     * onChange 는 하나를 그릴 때마다 부른다. 받을 것이 없었으면 false.
+     * 우리 서버가 그리지 못한 응답은 남겨 두고, 다음에 넥슨을 부르지 않고 그것부터 그린다.
      */
     async function receive(call, draw, onChange) {
         const wanted = resources.filter(name => !isRecent(times.get(name)));
         // 이미 다 있으면 보던 목록이 거듭 바뀌지 않게 끝난 뒤에 한 번만 바꾼다.
         const isRefresh = isComplete();
         const held = [];
-        const { failure } = await receiveEach(wanted, call, async (name, body) => {
-            const time = Date.now();
-            const drawn = await draw(name, body);
+        const { failure } = await receiveEach(wanted, async (name, stopping) => {
+            if (!isRecent(undrawn.get(name)?.time)) undrawn.set(name, { body: await call(name, stopping), time: Date.now() });
+        }, async name => {
+            const answer = undrawn.get(name);
+            undrawn.delete(name);
+            const drawn = await draw(name, answer.body).catch(error => {
+                // 받은 자료 탓이면 두지 않는다. 다시 그려도 같다.
+                if (!error.isLimited) undrawn.set(name, answer);
+                throw error;
+            });
             if (isRefresh) held.push([name, drawn]);
             else put(name, drawn);
-            times.set(name, time);
+            times.set(name, answer.time);
             onChange();
         });
         // 도중에 멈춰도 그때까지 받은 것은 보인다.

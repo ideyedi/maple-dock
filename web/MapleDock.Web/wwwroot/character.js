@@ -43,9 +43,9 @@ let view;
 /** 앞서 본 캐릭터가 받아 둔 것과 떼어 낸 화면. ocid 로 찾고, 본 지 오래된 것이 앞이다. 이 창의 메모리에만 있다. */
 const seen = new Map();
 
-/** 앞서 본 캐릭터를 다시 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
+/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
 export function open({ ocid, name, level }, { onBasic, onLook, onRejectedKey }) {
-    if (view?.ocid !== ocid) {
+    if (view?.ocid !== ocid || !matches(view, name, level)) {
         leave();
         const last = seen.get(ocid);
         const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: "overview", responses: {}, drawn: {}, urgent: 0, scrolled: {} };
@@ -67,8 +67,10 @@ export function open({ ocid, name, level }, { onBasic, onLook, onRejectedKey }) 
     tabs.find(tab => tab.dataset.page === view.page).focus({ preventScroll: true });
 }
 
-function matches({ responses }, name, level) {
-    const { character_name, character_level } = JSON.parse(responses.basic.body);
+/** 받아 둔 기본 정보가 목록과 같은가. 아직 받지 않았으면 다를 것이 없다. */
+function matches({ responses: { basic } }, name, level) {
+    if (!basic) return true;
+    const { character_name, character_level } = JSON.parse(basic.body);
     return character_name === name && character_level === level;
 }
 
@@ -89,7 +91,9 @@ export function keepOnly(ocids) {
 /** 다른 캐릭터로 옮겨 간다. 하나라도 그렸으면 화면을 떼어 남겨 둔다. */
 function leave() {
     if (!view) return;
-    const { ocid, page, responses, drawn, skills, scheduleTriedAt, urgent, scrolled } = view;
+    const { ocid, page, responses, drawn, skills, fetching, urgent, scrolled } = view;
+    // 우리가 끊은 일정은 불러 본 것으로 치지 않는다. 그러지 않으면 돌아와도 15분 동안 옛 일정이 남는다.
+    const scheduleTriedAt = fetching.has("scheduler") ? undefined : view.scheduleTriedAt;
     if (Object.keys(drawn).length > 0) {
         const panels = {};
         for (const name of Object.keys(PAGES)) {
@@ -253,10 +257,12 @@ async function redraw(mine, page, responses, keepsSchedule) {
     }
     if (mine !== view) return;
     if (keepsSchedule && panel(page).querySelector(".schedule") && !content.querySelector(".schedule")) return;
+    // 앞서 받은 기본 정보는 이미 맞췄다. 다시 알리면 그 뒤에 불러온 목록의 새 레벨을 되돌린다.
+    const isNewBasic = Object.values(mine.drawn).every(({ basic }) => basic !== responses.basic);
     mine.responses = responses;
     mine.drawn[page] = inputsOf(page, responses);
     show(content);
-    matchBasic(mine, page);
+    if (isNewBasic) matchBasic(mine, page);
     if (page === "overview") mine.redrawing = undefined;
     else if (mine.drawn.overview && isChanged(mine, "overview", responses)) redrawOverview(mine);
     if (broken.length > 0) throw unreadable();

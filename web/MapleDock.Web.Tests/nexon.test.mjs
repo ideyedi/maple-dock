@@ -303,6 +303,21 @@ test("계속해도 소용없는 오류면 보내지 않은 것을 그만두고, 
     assert.equal(failure, fatal);
 });
 
+test("그리지 못하면 남은 것은 넘기지 않고, 보낸 것이 올 때까지 기다린다", async () => {
+    const taken = [];
+    let failure;
+    const call = name => new Promise(resolve => setTimeout(resolve, name === "b" ? 30 : 0));
+    receiveEach(["a", "b"], call, name => {
+        taken.push(name);
+        throw fatal;
+    }).then(result => failure = result.failure);
+    await pass(20);
+    assert.equal(failure, undefined);
+    await pass(20);
+    assert.equal(failure, fatal);
+    assert.deepEqual(taken, ["a"]);
+});
+
 test("넥슨을 부르다 하루 한도에 걸리면 보내지 않은 것은 나가지 않고 보낸 것은 남는다", async () => {
     replies = [{ status: 200, body: "{}" }, OVER_LIMIT, { status: 200, body: "{}" }, OVER_LIMIT];
     const { signal } = new AbortController();

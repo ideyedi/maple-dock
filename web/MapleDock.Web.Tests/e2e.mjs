@@ -443,6 +443,13 @@ for (const page of ["overview", "equipment", "skills", "symbols", "hexa", "expir
 ok("알림은 잠시 뒤 사라짐", await until(`document.querySelector("#notice").hidden`, 6000));
 await open("hexa"); let calledNames = await calledBy(async () => { await refresh(); await idle(); }); ok("15분 뒤에는 그 탭의 것을 다시 받음", calledNames === "hexamatrix,hexamatrix-stat", calledNames);
 
+// 보던 캐릭터에 머문 채 목록을 다시 불러옴
+await show(21); characters[21].character_level = 299; await click("#sync"); await until(`!document.querySelector("#sync").disabled`); await open("symbols");
+ok("다른 탭을 열어도 목록의 새 레벨을 되돌리지 않음", await text(".switcher-subtitle") === "스카니아 · Lv.299" && await text(`${card(21)} .card-text .number`) === "Lv. 299", await text(".switcher-subtitle"));
+cost = await spent(async () => { await go(21); await idle(); }); ok("보던 캐릭터도 목록에서 달라졌으면 다시 받음", cost === "2 1" && await text("#panel-overview .experience strong") === "Lv. 299" && await text(".switcher-subtitle") === "스카니아 · Lv.299", cost);
+cost = await spent(() => go(21)); ok("같으면 그대로", cost === "0 0", cost);
+characters[21].character_level = 248; await click("#sync"); await until(`!document.querySelector("#sync").disabled`);
+
 // 심볼과 HEXA
 await show(0); await open("symbols"); ok("빈 심볼", await guide() === "장착한 심볼이 없습니다", await guide()); await open("hexa"); ok("빈 HEXA", await guide() === "활성화된 HEXA 코어가 없습니다", await guide());
 await show(5); nexon.answers = { "symbol-equipment": refuse("OPENAPI00009") }; await open("symbols"); ok("심볼을 받지 못함", await guide() === "아직 불러온 심볼이 없습니다" && await notice() !== "", await guide()); await shot("symbols-failed-1200");
@@ -501,6 +508,15 @@ nexon.answers = {}; await open("overview"); calledNames = await calledBy(() => o
 await show(17); nexon.answers = { "skill-4": { status: 0 } }; await open("skills"); ok("끊겨도 받은 묶음이 남음", (await titles()).startsWith("6차 스킬6개") && (await notice()).includes("네트워크"), await titles());
 await show(18); nexon.answers = { "*": { body: "{}" } }; await click("#tab-skills"); await sleep(300); ok("받는 동안의 껍데기", await guide() === "스킬을 불러오는 중" && await text("#panel-skills h2") === "시험18", await guide()); await idle(); ok("배운 스킬이 없음", await guide() === "배운 스킬이 없습니다", await guide());
 await show(19); await click("#tab-skills"); await sleep(500); await show(20); await sleep(1500); ok("늦게 온 스킬이 붙지 않음", await ev("document.querySelectorAll('.skill-group').length") === 0);
+const answer503 = async () => { for (const requestId of held.splice(0)) await cdp("Fetch.fulfillRequest", { requestId, responseCode: 503 }); await cdp("Fetch.disable"); };
+const pauseSkill = () => cdp("Fetch.enable", { patterns: [{ urlPattern: "*/fragments/skill-6" }] });
+await show(22); await pauseSkill(); calledNames = await calledBy(async () => { const before = nexon.calls.length; await click("#tab-skills"); for (let i = 0; i < 100 && (nexon.calls.length - before < 12 || held.length === 0); i++) await sleep(50); await answer503(); await idle(); });
+ok("우리 서버가 스킬을 그리지 못함", calledNames === SKILLS && await guide() === "아직 불러온 스킬이 없습니다" && (await notice()).includes("그리지 못"), `${calledNames} ${await guide()} ${await notice()}`);
+await open("overview"); calledNames = await calledBy(() => open("skills")); ok("다시 열면 받아 둔 스킬을 그리기만", calledNames === "" && await ev(groupsShown(10)) && await notice() === "", calledNames);
+await pauseSkill(); calledNames = await calledBy(async () => { await refresh(); await until(`document.querySelector("#refresh").disabled`); for (let i = 0; i < 100 && held.length === 0; i++) await sleep(50); await answer503(); await idle(); }); const refreshed = calledNames.split(",").length;
+calledNames = await calledBy(async () => { await click("#refresh"); await idle(); }); ok("새로고침도 그리지 못한 것은 넥슨을 부르지 않음", refreshed + (calledNames && calledNames.split(",").length) === 12 && !calledNames.includes("skill-6") && await notice() === "", `${refreshed} ${calledNames} ${await notice()}`);
+await show(23); await cdp("Network.setBlockedURLs", { urls: [`${BASE}/fragments/skill-*`, `${BASE}/fragments/link-skill`] }); calledNames = await calledBy(async () => { for (let i = 0; i < 5; i++) { await open("skills"); await open("overview"); } await cdp("Network.setBlockedURLs", { urls: [] }); await open("skills"); });
+ok("거듭 열어도 스킬은 모두 한 번씩", calledNames === SKILLS && await ev(groupsShown(10)), calledNames);
 
 // 일정
 const entries = () => ev(`[...document.querySelectorAll(".bosses .entries > li")].filter(x => x.checkVisibility()).length`);
@@ -517,6 +533,10 @@ calledNames = await calledBy(async () => { await returnToWindow(); await open("o
 await later(24 * 60); calledNames = await calledBy(async () => { await returnToWindow(); await sleep(300); await idle(); }); ok("날이 바뀌면 빈 일정도 그대로", calledNames === "basic,scheduler,stat" && await guide() === "등록된 스케줄러 항목이 없습니다", `${calledNames} ${await guide()}`);
 nexon.answers = {}; await refresh(); await idle(); ok("다시 받으면 일정이 보임", await entries() === 4, await entries()); await click("[data-filter=worth]"); nexon.answers = { stat: { body: "{}" } }; await refresh(); await idle(); ok("스탯이 풀리지 않으면 앞의 스탯으로", (await notice()).includes("해석하지 못") && await ev(`document.querySelector("[data-filter=worth]")?.ariaPressed`) === "true", await notice());
 nexon.answers = {}; await open("overview"); ok("오늘 일정은 개요에", await drawnOverview(["주간 보스 결정석 11개 남음"])); await later(24 * 60); await open("equipment"); await open("overview"); ok("어제 일정은 개요에 없음", await until(`!document.querySelector("#panel-overview .diagnostics").textContent.includes("결정석")`), await text("#panel-overview .diagnostics"));
+await show(5); await open("scheduler"); await later(); await open("overview"); nexon.answers = { scheduler: { wait: 600 } }; await click("#tab-scheduler"); await sleep(200); await go(6); nexon.answers = {};
+calledNames = await calledBy(async () => { await go(5); await idle(); }); ok("받다가 옮겨 가 끊긴 일정은 돌아오면 다시 받음", calledNames === "scheduler", calledNames);
+await later(); await open("overview"); await cdp("Fetch.enable", { patterns: [{ urlPattern: "*/fragments/scheduler" }] }); await click("#tab-scheduler"); for (let i = 0; i < 100 && held.length === 0; i++) await sleep(50); await go(6); held.length = 0; await cdp("Fetch.disable");
+calledNames = await calledBy(async () => { await go(5); await idle(); }); ok("그리다가 옮겨 가도 다시 받음", calledNames === "scheduler", calledNames);
 
 // 길고 많은 자료로 폭마다. 휴대폰 폭에서는 문서를 밀어도 탭 줄이 남는다.
 await show(3); for (const page of ["equipment", "skills", "symbols", "hexa", "expiration", "scheduler"]) await open(page);
@@ -530,7 +550,12 @@ for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 6
         ok(`${page} ${w} 탭 줄이 남음`, await ev(`(() => { const tab = document.querySelector("#tab-${page}"), r = tab.getBoundingClientRect(); return scrollY > 0 && r.top >= 0 && r.bottom <= 48 && tab.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()`)); if (w !== 320) await shot(`${page}-${w}-down`);
     }
 }
-await size(360, 740); await click("#tab-skills"); await ev(`scrollTo(0, 0); document.querySelectorAll(".skill")[5].click()`); await nextFrame();
+await click("#tab-skills");
+for (const [w, h] of [[390, 664], [360, 740], [360, 640]]) {
+    await size(w, h); await ev(`document.querySelector(".skill").click(); scrollTo(0, 0)`); await nextFrame();
+    ok(`설명이 길어도 첫 줄의 스킬이 보임 ${w}x${h}`, await ev(`(() => { const [skill, detail] = [".skill", ".skill-detail"].map(x => document.querySelector(x)), r = skill.getBoundingClientRect(); return detail.scrollHeight > detail.clientHeight && r.bottom <= detail.getBoundingClientRect().top && skill.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 2)); })()`), await ev(`[".skill", ".skill-detail"].map(x => document.querySelector(x).getBoundingClientRect()).map(r => r.top + "~" + r.bottom).join()`)); await shot(`skills-long-${w}x${h}`);
+}
+await size(360, 740); await ev(`scrollTo(0, 0); document.querySelectorAll(".skill")[5].click()`); await nextFrame();
 const boxes = `const box = x => x.getBoundingClientRect(), detail = box(document.querySelector(".skill-detail")), bar = box(document.querySelector("#panel-skills .experience"))`;
 ok("설명 칸은 경험치 바 위", await ev(`(() => { ${boxes}; return Math.abs(detail.bottom - bar.top) < 1 && bar.bottom === innerHeight; })()`));
 await ev(`[...document.querySelectorAll(".skill")].at(-1).scrollIntoView({ block: "nearest" })`); await nextFrame(); ok("마지막 스킬도 가려지지 않음", await ev(`(() => { ${boxes}; return box([...document.querySelectorAll(".skill")].at(-1)).bottom <= detail.top; })()`)); await shot("skills-360-last");

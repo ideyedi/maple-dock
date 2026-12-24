@@ -165,6 +165,7 @@ export const isRecent = (time, now = Date.now()) => now - time < UPDATE_INTERVAL
 /**
  * 한꺼번에 부르고(보내는 때는 callNexon 이 정한다) 결과는 names 의 차례로 하나씩 take 에 넘긴다.
  * 그 자료만의 오류면 나머지를 마저 받는다. 계속해도 소용없는 오류면 아직 보내지 않은 것을 그만두고, 보낸 것까지만 받는다.
+ * take 가 그런 오류를 내면 남은 결과는 넘기지 않지만, 보낸 것이 모두 올 때까지는 기다린다.
  * take 가 돌려준 것과 오류를 함께 돌려준다.
  */
 export async function receiveEach(names, call, take = (name, result) => result) {
@@ -190,7 +191,9 @@ export async function receiveEach(names, call, take = (name, result) => result) 
             received[name] = await take(name, answer.result);
         } catch (error) {
             fail(error);
-            if (!error.isLimited) break;
+            if (error.isLimited) continue;
+            await Promise.all(calls);
+            break;
         }
     }
     return { received, failure };

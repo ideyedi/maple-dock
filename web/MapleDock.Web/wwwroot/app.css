@@ -586,11 +586,15 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
     /* 이보다 작으면 iOS 가 입력칸을 누를 때 화면을 확대한다. */
     #key, .skill-search input { height: 36px; font-size: 16px; }
     .skill-search { width: 100%; }
+    /* 묶음 버튼은 한 줄로 두고 옆으로 민다. 여러 줄이면 목록이 아래로 밀려 설명에 가린다. */
+    .skill-tools .choices { flex-wrap: nowrap; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: thin; }
+    .skill-tools .choice { flex: none; }
+    .skill-tools .choice:focus-visible { outline-offset: -2px; }
     .skill-panes { display: block; }
-    /* 설명은 화면 아래에 붙여 두어 칸을 누를 때마다 보인다. 목록의 끝에서는 제자리에 놓인다. */
-    .skill-detail { position: sticky; bottom: 36px; max-height: 40vh; overflow-y: auto; background: var(--background); }
+    /* 설명은 화면 아래에 붙여 두어 칸을 누를 때마다 보인다. 목록의 끝에서는 제자리에 놓인다. 처음에도 첫 줄이 보이는 높이다. */
+    .skill-detail { position: sticky; bottom: 36px; max-height: 30svh; overflow-y: auto; background: var(--background); }
     .skill-panes > .skill-detail { padding: 0 0 8px; }
-    .skill { scroll-margin-bottom: calc(40vh + 44px); }
+    .skill { scroll-margin-bottom: calc(30svh + 44px); }
 }
 /* 가로로 들어 옆에 둘 자리가 있으면 설명을 목록 옆에 붙여 둔다. 아래에 붙이면 목록을 거의 가린다. */
 @media (max-height: 500px) {
