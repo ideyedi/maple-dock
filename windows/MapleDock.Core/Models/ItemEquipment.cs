@@ -15,8 +15,48 @@ public sealed record ItemEquipment(
         Named(json.Items("item_equipment", EquippedItem.Read)),
         [.. Enumerable.Range(1, 3).Select(number => Named(json.OptionalItems($"item_equipment_preset_{number}", EquippedItem.Read) ?? []))]);
 
+    /// <summary>프리셋 1~3 의 장비. 다른 번호면 비어 있다.</summary>
+    public IReadOnlyList<EquippedItem> Preset(int number) => number >= 1 && number <= Presets.Count ? Presets[number - 1] : [];
+
+    public string PresetTitle(int number) => number == ActivePreset ? $"프리셋 {number} 적용 중" : $"프리셋 {number}";
+
+    /// <summary>적용 중인 프리셋과 몇 자리가 다른지 적은 말.</summary>
+    public string DifferenceText(int number)
+    {
+        if (ActivePreset is not { } active || number == active) return "지금 적용 중인 장비입니다.";
+        var differing = DifferingSlots(Preset(number), Preset(active));
+        return differing == 0 ? $"프리셋 {active}과 같습니다." : $"프리셋 {active}과 다른 자리 {differing}곳을 점으로 표시했습니다.";
+    }
+
+    /// <summary>한 자리의 장비를 프리셋 셋에서 나란히 견준다.</summary>
+    public IReadOnlyList<PresetComparison> ComparePresets(string? slot) =>
+    [
+        .. Enumerable.Range(1, 3).Select(number =>
+        {
+            var item = Preset(number).FirstOrDefault(candidate => candidate.Slot == slot);
+            return new PresetComparison(
+                number == ActivePreset ? $"{number} 적용 중" : $"{number}",
+                item?.Name ?? "비어 있음",
+                item?.StarforceText ?? "",
+                item?.Potential?.Grade ?? "");
+        }),
+    ];
+
+    private static int DifferingSlots(IReadOnlyList<EquippedItem> left, IReadOnlyList<EquippedItem> right) =>
+        left.Concat(right).Select(item => item.Slot).Distinct(StringComparer.Ordinal)
+            .Count(slot => !EquippedItem.IsSameGear(
+                left.FirstOrDefault(item => item.Slot == slot),
+                right.FirstOrDefault(item => item.Slot == slot)));
+
     /// <summary>자리나 이름이 비어 온 장비는 놓을 곳이 없어 뺀다.</summary>
     private static List<EquippedItem> Named(List<EquippedItem> items) => [.. items.Where(item => item.Slot.Length > 0 && item.Name.Length > 0)];
+}
+
+/// <summary>한 자리의 장비를 프리셋끼리 견준 한 줄. 스타포스나 잠재능력이 없으면 빈칸이다.</summary>
+public sealed record PresetComparison(string Label, string Name, string StarforceText, string Grade)
+{
+    public bool HasStarforce => StarforceText.Length > 0;
+    public bool HasGrade => Grade.Length > 0;
 }
 
 /// <summary>잠재능력. 줄의 내용까지 같아야 같은 것으로 본다.</summary>
@@ -88,6 +128,18 @@ public sealed class EquippedItem
     public required string? SoulOption { get; init; }
     /// <summary>기간제 장비가 아니면 null.</summary>
     public required ItemExpiry? Expiry { get; init; }
+
+    /// <summary>"★22"처럼 짧게. 스타포스가 없으면 빈칸.</summary>
+    public string StarforceText => Starforce > 0 ? $"★{Starforce}" : "";
+
+    /// <summary>이름, 스타포스, 잠재능력이 같으면 같은 장비로 본다. 둘 다 비어 있어도 같다.</summary>
+    public static bool IsSameGear(EquippedItem? a, EquippedItem? b) =>
+        (a is null && b is null)
+        || (a is not null && b is not null
+            && a.Name == b.Name
+            && a.Starforce == b.Starforce
+            && Equals(a.Potential, b.Potential)
+            && Equals(a.AdditionalPotential, b.AdditionalPotential));
 
     internal static EquippedItem Read(JsonElement json) => new()
     {

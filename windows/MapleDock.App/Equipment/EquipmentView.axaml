@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:equipment="using:MapleDock.App.Equipment"
              xmlns:shared="using:MapleDock.App.Shared"
+             xmlns:models="using:MapleDock.Core.Models"
              x:Class="MapleDock.App.Equipment.EquipmentView"
              x:DataType="equipment:EquipmentModel">
   <!-- 넓으면 좌우로, 좁으면(옥션을 옆에 열었을 때) 위아래로 나눈다. 배치는 코드에서 폭을 보고 바꾼다. -->
@@ -143,13 +144,13 @@
         <ContentControl Content="{Binding SelectedDetail}"
                         IsVisible="{Binding SelectedDetail, Converter={x:Static ObjectConverters.IsNotNull}}">
           <ContentControl.ContentTemplate>
-            <DataTemplate x:DataType="equipment:ItemDetailModel">
+            <DataTemplate x:DataType="models:ItemDetail">
               <Border Classes="panel">
                 <StackPanel Spacing="16">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
               <Border Width="84" Height="84" Padding="12" CornerRadius="10"
                       Background="{StaticResource BackgroundBrush}"
-                      BorderBrush="{Binding GradeBorderBrush}" BorderThickness="1.5">
+                      BorderBrush="{Binding Grade, Converter={x:Static shared:ThemeBrushes.GradeToBorder}}" BorderThickness="1.5">
                 <shared:RemoteImage Address="{Binding Icon}" Width="60" Height="60"
                                     RenderOptions.BitmapInterpolationMode="None" />
               </Border>
@@ -189,7 +190,7 @@
                   <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="equipment:ItemOptionRow">
+                  <DataTemplate x:DataType="models:ItemOptionRow">
                     <shared:BaselineGrid ColumnDefinitions="96,1.5*,*,*,*,*" ColumnSpacing="4">
                       <TextBlock Text="{Binding Label}" />
                       <TextBlock Grid.Column="1" Classes="number" FontWeight="Medium" Text="{Binding Total}" HorizontalAlignment="Right" />
@@ -209,11 +210,11 @@
                 <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="equipment:PotentialSectionModel">
+                <DataTemplate x:DataType="models:PotentialSection">
                   <StackPanel Spacing="4">
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                      <Border Width="8" Height="8" CornerRadius="2" Background="{Binding GradeBrush}" VerticalAlignment="Center" />
-                      <TextBlock Classes="section" Foreground="{Binding GradeBrush}" Text="{Binding Title}" />
+                      <Border Width="8" Height="8" CornerRadius="2" Background="{Binding Grade, Converter={x:Static shared:ThemeBrushes.GradeToText}}" VerticalAlignment="Center" />
+                      <TextBlock Classes="section" Foreground="{Binding Grade, Converter={x:Static shared:ThemeBrushes.GradeToText}}" Text="{Binding Title}" />
                     </StackPanel>
                     <ItemsControl ItemsSource="{Binding Lines}">
                       <ItemsControl.ItemsPanel>
@@ -251,12 +252,12 @@
               <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="equipment:PresetComparisonRow">
+              <DataTemplate x:DataType="models:PresetComparison">
                 <shared:BaselineGrid ColumnDefinitions="68,*,Auto,Auto" ColumnSpacing="12">
                   <TextBlock Classes="secondary" Text="{Binding Label}" />
                   <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="2" Classes="number" Text="{Binding StarforceText}" Foreground="{StaticResource StarBrush}" IsVisible="{Binding HasStarforce}" />
-                  <TextBlock Grid.Column="3" Text="{Binding GradeText}" Foreground="{Binding GradeBrush}" IsVisible="{Binding HasGrade}" />
+                  <TextBlock Grid.Column="3" Text="{Binding Grade}" Foreground="{Binding Grade, Converter={x:Static shared:ThemeBrushes.GradeToText}}" IsVisible="{Binding HasGrade}" />
                 </shared:BaselineGrid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

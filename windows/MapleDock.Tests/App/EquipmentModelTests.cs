@@ -1,0 +1,77 @@
+using MapleDock.App.Equipment;
+using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
+
+namespace MapleDock.Tests.App;
+
+public class EquipmentModelTests
+{
+    private const string Weapon = """
+        "item_equipment_slot":"무기","item_equipment_part":"아대","item_name":"시험 무기","starforce":"22","potential_option_grade":"레전드리","potential_option_1":"공격력 +12%"
+        """;
+
+    [Fact]
+    public void 프리셋을_고르면_적용_중인_것과_다른_자리를_센다()
+    {
+        var model = new EquipmentModel(Read($$"""
+            {"preset_no":1,"item_equipment":[],
+             "item_equipment_preset_1":[{ {{Weapon}} },{"item_equipment_slot":"모자","item_name":"모자"},{"item_equipment_slot":"망토","item_name":"망토"}],
+             "item_equipment_preset_2":[{ {{Weapon.Replace("+12%", "+9%", StringComparison.Ordinal)}} },{"item_equipment_slot":"모자","item_name":"모자","starforce":"1"},{"item_equipment_slot":"벨트","item_name":"벨트"}],
+             "item_equipment_preset_3":[{"item_equipment_slot":"망토","item_name":"망토"},{ {{Weapon}} },{"item_equipment_slot":"모자","item_name":"모자"}]}
+            """));
+        Assert.Equal(["프리셋 1 적용 중", "프리셋 2", "프리셋 3"], model.PresetTabs.Select(tab => tab.Title));
+        Assert.Equal("지금 적용 중인 장비입니다.", model.DifferenceText);
+        Assert.Empty(Differing(model));
+        Assert.Equal(
+            [("1 적용 중", "시험 무기", "★22", "레전드리"), ("2", "시험 무기", "★22", "레전드리"), ("3", "시험 무기", "★22", "레전드리")],
+            model.Comparisons.Select(row => (row.Label, row.Name, row.StarforceText, row.Grade)));
+
+        // 잠재능력의 줄, 스타포스, 있고 없음이 다르면 다른 장비다.
+        model.SelectPresetCommand.Execute(2);
+        Assert.Equal("프리셋 1과 다른 자리 4곳을 점으로 표시했습니다.", model.DifferenceText);
+        Assert.Equal(["모자", "무기", "벨트", "망토"], Differing(model));
+
+        // 온 차례만 다르면 같다.
+        model.SelectPresetCommand.Execute(3);
+        Assert.Equal("프리셋 1과 같습니다.", model.DifferenceText);
+        Assert.Empty(Differing(model));
+
+        model.SelectSlotCommand.Execute("벨트");
+        Assert.Null(model.SelectedDetail);
+        Assert.Equal("벨트 자리가 비어 있습니다.", model.EmptyDetailText);
+        Assert.Equal(["비어 있음", "벨트", "비어 있음"], model.Comparisons.Select(row => row.Name));
+        Assert.All(model.Comparisons, row => Assert.False(row.HasStarforce || row.HasGrade));
+    }
+
+    [Fact]
+    public void 적용_중인_프리셋을_모르면_견준_결과를_말하지_않는다()
+    {
+        var model = new EquipmentModel(Read($$"""{"item_equipment":[],"item_equipment_preset_1":[{ {{Weapon}} }]}"""));
+        Assert.Equal((1, "프리셋 1"), (model.Preset, model.PresetTabs[0].Title));
+        model.SelectPresetCommand.Execute(2);
+        Assert.Equal("지금 적용 중인 장비입니다.", model.DifferenceText);
+        Assert.Equal(["1", "2", "3"], model.Comparisons.Select(row => row.Label));
+    }
+
+    [Fact]
+    public void 장비_상세의_옵션_표는_붙은_옵션만_나누어_적는다()
+    {
+        var detail = new EquipmentModel(Read($$"""
+            {"item_equipment":[],"item_equipment_preset_1":[{ {{Weapon}},"scroll_upgrade":"8","scroll_upgradeable_count":"1","date_expire":"2030-01-02T23:59+09:00","soul_name":"시험 소울",
+              "additional_potential_option_grade":"에픽","additional_potential_option_1":"LUK +4%",
+              "item_total_option":{"luk":"150","all_stat":"6","boss_damage":"30","max_hp":"0"},"item_base_option":{"luk":"60","boss_damage":"30"},
+              "item_add_option":{"luk":"20","all_stat":"6"},"item_etc_option":{"luk":"30"},"item_starforce_option":{"luk":"40"} }]}
+            """)).SelectedDetail!;
+        Assert.Equal(("시험 무기", "아대 · 주문서 8회, 남은 횟수 1", "2030년 1월 2일 23:59까지"), (detail.Name, detail.Summary, detail.ExpiryText));
+        Assert.Equal(["★★★★★", "★★★★★", "★★★★★", "★★★★★", "★★"], detail.StarGroups);
+        Assert.Equal(
+            [new("LUK", "+150", "60", "20", "30", "40"), new("올스탯", "+6%", "", "6%", "", ""), new("보스 데미지", "+30%", "30%", "", "", "")],
+            detail.Options);
+        Assert.Equal(["잠재능력 레전드리: 공격력 +12%", "에디셔널 잠재능력 에픽: LUK +4%"], detail.Potentials.Select(part => $"{part.Title}: {string.Join(',', part.Lines)}"));
+        Assert.Equal((true, false), (detail.HasSoul, detail.HasSoulOption));
+    }
+
+    private static ItemEquipment Read(string json) => Endpoint.Character(CharacterResource.ItemEquipment, "x").Decode(Stub.Utf8(json));
+
+    private static IEnumerable<string?> Differing(EquipmentModel model) => model.Slots.Where(cell => cell.Differs).Select(cell => cell.Slot);
+}
