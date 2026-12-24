@@ -4,6 +4,10 @@
     <RequiresAspNetWebAssets>false</RequiresAspNetWebAssets>
     <!-- SDK 의 기본 목록에 서체가 없다. 압축하면 1.4MB 가 320KB 로 준다. -->
     <CompressionIncludePatterns>**/*.ttf</CompressionIncludePatterns>
+    <!-- 이미지는 그 CPU 의 기계어까지 넣어 게시한다(Dockerfile). 플랫폼을 -r 로 넘기면 Core 에도 걸려 windows 의 잠금 파일과 어긋난다. -->
+    <RuntimeIdentifiers>linux-x64</RuntimeIdentifiers>
+    <RuntimeIdentifier Condition="'$(ImageRuntime)' != ''">$(ImageRuntime)</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
   </PropertyGroup>
   <ItemGroup>
     <!-- 웹은 저장하지 않는다. Core 에 딸려 오는 SQLite 의 플랫폼별 파일(32MB)은 뺀다. -->

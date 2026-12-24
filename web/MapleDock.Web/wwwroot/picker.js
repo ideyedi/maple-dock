@@ -74,8 +74,9 @@ export function setBasic({ label }, name, level) {
     update();
 }
 
-export function setLook(character, address) {
-    looks.set(character.label, address);
+/** 배너와 같은 방법(CORS)으로 불러야 브라우저가 받아 둔 것을 함께 쓴다. */
+export function setLook(character, { crossOrigin, src }) {
+    looks.set(character.label, { crossOrigin, src });
     // 그사이 목록을 다시 불러왔으면 카드가 새것으로 바뀌어 있다.
     const current = characters.find(item => item.label === character.label);
     if (current) showLook(current);
@@ -121,10 +122,8 @@ export function press(button) {
 }
 
 function showLook({ label, card }) {
-    const address = looks.get(label);
-    if (!address) return;
-    const look = card.querySelector(".look");
-    look.src = address;
+    if (!looks.has(label)) return;
+    const look = Object.assign(card.querySelector(".look"), looks.get(label));
     look.hidden = false;
     card.querySelector(".job").hidden = true;
 }

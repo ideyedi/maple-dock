@@ -70,6 +70,8 @@
         </section>
         <Guide Id="loading" Title="캐릭터를 불러오는 중" />
         <Guide Id="offline" Title="연결하지 못했습니다" Text="네트워크를 확인하고 다시 받아 주세요." Image="@Assets["empty/offline.webp"]" Action="다시 받기" ActionName="sync" />
+        @* 까닭은 app.js 가 적는다. *@
+        <Guide Id="list-failed" Title="캐릭터를 불러오지 못했습니다" Text="" Image="@Assets["empty/offline.webp"]" Action="다시 받기" ActionName="sync" />
         <Guide Id="no-characters" Title="캐릭터가 없습니다" Image="@Assets["empty/character.webp"]" Action="계정 캐릭터 불러오기" ActionName="sync" />
         <div id="picker" hidden></div>
         <section id="character" aria-label="캐릭터" hidden>

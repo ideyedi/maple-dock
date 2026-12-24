@@ -31,6 +31,8 @@ resource "google_cloud_run_v2_service" "web" {
       resources {
         # 요청을 처리할 때만 CPU 값을 낸다.
         cpu_idle = true
+        # 꺼져 있다 켜질 때만 CPU 를 더 받아 첫 화면이 빨리 뜬다.
+        startup_cpu_boost = true
 
         limits = {
           cpu    = "1"

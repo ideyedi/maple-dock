@@ -278,7 +278,8 @@ function load(address) {
 
 async function cut(address) {
     const enough = new AbortController();
-    const response = await fetch(HOMEPAGE + address, { redirect: "error", signal: AbortSignal.any([enough.signal, AbortSignal.timeout(60_000)]) });
+    setTimeout(() => enough.abort(new DOMException("", "TimeoutError")), 60_000);
+    const response = await fetch(HOMEPAGE + address, { redirect: "error", signal: enough.signal });
     if (!response.ok) throw new TypeError(`HTTP ${response.status}`);
     if (address === BOARD) {
         const pixels = await cutPng(response.body, ICONS);
@@ -517,6 +518,6 @@ async function openPng(body) {
 - `character.js` 의 변경(10장)과 창으로 돌아올 때 받는 것, 항목 500개의 상한은 만들어 보지 않았다.
 - 4장의 뼈대와 9장의 색과 배치를 Razor 가 그린 실제 조각에 입혀 보지 않았다.
 - 웹 조각을 실제 응답으로 그려 보지 않았다. 콘텐츠와 보스가 몇 개 오는지, 한 난이도를 끝냈을 때 다른 난이도도 완료로 오는지 모른다.
-- Safari, Firefox, 휴대폰의 메모리와 시간. `DecompressionStream` 과 `popover` 를 지원하는 버전은 틀이 이미 쓰는 `AbortSignal.any` 와 비슷할 것으로 짐작한다.
+- Safari, Firefox, 휴대폰의 메모리와 시간. `DecompressionStream` 은 Safari 16.4, `popover` 는 17 부터로 알고 있다. 틀은 17.4 전의 Safari 에서도 돌게 `AbortSignal.any` 를 쓰지 않는다.
 - 연결을 끊은 공지 그림을 다음에 캐시에서 쓰는지는 Chrome 에서만 보았다. 다른 브라우저는 다시 받을 수 있다.
 - 체크한 상자의 모양은 데스크톱 그림에 없다. 테마대로 주황 바탕에 어두운 체크(`--on-maple`)로 짐작했다.

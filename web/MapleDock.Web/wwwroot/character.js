@@ -1,4 +1,4 @@
-import { watchBanner } from "./banner.js";
+import { isLook, watchBanner } from "./banner.js";
 import { watchGear } from "./equipment.js";
 import { render } from "./fragments.js";
 import { callNexon, messageOf } from "./nexon.js";
@@ -8,6 +8,8 @@ const PAGES = {
     overview: ["basic", "stat"],
     equipment: ["basic", "item-equipment"],
 };
+/** 받아 둔 채로 남길 캐릭터 수. 보고 있는 캐릭터도 센다. */
+const MAX_SEEN = 5;
 
 const element = id => document.getElementById(id);
 const screen = element("character");
@@ -19,39 +21,92 @@ const guides = ["page-loading", "page-empty", "page-offline"].map(element);
 
 /** 보고 있는 캐릭터. 다른 캐릭터를 열면 새로 만든다. */
 let view;
+/** 앞서 본 캐릭터가 받아 둔 것과 떼어 낸 화면. ocid 로 찾고, 본 지 오래된 것이 앞이다. 이 창의 메모리에만 있다. */
+const seen = new Map();
 
-/** 보던 캐릭터를 다시 열면 받아 둔 화면을 그대로 보인다. onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림의 주소를, onRejectedKey 는 키가 거절된 까닭을 받는다. */
-export function open(ocid, { onBasic, onLook, onRejectedKey }) {
-    if (view?.ocid !== ocid) close();
-    view ??= {
-        ocid, onBasic, onLook, onRejectedKey,
-        closing: new AbortController(),
-        page: "overview",
-        responses: {},
-        times: {},
-        fetching: new Set(),
-        turn: Promise.resolve(),
-        error: undefined,
-    };
+/** 앞서 본 캐릭터를 다시 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
+export function open({ ocid, name, level }, { onBasic, onLook, onRejectedKey }) {
+    if (view?.ocid !== ocid) {
+        leave();
+        const last = seen.get(ocid);
+        const { panels = {}, ...kept } = last && matches(last.responses, name, level) ? last : { page: "overview", responses: {}, times: {}, scrolled: {} };
+        seen.delete(ocid);
+        if (seen.size === MAX_SEEN) seen.delete(seen.keys().next().value);
+        view = {
+            ...kept,
+            ocid, onBasic, onLook, onRejectedKey,
+            closing: new AbortController(),
+            fetching: new Set(),
+            turn: Promise.resolve(),
+            error: undefined,
+        };
+        // 배너의 자리는 다시 붙은 것을 banner.js 의 ResizeObserver 가 보고 정한다.
+        for (const [page, content] of Object.entries(panels)) panel(page).append(content);
+    }
     select(view.page);
     tabs.find(tab => tab.dataset.page === view.page).focus({ preventScroll: true });
 }
 
+function matches({ basic }, name, level) {
+    const { character_name, character_level } = JSON.parse(basic);
+    return character_name === name && character_level === level;
+}
+
+/** 보던 것과 남겨 둔 것을 모두 버린다. */
 export function close() {
+    drop();
+    seen.clear();
+}
+
+/** 목록에서 사라진 캐릭터를 버린다. */
+export function keepOnly(ocids) {
+    for (const ocid of seen.keys()) {
+        if (!ocids.includes(ocid)) seen.delete(ocid);
+    }
+    if (view && !ocids.includes(view.ocid)) drop();
+}
+
+/** 다른 캐릭터로 옮겨 간다. 하나라도 받았으면 화면을 떼어 남겨 둔다. */
+function leave() {
+    if (!view) return;
+    const { ocid, page, responses, times, scrolled } = view;
+    if (Object.keys(times).length > 0) {
+        const panels = {};
+        for (const name of Object.keys(PAGES)) {
+            panels[name] = new DocumentFragment();
+            panels[name].append(...panel(name).childNodes);
+        }
+        seen.set(ocid, { page, responses, times, scrolled, panels });
+    }
+    drop();
+}
+
+/** 받던 것을 끊고 화면을 비운다. */
+function drop() {
     view?.closing.abort();
     view = undefined;
     for (const page of Object.keys(PAGES)) panel(page).replaceChildren();
 }
 
 const panel = page => element(`panel-${page}`);
+const scrolls = page => [...panel(page).querySelectorAll(".scroll")];
 
-/** 받아 둔 화면이 있으면 그대로 보이고, 처음 여는 탭만 받는다. */
+/** 받아 둔 화면이 있으면 보던 자리까지 그대로 보이고, 처음 여는 탭만 받는다. */
 function select(page) {
     view.page = page;
     view.error = undefined;
     if (!view.times[page]) fetchPage(page);
     update();
+    const at = view.scrolled[page];
+    if (!at) return;
+    window.scrollTo(0, at.top);
+    for (const [index, box] of scrolls(page).entries()) box.scrollTop = at.boxes[index];
 }
+
+// 화면을 떼거나 숨기면 자리를 잃어 밀 때마다 적어 둔다. 칸의 scroll 은 위로 퍼지지 않아 내려올 때 듣는다. 휴대폰 폭에서는 칸 대신 문서를 민다.
+document.addEventListener("scroll", () => {
+    if (view && !screen.hidden) view.scrolled[view.page] = { top: window.scrollY, boxes: scrolls(view.page).map(box => box.scrollTop) };
+}, { capture: true, passive: true });
 
 /** 앞의 받기가 끝나기를 기다렸다가 받는다. 다른 캐릭터로 옮겨 갔으면 늦게 온 것을 버린다. */
 function fetchPage(page, { isRefresh = false } = {}) {
@@ -79,14 +134,14 @@ function fetchPage(page, { isRefresh = false } = {}) {
 }
 
 async function receive(mine, page, isRefresh) {
-    // 하나가 실패하면 차례를 기다리던 나머지도 보내지 않는다.
+    const { signal } = mine.closing;
+    // 하나가 실패하면 차례를 기다리던 나머지는 보내지 않는다.
     const failing = new AbortController();
-    const signal = AbortSignal.any([mine.closing.signal, failing.signal]);
     const query = new URLSearchParams({ ocid: mine.ocid });
     const wanted = PAGES[page].filter(name => isRefresh || !(name in mine.responses));
     const responses = { ...mine.responses };
     try {
-        await Promise.all(wanted.map(async name => responses[name] = await callNexon(`character/${name}?${query}`, signal)));
+        await Promise.all(wanted.map(async name => responses[name] = await callNexon(`character/${name}?${query}`, signal, { stopping: failing.signal })));
     } catch (error) {
         failing.abort();
         throw error;
@@ -111,7 +166,9 @@ function show(content) {
     if (gear) watchGear(gear);
     const look = content.querySelector(".look");
     const { onLook } = view;
-    look?.addEventListener("load", () => onLook(look.src), { once: true });
+    look?.addEventListener("load", () => {
+        if (isLook(look)) onLook(look);
+    }, { once: true });
     const scrolled = panel(page).querySelector(".scroll")?.scrollTop;
     panel(page).replaceChildren(content);
     if (scrolled) panel(page).querySelector(".scroll").scrollTop = scrolled;

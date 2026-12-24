@@ -11,10 +11,14 @@ const keyError = element("key-error");
 const syncButton = element("sync");
 const tools = element("tools");
 const libraryError = element("library-error");
-const screens = ["key-setup", "loading", "offline", "no-characters", "picker", "character"].map(element);
+const screens = ["key-setup", "loading", "offline", "list-failed", "no-characters", "picker", "character"].map(element);
+
+/** 서버는 한동안 부르지 않으면 꺼진다. 이보다 오래 다른 탭에 있다 돌아오면 미리 깨운다. */
+const AWAY = 5 * 60 * 1000;
 
 /** 받는 중인 캐릭터 목록. 새로 부르면 앞의 것을 버린다. */
 let syncing;
+let leftAt;
 
 // 서체는 주소의 지문을 서버만 알아 CSS 대신 여기서 알린다. 그 글자가 화면에 나올 때 받는다.
 document.fonts.add(new FontFace("Maplestory", `url("${document.body.dataset.font}")`, { weight: "700", display: "swap" }));
@@ -33,9 +37,9 @@ function openPicker(world) {
 function openCharacter(chosen) {
     show("character");
     picker.setActive(chosen);
-    character.open(chosen.ocid, {
+    character.open(chosen, {
         onBasic: (name, level) => picker.setBasic(chosen, name, level),
-        onLook: address => picker.setLook(chosen, address),
+        onLook: look => picker.setLook(chosen, look),
         onRejectedKey: forgetKey,
     });
 }
@@ -54,6 +58,7 @@ async function sync() {
         const [content, labels] = await Promise.all([render("characters", numbered, mine.signal), Promise.all(ocids.map(labelOf))]);
         if (syncing !== mine) return;
         picker.fill(content, ocids, labels);
+        character.keepOnly(ocids);
         if (picker.isEmpty()) {
             character.close();
             show("no-characters");
@@ -68,8 +73,13 @@ async function sync() {
             forgetKey(error.message);
             return;
         }
-        libraryError.textContent = messageOf(error);
-        if (isFirst) show(error.isOffline ? "offline" : "no-characters");
+        if (isFirst && !error.isOffline) {
+            element("list-failed").querySelector("p").textContent = messageOf(error);
+            show("list-failed");
+        } else {
+            libraryError.textContent = messageOf(error);
+            if (isFirst) show("offline");
+        }
     }
     if (syncing === mine) syncButton.disabled = false;
 }
@@ -129,6 +139,15 @@ element("picker").addEventListener("click", event => {
     if (chosen) openCharacter(chosen);
 });
 for (const button of [syncButton, ...document.querySelectorAll("[data-action=sync]")]) button.addEventListener("click", sync);
+
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+        leftAt = Date.now();
+    } else if (hasKey() && Date.now() - leftAt >= AWAY) {
+        // 빈 목록을 그리게 해 서버만 깨운다. 실패해도 할 일이 없다.
+        render("characters", '{"account_list":[]}').catch(() => {});
+    }
+});
 
 allowSaving();
 if (hasKey()) sync();
