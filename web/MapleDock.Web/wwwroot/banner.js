@@ -80,7 +80,7 @@ function stacked(width, text, face) {
     };
 }
 
-/** 넥슨은 그림을 만들지 못하면 오류 대신 크기가 다른 회색 그림을 준다. 그것은 없는 것으로 친다. */
+/** 넥슨은 그림을 주지 못하면 오류 대신 크기가 다른 빈 그림을 준다. 그것은 없는 것으로 친다. */
 export const isLook = image => image.naturalWidth === LOOK_SIZE && image.naturalHeight === LOOK_SIZE;
 
 const resized = globalThis.ResizeObserver && new ResizeObserver(entries => entries.forEach(entry => arrange(entry.target)));
@@ -90,9 +90,30 @@ export function watchBanner(banner) {
     resized.observe(banner);
     document.fonts.load("700 30px Maplestory", banner.textContent).then(() => arrange(banner), () => {});
     const look = banner.querySelector(".look");
-    look?.addEventListener("load", () => arrange(banner));
-    // 다른 사이트에 그림을 내주지 않으면 점을 읽는 것만 포기하고 그림은 보인다.
-    look?.addEventListener("error", () => look.removeAttribute("crossorigin"), { once: true });
+    if (!look) return;
+    look.addEventListener("load", () => arrange(banner));
+    loadLook(look);
+}
+
+/**
+ * 캐릭터가 차지하는 자리를 재려면 그림의 점을 읽어야 해 CORS 로 받는다. 그런데 넥슨은 CDN 에 없는 그림을 CORS 로 부르면 빈 그림을 주고,
+ * CDN 이 그것을 몇 시간씩 남겨 그냥 불러도 빈 그림이 온다. 그냥 먼저 받아 CDN 에 제 그림이 남게 한다.
+ */
+function loadLook(look) {
+    const { address } = look.dataset;
+    const plain = new Image();
+    plain.addEventListener("load", () => {
+        if (!isLook(plain)) return;
+        // CORS 로는 받지 못하면 점을 읽는 것만 포기하고 그림은 보인다.
+        const giveUp = () => look.removeAttribute("crossorigin");
+        look.addEventListener("error", giveUp, { once: true });
+        look.addEventListener("load", () => {
+            if (!isLook(look)) giveUp();
+        }, { once: true });
+        look.crossOrigin = "anonymous";
+        look.src = address;
+    });
+    plain.src = address;
 }
 
 /** 폭이나 글자가 바뀐 뒤에 부른다. */

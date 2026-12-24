@@ -49,7 +49,7 @@ function png(width, height, boxes) {
 }
 const ITEM = png(30, 34, [[0, 0, 30, 34, 0x788cb4ff], [6, 6, 24, 28, 0xe1e6f0ff]]);
 // 넥슨 그림처럼 둘레가 비어 있다. overlaps 가 보는 몸의 자리는 이 그림의 것이다.
-// 넥슨이 그림을 만들지 못했을 때 200 으로 주는 것.
+// 넥슨이 그림을 주지 못할 때 대신 주는 것.
 const NO_IMAGE = png(256, 256, [[0, 0, 256, 256, 0xccccccff]]);
 const LOOK = png(300, 300, [[109, 169, 118, 173, 0xb4b4c8ff], [118, 164, 127, 169, 0xb4b4c8ff], [127, 159, 137, 164, 0xb4b4c8ff], [130, 116, 170, 131, 0x5a3c78ff], [134, 131, 166, 151, 0xecbe96ff], [140, 138, 146, 144, 0x1e1e32ff], [154, 138, 160, 144, 0x1e1e32ff], [136, 151, 164, 185, 0xc84650ff], [138, 185, 147, 200, 0x3c3c5aff], [153, 185, 162, 200, 0x3c3c5aff]]);
 
@@ -81,7 +81,7 @@ function gearOf(index) {
 }
 
 /** 가짜 넥슨의 상태. lastDay 는 브라우저의 시계로 이력과 날짜별 기록이 있는 마지막 날이다. answers 는 자료 하나(이름이 "*" 면 목록과 기본 정보 말고 모두)의 응답을 바꾼다. status 가 0 이면 끊고, wait 는 늦추는 시간이다. */
-const nexon = { mode: "ok", answers: {}, failing: undefined, calls: [], delays: {}, cors: true, list: characters, looks: [], noImage: undefined, lastDay: undefined };
+const nexon = { mode: "ok", answers: {}, failing: undefined, calls: [], delays: {}, cors: true, corsLook: true, list: characters, looks: [], cdn: new Map(), noImage: undefined, lastDay: undefined };
 const [keyFile, certFile] = ["key.pem", "cert.pem"].map(name => join(TEMP, name));
 execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=open.api.nexon.com", "-keyout", keyFile, "-out", certFile], { stdio: "pipe" });
 const server = https.createServer({ key: fs.readFileSync(keyFile), cert: fs.readFileSync(certFile) }, (request, response) => {
@@ -92,8 +92,11 @@ const server = https.createServer({ key: fs.readFileSync(keyFile), cert: fs.read
     if (url.pathname.startsWith("/static/maplestory/item")) return response.writeHead(200, { "content-type": "image/png" }).end(ITEM);
     if (url.pathname.startsWith("/static/")) {
         const index = Number(url.pathname.split("/").pop());
-        nexon.looks.push(index);
-        return response.writeHead(200, { "content-type": "image/png", ...(nexon.cors ? cors : {}) }).end(index === nexon.noImage ? NO_IMAGE : LOOK);
+        const isCors = "origin" in request.headers;
+        nexon.looks.push(isCors ? `${index} CORS` : `${index}`);
+        // 넥슨의 CDN 은 처음 준 것을 남긴다. CORS 로 처음 부른 그림은 빈 그림이 남는다.
+        if (!nexon.cdn.has(index)) nexon.cdn.set(index, isCors || index === nexon.noImage ? NO_IMAGE : LOOK);
+        return response.writeHead(200, { "content-type": "image/png", vary: "Origin", ...(nexon.cors ? cors : {}) }).end(isCors && !nexon.corsLook ? NO_IMAGE : nexon.cdn.get(index));
     }
     if (!url.pathname.startsWith("/maplestory/v1/")) return response.writeHead(404).end();
     const ocid = url.searchParams.get("ocid"), path = url.pathname.slice("/maplestory/v1/".length);
@@ -414,11 +417,13 @@ nexon.delays["SECRET-OCID-21"] = 600; await click(`${card(21)} .pick`); await sl
 await size(360, 740); await go(17); await ev("scrollTo(0, 200)"); await nextFrame(); await go(18); ok("새로 연 화면은 맨 위", await ev("scrollY") === 0); await go(17); ok("휴대폰에서도 보던 자리", await ev("scrollY") === 200, await ev("scrollY")); await size(1200, 800);
 await forget(); await submit(KEY); await until(`${screen} === "character"`); cost = await spent(() => go(17)); ok("키를 지우면 남기지 않음", cost === "2 1", cost);
 
-// 캐릭터 그림
-nexon.looks.length = 0; await go(23); await until(`document.querySelector("#panel-overview .look").naturalWidth === 300`); await click("#switcher"); await loaded(); await sleep(200);
-ok("그림은 배너와 카드가 한 번만 받음", nexon.looks.join() === "23" && await ev(`(() => { const look = document.querySelector('${card(23)} .look'); return !look.hidden && look.naturalWidth === 300; })()`), nexon.looks.join());
-nexon.noImage = 24; await click(`${card(24)} .pick`); await until(`document.querySelector("#panel-overview .look")?.naturalWidth === 256`); await nextFrame(); ok("그림 없음 표시는 배너에 두지 않음", await ev(`document.querySelector("#panel-overview .look").hidden`)); await shot("no-image-1200");
+// 캐릭터 그림. 앞 캐릭터의 그림이 늦게 와 섞이지 않게 다 받고 센다.
+await until(`document.querySelector("#panel-overview .look").naturalWidth === 300`); nexon.looks.length = 0; await go(23); await until(`document.querySelector("#panel-overview .look").naturalWidth === 300`); await click("#switcher"); await loaded(); await sleep(200);
+ok("그림은 그냥 받은 뒤 CORS 로 받고, 카드는 다시 받지 않음", nexon.looks.join() === "23,23 CORS" && await ev(`(() => { const look = document.querySelector('${card(23)} .look'); return !look.hidden && look.naturalWidth === 300; })()`), nexon.looks.join());
+nexon.looks.length = 0; nexon.cdn.delete(24); nexon.noImage = 24; await click(`${card(24)} .pick`); await until(`document.querySelector("#panel-overview h2")?.textContent === "시험24"`); await loaded(); await sleep(300); ok("빈 그림은 배너에 두지 않고 CORS 로 다시 부르지 않음", nexon.looks.join() === "24" && await ev(`document.querySelector("#panel-overview .look").hidden`), nexon.looks.join()); await shot("no-image-1200");
 await click("#switcher"); ok("카드는 직업 그림 그대로", await ev(`document.querySelector('${card(24)} .look').hidden && !document.querySelector('${card(24)} .job').hidden`)); nexon.noImage = undefined;
+nexon.corsLook = false; await click(`${card(22)} .pick`); await loaded(); ok("CORS 로만 빈 그림이 와도 캐릭터가 섬", await until(`(() => { const look = document.querySelector("#panel-overview .look"); return look.naturalWidth === 300 && !look.hidden && !look.crossOrigin; })()`)); nexon.corsLook = true;
+await click("#switcher"); ok("그때도 카드에 캐릭터 그림", await until(`(() => { const look = document.querySelector('${card(22)} .look'); return !look.hidden && look.naturalWidth === 300; })()`));
 
 // 오래 떠나 있다 돌아오면 서버를 깨운다
 await ev(`window.leaveFor = minutes => { const { now } = Date, turn = hidden => { Object.defineProperty(document, "hidden", { configurable: true, value: hidden }); document.dispatchEvent(new Event("visibilitychange")); }; turn(true); Date.now = () => now() + minutes * 60000; turn(false); Date.now = now; }`);
