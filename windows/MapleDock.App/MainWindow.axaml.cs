@@ -33,6 +33,10 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         PositionChanged += (_, _) => RememberNormal();
         Resized += (_, _) => RememberNormal();
+        Activated += async (_, _) =>
+        {
+            if (DataContext is MainModel model) await model.RefreshOldScheduleAsync();
+        };
         dayCheck.Tick += async (_, _) =>
         {
             if (DataContext is MainModel model) await model.RefreshIfDayChangedAsync();

@@ -21,7 +21,7 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
     public static IReadOnlyList<string> AllSkillGradeKeys { get; } = ["6", "5", "hyperactive", "hyperpassive", "4", "3", "2.5", "2", "1.5", "1", "0"];
 
     /// <summary>서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다.</summary>
-    private static readonly TimeSpan UpdateInterval = TimeSpan.FromMinutes(15);
+    public static readonly TimeSpan UpdateInterval = TimeSpan.FromMinutes(15);
 
     private readonly Lock gate = new();
     private readonly Dictionary<(string Ocid, string Resource, GameDate Date), Task> loading = [];
@@ -64,8 +64,10 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
         () => RefreshIfStaleAsync(CharacterResource.CashItemEquipment, ocid, now, cancellation));
 
     /// <summary>일정은 자정에 새로 시작하므로, 받은 지 얼마 안 됐어도 날짜가 바뀌었으면 다시 받는다.</summary>
-    public Task<bool> RefreshStaleSchedulerAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) =>
-        RefreshIfStaleAsync(CharacterResource.Scheduler, ocid, now, cancellation, resetsDaily: true);
+    /// <param name="keepsContent">사용자가 부르지 않았을 때. 빈 값이 와도 저장된 일정을 지우지 않는다.</param>
+    public Task<bool> RefreshStaleSchedulerAsync(
+        string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default, bool keepsContent = false) =>
+        RefreshIfStaleAsync(CharacterResource.Scheduler, ocid, now, cancellation, resetsDaily: true, keepsContent);
 
     /// <summary>일정과, 그 화면의 보스컷이 쓰는 레벨·스탯.</summary>
     public Task<bool> RefreshStaleBossCutAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) => RefreshEachAsync(
@@ -74,11 +76,14 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
         () => RefreshIfStaleAsync(CharacterResource.Stat, ocid, now, cancellation));
 
     /// <summary>최신 값을 받아 덮어쓴다. 풀리지 않는 응답은 저장하지 않아 보이던 값이 남는다.</summary>
-    public async Task RefreshAsync<T>(CharacterResource<T> resource, string ocid, CancellationToken cancellation = default, CallPriority priority = CallPriority.UserInitiated)
+    /// <param name="keepsContent">빈 값이 오면 저장된 값을 덮지 않는다.</param>
+    public async Task RefreshAsync<T>(
+        CharacterResource<T> resource, string ocid, CancellationToken cancellation = default, CallPriority priority = CallPriority.UserInitiated, bool keepsContent = false)
     {
         var endpoint = Endpoint.Character(resource, ocid);
         var body = await client.GetAsync(endpoint, priority, cancellation).ConfigureAwait(false);
-        endpoint.Decode(body);
+        var isEmpty = resource.IsEmpty(endpoint.Decode(body));
+        if (keepsContent && isEmpty && await store.HasContentAsync(resource, ocid).ConfigureAwait(false)) return;
         await store.SaveLatestAsync(body, resource, ocid, DateTimeOffset.UtcNow).ConfigureAwait(false);
     }
 
@@ -229,13 +234,13 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
     }
 
     private async Task<bool> RefreshIfStaleAsync<T>(
-        CharacterResource<T> resource, string ocid, DateTimeOffset? now, CancellationToken cancellation, bool resetsDaily = false)
+        CharacterResource<T> resource, string ocid, DateTimeOffset? now, CancellationToken cancellation, bool resetsDaily = false, bool keepsContent = false)
     {
         var at = now ?? DateTimeOffset.UtcNow;
         if (await store.LatestFetchDateAsync(resource, ocid).ConfigureAwait(false) is { } fetchedAt
             && at - fetchedAt < UpdateInterval
             && !(resetsDaily && GameDate.Containing(fetchedAt) != GameDate.Containing(at))) return false;
-        await RefreshAsync(resource, ocid, cancellation).ConfigureAwait(false);
+        await RefreshAsync(resource, ocid, cancellation, keepsContent: keepsContent).ConfigureAwait(false);
         return true;
     }
 }

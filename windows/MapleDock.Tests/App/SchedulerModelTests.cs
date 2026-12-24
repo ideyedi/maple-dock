@@ -102,6 +102,40 @@ public class SchedulerModelTests
     }
 
     [Fact]
+    public void 남은_보스와_해볼_만에는_잡은_보스가_없다()
+    {
+        SchedulerEntry Entry(string name, string difficulty, string cycle, bool isComplete) => new(name, null, difficulty, cycle, null, true, null, null, null, isComplete);
+        IReadOnlyList<SchedulerEntry> bosses =
+        [
+            Entry("스우", "normal", "bossWeekly", true), Entry("스우", "hard", "bossWeekly", false),
+            Entry("진 힐라", "normal", "bossWeekly", false),
+            Entry("검은 마법사", "hard", "bossMonthly", true), Entry("검은 마법사", "extreme", "bossMonthly", false),
+            // 같은 보스라도 일간과 주간은 따로 잡는다.
+            Entry("매그너스", "easy", "bossDaily", true), Entry("매그너스", "normal", "bossDaily", false), Entry("매그너스", "hard", "bossWeekly", false),
+            Entry("자쿰", "easy", "bossDaily", false), Entry("시즌 보스 힐데", "normal", "bossWeekly", false),
+        ];
+        var model = new SchedulerModel(new CharacterScheduler([], [], bosses, 1, 12), Cut(State with { Power = 900_000_000 }));
+        Assert.Equal(["전체", "남은 보스", "해볼 만", "완료", "주간", "월간", "일간"], model.Sections.Single().BossFilters.Select(tab => tab.Title));
+
+        model.SelectBossFilterCommand.Execute(BossFilter.Remaining);
+        Assert.Equal(["진 힐라 노멀", "매그너스 하드", "자쿰 이지", "시즌 보스 힐데 노멀"], Shown());
+        model.SelectBossFilterCommand.Execute(BossFilter.WorthTrying);
+        Assert.Equal(["진 힐라 노멀"], Shown());
+        model.SelectBossFilterCommand.Execute(BossFilter.Completed);
+        Assert.Equal(["스우 노멀", "검은 마법사 하드", "매그너스 이지"], Shown());
+
+        // 열둘을 다 잡으면 주간 보스는 더 도전할 수 없다. 시즌 보스는 세지 않는다.
+        model.Update(new CharacterScheduler([], [], bosses, 12, 12), Cut(State with { Power = 900_000_000 }));
+        model.SelectBossFilterCommand.Execute(BossFilter.Remaining);
+        Assert.Equal(["자쿰 이지", "시즌 보스 힐데 노멀"], Shown());
+        // 레벨이 낮은 캐릭터는 0 / 0 으로 온다.
+        model.Update(new CharacterScheduler([], [], bosses, 0, 0), null);
+        Assert.Equal(4, Shown().Count());
+
+        IEnumerable<string> Shown() => model.Sections.Single().Entries.Select(row => $"{row.FullName} {row.Difficulty}");
+    }
+
+    [Fact]
     public void 노도핑과_흙도핑의_결과가_다르면_따로_적는다()
     {
         var boss = BossTable.Current.Find("진 힐라", "hard")!;

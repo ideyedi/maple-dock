@@ -14,7 +14,9 @@ public enum BossFilter
     Weekly,
     Monthly,
     Daily,
-    /// <summary>흙도핑이면 필요 전투력이 되는 보스.</summary>
+    /// <summary>아직 잡지 않은 보스.</summary>
+    Remaining,
+    /// <summary>아직 잡지 않은 보스 가운데 흙도핑이면 필요 전투력이 되는 것.</summary>
     WorthTrying,
 }
 
@@ -148,7 +150,8 @@ internal sealed partial class SchedulerModel : ObservableObject
             BossFilter.Weekly => [.. bossBase.Where(entry => entry.Cycle == "bossWeekly")],
             BossFilter.Monthly => [.. bossBase.Where(entry => entry.Cycle == "bossMonthly")],
             BossFilter.Daily => [.. bossBase.Where(entry => entry.Cycle == "bossDaily")],
-            BossFilter.WorthTrying => [.. bossBase.Where(entry => cut?.Cell(entry) is { IsWorthTrying: true })],
+            BossFilter.Remaining => Remaining(bossBase),
+            BossFilter.WorthTrying => [.. Remaining(bossBase).Where(entry => cut?.Cell(entry) is { IsWorthTrying: true })],
             _ => bossBase,
         };
 
@@ -161,6 +164,24 @@ internal sealed partial class SchedulerModel : ObservableObject
 
         Sections = sections;
         IsEmpty = sections.Count == 0;
+    }
+
+    /// <summary>
+    /// 같은 보스는 난이도를 합쳐 하루(주간은 한 주, 월간은 한 달)에 한 번만 잡을 수 있어, 한 난이도를 잡았으면 다른 난이도도 뺀다.
+    /// 응답이 다른 난이도까지 완료로 주는지는 문서에 없다. 주간 보스를 열둘 잡으면 그 주에는 더 도전할 수 없는데, 시즌 보스는 세지 않는다.
+    /// </summary>
+    private List<SchedulerEntry> Remaining(IEnumerable<SchedulerEntry> entries)
+    {
+        var cleared = scheduler.Boss
+            .Where(entry => entry.IsComplete)
+            .Select(entry => (entry.Name, entry.Cycle))
+            .ToHashSet();
+        var isFull = scheduler is { WeeklyBossClearLimitCount: > 0 and var limit, WeeklyBossClearCount: { } count } && count >= limit;
+        return
+        [
+            .. entries.Where(entry => !cleared.Contains((entry.Name, entry.Cycle))
+                && !(isFull && entry.Cycle == "bossWeekly" && !entry.Name.StartsWith("시즌 보스", StringComparison.Ordinal))),
+        ];
     }
 
     /// <param name="all">거르기 전의 묶음. 말머리가 되풀이되는지를 여기서 봐야 거르는 조건을 바꿔도 이름이 그대로다.</param>
@@ -180,6 +201,7 @@ internal sealed partial class SchedulerModel : ObservableObject
             ?
             [
                 new BossFilterTab(BossFilter.All, "전체", BossFilter == BossFilter.All),
+                new BossFilterTab(BossFilter.Remaining, "남은 보스", BossFilter == BossFilter.Remaining),
                 .. cut is not null ? [new BossFilterTab(BossFilter.WorthTrying, "해볼 만", BossFilter == BossFilter.WorthTrying)] : (BossFilterTab[])[],
                 new BossFilterTab(BossFilter.Completed, "완료", BossFilter == BossFilter.Completed),
                 new BossFilterTab(BossFilter.Weekly, "주간", BossFilter == BossFilter.Weekly),
