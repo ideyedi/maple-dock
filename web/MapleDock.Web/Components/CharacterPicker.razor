@@ -1,0 +1,28 @@
+@{
+    var characters = List.Accounts.SelectMany(account => account.Characters).OrderByDescending(character => character.Level).ToList();
+}
+<section aria-labelledby="characters-title">
+    <h2 id="characters-title">캐릭터</h2>
+    @if (characters.Count == 0)
+    {
+        <p class="secondary">이 계정에 불러올 캐릭터가 없습니다.</p>
+    }
+    <ul class="characters">
+        @foreach (var character in characters)
+        {
+            <li>
+                <button type="button" data-character="@character.Ocid">
+                    <strong>@character.Name</strong>
+                    <span class="secondary">@character.Job</span>
+                    <span class="muted">@character.World · Lv. @character.Level</span>
+                </button>
+            </li>
+        }
+    </ul>
+</section>
+
+@code {
+    /// <summary>식별자 자리에는 브라우저가 매긴 번호가 들어 있다.</summary>
+    [Parameter, EditorRequired]
+    public required CharacterList List { get; set; }
+}

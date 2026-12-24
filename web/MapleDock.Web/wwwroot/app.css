@@ -1,0 +1,118 @@
+/* 색은 데스크톱의 Shared/Theme.axaml 과 같다. 주황은 주요 버튼, 고른 캐릭터, 경험치 바, 포커스에만 쓴다. */
+:root {
+    color-scheme: dark;
+    --sidebar: #11151c;
+    --background: #161b24;
+    --surface: #1e2531;
+    --raised: #2b3546;
+    --raised-hover: #364357;
+    --line: #ffffff16;
+    --strong-line: #ffffff2b;
+    --primary: #f2efe9;
+    --secondary: #a7afbd;
+    --maple: #f68600;
+    --maple-hover: #ff9d2e;
+    --on-maple: #1c1304;
+    --star: #ffcc33;
+    --error: #f2776b;
+}
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+
+body {
+    max-width: 960px;
+    min-height: 100vh;
+    margin: 0 auto;
+    padding: 0 16px;
+    display: flex;
+    flex-direction: column;
+    background: var(--background);
+    color: var(--primary);
+    font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
+}
+
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 0; }
+h1 { font-size: 16px; }
+h2 { font-size: 18px; }
+main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; }
+footer { padding: 32px 0 24px; color: var(--secondary); font-size: 12px; }
+ul { padding: 0; list-style: none; }
+
+.secondary, .muted { color: var(--secondary); }
+.muted { font-size: 12px; }
+.error { color: var(--error); }
+
+button, .button {
+    display: inline-block;
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--raised);
+    color: var(--primary);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+button:hover, .button:hover { background: var(--raised-hover); }
+button.primary { background: var(--maple); color: var(--on-maple); font-weight: 600; }
+button.primary:hover { background: var(--maple-hover); }
+:focus-visible { outline: 2px solid var(--maple); outline-offset: 2px; }
+h2:focus { outline: none; }
+
+#key-setup { width: 100%; max-width: 440px; margin: 24px auto; display: grid; gap: 16px; }
+#key-setup ol { padding-left: 20px; display: grid; gap: 8px; }
+#key-setup .button { justify-self: start; }
+#key-form { display: grid; gap: 8px; }
+.key-row { display: flex; gap: 8px; }
+.key-row input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--strong-line);
+    border-radius: 8px;
+    background: var(--sidebar);
+    color: var(--primary);
+    font: inherit;
+    /* 이보다 작으면 iOS 가 입력칸을 누를 때 화면을 확대한다. */
+    font-size: 16px;
+}
+.key-row button { flex: none; }
+
+.characters { margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.characters button { width: 100%; height: 100%; display: grid; background: var(--surface); text-align: left; }
+.characters button:hover { background: var(--raised); }
+.characters [aria-current] { border-color: var(--maple); background: var(--raised); }
+
+#character { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.card { padding: 16px; display: grid; gap: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.profile { display: flex; align-items: center; gap: 16px; }
+.profile img { flex: none; object-fit: contain; }
+.experience { display: grid; gap: 4px; color: var(--secondary); }
+progress { width: 100%; height: 8px; appearance: none; border: 0; border-radius: 4px; background: var(--raised); overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--raised); }
+progress::-webkit-progress-value { background: var(--maple); }
+progress::-moz-progress-bar { background: var(--maple); }
+
+dt { color: var(--secondary); }
+dd { font-variant-numeric: tabular-nums; }
+.power dd { font-size: 24px; font-weight: 700; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 32px; }
+.stats div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+
+.gear li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.icon { display: grid; place-items: center; height: 36px; border-radius: 6px; background: var(--raised); }
+.icon img { max-width: 32px; max-height: 32px; }
+.item { display: grid; }
+.enhancement { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+.star { color: var(--star); }
+.legendary { color: #6bcc5c; }
+.unique { color: #edc73d; }
+.epic { color: #a87df0; }
+.rare { color: #5cb3eb; }
+
+@media (max-width: 600px) {
+    .enhancement { grid-column: 2; }
+}
