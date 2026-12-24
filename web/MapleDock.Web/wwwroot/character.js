@@ -1,4 +1,4 @@
-import { watchBanner } from "./banner.js";
+import { isLook, watchBanner } from "./banner.js";
 import { watchGear } from "./equipment.js";
 import { render } from "./fragments.js";
 import { callNexon, messageOf } from "./nexon.js";
@@ -111,7 +111,9 @@ function show(content) {
     if (gear) watchGear(gear);
     const look = content.querySelector(".look");
     const { onLook } = view;
-    look?.addEventListener("load", () => onLook(look.src), { once: true });
+    look?.addEventListener("load", () => {
+        if (isLook(look)) onLook(look);
+    }, { once: true });
     const scrolled = panel(page).querySelector(".scroll")?.scrollTop;
     panel(page).replaceChildren(content);
     if (scrolled) panel(page).querySelector(".scroll").scrollTop = scrolled;

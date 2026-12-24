@@ -35,7 +35,7 @@ function openCharacter(chosen) {
     picker.setActive(chosen);
     character.open(chosen.ocid, {
         onBasic: (name, level) => picker.setBasic(chosen, name, level),
-        onLook: address => picker.setLook(chosen, address),
+        onLook: look => picker.setLook(chosen, look),
         onRejectedKey: forgetKey,
     });
 }

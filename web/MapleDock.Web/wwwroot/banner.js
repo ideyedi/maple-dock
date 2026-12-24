@@ -8,7 +8,9 @@ const AFFILIATION_SIZE = 14;
 const GROUND = 232;
 /** 내 캐릭터는 도트가 고르게 보이도록 원본의 정확히 2배로만 그린다. */
 const ZOOM = 2;
-/** 300×300 원본에서 발바닥이 있는 줄. */
+/** 원본의 폭과 높이. */
+const LOOK_SIZE = 300;
+/** 원본에서 발바닥이 있는 줄. */
 const FEET = 200;
 const PICTURE_RATIO = 782 / 642;
 /** 얼굴 가운데에서 머리 옆까지의 폭. 일러스트 폭에 대한 비율이다. */
@@ -78,6 +80,9 @@ function stacked(width, text, face) {
     };
 }
 
+/** 넥슨은 그림을 만들지 못하면 오류 대신 크기가 다른 회색 그림을 준다. 그것은 없는 것으로 친다. */
+export const isLook = image => image.naturalWidth === LOOK_SIZE && image.naturalHeight === LOOK_SIZE;
+
 const resized = globalThis.ResizeObserver && new ResizeObserver(entries => entries.forEach(entry => arrange(entry.target)));
 
 /** 폭이 바뀌거나 서체와 그림이 오면 자리를 다시 정한다. */
@@ -99,7 +104,7 @@ function arrange(banner) {
     const [name, affiliation, power] = [".name h2", ".affiliation", ".power"].map(part => unitWidth(banner.querySelector(part)));
     const text = { name, affiliation, power };
     const look = banner.querySelector(".look");
-    const body = look?.naturalWidth ? bodyOf(look) : null;
+    const body = look && isLook(look) ? bodyOf(look) : null;
     const layout = banner.classList.contains("full") ? full(width, text, face, body) : thin(width, text, face);
 
     banner.classList.toggle("stacked", layout.isStacked);
