@@ -1,5 +1,6 @@
 import * as character from "./character.js";
 import { labelOf } from "./choices.js";
+import * as enhancement from "./enhancement.js";
 import { render } from "./fragments.js";
 import { callNexon, hasKey, messageOf, removeKey, saveKey } from "./nexon.js";
 import * as picker from "./picker.js";
@@ -10,8 +11,9 @@ const saveButton = element("save-key");
 const keyError = element("key-error");
 const syncButton = element("sync");
 const tools = element("tools");
+const openEnhancement = element("open-enhancement");
 const libraryError = element("library-error");
-const screens = ["key-setup", "loading", "offline", "list-failed", "no-characters", "picker", "character"].map(element);
+const screens = ["key-setup", "loading", "offline", "list-failed", "no-characters", "picker", "character", "enhancement"].map(element);
 
 /** 서버는 한동안 부르지 않으면 꺼진다. 이보다 오래 다른 탭에 있다 돌아오면 미리 깨운다. */
 const AWAY = 5 * 60 * 1000;
@@ -23,9 +25,12 @@ let leftAt;
 // 서체는 주소의 지문을 서버만 알아 CSS 대신 여기서 알린다. 그 글자가 화면에 나올 때 받는다.
 document.fonts.add(new FontFace("Maplestory", `url("${document.body.dataset.font}")`, { weight: "700", display: "swap" }));
 
+const isAtEnhancement = () => document.body.dataset.screen === "enhancement";
+
 function show(id) {
     for (const screen of screens) screen.hidden = screen.id !== id;
     document.body.dataset.screen = id;
+    openEnhancement.ariaCurrent = isAtEnhancement() ? "true" : null;
     window.scrollTo(0, 0);
 }
 
@@ -44,7 +49,7 @@ function openCharacter(chosen) {
     });
 }
 
-/** 계정의 캐릭터를 불러온다. 처음이면 대표 캐릭터를 열고, 다시 부른 것이면 보던 화면을 그대로 둔다. */
+/** 계정의 캐릭터를 불러온다. 처음이면 대표 캐릭터를 열고, 다시 부른 것이면 보던 화면을 그대로 둔다. 강화 통계는 목록이 없어도 쓰므로 처음이어도 그대로 둔다. */
 async function sync() {
     syncing?.abort();
     const mine = syncing = new AbortController();
@@ -52,7 +57,7 @@ async function sync() {
     tools.hidden = false;
     syncButton.disabled = true;
     libraryError.textContent = "";
-    if (isFirst) show("loading");
+    if (isFirst && !isAtEnhancement()) show("loading");
     try {
         const { numbered, ocids } = withoutIdentifiers(await callNexon("character/list", mine.signal));
         const [content, labels] = await Promise.all([render("characters", numbered, mine.signal), Promise.all(ocids.map(labelOf))]);
@@ -61,8 +66,8 @@ async function sync() {
         character.keepOnly(ocids);
         if (picker.isEmpty()) {
             character.close();
-            show("no-characters");
-        } else if (isFirst) {
+            if (!isAtEnhancement()) show("no-characters");
+        } else if (isFirst && !isAtEnhancement()) {
             const main = picker.mainCharacter();
             if (main) openCharacter(main);
             else openPicker();
@@ -73,12 +78,12 @@ async function sync() {
             forgetKey(error.message);
             return;
         }
-        if (isFirst && !error.isOffline) {
+        if (isFirst && !error.isOffline && !isAtEnhancement()) {
             element("list-failed").querySelector("p").textContent = messageOf(error);
             show("list-failed");
         } else {
             libraryError.textContent = messageOf(error);
-            if (isFirst) show("offline");
+            if (isFirst && !isAtEnhancement()) show("offline");
         }
     }
     if (syncing === mine) syncButton.disabled = false;
@@ -99,6 +104,7 @@ function forgetKey(reason = "") {
     removeKey();
     character.close();
     picker.clear();
+    enhancement.clear();
     tools.hidden = true;
     askToForget(false);
     syncButton.disabled = true;
@@ -139,6 +145,11 @@ element("keep-key").addEventListener("click", () => {
     element("forget-key").focus();
 });
 element("remove-key").addEventListener("click", () => forgetKey());
+openEnhancement.addEventListener("click", () => {
+    show("enhancement");
+    picker.update();
+    enhancement.open({ onRejectedKey: forgetKey });
+});
 element("switcher").addEventListener("click", () => openPicker(picker.activeCharacter().world));
 element("worlds").addEventListener("click", event => {
     const row = event.target.closest("[data-world]");

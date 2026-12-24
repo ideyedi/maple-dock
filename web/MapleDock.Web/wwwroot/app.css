@@ -26,6 +26,7 @@
     --banner-text: #1b2738;
     --banner-secondary: #33445c;
     --star: #ffcc33;
+    --preset2: #4c96f0;
     --additional-option: #8ed67f;
     --scroll-option: #b9a3f0;
     --error: #f2776b;
@@ -146,6 +147,8 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 .row-title { flex: 1; min-width: 0; }
 .count { margin: 0 8px; font-size: 13px; }
 #tools .row { height: 36px; padding-left: 13px; gap: 11px; justify-content: start; }
+/* 도구 줄의 그림(22)이 자물쇠(16)와 가운데를 맞춘다. */
+#tools .row img { margin: 0 -3px; }
 #forget-confirm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 6px 20px; font-size: 12px; }
 #forget-confirm p { grid-column: 1 / -1; }
 #library-error { padding: 8px 16px 0; font-size: 12px; }
@@ -514,6 +517,62 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
     .expiration-name { white-space: normal; }
 }
 
+/* 받는 중의 진행 */
+progress { appearance: none; width: 160px; height: 8px; border: 0; border-radius: 4px; background: var(--line); overflow: hidden; }
+progress::-webkit-progress-bar { background: transparent; }
+progress::-webkit-progress-value { background: var(--maple); }
+progress::-moz-progress-bar { background: var(--maple); }
+
+/* 강화 통계 */
+#enhancement { display: flex; flex-direction: column; container-type: inline-size; }
+#enhancement [data-part]:empty:not([role=status]) { display: none; }
+#enhancement .guide { margin: 24px auto; }
+.enhancement-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 16px 16px 0; }
+.enhancement-head h2 { font-size: 22px; }
+.enhancement-body { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 0; padding: 16px; }
+.enhancement-controls, .enhancement-fetch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.enhancement-fetch { column-gap: 10px; }
+.select { position: relative; min-width: 0; max-width: min(100%, 240px); }
+.select select { appearance: none; width: 100%; min-width: 140px; height: 32px; padding: 0 32px 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: inherit; font: inherit; text-overflow: ellipsis; }
+.select .line-icon { position: absolute; top: 8px; right: 8px; color: var(--secondary); pointer-events: none; }
+.enhancement-parts, .enhancement-tables { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; }
+.enhancement-totals { display: flex; flex-wrap: wrap; gap: 14px 32px; }
+.enhancement-totals > div { display: grid; gap: 2px; min-width: 150px; font-size: 12px; }
+.total-value { font-size: 24px; font-weight: 600; }
+.legend { display: flex; gap: 14px; font-size: 12px; }
+.legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--maple); }
+.legend .cube-part::before, .day-bars .cube-part { background: var(--preset2); }
+.day-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); box-sizing: content-box; height: 56px; margin-top: 10px; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
+.day-bars li { position: relative; display: flex; flex-direction: column; justify-content: end; }
+.star-part { background: var(--maple); }
+/* 칸이 아주 좁으면(휴대폰의 90일) 사이를 줄여 막대를 남긴다. */
+.day-bars i { width: calc(100% - 2 * min(1px, 15%)); max-width: 28px; margin: 0 auto; }
+.day-axis { display: flex; justify-content: space-between; margin-top: 14px; }
+.enhancement-table { width: 100%; margin-top: 14px; border-spacing: 0; table-layout: fixed; }
+.enhancement-table :is(th, td) { padding: 0 0 8px; font-weight: 400; vertical-align: baseline; }
+.enhancement-table th { text-align: left; word-break: keep-all; }
+.enhancement-table :is(th, td):not(:first-child) { padding-left: 8px; text-align: right; }
+.enhancement-table thead th { padding-bottom: 14px; border-bottom: 1px solid var(--line); color: var(--secondary); font-size: 12px; }
+.enhancement-table tbody tr:first-child > * { padding-top: 14px; }
+.enhancement-table tbody tr:last-child > * { padding-bottom: 0; }
+/* 데스크톱의 칸 폭에 칸 사이 8 을 더한 값이다. */
+.starforce-table th:nth-child(n + 2) { width: 52px; }
+.starforce-table th:nth-child(4), .potential-table th:nth-child(2) { width: 68px; }
+.potential-table th:nth-child(3) { width: 80px; }
+.potential-table th:nth-child(4) { width: 76px; }
+.owner-table th:nth-child(2) { width: 86px; }
+.owner-table th:nth-child(3) { width: 48px; }
+.owner-table th:nth-child(4) { width: 74px; }
+.owner-table tbody th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rate-bar, .rate-bar span { display: block; height: 3px; border-radius: 1.5px; }
+.rate-bar { width: 56px; margin: 3px 0 0 auto; background: var(--line); }
+.rate-bar span { background: var(--maple); }
+.enhancement-note { margin-top: 14px; font-size: 12px; }
+/* 표 둘을 나란히 둘 폭이 있을 때(EnhancementView.axaml.cs) */
+@container (width >= 820px) {
+    .enhancement-tables { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 .notices { display: block; height: auto; }
 .notices main { max-width: 760px; margin: 0 auto; padding: 16px; gap: 12px; }
 .notices h1 { font-size: 14px; }
@@ -585,6 +644,9 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
     .entry-name { white-space: normal; }
     /* 이보다 작으면 iOS 가 입력칸을 누를 때 화면을 확대한다. */
     #key, .skill-search input { height: 36px; font-size: 16px; }
+    .select select { font-size: 16px; }
+    .enhancement-totals { column-gap: 16px; }
+    .enhancement-totals > div { min-width: calc(50% - 8px); }
     .skill-search { width: 100%; }
     /* 묶음 버튼은 한 줄로 두고 옆으로 민다. 여러 줄이면 목록이 아래로 밀려 설명에 가린다. */
     .skill-tools .choices { flex-wrap: nowrap; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: thin; }

@@ -27,6 +27,7 @@
     <EmbeddedResource Include="../../windows/MapleDock.App/Shared/Icons.axaml" LogicalName="Icons.axaml" />
     <EmbeddedResource Include="../../windows/MapleDock.App/THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />
     <DesktopAsset Include="$(DesktopAssets)Empty/character.webp" RelativePath="empty/character.webp" />
+    <DesktopAsset Include="$(DesktopAssets)Empty/history.webp" RelativePath="empty/history.webp" />
     <DesktopAsset Include="$(DesktopAssets)Empty/offline.webp" RelativePath="empty/offline.webp" />
     <DesktopAsset Include="$(DesktopAssets)Hero/*.webp" RelativePath="hero/%(Filename)%(Extension)" />
     <DesktopAsset Include="$(DesktopAssets)Menu/overview.png" RelativePath="menu/overview.png" />
@@ -36,6 +37,7 @@
     <DesktopAsset Include="$(DesktopAssets)Menu/hexa.png" RelativePath="menu/hexa.png" />
     <DesktopAsset Include="$(DesktopAssets)Menu/expiration.png" RelativePath="menu/expiration.png" />
     <DesktopAsset Include="$(DesktopAssets)Menu/scheduler.png" RelativePath="menu/scheduler.png" />
+    <DesktopAsset Include="$(DesktopAssets)Menu/enhancement.png" RelativePath="menu/enhancement.png" />
     <DesktopAsset Include="$(DesktopAssets)Fonts/Maplestory Bold.ttf" RelativePath="maplestory-bold.ttf" />
   </ItemGroup>
   <!-- wwwroot 밖의 파일은 Content 의 Link 로 이으면 로컬 실행에서 빈 응답이 나와, 제 폴더를 뿌리로 삼아 정적 자산에 더한다. -->

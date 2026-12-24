@@ -14,8 +14,7 @@
 
 | 일 | 브랜치 | 만지는 곳 |
 |---|---|---|
-| 웹: 강화 통계. 그다음 성장, 기록. 하나가 끝날 때마다 병합하고 배포한다 | `feature/web-*` | `web/`, `web.yml`, `docs/web-tabs/` |
-| 앱: 날짜를 견주는 규칙을 웹도 쓰게 떼고, 성장의 전투력을 프리셋별로 나누기 | `feature/history-core` | `windows/MapleDock.Core`, `windows/MapleDock.App` 의 성장·기록 |
+| 웹: 성장, 기록. 하나가 끝날 때마다 병합하고 배포한다 | `feature/web-*` | `web/`, `web.yml`, `docs/web-tabs/` |
 
 ## 전할 말
 
@@ -42,8 +41,8 @@
 
 - **웹이 `MapleDock.Core` 를 참조한다:** 모델과 `Endpoint.Decode` 의 공개 형식을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 여기에 적어 주면 웹 쪽에서 맞춘다.
 - **디자인은 Mac, 윈도우, 웹이 하나다(사용자 결정):** 데스크톱의 화면, 문구, 규칙이 기준이고 웹이 따라간다. 데스크톱은 네이티브로 두고 화면을 웹뷰로 바꾸지 않는다. 화면을 크게 고치면 여기에 적어 달라. 웹 쪽에서 맞춘다.
-- **웹이 `MapleDock.App` 의 파일을 그대로 쓴다:** `Overview/StatGroup.cs`, `Equipment/EquipmentSlots.cs`, `Hexa/SymbolsModel.cs`, `Shared/MapleImage.cs`, `Shared/Icons.axaml`, `THIRD-PARTY-NOTICES.txt`, `Assets` 의 `Hero`·`Fonts`·`Empty`(character, offline)·`Menu`(overview, equipment, skills, symbols, hexa, expiration, scheduler). 색은 `Shared/Theme.axaml`, `Shared/ThemeBrushes.cs` 와 견준다. 디자인이나 이 파일들을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 적어 달라.
-- **옮겨 적은 규칙은 시험이 잡지 못한다:** `Characters/BannerLayout.cs`(배너의 자리), `Characters/TabBarFit.cs`(탭 줄이 줄어드는 차례), `Hexa/HexaModel.cs`(HEXA 의 구역과 만렙), `Hexa/SchedulerModel.cs`(거르기와 끝낸 수), `CharacterModel.RefreshOldScheduleAsync`(일정을 다시 받는 때), `Hexa/ExpirationModel.cs`(만료의 종류와 급한 정도의 색), `MainModel.Rebuild`(월드와 캐릭터의 순서)는 웹에 옮겨 적었다. 바꾸면 여기에 적어 달라.
+- **웹이 `MapleDock.App` 의 파일을 그대로 쓴다:** `Overview/StatGroup.cs`, `Equipment/EquipmentSlots.cs`, `Hexa/SymbolsModel.cs`, `Shared/MapleImage.cs`, `Shared/Icons.axaml`, `THIRD-PARTY-NOTICES.txt`, `Assets` 의 `Hero`·`Fonts`·`Empty`(character, history, offline)·`Menu`(overview, equipment, skills, symbols, hexa, expiration, scheduler, enhancement). 색은 `Shared/Theme.axaml`, `Shared/ThemeBrushes.cs` 와 견준다. 디자인이나 이 파일들을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 적어 달라.
+- **옮겨 적은 규칙은 시험이 잡지 못한다:** `Characters/BannerLayout.cs`(배너의 자리), `Characters/TabBarFit.cs`(탭 줄이 줄어드는 차례), `Hexa/HexaModel.cs`(HEXA 의 구역과 만렙), `Hexa/SchedulerModel.cs`(거르기와 끝낸 수), `CharacterModel.RefreshOldScheduleAsync`(일정을 다시 받는 때), `Hexa/ExpirationModel.cs`(만료의 종류와 급한 정도의 색), `MainModel.Rebuild`(월드와 캐릭터의 순서), `EnhancementPage.cs`·`SnapshotLoader.EnhancementPagesAsync`·`Storage/Enhancement.cs`(강화 이력을 읽고 세는 규칙), `EnhancementModel.cs`(강화 통계의 숫자가 든 문구)는 웹에 옮겨 적었다. `EnhancementView.axaml` 에 적힌 문구는 웹 시험이 견준다. 바꾸면 여기에 적어 달라.
 - **스킬 탭을 웹에 옮겨 적었다:** 고르기와 검색(`SkillsModel` 의 `Rebuild`, `Update`, `Matches`)은 시험이 잡지 못한다. 묶음 이름(`TitleForGradeKey`, `ShortTitleForTitle`)은 웹 시험이 `SkillsModel.cs` 를 읽어 견준다. 이 둘을 Core 로 옮겨 주면 가져다 쓴다(급하지 않다).
 - **스킬 설명의 `secondary` 가 화면에 듣지 않는 것으로 보인다:** `SkillsView.axaml` 은 설명에 `secondary` 를 달았지만 캡처에서는 효과와 같은 색이다. 웹은 보이는 대로 맞췄다.
 - **강화 통계의 안내가 바로 지워지는 것으로 보인다:** `EnhancementModel.RunFetchAsync` 가 멈춤이나 실패를 `Notice` 에 적은 뒤, `finally` 에서 부르는 `LoadAsync` 가 `Notice` 를 비운다. 코드로만 읽었고 화면에서 보지는 않았다.
@@ -55,13 +54,13 @@
 
 **웹 (웹 쪽)**
 
-데스크톱과 같은 틀, 캐릭터 고르기, 개요, 장비는 `main` 에 있다. 스킬, 심볼, HEXA, 만료, 일정과 공용 변경은 `feature/web-tabs` 에 만들었고 병합을 기다린다. 나머지 화면은 설계만 되어 있고 [web-tabs/README.md](web-tabs/README.md)에서 이어서 한다.
+개요부터 일정까지 일곱 탭과 강화 통계는 `main` 에 있고 배포했다. 성장과 기록은 설계만 되어 있고 [web-tabs/README.md](web-tabs/README.md)에서 이어서 한다.
 
 1. 새 화면을 실제 키로 PC 와 폰에서 써 본다. 12-24 에 공개 주소에 배포했고, 그 주소에서 가짜 응답을 넣은 Chrome 시험과 실제 응답을 그리는 것까지 봤다. 다른 사람에게 주소를 알리기 전에 한다
-2. `feature/web-tabs` 를 병합하고 배포한 뒤, 새 탭 다섯을 실제 키로 본다. 지금까지는 지어낸 응답으로만 봤다
-3. 강화 통계 → 성장 → 기록
+2. 강화 통계를 실제 키로 본다. 파괴가 있는 날의 수가 게임과 맞는지도 본다. 지금까지는 지어낸 응답으로만 봤다. 일곱 탭은 12-24 에 실제 키로 PC 에서 봤다
+3. 성장 → 기록
 
-사용자가 정할 것은 [web-tabs/README.md](web-tabs/README.md#사용자가-정할-것)에 추천과 함께 모아 두었다. 강화 통계는 정하지 않아도 시작할 수 있다.
+사용자가 정할 것은 [web-tabs/README.md](web-tabs/README.md#사용자가-정할-것)에 추천과 함께 모아 두었다.
 
 장비 프리셋은 데스크톱처럼 셋을 견줘 보이려고 그대로 보낸다. 대신 장비 탭을 열 때만 받는다.
 

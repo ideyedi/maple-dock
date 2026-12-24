@@ -1,0 +1,188 @@
+// 강화 통계 화면. 받은 이력을 브라우저가 세어, 서버가 감춰 그려 둔 표를 채운다.
+import { count, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay } from "./enhancement-history.js";
+import { callNexon, messageOf, receiveEach } from "./nexon.js";
+
+const RATE_WIDTH = 56;
+const BAR_HEIGHT = 56;
+
+const screen = document.getElementById("enhancement");
+const part = name => screen.querySelector(`[data-part=${name}]`);
+const periods = [...screen.querySelectorAll("[data-days]")];
+const picker = part("character");
+const fetchButton = part("fetch");
+const stopButton = part("stop");
+const progress = screen.querySelector("progress");
+
+/** 받은 하루하루의 시도. 이 창에만 두고, 새로고침하거나 키를 지우면 사라진다. */
+let received = new Map();
+let period = 7;
+let character;
+let notice = "";
+/** 받는 중이면 멈추는 데 쓰는 것. */
+let fetching;
+let onRejectedKey;
+
+export function open(handlers) {
+    ({ onRejectedKey } = handlers);
+    update();
+    screen.querySelector("h2").focus({ preventScroll: true });
+}
+
+/** 키를 지웠다. 다음 키는 다른 계정일 수 있다. */
+export function clear() {
+    fetching?.abort();
+    fetching = undefined;
+    received = new Map();
+    character = undefined;
+    notice = "";
+    for (const list of screen.querySelectorAll("[data-rows]")) list.replaceChildren();
+    update();
+}
+
+/** 다른 화면으로 옮겨 가도 이어서 받는다. */
+async function receive() {
+    const mine = fetching = new AbortController();
+    const into = received;
+    const days = recentDays(period);
+    let finished = 0;
+    notice = "";
+    progress.max = missing(into, days).length;
+    showProgress(finished);
+    update();
+    // 하루치(많아야 세 건)씩 부른다. 한꺼번에 부르면 그동안 연 다른 탭이 끝까지 기다린다.
+    for (const day of days.toReversed()) {
+        const kinds = missing(into, [day]).map(({ kind }) => kind);
+        const { failure } = await receiveEach(
+            kinds,
+            (kind, stopping) => receiveDay(kind, day, path => callNexon(path, mine.signal, { stopping, isBackground: true })),
+            (kind, tries) => {
+                into.set(keyOf(kind, day), tries);
+                if (fetching === mine) showProgress(++finished);
+            });
+        // 그사이 키를 지웠다.
+        if (fetching !== mine) return;
+        if (!failure) continue;
+        if (failure.isKeyRejected) {
+            onRejectedKey(failure.message);
+            return;
+        }
+        notice = mine.signal.aborted ? "멈췄습니다. 다시 누르면 남은 날부터 이어집니다." : `${messageOf(failure)} 받은 날까지는 남아 있습니다.`;
+        break;
+    }
+    fetching = undefined;
+    update();
+}
+
+function showProgress(finished) {
+    progress.value = finished;
+    part("progress-text").textContent = `${finished} / ${progress.max}건`;
+}
+
+function update() {
+    const days = recentDays(period);
+    const left = missing(received, days).length;
+    const names = namesIn(received);
+    if (!names.includes(character)) character = undefined;
+    const stats = count(received, days, character);
+
+    for (const button of periods) button.ariaPressed = Number(button.dataset.days) === period;
+    picker.replaceChildren(new Option("모든 캐릭터"), ...names.map(name => new Option(name, name, false, name === character)));
+    part("character-box").hidden = names.length < 2;
+    updateFetch(left);
+    part("notice").textContent = notice;
+
+    const isEmpty = stats.stars.length + stats.sources.length + stats.scrollTries === 0;
+    screen.querySelector("#enhancement-none").hidden = !(isEmpty && left === 0);
+    screen.querySelector("#enhancement-missing").hidden = !(isEmpty && left > 0);
+    part("statistics").hidden = isEmpty;
+    if (!isEmpty) showStatistics(stats, days);
+}
+
+function updateFetch(left) {
+    const hadFocus = [fetchButton, stopButton].includes(document.activeElement);
+    part("fetching").hidden = !fetching;
+    fetchButton.hidden = Boolean(fetching) || left === 0;
+    part("status").textContent = fetching ? "" : left === 0 ? "이 기간의 이력이 모두 있습니다." : `호출 ${left}건 이상`;
+    // 누른 버튼이 사라지면 초점을 잃는다.
+    if (hadFocus) (fetching ? stopButton : fetchButton.hidden ? periods.find(button => button.ariaPressed === "true") : fetchButton).focus();
+}
+
+function showStatistics({ stars, sources, characters, perDay, scrollTries }, days) {
+    const sum = (rows, name) => rows.reduce((total, row) => total + row[name], 0);
+    const grouped = number => number.toLocaleString("en-US");
+    const [tries, successes, destroyed] = ["tries", "successes", "destroyed"].map(name => sum(stars, name));
+    const [cubes, gradeUps] = ["tries", "successes"].map(name => sum(sources, name));
+    const tiles = {
+        starforce: [tries, tries > 0 ? `성공 ${grouped(successes)}회 · ${percent(successes, tries)}` : "-"],
+        destroyed: [destroyed, tries > 0 ? `시도의 ${percent(destroyed, tries)}` : "-"],
+        potential: [cubes, cubes > 0 ? `등급 상승 ${grouped(gradeUps)}회 · ${percent(gradeUps, cubes)}` : "-"],
+        days: [perDay.size, `${period}일 중`],
+    };
+    for (const [name, [value, caption]] of Object.entries(tiles)) write(screen.querySelector(`[data-tile=${name}]`), [grouped(value), caption]);
+
+    const most = Math.max(1, ...[...perDay.values()].map(day => day.starforce + day.potential));
+    fill("days", days, (bar, day) => {
+        const { starforce, potential } = perDay.get(day) ?? { starforce: 0, potential: 0 };
+        const isBusy = starforce + potential > 0;
+        const tip = `${shortDay(day)} · ${isBusy ? `스타포스 ${grouped(starforce)}회 · 큐브 ${grouped(potential)}회` : "강화 없음"}`;
+        bar.title = tip;
+        // 화면 읽기에는 강화한 날만 들려준다.
+        if (isBusy) write(bar, [tip]);
+        else bar.ariaHidden = "true";
+        bar.querySelector(".cube-part").style.height = `${BAR_HEIGHT * potential / most}px`;
+        bar.querySelector(".star-part").style.height = `${BAR_HEIGHT * starforce / most}px`;
+    });
+    part("first-day").textContent = shortDay(days[0]);
+    part("last-day").textContent = shortDay(days.at(-1));
+
+    part("starforce-summary").textContent = `${tries}회 시도, 파괴 ${destroyed}회`;
+    fill("starforce", stars, (row, { star, tries, successes, destroyed }) => {
+        write(row, [`${star} → ${star + 1}성`, tries, successes, percent(successes, tries), destroyed]);
+        showRate(row, successes, tries);
+        dimZero(row.lastElementChild, destroyed);
+    });
+    part("scroll-notice").textContent = scrollTries > 0 ? `주문서나 특수 재화로 올린 ${scrollTries}회는 표에서 뺐습니다.` : "";
+
+    part("potential-summary").textContent = `${cubes}회`;
+    fill("potential", sources, (row, { source, tries, successes }) => {
+        write(row, [source, tries, successes, percent(successes, tries)]);
+        showRate(row, successes, tries);
+    });
+
+    part("characters").hidden = characters.length < 2;
+    fill("characters", characters, (row, { name, starforce, destroyed, potential }) => {
+        write(row, [name, starforce, destroyed, potential]);
+        row.firstElementChild.title = name;
+        dimZero(row.children[2], destroyed);
+    });
+}
+
+/** 서버가 그려 둔 줄을 베껴 채운다. */
+function fill(name, items, show) {
+    const list = screen.querySelector(`[data-rows=${name}]`);
+    const sample = screen.querySelector(`[data-row=${name}]`).content.firstElementChild;
+    list.replaceChildren(...items.map(item => {
+        const row = sample.cloneNode(true);
+        show(row, item);
+        return row;
+    }));
+}
+
+const write = (box, texts) => box.querySelectorAll("[data-text]").forEach((slot, index) => slot.textContent = texts[index]);
+const showRate = (row, count, total) => row.querySelector(".rate-bar span").style.width = `${RATE_WIDTH * count / total}px`;
+const dimZero = (cell, number) => cell.classList.toggle("secondary", number === 0);
+
+screen.addEventListener("click", ({ target }) => {
+    if (target === fetchButton) receive();
+    else if (target === stopButton) fetching?.abort();
+    else if (target.dataset.days) {
+        period = Number(target.dataset.days);
+        notice = "";
+        update();
+    }
+});
+picker.addEventListener("change", () => {
+    character = picker.selectedIndex === 0 ? undefined : picker.value;
+    notice = "";
+    update();
+});
