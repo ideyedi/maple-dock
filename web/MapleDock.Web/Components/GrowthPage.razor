@@ -1,0 +1,110 @@
+@using MapleDock.App.Growth
+@* 기간과 프리셋을 모두 그려 두고, 고른 것만 보이게 하는 일과 채우기의 상태는 growth.js 가 맡는다. 채울 날은 뿌리의 속성으로 준다. *@
+<div class="page-content" data-page="growth" data-days="@string.Join(',', Model.Days)" data-details="@string.Join(',', Model.Details)">
+    <CharacterBanner Basic="Basic" />
+    <div class="growth scroll">
+        <div class="growth-controls">
+            <div class="choices" role="group" aria-label="기간">
+                @foreach (var range in Model.Ranges)
+                {
+                    <button type="button" class="choice" data-range="@((int)range.Range)" data-day-count="@range.Days" data-detail-count="@range.DetailDays" data-status="@range.Status" aria-pressed="@(range.Range == Initial ? "true" : "false")">@range.Range.Title()</button>
+                }
+            </div>
+            <div class="fill-state">
+                <progress aria-label="기록 채우기" hidden></progress>
+                <span class="number" data-part="progress-text" hidden></span>
+                <button type="button" data-part="stop" hidden>멈추기</button>
+                <span class="secondary number" data-part="status"></span>
+                <button type="button" data-part="fill" hidden>기록 채우기</button>
+            </div>
+        </div>
+        <p class="secondary" data-part="notice" role="status"></p>
+        @foreach (var range in Model.Ranges)
+        {
+            <div class="growth-panels" data-records="@((int)range.Range)" hidden="@(range.Range != Initial)">
+                @if (range.Records.Count == 0)
+                {
+                    <Guide Title="저장된 과거 기록이 없습니다" Text="위의 기록 채우기를 누르면 어제까지의 기록을 받아 옵니다." Image="@Assets["empty/history.webp"]" />
+                }
+                else
+                {
+                    @Power(range.Records)
+                    <section class="panel">
+                        <div class="tile-line">
+                            <h3>레벨 · 경험치 추이</h3>
+                            <p class="growth-summary secondary number" title="@range.LevelSummary">@range.LevelSummary</p>
+                        </div>
+                        <TrendChart Trend="Trend.Level(range.Records)" Label="@($"레벨 · 경험치 추이. {range.LevelSummary}")" />
+                    </section>
+                    @if (range.Growth.Count > 0)
+                    {
+                        <section class="panel">
+                            <div class="tile-line">
+                                <h3>하루 성장량</h3>
+                                <p class="growth-summary secondary number" title="@range.GrowthSummary">@range.GrowthSummary</p>
+                            </div>
+                            <p class="muted">막대: 하루 상승 · 선: 7일 평균</p>
+                            <TrendChart Trend="Trend.Daily(range.Growth)" Label="@($"하루 성장량. {range.GrowthSummary}")" />
+                        </section>
+                    }
+                }
+            </div>
+        }
+    </div>
+    <ExperienceBar Basic="Basic" />
+</div>
+
+@code {
+    /// <summary>처음에 고른 기간.</summary>
+    private const HistoryRange Initial = HistoryRange.Quarter;
+
+    [Parameter, EditorRequired]
+    public required CharacterBasic Basic { get; set; }
+
+    [Parameter, EditorRequired]
+    public required GrowthModel Model { get; set; }
+
+    /// <summary>전투력. 프리셋이 둘 이상이면 전체와 프리셋마다 하나씩 그려 둔다.</summary>
+    private static RenderFragment Power(IReadOnlyList<DailyRecord> records)
+    {
+        var presets = PresetPower.Choices(records);
+        var hasPower = records.Any(record => record.CombatPower is not null);
+        return
+            @<section class="panel">
+                <div class="power-head">
+                    <h3>전투력 추이</h3>
+                    @if (presets.Count > 0)
+                    {
+                        <div class="choices" role="group" aria-label="프리셋">
+                            <button type="button" class="choice" data-preset="" aria-pressed="true">전체</button>
+                            @foreach (var preset in presets)
+                            {
+                                <button type="button" class="choice" data-preset="@preset" aria-pressed="false">프리셋 @preset</button>
+                            }
+                        </div>
+                    }
+                    @if (!hasPower)
+                    {
+                        <p class="growth-summary secondary">기록 없음</p>
+                    }
+                </div>
+                @foreach (var preset in presets.Cast<int?>().Prepend(null))
+                {
+                    IReadOnlyList<DailyRecord> shown = preset is null ? records : [.. records.Where(record => record.Preset == preset)];
+                    var lines = PresetPowerText.From(shown);
+                    <div class="power-part" data-power="@preset" hidden="@(preset is not null)">
+                        @if (lines.Count > 0)
+                        {
+                            <ul class="power-lines">
+                                @foreach (var line in lines)
+                                {
+                                    <li><i class="@Trend.Color(line.Preset)"></i><span class="muted">@line.Title</span><span class="growth-summary secondary number" title="@line.Text">@line.Text</span></li>
+                                }
+                            </ul>
+                        }
+                        <TrendChart Class="power-chart" Trend="Trend.Power(shown)" Label="@($"전투력 추이. {(lines.Count > 0 ? string.Join(", ", lines.Select(line => $"{line.Title} {line.Text}")) : "기록 없음")}")" />
+                    </div>
+                }
+            </section>;
+    }
+}

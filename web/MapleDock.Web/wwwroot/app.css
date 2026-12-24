@@ -26,7 +26,10 @@
     --banner-text: #1b2738;
     --banner-secondary: #33445c;
     --star: #ffcc33;
+    --chart-line: #7c8594;
+    --preset1: #f68600;
     --preset2: #4c96f0;
+    --preset3: #2db383;
     --additional-option: #8ed67f;
     --scroll-option: #b9a3f0;
     --error: #f2776b;
@@ -224,7 +227,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 [data-fit~=action-icons] #refresh { padding: 0 8px; }
 [data-fit~=tab-icons] [role=tab] { padding: 0 6px; }
 [data-fit~=tight] [role=tablist] { gap: 0; }
-[data-fit~=tight] [role=tab] { padding: 0 4px; }
+[data-fit~=tight] [role=tab] { padding: 0 5px; }
 .badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--maple); color: var(--on-maple); font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; }
 /* 그림만 남은 탭에서는 그림의 오른쪽 위에 걸친다. */
 [data-fit~=tab-icons] .badge { position: absolute; top: 1px; right: 1px; }
@@ -517,6 +520,37 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
     .expiration-name { white-space: normal; }
 }
 
+/* 성장 */
+.growth { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.growth-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.fill-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 30px; }
+.growth [data-part]:empty { display: none; }
+.growth .guide { margin: 24px auto; }
+.growth-panels, .growth .panel, .power-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.power-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.growth-summary { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.growth .tile-line > .growth-summary { flex: 0 1 auto; }
+.power-lines { display: grid; gap: 4px; }
+.power-lines li { display: grid; grid-template-columns: 8px 58px minmax(0, 1fr); align-items: center; min-height: 16px; }
+.power-lines i { height: 8px; border-radius: 4px; background: var(--chart-line); }
+.power-lines .muted { margin-left: 4px; white-space: nowrap; }
+.power-lines .growth-summary { margin-left: 16px; }
+.preset1 { --chart-line: var(--preset1); }
+.preset2 { --chart-line: var(--preset2); }
+.preset3 { --chart-line: var(--preset3); }
+.chart { position: relative; height: 180px; padding: 14px 12px 26px; container-type: inline-size; color: var(--secondary); font-size: 11px; }
+.power-chart { height: 190px; }
+.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart path { fill: none; stroke: var(--chart-line); vector-effect: non-scaling-stroke; }
+.chart .guides { stroke: var(--line); }
+.chart .power-line { stroke-width: 1.8; }
+.chart .dots { stroke-width: 6; stroke-linecap: round; }
+.chart .level-line { stroke: var(--maple); stroke-width: 2; }
+.chart .bars { stroke: var(--maple); stroke-opacity: .55; }
+.chart .average-line { stroke: var(--primary); stroke-width: 1.8; }
+.chart span { position: absolute; top: calc(100% - 20px); left: 12px; white-space: nowrap; }
+.chart span + span { left: max(100% - 72px, 76px); }
+
 /* 받는 중의 진행 */
 progress { appearance: none; width: 160px; height: 8px; border: 0; border-radius: 4px; background: var(--line); overflow: hidden; }
 progress::-webkit-progress-bar { background: transparent; }
@@ -647,6 +681,8 @@ progress::-moz-progress-bar { background: var(--maple); }
     .select select { font-size: 16px; }
     .enhancement-totals { column-gap: 16px; }
     .enhancement-totals > div { min-width: calc(50% - 8px); }
+    .growth .tile-line { flex-wrap: wrap; }
+    .growth-summary { white-space: normal; }
     .skill-search { width: 100%; }
     /* 묶음 버튼은 한 줄로 두고 옆으로 민다. 여러 줄이면 목록이 아래로 밀려 설명에 가린다. */
     .skill-tools .choices { flex-wrap: nowrap; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: thin; }

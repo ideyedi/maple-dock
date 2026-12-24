@@ -1,5 +1,7 @@
 import { Failure, unreadable } from "./nexon.js";
 
+export const unreachable = () => new Failure("서버에 연결하지 못했습니다. 네트워크를 확인해 주세요.", { isOffline: true });
+
 /** 넥슨 응답을 우리 서버에 보내 화면 조각을 받는다. 조각은 화면에 붙일 때까지 그림을 부르지 않는다. */
 export async function render(fragment, json, signal) {
     let response, html;
@@ -7,7 +9,7 @@ export async function render(fragment, json, signal) {
         response = await fetch(`/fragments/${fragment}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: json, signal });
         html = await response.text();
     } catch {
-        throw new Failure("서버에 연결하지 못했습니다. 네트워크를 확인해 주세요.", { isOffline: true });
+        throw unreachable();
     }
     // 받은 자료 탓인 것은 이 둘뿐이다. 실행 환경도 429 를 준다.
     if ([400, 413].includes(response.status)) throw unreadable();

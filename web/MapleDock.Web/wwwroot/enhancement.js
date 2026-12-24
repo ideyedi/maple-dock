@@ -66,7 +66,8 @@ async function receive() {
             onRejectedKey(failure.message);
             return;
         }
-        notice = mine.signal.aborted ? "멈췄습니다. 다시 누르면 남은 날부터 이어집니다." : `${messageOf(failure)} 받은 날까지는 남아 있습니다.`;
+        notice = mine.signal.aborted ? "멈췄습니다. 다시 누르면 남은 날부터 이어집니다."
+            : `${messageOf(failure)} ${failure.isDailyLimit ? "내일 남은 날부터 이어서 받을 수 있습니다." : "받은 날까지는 남아 있습니다."}`;
         break;
     }
     fetching = undefined;

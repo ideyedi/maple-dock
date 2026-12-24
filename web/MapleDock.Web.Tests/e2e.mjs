@@ -7,7 +7,7 @@ import https from "node:https";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
-import { historyOf, sampleOf } from "./e2e-samples.mjs";
+import { historyOf, recordOf, sampleOf } from "./e2e-samples.mjs";
 
 const BASE = new URL(process.argv[2] ?? "http://localhost:5000").origin;
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -80,7 +80,7 @@ function gearOf(index) {
     return { ...body, item_equipment_preset_2: two, item_equipment_preset_3: structuredClone(one) };
 }
 
-/** 가짜 넥슨의 상태. lastDay 는 브라우저의 시계로 이력이 있는 마지막 날이다. answers 는 자료 하나(이름이 "*" 면 목록과 기본 정보 말고 모두)의 응답을 바꾼다. status 가 0 이면 끊고, wait 는 늦추는 시간이다. */
+/** 가짜 넥슨의 상태. lastDay 는 브라우저의 시계로 이력과 날짜별 기록이 있는 마지막 날이다. answers 는 자료 하나(이름이 "*" 면 목록과 기본 정보 말고 모두)의 응답을 바꾼다. status 가 0 이면 끊고, wait 는 늦추는 시간이다. */
 const nexon = { mode: "ok", answers: {}, failing: undefined, calls: [], delays: {}, cors: true, list: characters, looks: [], noImage: undefined, lastDay: undefined };
 const [keyFile, certFile] = ["key.pem", "cert.pem"].map(name => join(TEMP, name));
 execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=open.api.nexon.com", "-keyout", keyFile, "-out", certFile], { stdio: "pipe" });
@@ -109,7 +109,8 @@ const server = https.createServer({ key: fs.readFileSync(keyFile), cert: fs.read
     if (answer?.status === 0) return request.socket.destroy();
     if (answer?.body) return send(answer.status ?? 200, answer.body);
     if (path.startsWith("history/")) return send(200, JSON.stringify(historyOf(name, date, (Date.parse(nexon.lastDay) - Date.parse(date)) / DAY)));
-    const index = Number(ocid.split("-").pop()), sample = sampleOf(name, index);
+    const index = Number(ocid.split("-").pop()), sample = date ? recordOf(name, (Date.parse(nexon.lastDay) - Date.parse(date)) / DAY, 1) : sampleOf(name, index);
+    if (date && !sample) return send(400, JSON.stringify({ error: { name: "OPENAPI00004" } }));
     if (sample) return send(200, JSON.stringify(sample));
     const body = JSON.parse(fixture(name));
     if (name === "basic") Object.assign(body, characters[index], { ocid: undefined, character_image: `https://open.api.nexon.com/static/maplestory/character/look/${index}` });
@@ -198,6 +199,7 @@ const first = [...urls.values()].map(url => url.slice(BASE.length)); const fonts
 const fontBytes = await ev("performance.getEntriesByType('resource').filter(x => x.name.includes('.ttf')).reduce((n, x) => n + x.transferSize, 0)");
 console.log(`     첫 화면 ${first.length}건, 서체 빼고 ${Math.round((transferred - fontBytes) / 102.4) / 10}KB, 서체 ${Math.round(fontBytes / 1024)}KB`);
 ok("같은 파일을 두 번 받지 않음", new Set(first).size === first.length, first.join(" "));
+ok("성장의 모듈은 첫 화면에 없음", !first.some(url => /\/(growth|records|days)\.js$/.test(url)));
 ok("서체 한 번", fonts.length === 1, fonts.join());
 ok("첫 화면은 키 입력", await ev(`${screen} === "key-setup" && document.querySelector("#save-key").disabled`));
 for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740]]) { await size(w, h); ok(`키 화면 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`key-${w}`, w === 360); }
@@ -429,7 +431,7 @@ const badge = () => ev(`(() => { const tab = document.querySelector("#tab-expira
 const BRIEF = "받은 지 15분이 안 돼 다시 부르지 않았습니다. 서버 값도 평균 15분마다 바뀝니다.";
 
 await show(1);
-ok("탭의 차례와 이름", await ev(`[...document.querySelectorAll("[role=tab]")].map(x => x.title).join()`) === "개요,장비,스킬,심볼,HEXA,만료,일정", await ev(`[...document.querySelectorAll("[role=tab]")].map(x => x.title).join()`));
+ok("탭의 차례와 이름", await ev(`[...document.querySelectorAll("[role=tab]")].map(x => x.title).join()`) === "개요,장비,스킬,심볼,HEXA,성장,만료,일정", await ev(`[...document.querySelectorAll("[role=tab]")].map(x => x.title).join()`));
 for (const [page, expected] of [["symbols", "symbol-equipment"], ["hexa", "hexamatrix,hexamatrix-stat"], ["equipment", "item-equipment"], ["expiration", "cashitem-equipment,pet-equipment"], ["scheduler", "scheduler"], ["skills", SKILLS]]) {
     const names = await calledBy(() => open(page)); ok(`${page} 는 제 것만 받음`, names === expected && await ev(`!document.querySelector("#panel-${page}").hidden`), names);
     await loaded(); await shot(`${page}-tab-1200`);
@@ -573,6 +575,84 @@ await click("#keep-key"); ok("취소하면 그대로", await ev(`document.active
 nexon.delays["SECRET-OCID-2"] = 400; await show(2); await click("#tab-hexa"); await sleep(100); await forget(); await sleep(900); ok("받는 중에 키를 지우면 멎음", await ev(`${screen} === "key-setup" && !document.querySelector(".banner") && document.querySelector("#forget-confirm").hidden`)); delete nexon.delays["SECRET-OCID-2"];
 await submit(KEY); await until(`${screen} === "character"`); await idle(); await click("#switcher"); await click('#worlds [data-world=""]');
 
+// 성장. 날짜별 기록은 누르기 전에는 부르지 않고, 받은 것은 이 브라우저에 남는다.
+const growth = {
+    part: name => `#panel-growth [data-part=${name}]`,
+    status: () => text(growth.part("status")),
+    notice: () => text(growth.part("notice")),
+    range: days => click(`#panel-growth [data-range="${days}"]`),
+    press: name => ev(`(() => { const button = document.querySelector("${growth.part(name)}"); button.focus(); button.click(); })()`),
+    received: count => until(`document.querySelector("#panel-growth progress").value >= ${count}`, 20000),
+    done: ms => until(`document.querySelector("${growth.part("stop")}").hidden`, ms),
+    /** 보이는 카드의 요약. */
+    summaries: () => ev(`[...document.querySelectorAll("#panel-growth .growth-summary")].filter(x => x.checkVisibility()).map(x => x.textContent).join("|")`),
+    pressed: () => ev(`[...document.querySelectorAll("#panel-growth [aria-pressed=true]")].filter(x => x.checkVisibility()).map(x => x.textContent).join()`),
+    focused: selector => ev(`document.activeElement === [...document.querySelectorAll("#panel-growth ${selector}")].find(x => x.checkVisibility())`),
+};
+const storedDays = () => ev(`new Promise(resolve => { const opening = indexedDB.open("maple-dock"); opening.onsuccess = () => { const reading = opening.result.transaction("days").objectStore("days").getAll(); reading.onsuccess = () => { opening.result.close(); resolve(reading.result); }; }; })`);
+const setCalls = count => ev(`localStorage.setItem("calls", JSON.stringify({ ...JSON.parse(localStorage.calls), count: ${count} }))`);
+/** 받은 것처럼 30일치를 저장소에 넣는다. */
+const seedDays = (index, presets) => ev(`(async () => {
+    const [{ putDay }, { shrink }, { labelOf }] = await Promise.all(["days", "records", "choices"].map(name => import("/" + name + ".js"))), label = await labelOf("SECRET-OCID-${index}");
+    for (const [date, ...parts] of ${JSON.stringify(Array.from({ length: 30 }, (_, n) => [new Date(Date.parse(nexon.lastDay) - n * DAY).toISOString().slice(0, 10), ...["basic", "stat", "item-equipment"].map(name => [name, JSON.stringify(recordOf(name, n, presets))])]))}) await putDay({ label, date, received: Date.now(), ...Object.assign({}, ...parts.map(([name, body]) => shrink(name, body))) });
+})()`);
+await setCalls(0); await show(11); const modules = () => ours.filter(request => /\/(growth|records)\.js$/.test(request.url)).length;
+ok("성장의 모듈은 탭을 열 때 받음", modules() === 0); cost = await spent(() => open("growth"));
+ok("성장을 여는 것만으로는 부르지 않음", cost === "0 1" && modules() === 2 && await guide() === "저장된 과거 기록이 없습니다" && await growth.status() === "빈 날 90일, 호출 270건 이상" && await growth.pressed() === "90일", `${cost} ${modules()} ${await guide()} ${await growth.status()}`); await loaded(); await shot("growth-none-1200");
+// 빈 날은 서버가 진짜 시계로 센다. 02:00 전에는 브라우저의 시계(아침 6시)보다 하루 이르다.
+nexon.lastDay = (await ev(`document.querySelector("#panel-growth [data-days]").dataset.days`)).split(",")[0];
+cost = await spent(() => growth.range(30)); ok("기간을 바꿔도 부르지 않음", cost === "0 0" && await growth.status() === "빈 날 30일, 호출 90건 이상", `${cost} ${await growth.status()}`);
+
+// 받다가 다른 탭과 다른 캐릭터에 다녀오고, 멈추고 새로 연 뒤에 이어 받는다.
+const filled = nexon.calls.length, datedCalls = () => nexon.calls.slice(filled).filter(call => call.date).map(call => `${call.date} ${call.name}`);
+await growth.press("fill"); ok("채우는 동안 멈추기로 초점", await growth.focused("[data-part=stop]") && (await text(growth.part("progress-text"))).endsWith(" / 30일") && await ev(`document.querySelector("${growth.part("fill")}").hidden`)); await growth.received(2); await shot("growth-filling-1200");
+const openedAt = Date.now(); await click("#tab-symbols"); ok("채우는 동안에도 다른 탭이 열림", await until(`!document.querySelector("#panel-symbols").hidden`, 3000), `${Date.now() - openedAt}ms`); await go(12); await open("growth"); ok("다른 캐릭터에는 채우는 중이라고 적음", await growth.status() === "다른 캐릭터의 기록을 채우는 중입니다." && await ev(`document.querySelector("${growth.part("fill")}").hidden && document.querySelector("${growth.part("stop")}").hidden`), await growth.status());
+const awayDays = datedCalls().length; await sleep(1500); ok("다른 캐릭터를 보는 동안에도 이어 받음", datedCalls().length > awayDays); await go(11); await open("growth"); await growth.press("stop"); await until(`document.querySelector("${growth.part("stop")}").hidden && !document.querySelector("${growth.part("fill")}").hidden`);
+let days = await storedDays(); ok("멈추면 받은 날까지 그림", await growth.notice() === "멈췄습니다. 다시 누르면 남은 날부터 이어집니다." && days.length >= 4 && days.length < 30 && datedCalls().length - days.length * 3 <= 3 && (await growth.status()).startsWith(`빈 날 ${30 - days.length}일`) && await growth.pressed() === "30일" && await growth.focused("[data-part=fill]"), `${await growth.notice()} ${days.length} ${datedCalls().length} ${await growth.status()} ${await growth.pressed()}`); await shot("growth-stopped-1200");
+ok("최근 날부터 빠짐없이", days.map(day => day.date).join() === days.map((_, n) => new Date(Date.parse(nexon.lastDay) - (days.length - 1 - n) * DAY).toISOString().slice(0, 10)).join(), days.map(day => day.date).join());
+const storedText = JSON.stringify(days); ok("저장에 ocid·이름·키 없음", !/SECRET|시험11|fake-key/.test(storedText) && /^[0-9a-f]{64}$/.test(days[0].label) && days[0].item_equipment_preset_1[0].item_name === "시험 지팡이" && !("item_icon" in days[0].item_equipment_preset_1[0]), storedText.slice(0, 300));
+await cdp("Page.reload"); await until(`!!document.querySelector("#panel-overview h2")`); await go(11); await open("growth"); await growth.range(30); ok("새로 열어도 받은 날이 남음", (await growth.status()).startsWith(`빈 날 ${30 - days.length}일`), await growth.status());
+const resumed = datedCalls().length; await growth.press("fill"); await until(`document.querySelector("${growth.part("progress-text")}").textContent.startsWith("심볼·HEXA ")`, 40000); await growth.done(20000); await until(`document.querySelector("${growth.part("status")}").textContent === "이 기간의 기록이 모두 있습니다."`);
+const more = datedCalls().slice(resumed); ok("이어 받으면 남은 날과 전투력이 달라진 날의 심볼만", more.length === (30 - days.length) * 3 + 18 && new Set(more).size === more.length && more.filter(call => call.includes("symbol")).length === 18 && !more.some(call => call.includes("hexa")), `${more.length} ${days.length}`);
+ok("다 채우면 데스크톱 그림과 같은 요약", await growth.status() === "이 기간의 기록이 모두 있습니다." && await growth.notice() === "" && await growth.summaries() === "9800만 → 1억 911만 1103 (최고 1억 911만 1103)|Lv.250 0.5% → Lv.252 40.5%|하루 평균 +8.3% (기간 합계 +240.0%)" && await growth.focused("[data-range='30']"), `${await growth.status()} ${await growth.summaries()}`);
+ok("차트에 스타일 위반 없이 막대의 굵기가 듦", await ev(`(() => { const [bars] = [...document.querySelectorAll("#panel-growth .bars")].filter(x => x.checkVisibility()); const width = parseFloat(getComputedStyle(bars).strokeWidth); return width > 15.9 && width <= 16; })()`), await ev(`getComputedStyle([...document.querySelectorAll("#panel-growth .bars")].find(x => x.checkVisibility())).strokeWidth`));
+cost = await spent(async () => { await click("#refresh"); await idle(); }); ok("성장 15분 안의 새로고침은 알리기만", cost === "0 0" && await notice() === BRIEF, `${cost} ${await notice()}`);
+calledNames = await calledBy(async () => { await refresh(); await idle(); }); ok("성장의 새로고침은 기본 정보만", calledNames === "basic" && await growth.pressed() === "30일", `${calledNames} ${await growth.pressed()}`);
+
+// 데스크톱 그림(프리셋_화면_캡처)과 같은 자료를 프리셋 하나, 둘, 셋으로
+const POWERS = { 1: ["9800만 → 1억 911만 1103 (최고 1억 911만 1103)"], 2: ["9800만 → 1억 911만 1103 (최고 1억 911만 1103)", "6470만 3701 → 7087만 6536 (최고 7087만 6536)", "1일"], 3: ["9800만 → 1억 911만 1103 (최고 1억 911만 1103)", "6470만 3701 → 6593만 8268 (최고 6593만 8268)", "9140만 7402 → 9140만 7402 (최고 9140만 7402)", "1일"] };
+for (const [i, presets, calls] of [[14, 1, 201], [15, 2, 199], [16, 3, 199]]) {
+    await seedDays(i, presets); await go(i); await open("growth"); const powers = (await growth.summaries()).split("|").slice(0, -2);
+    ok(`프리셋 ${presets}개의 상태와 요약이 데스크톱 그림과 같음`, await growth.status() === `빈 날 60일, 호출 ${calls - 3}건 이상` && powers.join("|") === POWERS[presets].join("|"), `${await growth.status()} ${powers.join("|")}`);
+    for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 640]]) {
+        await size(w, h); await ev(`document.querySelector("#panel-growth .scroll").scrollTop = 0; scrollTo(0, 0)`); await loaded(); ok(`성장 ${w} 프리셋 ${presets}개 가로 스크롤 없음`, await noScroll()); if (w > 320) await shot(`growth-presets${presets}-${w}`, w < 700);
+        if (w < 700) { const tiny = await smallTargets(); ok(`성장 ${w} 누르는 곳 32px`, tiny === "", tiny); }
+        if (presets === 1 || w === 320) continue;
+        await ev(`[...document.querySelectorAll("#panel-growth [data-preset='2']")].find(x => x.checkVisibility()).click()`); await shot(`growth-presets${presets}-second-${w}`, w < 700); await ev(`[...document.querySelectorAll("#panel-growth [data-preset]")].find(x => x.checkVisibility()).click()`);
+    }
+    await size(1200, 800);
+}
+await ev(`[...document.querySelectorAll("#panel-growth [data-preset='3']")].find(x => x.checkVisibility()).click()`); ok("프리셋을 고르면 그 줄만", (await growth.summaries()).split("|").length === 3 && await growth.pressed() === "90일,프리셋 3", await growth.pressed()); await growth.range(0); ok("기간을 바꿔도 고른 프리셋이 남음", await growth.pressed() === "전체,프리셋 3", await growth.pressed());
+await ev(`[...document.querySelectorAll("#panel-growth [data-preset='3']")].find(x => x.checkVisibility()).focus()`); await refresh(); await idle(); ok("다시 그려도 고른 것과 초점이 남음", await growth.pressed() === "전체,프리셋 3" && await growth.focused("[data-preset='3']"), await growth.pressed()); await growth.range(90);
+await size(1200, 520); ok("문서는 밀리지 않음(성장)", await ev("document.documentElement.scrollHeight <= innerHeight")); await ev(`document.querySelector("#panel-growth .scroll").scrollTop = 9999`); await shot("growth-1200-down"); await size(1200, 800);
+
+// 하루 횟수, 거절된 키, 키 지우기, 30일
+await setCalls(970); await growth.press("fill"); await growth.done(); ok("970건이면 까닭을 알리고 멈춤", await growth.notice() === "새로고침에 쓸 몫을 남기고 오늘의 호출을 다 썼습니다. 내일 남은 날부터 이어서 채울 수 있습니다.", await growth.notice()); calledNames = await calledBy(() => open("symbols")); ok("그래도 다른 탭은 열림", calledNames === "symbol-equipment" && await ev(`!document.querySelector("#panel-symbols").hidden`), calledNames); await open("growth"); await setCalls(0);
+nexon.answers = { stat: refuse("OPENAPI00010") }; await growth.press("fill"); await growth.done(); ok("점검이면 까닭을 알리고 멈춤", await growth.notice() === "넥슨 점검 중입니다. 받은 기록은 저장했고, 남은 날부터 이어서 채울 수 있습니다.", await growth.notice()); nexon.answers = {};
+const keptDays = (await storedDays()).length; nexon.mode = "OPENAPI00005"; await growth.press("fill"); ok("채우다 키가 거절되면 입력으로 가고 기록은 남음", await until(`${screen} === "key-setup" && document.querySelector("#key-error").textContent.includes("올바르지")`) && keptDays > 100 && (await storedDays()).length === keptDays, `${keptDays}`); nexon.mode = "ok";
+await ev(`new Promise(resolve => { const opening = indexedDB.open("maple-dock"); opening.onsuccess = () => { const store = opening.result.transaction("days", "readwrite").objectStore("days"); store.getAll().onsuccess = ({ target }) => target.result.slice(0, 10).forEach(day => store.put({ ...day, received: day.received - 31 * ${DAY} })); store.transaction.oncomplete = () => { opening.result.close(); resolve(); }; }; })`);
+await cdp("Page.reload"); await until("document.readyState === 'complete'"); await sleep(300); ok("키가 없어도 열면 30일이 지난 줄이 사라짐", (await storedDays()).length === keptDays - 10, `${(await storedDays()).length}`);
+await submit(KEY); await until(`${screen} === "character"`); await idle(); await go(17); await open("growth"); await growth.press("fill"); await growth.received(1); await forget(); await sleep(1000); const erasedCalls = nexon.calls.length; await sleep(800);
+ok("채우는 중에 키를 지우면 멎고 기록이 모두 지워짐", nexon.calls.length === erasedCalls && (await storedDays()).length === 0 && await ev(`!document.querySelector("#panel-growth *")`), `${(await storedDays()).length}`);
+await submit(KEY); await until(`${screen} === "character"`); await cdp("Network.setBlockedURLs", { urls: ["*/days.js"] }); await cdp("Page.reload"); await until(`!!document.querySelector("#panel-overview h2")`); await forget();
+ok("날짜별 기록을 지우지 못하면 알림", await until(`document.querySelector("#key-error").textContent === "날짜별 기록을 지우지 못했습니다. 키를 다시 넣고 한 번 더 지워 주세요."`) && await ev("sessionStorage.length === 0")); await cdp("Network.setBlockedURLs", { urls: [] });
+
+// 저장소를 쓰지 못하면 이 창에만 두고 알린다. 서버에 없는 날은 건너뛴다.
+const noDatabase = await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `Object.defineProperty(window, "indexedDB", { get() { throw new DOMException("막힘", "SecurityError"); } });` }); await submit(KEY); await until(`${screen} === "character"`); await cdp("Page.reload"); await until(`!!document.querySelector("#panel-overview h2")`); await go(18); await open("growth"); await growth.range(30); await growth.press("fill"); await growth.received(1); await growth.press("stop"); await growth.done(); ok("저장하지 못하면 알림", await growth.notice() === "멈췄습니다. 다시 누르면 남은 날부터 이어집니다. 이 브라우저에 기록을 저장하지 못했습니다. 창을 닫으면 사라집니다." && /^빈 날 2[0-9]일/.test(await growth.status()), `${await growth.notice()} ${await growth.status()}`);
+await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier: noDatabase.identifier }); await cdp("Page.reload"); await until(`!!document.querySelector("#panel-overview h2")`); await setCalls(0);
+const growthPosts = posted().filter(request => request.url.endsWith("/growth")); ok("성장 조각에 이름표와 장비를 보내지 않음", growthPosts.length > 5 && !growthPosts.some(request => /[0-9a-f]{64}|item_name|"label"|received/.test(request.postData)));
+await click("#switcher"); await click('#worlds [data-world=""]');
+
 // 강화 통계. 계정의 이력이라 캐릭터와 상관없고, 누르기 전에는 부르지 않는다.
 nexon.lastDay = await ev("new Date(Date.now() + (9 - 2 - 24) * 3600000).toISOString().slice(0, 10)");
 const history = {
@@ -671,7 +751,7 @@ await loaded(); console.log(`     대표를 여는 동안 레이아웃 밀림 ${
 nexon.mode = "OPENAPI00005"; await refresh();
 ok("거절된 키는 지우고 입력으로", await until(`${screen} === "key-setup" && document.querySelector("#key-error").textContent.includes("올바르지") && sessionStorage.length === 0 && !document.querySelector(".card")`)); await shot("key-rejected-1200");
 nexon.mode = "ok"; await submit(KEY); await until(`${screen} === "character"`); await forget();
-ok("키 지우기는 대표를 남김", await ev(`sessionStorage.length === 0 && localStorage.length === 1 && document.querySelector("#tools").hidden && !document.querySelector(".banner")`));
+ok("키 지우기는 대표를 남김", await ev(`sessionStorage.length === 0 && Object.keys(localStorage).sort().join() === "calls,choices" && document.querySelector("#tools").hidden && !document.querySelector(".banner")`));
 nexon.list = []; await submit(KEY); ok("캐릭터가 없음", await until(`${screen} === "no-characters" && !document.querySelector("#worlds li")`)); await loaded(); await shot("empty-1200");
 nexon.list = characters.slice(0, 5); await click("#no-characters button"); ok("한 월드면 전체 줄 없음", await until(`document.querySelectorAll("#worlds li:not([hidden])").length === 1`));
 for (let i = 0; i < 5; i++) await click(`${card(i)} [data-action=hide]`);

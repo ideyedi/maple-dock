@@ -378,7 +378,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     {
         var html = await client.GetStringAsync("/", Cancellation) + (await Post("overview", Responses(("stat", Fixture("stat"))))).Text;
         var addresses = Values(html, "(?:src|href|data-font)=\"([^\":]+[.](?:webp|png|ttf|css))\"");
-        Assert.Equal(["app", "character", "enhancement", "equipment", "expiration", "hexa", "history", "maplestory-bold", "offline", "overview", "scheduler", "skills", "symbols", "thief"],
+        Assert.Equal(["app", "character", "enhancement", "equipment", "expiration", "growth", "hexa", "history", "maplestory-bold", "offline", "overview", "scheduler", "skills", "symbols", "thief"],
             addresses.Select(address => Path.GetFileName(address).Split('.')[0]).Distinct().Order(StringComparer.Ordinal));
         foreach (var address in addresses)
         {

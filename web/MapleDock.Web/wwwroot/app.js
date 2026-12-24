@@ -97,7 +97,7 @@ function withoutIdentifiers(response) {
     return { numbered, ocids };
 }
 
-/** 대표와 숨긴 캐릭터는 남긴다. */
+/** 대표와 숨긴 캐릭터, 날짜별 기록은 남긴다. */
 function forgetKey(reason = "") {
     syncing?.abort();
     syncing = undefined;
@@ -144,7 +144,15 @@ element("keep-key").addEventListener("click", () => {
     askToForget(false);
     element("forget-key").focus();
 });
-element("remove-key").addEventListener("click", () => forgetKey());
+// 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않는다.
+element("remove-key").addEventListener("click", async () => {
+    forgetKey();
+    try {
+        await (await import("./days.js")).clearDays();
+    } catch {
+        keyError.textContent = "날짜별 기록을 지우지 못했습니다. 키를 다시 넣고 한 번 더 지워 주세요.";
+    }
+});
 openEnhancement.addEventListener("click", () => {
     show("enhancement");
     picker.update();
@@ -171,5 +179,12 @@ document.addEventListener("visibilitychange", () => {
     }
 });
 
+/** 30일이 지난 날짜별 기록은 키가 없어도 지운다. 기록을 둔 적이 없는 브라우저에서는 그 모듈을 받지 않는다. */
+async function dropOldDays() {
+    if ((await indexedDB.databases()).length > 0) await (await import("./days.js")).dropExpired();
+}
+
 allowSaving();
+// 저장소가 막혔으면 지울 것도 없다. 남은 것이 있어도 읽을 때 한 번 더 거른다.
+dropOldDays().catch(() => {});
 if (hasKey()) sync();

@@ -1,5 +1,5 @@
 // 일정 탭에서 거르기와 끝낸 수, 칸의 설명, 언제 다시 받을지. 거르는 규칙은 데스크톱의 Hexa/SchedulerModel.cs 와 같다.
-import { isRecent } from "./nexon.js";
+import { isRecent, koreanDay } from "./nexon.js";
 
 /** 버튼의 이름은 SchedulerPage.razor 의 Filters 와 같다. */
 const FILTERS = {
@@ -17,9 +17,6 @@ export function arrange(entries, { filter, registeredOnly }, fixed = {}) {
     const shown = entries.filter(entry => (!registeredOnly || entry.isRegistered) && FILTERS[filter](entry));
     return { shown, done: fixed.done ?? shown.filter(entry => entry.isDone).length, total: fixed.total ?? shown.length };
 }
-
-/** 한국 날짜. 일정은 한국 자정에 새로 시작한다. */
-export const koreanDay = time => new Date(time.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 /** 받은 적이 없으면(undefined) 거짓이다. */
 export const isToday = (time, now = new Date()) => time !== undefined && koreanDay(time) === koreanDay(now);

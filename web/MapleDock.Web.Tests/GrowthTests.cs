@@ -1,0 +1,256 @@
+using System.Net;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using MapleDock.App.Growth;
+using MapleDock.Core.Models;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace MapleDock.Web.Tests;
+
+public sealed class GrowthTests(WebApplicationFactory<Program> factory) : FragmentTests(factory)
+{
+    private static readonly GameDate Last = GameDate.Parse("2026-12-21")!.Value;
+    private static readonly string[] AllDetails = ["symbol-equipment", "hexamatrix", "hexamatrix-stat"];
+
+    /// <summary>하루치. daysAgo 는 마지막 날에서 며칠 앞인지다.</summary>
+    private static object Day(int daysAgo, int? level = 270, long? power = 1000, int? preset = 2, string rate = "12.500", string[]? details = null, GameDate? last = null) => new
+    {
+        date = (last ?? Last).AddDays(-daysAgo).ToString(),
+        character_level = level,
+        character_exp_rate = rate,
+        final_stat = new[] { new { stat_name = "전투력", stat_value = power?.ToString() } },
+        preset_no = preset,
+        details = details ?? [],
+    };
+
+    private static object Absent(int daysAgo) => new { date = Last.AddDays(-daysAgo).ToString(), absent = true };
+
+    private static GrowthModel Read(IEnumerable<object> days, GameDate? createdOn = null) =>
+        GrowthModel.Read(Encoding.UTF8.GetBytes(Days(days)), createdOn, Last);
+
+    private static string Days(IEnumerable<object> days) => JsonSerializer.Serialize(new { days });
+
+    private static GrowthRange Range(GrowthModel model, HistoryRange range) => model.Ranges.Single(item => item.Range == range);
+
+    private static string MonthStatus(IEnumerable<object> days) => Range(Read(days), HistoryRange.Month).Status;
+
+    private static IEnumerable<object> Month(Func<int, object> day) => Enumerable.Range(0, 30).Select(day);
+
+    [Fact]
+    public void 빈_날은_최근_날부터이고_기간마다_앞에서_센다()
+    {
+        var model = Read([Day(1), Absent(3), Day(40)]);
+        Assert.Equal(["2026-12-21", "2026-12-19", "2026-12-17"], model.Days.Take(3).Select(day => day.ToString()));
+        Assert.Equal(GameDate.FirstRecorded, model.Days[^1]);
+        Assert.Equal([28, 87, 362, 1094], model.Ranges.Select(range => range.Days));
+        // BackfillPlan 처럼 빈 날마다 세 건이다.
+        Assert.Equal("빈 날 28일, 호출 84건 이상", Range(model, HistoryRange.Month).Status);
+        // 생성일 앞은 빈 날이 아니다.
+        Assert.Equal(["2026-12-21", "2026-12-20"], Read([], Last.AddDays(-1)).Days.Select(day => day.ToString()));
+        Assert.All(Read([], Last.AddDays(-1)).Ranges, range => Assert.Equal(2, range.Days));
+    }
+
+    [Fact]
+    public void 값이_모두_비어_온_날도_받은_날이다()
+    {
+        var model = Read(Month(day => new { date = Last.AddDays(-day).ToString(), character_level = (int?)null }));
+        var month = Range(model, HistoryRange.Month);
+        Assert.Equal("이 기간의 기록이 모두 있습니다.", month.Status);
+        Assert.Equal("기록 없음", month.LevelSummary);
+        Assert.Equal(30, month.Records.Count);
+        Assert.Empty(month.Growth);
+        Assert.Null(Trend.Power(month.Records));
+        Assert.Null(Trend.Level(month.Records));
+        // 서버에 기록이 없던 날은 빈 날에서만 빠진다.
+        Assert.Empty(Range(Read(Month(Absent)), HistoryRange.Month).Records);
+        Assert.Equal("이 기간의 기록이 모두 있습니다.", MonthStatus(Month(Absent)));
+    }
+
+    /// <summary>windows/MapleDock.Tests/BackfillTests.cs 와 같은 자료다. 넷째 날에만 전투력이 오른다.</summary>
+    [Theory]
+    [InlineData(270, "2026-12-20 symbol-equipment hexamatrix hexamatrix-stat,2026-12-19 symbol-equipment hexamatrix hexamatrix-stat", "2일, 호출 6건")]
+    [InlineData(260, "2026-12-20 symbol-equipment hexamatrix hexamatrix-stat,2026-12-19 symbol-equipment hexamatrix hexamatrix-stat", "2일, 호출 6건")]
+    [InlineData(259, "2026-12-20 symbol-equipment,2026-12-19 symbol-equipment", "2일, 호출 2건")]
+    [InlineData(200, "2026-12-20 symbol-equipment,2026-12-19 symbol-equipment", "2일, 호출 2건")]
+    [InlineData(199, "", null)]
+    [InlineData(null, "2026-12-20 symbol-equipment hexamatrix hexamatrix-stat,2026-12-19 symbol-equipment hexamatrix hexamatrix-stat", "2일, 호출 6건")]
+    public void 전투력이_달라진_날과_그_앞날만_심볼과_HEXA_를_더_받는다(int? level, string details, string? status)
+    {
+        var model = Read(Month(day => Day(day, level, day <= 1 ? 1100 : 1000)));
+        Assert.Equal(details, string.Join(',', model.Details));
+        Assert.Equal(status is null ? "이 기간의 기록이 모두 있습니다." : $"심볼·HEXA 기록이 없는 날 {status}", Range(model, HistoryRange.Month).Status);
+    }
+
+    [Fact]
+    public void 이미_받은_심볼과_HEXA_와_없는_날은_다시_받지_않는다()
+    {
+        Assert.Equal("이 기간의 기록이 모두 있습니다.", MonthStatus(Month(day => Day(day, power: day <= 1 ? 1100 : 1000, details: AllDetails))));
+        var model = Read(Month(day => day == 1
+            ? new { date = Last.AddDays(-1).ToString(), character_level = 270, final_stat = new[] { new { stat_name = "전투력", stat_value = "1100" } }, preset_no = 2, absent = true }
+            : Day(day, power: day <= 1 ? 1100 : 1000, details: ["hexamatrix"])));
+        Assert.Equal(["2026-12-19 symbol-equipment hexamatrix-stat"], model.Details);
+        Assert.Equal("심볼·HEXA 기록이 없는 날 1일, 호출 2건", Range(model, HistoryRange.Month).Status);
+        // 프리셋을 바꾼 날은 견주지 않는다.
+        Assert.Empty(Read(Month(day => Day(day, power: day <= 1 ? 1100 : 1000, preset: day <= 1 ? 1 : 2))).Details);
+    }
+
+    [Fact]
+    public void 기간의_첫날은_기간_밖의_앞_기록과_견준다()
+    {
+        // 30일의 첫날(29일 앞)에 전투력과 레벨이 오른다.
+        var model = Read(Enumerable.Range(0, 40).Select(day => Day(day, day <= 29 ? 271 : 270, day <= 29 ? 1100 : 1000)));
+        var month = Range(model, HistoryRange.Month);
+        Assert.Equal((2, 6), (month.DetailDays, month.DetailCalls));
+        Assert.StartsWith(Last.AddDays(-30).ToString(), model.Details[1]);
+        Assert.Equal(30, month.Growth.Count);
+        Assert.Equal((Last.AddDays(-29), 1.0), (month.Growth[0].Date, month.Growth[0].Levels));
+        Assert.Equal("하루 평균 +3.3% (기간 합계 +100.0%)", month.GrowthSummary);
+        Assert.Equal("Lv.271 12.5% → Lv.271 12.5%", month.LevelSummary);
+    }
+
+    [Fact]
+    public void 읽지_못한_값만_비운다()
+    {
+        var record = Assert.Single(Range(Read([new { date = Last.ToString(), character_level = "가", character_exp_rate = "1", final_stat = new[] { new { stat_name = "전투력", stat_value = "1000000000000001" } }, preset_no = 3 }]), HistoryRange.Month).Records);
+        Assert.Equal(new DailyRecord(Last, null, null, null, 3), record);
+    }
+
+    /// <summary>필드 하나라도 덜 남기면 그날은 저장된 30일 동안 모르는 날이 된다. day.json 의 row 는 records.test.mjs 가 브라우저의 것과 같은지 본다.</summary>
+    [Fact]
+    public void 줄여_저장한_하루가_원래_응답과_같은_기록을_낸다()
+    {
+        using var file = JsonDocument.Parse(Fixture("day"));
+        var row = file.RootElement.GetProperty("row");
+        var read = file.RootElement.GetProperty("responses").EnumerateObject().ToDictionary(response => response.Name, response => (Original: Values(response.Name, response.Value), Saved: Values(response.Name, row)));
+        Assert.All(read.Values, values => Assert.Equal(values.Original, values.Saved));
+        Assert.Equal("[271,45.678]", read["basic"].Saved);
+        Assert.Equal("123456789", read["stat"].Saved);
+        Assert.Contains("HEXA 스탯 4 마력 증가\\t5", read["hexamatrix-stat"].Saved);
+
+        // 읽는 함수는 Core 안에만 열려 있다. 데스크톱이 저장소에 적을 때 쓰는 것과 같은 것이어야 해 이름으로 부른다.
+        static string Values(string name, JsonElement json)
+        {
+            var (type, method) = name switch
+            {
+                "basic" => ("DaySummary", "Level"),
+                "stat" => ("DaySummary", "CombatPower"),
+                "item-equipment" => ("DaySummary", "Gear"),
+                "symbol-equipment" => ("LevelText", "Symbols"),
+                "hexamatrix" => ("LevelText", "Cores"),
+                _ => ("LevelText", "Stats"),
+            };
+            var value = typeof(DailyRecord).Assembly.GetType($"MapleDock.Core.Storage.{type}", throwOnError: true)!.GetMethod(method)!.Invoke(null, [json]);
+            return JsonSerializer.Serialize(value is ITuple tuple ? Enumerable.Range(0, tuple.Length).Select(index => tuple[index]) : value, Readable);
+        }
+    }
+
+    private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    [Fact]
+    public void 차트의_자리는_날짜로_잡고_선은_프리셋마다_긋는다()
+    {
+        var records = Range(Read([Day(10, power: 100, preset: 1), Day(8, power: 200, preset: 2), Day(5, power: 150, preset: 1), Day(1, power: 300, preset: null), Day(0, power: 100, preset: 2)]), HistoryRange.Month).Records;
+        var trend = Trend.Power(records)!;
+        Assert.Equal(("26.12.11", "26.12.21"), (trend.Start, trend.End));
+        Assert.Equal(
+            [
+                new("power-line preset1", "M0 100L500 75"), new("power-line preset2", "M200 50L1000 100"),
+                new("dots preset1", "M0 100h0M500 75h0"), new("dots preset2", "M200 50h0M1000 100h0"), new("dots", "M900 0h0"),
+            ],
+            trend.Lines);
+        // 하루뿐이면 가운데의 점이다.
+        Assert.Equal([new("dots preset2", "M500 100h0")], Trend.Power([.. records.TakeLast(1)])!.Lines);
+        Assert.Equal([new("level-line", "M500 100")], Trend.Level([.. records.TakeLast(1)])!.Lines);
+    }
+
+    [Fact]
+    public void 점은_예순_개_안팎으로_솎되_마지막과_번호를_모르는_날은_남긴다()
+    {
+        var records = Range(Read(Enumerable.Range(0, 200).Select(day => Day(day, power: 1000 - day, preset: day is 7 or 8 ? null : 1))), HistoryRange.All).Records;
+        var lines = Trend.Power(records)!.Lines;
+        Assert.Equal([67, 2], lines.Skip(1).Select(line => line.Path.Count(letter => letter == 'M')));
+        Assert.EndsWith("M1000 0h0", lines[1].Path);
+    }
+
+    [Fact]
+    public void 오르지_않은_날의_막대도_보인다()
+    {
+        // 이틀에 한 번 50% 씩 오른다.
+        var growth = Range(Read(Enumerable.Range(0, 9).Select(day => Day(8 - day, 250 + day / 4, rate: day % 4 < 2 ? "0" : "50"))), HistoryRange.Month).Growth;
+        var trend = Trend.Daily(growth);
+        Assert.Equal("clamp(2px, 8.13cqw, 16px)", trend.Lines[0].Width);
+        Assert.StartsWith("M0 99.29V100M142.86 0V100", trend.Lines[0].Path);
+        Assert.Equal("average-line", trend.Lines[1].Kind);
+        Assert.Single(Trend.Daily([.. growth.Take(1)]).Lines);
+    }
+
+    /// <summary>조각은 지금을 기준으로 그려 마지막 날에 맞춘다.</summary>
+    private Task<(HttpResponseMessage Response, string Text)> PostDays(Func<int, object> day, int count = 30) =>
+        Post("growth", Responses(("days", JsonSerializer.Serialize(Enumerable.Range(0, count).Select(day)))));
+
+    private static GameDate Latest => GameDate.LatestRecorded(DateTimeOffset.UtcNow);
+
+    [Fact]
+    public async Task 기간과_프리셋을_모두_그려_두고_90일과_전체를_보인다()
+    {
+        var (response, text) = await PostDays(day => Day(day, 250 + (30 - day) / 10, 1000 + (30 - day) * 10, day % 5 == 0 ? 2 : 1, last: Latest));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.DoesNotMatch(InlineCode, text);
+        Assert.Equal(["30일", "90일", "1년", "전체"], Values(text, "data-range=\"\\d+\"[^>]*>([^<]*)<"));
+        Assert.Equal(["90"], Values(text, "data-range=\"(\\d+)\"[^>]*aria-pressed=\"true\""));
+        Assert.Equal(["30", "365", "0"], Values(text, "data-records=\"(\\d+)\" hidden"));
+        var quarter = Regex.Match(text, "data-records=\"90\">.*?data-records=\"365\"", RegexOptions.Singleline).Value;
+        Assert.Equal(["전체", "프리셋 1", "프리셋 2"], Values(quarter, "data-preset[^>]*>([^<]*)<"));
+        Assert.Equal(["1", "2"], Values(quarter, "data-power=\"(\\d)\" hidden"));
+        Assert.Contains("프리셋 1</span><span class=\"growth-summary secondary number\" title=\"1010 → 1290 (최고 1290)\"", quarter);
+        Assert.Equal(["전투력 추이", "레벨 · 경험치 추이", "하루 성장량"], Values(quarter, "<h3>([^<]*)</h3>"));
+        Assert.Contains("aria-label=\"전투력 추이. 프리셋 1 1010 → 1290 (최고 1290), 프리셋 2 1050 → 1300 (최고 1300)\"", quarter);
+    }
+
+    [Fact]
+    public async Task 프리셋이_하나면_고르는_칸이_없고_비면_안내만_보인다()
+    {
+        var (_, one) = await PostDays(day => Day(day, last: Latest));
+        Assert.DoesNotContain("data-preset", one);
+        var (_, none) = await PostDays(day => Day(day, power: null, last: Latest));
+        Assert.Contains("기록 없음", none);
+        var (_, empty) = await PostDays(day => Day(day, last: Latest), count: 0);
+        Assert.Equal(4, Regex.Count(empty, "저장된 과거 기록이 없습니다"));
+        Assert.DoesNotContain("<h3>", empty);
+        Assert.Contains("빈 날 30일, 호출 90건 이상", empty);
+        Assert.Contains($"data-days=\"{Latest},{Latest.AddDays(-1)},", empty);
+    }
+
+    [Fact]
+    public async Task 날짜가_틀리거나_겹치거나_범위_밖이면_400_이다()
+    {
+        async Task<HttpStatusCode> Status(params string[] dates) =>
+            (await Post("growth", Responses(("days", JsonSerializer.Serialize(dates.Select(date => new { date, character_level = 1 })))))).Response.StatusCode;
+        Assert.Equal(HttpStatusCode.OK, await Status(Latest.ToString(), "2023-12-21"));
+        Assert.Equal(HttpStatusCode.BadRequest, await Status(Latest.ToString(), Latest.ToString()));
+        Assert.Equal(HttpStatusCode.BadRequest, await Status(Latest.AddDays(1).ToString()));
+        Assert.Equal(HttpStatusCode.BadRequest, await Status("2023-12-20"));
+        Assert.Equal(HttpStatusCode.BadRequest, await Status("2024-02-30"));
+        Assert.Equal(HttpStatusCode.BadRequest, await Status(""));
+        foreach (var days in new[] { "null", "{}", "[1]", "[{}]", $"[{{\"date\":\"{Latest}\",\"details\":[1]}}]" })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await Post("growth", Responses(("days", days)))).Response.StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post("growth", """{"days":[]}""")).Response.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post("growth", Responses())).Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task 전체_기간을_보내도_상한_안이다()
+    {
+        var count = Latest.Date.DayNumber - GameDate.FirstRecorded.Date.DayNumber + 1;
+        var body = Responses(("days", JsonSerializer.Serialize(Enumerable.Range(0, count).Select(day => Day(day, power: 123_456_789 + day, details: AllDetails, last: Latest)))));
+        var (response, text) = await Post("growth", body);
+        TestContext.Current.TestOutputHelper?.WriteLine($"{count}일: 본문 {body.Length / 1024}KB, 조각 {text.Length / 1024}K자");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("이 기간의 기록이 모두 있습니다.", text);
+    }
+}

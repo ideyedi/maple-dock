@@ -23,6 +23,9 @@
     <Compile Include="../../windows/MapleDock.App/Overview/StatGroup.cs" Link="Desktop/StatGroup.cs" />
     <Compile Include="../../windows/MapleDock.App/Equipment/EquipmentSlots.cs" Link="Desktop/EquipmentSlots.cs" />
     <Compile Include="../../windows/MapleDock.App/Hexa/SymbolsModel.cs" Link="Desktop/SymbolsModel.cs" />
+    <Compile Include="../../windows/MapleDock.App/Growth/HistoryRange.cs" Link="Desktop/HistoryRange.cs" />
+    <Compile Include="../../windows/MapleDock.App/Growth/PresetPowerText.cs" Link="Desktop/PresetPowerText.cs" />
+    <Compile Include="../../windows/MapleDock.App/Shared/GameDateText.cs" Link="Desktop/GameDateText.cs" />
     <Compile Include="../../windows/MapleDock.App/Shared/MapleImage.cs" Link="Desktop/MapleImage.cs" />
     <EmbeddedResource Include="../../windows/MapleDock.App/Shared/Icons.axaml" LogicalName="Icons.axaml" />
     <EmbeddedResource Include="../../windows/MapleDock.App/THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />
@@ -35,6 +38,7 @@
     <DesktopAsset Include="$(DesktopAssets)Menu/skills.png" RelativePath="menu/skills.png" />
     <DesktopAsset Include="$(DesktopAssets)Menu/symbols.png" RelativePath="menu/symbols.png" />
     <DesktopAsset Include="$(DesktopAssets)Menu/hexa.png" RelativePath="menu/hexa.png" />
+    <DesktopAsset Include="$(DesktopAssets)Menu/growth.png" RelativePath="menu/growth.png" />
     <DesktopAsset Include="$(DesktopAssets)Menu/expiration.png" RelativePath="menu/expiration.png" />
     <DesktopAsset Include="$(DesktopAssets)Menu/scheduler.png" RelativePath="menu/scheduler.png" />
     <DesktopAsset Include="$(DesktopAssets)Menu/enhancement.png" RelativePath="menu/enhancement.png" />

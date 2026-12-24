@@ -1,0 +1,149 @@
+// 날짜별 기록 채우기. 데스크톱의 Growth/BackfillRunner.cs, SnapshotLoader.BackfillAsync 와 같은 규칙이다.
+// 한 번에 한 캐릭터만 채우고, 다른 탭이나 캐릭터로 옮겨 가도 이어진다. 화면은 growth.js 가 맡고, 시험이 화면 없이 부른다.
+import { labelOf } from "./choices.js";
+import { hasUnsaved, putDay, readDays } from "./days.js";
+import { render } from "./fragments.js";
+import { callNexon, koreanDay, messageOf, receiveEach } from "./nexon.js";
+
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+const DAILY = ["basic", "stat", "item-equipment"];
+const DETAILS = ["symbol-equipment", "hexamatrix", "hexamatrix-stat"];
+const numbered = (name, count) => Array.from({ length: count }, (_, index) => `${name}_${index + 1}`);
+const each = (fields, items) => Object.fromEntries(fields.map(field => [field, items]));
+const GEAR = ["item_equipment_slot", "item_name", "starforce", ...["potential_option", "additional_potential_option"].flatMap(name => [`${name}_grade`, ...numbered(name, 3)])];
+const HEXA_STAT = ["main_stat_name", "main_stat_level", "sub_stat_name_1", "sub_stat_level_1", "sub_stat_name_2", "sub_stat_level_2"];
+/** 응답마다 남기는 필드. 목록이면 그 항목에서 남기는 필드도 적는다. 바꾸면 days.js 의 VERSION 을 올린다. */
+const KEPT = {
+    "basic": each(["character_level", "character_exp_rate"]),
+    "stat": { final_stat: ["stat_name", "stat_value"] },
+    "item-equipment": { ...each(["preset_no"]), ...each(numbered("item_equipment_preset", 3), GEAR) },
+    "symbol-equipment": { symbol: ["symbol_name", "symbol_level"] },
+    "hexamatrix": { character_hexa_core_equipment: ["hexa_core_name", "hexa_core_level"] },
+    "hexamatrix-stat": each(["character_hexa_stat_core", ...[2, 3, 4].map(number => `character_hexa_stat_core_${number}`)], HEXA_STAT),
+};
+
+/** 응답에서 기록에 남길 것만 뽑는다. 이름은 Core 가 그대로 읽게 넥슨의 것을 쓴다. 없는 값도 null 로 적어, 이름이 있으면 받은 것이다. */
+export function shrink(name, body) {
+    const response = JSON.parse(body);
+    return Object.fromEntries(Object.entries(KEPT[name]).map(([field, parts]) => [field, parts ? pick(response[field], parts) : response[field] ?? null]));
+}
+
+function pick(items, fields) {
+    if (!Array.isArray(items) || items.some(item => typeof item !== "object")) return null;
+    // 스탯은 전투력만 쓴다. 모두 두면 우리 서버로 보내는 본문이 몇 배가 된다.
+    return items.filter(item => item && (!("stat_name" in item) || item.stat_name === "전투력"))
+        .map(item => Object.fromEntries(fields.map(field => [field, item[field] ?? null])));
+}
+
+const hasReceived = (day, name) => Object.keys(KEPT[name])[0] in day;
+
+/** 성장 조각에 보내는 기록. 장비는 싣지 않고 이름표도 뺀다. 받은 심볼·HEXA 는 이름만 적는다. */
+export const growthOf = days => JSON.stringify(days.map(day => ({
+    date: day.date,
+    character_level: day.character_level,
+    character_exp_rate: day.character_exp_rate,
+    final_stat: day.final_stat,
+    preset_no: day.preset_no,
+    details: DETAILS.filter(name => hasReceived(day, name)),
+    absent: day.absent,
+})));
+
+export const readGrowth = async ocid => growthOf(await readDays(await labelOf(ocid)));
+
+/** 서버가 조각에 적은 것: "2026-12-20 symbol-equipment hexamatrix,2026-12-19 …". 빈 글자면 없다. */
+const listOf = text => text ? text.split(",") : [];
+
+/** 조각에서 고른 기간에 채울 것을 읽는다. 어느 기간이든 전체 목록의 앞부분이다. */
+export function planOf(content, range) {
+    const { dayCount, detailCount } = content.querySelector(`[data-range="${range}"]`).dataset;
+    const { days, details } = content.dataset;
+    return { days: listOf(days).slice(0, dayCount), details: listOf(details).slice(0, detailCount).map(line => line.split(" ")) };
+}
+
+/** 채우는 중인 것 { ocid, stopping, isDetail, finished, total }. */
+let filling;
+/** 마지막으로 끝난 채우기의 결과 { ocid, text }. */
+let notice;
+
+export const currentFill = () => filling;
+export const noticeOf = ocid => notice?.ocid === ocid ? notice.text : "";
+
+export const stop = () => filling?.stopping.abort();
+
+/** 키를 지웠다. 받던 것을 버리고 알리지도 않는다. */
+export function forget() {
+    stop();
+    filling = notice = undefined;
+}
+
+/** plan 은 planOf 가 준 것이다. onProgress 는 하루가 끝날 때마다, onEnd 는 끝나거나 멈춘 뒤에 부른다. */
+export async function fill({ ocid, basic, range, plan }, { onProgress, onEnd, onRejectedKey }) {
+    const mine = filling = { ocid, stopping: new AbortController(), isDetail: plan.days.length === 0, finished: 0, total: plan.days.length || plan.details.length };
+    notice = undefined;
+    onProgress();
+    let text;
+    try {
+        const skipped = await fillDays(mine, { ocid, basic, range, plan }, onProgress);
+        text = skipped > 0 ? `${skipped}일은 서버에 기록이 없어 건너뛰었습니다.` : "";
+    } catch (error) {
+        // 그사이 키를 지웠다.
+        if (filling !== mine) return;
+        if (error.isKeyRejected) {
+            onRejectedKey(error.message);
+            return;
+        }
+        text = mine.stopping.signal.aborted ? "멈췄습니다. 다시 누르면 남은 날부터 이어집니다."
+            : error.isDailyLimit ? `${messageOf(error)} 내일 남은 날부터 이어서 채울 수 있습니다.`
+            : `${messageOf(error)} ${hasUnsaved() ? "" : "받은 기록은 저장했고, "}남은 날부터 이어서 채울 수 있습니다.`;
+    }
+    if (filling !== mine) return;
+    if (hasUnsaved()) text = `${text} 이 브라우저에 기록을 저장하지 못했습니다. 창을 닫으면 사라집니다.`.trim();
+    filling = undefined;
+    notice = { ocid, text };
+    onEnd(ocid);
+}
+
+/** 빈 날을 최근 날부터 채우고, 전투력이 달라진 날의 심볼·HEXA 를 받는다. 서버에 기록이 없던 날의 수를 돌려준다. */
+async function fillDays(mine, { ocid, basic, range, plan }, onProgress) {
+    const { signal } = mine.stopping;
+    const label = await labelOf(ocid);
+    // 하루치씩 부른다. 한꺼번에 부르면 그동안 연 다른 탭이 끝까지 기다린다.
+    const receiveDay = async (date, names) => {
+        const { received, failure } = await receiveEach(names,
+            (name, stopping) => callNexon(`character/${name}?${new URLSearchParams({ ocid, date })}`, signal, { stopping, isBackground: true }), shrink);
+        signal.throwIfAborted();
+        if (failure && !failure.isAbsent) throw failure;
+        // 갓 지난 날은 곧 준비될 수 있다. 일주일이 지나도 없으면 없는 날로 본다.
+        const absent = failure && date < koreanDay(new Date(Date.now() - WEEK)) ? { absent: true } : undefined;
+        return { parts: Object.assign({}, ...Object.values(received), absent), absent, isAbsent: Boolean(failure) };
+    };
+    const finishDay = () => {
+        mine.finished++;
+        onProgress();
+    };
+
+    let skipped = 0;
+    for (const date of plan.days) {
+        const { parts, absent, isAbsent } = await receiveDay(date, DAILY);
+        // 셋이 모두 와야 하루의 기록이다.
+        const day = isAbsent ? absent : parts;
+        if (day) await putDay({ label, date, received: Date.now(), ...day });
+        if (isAbsent) skipped++;
+        finishDay();
+    }
+
+    // 어느 날의 전투력이 달라졌는지는 빈 날을 다 채워야 안다. 고르는 규칙은 서버의 Core 에 있다.
+    const saved = new Map((await readDays(label)).map(day => [day.date, day]));
+    const drawn = await render("growth", `{"basic":${basic},"days":${growthOf([...saved.values()])}}`, signal);
+    const { details } = planOf(drawn.querySelector("[data-page]"), range);
+    if (details.length > 0) {
+        Object.assign(mine, { isDetail: true, finished: 0, total: details.length });
+        onProgress();
+    }
+    for (const [date, ...names] of details) {
+        const { parts } = await receiveDay(date, names);
+        await putDay({ ...saved.get(date), ...parts });
+        finishDay();
+    }
+    return skipped;
+}

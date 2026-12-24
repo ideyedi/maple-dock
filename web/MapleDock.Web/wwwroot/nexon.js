@@ -3,6 +3,7 @@
 const NEXON = "https://open.api.nexon.com/maplestory/v1/";
 const STORED_KEY = "api-key";
 const STORED_SENT = "sent";
+const STORED_CALLS = "calls";
 // 개발 단계 키의 한도는 초당 5건이다. 가는 시간이 조금 달라도 1초에 여섯 건이 닿지 않게 150ms 를 더해 센다.
 const LIMIT = 5;
 const WINDOW = 1000 + 150;
@@ -17,6 +18,8 @@ const CALM = 5000;
 const TIMEOUT = 15_000;
 // 뒤에서 하는 호출이 잠깐의 오류를 만났을 때 다시 부르기 전에 기다리는 시간. 데스크톱의 RetryWaits 와 같다.
 const RETRY_WAITS = [2000, 10_000];
+// 하루 한도는 개발 단계 키로 1,000건이다. 뒤에서 하는 호출은 새로고침에 쓸 30건을 남기고 멈춘다. 데스크톱의 CallLimiter 와 같다.
+const BACKGROUND_PER_DAY = 1000 - 30;
 // 서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다.
 const UPDATE_INTERVAL = 15 * 60 * 1000;
 
@@ -36,6 +39,8 @@ const NEXON_ERRORS = {
 
 /** 최근에 보낸 시각(performance.now). 뒤가 가장 최근이다. */
 let sent = readSent();
+/** 오늘 부른 횟수 { date, count }. 저장소를 쓰지 못하면 이 창에서 부른 것만 센다. */
+let calls;
 /** 호출량 초과로 마지막에 거절된 시각. */
 let refusedAt = -Infinity;
 /** 차례를 기다리는 호출. 먼저 부른 것이 앞이다. */
@@ -43,14 +48,16 @@ const waiting = [];
 let timer;
 let lastTicket = 0;
 
-/** 화면에 그대로 보여도 되는 문구만 담는다. isLimited 는 그 자료만의 오류라 나머지를 마저 받아도 되는가, isTransient 는 조금 뒤에 다시 부르면 될 수 있는가다. */
+/** 화면에 그대로 보여도 되는 문구만 담는다. isLimited 는 그 자료만의 오류라 나머지를 마저 받아도 되는가, isAbsent 는 그 가운데 넥슨에 자료가 없는 것인가, isDailyLimit 은 하루 횟수를 우리가 세어 멈춘 것인가, isTransient 는 조금 뒤에 다시 부르면 될 수 있는가다. */
 export class Failure extends Error {
-    constructor(message, { isOffline = false, isKeyRejected = false, isOverLimit = false, isLimited = false, isTransient = false } = {}) {
+    constructor(message, { isOffline = false, isKeyRejected = false, isOverLimit = false, isLimited = false, isAbsent = false, isDailyLimit = false, isTransient = false } = {}) {
         super(message);
         this.isOffline = isOffline;
         this.isKeyRejected = isKeyRejected;
         this.isOverLimit = isOverLimit;
         this.isLimited = isLimited;
+        this.isAbsent = isAbsent;
+        this.isDailyLimit = isDailyLimit;
         this.isTransient = isTransient;
     }
 }
@@ -97,6 +104,21 @@ function readSent() {
     }
 }
 
+/** 한국 날짜. 일정과 하루 한도는 한국 자정에 새로 시작한다. */
+export const koreanDay = time => new Date(time.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+/** 다른 창에서 부른 것도 센다. 데스크톱이나 다른 브라우저의 몫은 몰라, 마지막 기준은 넥슨의 거절이다. */
+function callsToday() {
+    const date = koreanDay(new Date());
+    let saved;
+    try {
+        saved = JSON.parse(localStorage.getItem(STORED_CALLS));
+    } catch {
+        // 저장소가 막혔거나 값이 깨졌다.
+    }
+    return [saved, calls].find(day => day?.date === date && Number.isInteger(day.count)) ?? { date, count: 0 };
+}
+
 function markSent() {
     const now = performance.now();
     sent = [...sent, now].slice(-LIMIT);
@@ -105,6 +127,13 @@ function markSent() {
         sessionStorage.setItem(STORED_SENT, JSON.stringify(sent.map(time => Math.ceil(time + start))));
     } catch {
         // 새로고침한 뒤에만 쓰는 값이라 없어도 된다.
+    }
+    const { date, count } = callsToday();
+    calls = { date, count: count + 1 };
+    try {
+        localStorage.setItem(STORED_CALLS, JSON.stringify(calls));
+    } catch {
+        // 이 창에서 부른 것만 센다.
     }
 }
 
@@ -120,16 +149,19 @@ function nextCall() {
 function sendWaiting() {
     clearTimeout(timer);
     while (waiting.length > 0) {
-        const [{ signals, resolve, reject }] = waiting;
+        const [{ signals, isBackground, resolve, reject }] = waiting;
         const aborted = signals.find(signal => signal?.aborted);
+        const isSpent = isBackground && callsToday().count >= BACKGROUND_PER_DAY;
         const rest = nextCall() - performance.now();
-        if (!aborted && rest > 0) {
+        if (!aborted && !isSpent && rest > 0) {
             timer = setTimeout(sendWaiting, rest);
             return;
         }
         waiting.shift();
         if (aborted) {
             reject(aborted.reason);
+        } else if (isSpent) {
+            reject(new Failure("새로고침에 쓸 몫을 남기고 오늘의 호출을 다 썼습니다.", { isDailyLimit: true }));
         } else {
             markSent();
             resolve();
@@ -138,22 +170,22 @@ function sendWaiting() {
 }
 
 /** 보낼 차례가 되면 풀린다. 번호표가 앞선 것이 먼저라, 다시 부르는 호출은 뒤에 부른 것보다 앞에 선다. */
-const takeTurn = (ticket, signals) => new Promise((resolve, reject) => {
+const takeTurn = (ticket, signals, isBackground) => new Promise((resolve, reject) => {
     const at = waiting.findIndex(other => other.ticket > ticket);
-    waiting.splice(at < 0 ? waiting.length : at, 0, { ticket, signals, resolve, reject });
+    waiting.splice(at < 0 ? waiting.length : at, 0, { ticket, signals, isBackground, resolve, reject });
     sendWaiting();
 });
 
 /**
  * 호출량 초과로 거절됐을 때만 한 번 다시 부른다. 하루 한도면 또 거절돼 그대로 알린다.
- * 뒤에서 많이 하는 호출(isBackground)은 잠깐의 오류에도 기다렸다 두 번까지 다시 부른다. 데스크톱의 OpenApiClient 와 같은 규칙이다.
+ * 뒤에서 많이 하는 호출(isBackground)은 잠깐의 오류에도 기다렸다 두 번까지 다시 부르고, 하루 횟수가 차면 멈춘다. 데스크톱의 OpenApiClient 와 같은 규칙이다.
  * signal 은 보낸 것까지 끊고, stopping 은 아직 보내지 않은 것만 그만둔다.
  */
 export async function callNexon(path, signal, { stopping, isBackground = false } = {}) {
     const ticket = ++lastTicket;
     const signals = [signal, stopping];
     const callInTurn = async () => {
-        await takeTurn(ticket, signals);
+        await takeTurn(ticket, signals, isBackground);
         return callOnce(path, signal);
     };
     // 앞에서 하는 호출은 callOnce 가 다음 차례를 미뤄 두었으므로 여기서 더 기다리지 않는다.
@@ -259,7 +291,7 @@ async function callOnce(path, signal) {
     // 점검처럼 까닭을 아는 오류는 조금 기다려 풀리지 않는다.
     const isTransient = isOverLimit || response.status >= 500 && !NEXON_ERRORS[code];
     const message = NEXON_ERRORS[code] ?? `넥슨 서버 오류입니다(${code ?? `HTTP ${response.status}`}).`;
-    throw new Failure(message, { isKeyRejected: code === REJECTED_KEY, isOverLimit, isLimited: LIMITED.includes(code), isTransient });
+    throw new Failure(message, { isKeyRejected: code === REJECTED_KEY, isOverLimit, isLimited: LIMITED.includes(code), isAbsent: LIMITED.includes(code), isTransient });
 }
 
 function parse(body) {
