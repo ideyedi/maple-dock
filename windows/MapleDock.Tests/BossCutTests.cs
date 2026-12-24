@@ -120,6 +120,17 @@ public class BossCutTests
         }
     }
 
+    /// <summary>실제로 실패한 전투력(만, 지금 눈금). 식으로만 셈하면 모두 7분 안이라 넉넉하다고 나온다.</summary>
+    [Theory]
+    [InlineData("루시드", "easy", 1168), InlineData("윌", "easy", 1905), InlineData("듄켈", "normal", 2286)]
+    public void 실패한_기록이_있는_낮은_보스를_그_전투력에서_넉넉하다고_하지_않는다(string name, string difficulty, long power)
+    {
+        var boss = Table.Find(name, difficulty)!;
+        var state = new CombatState(275, 94, 1320, 0, power * 10_000);
+        Assert.Equal(BossVerdict.Varies, BossCut.Make(boss, state, DopingKind.Cheap, 20)!.Verdict);
+        Assert.Equal(BossVerdict.Ample, BossCut.Make(boss with { Caution = BossCaution.None }, state, DopingKind.Cheap, 20)!.Verdict);
+    }
+
     [Fact]
     public void 데미지가_절반도_들어가지_않으면_까닭을_대고_셈하지_않는다()
     {

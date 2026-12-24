@@ -64,9 +64,9 @@ public sealed record BossCut(long Low, long High, BossVerdict Verdict)
     private static readonly (double Scale, double Growth) Clears = (6.8537, 1.1648);
     private static readonly (double Scale, double Growth) WithFailures = (7.1045, 1.1646);
 
-    // 맞춘 실패 16건은 모두 이보다 길게 나왔다.
+    // 맞춘 실패 16건과 나중에 모은 실패 15건은 모두 이보다 길게 나왔다.
     private const double AmpleMinutes = 7;
-    // 한 사람씩 빼고 맞춰도 그 사람의 클리어(77건)가 이보다 길게 나온 적이 없다.
+    // 한 사람씩 빼고 맞춰도 그 사람의 클리어(77건)가, 또 나중에 모은 클리어 26건이 이보다 길게 나온 적이 없다.
     private const double ShortMinutes = 35;
 
     /// <summary>도핑으로 늘어나는 데미지. 20분 평균이고, 전투력(만)이 높을수록 덜 늘어난다.</summary>

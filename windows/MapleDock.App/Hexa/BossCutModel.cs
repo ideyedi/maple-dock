@@ -35,7 +35,7 @@ internal sealed class BossCutModel(BossTable table, CombatState state, string jo
     public string Basis { get; } = $"스탯 {statFetchedAt.ToLocalTime():M월 d일 HH:mm} 조회 · 보스 표 {table.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} · 셈한 근거";
 
     public static string BasisTip =>
-        "2026년 6월 18일 패치 뒤에 혼자 20분 안에 잡았다고 올린 기록 77건과 실패 16건에 맞춘 식입니다. 범위의 앞은 잡은 사람들만, 뒤는 실패까지 넣어 셈한 값입니다.\n"
+        "2026년 6월 18일 패치 뒤에 혼자 20분 안에 잡았다고 올린 기록 77건과 실패 16건에 맞춘 식입니다. 범위의 앞은 잡은 사람들만, 뒤는 실패까지 넣어 셈한 값입니다. 잡은 사람의 글이 더 많이 올라와 앞의 값은 낮게 잡혔을 수 있습니다.\n"
         + "노도핑은 버프 물약 없이 본인 스킬과 길드 스킬만, 흙도핑은 세이람의 영약·익스트림 레드(블루)·반짝이는 빨간별까지입니다. 노도핑과 전투력을 함께 밝힌 클리어 기록이 없어 도핑의 효과만큼 셈해서 뺐습니다.\n"
         + "다른 사이트의 컷은 대개 풀도핑이 바탕이라 이보다 낮습니다. 칸에 마우스를 올리면 풀도핑일 때의 값도 보입니다.\n"
         + "기록은 스스로 올린 것이고 셋에 하나는 레테입니다. 직업과 숙련도, HEXA와 스킬 레벨은 셈에 없습니다. HEXA를 많이 올렸으면 실제로는 더 쉽습니다.\n"
@@ -78,7 +78,7 @@ internal sealed class BossCutModel(BossTable table, CombatState state, string jo
                 ? [$"혼자 {table.Minutes}분에 잡는 데 필요한 전투력", $"노도핑 {Range(none)}", $"흙도핑 {Range(cheap)}", $"풀도핑 {Range(full)} (다른 사이트의 컷은 대개 이 기준)"]
                 : (string[])["셈한 값이 실제 기록이나 다른 사이트의 컷과 맞지 않아 필요 전투력을 보이지 않습니다"],
             .. !hasCut ? (string[])[]
-                : [boss.Clears > 0 ? $"이 보스를 혼자 잡은 기록 {boss.Clears}건이 식에 들어 있습니다" : "이 보스를 혼자 잡은 기록이 없어 다른 보스의 기록에 맞춘 식으로만 셈했습니다"],
+                : [boss.Clears > 0 ? $"이 보스를 혼자 잡은 기록 {boss.Clears}건이 식에 들어 있습니다" : "이 보스를 혼자 잡은 기록은 식에 들어 있지 않습니다. 다른 보스의 기록에 맞춘 식으로 셈했습니다"],
             .. boss.Caution == BossCaution.Margin ? ["전투력이 남아도 실패할 수 있는 보스입니다"] : (string[])[],
             .. facts,
         ];
