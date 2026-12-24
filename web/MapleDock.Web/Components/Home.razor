@@ -5,48 +5,101 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="NEXON Open API 키로 메이플스토리 캐릭터의 스탯과 장비를 봅니다.">
     <title>MapleDock</title>
-    <link rel="stylesheet" href="app.css">
+    <link rel="stylesheet" href="@Assets["app.css"]">
+    @foreach (var module in Modules)
+    {
+        <link rel="modulepreload" href="@module">
+    }
     <script type="module" src="app.js"></script>
 </head>
-<body>
-    <header>
-        <h1>MapleDock</h1>
-        <div id="account-actions" hidden>
-            <button type="button" id="reload">다시 불러오기</button>
-            <button type="button" id="forget-key">키 지우기</button>
+<body data-screen="key-setup" data-font="@Assets["maplestory-bold.ttf"]">
+    <h1 class="visually-hidden">MapleDock</h1>
+    <aside>
+        <div class="top">
+            @* 보고 있는 캐릭터. 누르면 그 월드의 캐릭터가 오른쪽에 카드로 놓인다. *@
+            <button type="button" id="switcher" title="캐릭터 바꾸기" hidden>
+                <img class="world-icon" alt="" width="14" height="14" hidden>
+                <span class="switcher-text">
+                    <span class="switcher-name"><strong></strong><span class="star" hidden>★</span></span>
+                    <span class="switcher-subtitle secondary number"></span>
+                </span>
+                <LineIcon Name="ChevronRightIcon" />
+            </button>
+            <button type="button" id="sync" title="API 키의 계정에 있는 캐릭터를 불러옵니다" disabled><LineIcon Name="DownloadIcon" />불러오기</button>
         </div>
-    </header>
+        <div id="worlds"></div>
+        <div id="tools" hidden>
+            <p class="heading">도구</p>
+            <button type="button" id="forget-key" class="row"><LineIcon Name="LockIcon" />키 지우기</button>
+        </div>
+        <p id="library-error" class="error" role="alert"></p>
+        <footer>
+            <p>Data based on NEXON Open API</p>
+            <p>이미지 출처: 넥슨 메이플스토리</p>
+            <p>넥슨과 관련 없는 서비스입니다.</p>
+            <p>API 키는 브라우저에만 남고 우리 서버로 보내지 않습니다.</p>
+            <p><a href="notices">서체와 아이콘 고지</a></p>
+        </footer>
+    </aside>
     <main>
         <section id="key-setup" aria-labelledby="key-title">
-            <h2 id="key-title">API 키를 넣어 주세요</h2>
-            <p class="secondary">키를 발급받은 넥슨 계정의 캐릭터를 불러옵니다</p>
-            <ol>
-                <li>넥슨 Open API에 로그인합니다</li>
-                <li>애플리케이션 등록에서 메이플스토리를 고르고, 타입은 개발 단계로 둡니다</li>
-                <li>등록하면 키가 발급됩니다. 내 애플리케이션의 상세 페이지에서 복사합니다</li>
-                <li>아래에 붙여 넣고 불러옵니다</li>
-            </ol>
-            <a class="button" href="https://openapi.nexon.com/ko/my-application/create-app/" target="_blank" rel="noopener noreferrer">키 발급받기</a>
-            @* 스크립트가 돌지 않아도 키가 폼으로 나가지 않게 입력칸에 name 을 주지 않는다. *@
-            <form id="key-form">
-                <label for="key">발급받은 키 붙여 넣기</label>
-                <div class="key-row">
-                    <input id="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="key-error key-notice">
-                    <button type="submit" class="primary">불러오기</button>
+            <div class="key-column">
+                <div>
+                    <h2 id="key-title" class="maple">API 키를 넣어 주세요</h2>
+                    <p class="secondary">키를 발급받은 넥슨 계정의 캐릭터를 불러옵니다</p>
                 </div>
-                <p id="key-error" class="error" role="alert"></p>
-                <p id="key-notice" class="muted">키는 이 브라우저에만 둡니다. 함께 쓰는 컴퓨터에서는 다 쓴 뒤 키 지우기를 눌러 주세요. 받은 캐릭터 정보는 화면을 그릴 때만 서버를 거치고 저장하지 않습니다.</p>
-            </form>
-            <noscript><p class="error">이 화면은 자바스크립트가 켜져 있어야 쓸 수 있습니다.</p></noscript>
+                <ol>
+                    <li>넥슨 Open API에 로그인합니다</li>
+                    <li>애플리케이션 등록에서 메이플스토리를 고르고, 타입은 개발 단계로 둡니다</li>
+                    <li>등록하면 키가 발급됩니다. 내 애플리케이션의 상세 페이지에서 복사합니다</li>
+                    <li>아래에 붙여 넣고 저장합니다</li>
+                </ol>
+                @* 스크립트가 돌지 않아도 키가 폼으로 나가지 않게 입력칸에 name 을 주지 않는다. *@
+                <form id="key-form">
+                    <a class="button" href="https://openapi.nexon.com/ko/my-application/create-app/" target="_blank" rel="noopener noreferrer">키 발급받기</a>
+                    <div class="key-row">
+                        <input id="key" type="password" placeholder="발급받은 키 붙여 넣기" aria-label="발급받은 키 붙여 넣기" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="key-error key-notice">
+                        <button type="submit" id="save-key" class="primary" disabled>저장</button>
+                    </div>
+                    <p id="key-error" class="error" role="alert"></p>
+                    <p id="key-notice" class="muted">키는 이 브라우저에만 둡니다. 함께 쓰는 컴퓨터에서는 다 쓴 뒤 키 지우기를 눌러 주세요. 받은 캐릭터 정보는 화면을 그릴 때만 서버를 거치고 저장하지 않습니다.</p>
+                    <p class="muted">데스크톱 앱과 함께 쓰면 애플리케이션을 따로 등록해 주세요. 호출 한도는 애플리케이션마다 합쳐서 셉니다.</p>
+                </form>
+                <noscript><p class="error">이 화면은 자바스크립트가 켜져 있어야 쓸 수 있습니다.</p></noscript>
+            </div>
         </section>
-        <div id="characters"></div>
-        <p id="status" role="status"></p>
-        <div id="character"></div>
+        <Guide Id="loading" Title="캐릭터를 불러오는 중" />
+        <Guide Id="offline" Title="연결하지 못했습니다" Text="네트워크를 확인하고 다시 받아 주세요." Image="@Assets["empty/offline.webp"]" Action="다시 받기" ActionName="sync" />
+        <Guide Id="no-characters" Title="캐릭터가 없습니다" Image="@Assets["empty/character.webp"]" Action="계정 캐릭터 불러오기" ActionName="sync" />
+        <div id="picker" hidden></div>
+        <section id="character" aria-label="캐릭터" hidden>
+            <div class="bar">
+                <div role="tablist" aria-label="캐릭터 정보">
+                    @foreach (var (name, title) in Pages)
+                    {
+                        <button type="button" role="tab" id="tab-@name" data-page="@name" aria-controls="panel-@name" aria-selected="false" tabindex="-1">
+                            <img src="@Assets[$"menu/{name}.png"]" alt="" width="22" height="22" loading="lazy">@title
+                        </button>
+                    }
+                </div>
+                <button type="button" id="refresh" class="ghost" title="최신 값 다시 받기"><LineIcon Name="RefreshIcon" /><span>새로고침</span></button>
+            </div>
+            <p id="notice" role="alert" hidden></p>
+            @foreach (var (name, _) in Pages)
+            {
+                <div class="page" id="panel-@name" role="tabpanel" aria-labelledby="tab-@name" hidden></div>
+            }
+            <Guide Id="page-loading" Title="정보를 불러오는 중" />
+            <Guide Id="page-empty" Title="아직 불러온 정보가 없습니다" />
+            <Guide Id="page-offline" Title="연결하지 못했습니다" Text="네트워크를 확인하고 다시 받아 주세요." Image="@Assets["empty/offline.webp"]" Action="다시 받기" ActionName="refresh" />
+        </section>
     </main>
-    <footer>
-        <p>Data based on NEXON Open API</p>
-        <p>넥슨과 관련 없는 서비스입니다.</p>
-        <p>API 키는 브라우저에만 남고 우리 서버로 보내지 않습니다.</p>
-    </footer>
 </body>
 </html>
+
+@code {
+    /// <summary>app.js 가 불러오는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 서로 부르는 이름이 고정돼 있어 지문은 붙이지 않는다.</summary>
+    private static readonly string[] Modules = ["nexon.js", "fragments.js", "choices.js", "picker.js", "banner.js", "equipment.js", "character.js"];
+
+    private static readonly (string Name, string Title)[] Pages = [("overview", "개요"), ("equipment", "장비")];
+}

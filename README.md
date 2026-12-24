@@ -28,7 +28,7 @@ Mac 과 윈도우가 같은 앱이라 기능도 같습니다.
 | 웹 옥션 | 공식 웹 옥션, 캐릭터 화면과 나란히 보기 |
 | 설정 | API 키, 호출 한도, 옥션 로그인 유지(Mac)와 지우기, 오류 기록 |
 
-웹은 캐릭터 목록, 개요, 장비를 봅니다.
+웹은 월드별 캐릭터 고르기(대표, 숨기기), 개요, 장비가 앱과 같습니다.
 
 앱을 켜 두면 하루 한 번 최신 값을 받고, GitHub Releases 에 새 버전이 있으면 알립니다.
 
@@ -148,6 +148,7 @@ Mac 에서 직접 묶을 수도 있습니다. Microsoft 가 배포하는 .NET SD
 - [기획 (docs/plan.md)](docs/plan.md)
 - [설계 (docs/design.md)](docs/design.md)
 - [웹 버전 (web/README.md)](web/README.md)
+- [웹의 남은 탭 설계 (docs/web-tabs/)](docs/web-tabs/README.md)
 - [윈도우 앱 점검 기록 (docs/windows-review-2026-12-23.md)](docs/windows-review-2026-12-23.md)
 - [릴리스 노트 (docs/releases/)](docs/releases/)
 - [초기 설계서와 변경 사항 (docs/first-draft.md)](docs/first-draft.md)

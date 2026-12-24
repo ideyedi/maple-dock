@@ -1,0 +1,74 @@
+<article class="panel detail" data-item="@Number">
+    <header>
+        <div class="item-icon @GradeStyle.ClassOf(Item.Grade)">
+            @if (NexonImage.Address(Item.Icon) is { } icon)
+            {
+                <img src="@icon" alt="" width="60" height="60" loading="lazy">
+            }
+        </div>
+        <div>
+            @if (Item.HasStarforce)
+            {
+                <p class="stars">
+                    @foreach (var stars in Item.StarGroups)
+                    {
+                        <span class="star" aria-hidden="true">@stars</span>
+                    }
+                    <span class="secondary number"><span class="visually-hidden">스타포스 </span>@Item.Starforce</span>
+                </p>
+            }
+            <h3 class="maple">@Item.Name</h3>
+            <p class="secondary">@Item.Summary</p>
+            @if (Item.HasExpiry)
+            {
+                <p class="expiry secondary">@Item.ExpiryText</p>
+            }
+        </div>
+    </header>
+    @if (Item.HasOptions)
+    {
+        <table class="options">
+            <thead><tr class="secondary"><th>옵션</th><th>총합</th><th>기본</th><th class="additional">추가</th><th class="scrolled">주문서</th><th class="star" title="스타포스" aria-label="스타포스">★</th></tr></thead>
+            <tbody>
+                @foreach (var option in Item.Options)
+                {
+                    <tr><th>@option.Label</th><td>@option.Total</td><td>@option.Base</td><td>@option.Additional</td><td>@option.Scroll</td><td>@option.StarforceBonus</td></tr>
+                }
+            </tbody>
+        </table>
+    }
+    @if (Item.HasPotentials)
+    {
+        <div class="potentials">
+            @foreach (var potential in Item.Potentials)
+            {
+                <section>
+                    <h4 class="grade @GradeStyle.ClassOf(potential.Grade)">@potential.Title</h4>
+                    @foreach (var line in potential.Lines)
+                    {
+                        <p>@line</p>
+                    }
+                </section>
+            }
+        </div>
+    }
+    @if (Item.HasSoul)
+    {
+        <div class="soul">
+            <h4>@Item.SoulName</h4>
+            @if (Item.HasSoulOption)
+            {
+                <p>@Item.SoulOption</p>
+            }
+        </div>
+    }
+</article>
+
+@code {
+    /// <summary>칸이 이 번호로 상세를 가리킨다.</summary>
+    [Parameter, EditorRequired]
+    public required int Number { get; set; }
+
+    [Parameter, EditorRequired]
+    public required ItemDetail Item { get; set; }
+}

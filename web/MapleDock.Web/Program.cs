@@ -1,16 +1,27 @@
+using System.Text.Encodings.Web;
+using System.Text.Unicode;
 using MapleDock.Web;
 using MapleDock.Web.Components;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.ResponseCompression;
 
 var builder = WebApplication.CreateBuilder(args);
 // Cloud Run 이 들을 포트를 PORT 로 준다.
 if (builder.Configuration["PORT"] is { } port) builder.WebHost.UseSetting(WebHostDefaults.HttpPortsKey, port);
 builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 builder.Services.AddRazorComponents();
+// 기본값은 한글을 한 글자에 8바이트(&#xAC00;)로 적는다. <, &, 따옴표는 이래도 바꿔 적는다.
+builder.Services.AddSingleton(HtmlEncoder.Create(UnicodeRanges.All));
+// 시험 자료의 장비 조각이 200KB 에서 18KB 로 준다. 기본값인 가장 빠른 단계에서는 br 이 25KB 로 더 커 gzip 만 쓴다.
+// Cloud Run 이 TLS 를 풀고 http 로 넘기므로 EnableForHttps 는 필요 없다.
+builder.Services.AddResponseCompression(options => options.Providers.Add<GzipCompressionProvider>());
 
 var app = builder.Build();
 app.UseSecurityHeaders();
+app.UseResponseCompression();
 app.MapStaticAssets();
-app.MapGet("/", () => new RazorComponentResult<Home>());
-app.MapFragments();
+var pages = app.MapGroup("").WithMetadata(FingerprintedAssets.Of(app));
+pages.MapGet("/", () => new RazorComponentResult<Home>());
+pages.MapGet("/notices", () => new RazorComponentResult<Notices>());
+pages.MapFragments();
 app.Run();

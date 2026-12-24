@@ -1,0 +1,39 @@
+@using System.Reflection
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>서체와 아이콘 고지 - MapleDock</title>
+    <link rel="stylesheet" href="@Assets["app.css"]">
+</head>
+<body class="notices">
+    <main>
+        <p><a href="/">돌아가기</a></p>
+        @foreach (var (title, text) in Shown)
+        {
+            <section class="panel">
+                <h1>@title</h1>
+                <p class="notice-text secondary">@text</p>
+            </section>
+        }
+    </main>
+</body>
+</html>
+
+@code {
+    /// <summary>데스크톱의 고지에서 웹도 쓰는 것. 나머지는 앱에 함께 넣는 라이브러리다.</summary>
+    private static readonly (string Title, string Text)[] Shown = Read();
+
+    private static (string Title, string Text)[] Read()
+    {
+        using var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("THIRD-PARTY-NOTICES.txt")!);
+        // 줄로 된 가름선 사이에 제목과 본문이 번갈아 있다.
+        var parts = reader.ReadToEnd().Split(new string('=', 64), StringSplitOptions.TrimEntries);
+        return [.. new[] { "메이플스토리 서체", "Lucide" }.Select(name =>
+        {
+            var index = Array.FindIndex(parts, part => part.StartsWith(name, StringComparison.Ordinal));
+            return (parts[index], parts[index + 1]);
+        })];
+    }
+}

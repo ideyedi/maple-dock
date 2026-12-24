@@ -1,0 +1,22 @@
+@using System.Reflection
+@using System.Xml.Linq
+@* 색은 둘레 글자를 따른다. *@
+<svg class="line-icon @Class" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="@Paths[Name]" /></svg>
+
+@code {
+    /// <summary>데스크톱의 Shared/Icons.axaml 에 적힌 그림.</summary>
+    private static readonly Dictionary<string, string> Paths = Read();
+
+    [Parameter, EditorRequired]
+    public required string Name { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    private static Dictionary<string, string> Read()
+    {
+        using var file = Assembly.GetExecutingAssembly().GetManifestResourceStream("Icons.axaml")!;
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        return XDocument.Load(file).Root!.Elements().ToDictionary(icon => icon.Attribute(xaml + "Key")!.Value, icon => icon.Value);
+    }
+}

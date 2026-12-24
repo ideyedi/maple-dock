@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using MapleDock.Core.Models;
 using MapleDock.Web.Components;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -17,19 +18,38 @@ internal static class Fragments
     /// <summary>빈 항목 `{}` 도 하나하나 장비로 풀려, 크기만 막으면 1MiB 가 수백 MB 로 불어난다. 같은 시험 자료에는 700개쯤 있다.</summary>
     public const int MaxObjects = 5000;
 
-    public static void MapFragments(this WebApplication app)
+    /// <summary>HTML 에서 바꿔 적어야 하는 글자는 1바이트가 그릴 때마다 수십 바이트의 메모리를 쓴다. 같은 시험 자료에는 400개쯤 있다. 이모지처럼 여러 바이트인 글자는 세지 않고 본문 크기로만 막는다.</summary>
+    public const int MaxEscapes = 20_000;
+
+    /// <summary>한 벌이 서른 자리쯤이라 프리셋 셋이 백 벌을 넘지 않는다. 장비 하나를 그리는 데 드는 메모리가 읽을 때의 수십 배라 따로 막는다.</summary>
+    public const int MaxItems = 300;
+
+    public static void MapFragments(this IEndpointRouteBuilder app)
     {
         app.MapPost("/fragments/characters", (HttpRequest request) => RenderAsync(request, body =>
             new RazorComponentResult<CharacterPicker>(new { List = Endpoint.CharacterList.Decode(body) })));
 
-        app.MapPost("/fragments/character", (HttpRequest request) => RenderAsync(request, body =>
+        app.MapPost("/fragments/overview", (HttpRequest request) => RenderAsync(request, body =>
         {
-            var responses = JsonSerializer.Deserialize<CharacterResponses>(body, JsonSerializerOptions.Web) ?? throw new JsonException();
-            return new RazorComponentResult<CharacterView>(new
+            var responses = CharacterResponses.Read(body);
+            return new RazorComponentResult<OverviewPage>(new
             {
                 Basic = Decode(CharacterResource.Basic, responses.Basic),
                 Stat = Decode(CharacterResource.Stat, responses.Stat),
-                Gear = Decode(CharacterResource.ItemEquipment, responses.ItemEquipment),
+                Gear = DecodeOptional(CharacterResource.ItemEquipment, responses.ItemEquipment),
+            });
+        }));
+
+        app.MapPost("/fragments/equipment", (HttpRequest request) => RenderAsync(request, body =>
+        {
+            var responses = CharacterResponses.Read(body);
+            var gear = Decode(CharacterResource.ItemEquipment, responses.ItemEquipment);
+            if (gear.Presets.Sum(items => items.Count) > MaxItems) return RefuseTooLarge();
+            return new RazorComponentResult<EquipmentPage>(new
+            {
+                Basic = Decode(CharacterResource.Basic, responses.Basic),
+                Stat = DecodeOptional(CharacterResource.Stat, responses.Stat),
+                Gear = gear,
             });
         }));
     }
@@ -40,7 +60,7 @@ internal static class Fragments
         // 다른 사이트가 폼으로 보낼 수 없는 형식만 받는다.
         if (!request.HasJsonContentType()) return Refuse(StatusCodes.Status415UnsupportedMediaType, "JSON 만 받습니다.");
 
-        if (await ReadBodyAsync(request) is not { } body || body.AsSpan().Count((byte)'{') > MaxObjects) return Refuse(StatusCodes.Status413PayloadTooLarge, "응답이 너무 큽니다.");
+        if (await ReadBodyAsync(request) is not { } body || body.AsSpan().Count((byte)'{') > MaxObjects || body.AsSpan().CountAny("+&<>'\\"u8) > MaxEscapes) return RefuseTooLarge();
         try
         {
             return render(body);
@@ -61,17 +81,27 @@ internal static class Fragments
         return body;
     }
 
+    private static IResult RefuseTooLarge() => Refuse(StatusCodes.Status413PayloadTooLarge, "응답이 너무 큽니다.");
+
     private static IResult Refuse(int status, string reason) => Results.Text(reason, statusCode: status);
 
-    /// <summary>식별자는 요청 주소를 만들 때만 쓰여 비워 둔다.</summary>
-    private static T Decode<T>(CharacterResource<T> resource, JsonElement response) =>
-        Endpoint.Character(resource, "").Decode(JsonMarshal.GetRawUtf8Value(response).ToArray());
+    private static T Decode<T>(CharacterResource<T> resource, JsonElement? response) where T : class =>
+        DecodeOptional(resource, response) ?? throw new JsonException();
 
-    /// <summary>캐릭터 하나를 그리는 데 드는 넥슨 응답.</summary>
+    /// <summary>식별자는 요청 주소를 만들 때만 쓰여 비워 둔다.</summary>
+    private static T? DecodeOptional<T>(CharacterResource<T> resource, JsonElement? response) where T : class =>
+        response is { } json ? Endpoint.Character(resource, "").Decode(JsonMarshal.GetRawUtf8Value(json).ToArray()) : null;
+
+    /// <summary>브라우저가 지금까지 받은 넥슨 응답. 이름은 넥슨의 주소와 같다.</summary>
     private sealed class CharacterResponses
     {
-        public required JsonElement Basic { get; init; }
-        public required JsonElement Stat { get; init; }
-        public required JsonElement ItemEquipment { get; init; }
+        public JsonElement? Basic { get; init; }
+        public JsonElement? Stat { get; init; }
+
+        [JsonPropertyName("item-equipment")]
+        public JsonElement? ItemEquipment { get; init; }
+
+        public static CharacterResponses Read(byte[] body) =>
+            JsonSerializer.Deserialize<CharacterResponses>(body, JsonSerializerOptions.Web) ?? throw new JsonException();
     }
 }

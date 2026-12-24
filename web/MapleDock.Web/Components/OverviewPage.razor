@@ -1,0 +1,65 @@
+@using MapleDock.App.Overview
+<div class="page-content" data-page="overview">
+    <div class="scroll">
+        <CharacterBanner Basic="Basic" CombatPower="@(Stat.CombatPower?.ToKoreanGrouped() ?? "-")"
+                         Summary="@CharacterSummaryText.Make(Basic, Stat, Gear, symbols: null, scheduler: null)" />
+        <div class="panels">
+            @foreach (var column in StatGroup.Columns(Stat))
+            {
+                <div class="panel stats">
+                    @foreach (var group in column)
+                    {
+                        <section>
+                            <h3>@group.Title</h3>
+                            <dl>
+                                @foreach (var line in group.Lines)
+                                {
+                                    <div><dt class="secondary">@line.Label</dt><dd class="number">@line.Value</dd></div>
+                                }
+                            </dl>
+                        </section>
+                    }
+                </div>
+            }
+        </div>
+        <p class="fetched muted number"></p>
+        <section class="diagnostics">
+            <h3>캐릭터 점검</h3>
+            <div class="panels">
+                @foreach (var item in Diagnostics)
+                {
+                    <div class="panel">
+                        <h4>
+                            @if (item.Severity == DiagnosticSeverity.Warning)
+                            {
+                                <LineIcon Name="WarningIcon" Class="warning" />
+                            }
+                            else if (item.Severity == DiagnosticSeverity.Ok)
+                            {
+                                <LineIcon Name="CheckIcon" Class="ok" />
+                            }
+                            @item.Title
+                        </h4>
+                        <p class="secondary">@item.Detail</p>
+                    </div>
+                }
+            </div>
+        </section>
+    </div>
+    <ExperienceBar Basic="Basic" />
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required CharacterBasic Basic { get; set; }
+
+    [Parameter, EditorRequired]
+    public required CharacterStat Stat { get; set; }
+
+    /// <summary>장비 탭을 열어 받은 것. 점검과 요약에만 쓴다.</summary>
+    [Parameter]
+    public ItemEquipment? Gear { get; set; }
+
+    private List<DiagnosticItem> Diagnostics => DiagnosticItem.Evaluate(
+        Basic, Gear, symbols: null, hexaMatrix: null, Gear is null ? null : ExpirationItem.Collect(Gear, null, null), scheduler: null, isComplete: false);
+}

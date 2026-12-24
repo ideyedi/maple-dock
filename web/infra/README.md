@@ -77,6 +77,24 @@ web/gcp.sh gcloud run services update-traffic maple-dock --region=asia-northeast
 web/gcp.sh gcloud run services update-traffic maple-dock --region=asia-northeast3 --to-latest
 ```
 
+## 멈추고 다시 열기
+
+바깥 접속만 막는다. 주소, 설정, 이미지는 그대로 남는다.
+
+```sh
+web/gcp.sh gcloud run services update maple-dock --region=asia-northeast3 --ingress=internal
+```
+
+다시 열 때는 `all` 로 돌린다.
+
+```sh
+web/gcp.sh gcloud run services update maple-dock --region=asia-northeast3 --ingress=all
+```
+
+- `run.tf` 에 `ingress` 를 적지 않아 Terraform 은 이 값을 차이로 보지 않는다. `apply` 로 다시 열리지 않으니 위 명령으로 연다.
+- `--scaling=0` 으로도 멈추지만 `run.tf` 의 `scaling` 과 어긋나 쓰지 않는다.
+- 멈춘 동안에는 배포하지 않는다. `gcloud run deploy` 의 `--ingress` 기본값이 `all` 이다.
+
 ## 전부 지우기
 
 이미지와 상태까지 지워지고 되살릴 수 없다. 켜 둔 API 는 그대로 남는다.

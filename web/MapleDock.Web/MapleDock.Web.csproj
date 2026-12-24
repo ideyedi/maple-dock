@@ -2,10 +2,43 @@
   <PropertyGroup>
     <!-- 화면은 서버가 그린 HTML 뿐이라 Blazor 의 스크립트가 필요 없다. -->
     <RequiresAspNetWebAssets>false</RequiresAspNetWebAssets>
+    <!-- SDK 의 기본 목록에 서체가 없다. 압축하면 1.4MB 가 320KB 로 준다. -->
+    <CompressionIncludePatterns>**/*.ttf</CompressionIncludePatterns>
   </PropertyGroup>
   <ItemGroup>
     <!-- 웹은 저장하지 않는다. Core 에 딸려 오는 SQLite 의 플랫폼별 파일(32MB)은 뺀다. -->
     <ProjectReference Include="../../windows/MapleDock.Core/MapleDock.Core.csproj" ExcludeAssets="native" />
     <InternalsVisibleTo Include="MapleDock.Web.Tests" />
   </ItemGroup>
+
+  <!-- 데스크톱의 규칙, 그림, 서체를 복사하지 않고 그대로 쓴다. 더하거나 빼면 Dockerfile.dockerignore 와 web.yml 도 고친다. -->
+  <PropertyGroup>
+    <DesktopAssets>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../windows/MapleDock.App/Assets/'))</DesktopAssets>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../windows/MapleDock.App/Overview/StatGroup.cs" Link="Desktop/StatGroup.cs" />
+    <Compile Include="../../windows/MapleDock.App/Equipment/EquipmentSlots.cs" Link="Desktop/EquipmentSlots.cs" />
+    <Compile Include="../../windows/MapleDock.App/Shared/MapleImage.cs" Link="Desktop/MapleImage.cs" />
+    <EmbeddedResource Include="../../windows/MapleDock.App/Shared/Icons.axaml" LogicalName="Icons.axaml" />
+    <EmbeddedResource Include="../../windows/MapleDock.App/THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />
+    <DesktopAsset Include="$(DesktopAssets)Empty/character.webp" RelativePath="empty/character.webp" />
+    <DesktopAsset Include="$(DesktopAssets)Empty/offline.webp" RelativePath="empty/offline.webp" />
+    <DesktopAsset Include="$(DesktopAssets)Hero/*.webp" RelativePath="hero/%(Filename)%(Extension)" />
+    <DesktopAsset Include="$(DesktopAssets)Menu/overview.png" RelativePath="menu/overview.png" />
+    <DesktopAsset Include="$(DesktopAssets)Menu/equipment.png" RelativePath="menu/equipment.png" />
+    <DesktopAsset Include="$(DesktopAssets)Fonts/Maplestory Bold.ttf" RelativePath="maplestory-bold.ttf" />
+  </ItemGroup>
+  <!-- wwwroot 밖의 파일은 Content 의 Link 로 이으면 로컬 실행에서 빈 응답이 나와, 제 폴더를 뿌리로 삼아 정적 자산에 더한다. -->
+  <Target Name="AddDesktopAssets" BeforeTargets="ResolveProjectStaticWebAssets" DependsOnTargets="ResolveStaticWebAssetsConfiguration">
+    <DefineStaticWebAssets CandidateAssets="@(DesktopAsset)" SourceType="Discovered" SourceId="$(PackageId)" ContentRoot="$(DesktopAssets)" BasePath="$(StaticWebAssetBasePath)"
+                           FingerprintCandidates="true" FingerprintPatterns="@(StaticWebAssetFingerprintPattern)">
+      <Output TaskParameter="Assets" ItemName="_DesktopStaticWebAsset" />
+    </DefineStaticWebAssets>
+    <DefineStaticWebAssetEndpoints CandidateAssets="@(_DesktopStaticWebAsset)" ContentTypeMappings="@(StaticWebAssetContentTypeMapping)">
+      <Output TaskParameter="Endpoints" ItemName="StaticWebAssetEndpoint" />
+    </DefineStaticWebAssetEndpoints>
+    <ItemGroup>
+      <StaticWebAsset Include="@(_DesktopStaticWebAsset)" />
+    </ItemGroup>
+  </Target>
 </Project>
