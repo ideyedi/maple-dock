@@ -28,6 +28,10 @@ internal static class Fragments
     /// <summary>한 줄씩 그리는 목록(만료, 일정)의 줄 수.</summary>
     public const int MaxRows = 500;
 
+    /// <summary>기록 탭은 날마다의 장비를 보내 따로 정한다. 이틀에 한 곳씩 바뀐 3년치가 1.3MB 다. 넘는 날은 records.js 가 빼고 보낸다.
+    /// 본문이 4MiB 면 한꺼번에 넷을 그리다 메모리(512MB)가 모자랐다.</summary>
+    public const int MaxRecordsBody = 2 * MaxBody, MaxRecordsObjects = 10_000, MaxRecordsEscapes = 60_000;
+
     public static void MapFragments(this IEndpointRouteBuilder app)
     {
         app.MapPost("/fragments/characters", (HttpRequest request) => RenderAsync(request, body =>
@@ -36,6 +40,11 @@ internal static class Fragments
         app.MapPost("/fragments/overview", (HttpRequest request) => RenderAsync(request, body =>
         {
             var responses = CharacterResponses.Read(body);
+            if (responses.IsPast)
+            {
+                var (past, record) = (DecodePast(CharacterResource.Basic, responses.Basic), DecodePast(CharacterResource.Stat, responses.Stat));
+                return past is null || record is null ? EmptyDay("overview", past) : new RazorComponentResult<OverviewPage>(new { Basic = past, Stat = record, IsPast = true });
+            }
             return new RazorComponentResult<OverviewPage>(new
             {
                 Basic = Decode(CharacterResource.Basic, responses.Basic),
@@ -53,13 +62,11 @@ internal static class Fragments
         app.MapPost("/fragments/equipment", (HttpRequest request) => RenderAsync(request, body =>
         {
             var responses = CharacterResponses.Read(body);
-            var gear = Decode(CharacterResource.ItemEquipment, responses.ItemEquipment);
+            var basic = responses.IsPast ? DecodePast(CharacterResource.Basic, responses.Basic) : Decode(CharacterResource.Basic, responses.Basic);
+            var gear = responses.IsPast ? DecodePast(CharacterResource.ItemEquipment, responses.ItemEquipment) : Decode(CharacterResource.ItemEquipment, responses.ItemEquipment);
+            if (basic is null || gear is null) return EmptyDay("equipment", basic);
             if (gear.Presets.Sum(items => items.Count) > MaxItems) return RefuseTooLarge();
-            return new RazorComponentResult<EquipmentPage>(new
-            {
-                Basic = Decode(CharacterResource.Basic, responses.Basic),
-                Gear = gear,
-            });
+            return new RazorComponentResult<EquipmentPage>(new { Basic = basic, Gear = gear });
         }));
 
         app.MapPost("/fragments/symbols", (HttpRequest request) => RenderAsync(request, body =>
@@ -137,10 +144,17 @@ internal static class Fragments
             });
         }));
 
+        app.MapPost("/fragments/history", (HttpRequest request) => RenderAsync(request, body =>
+        {
+            var basic = Decode(CharacterResource.Basic, CharacterResponses.Read(body).Basic);
+            if (HistoryModel.Read(body, GameDate.LatestRecorded(DateTimeOffset.UtcNow)) is not { } model) return RefuseTooLarge();
+            return new RazorComponentResult<HistoryPage>(new { Basic = basic, Model = model });
+        }, MaxRecordsBody, MaxRecordsObjects, MaxRecordsEscapes));
+
         app.MapSkillFragments();
     }
 
-    internal static async Task<IResult> RenderAsync(HttpRequest request, Func<byte[], IResult> render)
+    internal static async Task<IResult> RenderAsync(HttpRequest request, Func<byte[], IResult> render, int maxBody = MaxBody, int maxObjects = MaxObjects, int maxEscapes = MaxEscapes)
     {
         request.HttpContext.Response.Headers.CacheControl = "no-store";
         // 다른 사이트가 폼으로 보낼 수 없는 형식만 받는다.
@@ -148,7 +162,7 @@ internal static class Fragments
 
         try
         {
-            if (await ReadBodyAsync(request) is not { } body || body.AsSpan().Count((byte)'{') > MaxObjects || body.AsSpan().CountAny("+&<>'\\"u8) > MaxEscapes) return RefuseTooLarge();
+            if (await ReadBodyAsync(request, maxBody) is not { } body || body.AsSpan().Count((byte)'{') > maxObjects || body.AsSpan().CountAny("+&<>'\\"u8) > maxEscapes) return RefuseTooLarge();
             return render(body);
         }
         // 압축이 깨졌으면 InvalidDataException 이다.
@@ -159,11 +173,11 @@ internal static class Fragments
     }
 
     /// <summary>압축해 보내면 푼 것을 센다. 푸는 만큼만 읽어, 작게 압축한 큰 본문도 한도에서 멈춘다. 너무 크면 null.</summary>
-    private static async Task<byte[]?> ReadBodyAsync(HttpRequest request)
+    private static async Task<byte[]?> ReadBodyAsync(HttpRequest request, int maxBody)
     {
-        if (request.ContentLength > MaxBody) return null;
-        var read = await request.BodyReader.ReadAtLeastAsync(MaxBody + 1, request.HttpContext.RequestAborted);
-        var body = read.Buffer.Length > MaxBody ? null : read.Buffer.ToArray();
+        if (request.ContentLength > maxBody) return null;
+        var read = await request.BodyReader.ReadAtLeastAsync(maxBody + 1, request.HttpContext.RequestAborted);
+        var body = read.Buffer.Length > maxBody ? null : read.Buffer.ToArray();
         request.BodyReader.AdvanceTo(read.Buffer.End);
         return body;
     }
@@ -197,11 +211,20 @@ internal static class Fragments
         }
     }
 
+    /// <summary>지난 날의 응답. 값이 비어 온 날은 풀리지 않아, 데스크톱처럼 없는 것으로 친다.</summary>
+    private static T? DecodePast<T>(CharacterResource<T> resource, JsonElement? response) where T : class => DecodeReadable(resource, response, "", []);
+
+    private static RazorComponentResult<EmptyDayPage> EmptyDay(string page, CharacterBasic? basic) => new(new { Page = page, Basic = basic });
+
     private static string? Join(List<string> unreadable) => unreadable.Count > 0 ? string.Join(' ', unreadable) : null;
 
     /// <summary>브라우저가 지금까지 받은 넥슨 응답. 이름은 넥슨의 주소와 같다.</summary>
     internal sealed class CharacterResponses
     {
+        /// <summary>지난 하루의 개요나 장비다. 그날의 응답만 들어 있다.</summary>
+        [JsonPropertyName("is-past")]
+        public bool IsPast { get; init; }
+
         public JsonElement? Basic { get; init; }
         public JsonElement? Stat { get; init; }
 

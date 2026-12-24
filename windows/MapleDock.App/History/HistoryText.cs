@@ -90,7 +90,8 @@ internal sealed class DayRowModel
     public bool HasPresetChange => PresetChange is not null;
 
     /// <param name="preset">고른 프리셋. 전체면 null.</param>
-    public static DayRowModel From(DayLog log, int? preset)
+    /// <param name="isCut">앞의 날을 빼고 만든 기록이다. 그러면 첫 기록인지 알 수 없어 적지 않는다.</param>
+    public static DayRowModel From(DayLog log, int? preset, bool isCut = false)
     {
         var record = log.Record;
         var levelText = record.Level is { } level
@@ -106,7 +107,10 @@ internal sealed class DayRowModel
             : null;
 
         List<string> gaps = [];
-        if (log.Previous is null) gaps.Add("첫 기록");
+        if (log.Previous is null)
+        {
+            if (!isCut) gaps.Add("첫 기록");
+        }
         else if (log.Previous.Date.AddDays(1) != record.Date) gaps.Add($"{log.Previous.Date.ShortText()} 기록과 비교");
         if (gain is not null && log.SkipsForPower) gaps.Add($"전투력은 {log.PowerSince?.ShortText()} 기록과 비교");
 
@@ -123,7 +127,7 @@ internal sealed class DayRowModel
         // 전투력의 증감이 비는 까닭.
         string? noGain = record.Preset is not { } applied ? null
             : preset is not null && applied != preset ? $"프리셋 {applied} 적용 중"
-            : record.CombatPower is not null && log.PowerSince is null && log.Previous is not null ? $"프리셋 {applied}의 첫 기록"
+            : record.CombatPower is not null && log.PowerSince is null && log.Previous is not null && !isCut ? $"프리셋 {applied}의 첫 기록"
             : null;
 
         return new DayRowModel

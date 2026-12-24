@@ -183,12 +183,11 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 
 ## 6. 탭 줄
 
-탭이 넷이면 360px 에서 탭 이름과 새로고침이 두 줄로 꺾인다. `Characters/TabBarFit.cs` 의 줄이는 차례를 옮긴다: 새로고침 글자, 탭 글자, 그림만 남은 탭의 여백.
+탭이 넷이면 360px 에서 탭 이름과 새로고침이 두 줄로 꺾인다. `Characters/TabBarFit.cs` 의 줄이는 차례를 옮긴다: 새로고침 글자, 탭 글자, 그림만 남은 탭의 여백. 데스크톱에 없는 한 단계를 더 두어, 352px 아래에서는 줄의 여백까지 없앤다(`edge`). 폭 320 에 탭 아홉과 새로고침이 32px 씩 꼭 들어간다.
 
-- 셈은 `wwwroot/tabs.js` 의 `fit` 이고 화면 없이 시험한다. `app.js` 와 따로 `Home.razor` 가 부르고, `ResizeObserver` 로 `.bar` 를 보다가 `.bar` 의 `data-fit` 에 적는다. 값은 데스크톱의 클래스와 같은 `action-icons`, `tab-icons`, `tight` 를 공백으로 이은 것이라 CSS 는 `[data-fit~=tab-icons]` 처럼 고른다.
+- 셈은 `wwwroot/tabs.js` 의 `fit` 이고 화면 없이 시험한다. `app.js` 와 따로 `Home.razor` 가 부르고, `ResizeObserver` 로 `.bar` 를 보다가 `.bar` 의 `data-fit` 에 적는다. 값은 데스크톱의 클래스와 같은 `action-icons`, `tab-icons`, `tight` 와 웹에만 있는 `edge` 를 공백으로 이은 것이라 CSS 는 `[data-fit~=tab-icons]` 처럼 고른다.
 - 탭의 글자는 `.tab-name` 에 둔다. 숨긴 글자는 화면 읽기에 남기고(`visually-hidden` 과 같은 방법) `title` 을 둔다.
 - 배지는 탭 버튼 안의 `.badge` 다. `hidden` 이 아닌 것만 센다. 보이거나 숨긴 뒤에는 `fitTabs()` 를 부른다.
-- 탭 아홉은 창 없는 Chrome 에서 361px 에 들어간다. 여백까지 줄여 새로고침과의 사이가 35 남는다.
 
 ## 7. 시험
 
@@ -215,11 +214,11 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 | 만료 | `calls`, `optional` 모두 `["item-equipment", "pet-equipment", "cashitem-equipment"]` | `pet-equipment`, `cashitem-equipment` | | 탭의 배지 |
 | 일정 | `calls: ["basic", "scheduler", "stat"]`, `optional: ["stat"]` | `scheduler`(오늘 받은 것만) | | CSP, 고지, 저절로 다시 받기 |
 | 스킬 | `calls: ["basic"]`(껍데기에 드는 것). 받기는 `skills.js` | | | |
-| 성장, 기록 | `calls: ["basic", "days"]`. `days` 는 넥슨이 아니라 `records.js` 가 읽은 날짜별 기록 | | `Growth/HistoryRange.cs`, `Growth/PresetPowerText.cs`, `Shared/GameDateText.cs`, `History/HistoryText.cs` | `app.js` 의 키 지우기 |
+| 성장, 기록 | `calls: ["basic", "days"]`, `["basic", "records"]`. 뒤의 것은 넥슨이 아니라 `records.js` 가 읽은 날짜별 기록 | | `Growth/HistoryRange.cs`, `Growth/PresetPowerText.cs`, `Shared/GameDateText.cs`, `History/HistoryText.cs` | `app.js` 의 키 지우기 |
 | 강화 통계 | 탭이 아니다 | | | `app.js`, `picker.js` |
 
 - `PAGES` 에서 빠지면 `close` 가 그 패널을 비우지 않아 앞 캐릭터의 것이 남는다.
-- 연결하는 `.cs` 는 `MapleDock.Web.csproj`, `web/Dockerfile.dockerignore`, `web.yml` 의 `paths` 두 곳에 함께 적는다. 시험만 읽는 파일(일정의 `Shared/BossArt.cs`, 스킬의 `Skills/SkillsModel.cs`, 강화 통계의 `Enhancement/EnhancementView.axaml`)은 `MapleDock.Web.Tests.csproj` 와 `web.yml` 에만 적는다.
+- 연결하는 `.cs` 는 `MapleDock.Web.csproj`, `web/Dockerfile.dockerignore`, `web.yml` 의 `paths` 두 곳에 함께 적는다. 시험만 읽는 파일(일정의 `Shared/BossArt.cs`, 스킬의 `Skills/SkillsModel.cs`, 강화 통계의 `Enhancement/EnhancementView.axaml`, 기록의 `History/HistoryModel.cs`·`HistoryView.axaml`, 이날 보기의 `Characters/CharacterModel.cs`)은 `MapleDock.Web.Tests.csproj` 와 `web.yml` 에만 적는다.
 - 개요에 쓰는 응답을 더하는 탭은 `CharacterResponses`, `/fragments/overview`, `OverviewPage.razor` 의 `DiagnosticItem.Evaluate`·`CharacterSummaryText.Make` 에 넘기는 값도 고친다. `isComplete` 는 장비·펫·캐시·심볼·HEXA·오늘 일정을 모두 받았는가다.
 - CSP 를 고치는 것은 일정뿐이다. 보스 얼굴을 자르려고 `connect-src` 에 `https://lwi.nexon.com` 을 더한다.
 

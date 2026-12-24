@@ -1,11 +1,11 @@
 using System.Net;
-using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using MapleDock.App.Growth;
 using MapleDock.Core.Models;
+using MapleDock.Core.Storage;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace MapleDock.Web.Tests;
@@ -134,28 +134,22 @@ public sealed class GrowthTests(WebApplicationFactory<Program> factory) : Fragme
         var row = file.RootElement.GetProperty("row");
         var read = file.RootElement.GetProperty("responses").EnumerateObject().ToDictionary(response => response.Name, response => (Original: Values(response.Name, response.Value), Saved: Values(response.Name, row)));
         Assert.All(read.Values, values => Assert.Equal(values.Original, values.Saved));
-        Assert.Equal("[271,45.678]", read["basic"].Saved);
+        Assert.Equal("""{"Item1":271,"Item2":45.678}""", read["basic"].Saved);
         Assert.Equal("123456789", read["stat"].Saved);
         Assert.Contains("HEXA 스탯 4 마력 증가\\t5", read["hexamatrix-stat"].Saved);
 
-        // 읽는 함수는 Core 안에만 열려 있다. 데스크톱이 저장소에 적을 때 쓰는 것과 같은 것이어야 해 이름으로 부른다.
-        static string Values(string name, JsonElement json)
+        static string Values(string name, JsonElement json) => JsonSerializer.Serialize<object?>(name switch
         {
-            var (type, method) = name switch
-            {
-                "basic" => ("DaySummary", "Level"),
-                "stat" => ("DaySummary", "CombatPower"),
-                "item-equipment" => ("DaySummary", "Gear"),
-                "symbol-equipment" => ("LevelText", "Symbols"),
-                "hexamatrix" => ("LevelText", "Cores"),
-                _ => ("LevelText", "Stats"),
-            };
-            var value = typeof(DailyRecord).Assembly.GetType($"MapleDock.Core.Storage.{type}", throwOnError: true)!.GetMethod(method)!.Invoke(null, [json]);
-            return JsonSerializer.Serialize(value is ITuple tuple ? Enumerable.Range(0, tuple.Length).Select(index => tuple[index]) : value, Readable);
-        }
+            "basic" => DaySummary.Level(json),
+            "stat" => DaySummary.CombatPower(json),
+            "item-equipment" => DaySummary.Gear(json),
+            "symbol-equipment" => LevelText.Symbols(json),
+            "hexamatrix" => LevelText.Cores(json),
+            _ => LevelText.Stats(json),
+        }, Readable);
     }
 
-    private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, IncludeFields = true };
 
     [Fact]
     public void 차트의_자리는_날짜로_잡고_선은_프리셋마다_긋는다()

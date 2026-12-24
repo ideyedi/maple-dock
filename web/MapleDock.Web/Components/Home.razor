@@ -73,7 +73,7 @@
                         <button type="submit" id="save-key" class="primary" disabled>저장</button>
                     </div>
                     <p id="key-error" class="error" role="alert"></p>
-                    <p id="key-notice" class="muted">키는 이 브라우저에만 둡니다. 함께 쓰는 컴퓨터에서는 다 쓴 뒤 키 지우기를 눌러 주세요. 받은 캐릭터 정보는 화면을 그릴 때만 서버를 거치고 저장하지 않습니다. 성장 탭에서 받은 날짜별 기록은 이 브라우저에만 30일까지 두고, 키 지우기를 누르면 함께 지웁니다.</p>
+                    <p id="key-notice" class="muted">키는 이 브라우저에만 둡니다. 함께 쓰는 컴퓨터에서는 다 쓴 뒤 키 지우기를 눌러 주세요. 받은 캐릭터 정보는 화면을 그릴 때만 서버를 거치고 저장하지 않습니다. 성장·기록 탭의 날짜별 기록은 이 브라우저에만 30일까지 두고, 키 지우기를 누르면 함께 지웁니다.</p>
                     <p class="muted">데스크톱 앱과 함께 쓰면 애플리케이션을 따로 등록해 주세요. 호출 한도는 애플리케이션마다 합쳐서 셉니다.</p>
                 </form>
                 <noscript><p class="error">이 화면은 자바스크립트가 켜져 있어야 쓸 수 있습니다.</p></noscript>
@@ -103,10 +103,18 @@
                 <button type="button" id="refresh" class="ghost" title="최신 값 다시 받기"><LineIcon Name="RefreshIcon" /><span>새로고침</span></button>
             </div>
             <p id="notice" role="alert" hidden></p>
+            @* 기록에서 이날 보기를 누르면 개요와 장비 대신 그날의 것을 보인다. 날짜는 character.js 가, 갈 날은 day.js 가 적는다. *@
+            <div id="day-bar" role="group" aria-label="지난 기록" hidden>
+                <button type="button" class="ghost icon" title="앞 기록" aria-label="앞 기록" data-day="" disabled><LineIcon Name="ChevronLeftIcon" /></button>
+                <span class="number" role="status"></span>
+                <button type="button" class="ghost icon" title="뒤 기록" aria-label="뒤 기록" data-day="" disabled><LineIcon Name="ChevronRightIcon" /></button>
+                <button type="button" data-day="">최신 값 보기</button>
+            </div>
             @foreach (var (name, _, _, _) in Pages)
             {
                 <div class="page" id="panel-@name" role="tabpanel" aria-labelledby="tab-@name" hidden></div>
             }
+            <div class="page" id="panel-day" role="tabpanel" hidden></div>
             <Guide Id="page-loading" Title="정보를 불러오는 중" />
             <Guide Id="page-empty" Title="아직 불러온 정보가 없습니다" />
             <Guide Id="page-offline" Title="연결하지 못했습니다" Text="네트워크를 확인하고 다시 받아 주세요." Image="@Assets["empty/offline.webp"]" Action="다시 받기" ActionName="refresh" />
@@ -117,9 +125,9 @@
 </html>
 
 @code {
-    private const string Description = "NEXON Open API 키로 메이플스토리 캐릭터의 스탯, 장비, 스킬, 심볼, HEXA, 성장, 만료일, 일정과 계정의 강화 통계를 봅니다.";
+    private const string Description = "NEXON Open API 키로 메이플스토리 캐릭터의 스탯, 장비, 스킬, 심볼, HEXA, 성장, 날짜별 기록, 만료일, 일정과 계정의 강화 통계를 봅니다.";
 
-    /// <summary>app.js 가 처음부터 쓰는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 캐릭터와 강화 통계의 모듈은 app.js 가, 성장의 모듈은 character.js 가 쓸 때 받는다. 서로 부르는 이름이 고정돼 있어 지문은 붙이지 않는다.</summary>
+    /// <summary>app.js 가 처음부터 쓰는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 캐릭터와 강화 통계의 모듈은 app.js 가, 성장과 기록의 모듈은 character.js 가 쓸 때 받는다. 서로 부르는 이름이 고정돼 있어 지문은 붙이지 않는다.</summary>
     private static readonly string[] Modules = ["nexon.js", "fragments.js", "choices.js", "picker.js"];
 
     /// <summary>탭의 차례와, 받는 중과 아직 없을 때의 안내. 데스크톱과 같다.</summary>
@@ -131,6 +139,7 @@
         ("symbols", "심볼", "심볼을 불러오는 중", "아직 불러온 심볼이 없습니다"),
         ("hexa", "HEXA", "HEXA 정보를 불러오는 중", "아직 불러온 HEXA 정보가 없습니다"),
         ("growth", "성장", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
+        ("history", "기록", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
         ("expiration", "만료", "만료일 정보를 불러오는 중", "아직 불러온 만료일 정보가 없습니다"),
         ("scheduler", "일정", "스케줄러 정보를 불러오는 중", "아직 불러온 스케줄러 정보가 없습니다"),
     ];

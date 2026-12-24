@@ -396,8 +396,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.Matches("^<section[^>]* hidden", screen);
         var texts = Values(Fixture("EnhancementView.axaml"), " (?:Text|Content)=\"([^\"{]+)\"");
         Assert.NotEmpty(texts);
-        // 웹에는 기록 탭이 없어 맨 아래 안내의 뒷부분이 다르다.
-        Assert.All(texts, text => Assert.Contains(text.EndsWith("다를 수 있습니다.") ? text[..text.IndexOf("들어가지 않", StringComparison.Ordinal)] : text, screen));
+        Assert.All(texts, text => Assert.Contains(text, screen));
     }
 
     /// <summary>스크립트가 돌지 않으면 폼이 그대로 제출된다. 이름이 없는 입력칸은 실리지 않는다.</summary>
@@ -418,7 +417,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         foreach (var (fragment, body) in new[]
                  {
                      ("characters", Fixture("character-list")), ("overview", Responses(("stat", Fixture("stat")))), ("equipment", Responses(("item-equipment", Fixture("item-equipment")))),
-                     ("expiration", Responses(("item-equipment", Fixture("item-equipment")))),
+                     ("expiration", Responses(("item-equipment", Fixture("item-equipment")))), ("history", Responses(("records", """{"items":[],"days":[]}"""))),
                  })
         {
             Assert.DoesNotMatch(InlineCode, (await Post(fragment, body)).Text);

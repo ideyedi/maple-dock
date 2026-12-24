@@ -11,20 +11,24 @@ const EXPIRING = ["item-equipment", "pet-equipment", "cashitem-equipment"];
 const HEXA = ["hexamatrix", "hexamatrix-stat"];
 /**
  * 탭마다 쓰는 넥슨 응답. calls 는 그 탭이 받는 것(부르는 차례), optional 은 그 가운데 없어도 그리는 것,
- * extras 는 다른 탭에서 받아 두었으면 함께 보내는 것, dated 는 조회 시각을 셀 것(없으면 calls)이다.
- * days 만 넥슨이 아니라 이 브라우저에 둔 날짜별 기록이다.
+ * extras 는 다른 탭에서 받아 두었으면 함께 보내는 것, dated 는 조회 시각을 셀 것(없으면 calls), past 는 지난 하루를 볼 때 받는 그날의 것이다.
+ * days 와 records 는 넥슨이 아니라 이 브라우저에 둔 날짜별 기록이다. 탭마다 줄이는 것이 달라 따로 둔다.
  */
 const PAGES = {
-    overview: { calls: ["basic", "stat"], extras: [...EXPIRING, "symbol-equipment", "hexamatrix", "scheduler"] },
-    equipment: { calls: ["item-equipment"] },
+    overview: { calls: ["basic", "stat"], extras: [...EXPIRING, "symbol-equipment", "hexamatrix", "scheduler"], past: ["basic", "stat"] },
+    equipment: { calls: ["item-equipment"], past: ["basic", "item-equipment"] },
     // 껍데기에 드는 것이다. 스킬은 receiveSkills 가 받는다.
     skills: { calls: ["basic"] },
     symbols: { calls: ["symbol-equipment"] },
     hexa: { calls: HEXA, optional: HEXA },
     growth: { calls: ["basic", "days"], dated: [] },
+    history: { calls: ["basic", "records"], dated: [] },
     expiration: { calls: EXPIRING, optional: EXPIRING },
     scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], dated: ["scheduler"] },
 };
+/** 날짜별 기록을 쓰는 탭의 모듈. 첫 화면을 늦추지 않게 처음 열 때 받는다. */
+const MODULES = { growth: () => import("./growth.js"), history: () => import("./history.js") };
+const STORED = ["days", "records"];
 /** 받아 둔 채로 남길 캐릭터 수. 보고 있는 캐릭터도 센다. */
 const MAX_SEEN = 5;
 /** 잠깐 알리는 시간. */
@@ -36,6 +40,7 @@ const tabList = screen.querySelector("[role=tablist]");
 const tabs = [...tabList.querySelectorAll("[role=tab]")];
 const refresh = element("refresh");
 const notice = element("notice");
+const dayBar = element("day-bar");
 const guides = ["page-loading", "page-empty", "page-offline"].map(element);
 
 /**
@@ -43,13 +48,13 @@ const guides = ["page-loading", "page-empty", "page-offline"].map(element);
  * responses 는 받은 응답 { body, time }, drawn 은 탭마다 그릴 때 쓴 응답이다. 같은 것인지로 견주므로 고치지 않고 새로 만들어 바꾼다.
  */
 let view;
-/** 성장 탭의 모듈(growth.js). 첫 화면을 늦추지 않게 처음 열 때 받는다. */
-let growth;
+/** 받은 모듈. 이름은 탭의 것이고, day 는 이날 보기의 day.js 다. */
+const loaded = {};
 /** 앞서 본 캐릭터가 받아 둔 것과 떼어 낸 화면. ocid 로 찾고, 본 지 오래된 것이 앞이다. 이 창의 메모리에만 있다. */
 const seen = new Map();
 
-/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. onPage 는 보이는 탭을, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
-export function open({ ocid, name, level }, { page, onPage, onBasic, onLook, onRejectedKey }) {
+/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. day 가 있으면 개요와 장비는 그날의 것을 보인다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
+export function open({ ocid, name, level }, { page, day, onPage, onBasic, onLook, onRejectedKey }) {
     if (view?.ocid !== ocid || !matches(view, name, level)) {
         leave();
         const last = seen.get(ocid);
@@ -61,7 +66,7 @@ export function open({ ocid, name, level }, { page, onPage, onBasic, onLook, onR
             ocid, onPage, onBasic, onLook, onRejectedKey,
             closing: new AbortController(),
             fetching: new Set(),
-            isLoadingGrowth: false,
+            importing: new Set(),
             turn: Promise.resolve(),
             error: undefined,
             brief: undefined,
@@ -69,9 +74,12 @@ export function open({ ocid, name, level }, { page, onPage, onBasic, onLook, onR
         // 배너의 자리는 다시 붙은 것을 banner.js 의 ResizeObserver 가 보고 정한다.
         for (const [name, content] of Object.entries(panels)) panel(name).append(content);
     }
+    view.day = day;
     select(page in PAGES ? page : view.page);
-    tabs.find(tab => tab.dataset.page === view.page).focus({ preventScroll: true });
+    focusTab();
 }
+
+const focusTab = () => tabs.find(tab => tab.dataset.page === view.page).focus({ preventScroll: true });
 
 /** 받아 둔 기본 정보가 목록과 같은가. 아직 받지 않았으면 다를 것이 없다. */
 function matches({ responses: { basic } }, name, level) {
@@ -82,7 +90,7 @@ function matches({ responses: { basic } }, name, level) {
 
 /** 보던 것과 남겨 둔 것을 모두 버리고 기록 채우기도 멈춘다. */
 export function close() {
-    growth?.forget();
+    loaded.growth?.forget();
     drop();
     seen.clear();
 }
@@ -116,6 +124,7 @@ function leave() {
 function drop() {
     view?.closing.abort();
     view = undefined;
+    loaded.day?.forget();
     for (const page of Object.keys(PAGES)) panel(page).replaceChildren();
 }
 
@@ -125,19 +134,60 @@ const scrolls = page => [...panel(page).querySelectorAll(".scroll")];
 /** 받아 둔 화면이 있으면 보던 자리까지 그대로 보이고, 빠졌거나 그사이 달라진 것만 받는다. */
 function select(page) {
     view.page = page;
-    view.onPage(page);
+    view.onPage(page, view.day);
     view.error = view.brief = undefined;
-    if (isBehind(view, page)) fetchPage(page);
+    if (isPast(view)) fetchDay();
+    else if (isBehind(view, page)) fetchPage(page);
     update();
-    const at = view.scrolled[page];
+    const at = isPast(view) ? undefined : view.scrolled[page];
     window.scrollTo(0, at?.top ?? 0);
     if (at) for (const [index, box] of scrolls(page).entries()) box.scrollTop = at.boxes[index];
 }
 
 // 화면을 떼거나 숨기면 자리를 잃어 밀 때마다 적어 둔다. 칸의 scroll 은 위로 퍼지지 않아 내려올 때 듣는다. 휴대폰 폭에서는 칸 대신 문서를 민다.
 document.addEventListener("scroll", () => {
-    if (view && !screen.hidden) view.scrolled[view.page] = { top: window.scrollY, boxes: scrolls(view.page).map(box => box.scrollTop) };
+    if (view && !screen.hidden && !isPast(view)) view.scrolled[view.page] = { top: window.scrollY, boxes: scrolls(view.page).map(box => box.scrollTop) };
 }, { capture: true, passive: true });
+
+/** 최신 값 대신 지난 하루를 보이는 중인가. 다른 탭은 날짜를 골라 두었어도 늘 최신 값이다. */
+const isPast = ({ day, page }) => Boolean(day) && "past" in PAGES[page];
+
+/** 그날의 개요를 연다. 이미 지난 하루를 보고 있으면 탭은 그대로다. 날짜가 비면 최신 값으로 돌아간다. */
+function openDay(day) {
+    const page = isPast(view) ? view.page : "overview";
+    view.day = day || undefined;
+    select(page);
+}
+
+/** 데스크톱의 GameDateText.LongText. Intl 의 한국어 요일은 브라우저마다 모양이 다르다. */
+function longText(date) {
+    const day = new Date(date);
+    return `${day.getUTCFullYear()}년 ${day.getUTCMonth() + 1}월 ${day.getUTCDate()}일 (${"일월화수목금토"[day.getUTCDay()]})`;
+}
+
+/** 지난 하루는 day.js 가 따로 받아 그린다. 최신 값의 응답, 화면, 받는 차례와 섞지 않는다. 날짜 줄은 day.js 를 받지 못해도 최신 값으로 돌아갈 수 있게 여기서 보인다. */
+async function fetchDay() {
+    const mine = view, { day, page } = view;
+    dayBar.querySelector("span").textContent = `${longText(day)} 기록`;
+    const past = mine.past = { isFetching: true, isDrawn: false };
+    const isShown = () => mine === view && past === mine.past;
+    try {
+        loaded.day ??= await import("./day.js").catch(() => {
+            throw notLoaded();
+        });
+        if (!isShown()) return;
+        await loaded.day.showDay(mine.ocid, day, page, PAGES[page].past);
+        past.isDrawn = true;
+    } catch (error) {
+        // 다른 탭으로 옮겨 갔으면 알리지 않는다. 돌아오면 다시 받는다.
+        if (!isShown() || !isPast(mine)) return;
+        if (error.isKeyRejected) mine.onRejectedKey(error.message);
+        else mine.error = error;
+    } finally {
+        past.isFetching = false;
+        if (isShown()) update();
+    }
+}
 
 const latestRecorded = (time = new Date()) => recentDays(1, time.getTime())[0];
 
@@ -148,7 +198,7 @@ const latestRecorded = (time = new Date()) => recentDays(1, time.getTime())[0];
 function wantedOf({ responses, scheduleTriedAt }, page, { isRefresh = false, isReturning = false } = {}) {
     const { calls } = PAGES[page];
     const times = Object.fromEntries(Object.entries(responses).map(([name, { time }]) => [name, time]));
-    const lacksDays = name => name === "days" && latestRecorded(times.days) !== latestRecorded();
+    const lacksDays = name => STORED.includes(name) && latestRecorded(times[name]) !== latestRecorded();
     const names = isRefresh ? calls.filter(name => !isRecent(times[name]) || name === "scheduler" && !isToday(times[name]) || lacksDays(name))
         : page === "scheduler" ? dueResponses(times, scheduleTriedAt, new Date(), { isOpening: !isReturning })
         : calls.filter(name => !(name in responses) || lacksDays(name));
@@ -179,8 +229,8 @@ const isBehind = (mine, page, how) => page === "skills"
 /** 앞의 받기가 끝나기를 기다렸다가 받는다. 다른 캐릭터로 옮겨 갔으면 늦게 온 것을 버린다. how 는 wantedOf 에 넘긴다. */
 function fetchPage(page, how = {}) {
     const mine = view;
-    if (page === "growth" && !growth) {
-        loadGrowth(mine, how);
+    if (page in MODULES && !(page in loaded)) {
+        loadModule(mine, page, how);
         return;
     }
     if (mine.fetching.has(page)) return;
@@ -215,7 +265,7 @@ async function receive(mine, page, how) {
     const keepsSchedule = page === "scheduler" && !how.isRefresh && isToday(mine.responses.scheduler?.time);
     if (wanted.includes("scheduler")) mine.scheduleTriedAt = new Date();
     const { received, failure } = await receiveEach(wanted, async (name, stopping) =>
-        ({ body: await (name === "days" ? growth.readGrowth(mine.ocid) : callNexon(addressOf(name, mine.ocid), mine.closing.signal, { stopping })), time: new Date() }));
+        ({ body: await (STORED.includes(name) ? loaded[page].read(mine.ocid) : callNexon(addressOf(name, mine.ocid), mine.closing.signal, { stopping })), time: new Date() }));
     if (mine !== view) return;
     // 키가 거절됐으면 그리지 않고 키 화면으로 간다.
     if (failure?.isKeyRejected) throw failure;
@@ -246,42 +296,45 @@ async function receiveSkills(mine, page, { isRefresh }) {
     if (isRefresh && !hasCalled) tellNothingNew(mine, page);
 }
 
-/** 성장의 모듈을 받은 뒤에 그 탭을 받는다. 차례(turn)와 fetching 에 넣지 않아, 모듈이 늦어도 다른 탭을 받고 새로고침할 수 있다. */
-async function loadGrowth(mine, how) {
-    if (mine.isLoadingGrowth) return;
-    mine.isLoadingGrowth = true;
+/** 모듈을 받은 뒤에 그 탭을 받는다. 차례(turn)와 fetching 에 넣지 않아, 모듈이 늦어도 다른 탭을 받고 새로고침할 수 있다. */
+async function loadModule(mine, page, how) {
+    if (mine.importing.has(page)) return;
+    mine.importing.add(page);
     mine.error = mine.brief = undefined;
     try {
-        growth = await import("./growth.js");
+        loaded[page] = await MODULES[page]();
     } catch {
         // 다른 탭으로 옮겨 갔으면 알리지 않는다. 돌아오면 다시 받는다.
-        if (mine.page === "growth") mine.error = notLoaded();
+        if (mine.page === page) mine.error = notLoaded();
     }
-    mine.isLoadingGrowth = false;
+    mine.importing.delete(page);
     if (mine !== view) return;
-    if (growth && mine.page === "growth") fetchPage("growth", how);
+    if (page in loaded && mine.page === page) fetchPage(page, how);
     update();
 }
 
-/** 채우기가 끝난 캐릭터의 날짜별 기록을 버려 다시 읽게 한다. */
-function dropDays(ocid) {
+/** 그 캐릭터의 날짜별 기록을 버려 다시 읽게 한다. */
+function dropDays(ocid, names = STORED) {
     const mine = view?.ocid === ocid ? view : seen.get(ocid);
-    if (mine) mine.responses = Object.fromEntries(Object.entries(mine.responses).filter(([name]) => name !== "days"));
+    if (mine) mine.responses = Object.fromEntries(Object.entries(mine.responses).filter(([name]) => !names.includes(name)));
 }
 
 const growthHandlers = {
-    onProgress: () => {
+    /** 채우는 동안 기록을 열면 그때까지 받은 날을 보인다. */
+    onProgress: ocid => {
+        dropDays(ocid, ["records"]);
         if (view?.page === "growth") update();
     },
     /** 막대와 멈추기는 바로 숨기고, 다시 그리는 것은 받던 탭이 끝난 뒤에 한다. 그 캐릭터를 보고 있지 않으면 다음에 열 때 그린다. */
     onEnd: ocid => {
         dropDays(ocid);
+        loaded.day?.forgetDates();
         if (view?.page === "growth") update();
         (view?.turn ?? Promise.resolve()).then(() => {
             // 받던 탭이 그리면서 옛 기록을 되돌려 놓았을 수 있다.
             dropDays(ocid);
-            if (view?.page !== "growth") return;
-            if (isBehind(view, "growth")) fetchPage("growth");
+            if (!(view?.page in MODULES)) return;
+            if (isBehind(view, view.page)) fetchPage(view.page);
             update();
         });
     },
@@ -325,7 +378,7 @@ async function redraw(mine, page, responses, keepsSchedule) {
     if (broken.length > 0) throw unreadable();
 }
 
-/** 넥슨이 준 원문을 그대로 이어 보낸다. days 는 records.js 가 줄여 둔 것이다. */
+/** 넥슨이 준 원문을 그대로 이어 보낸다. 날짜별 기록은 records.js 가 줄여 둔 것이다. */
 async function draw(mine, page, responses) {
     const parts = Object.entries(inputsOf(page, responses)).map(([name, { body }]) => `"${name}":${body}`);
     // 보스컷에 스탯을 언제 받았는지 적는다.
@@ -358,7 +411,9 @@ function show(content) {
     if (page === "expiration") watchKinds(content);
     const schedule = content.querySelector(".schedule");
     if (schedule) watchSchedule(schedule, panel(page).querySelector(".schedule"));
-    if (page === "growth") growth.watchGrowth(content, panel(page).firstElementChild, { ocid: view.ocid, basic: view.responses.basic.body, onRejectedKey: view.onRejectedKey, ...growthHandlers });
+    if (page === "growth") loaded.growth.watchGrowth(content, panel(page).firstElementChild, { ocid: view.ocid, basic: view.responses.basic.body, onRejectedKey: view.onRejectedKey, ...growthHandlers });
+    if (page === "history") loaded.history.watchHistory(content, panel(page).firstElementChild);
+    if (page in MODULES) loaded.day?.forgetDates();
     // 장비 조각에는 없다. 장비만 센 수로 줄어들지 않게 한다.
     if ("urgent" in content.dataset) view.urgent = Number(content.dataset.urgent);
     const look = content.querySelector(".look");
@@ -405,21 +460,24 @@ function fetchedAt({ drawn, skills }, page) {
 const fetchedText = time => `${time.getMonth() + 1}월 ${time.getDate()}일 ${[time.getHours(), time.getMinutes()].map(number => String(number).padStart(2, "0")).join(":")} 조회`;
 
 function update() {
-    const { page, responses, drawn, skills, urgent, fetching, isLoadingGrowth, error, brief } = view;
-    const isFetching = fetching.size > 0 || page === "growth" && isLoadingGrowth;
-    const isDrawn = page in drawn;
+    const { page, responses, drawn, skills, urgent, fetching, importing, error, brief } = view;
+    const past = isPast(view) ? view.past : undefined;
+    const isFetching = fetching.size > 0 || importing.has(page) || past?.isFetching;
+    const isDrawn = past ? past.isDrawn : page in drawn;
     for (const tab of tabs) {
         const isSelected = tab.dataset.page === page;
         tab.ariaSelected = isSelected;
         tab.tabIndex = isSelected ? 0 : -1;
-        panel(tab.dataset.page).hidden = !isSelected || !isDrawn;
+        panel(tab.dataset.page).hidden = !isSelected || !isDrawn || Boolean(past);
     }
+    dayBar.hidden = !past;
+    panel("day").hidden = !past || !isDrawn;
     showUrgent(urgent);
     skills?.update(isFetching);
-    if (isDrawn) {
+    if (isDrawn && !past) {
         const time = fetchedAt(view, page);
         write(panel(page).querySelector(".fetched"), isFetching ? "불러오는 중" : time ? fetchedText(time) : "");
-        if (page === "growth") growth.updateGrowth(panel(page).firstElementChild, view.ocid, drawn.growth.days !== responses.days);
+        if (page === "growth") loaded.growth.updateGrowth(panel(page).firstElementChild, view.ocid, drawn.growth.days !== responses.days);
     }
 
     refresh.disabled = isFetching;
@@ -427,7 +485,7 @@ function update() {
     notice.hidden = !error && !brief;
     notice.textContent = error ? messageOf(error) : brief?.text ?? "";
     const hasNothing = Object.keys(responses).length === 0;
-    const guide = isDrawn ? undefined : isFetching ? "page-loading" : error?.isOffline && hasNothing ? "page-offline" : "page-empty";
+    const guide = isDrawn ? undefined : isFetching ? "page-loading" : error?.isOffline && (past || hasNothing) ? "page-offline" : "page-empty";
     const { loading, empty } = tabs.find(tab => tab.dataset.page === page).dataset;
     write(element("page-loading").querySelector("h2"), loading);
     write(element("page-empty").querySelector("h2"), empty);
@@ -447,8 +505,14 @@ screen.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) return;
     if ("page" in button.dataset) select(button.dataset.page);
-    else if (button === refresh || button.dataset.action === "refresh") {
-        fetchPage(view.page, { isRefresh: true });
+    else if ("day" in button.dataset) {
+        openDay(button.dataset.day);
+        // 누른 버튼이 사라졌다. 앞뒤 버튼은 남고, 더 갈 날이 없으면 day.js 가 초점을 옮긴다.
+        if (!button.checkVisibility()) focusTab();
+    } else if (button === refresh || button.dataset.action === "refresh") {
+        // 지난 하루는 달라지지 않으므로 받지 못했을 때만 다시 받는다. 받았으면 데스크톱처럼 최신 값을 받아 둔다.
+        if (isPast(view) && !view.past.isDrawn) select(view.page);
+        else fetchPage(view.page, { isRefresh: true });
         update();
     } else if ("summary" in button.dataset) copySummary(button);
 });

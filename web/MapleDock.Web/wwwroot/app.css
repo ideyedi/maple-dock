@@ -34,6 +34,7 @@
     --scroll-option: #b9a3f0;
     --error: #f2776b;
     --gain: #6bcc5c;
+    --loss: #f2776b;
     --grade-legendary: #6bcc5c;
     --grade-unique: #edc73d;
     --grade-epic: #a87df0;
@@ -85,6 +86,8 @@ a { color: inherit; }
 .heading { font-weight: 600; }
 .error { color: var(--error); }
 .star { color: var(--star); }
+.gain { color: var(--gain); }
+.loss { color: var(--loss); }
 .world-icon { flex: none; image-rendering: pixelated; }
 /* 폭이 모자라 그림만 남은 버튼과 탭의 글자도 화면 읽기에는 남긴다. */
 .visually-hidden, [data-fit~=action-icons] #refresh span, [data-fit~=tab-icons] .tab-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -120,6 +123,7 @@ button:disabled { border-color: transparent; background: var(--surface); color: 
 .ghost, .ghost:disabled { border-color: transparent; background: transparent; }
 .ghost:hover { border-color: transparent; background: var(--hover); }
 .ghost:active { background: var(--pressed); }
+.icon { flex: none; width: 32px; height: 32px; padding: 0; }
 
 .choice { height: 30px; padding: 0 12px; border-color: transparent; background: transparent; color: var(--secondary); }
 .choice:hover { border-color: transparent; background: var(--hover); color: var(--primary); }
@@ -223,16 +227,22 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 [role=tab][aria-selected=true] { background: var(--raised); color: var(--primary); }
 [role=tab][aria-selected=true]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--maple); }
 #refresh { flex: none; height: 32px; padding: 0 10px; border: 0; }
-/* 좁으면 버튼 글자, 탭 글자, 탭 여백 차례로 줄인다(tabs.js). */
+/* 좁으면 버튼 글자, 탭 글자, 탭 여백, 줄의 여백 차례로 줄인다(tabs.js). */
 [data-fit~=action-icons] #refresh { padding: 0 8px; }
 [data-fit~=tab-icons] [role=tab] { padding: 0 6px; }
 [data-fit~=tight] [role=tablist] { gap: 0; }
 [data-fit~=tight] [role=tab] { padding: 0 5px; }
+.bar[data-fit~=edge] { gap: 0; margin: 0; padding: 0; }
+[data-fit~=edge] [role=tablist] { flex: 1; min-width: 0; }
+[data-fit~=edge] [role=tab] { flex: 1; min-width: 0; padding: 0; }
 .badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--maple); color: var(--on-maple); font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; }
 /* 그림만 남은 탭에서는 그림의 오른쪽 위에 걸친다. */
 [data-fit~=tab-icons] .badge { position: absolute; top: 1px; right: 1px; }
 [data-fit~=tight] .badge { right: -1px; }
 #notice { flex: none; margin: 0 16px 8px; padding: 8px 20px; border-bottom: 1px solid var(--line); border-radius: 8px; background: var(--maple-soft); font-size: 13px; }
+#day-bar { flex: none; display: flex; align-items: center; gap: 8px; margin: 0 16px 8px; padding: 4px 8px; border-radius: 8px; background: var(--surface); }
+#day-bar span { font-weight: 600; word-break: keep-all; }
+#day-bar > :last-child { flex: none; margin-left: auto; }
 
 .banner { position: relative; isolation: isolate; flex: none; overflow: hidden; border-radius: 14px; background: var(--banner); color: var(--banner-text); }
 .banner.full { height: 250px; margin-bottom: 16px; }
@@ -271,7 +281,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .power-label button::after { content: ""; position: absolute; inset: -5px; }
 .power { justify-self: start; font-size: 44px; white-space: nowrap; }
 
-#panel-overview .scroll { container-type: inline-size; }
+[data-page=overview] .scroll { container-type: inline-size; }
 .panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .panel { padding: 16px; border-radius: 12px; background: var(--surface); }
 .stats { display: grid; align-content: start; gap: 20px; }
@@ -296,7 +306,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .gauge .track { fill: var(--line); }
 
 /* 장비. 왼쪽에 프리셋과 칸, 오른쪽에 고른 장비를 두고 따로 민다. */
-#panel-equipment { container-type: inline-size; }
+.page-content[data-page=equipment] { container-type: inline-size; }
 .gear { flex: 1; min-height: 0; display: grid; grid-template-columns: 364px minmax(0, 1fr); }
 .gear > .scroll { display: grid; align-content: start; gap: 12px; }
 .gear > :first-child { padding-right: 0; }
@@ -416,7 +426,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .check input { appearance: none; display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--secondary); border-radius: 8px; cursor: pointer; }
 .check input:checked { border-color: var(--maple); background: var(--maple); }
 .check input:checked::after { content: ""; width: 5px; height: 10px; margin-top: -3px; border: solid var(--on-maple); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.schedule-empty { margin: 40px 0; text-align: center; }
+.schedule-empty, .no-change { margin: 40px 0; text-align: center; }
 .schedule .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .section-top { display: flex; align-items: center; gap: 12px; min-height: 18px; }
 .section-top h3 { flex: none; }
@@ -520,12 +530,12 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
     .expiration-name { white-space: normal; }
 }
 
-/* 성장 */
-.growth { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+/* 성장과 기록 */
+.growth, .history { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .growth-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .fill-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 30px; }
 .growth [data-part]:empty { display: none; }
-.growth .guide { margin: 24px auto; }
+.growth .guide, .history .guide { margin: 24px auto; }
 .growth-panels, .growth .panel, .power-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .power-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .growth-summary { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -550,6 +560,45 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .chart .average-line { stroke: var(--primary); stroke-width: 1.8; }
 .chart span { position: absolute; top: calc(100% - 20px); left: 12px; white-space: nowrap; }
 .chart span + span { left: max(100% - 72px, 76px); }
+
+/* 기록 */
+#panel-history { container-type: inline-size; }
+.power-changes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.power-changes .section-top, .day-filter { justify-content: space-between; }
+.power-totals { display: grid; gap: 8px; }
+.power-totals dl { display: flex; flex-wrap: wrap; align-items: end; }
+.power-totals dl > div { display: grid; gap: 2px; margin: 0 32px 8px 0; font-size: 12px; }
+.power-totals dl > :first-child { margin-right: 40px; }
+.power-totals dd { font-size: 16px; }
+.power-totals .total-value { font-size: 24px; }
+.largest { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.largest h4 { font-size: 12px; font-weight: 400; }
+.largest ul { display: grid; gap: 6px; }
+.largest li { display: grid; grid-template-columns: 80px auto minmax(0, 1fr); gap: 0 14px; }
+.largest-cause { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.days { padding: 0; }
+.days > li { display: grid; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+/* 데스크톱은 바뀐 것이 없는 날에도 그 자리의 간격을 둔다. */
+.days > li:not(:has(.changes)) { padding-bottom: 24px; }
+.day-top { display: flex; align-items: start; gap: 14px; }
+.day-top button { flex: none; }
+.day-line { flex: 1; min-height: 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.day-date { width: 170px; font-weight: 600; }
+.day-level { width: 130px; }
+.preset-change { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 14px; }
+.changes { display: grid; gap: 8px; }
+.changes li { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto auto; gap: 0 14px; }
+.change-text { display: grid; align-content: start; gap: 3px; }
+.change-power { grid-area: 1 / 3; }
+.change-preset { grid-area: 1 / 4; }
+.more-days { justify-self: center; }
+/* 좁으면 바뀐 것의 이름을 부위 아랫줄 전체에, 가장 크게 오른 날의 까닭을 증감 아랫줄에 쓴다(HistoryView.axaml.cs). */
+@container (width < 680px) {
+    .changes li { grid-template-columns: auto 1fr auto auto; }
+    .change-text { grid-area: 2 / 1 / auto / -1; margin-top: 4px; }
+    .largest-cause { grid-area: 2 / 2 / auto / -1; white-space: normal; }
+}
 
 /* 받는 중의 진행 */
 progress { appearance: none; width: 160px; height: 8px; border: 0; border-radius: 4px; background: var(--line); overflow: hidden; }

@@ -70,7 +70,7 @@ export function recordOf(name, daysAgo, presets) {
     return {
         "basic": { character_level: 250 + step(12), character_exp_rate: `${at % 12 * 8}.500` },
         "stat": { final_stat: [{ stat_name: "최소 스탯공격력", stat_value: "1" }, { stat_name: "전투력", stat_value: String([98_000_000, 61_000_000, 84_000_000][preset - 1] + step(3) * 1_234_567) }] },
-        "item-equipment": { preset_no: presets > 1 && at === 16 ? null : preset, item_equipment_preset_1: weapon("시험 지팡이", 12 + step(6)), item_equipment_preset_2: weapon("사냥 지팡이", 5 + step(9)), item_equipment_preset_3: weapon("보조 지팡이", 10) },
+        "item-equipment": { item_equipment: weapon("시험 지팡이", 12 + step(6)), preset_no: presets > 1 && at === 16 ? null : preset, item_equipment_preset_1: weapon("시험 지팡이", 12 + step(6)), item_equipment_preset_2: weapon("사냥 지팡이", 5 + step(9)), item_equipment_preset_3: weapon("보조 지팡이", 10) },
         "symbol-equipment": { symbol: [{ symbol_name: "아케인심볼 : 시험", symbol_level: 1 + step(3), symbol_icon: ICON }] },
     }[name];
 }

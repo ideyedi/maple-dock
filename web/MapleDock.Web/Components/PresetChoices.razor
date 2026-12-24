@@ -1,0 +1,16 @@
+@* 장비 프리셋을 고르는 칸. 고를 것이 없으면(PresetPower.Choices 가 비었으면) 두지 않는다. *@
+@if (Presets.Count > 0)
+{
+    <div class="choices" role="group" aria-label="프리셋">
+        <button type="button" class="choice" data-preset="" aria-pressed="true">전체</button>
+        @foreach (var preset in Presets)
+        {
+            <button type="button" class="choice" data-preset="@preset" aria-pressed="false">프리셋 @preset</button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<int> Presets { get; set; }
+}

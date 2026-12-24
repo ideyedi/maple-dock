@@ -1,6 +1,6 @@
 // 성장 탭의 화면. 서버가 모두 그려 둔 기간과 프리셋 가운데 고른 것을 보이고, 채우기가 얼마나 됐는지 알린다. 받기는 records.js 가 맡는다.
 import { currentFill, fill, noticeOf, planOf, stop } from "./records.js";
-export { forget, readGrowth } from "./records.js";
+export { forget, readGrowth as read } from "./records.js";
 
 /** 다시 그리면서 떼어 낸 화면에서 초점이 있던 버튼. updateGrowth 가 새 화면의 같은 버튼으로 옮긴다. */
 let lost;

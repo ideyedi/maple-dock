@@ -11,7 +11,7 @@ performance.now = () => Date.now();
 const { clearDays, isUsable, putDay, readDay, readDays } = await import("../MapleDock.Web/wwwroot/days.js");
 const { labelOf } = await import("../MapleDock.Web/wwwroot/choices.js");
 const { koreanDay } = await import("../MapleDock.Web/wwwroot/nexon.js");
-const { currentFill, fill, forget, growthOf, noticeOf, readGrowth, shrink, stop } = await import("../MapleDock.Web/wwwroot/records.js");
+const { currentFill, fill, forget, growthOf, noticeOf, pack, readGrowth, readHistory, recordedDates, shrink, stop } = await import("../MapleDock.Web/wwwroot/records.js");
 
 const OCID = "dummy-ocid", LABEL = await labelOf(OCID);
 const { responses, row } = JSON.parse(fs.readFileSync(new URL("day.json", import.meta.url), "utf8"));
@@ -92,6 +92,43 @@ test("성장 조각에는 장비와 이름표를 보내지 않는다", () => {
     ]);
     const { symbol, character_hexa_stat_core, ...partly } = row;
     assert.deepEqual(JSON.parse(growthOf([partly]))[0].details, ["hexamatrix"]);
+});
+
+/** 묶은 것을 서버처럼 되돌린다. */
+function unpack(text) {
+    const { items, days, isCut } = JSON.parse(text);
+    return { isCut, items, days: days.map(day => Object.fromEntries(Object.entries(day).map(([name, value]) => [name, Array.isArray(value) ? value.map(at => items[at]) : value]))) };
+}
+const packedDay = (date, change) => ({ label: LABEL, date, received: 1, ...row, ...change });
+
+test("기록 조각에는 같은 장비를 한 번만 적고, 되돌리면 이름표와 받은 때만 빠진다", async () => {
+    const days = [packedDay("2026-12-19", { absent: true }), packedDay("2026-12-20", { symbol: null, item_equipment_preset_3: [] }), packedDay("2026-12-21", { character_level: 272 }), { label: LABEL, date: "2026-12-22", received: 1, absent: true }];
+    const sent = pack(days), { isCut, items, days: back } = unpack(sent);
+    assert.deepEqual(back, days.map(({ label, received, ...day }) => day).reverse());
+    assert.equal(isCut, false);
+    assert.equal(new Set(items.map(item => JSON.stringify(item))).size, items.length);
+    assert.ok(!sent.includes(LABEL) && !sent.includes("received"));
+    for (const day of days) await putDay({ ...day, received: Date.now() });
+    assert.equal(await readHistory(OCID), sent);
+    // 서버에 기록이 없는 날로는 옮겨 가지 않는다.
+    assert.deepEqual(await recordedDates(OCID), ["2026-12-19", "2026-12-20", "2026-12-21"]);
+    assert.deepEqual(unpack(pack([])), { isCut: false, items: [], days: [] });
+});
+
+test("한도를 넘으면 최근 날부터 들어가는 만큼만 보낸다", () => {
+    const weapon = star => ({ item_equipment_preset_1: [{ item_name: "검", starforce: `${star}`, potential_option_1: "공격력 +12%" }] });
+    const days = Array.from({ length: 9 }, (_, n) => ({ label: LABEL, date: `2026-12-1${n}`, received: 1, ...weapon(n) }));
+    const sizes = text => [Buffer.byteLength(text), text.split("{").length - 1, text.split("+").length - 1];
+    const whole = sizes(pack(days));
+    for (const [index, name] of ["바이트", "{", "바꿔 적는 글자"].entries()) {
+        const limits = [Infinity, Infinity, Infinity];
+        limits[index] = whole[index] / 2;
+        const text = pack(days, limits), { isCut, items, days: sent } = unpack(text);
+        assert.ok(isCut && sent.length > 2 && sent.length < 6, `${name} ${sent.length}`);
+        assert.deepEqual([sent[0].date, sent.length], ["2026-12-18", items.length], "뺀 날의 항목은 남지 않는다");
+        // 껍데기의 몫은 기본 정보의 몫에 든다.
+        assert.ok(sizes(text)[index] <= limits[index] + 40, name);
+    }
 });
 
 test("최근 날부터 하루 세 건씩 받고, 전투력이 달라진 날의 심볼·HEXA 를 같은 줄에 더한다", async () => {
