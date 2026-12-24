@@ -206,7 +206,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 
 ## 8. 탭마다 더하는 것
 
-서로 겹치는 파일이다. 나란히 만들면 뒤에 병합하는 쪽이 맞춘다. 모든 탭이 `Home.razor` 의 `Pages`, `character.js` 의 `PAGES`, `MapleDock.Web.csproj` 의 메뉴 그림, `WebTests.cs` 의 지문 시험(이름 목록)과 `조각에_스타일과_스크립트를_적지_않는다` 에 제 것을 더한다. 새 모듈은 `character.js` 나 `enhancement.js` 가 부르면 저절로 나중에 받는다. `Home.razor` 의 `Modules` 에는 `app.js` 가 처음부터 쓰는 것만 적는다.
+서로 겹치는 파일이다. 나란히 만들면 뒤에 병합하는 쪽이 맞춘다. 모든 탭이 `Home.razor` 의 `Pages`, `character.js` 의 `PAGES`, `MapleDock.Web.csproj` 의 메뉴 그림, `WebTests.cs` 의 지문 시험(이름 목록)과 `조각에_스타일과_스크립트를_적지_않는다` 에 제 것을 더한다. 새 모듈은 `character.js` 나 `enhancement.js` 가 부르면 저절로 나중에 받고, 그 탭만 쓰는 큰 것은 `growth.js` 처럼 탭을 열 때 `import()` 로 받는다. `Home.razor` 의 `Modules` 에는 `app.js` 가 처음부터 쓰는 것만 적는다.
 
 | 탭 | `PAGES` | 개요의 `extras` | 연결하는 앱의 파일 | 그 밖 |
 |---|---|---|---|---|
@@ -215,7 +215,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 | 만료 | `calls`, `optional` 모두 `["item-equipment", "pet-equipment", "cashitem-equipment"]` | `pet-equipment`, `cashitem-equipment` | | 탭의 배지 |
 | 일정 | `calls: ["basic", "scheduler", "stat"]`, `optional: ["stat"]` | `scheduler`(오늘 받은 것만) | | CSP, 고지, 저절로 다시 받기 |
 | 스킬 | `calls: ["basic"]`(껍데기에 드는 것). 받기는 `skills.js` | | | |
-| 성장, 기록 | 이름만. 받기는 `records.js` | | `Growth/HistoryRange.cs`, `Growth/PresetPowerText.cs`, `Shared/GameDateText.cs`, `History/HistoryText.cs` | `app.js` 의 키 지우기 |
+| 성장, 기록 | `calls: ["basic", "days"]`. `days` 는 넥슨이 아니라 `records.js` 가 읽은 날짜별 기록 | | `Growth/HistoryRange.cs`, `Growth/PresetPowerText.cs`, `Shared/GameDateText.cs`, `History/HistoryText.cs` | `app.js` 의 키 지우기 |
 | 강화 통계 | 탭이 아니다 | | | `app.js`, `picker.js` |
 
 - `PAGES` 에서 빠지면 `close` 가 그 패널을 비우지 않아 앞 캐릭터의 것이 남는다.
@@ -225,11 +225,11 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 
 ## 9. 성장·기록과 강화 통계가 함께 쓰는 것
 
-강화 통계가 넣었다. 하루 횟수만 성장이 넣는다.
+모두 들어 있다.
 
 - **`callNexon(path, signal, { isBackground })`**: 뒤에서 여러 건을 받을 때다. 네트워크 오류, 호출량 초과, 까닭을 모르는 5xx 에 2초, 10초 뒤 두 번까지 다시 부른다(데스크톱의 `CallPriority.Background`). 이것을 가리려고 `Failure` 에 `isTransient` 를 둔다. `isBackground` 가 아닌 호출은 지금처럼 호출량 초과만 한 번 다시 부른다. 멈췄는지는 오류가 아니라 `signal.aborted` 로 본다. 보낸 것이 끊기면 네트워크 오류로 온다.
 - **수백 건을 받을 때의 간격**: 따로 할 것이 없다. 처음 다섯 건을 앞당겨 보낸 뒤에는 1150ms 안에 늘 다섯 건이 차 있어 저절로 230ms 씩이다. `receiveEach` 에 수백 건을 한꺼번에 넘기지 않고 하루치(3건)씩 부른다. 그래야 그동안 다른 탭을 열어도 많아야 3건 뒤에 끼어든다.
-- **하루 횟수**: 성장 탭이 넣는다([history.md](history.md)). 들어간 뒤에는 강화 통계도 970건에서 함께 멈춘다.
+- **하루 횟수**: `nexon.js` 가 모든 호출을 `localStorage` 의 `calls` 에 세고, `isBackground` 인 호출만 970건에서 막는다(`isDailyLimit`). 성장과 강화 통계가 함께 멈춘다([history.md](history.md)).
 - **`<progress>` 의 모양**: 160×8, 바탕 `--line`, 채움 `--maple`. `app.css` 에 한 번만 적는다.
 - **`--preset2`**, 그림 `Empty/history.webp`(`empty/history.webp`)
 
