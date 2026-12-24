@@ -326,6 +326,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         foreach (var (fragment, body) in new[]
                  {
                      ("characters", Fixture("character-list")), ("overview", Responses(("stat", Fixture("stat")))), ("equipment", Responses(("item-equipment", Fixture("item-equipment")))),
+                     ("expiration", Responses(("item-equipment", Fixture("item-equipment")))),
                  })
         {
             Assert.DoesNotMatch(InlineCode, (await Post(fragment, body)).Text);
@@ -338,7 +339,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     {
         var html = await client.GetStringAsync("/", Cancellation) + (await Post("overview", Responses(("stat", Fixture("stat"))))).Text;
         var addresses = Values(html, "(?:src|href|data-font)=\"([^\":]+[.](?:webp|png|ttf|css))\"");
-        Assert.Equal(["app", "character", "equipment", "hexa", "maplestory-bold", "offline", "overview", "scheduler", "skills", "symbols", "thief"],
+        Assert.Equal(["app", "character", "equipment", "expiration", "hexa", "maplestory-bold", "offline", "overview", "scheduler", "skills", "symbols", "thief"],
             addresses.Select(address => Path.GetFileName(address).Split('.')[0]).Distinct().Order(StringComparer.Ordinal));
         foreach (var address in addresses)
         {

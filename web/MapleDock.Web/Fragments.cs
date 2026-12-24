@@ -45,6 +45,8 @@ internal static class Fragments
                 Symbols = DecodeReadable(CharacterResource.SymbolEquipment, responses.SymbolEquipment, "symbol-equipment", []),
                 HexaMatrix = DecodeReadable(CharacterResource.HexaMatrix, responses.HexaMatrix, "hexamatrix", []),
                 Scheduler = DecodeReadable(CharacterResource.Scheduler, responses.Scheduler, "scheduler", []),
+                Pets = DecodeReadable(CharacterResource.PetEquipment, responses.PetEquipment, "pet-equipment", []),
+                Cash = DecodeReadable(CharacterResource.CashItemEquipment, responses.CashItemEquipment, "cashitem-equipment", []),
             });
         }));
 
@@ -75,7 +77,7 @@ internal static class Fragments
         app.MapPost("/fragments/hexa", (HttpRequest request) => RenderAsync(request, body =>
         {
             var responses = CharacterResponses.Read(body);
-            var unreadable = new List<string>();
+            List<string> unreadable = [];
             var matrix = DecodeReadable(CharacterResource.HexaMatrix, responses.HexaMatrix, "hexamatrix", unreadable);
             var stat = DecodeReadable(CharacterResource.HexaMatrixStat, responses.HexaMatrixStat, "hexamatrix-stat", unreadable);
             if ((matrix?.Cores.Count ?? 0) + (stat is null ? 0 : stat.ActiveCores.Count + stat.PresetCores.Count) > MaxItems) return RefuseTooLarge();
@@ -84,7 +86,25 @@ internal static class Fragments
                 Basic = Decode(CharacterResource.Basic, responses.Basic),
                 Matrix = matrix,
                 Stat = stat,
-                Unreadable = unreadable.Count > 0 ? string.Join(' ', unreadable) : null,
+                Unreadable = Join(unreadable),
+            });
+        }));
+
+        app.MapPost("/fragments/expiration", (HttpRequest request) => RenderAsync(request, body =>
+        {
+            var responses = CharacterResponses.Read(body);
+            List<string> unreadable = [];
+            var gear = DecodeReadable(CharacterResource.ItemEquipment, responses.ItemEquipment, "item-equipment", unreadable);
+            var pets = DecodeReadable(CharacterResource.PetEquipment, responses.PetEquipment, "pet-equipment", unreadable);
+            var cash = DecodeReadable(CharacterResource.CashItemEquipment, responses.CashItemEquipment, "cashitem-equipment", unreadable);
+            var items = ExpirationItem.Collect(gear, pets, cash);
+            if (items.Count > MaxRows) return RefuseTooLarge();
+            return new RazorComponentResult<ExpirationPage>(new
+            {
+                Basic = Decode(CharacterResource.Basic, responses.Basic),
+                Items = items,
+                HasPetsAndCash = pets is not null && cash is not null,
+                Unreadable = Join(unreadable),
             });
         }));
 
@@ -103,7 +123,7 @@ internal static class Fragments
                 Basic = basic,
                 Scheduler = scheduler,
                 Cut = CombatState.From(basic, stat) is { } state ? new BossCutModel(BossTable.Current, state, basic.Job, fetchedAt) : null,
-                Unreadable = unreadable.Count > 0 ? string.Join(' ', unreadable) : null,
+                Unreadable = Join(unreadable),
             });
         }));
 
@@ -166,6 +186,8 @@ internal static class Fragments
         }
     }
 
+    private static string? Join(List<string> unreadable) => unreadable.Count > 0 ? string.Join(' ', unreadable) : null;
+
     /// <summary>브라우저가 지금까지 받은 넥슨 응답. 이름은 넥슨의 주소와 같다.</summary>
     internal sealed class CharacterResponses
     {
@@ -188,6 +210,12 @@ internal static class Fragments
         /// <summary>브라우저가 스탯을 받은 시각. 넥슨의 응답이 아니다.</summary>
         [JsonPropertyName("stat-fetched-at")]
         public DateTimeOffset? StatFetchedAt { get; init; }
+
+        [JsonPropertyName("pet-equipment")]
+        public JsonElement? PetEquipment { get; init; }
+
+        [JsonPropertyName("cashitem-equipment")]
+        public JsonElement? CashItemEquipment { get; init; }
 
         public static CharacterResponses Read(byte[] body) =>
             JsonSerializer.Deserialize<CharacterResponses>(body, JsonSerializerOptions.Web) ?? throw new JsonException();

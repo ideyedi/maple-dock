@@ -1,5 +1,10 @@
 @using MapleDock.App.Overview
-<div class="page-content" data-page="overview">
+@{
+    var expirations = Gear is null && Pets is null && Cash is null ? null : ExpirationItem.Collect(Gear, Pets, Cash);
+    var diagnostics = DiagnosticItem.Evaluate(Basic, Gear, Symbols, HexaMatrix, expirations, Scheduler, isComplete: false);
+}
+@* 만료 탭의 배지는 data-urgent 를 보고 character.js 가 바꾼다. *@
+<div class="page-content" data-page="overview" data-urgent="@(expirations is null ? null : ExpirationSummary.From(expirations).UrgentCount)">
     <div class="scroll">
         <CharacterBanner Basic="Basic" CombatPower="@(Stat.CombatPower?.ToKoreanGrouped() ?? "-")"
                          Summary="@CharacterSummaryText.Make(Basic, Stat, Gear, Symbols, Scheduler)" />
@@ -26,7 +31,7 @@
         <section class="diagnostics">
             <h3>캐릭터 점검</h3>
             <div class="panels">
-                @foreach (var item in Diagnostics)
+                @foreach (var item in diagnostics)
                 {
                     <div class="panel">
                         <h4>
@@ -72,6 +77,10 @@
     [Parameter]
     public CharacterScheduler? Scheduler { get; set; }
 
-    private List<DiagnosticItem> Diagnostics => DiagnosticItem.Evaluate(
-        Basic, Gear, Symbols, HexaMatrix, Gear is null ? null : ExpirationItem.Collect(Gear, null, null), Scheduler, isComplete: false);
+    /// <summary>만료 탭을 열어 받은 것. 점검과 만료 탭의 배지에만 쓴다.</summary>
+    [Parameter]
+    public PetEquipment? Pets { get; set; }
+
+    [Parameter]
+    public CashItemEquipment? Cash { get; set; }
 }

@@ -1,0 +1,88 @@
+@{
+    var now = DateTimeOffset.UtcNow;
+    var summary = ExpirationSummary.From(Items, now);
+}
+@* 탭의 배지는 data-urgent 를 보고 character.js 가 바꾼다. *@
+<div class="page-content" data-page="expiration" data-urgent="@summary.UrgentCount" data-unreadable="@Unreadable">
+    <CharacterBanner Basic="Basic" />
+    @if (Items.Count == 0)
+    {
+        <Guide Title="@(HasPetsAndCash ? "기간제 항목이 없습니다" : "아직 불러온 만료일 정보가 없습니다")" />
+    }
+    else
+    {
+        <div class="expiration-bar">
+            @* 고른 종류의 줄만 expiration.js 가 보인다. *@
+            <div class="choices" role="group" aria-label="종류">
+                <button type="button" class="choice" data-filter="" aria-pressed="true">전체 (@Items.Count)</button>
+                <button type="button" class="choice" data-filter="Equipment" aria-pressed="false">장비 (@Count(ExpirationCategory.Equipment))</button>
+                <button type="button" class="choice" data-filter="Pet" aria-pressed="false">펫 (@Count(ExpirationCategory.Pet))</button>
+                <button type="button" class="choice" data-filter="Cash" aria-pressed="false">캐시 (@Count(ExpirationCategory.Cash))</button>
+            </div>
+            <div class="urgency number">
+                @if (summary.Expired > 0)
+                {
+                    <span class="error">만료 @summary.Expired</span>
+                }
+                @if (summary.WithinWeek > 0)
+                {
+                    <span class="warning">7일 내 @summary.WithinWeek</span>
+                }
+                @if (summary.WithinMonth > 0)
+                {
+                    <span class="secondary">30일 내 @summary.WithinMonth</span>
+                }
+            </div>
+        </div>
+        <p class="no-match secondary" hidden>이 종류의 기간제 항목이 없습니다</p>
+        <div class="scroll">
+            <ul class="panel expirations">
+                @foreach (var item in Items)
+                {
+                    <li data-category="@item.Category">
+                        <span class="expiration-icon">
+                            @if (NexonImage.Address(item.Icon) is { } icon)
+                            {
+                                <img src="@icon" alt="" width="36" height="36" loading="lazy">
+                            }
+                        </span>
+                        <span class="expiration-text">
+                            <span class="expiration-name">@item.Name</span>
+                            <span class="secondary">@item.CategoryLabel · @item.Slot</span>
+                        </span>
+                        <span class="expiration-date number">
+                            <strong class="@ColorOf(item.Urgency(now))">@item.Expiry.BadgeText(now)</strong>
+                            <span class="secondary">@item.Expiry.DateText</span>
+                        </span>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+    <ExperienceBar Basic="Basic" />
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required CharacterBasic Basic { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<ExpirationItem> Items { get; set; }
+
+    /// <summary>펫과 캐시까지 받았는가. 받지 못한 채로 항목이 없다고 적지 않는다.</summary>
+    [Parameter, EditorRequired]
+    public required bool HasPetsAndCash { get; set; }
+
+    /// <summary>풀리지 않은 응답의 이름. 없으면 null 이고 속성도 없다.</summary>
+    [Parameter]
+    public string? Unreadable { get; set; }
+
+    private int Count(ExpirationCategory category) => Items.Count(item => item.Category == category);
+
+    private static string? ColorOf(ExpirationUrgency urgency) => urgency switch
+    {
+        ExpirationUrgency.Expired => "error",
+        ExpirationUrgency.Soon => "warning",
+        _ => null,
+    };
+}

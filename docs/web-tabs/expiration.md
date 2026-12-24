@@ -2,7 +2,7 @@
 
 장비·펫·캐시의 기간제 항목을 남은 기간이 짧은 순으로 보이고, 종류로 거른다. 기준 화면은 `windows/MapleDock.App/Hexa/ExpirationView.axaml`, 규칙은 `Hexa/ExpirationModel.cs` 와 `windows/MapleDock.Core/Models/PetEquipment.cs` 다.
 
-2026-12-24 의 `main` 과 웹 틀(개요·장비)을 보고 적었다. 서버 쪽 코드(조각, 화면, 개요의 점검)와 종류 고르기, CSS 는 시험 삼아 만들어 돌려 봤다. 아직 만들지 않은 것은 `character.js` 의 변경, 배지, 시험이다. 추측은 추측이라고 적었다. 다른 탭과 함께 쓰는 것은 [common.md](common.md)에 있고 먼저 들어가 있다고 본다.
+2026-12-24 의 `main` 과 웹 틀(개요·장비)을 보고 적었다. 서버 쪽 코드(조각, 화면, 개요의 점검), 종류 고르기, 배지, CSS, 시험은 넣었고 창 없는 Chrome 에서 가짜 넥슨으로 봤다. 남은 것은 [common.md](common.md) 3절을 기다리는 것(`character.js` 의 `optional` 과 `extras`, 일부 실패, 안내 문구, 개요 다시 그리기)과 `e2e.mjs` 에 더할 것이다. 추측은 추측이라고 적었다. 다른 탭과 함께 쓰는 것은 [common.md](common.md)에 있고 먼저 들어가 있다고 본다.
 
 ## 날짜
 
@@ -166,9 +166,9 @@ export function watchKinds(content) {
 
 **개요** `/fragments/overview` 가 펫과 캐시도 받고, `OverviewPage` 가 셋을 `ExpirationItem.Collect` 로 모아 `DiagnosticItem.Evaluate` 에 넘긴다. 지금은 장비만 넘긴다.
 
-**배지** 개요와 만료 조각의 뿌리에 `data-urgent` 를 두고, 있으면 `show` 가 만료 탭의 배지를 바꾼다. 장비 조각에는 두지 않는다. 장비만 센 수로 줄어들기 때문이다. 0 이면 숨기고, 다른 캐릭터를 열거나 닫을 때도 숨긴다. 모양은 `CharacterView.axaml` 의 `Border.badge` 이고 탭이 그림만 남으면 그림의 오른쪽 위로 간다(위에서 1, 그림 밖으로 5). 탭의 여백이 6 이라 `overflow: hidden` 에 잘리지 않고, 여백까지 4 로 줄인 때만 1 이 잘린다(axaml 의 값으로 셈한 것이고 화면으로는 보지 않았다).
+**배지** 개요와 만료 조각의 뿌리에 `data-urgent` 를 두고, 있으면 `show` 가 `view.urgent` 에 적는다. `update` 가 그것으로 만료 탭의 배지를 바꾸므로(`showUrgent`), `show` 뒤에는 `update` 를 부른다. 장비 조각에는 두지 않는다. 장비만 센 수로 줄어들기 때문이다. 0 이면 숨기고, 다른 캐릭터를 열거나 닫을 때도 숨긴다. 모양은 `CharacterView.axaml` 의 `Border.badge` 이고 탭이 그림만 남으면 그림의 오른쪽 위로 간다(위에서 1, 그림 밖으로 5). 탭의 여백이 6 이라 `overflow: hidden` 에 잘리지 않고, 여백까지 4 로 줄인 때만 1 이 잘린다. 창 없는 Chrome 에서 봤다.
 
-**`Home.razor`** `Pages` 의 기록과 일정 사이(아직 없으면 그 차례의 자리)에 만료(문구는 [common.md](common.md) 4절의 표), `Modules` 에 `expiration.js` 를 더한다. 만료 탭의 버튼 끝에 `hidden` 인 배지를 둔다.
+**`Home.razor`** `Pages` 의 기록과 일정 사이(아직 없으면 그 차례의 자리)에 만료(문구는 [common.md](common.md) 4절의 표), `Modules` 에 `expiration.js` 와 그것이 부르는 `tabs.js` 를 더한다. 만료 탭의 버튼 끝에 `hidden` 인 배지를 둔다.
 
 **`MapleDock.Web.csproj`** `DesktopAsset` 에 `Menu/expiration.png` 를 더한다. `Assets` 는 폴더째 들어가 있어 `Dockerfile.dockerignore` 와 `web.yml` 은 그대로다.
 
@@ -176,7 +176,7 @@ export function watchKinds(content) {
 
 ## 360px
 
-- 버튼 줄은 데스크톱과 같게 두 칸이다. 급한 수가 오른쪽에 남고 버튼은 두 줄이 된다. 창 없는 Chrome 에서 360·768·1200 폭을 봤고 가로로 넘치지 않았다. 급한 수가 두 자리면 세 줄이 될 수 있다(추측)
+- 버튼 줄은 데스크톱과 같게 두 칸이다. 급한 수가 오른쪽에 남고 버튼은 두 줄이 된다. 창 없는 Chrome 에서 360·768·1200 폭을 봤고 가로로 넘치지 않았다. 급한 수가 두 자리면 세 줄이 되고, 320px 에서는 네 줄이다
 - 날짜 옆에서 이름이 쓸 폭이 100 안팎이라 480px 아래에서는 이름을 줄바꿈한다. 이름을 다시 볼 곳이 없기 때문이다
 - 탭 줄은 탭 셋과 배지만으로 360px 이 꽉 찬다. 공용의 탭 줄 셈에 배지의 폭(`TabBarFit.cs` 의 `Badge`)을 더한다
 

@@ -1,5 +1,6 @@
 import { isLook, watchBanner } from "./banner.js";
 import { watchGear } from "./equipment.js";
+import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
 import { callNexon, messageOf } from "./nexon.js";
 import { watchSchedule } from "./scheduler.js";
@@ -194,7 +195,7 @@ function show(content) {
     }, { once: true });
     const scrolled = panel(page).querySelector(".scroll")?.scrollTop;
     panel(page).replaceChildren(content);
-    if (scrolled) panel(page).querySelector(".scroll").scrollTop = scrolled;
+    if (scrolled) panel(page).querySelector(".scroll")?.scrollTo(0, scrolled);
     watchBanner(content.querySelector(".banner"));
 }
 
@@ -215,6 +216,7 @@ function update() {
         tab.tabIndex = isSelected ? 0 : -1;
         panel(tab.dataset.page).hidden = !isSelected || !times[page];
     }
+    showUrgent(view.urgent);
     const isFetching = fetching.size > 0;
     if (view.skills) {
         view.skills.update(isFetching);
