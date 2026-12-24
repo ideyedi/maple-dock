@@ -22,6 +22,7 @@
   <ItemGroup>
     <Compile Include="../../windows/MapleDock.App/Overview/StatGroup.cs" Link="Desktop/StatGroup.cs" />
     <Compile Include="../../windows/MapleDock.App/Equipment/EquipmentSlots.cs" Link="Desktop/EquipmentSlots.cs" />
+    <Compile Include="../../windows/MapleDock.App/Hexa/SymbolsModel.cs" Link="Desktop/SymbolsModel.cs" />
     <Compile Include="../../windows/MapleDock.App/Shared/MapleImage.cs" Link="Desktop/MapleImage.cs" />
     <EmbeddedResource Include="../../windows/MapleDock.App/Shared/Icons.axaml" LogicalName="Icons.axaml" />
     <EmbeddedResource Include="../../windows/MapleDock.App/THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />
@@ -30,6 +31,11 @@
     <DesktopAsset Include="$(DesktopAssets)Hero/*.webp" RelativePath="hero/%(Filename)%(Extension)" />
     <DesktopAsset Include="$(DesktopAssets)Menu/overview.png" RelativePath="menu/overview.png" />
     <DesktopAsset Include="$(DesktopAssets)Menu/equipment.png" RelativePath="menu/equipment.png" />
+    <DesktopAsset Include="$(DesktopAssets)Menu/skills.png" RelativePath="menu/skills.png" />
+    <DesktopAsset Include="$(DesktopAssets)Menu/symbols.png" RelativePath="menu/symbols.png" />
+    <DesktopAsset Include="$(DesktopAssets)Menu/hexa.png" RelativePath="menu/hexa.png" />
+    <DesktopAsset Include="$(DesktopAssets)Menu/expiration.png" RelativePath="menu/expiration.png" />
+    <DesktopAsset Include="$(DesktopAssets)Menu/scheduler.png" RelativePath="menu/scheduler.png" />
     <DesktopAsset Include="$(DesktopAssets)Fonts/Maplestory Bold.ttf" RelativePath="maplestory-bold.ttf" />
   </ItemGroup>
   <!-- wwwroot 밖의 파일은 Content 의 Link 로 이으면 로컬 실행에서 빈 응답이 나와, 제 폴더를 뿌리로 삼아 정적 자산에 더한다. -->

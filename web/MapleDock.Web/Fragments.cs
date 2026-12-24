@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 using MapleDock.Web.Components;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -21,8 +22,11 @@ internal static class Fragments
     /// <summary>HTML 에서 바꿔 적어야 하는 글자는 1바이트가 그릴 때마다 수십 바이트의 메모리를 쓴다. 같은 시험 자료에는 400개쯤 있다. 이모지처럼 여러 바이트인 글자는 세지 않고 본문 크기로만 막는다.</summary>
     public const int MaxEscapes = 20_000;
 
-    /// <summary>한 벌이 서른 자리쯤이라 프리셋 셋이 백 벌을 넘지 않는다. 장비 하나를 그리는 데 드는 메모리가 읽을 때의 수십 배라 따로 막는다.</summary>
+    /// <summary>한 벌이 서른 자리쯤이라 프리셋 셋이 백 벌을 넘지 않는다. 장비 하나를 그리는 데 드는 메모리가 읽을 때의 수십 배라 따로 막는다. 카드로 그리는 심볼과 HEXA 에도 건다.</summary>
     public const int MaxItems = 300;
+
+    /// <summary>한 줄씩 그리는 목록(만료, 일정)의 줄 수.</summary>
+    public const int MaxRows = 500;
 
     public static void MapFragments(this IEndpointRouteBuilder app)
     {
@@ -36,7 +40,13 @@ internal static class Fragments
             {
                 Basic = Decode(CharacterResource.Basic, responses.Basic),
                 Stat = Decode(CharacterResource.Stat, responses.Stat),
-                Gear = DecodeOptional(CharacterResource.ItemEquipment, responses.ItemEquipment),
+                // 풀리지 않는다는 것은 그 응답을 받은 탭이 이미 알려, 이름은 돌려주지 않는다.
+                Gear = DecodeReadable(CharacterResource.ItemEquipment, responses.ItemEquipment, "item-equipment", []),
+                Symbols = DecodeReadable(CharacterResource.SymbolEquipment, responses.SymbolEquipment, "symbol-equipment", []),
+                HexaMatrix = DecodeReadable(CharacterResource.HexaMatrix, responses.HexaMatrix, "hexamatrix", []),
+                Scheduler = DecodeReadable(CharacterResource.Scheduler, responses.Scheduler, "scheduler", []),
+                Pets = DecodeReadable(CharacterResource.PetEquipment, responses.PetEquipment, "pet-equipment", []),
+                Cash = DecodeReadable(CharacterResource.CashItemEquipment, responses.CashItemEquipment, "cashitem-equipment", []),
             });
         }));
 
@@ -48,13 +58,79 @@ internal static class Fragments
             return new RazorComponentResult<EquipmentPage>(new
             {
                 Basic = Decode(CharacterResource.Basic, responses.Basic),
-                Stat = DecodeOptional(CharacterResource.Stat, responses.Stat),
                 Gear = gear,
             });
         }));
+
+        app.MapPost("/fragments/symbols", (HttpRequest request) => RenderAsync(request, body =>
+        {
+            var responses = CharacterResponses.Read(body);
+            var symbols = Decode(CharacterResource.SymbolEquipment, responses.SymbolEquipment);
+            if (symbols.Symbols.Count > MaxItems) return RefuseTooLarge();
+            return new RazorComponentResult<SymbolsPage>(new
+            {
+                Basic = Decode(CharacterResource.Basic, responses.Basic),
+                Symbols = symbols,
+            });
+        }));
+
+        app.MapPost("/fragments/hexa", (HttpRequest request) => RenderAsync(request, body =>
+        {
+            var responses = CharacterResponses.Read(body);
+            List<string> unreadable = [];
+            var matrix = DecodeReadable(CharacterResource.HexaMatrix, responses.HexaMatrix, "hexamatrix", unreadable);
+            var stat = DecodeReadable(CharacterResource.HexaMatrixStat, responses.HexaMatrixStat, "hexamatrix-stat", unreadable);
+            if ((matrix?.Cores.Count ?? 0) + (stat is null ? 0 : stat.ActiveCores.Count + stat.PresetCores.Count) > MaxItems) return RefuseTooLarge();
+            return new RazorComponentResult<HexaPage>(new
+            {
+                Basic = Decode(CharacterResource.Basic, responses.Basic),
+                Matrix = matrix,
+                Stat = stat,
+                Unreadable = Join(unreadable),
+            });
+        }));
+
+        app.MapPost("/fragments/expiration", (HttpRequest request) => RenderAsync(request, body =>
+        {
+            var responses = CharacterResponses.Read(body);
+            List<string> unreadable = [];
+            var gear = DecodeReadable(CharacterResource.ItemEquipment, responses.ItemEquipment, "item-equipment", unreadable);
+            var pets = DecodeReadable(CharacterResource.PetEquipment, responses.PetEquipment, "pet-equipment", unreadable);
+            var cash = DecodeReadable(CharacterResource.CashItemEquipment, responses.CashItemEquipment, "cashitem-equipment", unreadable);
+            var items = ExpirationItem.Collect(gear, pets, cash);
+            if (items.Count > MaxRows) return RefuseTooLarge();
+            return new RazorComponentResult<ExpirationPage>(new
+            {
+                Basic = Decode(CharacterResource.Basic, responses.Basic),
+                Items = items,
+                HasPetsAndCash = pets is not null && cash is not null,
+                Unreadable = Join(unreadable),
+            });
+        }));
+
+        app.MapPost("/fragments/scheduler", (HttpRequest request) => RenderAsync(request, body =>
+        {
+            var responses = CharacterResponses.Read(body);
+            List<string> unreadable = [];
+            var basic = Decode(CharacterResource.Basic, responses.Basic);
+            var scheduler = DecodeReadable(CharacterResource.Scheduler, responses.Scheduler, "scheduler", unreadable);
+            if (scheduler is not null && scheduler.Daily.Count + scheduler.Weekly.Count + scheduler.Boss.Count > MaxRows) return RefuseTooLarge();
+            // 접속하지 않은 캐릭터는 스탯이 비어 온다. 보스컷만 빼고 일정은 그린다.
+            var stat = DecodeReadable(CharacterResource.Stat, responses.Stat, "stat", unreadable);
+            var fetchedAt = responses.Stat is null ? default : KoreanTime(responses.StatFetchedAt ?? throw new JsonException());
+            return new RazorComponentResult<SchedulerPage>(new
+            {
+                Basic = basic,
+                Scheduler = scheduler,
+                Cut = CombatState.From(basic, stat) is { } state ? new BossCutModel(BossTable.Current, state, basic.Job, fetchedAt) : null,
+                Unreadable = Join(unreadable),
+            });
+        }));
+
+        app.MapSkillFragments();
     }
 
-    private static async Task<IResult> RenderAsync(HttpRequest request, Func<byte[], IResult> render)
+    internal static async Task<IResult> RenderAsync(HttpRequest request, Func<byte[], IResult> render)
     {
         request.HttpContext.Response.Headers.CacheControl = "no-store";
         // 다른 사이트가 폼으로 보낼 수 없는 형식만 받는다.
@@ -81,25 +157,65 @@ internal static class Fragments
         return body;
     }
 
-    private static IResult RefuseTooLarge() => Refuse(StatusCodes.Status413PayloadTooLarge, "응답이 너무 큽니다.");
+    internal static IResult RefuseTooLarge() => Refuse(StatusCodes.Status413PayloadTooLarge, "응답이 너무 큽니다.");
 
     private static IResult Refuse(int status, string reason) => Results.Text(reason, statusCode: status);
 
-    private static T Decode<T>(CharacterResource<T> resource, JsonElement? response) where T : class =>
+    /// <summary>보스컷은 넘긴 시간대 그대로 적는다. 9999년 끝은 시간대를 옮기면 넘친다.</summary>
+    private static DateTimeOffset KoreanTime(DateTimeOffset time) =>
+        time.Year < 9999 ? time.ToOffset(TimeSpan.FromHours(9)) : throw new JsonException();
+
+    internal static T Decode<T>(CharacterResource<T> resource, JsonElement? response) where T : class =>
         DecodeOptional(resource, response) ?? throw new JsonException();
 
     /// <summary>식별자는 요청 주소를 만들 때만 쓰여 비워 둔다.</summary>
     private static T? DecodeOptional<T>(CharacterResource<T> resource, JsonElement? response) where T : class =>
         response is { } json ? Endpoint.Character(resource, "").Decode(JsonMarshal.GetRawUtf8Value(json).ToArray()) : null;
 
+    /// <summary>풀리지 않으면 이름을 적고 없는 것으로 친다. 하나 때문에 조각 전체를 버리지 않는다. 적은 이름은 조각 뿌리의 data-unreadable 로 돌려준다.</summary>
+    internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement? response, string name, List<string> unreadable) where T : class
+    {
+        try
+        {
+            return DecodeOptional(resource, response);
+        }
+        catch (JsonException)
+        {
+            unreadable.Add(name);
+            return null;
+        }
+    }
+
+    private static string? Join(List<string> unreadable) => unreadable.Count > 0 ? string.Join(' ', unreadable) : null;
+
     /// <summary>브라우저가 지금까지 받은 넥슨 응답. 이름은 넥슨의 주소와 같다.</summary>
-    private sealed class CharacterResponses
+    internal sealed class CharacterResponses
     {
         public JsonElement? Basic { get; init; }
         public JsonElement? Stat { get; init; }
 
         [JsonPropertyName("item-equipment")]
         public JsonElement? ItemEquipment { get; init; }
+
+        [JsonPropertyName("symbol-equipment")]
+        public JsonElement? SymbolEquipment { get; init; }
+
+        public JsonElement? HexaMatrix { get; init; }
+
+        [JsonPropertyName("hexamatrix-stat")]
+        public JsonElement? HexaMatrixStat { get; init; }
+
+        public JsonElement? Scheduler { get; init; }
+
+        /// <summary>브라우저가 스탯을 받은 시각. 넥슨의 응답이 아니다.</summary>
+        [JsonPropertyName("stat-fetched-at")]
+        public DateTimeOffset? StatFetchedAt { get; init; }
+
+        [JsonPropertyName("pet-equipment")]
+        public JsonElement? PetEquipment { get; init; }
+
+        [JsonPropertyName("cashitem-equipment")]
+        public JsonElement? CashItemEquipment { get; init; }
 
         public static CharacterResponses Read(byte[] body) =>
             JsonSerializer.Deserialize<CharacterResponses>(body, JsonSerializerOptions.Web) ?? throw new JsonException();

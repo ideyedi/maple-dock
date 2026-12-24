@@ -1,15 +1,31 @@
-import { isLook, watchBanner } from "./banner.js";
+import { arrange as arrangeBanner, isLook, watchBanner } from "./banner.js";
 import { watchGear } from "./equipment.js";
+import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
-import { callNexon, messageOf } from "./nexon.js";
+import { callNexon, isRecent, messageOf, receiveEach, unreadable } from "./nexon.js";
+import { dueResponses, isToday, watchSchedule } from "./scheduler.js";
+import { openSkills } from "./skills.js";
 
-/** 탭마다 드는 넥슨 응답. */
+const EXPIRING = ["item-equipment", "pet-equipment", "cashitem-equipment"];
+const HEXA = ["hexamatrix", "hexamatrix-stat"];
+/**
+ * 탭마다 쓰는 넥슨 응답. calls 는 그 탭이 받는 것(부르는 차례), optional 은 그 가운데 없어도 그리는 것,
+ * extras 는 다른 탭에서 받아 두었으면 함께 보내는 것, dated 는 조회 시각을 셀 것(없으면 calls)이다.
+ */
 const PAGES = {
-    overview: ["basic", "stat"],
-    equipment: ["basic", "item-equipment"],
+    overview: { calls: ["basic", "stat"], extras: [...EXPIRING, "symbol-equipment", "hexamatrix", "scheduler"] },
+    equipment: { calls: ["item-equipment"] },
+    // 껍데기에 드는 것이다. 스킬은 receiveSkills 가 받는다.
+    skills: { calls: ["basic"] },
+    symbols: { calls: ["symbol-equipment"] },
+    hexa: { calls: HEXA, optional: HEXA },
+    expiration: { calls: EXPIRING, optional: EXPIRING },
+    scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], dated: ["scheduler"] },
 };
 /** 받아 둔 채로 남길 캐릭터 수. 보고 있는 캐릭터도 센다. */
 const MAX_SEEN = 5;
+/** 잠깐 알리는 시간. */
+const BRIEF = 5000;
 
 const element = id => document.getElementById(id);
 const screen = element("character");
@@ -19,17 +35,20 @@ const refresh = element("refresh");
 const notice = element("notice");
 const guides = ["page-loading", "page-empty", "page-offline"].map(element);
 
-/** 보고 있는 캐릭터. 다른 캐릭터를 열면 새로 만든다. */
+/**
+ * 보고 있는 캐릭터. 다른 캐릭터를 열면 새로 만든다.
+ * responses 는 받은 응답 { body, time }, drawn 은 탭마다 그릴 때 쓴 응답이다. 같은 것인지로 견주므로 고치지 않고 새로 만들어 바꾼다.
+ */
 let view;
 /** 앞서 본 캐릭터가 받아 둔 것과 떼어 낸 화면. ocid 로 찾고, 본 지 오래된 것이 앞이다. 이 창의 메모리에만 있다. */
 const seen = new Map();
 
-/** 앞서 본 캐릭터를 다시 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
+/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
 export function open({ ocid, name, level }, { onBasic, onLook, onRejectedKey }) {
-    if (view?.ocid !== ocid) {
+    if (view?.ocid !== ocid || !matches(view, name, level)) {
         leave();
         const last = seen.get(ocid);
-        const { panels = {}, ...kept } = last && matches(last.responses, name, level) ? last : { page: "overview", responses: {}, times: {}, scrolled: {} };
+        const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: "overview", responses: {}, drawn: {}, urgent: 0, scrolled: {} };
         seen.delete(ocid);
         if (seen.size === MAX_SEEN) seen.delete(seen.keys().next().value);
         view = {
@@ -39,6 +58,7 @@ export function open({ ocid, name, level }, { onBasic, onLook, onRejectedKey }) 
             fetching: new Set(),
             turn: Promise.resolve(),
             error: undefined,
+            brief: undefined,
         };
         // 배너의 자리는 다시 붙은 것을 banner.js 의 ResizeObserver 가 보고 정한다.
         for (const [page, content] of Object.entries(panels)) panel(page).append(content);
@@ -47,8 +67,10 @@ export function open({ ocid, name, level }, { onBasic, onLook, onRejectedKey }) 
     tabs.find(tab => tab.dataset.page === view.page).focus({ preventScroll: true });
 }
 
-function matches({ basic }, name, level) {
-    const { character_name, character_level } = JSON.parse(basic);
+/** 받아 둔 기본 정보가 목록과 같은가. 아직 받지 않았으면 다를 것이 없다. */
+function matches({ responses: { basic } }, name, level) {
+    if (!basic) return true;
+    const { character_name, character_level } = JSON.parse(basic.body);
     return character_name === name && character_level === level;
 }
 
@@ -66,17 +88,19 @@ export function keepOnly(ocids) {
     if (view && !ocids.includes(view.ocid)) drop();
 }
 
-/** 다른 캐릭터로 옮겨 간다. 하나라도 받았으면 화면을 떼어 남겨 둔다. */
+/** 다른 캐릭터로 옮겨 간다. 하나라도 그렸으면 화면을 떼어 남겨 둔다. */
 function leave() {
     if (!view) return;
-    const { ocid, page, responses, times, scrolled } = view;
-    if (Object.keys(times).length > 0) {
+    const { ocid, page, responses, drawn, skills, fetching, urgent, scrolled } = view;
+    // 우리가 끊은 일정은 불러 본 것으로 치지 않는다. 그러지 않으면 돌아와도 15분 동안 옛 일정이 남는다.
+    const scheduleTriedAt = fetching.has("scheduler") ? undefined : view.scheduleTriedAt;
+    if (Object.keys(drawn).length > 0) {
         const panels = {};
         for (const name of Object.keys(PAGES)) {
             panels[name] = new DocumentFragment();
             panels[name].append(...panel(name).childNodes);
         }
-        seen.set(ocid, { page, responses, times, scrolled, panels });
+        seen.set(ocid, { page, responses, drawn, skills, scheduleTriedAt, urgent, scrolled, panels });
     }
     drop();
 }
@@ -91,16 +115,15 @@ function drop() {
 const panel = page => element(`panel-${page}`);
 const scrolls = page => [...panel(page).querySelectorAll(".scroll")];
 
-/** 받아 둔 화면이 있으면 보던 자리까지 그대로 보이고, 처음 여는 탭만 받는다. */
+/** 받아 둔 화면이 있으면 보던 자리까지 그대로 보이고, 빠졌거나 그사이 달라진 것만 받는다. */
 function select(page) {
     view.page = page;
-    view.error = undefined;
-    if (!view.times[page]) fetchPage(page);
+    view.error = view.brief = undefined;
+    if (isBehind(view, page)) fetchPage(page);
     update();
     const at = view.scrolled[page];
-    if (!at) return;
-    window.scrollTo(0, at.top);
-    for (const [index, box] of scrolls(page).entries()) box.scrollTop = at.boxes[index];
+    window.scrollTo(0, at?.top ?? 0);
+    if (at) for (const [index, box] of scrolls(page).entries()) box.scrollTop = at.boxes[index];
 }
 
 // 화면을 떼거나 숨기면 자리를 잃어 밀 때마다 적어 둔다. 칸의 scroll 은 위로 퍼지지 않아 내려올 때 듣는다. 휴대폰 폭에서는 칸 대신 문서를 민다.
@@ -108,16 +131,50 @@ document.addEventListener("scroll", () => {
     if (view && !screen.hidden) view.scrolled[view.page] = { top: window.scrollY, boxes: scrolls(view.page).map(box => box.scrollTop) };
 }, { capture: true, passive: true });
 
-/** 앞의 받기가 끝나기를 기다렸다가 받는다. 다른 캐릭터로 옮겨 갔으면 늦게 온 것을 버린다. */
-function fetchPage(page, { isRefresh = false } = {}) {
+/**
+ * 지금 넥슨에서 받을 응답의 이름. isRefresh 는 새로고침을 누른 것, isReturning 은 일정을 보던 창으로 돌아온 것이고, 둘 다 아니면 탭을 연 것이다.
+ * 새로고침해도 받은 지 15분이 안 된 것은 다시 부르지 않는다. 일정은 날이 바뀌었으면 부른다.
+ */
+function wantedOf({ responses, scheduleTriedAt }, page, { isRefresh = false, isReturning = false } = {}) {
+    const { calls } = PAGES[page];
+    const times = Object.fromEntries(Object.entries(responses).map(([name, { time }]) => [name, time]));
+    const names = isRefresh ? calls.filter(name => !isRecent(times[name]) || name === "scheduler" && !isToday(times[name]))
+        : page === "scheduler" ? dueResponses(times, scheduleTriedAt, new Date(), { isOpening: !isReturning })
+        : calls.filter(name => !(name in responses));
+    // 배너와 경험치 바에 쓰여 어느 탭이든 있어야 한다. 창으로 돌아온 것만으로 거듭 부르지는 않는다.
+    const needsBasic = !("basic" in responses) && (names.length > 0 || !isReturning);
+    return [...new Set(needsBasic ? ["basic", ...names] : names)];
+}
+
+/** 조각에 보내는 응답. 개요에는 오늘 받은 일정만 보낸다. 지난 것으로는 남은 횟수를 말할 수 없다. */
+function inputsOf(page, responses) {
+    const { calls, extras = [] } = PAGES[page];
+    const has = name => name in responses && (name !== "scheduler" || page !== "overview" || isToday(responses.scheduler.time));
+    return Object.fromEntries(["basic", ...calls, ...extras].filter(has).map(name => [name, responses[name]]));
+}
+
+/** 그린 뒤에 그 탭이 쓰는 응답이 달라졌는가. 기본 정보만 바뀐 탭은 matchBasic 이 맞춘다. */
+function isChanged({ drawn, redrawing }, page, responses) {
+    const { calls, extras = [] } = PAGES[page];
+    const [inputs, before] = [inputsOf(page, responses), page === "overview" && redrawing || drawn[page]];
+    return [...calls, ...extras].some(name => inputs[name] !== before?.[name]);
+}
+
+/** 넥슨에서 받을 것이 있거나, 다른 탭에서 새로 받았거나, 받아 두고 그리지 못했다. */
+const isBehind = (mine, page, how) => page === "skills"
+    ? !mine.skills?.isComplete()
+    : wantedOf(mine, page, how).length > 0 || isChanged(mine, page, mine.responses);
+
+/** 앞의 받기가 끝나기를 기다렸다가 받는다. 다른 캐릭터로 옮겨 갔으면 늦게 온 것을 버린다. how 는 wantedOf 에 넘긴다. */
+function fetchPage(page, how = {}) {
     const mine = view;
     if (mine.fetching.has(page)) return;
     mine.fetching.add(page);
-    mine.error = undefined;
+    mine.error = mine.brief = undefined;
     mine.turn = mine.turn.then(async () => {
         try {
             // 저절로 받을 때는, 차례가 왔을 때 다른 탭을 보고 있으면 부르지 않는다.
-            if (mine === view && (isRefresh || mine.page === page)) await receive(mine, page, isRefresh);
+            if (mine === view && (how.isRefresh || mine.page === page)) await (page === "skills" ? receiveSkills : receive)(mine, page, how);
         } catch (error) {
             if (mine !== view) return;
             if (error.isKeyRejected) {
@@ -133,37 +190,119 @@ function fetchPage(page, { isRefresh = false } = {}) {
     });
 }
 
-async function receive(mine, page, isRefresh) {
+/** 받은 것까지 그린 뒤에 오류를 던진다. */
+async function receive(mine, page, how) {
+    const { calls, optional = [] } = PAGES[page];
+    const wanted = wantedOf(mine, page, how);
+    if (how.isRefresh && wanted.length === 0) tellNothingNew(mine, page);
+    // 저절로 다시 받은 일정이 비어 와도 오늘 받아 보이던 것은 지우지 않는다.
+    const keepsSchedule = page === "scheduler" && !how.isRefresh && isToday(mine.responses.scheduler?.time);
+    if (wanted.includes("scheduler")) mine.scheduleTriedAt = new Date();
+    const { received, failure } = await receiveEach(wanted, async (name, stopping) =>
+        ({ body: await callNexon(addressOf(name, mine.ocid), mine.closing.signal, { stopping }), time: new Date() }));
+    if (mine !== view) return;
+    // 키가 거절됐으면 그리지 않고 키 화면으로 간다.
+    if (failure?.isKeyRejected) throw failure;
+
+    const responses = { ...mine.responses, ...received };
+    const has = name => name in responses;
+    const canDraw = has("basic") && calls.some(has) && calls.every(name => has(name) || optional.includes(name));
+    if (canDraw && isChanged(mine, page, responses)) await redraw(mine, page, responses, keepsSchedule);
+    else mine.responses = responses;
+    if (failure) throw failure;
+}
+
+/** 스킬은 응답이 열둘이라 껍데기를 먼저 붙이고 온 묶음부터 보인다. 무엇을 다시 받을지는 skills.js 가 고른다. */
+async function receiveSkills(mine, page, { isRefresh }) {
+    if (!mine.skills) {
+        await receive(mine, page, {});
+        if (mine !== view) return;
+        mine.skills = openSkills(panel(page).firstElementChild);
+        update();
+    }
     const { signal } = mine.closing;
-    // 하나가 실패하면 차례를 기다리던 나머지는 보내지 않는다.
-    const failing = new AbortController();
-    const query = new URLSearchParams({ ocid: mine.ocid });
-    const wanted = PAGES[page].filter(name => isRefresh || !(name in mine.responses));
-    const responses = { ...mine.responses };
+    const hasCalled = await mine.skills.receive(
+        (name, stopping) => callNexon(addressOf(name, mine.ocid), signal, { stopping }),
+        (name, body) => render(name, body, signal),
+        () => {
+            if (mine === view) update();
+        });
+    if (isRefresh && !hasCalled) tellNothingNew(mine, page);
+}
+
+function addressOf(name, ocid) {
+    const query = new URLSearchParams({ ocid });
+    if (name === "scheduler") return `scheduler/character-state?${query}`;
+    if (!name.startsWith("skill-")) return `character/${name}?${query}`;
+    query.set("character_skill_grade", name.slice("skill-".length));
+    return `character/skill?${query}`;
+}
+
+/** 서버가 풀지 못한 것은 앞서 받은 값으로 되돌려 다시 그린다. */
+async function redraw(mine, page, responses, keepsSchedule) {
+    let content;
     try {
-        await Promise.all(wanted.map(async name => responses[name] = await callNexon(`character/${name}?${query}`, signal, { stopping: failing.signal })));
+        content = await draw(mine, page, responses);
     } catch (error) {
-        failing.abort();
+        // 우리 서버가 끊긴 것이면 두어, 다시 열 때 넥슨을 또 부르지 않는다.
+        if (!error.isLimited) mine.responses = responses;
         throw error;
     }
-    const json = `{${Object.entries(responses).map(([name, body]) => `"${name}":${body}`)}}`;
-    const content = await render(page, json, signal);
+    const broken = content.dataset.unreadable?.split(" ") ?? [];
+    if (broken.length > 0) {
+        const kept = broken.filter(name => name in mine.responses && mine.responses[name] !== responses[name]);
+        for (const name of broken) delete responses[name];
+        for (const name of kept) responses[name] = mine.responses[name];
+        if (kept.length > 0) content = await draw(mine, page, responses);
+    }
     if (mine !== view) return;
+    if (keepsSchedule && panel(page).querySelector(".schedule") && !content.querySelector(".schedule")) return;
+    // 앞서 받은 기본 정보는 이미 맞췄다. 다시 알리면 그 뒤에 불러온 목록의 새 레벨을 되돌린다.
+    const isNewBasic = Object.values(mine.drawn).every(({ basic }) => basic !== responses.basic);
     mine.responses = responses;
-    mine.times[page] = new Date();
-    // 장비를 받으면 개요의 점검과 요약도 함께 온다.
-    for (const part of content.querySelectorAll("[data-page]")) show(part);
-    if (page === "overview" && mine.times.equipment) matchEquipment();
-    if (!wanted.includes("basic")) return;
-    const { character_name: name, character_level: level } = JSON.parse(responses.basic);
-    mine.onBasic(name, level);
+    mine.drawn[page] = inputsOf(page, responses);
+    show(content);
+    if (isNewBasic) matchBasic(mine, page);
+    if (page === "overview") mine.redrawing = undefined;
+    else if (mine.drawn.overview && isChanged(mine, "overview", responses)) redrawOverview(mine);
+    if (broken.length > 0) throw unreadable();
+}
+
+/** 넥슨이 준 원문을 그대로 이어 보낸다. */
+async function draw(mine, page, responses) {
+    const parts = Object.entries(inputsOf(page, responses)).map(([name, { body }]) => `"${name}":${body}`);
+    // 보스컷에 스탯을 언제 받았는지 적는다.
+    if (page === "scheduler" && "stat" in responses) parts.push(`"stat-fetched-at":"${responses.stat.time.toISOString()}"`);
+    return (await render(page, `{${parts}}`, mine.closing.signal)).querySelector("[data-page]");
+}
+
+/** 점검과 요약은 다른 탭에서 받은 자료로도 달라진다. 차례(turn)에 세우지 않아 다음 탭의 받기를 늦추지 않는다. */
+async function redrawOverview(mine) {
+    // 그사이 더 새 자료로 그린 개요가 있으면 버린다.
+    const { responses } = mine;
+    const inputs = mine.redrawing = inputsOf("overview", responses);
+    try {
+        const content = await draw(mine, "overview", responses);
+        if (mine !== view || mine.redrawing !== inputs) return;
+        mine.drawn.overview = inputs;
+        show(content);
+        update();
+    } catch {
+        // 있던 개요를 둔다. 개요를 열면 다시 그린다.
+    } finally {
+        if (mine.redrawing === inputs) mine.redrawing = undefined;
+    }
 }
 
 function show(content) {
     const { page } = content.dataset;
-    for (const slot of content.querySelectorAll(".fetched")) slot.textContent = fetchedText(view.times[page]);
     const gear = content.querySelector(".gear");
     if (gear) watchGear(gear);
+    if (page === "expiration") watchKinds(content);
+    const schedule = content.querySelector(".schedule");
+    if (schedule) watchSchedule(schedule, panel(page).querySelector(".schedule"));
+    // 장비 조각에는 없다. 장비만 센 수로 줄어들지 않게 한다.
+    if ("urgent" in content.dataset) view.urgent = Number(content.dataset.urgent);
     const look = content.querySelector(".look");
     const { onLook } = view;
     look?.addEventListener("load", () => {
@@ -171,34 +310,78 @@ function show(content) {
     }, { once: true });
     const scrolled = panel(page).querySelector(".scroll")?.scrollTop;
     panel(page).replaceChildren(content);
-    if (scrolled) panel(page).querySelector(".scroll").scrollTop = scrolled;
+    if (scrolled) panel(page).querySelector(".scroll")?.scrollTo(0, scrolled);
     watchBanner(content.querySelector(".banner"));
 }
 
-/** 개요만 새로 받았을 때 장비 탭에도 있는 이름과 레벨을 맞춘다. */
-function matchEquipment() {
-    for (const part of ["h2", ".affiliation-text", ".experience"]) {
-        panel("equipment").querySelector(part).replaceWith(panel("overview").querySelector(part).cloneNode(true));
+/** 새로 받은 이름과 레벨을 카드, 사이드바, 이미 그린 다른 탭에 맞춘다. 그 탭들을 다시 그리지 않아 고른 것이 그대로 남는다. */
+function matchBasic(mine, page) {
+    const { character_name: name, character_level: level } = JSON.parse(mine.responses.basic.body);
+    mine.onBasic(name, level);
+    for (const other of Object.keys(mine.drawn).filter(other => other !== page)) {
+        for (const part of ["h2", ".affiliation-text", ".experience"]) {
+            panel(other).querySelector(part).replaceWith(panel(page).querySelector(part).cloneNode(true));
+        }
     }
+}
+
+/** 새로고침했는데 부를 것이 없었다. 잠깐 뒤 지운다. */
+function tellNothingNew(mine, page) {
+    if (mine.page !== page) return;
+    const brief = mine.brief = { text: "받은 지 15분이 안 돼 다시 부르지 않았습니다. 서버 값도 평균 15분마다 바뀝니다." };
+    setTimeout(() => {
+        if (mine !== view || mine.brief !== brief) return;
+        mine.brief = undefined;
+        update();
+    }, BRIEF);
+}
+
+/** 그 탭에 보이는 것 가운데 가장 오래된 것을 받은 시각. */
+function fetchedAt({ drawn, skills }, page) {
+    if (page === "skills") return skills?.fetchedAt();
+    const { calls, dated = calls } = PAGES[page];
+    const times = dated.filter(name => name in drawn[page]).map(name => drawn[page][name].time);
+    return times.length > 0 ? new Date(Math.min(...times)) : undefined;
 }
 
 const fetchedText = time => `${time.getMonth() + 1}월 ${time.getDate()}일 ${[time.getHours(), time.getMinutes()].map(number => String(number).padStart(2, "0")).join(":")} 조회`;
 
 function update() {
-    const { page, times, fetching, error } = view;
+    const { page, responses, drawn, skills, urgent, fetching, error, brief } = view;
+    const isFetching = fetching.size > 0;
+    const isDrawn = page in drawn;
     for (const tab of tabs) {
         const isSelected = tab.dataset.page === page;
         tab.ariaSelected = isSelected;
         tab.tabIndex = isSelected ? 0 : -1;
-        panel(tab.dataset.page).hidden = !isSelected || !times[page];
+        panel(tab.dataset.page).hidden = !isSelected || !isDrawn;
     }
-    const isFetching = fetching.size > 0;
+    showUrgent(urgent);
+    skills?.update(isFetching);
+    if (isDrawn) {
+        const time = fetchedAt(view, page);
+        write(panel(page).querySelector(".fetched"), isFetching ? "불러오는 중" : time ? fetchedText(time) : "");
+    }
+
     refresh.disabled = isFetching;
     refresh.querySelector("span").textContent = isFetching ? "불러오는 중" : "새로고침";
-    notice.hidden = !error;
-    notice.textContent = error ? messageOf(error) : "";
-    const guide = times[page] ? undefined : isFetching ? "page-loading" : error?.isOffline ? "page-offline" : "page-empty";
+    notice.hidden = !error && !brief;
+    notice.textContent = error ? messageOf(error) : brief?.text ?? "";
+    const hasNothing = Object.keys(responses).length === 0;
+    const guide = isDrawn ? undefined : isFetching ? "page-loading" : error?.isOffline && hasNothing ? "page-offline" : "page-empty";
+    const { loading, empty } = tabs.find(tab => tab.dataset.page === page).dataset;
+    write(element("page-loading").querySelector("h2"), loading);
+    write(element("page-empty").querySelector("h2"), empty);
     for (const item of guides) item.hidden = item.id !== guide;
+}
+
+/** 같은 글자면 두어 화면 읽기가 다시 읽지 않는다. 얇은 배너에 적는 조회 시각은 비면 앞의 "·"까지 숨기고, 글자의 폭이 달라져 배너를 다시 맞춘다. */
+function write(slot, text) {
+    const note = slot.closest(".note");
+    if (note) note.hidden = text === "";
+    if (slot.textContent === text) return;
+    slot.textContent = text;
+    if (note) arrangeBanner(note.closest(".banner"));
 }
 
 screen.addEventListener("click", event => {
@@ -219,6 +402,16 @@ tabList.addEventListener("keydown", event => {
     event.preventDefault();
     tabs.at(next % tabs.length).focus();
 });
+
+/** 일정은 게임을 하는 동안 바뀐다. 일정을 보던 창으로 돌아오면 오래된 것만 다시 받는다. 게임 창에서 오면 focus 만, 휴대폰에서는 visibilitychange 만 올 수 있어 둘 다 듣는다. */
+function refreshOldSchedule() {
+    const how = { isReturning: true };
+    if (document.hidden || screen.hidden || view?.page !== "scheduler" || !isBehind(view, "scheduler", how)) return;
+    fetchPage("scheduler", how);
+    update();
+}
+window.addEventListener("focus", refreshOldSchedule);
+document.addEventListener("visibilitychange", refreshOldSchedule);
 
 async function copySummary(button) {
     try {

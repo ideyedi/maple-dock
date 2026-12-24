@@ -13,9 +13,15 @@ const BURST = 3;
 const COOLDOWN = 1000;
 // 호출량 초과로 거절된 뒤 몰아 보내지 않는 시간.
 const CALM = 5000;
+// 보낸 뒤 이만큼 기다린다. 데스크톱의 HttpTransport 와 같다.
+const TIMEOUT = 15_000;
+// 서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다.
+const UPDATE_INTERVAL = 15 * 60 * 1000;
 
 const REJECTED_KEY = "OPENAPI00005";
 const OVER_LIMIT = "OPENAPI00007";
+/** 부른 자료만 없는 오류. 다른 자료는 이어서 받을 수 있다. */
+const LIMITED = ["OPENAPI00004", "OPENAPI00009"];
 const NEXON_ERRORS = {
     OPENAPI00003: "캐릭터를 찾지 못했습니다.",
     OPENAPI00004: "캐릭터를 찾지 못했습니다.",
@@ -35,15 +41,18 @@ const waiting = [];
 let timer;
 let lastTicket = 0;
 
-/** 화면에 그대로 보여도 되는 문구만 담는다. */
+/** 화면에 그대로 보여도 되는 문구만 담는다. isLimited 는 그 자료만의 오류라 나머지를 마저 받아도 되는가다. */
 export class Failure extends Error {
-    constructor(message, { isOffline = false, isKeyRejected = false, isOverLimit = false } = {}) {
+    constructor(message, { isOffline = false, isKeyRejected = false, isOverLimit = false, isLimited = false } = {}) {
         super(message);
         this.isOffline = isOffline;
         this.isKeyRejected = isKeyRejected;
         this.isOverLimit = isOverLimit;
+        this.isLimited = isLimited;
     }
 }
+
+export const unreadable = () => new Failure("응답을 해석하지 못했습니다.", { isLimited: true });
 
 /** 화면에 보일 문구. 원래 오류 내용은 보이지 않는다. */
 export const messageOf = error => error instanceof Failure ? error.message : "처리하지 못했습니다.";
@@ -150,7 +159,53 @@ export async function callNexon(path, signal, { stopping } = {}) {
     return callInTurn();
 }
 
+/** 받은 적이 없으면(undefined) 거짓이다. */
+export const isRecent = (time, now = Date.now()) => now - time < UPDATE_INTERVAL;
+
+/**
+ * 한꺼번에 부르고(보내는 때는 callNexon 이 정한다) 결과는 names 의 차례로 하나씩 take 에 넘긴다.
+ * 그 자료만의 오류면 나머지를 마저 받는다. 계속해도 소용없는 오류면 아직 보내지 않은 것을 그만두고, 보낸 것까지만 받는다.
+ * take 가 그런 오류를 내면 남은 결과는 넘기지 않지만, 보낸 것이 모두 올 때까지는 기다린다.
+ * take 가 돌려준 것과 오류를 함께 돌려준다.
+ */
+export async function receiveEach(names, call, take = (name, result) => result) {
+    const stopping = new AbortController();
+    const received = {};
+    let failure;
+    const fail = error => {
+        // 멈춘 뒤의 오류는 멈춰서 난 것이거나 같은 까닭이다.
+        if (stopping.signal.aborted) return;
+        if (error.isLimited) {
+            failure ??= error;
+        } else {
+            failure = error;
+            stopping.abort();
+        }
+    };
+    // 차례가 오기 전에 난 오류도 바로 나머지를 멈춘다.
+    const calls = names.map(name => call(name, stopping.signal).then(result => ({ result }), fail));
+    for (const [index, name] of names.entries()) {
+        const answer = await calls[index];
+        if (!answer) continue;
+        try {
+            received[name] = await take(name, answer.result);
+        } catch (error) {
+            fail(error);
+            if (error.isLimited) continue;
+            await Promise.all(calls);
+            break;
+        }
+    }
+    return { received, failure };
+}
+
 async function callOnce(path, signal) {
+    // 17.4 전의 Safari 에는 AbortSignal.any 가 없어 둘을 손으로 잇는다.
+    const cutting = new AbortController();
+    const cut = () => cutting.abort();
+    const timer = setTimeout(cut, TIMEOUT);
+    signal.addEventListener("abort", cut);
+    if (signal.aborted) cut();
     let response, body;
     try {
         response = await fetch(NEXON + path, {
@@ -159,27 +214,35 @@ async function callOnce(path, signal) {
             cache: "no-store",
             // 키가 든 헤더가 다른 주소로 따라가지 않게 한다.
             redirect: "error",
-            signal,
+            signal: cutting.signal,
         });
         body = await response.text();
     } catch {
         throw new Failure("네트워크에 연결하지 못했습니다.", { isOffline: true });
+    } finally {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", cut);
     }
-    if (response.ok) return body;
+    const json = parse(body);
+    if (response.ok) {
+        // 원문을 그대로 이어 붙여 우리 서버로 보내므로, 깨진 것이 하나라도 들면 요청 전체가 깨진다.
+        if (typeof json !== "object" || json === null || Array.isArray(json)) throw unreadable();
+        return body;
+    }
 
-    const received = errorCode(body);
+    const received = json?.error?.name;
     // 아는 코드가 없는 429 도 호출량 초과다.
     const code = !NEXON_ERRORS[received] && response.status === 429 ? OVER_LIMIT : received;
     const isOverLimit = code === OVER_LIMIT;
     // 줄 서 있던 호출을 바로 이어 보내 봐야 또 거절된다. 차례를 기다리는 호출과 다시 부를 호출을 함께 미룬다.
     if (isOverLimit) refusedAt = performance.now();
     const message = NEXON_ERRORS[code] ?? `넥슨 서버 오류입니다(${code ?? `HTTP ${response.status}`}).`;
-    throw new Failure(message, { isKeyRejected: code === REJECTED_KEY, isOverLimit });
+    throw new Failure(message, { isKeyRejected: code === REJECTED_KEY, isOverLimit, isLimited: LIMITED.includes(code) });
 }
 
-function errorCode(body) {
+function parse(body) {
     try {
-        return JSON.parse(body).error.name;
+        return JSON.parse(body);
     } catch {
         return undefined;
     }

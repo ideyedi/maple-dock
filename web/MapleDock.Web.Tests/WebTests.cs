@@ -8,23 +8,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace MapleDock.Web.Tests;
 
-public sealed class WebTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentTests(factory)
 {
-    private readonly HttpClient client = factory.CreateClient();
-
-    private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
-
-    private static string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", Path.HasExtension(name) ? name : $"{name}.json"));
-
-    /// <summary>브라우저가 보내는 모양. 아직 받지 않은 응답은 빠진다.</summary>
-    private static string Responses(string? basic = null, string? stat = null, string? gear = null)
-    {
-        var body = $"\"basic\":{basic ?? Fixture("basic")}";
-        if (stat is not null) body += $",\"stat\":{stat}";
-        if (gear is not null) body += $",\"item-equipment\":{gear}";
-        return $"{{{body}}}";
-    }
-
     private static string CharacterList(params (string Name, string World, string Job, int Level)[] characters) => JsonSerializer.Serialize(new
     {
         account_list = new[]
@@ -42,17 +27,6 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : IClassFix
             },
         },
     });
-
-    private static List<string> Values(string html, string pattern) => [.. Regex.Matches(html, pattern).Select(match => match.Groups[1].Value)];
-
-    private async Task<(HttpResponseMessage Response, string Text)> Post(string fragment, HttpContent content)
-    {
-        var response = await client.PostAsync($"/fragments/{fragment}", content, Cancellation);
-        return (response, WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync(Cancellation)));
-    }
-
-    private Task<(HttpResponseMessage Response, string Text)> Post(string fragment, string json) =>
-        Post(fragment, new StringContent(json, Encoding.UTF8, "application/json"));
 
     [Fact]
     public async Task 카드는_레벨_순이고_월드는_한_줄씩이다()
@@ -82,7 +56,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : IClassFix
     [Fact]
     public async Task 개요를_그린다()
     {
-        var (response, text) = await Post("overview", Responses(stat: Fixture("stat")));
+        var (response, text) = await Post("overview", Responses(("stat", Fixture("stat"))));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);
         Assert.Equal(["overview"], Values(text, "data-page=\"([^\"]*)\""));
@@ -92,9 +66,9 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : IClassFix
     }
 
     [Fact]
-    public async Task 장비를_그리고_개요를_받았으면_함께_고친다()
+    public async Task 장비를_그린다()
     {
-        var (response, text) = await Post("equipment", Responses(gear: Fixture("item-equipment")));
+        var (response, text) = await Post("equipment", Responses(("item-equipment", Fixture("item-equipment"))));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(["equipment"], Values(text, "data-page=\"([^\"]*)\""));
         Assert.Equal(["프리셋 1 적용 중", "프리셋 2", "프리셋 3"], Values(text, "class=\"choice\"[^>]*>([^<]*)<"));
@@ -102,10 +76,40 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : IClassFix
             Values(text, "class=\"difference secondary\">([^<]*)<"));
         Assert.Equal(75, Regex.Count(text, "role=\"radio\""));
         Assert.Contains("aria-label=\"모자: 시험용 모자 1\"", text);
+        // 가장 많은 구간의 막대가 끝까지 찬다.
+        Assert.Contains("class=\"fill\" width=\"100%\"", text);
+    }
 
-        (_, text) = await Post("equipment", Responses(stat: Fixture("stat"), gear: Fixture("item-equipment")));
-        Assert.Equal(["equipment", "overview"], Values(text, "data-page=\"([^\"]*)\""));
+    [Fact]
+    public async Task 장비를_받았으면_개요의_요약에도_적는다()
+    {
+        var (_, text) = await Post("overview", Responses(("stat", Fixture("stat")), ("item-equipment", Fixture("item-equipment"))));
         Assert.Contains("스타포스", Assert.Single(Values(text, "data-summary=\"([^\"]*)\"")));
+    }
+
+    /// <summary>하나라도 받지 않았으면 이상이 없다고 단정하지 않는다.</summary>
+    [Fact]
+    public async Task 점검할_것을_모두_받았을_때만_특이_사항이_없다고_적는다()
+    {
+        (string Name, string Response)[] received =
+        [
+            ("item-equipment", Fixture("item-equipment")), ("pet-equipment", "{}"), ("cashitem-equipment", "{}"),
+            ("symbol-equipment", "{\"symbol\":[]}"), ("hexamatrix", "{\"character_hexa_core_equipment\":[]}"),
+            ("scheduler", "{\"daily_contents\":[],\"weekly_contents\":[],\"boss_contents\":[]}"),
+        ];
+        async Task<string> Overview(IEnumerable<(string, string)> some) => (await Post("overview", Responses([("stat", Fixture("stat")), .. some]))).Text;
+        Assert.Contains("모두 살펴봤습니다", await Overview(received));
+        foreach (var missing in received) Assert.Contains("받은 자료에서는 특이 사항 없음", await Overview(received.Where(item => item != missing)));
+    }
+
+    /// <summary>풀리지 않는 것은 받지 않은 것으로 친다. 그 때문에 개요까지 잃지 않는다.</summary>
+    [Theory]
+    [InlineData("{}"), InlineData("[]"), InlineData("1")]
+    public async Task 풀리지_않는_장비가_있어도_개요를_그린다(string gear)
+    {
+        var (response, text) = await Post("overview", Responses(("stat", Fixture("stat")), ("item-equipment", gear)));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal((await Post("overview", Responses(("stat", Fixture("stat"))))).Text, text);
     }
 
     /// <summary>프리셋마다 든 장비. 자리와 이름 말고는 넘긴 것만 채운다.</summary>
@@ -114,7 +118,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : IClassFix
             $",\"item_equipment_preset_{index + 1}\":[{string.Join(',', items.Select(item => $$"""{"item_equipment_slot":"{{item.Slot}}","item_equipment_part":"부위","item_name":"{{item.Name}}"{{item.Fields}}}"""))}]"))}}}
         """;
 
-    private async Task<string> Equipment(string gear) => (await Post("equipment", Responses(gear: gear))).Text;
+    private async Task<string> Equipment(string gear) => (await Post("equipment", Responses(("item-equipment", gear)))).Text;
 
     [Fact]
     public async Task 보이는_것이_모두_같은_장비만_상세를_함께_쓴다()
@@ -177,7 +181,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : IClassFix
     public async Task 모르는_직업과_월드도_그린다()
     {
         var basic = Fixture("basic").Replace("나이트로드", "모르는직업").Replace("스카니아", "모르는월드").Replace("https://example.com/character", "");
-        var (response, text) = await Post("overview", Responses(basic, Fixture("stat")));
+        var (response, text) = await Post("overview", Responses(("basic", basic), ("stat", Fixture("stat"))));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("모르는월드 · 모르는직업", text);
         Assert.Contains("hero/default.", Assert.Single(Values(text, "<img[^>]* src=\"([^\"]*)\"")));
@@ -188,9 +192,9 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : IClassFix
     public async Task 캐릭터_그림은_넥슨_주소만_그린다()
     {
         const string nexon = "https://open.api.nexon.com/static/maplestory/character/look/A";
-        var (_, text) = await Post("overview", Responses(Fixture("basic").Replace("https://example.com/character", nexon), Fixture("stat")));
+        var (_, text) = await Post("overview", Responses(("basic", Fixture("basic").Replace("https://example.com/character", nexon)), ("stat", Fixture("stat"))));
         Assert.Contains($"src=\"{nexon}\"", text);
-        (_, text) = await Post("overview", Responses(stat: Fixture("stat")));
+        (_, text) = await Post("overview", Responses(("stat", Fixture("stat"))));
         Assert.DoesNotContain("example.com", text);
     }
 
@@ -202,7 +206,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : IClassFix
         {
             await client.PostAsync("/fragments/characters", Json(Fixture("character-list").Replace("시험캐릭터", attack).Replace("ocid-1", "'><b>")), Cancellation),
             await client.PostAsync("/fragments/equipment", Json(Responses(
-                Fixture("basic").Replace("시험캐릭터", attack), Fixture("stat"), Fixture("item-equipment").Replace("시험용 모자 1", attack))), Cancellation),
+                ("basic", Fixture("basic").Replace("시험캐릭터", attack)), ("item-equipment", Fixture("item-equipment").Replace("시험용 모자 1", attack)))), Cancellation),
         };
         foreach (var response in responses)
         {
@@ -273,7 +277,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : IClassFix
     public async Task 장비_수를_제한한다(int count, HttpStatusCode expected)
     {
         var items = Enumerable.Range(0, count).Select(index => ($"자리{index}", "가", "")).ToArray();
-        Assert.Equal(expected, (await Post("equipment", Responses(gear: Gear(1, items[..100], items[100..])))).Response.StatusCode);
+        Assert.Equal(expected, (await Post("equipment", Responses(("item-equipment", Gear(1, items[..100], items[100..]))))).Response.StatusCode);
     }
 
     [Theory]
@@ -291,7 +295,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : IClassFix
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/fragments/equipment")
         {
-            Content = new StringContent(Responses(stat: Fixture("stat"), gear: Fixture("item-equipment")), Encoding.UTF8, "application/json"),
+            Content = new StringContent(Responses(("item-equipment", Fixture("item-equipment"))), Encoding.UTF8, "application/json"),
             Headers = { { "Accept-Encoding", "gzip, br" } },
         };
         var response = await client.SendAsync(request, Cancellation);
@@ -331,15 +335,13 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : IClassFix
         Assert.DoesNotMatch(InlineCode, html);
     }
 
-    /// <summary>CSP 가 막는 것.</summary>
-    private const string InlineCode = "<(script(?![^>]*src=)|style)|\\sstyle=|\\son[a-z]+=";
-
     [Fact]
     public async Task 조각에_스타일과_스크립트를_적지_않는다()
     {
         foreach (var (fragment, body) in new[]
                  {
-                     ("characters", Fixture("character-list")), ("overview", Responses(stat: Fixture("stat"))), ("equipment", Responses(gear: Fixture("item-equipment"))),
+                     ("characters", Fixture("character-list")), ("overview", Responses(("stat", Fixture("stat")))), ("equipment", Responses(("item-equipment", Fixture("item-equipment")))),
+                     ("expiration", Responses(("item-equipment", Fixture("item-equipment")))),
                  })
         {
             Assert.DoesNotMatch(InlineCode, (await Post(fragment, body)).Text);
@@ -350,9 +352,9 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : IClassFix
     [Fact]
     public async Task 그림과_서체와_스타일을_지문이_붙은_주소로_준다()
     {
-        var html = await client.GetStringAsync("/", Cancellation) + (await Post("overview", Responses(stat: Fixture("stat")))).Text;
+        var html = await client.GetStringAsync("/", Cancellation) + (await Post("overview", Responses(("stat", Fixture("stat"))))).Text;
         var addresses = Values(html, "(?:src|href|data-font)=\"([^\":]+[.](?:webp|png|ttf|css))\"");
-        Assert.Equal(["app", "character", "equipment", "maplestory-bold", "offline", "overview", "thief"],
+        Assert.Equal(["app", "character", "equipment", "expiration", "hexa", "maplestory-bold", "offline", "overview", "scheduler", "skills", "symbols", "thief"],
             addresses.Select(address => Path.GetFileName(address).Split('.')[0]).Distinct().Order(StringComparer.Ordinal));
         foreach (var address in addresses)
         {
@@ -386,7 +388,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : IClassFix
         // 고른 줄의 보조 글자는 이름 없이 스타일에 바로 적혀 있다.
         theme["SelectedSecondary"] = Regex.Match(Fixture("Theme.axaml"), "ListBoxItem:selected TextBlock[.]secondary\"><Setter Property=\"Foreground\" Value=\"(#\\w+)\"").Groups[1].Value.ToLowerInvariant();
         var css = await client.GetStringAsync("/app.css", Cancellation);
-        var colors = Regex.Matches(css, "--([a-z-]+): (#\\w+);");
+        var colors = Regex.Matches(css, "--([a-z0-9-]+): (#\\w+);");
         Assert.NotEmpty(colors);
         Assert.All(colors, color =>
         {
@@ -400,11 +402,12 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : IClassFix
     }
 
     [Fact]
-    public async Task 고지에_서체와_아이콘만_있다()
+    public async Task 고지에_서체와_아이콘과_보스_표만_있다()
     {
         var html = WebUtility.HtmlDecode(await client.GetStringAsync("/notices", Cancellation));
         Assert.Contains("FONTRIX", html);
         Assert.Contains("ISC License", html);
+        Assert.Contains("CC BY-NC-SA 3.0", html);
         Assert.DoesNotContain("Avalonia", html);
     }
 }

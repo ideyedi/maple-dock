@@ -1,0 +1,210 @@
+@using MapleDock.Core.Bosses
+<div class="page-content" data-page="scheduler" data-unreadable="@Unreadable">
+    <CharacterBanner Basic="Basic" />
+    @if (Scheduler is null)
+    {
+        <Guide Title="아직 불러온 스케줄러 정보가 없습니다" />
+    }
+    else if (Scheduler.IsEmpty)
+    {
+        <Guide Title="등록된 스케줄러 항목이 없습니다" />
+    }
+    else
+    {
+        @* 모든 항목을 보내고, 거르기와 끝낸 수는 scheduler.js 가 속성을 보고 한다. *@
+        <div class="schedule scroll">
+            <div class="schedule-top">
+                <label class="check"><input type="checkbox">인게임 등록 항목만 보기</label>
+                @if (Scheduler is { WeeklyBossClearCount: { } cleared, WeeklyBossClearLimitCount: > 0 and var limit })
+                {
+                    <span class="secondary number">주간 보스 결정석 @cleared / @limit</span>
+                }
+                @if (Cut is not null && Scheduler.Boss.Count > 0)
+                {
+                    <button type="button" class="ghost" data-show="bosses" title="아래의 보스로 내려갑니다">보스컷</button>
+                }
+            </div>
+            <p class="schedule-empty secondary" hidden>조건에 맞는 스케줄러 항목이 없습니다.</p>
+            @foreach (var (title, entries) in new[] { ("일일 콘텐츠", Scheduler.Daily), ("주간 콘텐츠", Scheduler.Weekly) })
+            {
+                if (entries.Count == 0) continue;
+                var names = Shorten(entries);
+                <section class="panel">
+                    <div class="section-top">
+                        <h3>@title</h3>
+                        <span class="done-count number"></span>
+                    </div>
+                    <Gauge Value="0" />
+                    <ul class="entries">
+                        @foreach (var entry in entries)
+                        {
+                            <li class="entry" data-registered="@entry.IsRegistered" data-done="@entry.IsComplete">
+                                @if (entry.IsComplete)
+                                {
+                                    <LineIcon Name="CheckIcon" Class="warning" />
+                                    <span class="visually-hidden">완료</span>
+                                }
+                                else
+                                {
+                                    <svg class="undone" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="4.25" /></svg>
+                                }
+                                <div class="entry-text">
+                                    <p class="entry-name" title="@entry.Name">@names[entry.Name]</p>
+                                    @if (entry.CycleLabel is { } cycle)
+                                    {
+                                        <p class="entry-detail muted">@cycle</p>
+                                    }
+                                </div>
+                                <span class="entry-count number">@entry.CountText</span>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+            @if (Scheduler.Boss.Count > 0)
+            {
+                var names = Shorten(Scheduler.Boss);
+                var remaining = Scheduler.RemainingBosses().ToHashSet();
+                <section class="panel bosses" data-done="@Scheduler.WeeklyBossClearCount" data-total="@Scheduler.WeeklyBossClearLimitCount">
+                    <div class="section-top">
+                        <h3 tabindex="-1">보스</h3>
+                        <div class="choices" role="group" aria-label="보스 거르기">
+                            @foreach (var (name, title) in Filters)
+                            {
+                                if (name == "worth" && Cut is null) continue;
+                                <button type="button" class="choice" data-filter="@name">@title</button>
+                            }
+                        </div>
+                        <span class="done-count number"></span>
+                    </div>
+                    <Gauge Value="0" />
+                    @if (Cut is not null)
+                    {
+                        <div class="cut-notes secondary">
+                            <p class="cut-power number">@Cut.PowerText</p>
+                            <p>@BossCutText.Explanation</p>
+                            @if (Cut.Warning is not null)
+                            {
+                                <p class="star">@Cut.Warning</p>
+                            }
+                            <p>@BossCutText.Doping</p>
+                            <p class="verdict-notes">
+                                <span class="ok">@BossCutText.Ample</span>
+                                <span class="star">@BossCutText.Varies</span>
+                                <span class="warning">@BossCutText.Tight</span>
+                                <span>@BossCutText.Short</span>
+                                <span>@BossCutText.Unknown</span>
+                                <span>@BossCutText.Limit</span>
+                            </p>
+                            <button type="button" class="cut-basis" popovertarget="scheduler-tip" title="@BossCutText.Source">@Cut.Basis</button>
+                        </div>
+                    }
+                    <p class="bosses-empty secondary" hidden>해당 조건의 항목이 없습니다.</p>
+                    <ul class="entries">
+                        @foreach (var entry in Scheduler.Boss)
+                        {
+                            var cell = Cut?.Cell(entry);
+                            var detail = string.Join(" · ", new[] { entry.CycleLabel, cell?.Shortage }.OfType<string>());
+                            <li class="boss" data-cycle="@entry.Cycle" data-registered="@entry.IsRegistered" data-done="@entry.IsComplete"
+                                data-remaining="@remaining.Contains(entry)" data-worth="@(remaining.Contains(entry) && cell is { IsWorthTrying: true })">
+                                <div class="boss-top">
+                                    <div class="portrait">
+                                        <span class="secondary" aria-hidden="true">@(entry.Name.Length > 0 ? entry.Name[..1] : "")</span>
+                                        @if (entry.IsComplete)
+                                        {
+                                            <LineIcon Name="CheckIcon" />
+                                            <span class="visually-hidden">완료</span>
+                                        }
+                                    </div>
+                                    <div class="boss-text">
+                                        <p class="entry-name" title="@entry.Name">@names[entry.Name]</p>
+                                        <p class="entry-detail muted">
+                                            @if (entry.DifficultyLabel is { Length: > 0 } difficulty)
+                                            {
+                                                <span class="difficulty @DifficultyClass(entry.Difficulty)">@difficulty</span>
+                                            }
+                                            @detail
+                                        </p>
+                                    </div>
+                                    @if (cell is { Lines.Count: > 0 })
+                                    {
+                                        <div class="verdicts">
+                                            @foreach (var line in cell.Lines)
+                                            {
+                                                <span class="@VerdictClass(line.Verdict)">@line.Text</span>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                                @if (cell is { HasRows: true })
+                                {
+                                    <div class="cuts">
+                                        @foreach (var row in cell.Rows)
+                                        {
+                                            <div>
+                                                <span class="secondary">@row.Doping</span>
+                                                <span class="number">@row.Range</span>
+                                                <strong class="@VerdictClass(row.Verdict)">@row.Text</strong>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                                @if (cell is not null)
+                                {
+                                    <button type="button" class="tip" popovertarget="scheduler-tip" title="@cell.Tip" aria-label="@($"{entry.Name} {entry.DifficultyLabel} 보스컷 자세히")"></button>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+            <div id="scheduler-tip" class="tooltip" popover></div>
+        </div>
+    }
+    <ExperienceBar Basic="Basic" />
+</div>
+
+@code {
+    /// <summary>보스를 거르는 버튼. 이름은 scheduler.js 의 FILTERS 와 같다. "해볼 만"은 보스컷이 있을 때만 둔다.</summary>
+    private static readonly (string Name, string Title)[] Filters =
+    [
+        ("all", "전체"), ("remaining", "남은 보스"), ("worth", "해볼 만"), ("done", "완료"), ("bossWeekly", "주간"), ("bossMonthly", "월간"), ("bossDaily", "일간"),
+    ];
+
+    [Parameter, EditorRequired]
+    public required CharacterBasic Basic { get; set; }
+
+    /// <summary>받지 못했거나 풀리지 않았으면 null.</summary>
+    [Parameter]
+    public CharacterScheduler? Scheduler { get; set; }
+
+    /// <summary>스탯을 받지 못했거나 셈에 드는 값이 빠졌으면 null 이고, 일정만 그린다.</summary>
+    [Parameter]
+    public BossCutModel? Cut { get; set; }
+
+    /// <summary>풀리지 않은 응답의 이름. 브라우저가 앞서 받은 값으로 다시 그린다.</summary>
+    [Parameter]
+    public string? Unreadable { get; set; }
+
+    /// <summary>거르기 전의 묶음으로 정해야 거르는 조건을 바꿔도 이름이 그대로다.</summary>
+    private static IReadOnlyDictionary<string, string> Shorten(IReadOnlyList<SchedulerEntry> entries) => SchedulerNames.Shorten(entries.Select(entry => entry.Name));
+
+    /// <summary>모르는 난이도는 데스크톱처럼 이지의 색이다.</summary>
+    private static string DifficultyClass(string? difficulty) => difficulty?.ToLowerInvariant() switch
+    {
+        "normal" => "normal",
+        "hard" => "hard",
+        "chaos" => "chaos",
+        "extreme" => "extreme",
+        _ => "easy",
+    };
+
+    /// <summary>셈하지 않았으면 null 로 온다.</summary>
+    private static string VerdictClass(BossVerdict? verdict) => verdict switch
+    {
+        BossVerdict.Ample => "ok",
+        BossVerdict.Varies => "star",
+        BossVerdict.Tight => "warning",
+        _ => "secondary",
+    };
+}

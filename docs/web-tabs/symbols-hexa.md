@@ -2,6 +2,8 @@
 
 데스크톱의 심볼 탭(`Hexa/SymbolsView.axaml`)과 HEXA 탭(`Hexa/HexaView.axaml`)을 웹으로 옮길 때 필요한 것이다. 2026-12-24 의 `main` 과 웹 틀(개요, 장비)을 보고 적었다. 코드와 어긋나면 코드가 맞다. 다른 탭과 함께 쓰는 것은 [common.md](common.md)에 있고 먼저 들어가 있다고 본다.
 
+모두 만들었다. 8절의 브라우저로 볼 것은 `e2e.mjs` 가 본다.
+
 - 앱의 파일은 `windows/MapleDock.App/`, 웹의 파일은 `web/MapleDock.Web/` 을 뺀 경로로 적는다.
 - 여기에 옮긴 코드는 지어낸 응답으로 시험 삼아 만들어 빌드하고, 창 없는 Chrome 에서 돌려 봤다. 돌려 보지 않은 것은 그렇게 적었다.
 - 두 탭 모두 보기만 하는 화면이다. 데스크톱에 고르기·검색·펼치기가 없으므로 웹에도 두지 않는다.
@@ -236,7 +238,7 @@ return new RazorComponentResult<HexaPage>(new
 .tile-level { color: var(--maple); font-weight: 400; }
 .tile-level.maxed { color: var(--star); }
 .hexa-stat { width: 280px; }
-.hexa-stat dl { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.hexa-stat dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
 .gauge.maxed .fill { fill: var(--star); }
 ```
 
@@ -252,7 +254,7 @@ return new RazorComponentResult<HexaPage>(new
 - 스탯 카드의 `등급` 에 `.grade` 를 쓰지 않는다. 장비 탭이 잠재능력 등급에 쓰는 이름이라 글자 크기가 함께 바뀐다.
 - 색은 `:root` 의 변수만 쓴다. 값을 직접 적으면 `색이_데스크톱과_같다` 가 실패한다.
 - 카드는 남는 폭으로 늘어나지 않는다. 오른쪽이 비는 것이 데스크톱의 모습이고, 구역 오른쪽의 합계와 개수는 카드가 아니라 내용 폭의 끝에 붙는다.
-- 카드 높이는 정하지 않는다. Mac Chrome 에서 심볼 142, 코어 63, 스탯(세 줄) 129 가 나왔다. 데스크톱의 그림에서는 144, 63, 129 였다. 심볼의 차이는 글꼴의 줄 높이다(추측).
+- 카드 높이는 정하지 않는다. Mac Chrome 에서 심볼 141, 코어 63, 스탯(세 줄) 129 가 나왔다. 데스크톱의 그림에서는 144, 63, 129 였다. 심볼의 차이는 글꼴의 줄 높이다(추측).
 
 ## 5. 다른 탭과 함께 만지는 파일
 
@@ -293,7 +295,7 @@ return new RazorComponentResult<HexaPage>(new
 
 - 풀리지 않은 것은 받지 않은 것으로 쳐서, 탭을 다시 열면 그것만 다시 받는다.
 - 접속하지 않은 캐릭터는 빈 값으로 올 수 있다([design.md](../design.md)). 웹만의 안내를 더하지 않고 빈 화면의 문구를 쓴다.
-- 다른 탭에 다녀와도 화면과 스크롤 자리가 남는다. 뒤에서 다시 그린 개요는 맨 위로 간다. 숨은 화면은 스크롤 자리가 0 으로 읽힌다.
+- 다른 탭에 다녀와도 화면과 스크롤 자리가 남는다. 뒤에서 다시 그린 개요도 보던 자리를 적어 두었다가 열 때 되돌린다.
 
 ## 7. 360px 과 접근성
 
@@ -321,21 +323,17 @@ return new RazorComponentResult<HexaPage>(new
 
 `WebTests.cs` 에서는 지문 붙은 주소의 이름 목록에 `hexa`, `symbols` 를, `조각에_스타일과_스크립트를_적지_않는다` 에 두 조각을 더한다.
 
-가짜 넥슨을 둔 창 없는 Chrome 으로 돌려 본 것. 그때는 HEXA 의 둘을 함께 부르고, 장비와 심볼의 코드가 공용으로 모이기 전이었다. 구현한 뒤 다시 본다.
+가짜 넥슨을 둔 창 없는 Chrome 으로 보는 것(`e2e.mjs`):
 
 - 개요 뒤에 심볼 1건, HEXA 2건, 장비 1건만 부르고 다시 오가도 늘지 않는다. 우리 서버로 가는 본문에 키와 `ocid` 가 없고, 심볼 본문에 장비와 스탯이 없다
 - 심볼, HEXA, 장비를 받은 뒤 개요의 점검과 요약이 바뀌어 있다
 - 개요를 받는 중에 심볼로 옮기면 개요가 끝난 뒤 심볼 1건만 더 부르고, 개요에 심볼 점검이 있다
 - `hexamatrix-stat` 만 `OPENAPI00009` 이거나 풀리지 않을 때 코어가 보이고 알림이 나오며, 다시 열면 그 1건만 부른다
 - 빈 심볼, 심볼을 못 받았을 때의 안내
-
-아직 돌려 보지 않은 것:
-
-- 두 번째 호출이 429 일 때, 네트워크나 우리 서버가 끊겼을 때
+- HEXA 의 두 번째 호출이 429 일 때, 네트워크나 우리 서버가 끊겼을 때
 - 15분 안의 새로고침이 0건이고 알림이 나온다
 - 개요를 다시 그리는 조각이 늦어도 HEXA 가 기다리지 않고, 끝에 남는 개요에 둘 다 들어 있다
 - 받는 중에 캐릭터를 바꾸거나 키를 지우면 늦게 온 것이 붙지 않는다
-- 데스크톱의 그림(`1-3-Symbols.png`, `1-4-Hexa.png`)과 견주기. 뽑는 방법은 [README.md](README.md)에 있다
 
 ## 9. 데스크톱과 다른 점
 
@@ -346,6 +344,4 @@ return new RazorComponentResult<HexaPage>(new
 ## 10. 확인하지 못한 것
 
 - 실제 응답으로는 보지 않았다. 필드 이름은 Core 가 읽는 것과 공개 명세가 같다. 레벨이 모자란 캐릭터에 빈 목록이 오는지 오류가 오는지 모른다(추측: 빈 목록).
-- 만들어 보지 않은 것: `MaxItems` 제한, 개요가 풀리지 않는 심볼·HEXA 에 400 을 내지 않게 하는 것.
-- 화면을 데스크톱의 그림과 나란히 놓고 견주지 않았다. 카드의 크기만 견줬다.
 - 공개 명세에는 "프라임 어센틱 심볼"의 `symbol_authentic_spectrum` 과 코어의 `hexa_core_event_level` 이 있는데 Core 는 읽지 않는다. 또 Core 는 이름의 `어센틱심볼`·`그랜드` 로 어센틱을 가리므로, 실제 이름이 `어센틱 심볼` 처럼 띄어 있으면 아케인 구역으로 간다. 고친다면 Core 에서 고쳐 두 화면이 함께 바뀌게 한다.

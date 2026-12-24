@@ -21,7 +21,7 @@ const storage = () => {
     };
 };
 
-const { callNexon, hasKey, messageOf, removeKey, saveKey } = await import("../MapleDock.Web/wwwroot/nexon.js");
+const { callNexon, hasKey, isRecent, messageOf, receiveEach, removeKey, saveKey } = await import("../MapleDock.Web/wwwroot/nexon.js");
 const { render } = await import("../MapleDock.Web/wwwroot/fragments.js");
 const { labelOf, saveChoices } = await import("../MapleDock.Web/wwwroot/choices.js");
 
@@ -260,6 +260,124 @@ test("다시 부르기를 기다리는 사이에 키를 지우면 보내지 않�
     assert.equal(hasKey(), false);
     assert.equal(names(), "abc");
     assert.equal(sessionStorage.text(), "[]");
+});
+
+/** 이름마다 걸리는 시간(ms)과 오류. 온 차례와 그린 차례를 적는다. */
+async function receive(plan) {
+    const log = [];
+    const call = async (name, stopping) => {
+        const { wait = 0, error, isUnsent } = plan[name];
+        await new Promise(resolve => setTimeout(resolve, wait));
+        // 아직 보내지 않은 호출은 멈추면 끝난다.
+        if (isUnsent) stopping.throwIfAborted();
+        log.push(`${name} 옴`);
+        if (error) throw error;
+        return name;
+    };
+    const receiving = receiveEach(Object.keys(plan), call, async (name, body) => {
+        if (plan[name].undrawn) throw plan[name].undrawn;
+        log.push(body);
+        return `${body} 그림`;
+    });
+    await pass(100);
+    return { log, ...await receiving };
+}
+const limited = Object.assign(new Error("그 자료만"), { isLimited: true });
+const fatal = new Error("점검");
+
+test("온 것부터 그리되 앞의 것을 앞지르지 않는다", async () => {
+    const { log, received, failure } = await receive({ a: { wait: 20 }, b: {}, c: { wait: 40 } });
+    assert.deepEqual(log, ["b 옴", "a 옴", "a", "b", "c 옴", "c"]);
+    assert.deepEqual([received, failure], [{ a: "a 그림", b: "b 그림", c: "c 그림" }, undefined]);
+});
+
+test("그 자료만의 오류면 나머지를 마저 받고 알린다", async () => {
+    const { log, failure } = await receive({ a: { undrawn: limited }, b: { error: limited }, c: { wait: 20, isUnsent: true } });
+    assert.deepEqual(log, ["a 옴", "b 옴", "c 옴", "c"]);
+    assert.equal(failure, limited);
+});
+
+test("계속해도 소용없는 오류면 보내지 않은 것을 그만두고, 보낸 것은 그린다", async () => {
+    const { log, failure } = await receive({ a: { error: limited }, b: { wait: 30 }, c: { wait: 10, error: fatal }, d: { wait: 20, isUnsent: true } });
+    assert.deepEqual(log, ["a 옴", "c 옴", "b 옴", "b"]);
+    assert.equal(failure, fatal);
+});
+
+test("그리지 못하면 남은 것은 넘기지 않고, 보낸 것이 올 때까지 기다린다", async () => {
+    const taken = [];
+    let failure;
+    const call = name => new Promise(resolve => setTimeout(resolve, name === "b" ? 30 : 0));
+    receiveEach(["a", "b"], call, name => {
+        taken.push(name);
+        throw fatal;
+    }).then(result => failure = result.failure);
+    await pass(20);
+    assert.equal(failure, undefined);
+    await pass(20);
+    assert.equal(failure, fatal);
+    assert.deepEqual(taken, ["a"]);
+});
+
+test("넥슨을 부르다 하루 한도에 걸리면 보내지 않은 것은 나가지 않고 보낸 것은 남는다", async () => {
+    replies = [{ status: 200, body: "{}" }, OVER_LIMIT, { status: 200, body: "{}" }, OVER_LIMIT];
+    const { signal } = new AbortController();
+    const receiving = receiveEach([..."abcdef"], (name, stopping) => call(signal, { name, stopping }));
+    await pass(3000);
+    const { received, failure } = await receiving;
+    assert.equal(names(), "abcb");
+    assert.deepEqual(received, { a: "{}", c: "{}" });
+    assert.ok(failure.isOverLimit);
+});
+
+test("그 자료만의 오류를 가린다", async () => {
+    for (const [reply, isLimited] of [
+        [refusal(400, "OPENAPI00004"), true],
+        [refusal(400, "OPENAPI00009"), true],
+        [refusal(400, "OPENAPI00003"), false],
+        [refusal(400, "OPENAPI00005"), false],
+        [refusal(503, "OPENAPI00011"), false],
+        [refusal(500), false],
+        [new TypeError("끊김"), false],
+        // 200 인데 우리 서버로 이어 보낼 수 없는 것.
+        ...["null", "[]", "1", '"글"', "", "{", "<html>"].map(body => [{ status: 200, body }, true]),
+    ]) {
+        replies = [reply];
+        const failed = call();
+        await pass(1500);
+        await assert.rejects(failed, error => error.isLimited === isLimited, reply.body ?? "끊김");
+    }
+});
+
+test("보낸 뒤 15초 동안 오지 않으면 끊고, 기다린 시간은 세지 않는다", async () => {
+    const answer = globalThis.fetch;
+    globalThis.fetch = (url, options) => names() === "" ? (answer(url, options).catch(() => {}), new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(options.signal.reason)))) : answer(url, options);
+    const stuck = call(undefined, { name: "a" });
+    let isOver = false;
+    stuck.catch(() => isOver = true);
+    await pass(14_900);
+    assert.equal(isOver, false);
+    await pass(200);
+    await assert.rejects(stuck, error => error.isOffline && !error.isLimited);
+    const next = call(undefined, { name: "b" });
+    await pass(20_000);
+    assert.equal(await next, "{}", "제때 온 것은 끊지 않는다");
+});
+
+test("받은 지 15분이 안 됐는지 가린다", () => {
+    const minutes = count => count * 60 * 1000;
+    assert.equal(isRecent(new Date(0), new Date(minutes(15) - 1)), true);
+    assert.equal(isRecent(new Date(0), new Date(minutes(15))), false);
+    assert.equal(isRecent(undefined, new Date(0)), false);
+});
+
+test("우리 서버의 오류는 받은 자료 탓인 것만 그 자료의 오류다", async () => {
+    for (const [status, isLimited] of [[400, true], [413, true], [405, false], [415, false], [429, false], [500, false], [503, false]]) {
+        replies = [refusal(status)];
+        const failed = render("overview", "{}", new AbortController().signal);
+        failed.catch(() => {});
+        await pass(200);
+        await assert.rejects(failed, error => error.isLimited === isLimited && messageOf(error) === (isLimited ? "응답을 해석하지 못했습니다." : "화면을 그리지 못했습니다. 잠시 뒤 다시 시도해 주세요."), String(status));
+    }
 });
 
 test("키를 저장하지 못하면 까닭을 알린다", () => {

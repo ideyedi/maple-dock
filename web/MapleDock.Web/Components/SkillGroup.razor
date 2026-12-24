@@ -1,0 +1,58 @@
+@* 묶음 하나의 버튼과 목록. 보일 스킬이 없으면 둘 다 없다. *@
+@if (Skills.Count > 0)
+{
+    <button type="button" class="choice" data-group="@Title" aria-pressed="false">@SkillFragments.ShortTitle(Title)</button>
+    <section class="skill-group">
+        <h3>@Title<span class="skill-count muted number">@(Skills.Count)개</span></h3>
+        <ul>
+            @foreach (var skill in Skills)
+            {
+                var icon = NexonImage.Address(skill.Icon);
+                <li>
+                    <button type="button" class="skill" aria-pressed="false" aria-label="@($"{skill.Name}, 레벨 {skill.Level}")" title="@skill.Name">
+                        <span class="skill-picture">
+                            @if (icon is not null)
+                            {
+                                <img src="@icon" alt="" width="32" height="32" loading="lazy">
+                            }
+                            <span class="skill-level secondary number">@skill.Level</span>
+                        </span>
+                        <span class="skill-name">@skill.Name</span>
+                    </button>
+                    @* 고르면 설명 칸에 옮겨 적는다. 그 전에는 그림을 받지 않는다. *@
+                    <template>
+                        <div class="skill-head">
+                            <div class="skill-frame">
+                                @if (icon is not null)
+                                {
+                                    <img src="@icon" alt="" width="48" height="48">
+                                }
+                            </div>
+                            <div>
+                                <h3>@skill.Name</h3>
+                                <p class="secondary number">Lv. @skill.Level</p>
+                            </div>
+                        </div>
+                        @* 줄바꿈을 그대로 보이므로 글자 앞뒤에 줄을 바꾸지 않는다. *@
+                        @if (skill.Effect is { Length: > 0 })
+                        {
+                            <p class="skill-effect">@skill.Effect</p>
+                        }
+                        @if (skill.Summary is { Length: > 0 })
+                        {
+                            <p class="skill-summary">@skill.Summary</p>
+                        }
+                    </template>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Title { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<Skill> Skills { get; set; }
+}

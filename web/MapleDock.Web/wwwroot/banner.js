@@ -95,7 +95,8 @@ export function watchBanner(banner) {
     look?.addEventListener("error", () => look.removeAttribute("crossorigin"), { once: true });
 }
 
-function arrange(banner) {
+/** 폭이나 글자가 바뀐 뒤에 부른다. */
+export function arrange(banner) {
     const width = banner.clientWidth;
     // 다른 탭을 보고 있으면 폭이 없다. 보일 때 다시 부른다.
     if (width === 0) return;
