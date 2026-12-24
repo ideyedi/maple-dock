@@ -25,7 +25,7 @@
 
 ## 프리셋별로 나누기 (2026-12-24 결정)
 
-성장의 전투력을 장비 프리셋마다 따로 보인다. 데스크톱과 웹이 같고, 규칙은 Core 에 한 번만 둔다. 호출은 늘지 않는다. 날마다 적용 중이던 프리셋 번호와 세 프리셋의 장비를 이미 받고 있다.
+성장의 전투력을 장비 프리셋마다 따로 보인다. 데스크톱과 웹이 같고, 규칙은 Core 에 한 번만 둔다. 데스크톱에는 넣었다. 호출은 늘지 않는다. 날마다 적용 중이던 프리셋 번호와 세 프리셋의 장비를 이미 받고 있다.
 
 - **전투력은 그 프리셋을 적용해 둔 날의 값만 쓴다.** 넥슨의 `stat` 은 적용 중인 상태의 값 하나만 준다. 적용하지 않은 프리셋의 전투력은 어림해 채우지 않는다.
 - **선은 프리셋마다 따로 긋는다.** 지금은 한 선에 점 색만 달라, 프리셋을 바꾼 날이 성장처럼 보인다. 같은 프리셋의 앞 기록과 이어, 1 → 2 → 1 로 돌아온 날은 앞의 1 과 견준다.
@@ -33,6 +33,22 @@
 - **프리셋 번호가 비어 온 날은 어느 선에도 넣지 않고** 점만 둔다.
 - **레벨, 경험치, 하루 성장량은 나누지 않는다.** 프리셋과 관계가 없다.
 - **기록 탭도 같은 칸을 쓴다.** 장비가 바뀐 것은 적용하지 않은 프리셋의 것까지 안다.
+
+정한 것에 없어 만들면서 고른 것. 웹도 같게 한다.
+
+- **프리셋을 바꿨다 돌아온 날의 심볼·HEXA 는 더 받지 않는다.** 호출이 늘지 않게 하려는 것이다. 프리셋을 날마다 바꾸면 거의 모든 날이 들어 하루 3건씩 는다. 이미 받아 둔 것이 두 날 모두 있으면 견주고, 없으면 원인에서 빠질 수 있다고 그런 날의 수와 함께 알린다.
+- **돌아온 날의 까닭은 견준 두 날 사이에 바뀐 것 모두다.** 다른 프리셋을 쓰는 동안 바꾼 장비도 든다. 어느 날과 견주었는지 그 줄에 적는다(`전투력은 26.12.11 기록과 비교`).
+- **기록에서 프리셋을 고르면** 그 프리셋을 적용한 날과, 적용하지 않았어도 그 프리셋의 장비가 바뀐 날을 보인다. 뒤의 날은 전투력을 비우고 `프리셋 1 적용 중` 처럼 적는다.
+- **칸은 보고 있는 기간에 전투력이 있는 프리셋으로 만든다.** 기간을 바꿔 고른 프리셋의 기록이 없어지면 `전체` 로 돌아간다. 성장과 기록은 따로 고른다.
+- **`가장 크게 오른 날` 은 `전체` 에서 프리셋을 가리지 않고 셋이고**, 앞에 `프리셋 2 · ` 를 붙인다.
+- 번호가 비어 온 날은 `프리셋 모름` 과 날수로 한 줄 적는다. 그 점은 솎지 않는다.
+
+| 쓰는 것 | 하는 일 |
+|---|---|
+| `PresetPower.From`, `Unknown`, `Choices` | 프리셋마다의 선(처음, 끝, 최고), 번호를 모르는 날, 고르는 칸에 둘 번호(하나뿐이면 비어 있다) |
+| `DayLog.PowerSince`, `Gain`, `SkipsForPower` | 전투력을 견준 날, 달라진 전투력, 바로 앞이 아닌 기록과 견주었는지 |
+| `DayLog.ForPreset(logs, preset)` | 고른 프리셋의 날만 |
+| `Growth/PresetPowerText.cs` | 성장의 요약 줄. 웹이 연결해 쓴다 |
 
 한계: 번호는 장비 프리셋의 것이다. 어빌리티와 하이퍼스탯에도 프리셋이 따로 있어, 장비 프리셋이 같아도 그것을 바꾸면 전투력이 달라진다. 어빌리티와 하이퍼스탯까지 받으면 하루에 2건씩 늘어 넣지 않는다.
 
@@ -149,7 +165,7 @@
 - 날짜는 `GameDate.Parse` 로 읽는다. 2023-12-21 부터 `GameDate.LatestRecorded` 까지가 아니거나 겹치면 400. 이것으로 날수도 묶인다.
 - 기간의 첫날은 `HistoryRange.FirstDay` 이고 가장 이른 날은 생성일과 2023-12-21 가운데 늦은 쪽이다.
 - 하루 성장량은 **전체 기록으로** `DailyGrowth.From` 을 부른 뒤 기간으로 자른다. 먼저 자르면 첫 막대가 빠진다.
-- 심볼·HEXA 를 받을 날은 `PowerGain.From(new DayLog(뒤, 앞, [], [], []))` 이 null 이 아닌 이웃한 두 기록이다. 기간에 드는지는 뒤의 날로 보고 앞 기록은 기간 밖이어도 넣는다. 심볼은 200, HEXA 둘은 260 레벨부터이고 레벨을 모르는 날은 받는다. `details` 에 있는 것과 `absent` 인 날은 뺀다(`PowerDetail.From`).
+- 심볼·HEXA 를 받을 날은 프리셋 번호가 같고 전투력이 다른 이웃한 두 기록이다. 기간에 드는지는 뒤의 날로 보고 앞 기록은 기간 밖이어도 넣는다. 심볼은 200, HEXA 둘은 260 레벨부터이고 레벨을 모르는 날은 받는다. `details` 에 있는 것과 `absent` 인 날은 뺀다(`PowerDetail.From`).
 
 ### `POST /fragments/history`
 
@@ -203,7 +219,7 @@ function pack(basic, days) {
   - `새로고침에 쓸 몫을 남기고 오늘의 호출을 다 썼습니다. 내일 남은 날부터 이어서 채울 수 있습니다.`
   - 오류 문구 뒤에 ` 받은 기록은 저장했고, 남은 날부터 이어서 채울 수 있습니다.`
   - `N일은 서버에 기록이 없어 건너뛰었습니다.`
-- 카드 셋의 오른쪽 요약 글은 `GrowthModel.ApplyRange` 에 있다. 12px 말줄임이고 `title` 에 전체를 둔다. `하루 성장량` 은 성장이 하루라도 있을 때만 보인다.
+- 전투력 카드는 제목 옆에 고르는 칸(좁으면 아랫줄), 그 아래에 색 점과 요약을 프리셋마다 한 줄씩 둔다(`PresetPowerText`). 나머지 두 카드의 오른쪽 요약 글은 `GrowthModel.ApplyRange` 에 있다. 요약은 모두 12px 말줄임이고 `title` 에 전체를 둔다. `하루 성장량` 은 성장이 하루라도 있을 때만 보인다.
 - 비었을 때: `저장된 과거 기록이 없습니다` / `위의 기록 채우기를 누르면 어제까지의 기록을 받아 옵니다.` 그림은 `Empty/history.webp`. 기간 줄은 그대로 보인다. 저장소를 읽지 못한 것은 빈 것이 아니므로 오류만 보인다.
 
 ### 차트: `Components/TrendChart.razor` (새 파일)
@@ -222,14 +238,14 @@ function pack(basic, days) {
 | 요소 | 그리는 법 | 색과 굵기 |
 |---|---|---|
 | 안내선 셋 | `M0 0H1000M0 50H1000M0 100H1000` | `--line` 1 |
-| 전투력 선 | `path` | ChartLine 1.8 |
-| 점 | 길이 0 인 선 `M x y h0`, `stroke-linecap: round`. 프리셋마다 `path` 하나 | 굵기 6. 프리셋 1~3 의 색, 모르면 ChartLine |
+| 전투력 선 | 프리셋마다 `path` 하나. 기록이 하루뿐이면 점만 | 프리셋 1~3 의 색 1.8 |
+| 점 | 길이 0 인 선 `M x y h0`, `stroke-linecap: round`. 프리셋마다 `path` 하나, 번호를 모르는 날은 따로 하나 | 굵기 6. 프리셋 1~3 의 색, 모르면 ChartLine |
 | 레벨 선 | `path`, 점 없음 | `--maple` 2 |
 | 막대 | `M x y V100` 을 이어 `path` 하나. `stroke-width="clamp(2px, {65/수}cqw, 16px)"` | `--maple`, `stroke-opacity` .55 |
 | 7일 평균 | `path`, 값이 둘 이상일 때 | `--primary` 1.8 |
 
 - 가로 자리는 줄 번호가 아니라 **날짜**로 잡아 빈 날만큼 벌어진다. 값이 하나면 가운데에 둔다.
-- 점은 `max(수 / 60, 1)` 개마다 하나이고 마지막 값에는 늘 둔다. 데스크톱의 막대는 값이 0 이어도 높이가 1px 이다. 길이 0 인 선은 보이지 않으므로 그리는 자리 140px 에서 1px 인 0.72 를 막대 길이의 하한으로 둔다.
+- 점은 선마다 `max(모든 점의 수 / 60, 1)` 개에 하나이고 선의 마지막 값에는 늘 둔다. 번호를 모르는 날은 솎지 않는다. 데스크톱의 막대는 값이 0 이어도 높이가 1px 이다. 길이 0 인 선은 보이지 않으므로 그리는 자리 140px 에서 1px 인 0.72 를 막대 길이의 하한으로 둔다.
 - 세로는 최소와 최대에 맞춘다. 차이의 하한은 전투력 1, 레벨 0.01, 막대는 0 부터이고 최대의 하한이 0.01 이다.
 - 숫자는 `InvariantCulture` 로 쓴다. `style=` 은 CSP 와 시험이 막으므로 막대 폭은 표현 속성으로 준다. Safari·Firefox 에서 안 되면 스크립트가 `path.style.strokeWidth` 로 넣는다.
 
@@ -238,10 +254,10 @@ function pack(basic, days) {
 문구는 `HistoryText.cs` 를 연결해 쓴다. 요약, 장비, 심볼·HEXA 를 견주는 규칙은 Core 에 있다.
 
 - 저장된 모든 날을 최근 날부터 보인다. 서버가 모든 줄을 그리고 브라우저가 60줄까지 보인다. `이전 기록 더 보기 (N일 남음)` 은 120줄씩 늘리고, `달라진 날만 보기` 를 바꾸면 60줄로 돌아간다.
-- 요약 카드는 견줄 수 있는 날이 하나라도 있을 때만 보인다. 심볼·HEXA 가 없는 날의 수는 고른 기간이 아니라 전체에서 센다.
+- 고르는 칸은 요약 카드 위에 둔다. 요약 카드는 전투력이 달라진 날이 하나라도 있을 때만 보이고, 합계와 원인별 합을 프리셋마다 한 줄씩 적는다. 심볼·HEXA 가 없는 날의 수는 고른 기간이 아니라 전체에서 세고, 프리셋을 골랐으면 그 프리셋의 날만 센다.
 - 바뀐 것이 하나뿐인 날은 전투력 변화를 그 줄에 붙이고 머리줄의 까닭은 뺀다.
 - 맞는 날이 없으면 `달라진 날이 없습니다.` 기록이 없으면 제목은 성장과 같고 둘째 줄이 `성장 화면에서 기록 채우기를 누르면 날짜별 변화가 나옵니다.`
-- 폭 680 미만이면 바뀐 장비의 이름을 부위 아랫줄 전체에 쓴다. 데스크톱은 안쪽 여백까지 넣은 화면 폭으로 잰다. 웹은 `#panel-history` 에 `container-type: inline-size` 를 주면 680 을 그대로 쓸 수 있다.
+- 폭 680 미만이면 바뀐 장비의 이름을 부위 아랫줄 전체에, 가장 크게 오른 날의 까닭을 증감 아랫줄에 쓴다. 데스크톱은 안쪽 여백까지 넣은 화면 폭으로 잰다. 웹은 `#panel-history` 에 `container-type: inline-size` 를 주면 680 을 그대로 쓸 수 있다.
 
 ### 360px 과 접근성
 
@@ -261,7 +277,7 @@ function pack(basic, days) {
 | `JsonReading.ParseOrDefault(body, 읽는 함수)` | 풀리지 않는 응답을 빈 값으로 친다. 위의 함수는 모두 이것으로 부른다 |
 | `DayLog.From(days)` | 날짜순 `DayState` 를 받아 최근 날부터 변화를 돌려준다. 장비가 앞날과 같은 것을 알면 같은 목록(같은 참조)을 넘긴다. 그러면 견주지 않는다 |
 | `PowerDetail.From(records, first, last, absent, saved)` | 심볼·HEXA 를 더 받을 날. `records` 는 기간으로 자르지 않은 모든 기록이다 |
-| `History/HistoryText.cs` | 기록 탭의 글: 요약(`HistorySummary`), 하루 한 줄(`DayRowModel`), 바뀐 것 한 줄(`ChangeLineModel`). 웹이 연결해 쓴다. 색은 `PowerDelta`, `Total` 의 부호를 보고 웹에서 정한다. `Shared/GameDateText.cs` 가 함께 있어야 한다 |
+| `History/HistoryText.cs` | 기록 탭의 글: 요약(`HistorySummary`. 거른 날과 고른 프리셋을 넘긴다), 하루 한 줄(`DayRowModel`), 바뀐 것 한 줄(`ChangeLineModel`). 웹이 연결해 쓴다. 색은 `PowerDelta`, `Total` 의 부호를 보고 웹에서 정한다. `Shared/GameDateText.cs` 가 함께 있어야 한다 |
 
 같은 응답이면 저장소를 거친 것과 같은지는 `DayLogTests` 의 `저장소_없이_응답에서_만들어도_같다` 가 본다.
 
@@ -277,8 +293,8 @@ function pack(basic, days) {
 | `wwwroot/app.css` | 기간 줄(`.choices`), 차트, 날짜 줄, `<progress>` | 겹침 |
 | `Components/Home.razor` | `Pages` 에 `growth` `성장`, `history` `기록`(데스크톱 차례로 HEXA 다음, 만료 앞), `Modules` 에 새 모듈 둘, 키 안내 문장 | 겹침 |
 | `Fragments.cs` | 조각 둘, 상한을 인자로 | 겹침 |
-| `MapleDock.Web.csproj` | `Growth/HistoryRange.cs`, `Shared/GameDateText.cs`, `History/HistoryText.cs` 연결. 그림 `Menu/growth.png`, `Menu/history.png`, `Empty/history.webp` | 겹침 |
-| `web/Dockerfile.dockerignore`, `.github/workflows/web.yml` 의 `paths` 두 곳 | 연결한 `.cs` 셋. 그림은 `Assets` 전체가 이미 들어 있다 | 겹침 |
+| `MapleDock.Web.csproj` | `Growth/HistoryRange.cs`, `Growth/PresetPowerText.cs`, `Shared/GameDateText.cs`, `History/HistoryText.cs` 연결. 그림 `Menu/growth.png`, `Menu/history.png`, `Empty/history.webp` | 겹침 |
+| `web/Dockerfile.dockerignore`, `.github/workflows/web.yml` 의 `paths` 두 곳 | 연결한 `.cs` 넷. 그림은 `Assets` 전체가 이미 들어 있다 | 겹침 |
 | `docs/design.md`, `docs/plan.md`, `docs/status.md`, `web/README.md` | 저장하는 것과 지우는 때, 연결한 파일, 부탁할 것 | 겹침 |
 
 웹 서버의 시간대는 상관없다. `GameDate` 가 한국 날짜를 스스로 센다. `GameDateText` 의 `LocalTimeText` 만 서버 시간대를 쓰므로 부르지 않는다.

@@ -64,7 +64,8 @@ internal sealed record PowerDetail(GameDate Date, bool Symbols, bool Hexa, bool 
 
     public int CallCount => (Symbols ? 1 : 0) + (Hexa ? 1 : 0) + (HexaStat ? 1 : 0);
 
-    /// <summary>모든 날을 받으면 호출이 두 배가 되므로, 전투력이 달라진 날과 견줄 앞 기록만 최근 날짜부터 고른다.</summary>
+    /// <summary>모든 날을 받으면 호출이 두 배가 되므로, 전투력이 달라진 날과 바로 앞 기록만 최근 날짜부터 고른다.</summary>
+    /// <remarks>다른 프리셋을 쓰다 돌아온 날은 고르지 않는다. 프리셋을 자주 바꾸면 거의 모든 날이 들어 호출이 크게 는다.</remarks>
     /// <param name="records">날짜순의 모든 기록. 기간의 첫날과 견줄 앞 기록은 기간 밖에 있을 수 있다.</param>
     /// <param name="absent">서버에 기록이 없는 날.</param>
     /// <param name="saved">이미 받은 심볼·HEXA 의 종류와 날짜.</param>
@@ -98,9 +99,9 @@ internal sealed record PowerDetail(GameDate Date, bool Symbols, bool Hexa, bool 
 
 public sealed partial class SnapshotStore
 {
-    /// <summary>전투력이 달라졌는데 심볼·HEXA 기록을 받지 않은 날 수. 성장 화면에서 채울 수 있는 기간만 센다.</summary>
-    public Task<int> PowerDetailDaysAsync(string ocid, GameDate? today = null) => Run(() =>
-        PowerDetails(ocid, GameDate.FirstRecorded, GameDate.LatestRecorded(DateTimeOffset.UtcNow), today).Count);
+    /// <summary>전투력이 달라졌는데 심볼·HEXA 기록을 받지 않은 날. 성장 화면에서 채울 수 있는 기간만 본다.</summary>
+    public Task<HashSet<GameDate>> PowerDetailDaysAsync(string ocid, GameDate? today = null) => Run(() =>
+        PowerDetails(ocid, GameDate.FirstRecorded, GameDate.LatestRecorded(DateTimeOffset.UtcNow), today).Select(detail => detail.Date).ToHashSet());
 
     internal Task<List<PowerDetail>> PowerDetailsAsync(string ocid, GameDate first, GameDate last, GameDate? today = null) =>
         Run(() => PowerDetails(ocid, first, last, today));

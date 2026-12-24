@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App.Growth;
 using MapleDock.App.History;
+using MapleDock.App.Shared;
 using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
@@ -42,8 +43,10 @@ public class HistoryModelTests : StoreTests
         Assert.StartsWith("+10 (+0.", model.Rows[1].PowerChange);
         Assert.Equal("그 밖의 변화", model.Rows[1].CauseText);
 
-        Assert.Equal("+340", model.Summary?.TotalText);
-        Assert.Equal([new PowerShareModel("그 밖 34일", "+340")], model.Summary!.Shares);
+        var total = Assert.Single(model.Summary!.Totals);
+        Assert.Equal(("합계", "+340"), (total.Caption, total.TotalText));
+        Assert.Equal([new PowerShareModel("그 밖 34일", "+340")], total.Shares);
+        Assert.False(model.Presets.HasChoice);
         // 달라진 날과 그 앞날의 심볼·HEXA 를 받지 않았다.
         Assert.StartsWith("68일은 심볼·HEXA 기록을 받지 않아", model.MissingText);
         Assert.Equal(3, model.Summary.Largest.Count);
@@ -58,35 +61,102 @@ public class HistoryModelTests : StoreTests
         Assert.All(model.Rows, row => Assert.True(row.HasChange));
         Assert.False(model.IsFilteredEmpty);
     }
-    [Fact]
-    public async Task 프리셋이_바뀐_날은_견주지_않고_그_까닭을_적는다()
+
+    /// <summary>하루에 하나씩. 프리셋이 null 이면 장비 응답이 없는 날이다. 2번 프리셋의 무기는 셋째 날에 바뀐다.</summary>
+    private static async Task Save(SnapshotStore store, params (int? Preset, int Power)[] days)
     {
-        var store = Open();
-        // 둘째 날은 같은 프리셋에서 오르고, 셋째 날은 프리셋을 바꿔 크게 달라진다.
-        (int Preset, int Power)[] days = [(1, 1000), (1, 1100), (2, 5000)];
-        for (var day = 0; day < days.Length; day++)
+        foreach (var (index, day) in days.Index())
         {
-            var date = First.AddDays(day);
+            var date = First.AddDays(index);
             await store.SaveRecordAsync(Stub.Utf8("""{"character_level":260,"character_exp_rate":"10.000"}"""), CharacterResource.Basic, "a", date);
             await store.SaveRecordAsync(
-                Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{days[day].Power}}"}]}"""), CharacterResource.Stat, "a", date);
+                Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{day.Power}}"}]}"""), CharacterResource.Stat, "a", date);
+            if (day.Preset is not { } preset) continue;
+            string Gear(string name, int star) => $$"""[{"item_equipment_slot":"무기","item_name":"{{name}}","starforce":"{{star}}"}]""";
             await store.SaveRecordAsync(
-                Stub.Utf8($$"""{"preset_no":{{days[day].Preset}},"item_equipment_preset_1":[{"item_equipment_slot":"무기","item_name":"검","starforce":"17"}]}"""),
+                Stub.Utf8($$"""{"preset_no":{{preset}},"item_equipment_preset_1":{{Gear("검", 17)}},"item_equipment_preset_2":{{Gear("사냥 검", index < 2 ? 5 : 6)}}}"""),
                 CharacterResource.ItemEquipment, "a", date);
         }
+    }
+
+    [Fact]
+    public async Task 전투력은_같은_프리셋끼리만_견주고_요약을_프리셋마다_적는다()
+    {
+        var store = Open();
+        await Save(store, (1, 1000), (1, 1100), (1, 1150), (2, 5000), (2, 5200), (1, 1300));
         var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
         using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
         await model.LoadAsync();
 
-        // 가장 최근 날이 프리셋을 바꾼 날이다. 숫자 대신 까닭이 나온다.
-        Assert.Null(model.Rows![0].PowerChange);
-        Assert.Equal("프리셋이 바뀌어 견주지 않음", model.Rows[0].CauseText);
-        Assert.Equal("1 → 2", model.Rows[0].PresetChange);
-        Assert.StartsWith("+100 ", model.Rows[1].PowerChange);
+        // 돌아온 날은 앞의 1번과 견주고, 어느 날과 견주었는지 적는다.
+        var back = model.Rows![0];
+        Assert.Equal(("2 → 1", "+150 (+13.0%)", "전투력은 26.10.3 기록과 비교"), (back.PresetChange, back.PowerChange, back.GapText));
+        // 2번의 첫 기록은 숫자 대신 까닭이 나온다.
+        var switched = model.Rows[2];
+        Assert.Equal((null, "프리셋 2의 첫 기록", "1 → 2"), (switched.PowerChange, switched.CauseText, switched.PresetChange));
 
-        // 합계에는 같은 프리셋끼리 견준 날만 들어가고, 빠진 날 수를 알린다.
-        Assert.Equal("+100", model.Summary?.TotalText);
-        Assert.Equal("프리셋이 바뀐 1일은 합계에 넣지 않았습니다.", model.Summary!.SkippedText);
+        Assert.Equal(["전체", "프리셋 1", "프리셋 2"], model.Presets.Tabs.Select(tab => tab.Title));
+        Assert.Equal([("프리셋 1 합계", "+300"), ("프리셋 2 합계", "+200")], model.Summary!.Totals.Select(total => (total.Caption, total.TotalText)));
+        Assert.Equal(["프리셋 2 · 그 밖의 변화", "프리셋 1 · 그 밖의 변화", "프리셋 1 · 그 밖의 변화"], model.Summary.Largest.Select(gain => gain.CauseText));
+        Assert.StartsWith("바로 앞이 아닌 기록과 견준 1일은", model.Summary.SkippedText);
+        Assert.StartsWith("5일은 심볼·HEXA 기록을", model.MissingText);
+
+        model.Presets.SelectCommand.Execute(2);
+        Assert.Equal(["전체", "프리셋 1", "프리셋 2"], model.Presets.Tabs.Select(tab => tab.Title));
+        Assert.Equal([First.AddDays(4), First.AddDays(3), First.AddDays(2)], model.Rows.Select(row => row.Date));
+        // 적용하지 않은 날은 그 프리셋의 장비가 바뀐 것만 보이고 전투력은 비운다.
+        Assert.Equal(("-", "프리셋 1 적용 중", "사냥 검 ★5 → ★6"), (model.Rows[2].PowerText, model.Rows[2].CauseText, Assert.Single(model.Rows[2].Changes).Title));
+        Assert.Equal([("합계", "+200")], model.Summary!.Totals.Select(total => (total.Caption, total.TotalText)));
+        Assert.Equal("26.10.4 ~ 26.10.5", model.Summary.PeriodText);
+        Assert.Equal("그 밖의 변화", Assert.Single(model.Summary.Largest).CauseText);
+        Assert.Null(model.Summary.SkippedText);
+        Assert.StartsWith("2일은 심볼·HEXA 기록을", model.MissingText);
+
+        model.Presets.SelectCommand.Execute(null);
+        Assert.Equal(6, model.Rows.Count);
+    }
+
+    [Fact]
+    public async Task 성장은_전투력만_프리셋마다_나눈다()
+    {
+        var store = Open();
+        await Save(store, (1, 1000), (2, 5000), (null, 7000), (1, 1300), (1, 1200));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new GrowthModel("a", null, store, new BackfillRunner(app.Access, store), app.Access);
+        await model.LoadAsync();
+        await model.SelectRangeCommand.ExecuteAsync(HistoryRange.All);
+
+        Assert.Equal(
+            [
+                new PresetPowerText(1, "프리셋 1", "1000 → 1200 (최고 1300)"),
+                new PresetPowerText(2, "프리셋 2", "5000 → 5000 (최고 5000)"),
+                new PresetPowerText(null, "프리셋 모름", "1일"),
+            ],
+            model.PowerSummary);
+        Assert.Equal(5, model.PowerRecords.Count);
+
+        var level = model.LevelSummary;
+        model.Presets.SelectCommand.Execute(1);
+        Assert.Equal([new PresetPowerText(1, "프리셋 1", "1000 → 1200 (최고 1300)")], model.PowerSummary);
+        Assert.Equal(3, model.PowerRecords.Count);
+        // 레벨과 하루 성장량은 그대로다.
+        Assert.Equal((5, 4, level), (model.Records.Count, model.Growth.Count, model.LevelSummary));
+    }
+
+    [Fact]
+    public void 고른_프리셋의_기록이_없어지면_전체로_돌아간다()
+    {
+        var changes = 0;
+        var choice = new PresetChoice(() => changes++);
+        choice.Update([1, 3]);
+        choice.SelectCommand.Execute(3);
+        choice.Update([1, 2, 3]);
+        Assert.Equal((3, 1), (choice.Selected, changes));
+        choice.Update([1, 2]);
+        Assert.Null(choice.Selected);
+        Assert.True(choice.Tabs[0].IsSelected);
+        choice.Update([]);
+        Assert.False(choice.HasChoice);
     }
 
     [Fact]
@@ -104,27 +174,17 @@ public class HistoryModelTests : StoreTests
     }
 
     [Fact]
-    public async Task 프리셋을_모르는_날은_프리셋이_바뀌었다고_하지_않는다()
+    public async Task 프리셋을_모르는_날은_견주지_않고_건너뛴다()
     {
         var store = Open();
-        for (var day = 0; day < 3; day++)
-        {
-            var date = First.AddDays(day);
-            await store.SaveRecordAsync(Stub.Utf8("""{"character_level":260,"character_exp_rate":"10.000"}"""), CharacterResource.Basic, "a", date);
-            await store.SaveRecordAsync(
-                Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{1000 + day * 100}}"}]}"""), CharacterResource.Stat, "a", date);
-            // 둘째 날은 장비 응답이 없어 프리셋을 모른다.
-            if (day == 1) continue;
-            await store.SaveRecordAsync(
-                Stub.Utf8("""{"preset_no":1,"item_equipment_preset_1":[{"item_equipment_slot":"무기","item_name":"검","starforce":"17"}]}"""),
-                CharacterResource.ItemEquipment, "a", date);
-        }
+        await Save(store, (1, 1000), (null, 1100), (1, 1200));
         var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
         using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
         await model.LoadAsync();
 
-        Assert.All(model.Rows!, row => Assert.Null(row.CauseText));
-        Assert.Null(model.Summary?.SkippedText);
+        Assert.Equal((null, null), (model.Rows![1].PowerChange, model.Rows[1].CauseText));
+        Assert.Equal(("+200 (+20.0%)", "전투력은 26.10.1 기록과 비교"), (model.Rows[0].PowerChange, model.Rows[0].GapText));
+        Assert.False(model.Presets.HasChoice);
     }
 
     [Fact]

@@ -205,7 +205,7 @@ public class BackfillTests : StoreTests
             ],
             Details("a"));
         Assert.True((await store.BackfillPlanAsync("a", first, Last)).IsEmpty);
-        Assert.Equal(0, await store.PowerDetailDaysAsync("a"));
+        Assert.Empty(await store.PowerDetailDaysAsync("a"));
 
         var seen = server.Requests.Count;
         level = 230;

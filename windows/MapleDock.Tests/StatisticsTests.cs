@@ -45,4 +45,21 @@ public class StatisticsTests
         Assert.Equal([2, 1, 0, 0], statistics.Grades.Select(grade => grade.Potential));
         Assert.Equal([0, 0, 2, 0], statistics.Grades.Select(grade => grade.AdditionalPotential));
     }
+
+    [Fact]
+    public void 전투력은_프리셋마다_나눈다()
+    {
+        (int? Preset, long? Power)[] days = [(2, 500), (1, 1000), (null, 9999), (1, null), (2, 450), (1, 1200), (1, 1100)];
+        List<DailyRecord> records = [.. days.Select((day, index) => new DailyRecord(First.AddDays(index), 260, 0, day.Power, day.Preset))];
+
+        var powers = PresetPower.From(records);
+        Assert.Equal([1, 2], powers.Select(power => power.Preset));
+        Assert.Equal((1000, 1100, 1200), (powers[0].First, powers[0].Last, powers[0].Highest));
+        Assert.Equal([First, First.AddDays(4)], powers[1].Records.Select(record => record.Date));
+        Assert.Equal([records[2]], PresetPower.Unknown(records));
+        Assert.Equal([1, 2], PresetPower.Choices(records));
+        // 전투력을 모르는 날과 번호를 모르는 날만 더 있으면 고를 것이 없다.
+        Assert.Empty(PresetPower.Choices(records.Where(record => record.Preset != 2)));
+        Assert.Empty(PresetPower.From([]));
+    }
 }

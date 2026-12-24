@@ -33,6 +33,7 @@
   - 일정 이름: `SchedulerNames.Shorten`. 거르기 전의 묶음을 통째로 넘겨야 필터를 바꿔도 이름이 그대로다.
   - 장비: `ItemEquipment` 의 `Preset`, `PresetTitle`, `DifferenceText`, `ComparePresets`, 칸의 점은 `EquippedItem.IsSameGear`, 상세와 옵션 표는 `ItemDetail.From`. 색은 등급 이름을 보고 웹에서 정한다. `Equipment/EquipmentSlots.cs` 와 `Overview/StatGroup.cs` 는 웹이 연결해 쓰므로 옮기지 않았다.
 - **기록 탭에 쓸 것을 떼었다:** 날끼리 견주기(`DayLog.From`), 응답에서 값 뽑기(`DaySummary`, `LevelText`), 심볼·HEXA 를 더 받을 날(`PowerDetail.From`)이 SQLite 를 모르고, 기록 탭의 글은 `History/HistoryText.cs` 를 연결해 쓰면 된다. Core 의 internal 도 웹에 열었다. 쓰는 법은 [web-tabs/history.md](web-tabs/history.md#앱-쪽에-부탁할-것)에 있다.
+- **성장과 기록의 전투력을 프리셋별로 나눴다:** 선, 요약, 고르는 칸의 규칙은 Core 의 `PresetPower` 와 `DayLog` 에 있고, 글은 `Growth/PresetPowerText.cs` 와 `History/HistoryText.cs` 를 연결해 쓴다. 정한 것에 없어 만들면서 고른 것은 [web-tabs/history.md](web-tabs/history.md#프리셋별로-나누기-2026-12-24-결정)에 적었다.
 - **보스컷의 출처 글이 터치에도 맞다:** "마우스를 올리거나 칸을 누르면"으로 고쳤다(`BossCutText.Source`).
 - **일정은 오래되면 다시 받는다:** 탭을 열거나 창으로 돌아올 때 15분이 지났으면 일정 한 건만 부른다. 웹도 같은 규칙이면 된다.
 
@@ -67,8 +68,7 @@
 
 1. 캐릭터 점검이 받지 않은 자료를 늘 알리게 한다. 지금은 다른 결과가 하나라도 있으면 그 말이 빠진다. 한벌옷을 "하의 비어 있음"으로 잘못 알리는지도 실제 응답으로 본다
 2. 성장·기록에서 빠진 며칠을 자동으로 채운다. 이미 채운 적이 있는 캐릭터의 최근 일주일만
-3. 성장의 전투력을 프리셋별로 나눈다. 규칙은 Core 에 두고 웹의 성장 탭과 함께 쓴다([정한 것](web-tabs/history.md#프리셋별로-나누기-2026-12-24-결정))
-4. 새 API 값(무기의 소울 잠재능력, 어센틱 스펙트럼)을 읽는다. 스펙트럼은 `DailyHistory.SummaryVersion` 을 올려야 해서, 기록을 다시 요약하는 동안(2명의 3년치로 약 8초) 비어 보이지 않게 안내를 먼저 넣는다
+3. 새 API 값(무기의 소울 잠재능력, 어센틱 스펙트럼)을 읽는다. 스펙트럼은 `DailyHistory.SummaryVersion` 을 올려야 해서, 기록을 다시 요약하는 동안(2명의 3년치로 약 8초) 비어 보이지 않게 안내를 먼저 넣는다
 
 **함께 쓰는 코드**
 

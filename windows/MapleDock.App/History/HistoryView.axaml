@@ -21,6 +21,15 @@
       <Setter Property="Grid.Row" Value="1" />
       <Setter Property="Margin" Value="0,4,0,0" />
     </Style>
+    <!-- 가장 크게 오른 날의 까닭도 좁으면 아랫줄에 쓴다. -->
+    <Style Selector="TextBlock.cause">
+      <Setter Property="Grid.Column" Value="2" />
+    </Style>
+    <Style Selector="history|HistoryView.narrow TextBlock.cause">
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="Grid.Row" Value="1" />
+    </Style>
   </UserControl.Styles>
   <Grid>
     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Spacing="8"
@@ -32,6 +41,8 @@
 
     <ScrollViewer IsVisible="{Binding HasRows}">
       <StackPanel Margin="16" Spacing="12">
+        <shared:PresetChoiceView DataContext="{Binding Presets}" />
+
         <!-- 기록이 있는 기간에 전투력이 무엇 때문에 얼마나 달라졌는지. -->
         <Border x:Name="PowerSummary" Classes="panel" IsVisible="{Binding Summary, Converter={x:Static ObjectConverters.IsNotNull}}">
           <StackPanel Spacing="16">
@@ -39,26 +50,35 @@
               <TextBlock Classes="section" Text="전투력 변화" />
               <TextBlock Grid.Column="1" Classes="muted number" Text="{Binding Summary?.PeriodText}" VerticalAlignment="Center" />
             </Grid>
-            <WrapPanel>
-              <StackPanel Spacing="2" Margin="0,0,40,8">
-                <TextBlock Classes="secondary" FontSize="12" Text="합계" />
-                <TextBlock x:Name="PowerTotal" Classes="number" FontSize="24" FontWeight="SemiBold"
-                           Text="{Binding Summary?.TotalText}" Foreground="{Binding Summary?.Total, Converter={x:Static shared:ThemeBrushes.Change}}" />
-              </StackPanel>
-              <ItemsControl ItemsSource="{Binding Summary?.Shares}" VerticalAlignment="Bottom">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="history:PowerShareModel">
-                    <StackPanel Spacing="2" Margin="0,0,32,8">
+            <ItemsControl ItemsSource="{Binding Summary?.Totals}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="history:PowerTotalModel">
+                  <WrapPanel>
+                    <StackPanel Spacing="2" Margin="0,0,40,8">
                       <TextBlock Classes="secondary" FontSize="12" Text="{Binding Caption}" />
-                      <TextBlock Classes="number" FontSize="16" Text="{Binding Text}" />
+                      <TextBlock Classes="number" FontSize="24" FontWeight="SemiBold" Text="{Binding TotalText}"
+                                 Foreground="{Binding Total, Converter={x:Static shared:ThemeBrushes.Change}}" />
                     </StackPanel>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </WrapPanel>
+                    <ItemsControl ItemsSource="{Binding Shares}" VerticalAlignment="Bottom">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="history:PowerShareModel">
+                          <StackPanel Spacing="2" Margin="0,0,32,8">
+                            <TextBlock Classes="secondary" FontSize="12" Text="{Binding Caption}" />
+                            <TextBlock Classes="number" FontSize="16" Text="{Binding Text}" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </WrapPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
             <StackPanel Spacing="8" IsVisible="{Binding Summary?.HasLargest}">
               <Border Height="1" Background="{StaticResource LineBrush}" />
@@ -69,10 +89,10 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="history:LargestGainModel">
-                    <Grid ColumnDefinitions="80,Auto,*" ColumnSpacing="14">
+                    <Grid ColumnDefinitions="80,Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="14">
                       <TextBlock Classes="secondary number" Text="{Binding DateText}" />
                       <TextBlock Grid.Column="1" Classes="number" Text="{Binding ChangeText}" Foreground="{StaticResource GainBrush}" />
-                      <TextBlock Grid.Column="2" Text="{Binding CauseText}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="cause" Text="{Binding CauseText}" ToolTip.Tip="{Binding CauseText}" TextTrimming="CharacterEllipsis" />
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>

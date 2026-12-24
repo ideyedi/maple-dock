@@ -18,8 +18,12 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     /// <summary>줄을 한꺼번에 다 그리면 몇 년치 기록에서 탭이 늦게 열린다. 이만큼씩 보인다.</summary>
     internal const int PageSize = 60;
 
+    private IReadOnlyList<DayLog> logs = [];
+    private HashSet<GameDate> missing = [];
     private IReadOnlyList<DayRowModel> all = [];
     private int shown = PageSize;
+
+    public PresetChoice Presets { get; }
 
     [ObservableProperty]
     public partial IReadOnlyList<DayRowModel>? Rows { get; private set; }
@@ -66,6 +70,11 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
         this.store = store;
         this.runner = runner;
         this.openDay = openDay;
+        Presets = new PresetChoice(() =>
+        {
+            shown = PageSize;
+            ApplyPreset();
+        });
         this.runner.PropertyChanged += OnRunnerChanged;
     }
 
@@ -73,13 +82,12 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     {
         try
         {
-            var logs = await store.DayLogsAsync(ocid);
-            MissingText = HistorySummary.MissingText(await store.PowerDetailDaysAsync(ocid));
-            all = [.. logs.Select(DayRowModel.From)];
-            IsEmpty = all.Count == 0;
-            HasRows = all.Count > 0;
-            Summary = HistorySummary.From(logs);
-            ApplyFilter();
+            logs = await store.DayLogsAsync(ocid);
+            missing = await store.PowerDetailDaysAsync(ocid);
+            IsEmpty = logs.Count == 0;
+            HasRows = logs.Count > 0;
+            Presets.Update(PresetPower.Choices(logs.Select(log => log.Record)));
+            ApplyPreset();
             Error = null;
         }
         catch (Exception error)
@@ -108,6 +116,16 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     private void ShowMore()
     {
         shown += PageSize * 2;
+        ApplyFilter();
+    }
+
+    private void ApplyPreset()
+    {
+        var preset = Presets.Selected;
+        var visible = DayLog.ForPreset(logs, preset);
+        all = [.. visible.Select(log => DayRowModel.From(log, preset))];
+        Summary = HistorySummary.From(visible, preset);
+        MissingText = HistorySummary.MissingText(visible.Count(log => missing.Contains(log.Record.Date) && (preset is null || log.Record.Preset == preset)));
         ApplyFilter();
     }
 

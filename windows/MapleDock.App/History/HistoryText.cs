@@ -16,33 +16,51 @@ internal sealed record ChangeLineModel(string Label, string Title, IReadOnlyList
 /// <summary>원인 하나로 달라진 전투력.</summary>
 internal sealed record PowerShareModel(string Caption, string Text);
 
+/// <summary>한 프리셋의 합계와 원인별 합.</summary>
+/// <param name="Total">글자색을 고를 값.</param>
+internal sealed record PowerTotalModel(string Caption, long Total, string TotalText, IReadOnlyList<PowerShareModel> Shares);
+
 /// <summary>가장 크게 오른 날 한 줄.</summary>
 internal sealed record LargestGainModel(GameDate Date, string DateText, string ChangeText, string CauseText);
 
 /// <summary>기록이 있는 기간의 전투력 변화.</summary>
-/// <param name="Total">글자색을 고를 값.</param>
-/// <param name="SkippedText">프리셋이 바뀌어 합계에서 빠진 날이 있으면 그 수. 추이 그래프의 처음·끝 차이와 합계가 다른 까닭이다.</param>
+/// <param name="Totals">견준 날이 있는 프리셋마다 한 줄. 서로 다른 프리셋의 것은 더하지 않는다.</param>
+/// <param name="SkippedText">바로 앞이 아닌 기록과 견준 날이 있으면 그 수. 그런 날의 심볼·HEXA 는 따로 받지 않아 원인을 다 알지 못한다.</param>
 internal sealed record HistorySummary(
-    string PeriodText, long Total, string TotalText, IReadOnlyList<PowerShareModel> Shares, string? SkippedText, IReadOnlyList<LargestGainModel> Largest)
+    string PeriodText, IReadOnlyList<PowerTotalModel> Totals, string? SkippedText, IReadOnlyList<LargestGainModel> Largest)
 {
-    public const string Note = "앞 기록과 같은 프리셋인 날끼리만 견줍니다. 유니온·어빌리티·스킬처럼 기록에 남지 않는 변화는 '그 밖'에 들어갑니다.";
+    public const string Note = "전투력은 같은 프리셋의 앞 기록과 견줍니다. 유니온·어빌리티·스킬처럼 기록에 남지 않는 변화는 '그 밖'에 들어갑니다.";
 
     public bool HasLargest => Largest.Count > 0;
 
     /// <summary>견줄 수 있는 날이 하나도 없으면 숫자가 모두 0 이라 보일 것이 없다. 그때는 null.</summary>
-    /// <param name="logs">최근 날짜부터.</param>
-    public static HistorySummary? From(IReadOnlyList<DayLog> logs)
+    /// <param name="logs">최근 날짜부터. 프리셋을 골랐으면 <see cref="DayLog.ForPreset"/> 로 거른 것이다.</param>
+    /// <param name="preset">고른 프리셋. 전체면 null.</param>
+    public static HistorySummary? From(IReadOnlyList<DayLog> logs, int? preset)
     {
-        if (!logs.Any(log => PowerGain.From(log) is not null)) return null;
-        var summary = PowerGainSummary.From(logs);
-        var skipped = logs.Count(PowerGain.IsPresetSwitch);
+        List<DayLog> changed = [.. logs.Where(log => log.Gain is not null)];
+        if (changed.Count == 0) return null;
+        List<GameDate> dates = [.. logs.Where(log => preset is null || log.Record.Preset == preset).Select(log => log.Record.Date)];
+        var skipped = changed.Count(log => log.SkipsForPower);
+        // 프리셋이 여럿일 때만 어느 프리셋의 것인지 적는다.
+        var isMixed = preset is null && PresetPower.Choices(logs.Select(log => log.Record)).Count > 0;
         return new HistorySummary(
-            $"{logs[^1].Record.Date.ShortText()} ~ {logs[0].Record.Date.ShortText()}",
-            summary.Total,
-            PowerWording.Signed(summary.Total),
-            [.. summary.Shares.Select(share => new PowerShareModel(PowerWording.Caption(share), PowerWording.Signed(share.Change)))],
-            skipped > 0 ? $"프리셋이 바뀐 {skipped}일은 합계에 넣지 않았습니다." : null,
-            [.. summary.Largest.Select(gain => new LargestGainModel(gain.Date, gain.Date.ShortText(), PowerWording.Change(gain), PowerWording.Cause(gain)))]);
+            $"{dates[^1].ShortText()} ~ {dates[0].ShortText()}",
+            [
+                .. logs.Where(log => log.PowerSince is not null).GroupBy(log => log.Record.Preset).OrderBy(group => group.Key).Select(group =>
+                {
+                    var summary = PowerGainSummary.From(group);
+                    return new PowerTotalModel(
+                        isMixed ? $"프리셋 {group.Key} 합계" : "합계", summary.Total, PowerWording.Signed(summary.Total),
+                        [.. summary.Shares.Select(share => new PowerShareModel(PowerWording.Caption(share), PowerWording.Signed(share.Change)))]);
+                }),
+            ],
+            skipped > 0 ? $"바로 앞이 아닌 기록과 견준 {skipped}일은 심볼·HEXA 기록을 받지 않아 원인에서 빠졌을 수 있습니다." : null,
+            [
+                .. PowerGainSummary.From(changed).Largest.Select(gain => new LargestGainModel(
+                    gain.Date, gain.Date.ShortText(), PowerWording.Change(gain),
+                    (isMixed ? $"프리셋 {gain.Preset} · " : "") + PowerWording.Cause(gain))),
+            ]);
     }
 
     /// <summary>심볼·HEXA 기록을 받지 않아 원인을 다 알지 못하는 날이 있으면 채우는 법을 알린다.</summary>
@@ -71,7 +89,8 @@ internal sealed class DayRowModel
     public bool HasGap => GapText is not null;
     public bool HasPresetChange => PresetChange is not null;
 
-    public static DayRowModel From(DayLog log)
+    /// <param name="preset">고른 프리셋. 전체면 null.</param>
+    public static DayRowModel From(DayLog log, int? preset)
     {
         var record = log.Record;
         var levelText = record.Level is { } level
@@ -80,24 +99,32 @@ internal sealed class DayRowModel
                 : $"Lv. {level}"
             : "-";
 
-        var gain = PowerGain.From(log);
+        var gain = log.Gain;
 
         string? presetChange = log.Previous?.Preset is { } oldPreset && record.Preset is { } newPreset && oldPreset != newPreset
             ? $"{oldPreset} → {newPreset}"
             : null;
 
-        string? gap = log.Previous is null
-            ? "첫 기록"
-            : log.Previous.Date.AddDays(1) == record.Date ? null : $"{log.Previous.Date.ShortText()} 기록과 비교";
+        List<string> gaps = [];
+        if (log.Previous is null) gaps.Add("첫 기록");
+        else if (log.Previous.Date.AddDays(1) != record.Date) gaps.Add($"{log.Previous.Date.ShortText()} 기록과 비교");
+        if (gain is not null && log.SkipsForPower) gaps.Add($"전투력은 {log.PowerSince?.ShortText()} 기록과 비교");
 
-        // 그날 바뀐 것이 하나뿐이면 달라진 전투력을 그 줄에 붙인다. 여럿이면 어느 것의 몫인지 가를 수 없다.
+        // 달라진 까닭이 하나뿐이고 그것이 이날의 줄에 있으면, 달라진 전투력을 그 줄에 붙인다. 여럿이면 어느 것의 몫인지 가를 수 없다.
+        // 더 앞의 기록과 견준 날의 변경은 이날의 줄과 다른 것이라 붙지 않고 머리줄에 나온다.
         object? only = gain switch
         {
-            { Cause: PowerCause.Gear, Gear: [var gear] } => gear,
-            { Cause: PowerCause.Symbol } when log.Symbols is [var symbol] => symbol,
-            { Cause: PowerCause.Hexa } when log.Hexa is [var core] => core,
+            { Cause: PowerCause.Gear, Gear: [var gear] } when log.Gear.Any(change => ReferenceEquals(change, gear)) => gear,
+            { Cause: PowerCause.Symbol } when ReferenceEquals(gain.Symbols, log.Symbols) && log.Symbols is [var symbol] => symbol,
+            { Cause: PowerCause.Hexa } when ReferenceEquals(gain.Hexa, log.Hexa) && log.Hexa is [var core] => core,
             _ => null,
         };
+
+        // 전투력의 증감이 비는 까닭.
+        string? noGain = record.Preset is not { } applied ? null
+            : preset is not null && applied != preset ? $"프리셋 {applied} 적용 중"
+            : record.CombatPower is not null && log.PowerSince is null && log.Previous is not null ? $"프리셋 {applied}의 첫 기록"
+            : null;
 
         return new DayRowModel
         {
@@ -108,11 +135,8 @@ internal sealed class DayRowModel
             PowerChange = gain is null ? null : PowerWording.Change(gain),
             PowerDelta = gain?.Change ?? 0,
             // 하나뿐인 변경은 아래 줄에 전투력과 함께 나오므로 머리줄에서 되풀이하지 않는다.
-            CauseText = gain is not null
-                ? only is not null ? null : PowerWording.Cause(gain)
-                // 전투력은 적용 중인 프리셋의 값이라, 프리셋이 바뀐 날의 차이는 성장으로 치지 않는다. 숫자가 비는 까닭을 적는다.
-                : PowerGain.IsPresetSwitch(log) ? "프리셋이 바뀌어 견주지 않음" : null,
-            GapText = gap,
+            CauseText = gain is null ? noGain : only is null ? PowerWording.Cause(gain) : null,
+            GapText = gaps.Count > 0 ? string.Join(" · ", gaps) : null,
             PresetChange = presetChange,
             Changes =
             [

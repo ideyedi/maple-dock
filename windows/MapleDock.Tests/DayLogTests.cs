@@ -100,7 +100,7 @@ public class DayLogTests : StoreTests
         await SaveDay(store, Day, 260, 1000, Body([boss17, hunt]));
         await SaveDay(store, Day.AddDays(1), 260, 1200, Body([boss18, hunt]));
         await SaveDay(store, Day.AddDays(2), 261, 1250, Body([boss18, hunt]));
-        // 프리셋을 바꾼 날은 견주지 않는다. 그 뒤로는 2번 프리셋끼리 견준다.
+        // 2번 프리셋의 첫 기록은 견줄 것이 없다. 그 뒤로는 2번 프리셋끼리 견준다.
         await SaveDay(store, Day.AddDays(3), 261, 700, Body([boss18, hunt], preset: 2));
         await SaveDay(store, Day.AddDays(4), 261, 760, Body([boss18, hunt], preset: 2));
         // 적용하지 않은 프리셋의 장비만 바뀌었으면 장비 때문으로 보지 않는다.
@@ -108,7 +108,7 @@ public class DayLogTests : StoreTests
         await SaveDay(store, Day.AddDays(6), 261, 900, Body([boss17, hunt2], preset: 2));
 
         var logs = await store.DayLogsAsync("a");
-        var gains = logs.Select(PowerGain.From).Reverse().ToList();
+        var gains = logs.Select(log => log.Gain).Reverse().ToList();
         Assert.Null(gains[0]);
         Assert.Equal((200, PowerCause.Gear, 20.0), (gains[1]!.Change, gains[1]!.Cause, gains[1]!.Percent));
         Assert.Equal("검", Assert.Single(gains[1]!.Gear).After?.Name);
@@ -125,6 +125,64 @@ public class DayLogTests : StoreTests
             [new PowerShare(PowerCause.Gear, 350, 2), new PowerShare(PowerCause.Level, 50, 1), new PowerShare(PowerCause.Other, 50, 2)],
             summary.Shares);
         Assert.Equal([Day.AddDays(1), Day.AddDays(6)], summary.Largest.Select(gain => gain.Date));
+    }
+
+    [Fact]
+    public async Task 돌아온_날은_같은_프리셋의_앞_기록과_견준다()
+    {
+        string[] boss17 = [Item("무기", "검", 17)], boss18 = [Item("무기", "검", 18)], hunt = [Item("무기", "사냥 검")];
+        var store = Open();
+        await SaveDay(store, Day, 260, 1000, Body([boss17, hunt]));
+        // 2번을 쓰는 동안 1번의 무기를 강화하고 레벨이 오른다.
+        await SaveDay(store, Day.AddDays(1), 260, 400, Body([boss18, hunt], preset: 2));
+        await SaveDay(store, Day.AddDays(2), 261, 410, Body([boss18, hunt], preset: 2));
+        // 번호가 비어 온 날은 어느 프리셋의 앞 기록도 되지 않는다.
+        await SaveDay(store, Day.AddDays(3), 261, 5000, """{"preset_no":null}""");
+        await SaveDay(store, Day.AddDays(4), 261, 1300, Body([boss18, hunt]));
+        await SaveDay(store, Day.AddDays(5), 261, 410, Body([boss18, hunt], preset: 2));
+
+        var logs = await store.DayLogsAsync("a");
+        logs.Reverse();
+        Assert.Equal([null, null, Day.AddDays(1), null, Day, Day.AddDays(2)], logs.Select(log => log.PowerSince));
+        Assert.Equal([false, false, false, false, true, true], logs.Select(log => log.SkipsForPower));
+        var back = logs[4].Gain!;
+        Assert.Equal((1, 300, 1000), (back.Preset, back.Change, back.Before));
+        // 그 사이에 바뀐 것이 모두 까닭이다. 이날 바로 앞 기록에서 바뀐 장비는 없다.
+        Assert.Equal([PowerCause.Gear, PowerCause.Level], back.Causes);
+        Assert.Equal((17, 18), (back.Gear[0].Before!.Starforce, back.Gear[0].After!.Starforce));
+        Assert.Empty(logs[4].Gear);
+        // 돌아왔지만 그대로다.
+        Assert.Null(logs[5].Gain);
+
+        // 프리셋의 합은 그 프리셋의 처음과 끝의 차이다.
+        foreach (var power in PresetPower.From(logs.Select(log => log.Record)))
+        {
+            Assert.Equal(power.Last - power.First, PowerGainSummary.From(logs.Where(log => log.Record.Preset == power.Preset)).Total);
+        }
+
+        // 돌아온 날의 심볼·HEXA 는 받지 않아 호출이 늘지 않는다. 바로 앞과 견준 하루와 그 앞날만 받는다.
+        Assert.Equal([Day.AddDays(2), Day.AddDays(1)], (await store.PowerDetailsAsync("a", Day, Day.AddDays(5), Day)).Select(detail => detail.Date));
+    }
+
+    [Fact]
+    public async Task 프리셋_하나만_보면_적용한_날과_그_장비가_바뀐_날이_남는다()
+    {
+        string[] boss17 = [Item("무기", "검", 17)], boss18 = [Item("무기", "검", 18)], hunt = [Item("무기", "사냥 검")], hunt2 = [Item("무기", "새 사냥 검")];
+        var store = Open();
+        await SaveDay(store, Day, 260, 1000, Body([boss17, hunt]));
+        await SaveDay(store, Day.AddDays(1), 260, 1200, Body([boss18, hunt2]));
+        await SaveDay(store, Day.AddDays(2), 260, 1250, Body([boss18, hunt2]));
+        await SaveDay(store, Day.AddDays(3), 260, 500, Body([boss18, hunt2], preset: 2));
+
+        var logs = await store.DayLogsAsync("a");
+        Assert.Same(logs, DayLog.ForPreset(logs, null));
+        var hunting = DayLog.ForPreset(logs, 2);
+        Assert.Equal([Day.AddDays(3), Day.AddDays(1)], hunting.Select(log => log.Record.Date));
+        Assert.Equal(500, hunting[0].Record.CombatPower);
+        // 적용하지 않은 날의 전투력은 다른 프리셋의 것이다.
+        Assert.Equal((null, null), (hunting[1].Record.CombatPower, hunting[1].Gain));
+        Assert.Equal("새 사냥 검", Assert.Single(hunting[1].Gear).After?.Name);
+        Assert.Equal([1], Assert.Single(DayLog.ForPreset(logs, 1)[1].Gear).Presets);
     }
 
     private static string Symbols(params (string Name, int Level)[] symbols) =>
@@ -160,7 +218,7 @@ public class DayLogTests : StoreTests
 
         var logs = await store.DayLogsAsync("a");
         logs.Reverse();
-        Assert.Equal([PowerCause.Gear, PowerCause.Level], PowerGain.From(logs[1])!.Causes);
+        Assert.Equal([PowerCause.Gear, PowerCause.Level], logs[1].Gain!.Causes);
         Assert.Equal([new LevelChange("어센틱심볼 : 세르니움", 5, 6)], logs[2].Symbols);
         Assert.Equal(
             [new LevelChange("마스터리", null, 1), new LevelChange("오리진", 1, 2), new LevelChange("HEXA 스탯 1 보스 데미지", 3, 4)],

@@ -103,5 +103,7 @@ internal static class ThemeBrushes
         _ => ChartLine,
     };
 
+    public static readonly FuncValueConverter<int?, IBrush> PresetToBrush = new(Preset);
+
     public static IBrush CountBrush(int count) => count == 0 ? Secondary : Primary;
 }
