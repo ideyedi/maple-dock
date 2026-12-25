@@ -39,7 +39,7 @@
     <Style Selector="Grid.tight Border.tab Grid.face"><Setter Property="Margin" Value="4,0" /></Style>
     <Style Selector="Grid.tight StackPanel.tabs"><Setter Property="Spacing" Value="0" /></Style>
   </UserControl.Styles>
-  <DockPanel>
+  <DockPanel shared:FocusKeeper.IsGroup="True">
     <Grid x:Name="Bar" DockPanel.Dock="Top" Height="48" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="12,0">
       <ItemsControl x:Name="Tabs" ItemsSource="{Binding PageTabs}" VerticalAlignment="Center">
         <ItemsControl.ItemsPanel>
@@ -47,7 +47,7 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="characters:CharacterPageTab">
-            <Button Classes="ghost tab" Padding="0" BorderThickness="0" Tag="{Binding Page}" Click="OnSelectPage"
+            <Button Classes="ghost tab" Classes.selected="{Binding IsSelected}" Padding="0" BorderThickness="0" Tag="{Binding Page}" Click="OnSelectPage"
                     AutomationProperties.Name="{Binding AccessibleName}" ToolTip.Tip="{Binding Title}">
               <Border Classes="tab" Background="{Binding Background}">
                 <Panel>
@@ -98,7 +98,7 @@
     </Border>
     <Border DockPanel.Dock="Top" Padding="8,4" Background="{StaticResource SurfaceBrush}"
             CornerRadius="8" Margin="16,0,16,8" IsVisible="{Binding ShowsDayBar}">
-      <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="8">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="8" shared:FocusKeeper.IsGroup="True">
         <Button AutomationProperties.Name="앞 기록" Classes="ghost icon" Command="{Binding ShowEarlierDayCommand}" IsEnabled="{Binding CanShowEarlierDay}" ToolTip.Tip="앞 기록">
           <shared:LineIcon Data="{StaticResource ChevronLeftIcon}" />
         </Button>

@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using MapleDock.App.Settings;
+using MapleDock.App.Shared;
 
 namespace MapleDock.App;
 
@@ -31,6 +32,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        FocusKeeper.Attach(this);
         PositionChanged += (_, _) => RememberNormal();
         Resized += (_, _) => RememberNormal();
         Activated += async (_, _) =>

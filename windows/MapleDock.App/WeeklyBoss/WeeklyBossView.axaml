@@ -45,7 +45,7 @@
     <Style Selector="weekly|WeeklyBossView.narrow StackPanel.progress ProgressBar"><Setter Property="IsVisible" Value="False" /></Style>
   </UserControl.Styles>
   <DockPanel>
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,16,16,0" MinHeight="32">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,16,16,0" MinHeight="32" shared:FocusKeeper.IsGroup="True">
       <WrapPanel ItemSpacing="12" VerticalAlignment="Center">
         <TextBlock Classes="title" Text="{x:Static models:WeeklyBossText.Title}" VerticalAlignment="Center" />
         <TextBlock Classes="muted" Text="{x:Static models:WeeklyBossText.Subtitle}" TextWrapping="Wrap" VerticalAlignment="Center" />

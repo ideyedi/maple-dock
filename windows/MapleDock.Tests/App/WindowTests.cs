@@ -13,6 +13,7 @@ using MapleDock.App.Hexa;
 using MapleDock.App.News;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
+using MapleDock.App.Shared;
 using MapleDock.App.Update;
 using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
@@ -418,6 +419,7 @@ public class WindowTests : StoreTests
         var view = new LoadoutView { DataContext = new LoadoutModel(new Loadout(null, null, null), new UnionCheck(null, null, null, null), command) };
         var other = new Button();
         var window = new Window { Width = 1000, Height = 700, Content = new StackPanel { Children = { other, view } } };
+        FocusKeeper.Attach(window);
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var button = Find<Button>(window, "FetchButton")!;

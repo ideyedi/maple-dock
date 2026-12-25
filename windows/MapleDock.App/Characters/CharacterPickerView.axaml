@@ -69,7 +69,7 @@
                             HorizontalAlignment="Left" VerticalAlignment="Top" ToolTip.Tip="{Binding Item.Character.World}"
                             IsVisible="{Binding Item.WorldImage, Converter={x:Static ObjectConverters.IsNotNull}}"
                             RenderOptions.BitmapInterpolationMode="None" />
-        <Button Classes="ghost star" Classes.main="{Binding Item.IsMain}" Content="{Binding StarGlyph}" FontSize="15" Padding="7,4" Margin="4"
+        <Button Classes="ghost star" Classes.main="{Binding Item.IsMain}" Tag="{Binding Item.Character.Ocid}" Content="{Binding StarGlyph}" FontSize="15" Padding="7,4" Margin="4"
                 HorizontalAlignment="Right" VerticalAlignment="Top" Click="OnToggleMain"
                 AutomationProperties.Name="{Binding Item.MainMenuText}" ToolTip.Tip="{Binding Item.MainMenuText}" />
       </Grid>
