@@ -84,6 +84,8 @@ internal sealed class PackedDays
     private const int MaxUnpacked = 64 * 1024 * 1024;
 
     private readonly byte[][] items;
+    /// <summary>한 번 푼 장비. 한 곳만 바뀐 날에도 세 프리셋의 75벌이 모두 와, 날마다 다시 풀면 3년치에 메모리를 수백 MB 쓴다.</summary>
+    private readonly (string Slot, GearState State)?[] gearItems;
     private readonly ArrayBufferWriter<byte> body = new();
     private readonly Part<(int?, double?)> level;
     private readonly Part<long?> power;
@@ -95,10 +97,11 @@ internal sealed class PackedDays
     {
         if (records.OptionalObject("items") is not { ValueKind: JsonValueKind.Array } list || list.GetArrayLength() > Fragments.MaxRecordsObjects) throw new JsonException();
         items = [.. list.EnumerateArray().Select(item => JsonMarshal.GetRawUtf8Value(item).ToArray())];
+        gearItems = new (string, GearState)?[items.Length];
         level = new(this, DaySummary.Level, "character_level", "character_exp_rate");
         power = new(this, DaySummary.CombatPower, "final_stat");
         stats = new(this, day => StatText.Read(day, "stats"), "stats");
-        gear = new(this, DaySummary.Gear, "preset_no", "item_equipment_preset_1", "item_equipment_preset_2", "item_equipment_preset_3");
+        gear = new(this, ReadGear, "preset_no", "item_equipment_preset_1", "item_equipment_preset_2", "item_equipment_preset_3");
         symbols = new(this, LevelText.Symbols, "symbol");
         cores = new(this, LevelText.Cores, "character_hexa_core_equipment");
         hexaStats = new(this, LevelText.Stats, "character_hexa_stat_core", "character_hexa_stat_core_2", "character_hexa_stat_core_3", "character_hexa_stat_core_4");
@@ -113,8 +116,30 @@ internal sealed class PackedDays
         return new DayState(new DailyRecord(date, number, rate, power.Read(day), preset), worn, symbols.Read(day), cores.Read(day), hexaStats.Read(day), stats.Read(day));
     }
 
+    /// <summary>번호 그대로 읽는다. 풀리지 않는 장비가 있으면 그날의 장비를 통째로 모르는 것으로 둔다.</summary>
+    private (int?, List<GearItem>?) ReadGear(JsonElement day, List<(string Name, JsonElement Value)> fields)
+    {
+        unpacked += fields.Where(field => field.Value.ValueKind == JsonValueKind.Array).Sum(field => Unpack(field.Value).Sum(item => (long)item.Length));
+        try
+        {
+            return DaySummary.Gear(day, number =>
+            {
+                var at = number.GetInt32();
+                return gearItems[at] ??= JsonReading.Parse(items[at], GearItem.ReadState);
+            });
+        }
+        catch (JsonException)
+        {
+            return default;
+        }
+    }
+
+    /// <summary>번호가 가리키는 항목들. 번호가 어긋나거나 너무 많으면 본문이 잘못된 것이다.</summary>
+    private List<byte[]> Unpack(JsonElement numbers) => numbers.GetArrayLength() > MaxList ? throw new JsonException()
+        : [.. numbers.EnumerateArray().Select(number => number.TryGetInt32(out var at) && at >= 0 && at < items.Length ? items[at] : throw new JsonException())];
+
     /// <summary>바이트 그대로 이어 붙인다. 글자로 바꾸어 이으면 장비가 자주 바뀐 3년치에서 메모리를 두 배로 쓴다.</summary>
-    private byte[] Unpack(IEnumerable<(string Name, JsonElement Value)> fields)
+    private byte[] Unpack(List<(string Name, JsonElement Value)> fields)
     {
         body.ResetWrittenCount();
         using var writer = new Utf8JsonWriter(body);
@@ -128,12 +153,8 @@ internal sealed class PackedDays
                 writer.WriteRawValue(JsonMarshal.GetRawUtf8Value(value), skipInputValidation: true);
                 continue;
             }
-            if (value.GetArrayLength() > MaxList) throw new JsonException();
             writer.WriteStartArray();
-            foreach (var number in value.EnumerateArray())
-            {
-                writer.WriteRawValue(number.TryGetInt32(out var at) && at >= 0 && at < items.Length ? items[at] : throw new JsonException(), skipInputValidation: true);
-            }
+            foreach (var item in Unpack(value)) writer.WriteRawValue(item, skipInputValidation: true);
             writer.WriteEndArray();
         }
         writer.WriteEndObject();
@@ -141,9 +162,19 @@ internal sealed class PackedDays
         return body.WrittenSpan.ToArray();
     }
 
-    /// <summary>응답 하나에서 온 필드들. 앞서 읽은 날과 번호가 같으면 다시 풀지 않는다. 그러면 장비도 같은 목록이라 <see cref="DayLog.From"/> 이 견주지 않는다.</summary>
-    private sealed class Part<T>(PackedDays days, Func<JsonElement, T> read, params string[] names)
+    private T? ReadUnpacked<T>(List<(string Name, JsonElement Value)> fields, Func<JsonElement, T> read)
     {
+        var body = Unpack(fields);
+        unpacked += body.Length;
+        return JsonReading.ParseOrDefault(body, read);
+    }
+
+    /// <summary>응답 하나에서 온 필드들. 앞서 읽은 날과 번호가 같으면 다시 풀지 않는다. 그러면 장비도 같은 목록이라 <see cref="DayLog.From"/> 이 견주지 않는다.</summary>
+    private sealed class Part<T>(PackedDays days, Func<JsonElement, List<(string Name, JsonElement Value)>, T?> read, params string[] names)
+    {
+        /// <summary>번호를 항목으로 되돌린 응답을 읽는다.</summary>
+        public Part(PackedDays days, Func<JsonElement, T> read, params string[] names) : this(days, (_, fields) => days.ReadUnpacked(fields, read), names) { }
+
         private string? last;
         private T? value;
 
@@ -153,9 +184,7 @@ internal sealed class PackedDays
             var numbers = string.Join('\n', fields.Select(field => $"{field.Name}{field.Value.GetRawText()}"));
             if (numbers == last || days.IsTooLarge) return value;
             last = numbers;
-            var body = days.Unpack(fields);
-            days.unpacked += body.Length;
-            value = JsonReading.ParseOrDefault(body, read);
+            value = read(day, fields);
             return value;
         }
     }

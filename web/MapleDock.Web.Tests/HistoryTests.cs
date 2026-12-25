@@ -291,6 +291,23 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         Assert.Equal([(null, 1000), (null, 1000)], logs.Select(log => (log.Record.Level, log.Record.CombatPower)));
     }
 
+    [Theory]
+    [InlineData("\"starforce\":\"18\"", "\"starforce\":\"\\ud800\"")]
+    [InlineData("\"item_name\":\"시험 지팡이\",\"starforce\":\"18\"", "\"starforce\":\"18\"")]
+    [InlineData("\"preset_no\":2", "\"preset_no\":\"\\ud800\"")]
+    [InlineData("\"preset_no\":2", "\"preset_no\":{}")]
+    public void 풀리지_않는_장비가_있으면_그날의_장비만_모르는_것으로_둔다(string from, string to)
+    {
+        var packed = Pack([Day(0, star: 19), Day(1, star: 18, preset: 2), Day(2)]).Replace("\\uC2DC\\uD5D8 \\uC9C0\\uD321\\uC774", "시험 지팡이");
+        Assert.Contains(from, packed);
+        var logs = Read(packed.Replace(from, to))!.Logs;
+        Assert.Equal([1, null, 1], logs.Select(log => log.Record.Preset));
+        Assert.Equal([1000, 1000, 1000], logs.Select(log => log.Record.CombatPower));
+        // 가운데 날을 건너뛰고 그 앞날과 견준다.
+        Assert.Equal([1, 0, 0], logs.Select(log => log.Gear.Count));
+        Assert.Equal(("17", "19"), ($"{logs[0].Gear[0].Before!.Starforce}", $"{logs[0].Gear[0].After!.Starforce}"));
+    }
+
     [Fact]
     public async Task 이_조각만_큰_본문을_받는다()
     {
@@ -363,6 +380,9 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         var gear = json.RootElement.GetProperty("days").EnumerateArray().Select(day => packed.Read(Latest, day).Gear).ToList();
         Assert.Same(gear[0], gear[1]);
         Assert.NotSame(gear[1], gear[2]);
+        // 다른 곳이 바뀐 날에도 그대로인 장비는 앞서 푼 것이다.
+        GearState Hunt(int at) => gear[at]!.Single(item => item.State.Name == "사냥 지팡이").State;
+        Assert.Same(Hunt(1), Hunt(2));
     }
 
     [Fact]

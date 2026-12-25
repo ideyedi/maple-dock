@@ -34,15 +34,16 @@ internal sealed record GearItem(string Slot, GearState State, IReadOnlyList<int>
     ];
 
     /// <summary>프리셋이 하나도 오지 않았으면 null.</summary>
-    public static List<GearItem>? Read(JsonElement json)
+    /// <param name="read">장비 하나를 읽는 법. 응답에서는 <see cref="ReadState"/> 다.</param>
+    public static List<GearItem>? Read(JsonElement json, Func<JsonElement, (string Slot, GearState State)> read)
     {
         List<(string, GearState)>[] presets =
-            [.. Enumerable.Range(1, 3).Select(number => json.OptionalItems($"item_equipment_preset_{number}", ReadState) ?? [])];
+            [.. Enumerable.Range(1, 3).Select(number => json.OptionalItems($"item_equipment_preset_{number}", read) ?? [])];
         return presets.Any(items => items.Count > 0) ? Group(presets) : null;
     }
 
     // 자리나 이름이 비면 그날 장비를 통째로 모르는 것으로 둔다. 그 장비만 빼면 벗은 것으로 남는다.
-    private static (string, GearState) ReadState(JsonElement json) => (
+    public static (string Slot, GearState State) ReadState(JsonElement json) => (
         json.Text("item_equipment_slot"),
         new GearState(
             json.Text("item_name"),

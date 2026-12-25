@@ -25,5 +25,9 @@ internal static class DaySummary
     }
 
     /// <summary><c>item-equipment</c> 의 적용 프리셋 번호와 세 프리셋의 장비.</summary>
-    public static (int? Preset, List<GearItem>? Gear) Gear(JsonElement json) => (json.OptionalInteger("preset_no"), GearItem.Read(json));
+    public static (int? Preset, List<GearItem>? Gear) Gear(JsonElement json) => Gear(json, GearItem.ReadState);
+
+    /// <param name="read">장비 하나를 읽는 법. 웹은 장비 대신 번호가 든 목록을 넘긴다.</param>
+    public static (int? Preset, List<GearItem>? Gear) Gear(JsonElement json, Func<JsonElement, (string Slot, GearState State)> read) =>
+        (json.OptionalInteger("preset_no"), GearItem.Read(json, read));
 }
