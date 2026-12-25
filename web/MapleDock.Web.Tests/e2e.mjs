@@ -400,7 +400,9 @@ ok("저장한 시각에 ocid 없음", await ev(`/^[\\[\\d,\\]]+$/.test(sessionSt
 
 // 본 캐릭터를 남겨 두기
 const go = async (i, name = `시험${i}`) => { await click("#switcher"); await click('#worlds [data-world=""]'); await click(`${card(i)} .pick`); return until(`[...document.querySelectorAll(".page:not([hidden]) h2")].some(x => x.checkVisibility() && x.textContent === "${name}")`); };
-const block = async (file, answer = ["Fetch.failRequest", { errorReason: "ConnectionFailed" }]) => { answering = answer; await cdp("Fetch.enable", { patterns: [{ urlPattern: `*/${file}` }] }); };
+/** 모듈은 오래 두고 쓰므로 비우지 않으면 부르지 않는다. */
+const hold = async file => { await cdp("Network.clearBrowserCache"); await cdp("Fetch.enable", { patterns: [{ urlPattern: `*/${file}` }] }); };
+const block = async (file, answer = ["Fetch.failRequest", { errorReason: "ConnectionFailed" }]) => { answering = answer; await hold(file); };
 const unblock = async () => { answering = undefined; await cdp("Fetch.disable"); };
 const posted = () => ours.filter(request => request.method === "POST");
 /** 넥슨과 우리 서버를 몇 번 불렀는지. */
@@ -1000,7 +1002,7 @@ for (const file of ["growth.js", "records.js", "days.js"]) {
 await block("history.js"); await visit(); await until(at("overview", "시험30")); await idle(); await open("history"); ok("history.js 가 없으면 기록에만 알림", await notice() === NOT_LOADED, await notice()); await open("growth"); ok("history.js 가 없어도 성장은 열림", await ev(at("growth", "시험30")) && await notice() === "", await notice()); await unblock();
 await seedDays(30, 1); await block("day.js"); await visit(); await until(at("overview", "시험30")); await idle(); await open("history"); await day.open(3); ok("day.js 가 없으면 알리고 최신 값을 대신 보이지 않음", await notice() === NOT_LOADED && await day.pages() === "" && await day.bar() === await day.dateOf(3), `${await notice()} ${await day.pages()} ${await day.bar()}`); await day.latest(); ok("day.js 가 없어도 최신 값으로 돌아감", await ev(at("overview", "시험30")) && await notice() === "" && await day.bar() === "", await notice()); await open("history"); ok("day.js 가 없어도 기록은 열림", await ev(at("history", "시험30")) && await notice() === "", await notice()); await unblock(); await cdp("Page.reload"); await until(at("history", "시험30")); await idle();
 const release = async () => { for (const requestId of held.splice(0)) await cdp("Fetch.continueRequest", { requestId }); await cdp("Fetch.disable"); };
-const hold = file => cdp("Fetch.enable", { patterns: [{ urlPattern: `*/${file}` }] }), isHeld = async () => { while (!held.length) await sleep(40); };
+const isHeld = async () => { while (!held.length) await sleep(40); };
 await visit(); await until(`${screen} === "character"`); await idle(); await hold("enhancement.js"); await click("#open-enhancement"); await isHeld(); await ev("history.back()"); await until(at("overview", "시험30")); await answer503(); await sleep(200); ok("늦게 실패한 모듈이 옮겨 간 화면을 덮지 않음", await ev(at("overview", "시험30")));
 await visit(); await until(at("overview", "시험30")); await idle(); await hold("growth.js"); await click("#tab-growth"); await isHeld(); ok("성장의 모듈을 받는 동안의 안내", await guide() === "정보를 불러오는 중" && await ev(`document.querySelector("#refresh").disabled`), await guide());
 await open("symbols"); ok("성장의 모듈이 늦어도 다른 탭은 열리고 새로고침할 수 있음", await ev(at("symbols", "시험30"))); await refresh(); await idle(); ok("새로고침도 끝남", await notice() === "" && await ev(`!document.querySelector("#panel-symbols").hidden`), await notice());
