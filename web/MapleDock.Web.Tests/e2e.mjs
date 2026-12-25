@@ -488,7 +488,7 @@ for (const page of ["overview", "equipment", "skills", "symbols", "hexa", "expir
 }
 ok("알림은 잠시 뒤 사라짐", await until(`document.querySelector("#notice").hidden`, 6000));
 await open("overview"); const fetchedAt = await text("#panel-overview .fetched"), refreshTitle = () => ev(`document.querySelector("#refresh").title`); ok("새로고침의 툴팁에 조회 시각", await refreshTitle() === `최신 값 다시 받기\n${fetchedAt}`, await refreshTitle());
-await refresh(); ok("받는 동안에도 개요의 조회 시각은 그대로", await text("#panel-overview .fetched") === fetchedAt && await refreshTitle() === "최신 값 다시 받기\n불러오는 중", `${await text("#panel-overview .fetched")} ${await refreshTitle()}`); await idle();
+nexon.answers = { stat: { wait: 600 } }; await refresh(); ok("받는 동안에도 개요의 조회 시각은 그대로", await text("#panel-overview .fetched") === fetchedAt && await refreshTitle() === "최신 값 다시 받기\n불러오는 중", `${await text("#panel-overview .fetched")} ${await refreshTitle()}`); await idle(); nexon.answers = {};
 await open("hexa"); let calledNames = await calledBy(async () => { await refresh(); await idle(); }); ok("15분 뒤에는 그 탭의 것을 다시 받음", calledNames === "hexamatrix,hexamatrix-stat", calledNames);
 
 // 보던 캐릭터에 머문 채 목록을 다시 불러옴
