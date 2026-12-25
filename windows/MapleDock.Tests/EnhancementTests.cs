@@ -197,6 +197,35 @@ public class EnhancementTests : StoreTests
     }
 
     [Fact]
+    public async Task 옛_버전에서_이력만_받고_와도_그날부터_원본에서_다시_뽑는다()
+    {
+        // 1.0.2 는 이력만 받을 때 요약의 번호를 되돌리지 않고, 모르는 칸을 비워 적는다.
+        void Forget() => Sql($"UPDATE potential_try SET time = NULL, item = NULL, additional = NULL, grade = NULL, stack = NULL WHERE date = '{Day}'");
+        var store = Open();
+        await Load(GearServer(), store, days: 2);
+        var expected = await store.GearEnhancementsAsync(Mine, Day.AddDays(-1), Day);
+        Forget();
+        Assert.Equal(expected, await Open().GearEnhancementsAsync(Mine, Day.AddDays(-1), Day));
+
+        // 앞의 날은 다시 뽑지 않는다. 원본이 풀리지 않으면 장비를 모르는 채로 두고, 다음에 켤 때는 뽑지 않는다.
+        Forget();
+        Sql($"UPDATE potential_try SET source = '그대로' WHERE date < '{Day}'", $"UPDATE enhancement_page SET body = x'00' WHERE date = '{Day}'");
+        store = Open();
+        await store.RebuildSummariesAsync();
+        Assert.Equal(["그대로"], (await store.EnhancementStatisticsAsync(Mine, Day.AddDays(-1), Day.AddDays(-1))).Potential.Select(count => count.Source));
+        Assert.Equal(["망토", "신발"], (await store.GearEnhancementsAsync(Mine, Day.AddDays(-1), Day)).Select(gear => gear.Item));
+        Open();
+        using var database = new SqliteDatabase(File);
+        Assert.False(database.FirstRow("SELECT 1 FROM summary_pending", _ => true));
+    }
+
+    private void Sql(params string[] statements)
+    {
+        using var database = new SqliteDatabase(File);
+        foreach (var sql in statements) database.Execute(sql);
+    }
+
+    [Fact]
     public async Task 날짜가_맞지_않으면_0건으로_저장하지_않는다()
     {
         var store = Open();

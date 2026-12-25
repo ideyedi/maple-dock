@@ -47,6 +47,7 @@ public sealed partial class SnapshotStore : IDisposable
         database.Execute(EnhancementTables);
         database.Execute(PendingTable);
         ResetOldSummaries();
+        CountOldTriesAgain();
     }
 
     public void Dispose()

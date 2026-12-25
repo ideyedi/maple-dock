@@ -208,6 +208,15 @@ public sealed partial class SnapshotStore
             }
         }));
 
+    /// <summary>
+    /// 1.0.2 까지는 요약을 읽지 않고 강화 이력만 받으면 요약의 번호를 되돌리지 않고, 장비를 비워 적는다. 그런 줄이 있는 날부터 다시 뽑는다.
+    /// </summary>
+    private void CountOldTriesAgain() => database.Execute($"""
+        INSERT INTO summary_pending
+        SELECT '{Enhancements}', account, date(MIN(date), '-1 day') FROM potential_try WHERE item IS NULL GROUP BY account
+        ON CONFLICT DO UPDATE SET through = MIN(through, excluded.through)
+        """);
+
     /// <summary>세는 규칙이 바뀌었을 때 저장된 원본에서 다시 뽑는다. 풀리지 않는 원본의 것은 그대로 둔다.</summary>
     private void CountAgain(string ouid, string first, string last)
     {
@@ -219,6 +228,10 @@ public sealed partial class SnapshotStore
             if (TryDecompress(stored) is not { } body || JsonReading.ParseOrDefault(body, EnhancementPage.Read) is not { } page) continue;
             SaveTries(page, AccountId.Parse(ouid)!, name, day);
         }
+        // 원본에서도 장비를 알 수 없는 줄이다. 켤 때마다 다시 뽑지 않게 한다.
+        database.Execute(
+            "UPDATE potential_try SET item = '' WHERE account = $account AND item IS NULL AND date BETWEEN $first AND $last",
+            ("$account", ouid), ("$first", first), ("$last", last));
     }
 
     /// <summary>다음 장이 다른 날로 넘어갈 수 있어, 물어본 날의 것만 센다.</summary>
