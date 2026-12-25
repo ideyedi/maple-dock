@@ -14,9 +14,11 @@ trap '/bin/rm -rf "$build"' EXIT
 
 # 압축을 어디에 풀어도 파일이 흩어지지 않게 폴더 하나로 묶는다.
 app="$build/MapleDock"
+# 미리 컴파일하면 zip 이 8MB 쯤 커지는 대신 켜는 시간이 절반으로 준다.
 dotnet publish "$root/windows/MapleDock.App" \
     -c Release -r win-x64 --self-contained \
     --artifacts-path "$build/artifacts" -o "$app" \
+    -p:PublishReadyToRun=true \
     -p:RestoreLockedMode=true -p:DebugType=none \
     -v quiet -nologo
 

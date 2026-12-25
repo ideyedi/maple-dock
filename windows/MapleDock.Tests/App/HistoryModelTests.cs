@@ -102,6 +102,37 @@ public class HistoryModelTests : StoreTests
         Assert.StartsWith("1일은 심볼·HEXA 기록을", model.MissingText);
     }
 
+    [Fact]
+    public async Task 읽는_사이에_쓴_기록은_다시_열면_보인다()
+    {
+        var store = Open();
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        for (var day = 0; day < HistoryModel.PageSize; day++)
+        {
+            var loading = model.LoadAsync();
+            await store.SaveRecordAsync(Stub.Utf8("{}"), CharacterResource.Basic, "a", First.AddDays(day));
+            await loading;
+            await model.LoadAsync();
+            Assert.Equal(day + 1, model.Rows?.Count);
+        }
+    }
+
+    [Fact]
+    public async Task 없는_날로_믿는_기간이_지나면_쓴_것이_없어도_다시_읽는다()
+    {
+        var store = Open();
+        await Save(store, 260, (1, 1000), (1, 1100));
+        var today = First.AddDays(10);
+        await store.MarkAbsentAsync("a", First, today);
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync(today.AddDays(29));
+        Assert.StartsWith("1일은 심볼·HEXA 기록을", model.MissingText);
+        await model.LoadAsync(today.AddDays(30));
+        Assert.StartsWith("2일은 심볼·HEXA 기록을", model.MissingText);
+    }
+
     /// <summary>하루에 하나씩. 프리셋이 null 이면 장비 응답이 없는 날이다. 2번 프리셋의 무기는 셋째 날에 바뀐다.</summary>
     private static async Task Save(SnapshotStore store, int level, params (int? Preset, int Power)[] days)
     {

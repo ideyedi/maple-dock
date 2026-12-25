@@ -283,6 +283,14 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         Assert.Equal(HttpStatusCode.BadRequest, (await Post("history", Responses())).Response.StatusCode);
     }
 
+    /// <summary>브라우저의 JSON.stringify 는 짝 없는 서로게이트를 이렇게 적는다.</summary>
+    [Fact]
+    public void 풀리지_않는_글자는_그_값만_비운다()
+    {
+        var logs = Read(Pack([Day(0), Day(1)]).Replace("\"12.500\"", "\"\\ud800\""))!.Logs;
+        Assert.Equal([(null, 1000), (null, 1000)], logs.Select(log => (log.Record.Level, log.Record.CombatPower)));
+    }
+
     [Fact]
     public async Task 이_조각만_큰_본문을_받는다()
     {
