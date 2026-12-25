@@ -202,14 +202,18 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
 
     private async Task UpdatePlanAsync()
     {
+        var range = Range;
+        BackfillPlan? plan = null;
         try
         {
-            Plan = await store.BackfillPlanAsync(ocid, FirstDay, LastDay);
+            plan = await store.BackfillPlanAsync(ocid, FirstDay, LastDay);
         }
         catch (Exception)
         {
-            Plan = null;
+            // 세지 못했으면 채우기 버튼을 두지 않는다.
         }
+        // 그사이 기간을 바꿨으면 그쪽이 다시 센다.
+        if (range == Range) Plan = plan;
     }
 
     private async void OnRunnerChanged(object? sender, PropertyChangedEventArgs change)

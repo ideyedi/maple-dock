@@ -203,8 +203,9 @@ internal sealed partial class EnhancementModel : ObservableObject
     [RelayCommand]
     public async Task LoadAsync()
     {
+        var period = Period;
         var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
-        var first = last.AddDays(1 - (int)Period);
+        var first = last.AddDays(1 - (int)period);
         var includesSoul = IncludesSoulPotential;
         try
         {
@@ -223,11 +224,14 @@ internal sealed partial class EnhancementModel : ObservableObject
             {
                 selectedCharacter = null;
             }
+            var character = selectedCharacter;
             var plan = await store.EnhancementPlanAsync(account, first, last, includesSoul);
-            var stats = await store.EnhancementStatisticsAsync(account, first, last, selectedCharacter);
-            var breakdown = await store.EnhancementBreakdownAsync(account, first, last, selectedCharacter);
-            var gear = await store.GearEnhancementsAsync(account, first, last, selectedCharacter);
+            var stats = await store.EnhancementStatisticsAsync(account, first, last, character);
+            var breakdown = await store.EnhancementBreakdownAsync(account, first, last, character);
+            var gear = await store.GearEnhancementsAsync(account, first, last, character);
             if (account != access.Account || includesSoul != IncludesSoulPotential) return;
+            // 읽는 동안 기간이나 캐릭터를 바꿨으면 늦게 온 앞의 것을 보이지 않는다. 바꾼 쪽이 다시 읽는다.
+            if (period != Period || character != selectedCharacter) return;
 
             isUpdatingChoices = true;
             CharacterChoices =
@@ -246,6 +250,7 @@ internal sealed partial class EnhancementModel : ObservableObject
         }
         catch (Exception error)
         {
+            if (period != Period) return;
             Clear();
             EmptyGuide = error is OpenApiException { Failure: OpenApiFailure.Network }
                 ? Guide.Offline(LoadCommand)
