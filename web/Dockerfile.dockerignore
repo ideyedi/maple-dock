@@ -11,6 +11,7 @@
 !windows/MapleDock.App/Assets
 !windows/MapleDock.App/Equipment/EquipmentSlots.cs
 !windows/MapleDock.App/Growth/HistoryRange.cs
+!windows/MapleDock.App/Growth/GrowthText.cs
 !windows/MapleDock.App/Growth/PresetPowerText.cs
 !windows/MapleDock.App/Hexa/SymbolsModel.cs
 !windows/MapleDock.App/History/HistoryText.cs
