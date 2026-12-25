@@ -151,6 +151,15 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     }
 
     [Fact]
+    public async Task 한벌옷을_입으면_하의_자리가_비었다고_하지_않는다()
+    {
+        var text = await Equipment(Gear(1, [("상의", "가", "")], [("상의", "나", "")]).Replace("\"부위\",\"item_name\":\"가\"", "\"한벌옷\",\"item_name\":\"가\""));
+        Assert.Equal(["하의: 한벌옷", "하의", "하의"], Values(text, "aria-label=\"(하의[^\"]*)\""));
+        Assert.Equal(["한벌옷이 하의 자리까지 차지합니다.", "하의 자리가 비어 있습니다.", "하의 자리가 비어 있습니다."], Values(text, "data-empty=\"([^\"]*하의[^\"]*)\""));
+        Assert.Single(Values(text, "<span>(한벌옷)</span>"));
+    }
+
+    [Fact]
     public async Task 장비의_상세를_적는다()
     {
         const string rest = """

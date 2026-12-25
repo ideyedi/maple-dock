@@ -42,7 +42,7 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
         if (equipment is not null)
         {
             var worn = equipment.Equipped.Select(item => item.Slot).ToHashSet(StringComparer.Ordinal);
-            var missing = CoreSlots.Where(slot => !worn.Contains(slot)).ToList();
+            var missing = CoreSlots.Where(slot => !worn.Contains(slot) && ItemEquipment.Cover(equipment.Equipped, slot) is null).ToList();
             if (missing.Count > 0)
             {
                 results.Add(new DiagnosticItem("missing-slots", DiagnosticSeverity.Warning,

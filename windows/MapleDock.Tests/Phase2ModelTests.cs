@@ -214,6 +214,18 @@ public class Phase2ModelTests
         Assert.Contains("보공 300.00%", text);
     }
 
+    /// <summary>한벌옷은 상의 자리로만 온다.</summary>
+    [Theory]
+    [InlineData("한벌옷", null), InlineData("상의", "하의")]
+    public void 한벌옷을_입으면_하의가_비었다고_하지_않는다(string part, string? expected)
+    {
+        var worn = new[] { "무기", "보조무기", "엠블렘", "모자", "상의", "신발", "장갑", "망토", "어깨장식" }.Select(slot =>
+            $$"""{"item_equipment_slot":"{{slot}}","item_equipment_part":"{{(slot == "상의" ? part : slot)}}","item_name":"시험 {{slot}}"}""");
+        var gear = Endpoint.Character(CharacterResource.ItemEquipment, "test").Decode(Encoding.UTF8.GetBytes($$"""{"item_equipment":[{{string.Join(",", worn)}}]}"""));
+        var items = DiagnosticItem.Evaluate(null, gear, null, null, null, null, isComplete: false);
+        Assert.Equal(expected, items.SingleOrDefault(item => item.Id == "missing-slots")?.Detail);
+    }
+
     private static SymbolEquipment Symbols(params (string Name, string Force)[] symbols) => Endpoint.Character(CharacterResource.SymbolEquipment, "test").Decode(
         Encoding.UTF8.GetBytes($$"""{"symbol":[{{string.Join(",", symbols.Select(symbol => $$"""{"symbol_name":"{{symbol.Name}}","symbol_force":{{symbol.Force}}}"""))}}]}"""));
 

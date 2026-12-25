@@ -96,6 +96,7 @@ internal sealed partial class EquipmentModel : ObservableObject
                     Slot: name,
                     IsVisible: true,
                     Item: item,
+                    Cover: ItemEquipment.Cover(items, name),
                     IsSelected: isSelected,
                     Differs: !EquippedItem.IsSameGear(item, activeItem),
                     BorderBrush: ThemeBrushes.Grade(item?.Potential?.Grade));
@@ -131,7 +132,7 @@ internal sealed partial class EquipmentModel : ObservableObject
 
         var selectedItem = items.FirstOrDefault(candidate => candidate.Slot == SelectedSlot);
         SelectedDetail = selectedItem is null ? null : ItemDetail.From(selectedItem);
-        EmptyDetailText = SelectedSlot is { } slot ? $"{slot} 자리가 비어 있습니다." : "장비를 고르면 옵션이 나옵니다.";
+        EmptyDetailText = SelectedSlot is { } slot ? ItemEquipment.EmptyText(items, slot) : "장비를 고르면 옵션이 나옵니다.";
 
         Comparisons = equipment.ComparePresets(SelectedSlot);
     }
@@ -143,6 +144,7 @@ internal sealed record SlotCellModel(
     string? Slot,
     bool IsVisible,
     EquippedItem? Item,
+    string? Cover,
     bool IsSelected,
     bool Differs,
     IBrush BorderBrush)
@@ -153,9 +155,10 @@ internal sealed record SlotCellModel(
     public bool HasStarforce => StarforceText.Length > 0;
     public string StarforceText => Item?.StarforceText ?? "";
     public Uri? Icon => Item?.Icon;
-    public string Tooltip => Item is { } item ? $"{Slot}: {item.Name}" : Slot ?? "";
+    public string? Placeholder => Cover ?? Slot;
+    public string Tooltip => (Item?.Name ?? Cover) is { } name ? $"{Slot}: {name}" : Slot ?? "";
 
-    public static SlotCellModel Empty() => new(null, false, null, false, false, ThemeBrushes.Line);
+    public static SlotCellModel Empty() => new(null, false, null, null, false, false, ThemeBrushes.Line);
 }
 
 internal sealed record StarforceBarModel(string Label, int Count, int Most, IBrush CountBrush);
