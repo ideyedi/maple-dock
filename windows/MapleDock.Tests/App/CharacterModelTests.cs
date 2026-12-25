@@ -71,6 +71,23 @@ public class CharacterModelTests : StoreTests
     }
 
     [AvaloniaFact]
+    public async Task 오래_접속하지_않은_캐릭터는_까닭을_알린다()
+    {
+        // 200 으로 오고 모든 값이 null 이다.
+        var server = Replying(name => (200, name switch
+        {
+            "basic" => """{"date":null,"character_name":null,"world_name":null,"character_class":null,"character_level":null}""",
+            "stat" => """{"date":null,"character_class":null,"final_stat":null}""",
+            _ => """{"preset_no":null,"item_equipment":null}""",
+        }));
+        var model = await Model(server, Open());
+        await model.OpenAsync();
+        Assert.Equal("오래 접속하지 않아 넥슨에 정보가 없는 캐릭터입니다.", model.Notice);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Equipment);
+        Assert.Equal("오래 접속하지 않아 넥슨에 정보가 없는 캐릭터입니다.", model.Notice);
+    }
+
+    [AvaloniaFact]
     public async Task 받는_중에_연_탭은_기다렸다가_이어서_받는다()
     {
         using var held = new Held("basic");

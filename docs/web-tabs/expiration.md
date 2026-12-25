@@ -104,6 +104,10 @@ return new RazorComponentResult<ExpirationPage>(new
 .expiration-date { justify-items: end; }
 .expiration-text .secondary, .expiration-date .secondary { font-size: 12px; }
 @media (max-width: 480px) {
+    .expiration-bar { grid-template-columns: minmax(0, 1fr); }
+    .expirations li { display: flex; flex-wrap: wrap; }
+    .expiration-text { flex: 1 1 5.5em; }
+    .expiration-date { margin-left: auto; }
     .expiration-name { white-space: normal; }
 }
 ```
@@ -176,8 +180,9 @@ export function watchKinds(content) {
 
 ## 360px
 
-- 버튼 줄은 데스크톱과 같게 두 칸이다. 급한 수가 오른쪽에 남고 버튼은 두 줄이 된다. 창 없는 Chrome 에서 360·768·1200 폭을 봤고 가로로 넘치지 않았다. 급한 수가 두 자리면 세 줄이 되고, 320px 에서는 네 줄이다
+- 480px 아래에서는 급한 수를 버튼의 아랫줄로 내린다. 옆에 두면 버튼이 두 줄이 되고, 글자를 키우면 서로 겹친다. 창 없는 Chrome 에서 360 과 320 폭 모두 버튼 넷이 한 줄에 들어갔다(2026-12-26)
 - 날짜 옆에서 이름이 쓸 폭이 100 안팎이라 480px 아래에서는 이름을 줄바꿈한다. 이름을 다시 볼 곳이 없기 때문이다
+- 이름이 77px(5.5em)을 얻지 못하면 날짜를 이름 아래로 내린다. 날짜의 폭이 줄마다 달라(1월 1일, 12월 29일) 5em 으로 잡으면 320px 에서 줄마다 자리가 갈린다. 320px 에서는 모두 아래, 360px 에서는 모두 옆이다. 360px 에서 글자만 130% 로 키우면 날짜가 긴 줄만 내려가고, 150% 부터는 모두 내려간다(2026-12-26, 창 없는 Chrome 의 `text-size-adjust`)
 - 탭 줄은 탭 셋과 배지만으로 360px 이 꽉 찬다. 공용의 탭 줄 셈에 배지의 폭(`TabBarFit.cs` 의 `Badge`)을 더한다
 
 ## 접근성
@@ -216,9 +221,9 @@ export function watchKinds(content) {
 
 - 배지는 장비나 만료 탭을 연 뒤에 뜬다. 데스크톱은 캐릭터를 열 때 장비까지 받는다. 웹은 배지 때문에 캐릭터마다 넥슨을 더 부르지 않는다
 - 처음 받는 동안 배너와 경험치 바가 없고, 장비를 이미 받았어도 그 항목을 먼저 보이지 않는다. 화면을 서버가 한 번에 그린다
-- 480px 아래에서 긴 이름이 줄을 바꾼다. 데스크톱은 말줄임한다
+- 480px 아래에서 긴 이름이 줄을 바꾸고, 급한 수와(자리가 없으면) 날짜가 아랫줄로 간다. 데스크톱은 말줄임하고 옆에 둔다
 
-D-N 과 배지는 그린 때의 값이다. 켜 둔 채 자정을 넘기면 만료나 개요를 열거나 창으로 돌아올 때 다시 그린다(`character.js` 의 `countsDays`). 넥슨은 부르지 않는다. 데스크톱은 종류를 고르거나 탭을 바꿀 때마다 다시 센다.
+D-N 과 배지는 그린 때의 값이다. 켜 둔 채 자정을 넘기면 만료나 개요를 열거나 창으로 돌아올 때 다시 그린다(`character.js` 의 `countsDays`). 넥슨은 부르지 않는다. 데스크톱은 탭을 바꾸거나 창으로 돌아올 때와 10분마다 하는 확인에서, 날이 바뀌었으면 다시 센다(`CharacterModel` 의 `Recount`). 보고 있던 만료 탭은 새로 만들어져 고른 종류가 전체로 돌아간다.
 
 ## 확인하지 못한 것
 

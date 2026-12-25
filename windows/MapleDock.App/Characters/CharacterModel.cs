@@ -69,6 +69,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private DateTimeOffset scheduleTriedAt;
     /// <summary>저절로 받은 일정이 비어 와서 앞날의 것을 저장소에 둔 때.</summary>
     private DateTimeOffset emptyScheduleAt;
+    /// <summary>만료까지 남은 날을 센 때.</summary>
+    private DateTimeOffset countedAt = DateTimeOffset.UtcNow;
     private readonly Dictionary<CharacterPage, (object Key, object Content)> pages = [];
     private GrowthModel? growthModel;
     private HistoryModel? historyModel;
@@ -235,7 +237,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             Day is null ? FetchedText(Oldest(Basic?.FetchedAt, Stat?.FetchedAt)) : "",
             Day is null ? DiagnosticItem.Evaluate(
                 Basic?.Value, Equipment?.Value, Symbols?.Value, HexaMatrix?.Value, ExpirationItems, TodayScheduler?.Value,
-                DiagnosticItem.Missing(Equipment?.Value, Pets?.Value, Cash?.Value, Symbols?.Value, HexaMatrix?.Value, TodayScheduler?.Value, hasSchedule: !IsManual)) : null,
+                DiagnosticItem.Missing(Equipment?.Value, Pets?.Value, Cash?.Value, Symbols?.Value, HexaMatrix?.Value, TodayScheduler?.Value, hasSchedule: !IsManual),
+                countedAt) : null,
             Day is null ? CharacterSummaryText.Make(basic, stat, Equipment?.Value, Symbols?.Value, TodayScheduler?.Value) : null)
         : EmptyGuide;
 
@@ -284,8 +287,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         _ => ActivePage,
     };
 
-    /// <summary>만료 목록을 만들 때 쓴 값들을 받은 시각. 목록은 값이 올 때마다 새로 만들어져 그것만으로는 같은지 알 수 없다.</summary>
-    private (DateTimeOffset?, DateTimeOffset?, DateTimeOffset?) ExpirationKey => (Equipment?.FetchedAt, Pets?.FetchedAt, Cash?.FetchedAt);
+    /// <summary>만료 목록을 만들 때 쓴 값들을 받은 시각과 남은 날을 센 날짜. 목록은 값이 올 때마다 새로 만들어져 그것만으로는 같은지 알 수 없다.</summary>
+    private (DateTimeOffset?, DateTimeOffset?, DateTimeOffset?, GameDate) ExpirationKey => (Equipment?.FetchedAt, Pets?.FetchedAt, Cash?.FetchedAt, GameDate.Containing(countedAt));
 
     private object BuildPage() => ActivePage switch
     {
@@ -313,7 +316,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             : IsRefreshing ? new Guide(Loadout.LoadingText) : Missing(Loadout.NotLoadedText),
         // 장비만 있어도 목록은 만들어진다. 펫과 캐시를 받기 전에는 비었다고 말하지 않는다.
         CharacterPage.Expiration => ExpirationItems is { Count: > 0 } items
-            ? new ExpirationModel(items)
+            ? new ExpirationModel(items, countedAt)
             : IsRefreshing
                 ? new Guide("만료일 정보를 불러오는 중")
                 : ExpirationItems is null || Pets is null || Cash is null ? Missing("아직 불러온 만료일 정보가 없습니다") : new Guide("기간제 항목이 없습니다"),
@@ -412,6 +415,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     {
         if (ActivePage == page) return;
         Notice = null;
+        Recount(DateTimeOffset.UtcNow);
         ActivePage = page;
         BuildPageTabs();
         switch (page)
@@ -433,6 +437,15 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 else await RefreshOldScheduleAsync();
                 break;
         }
+    }
+
+    /// <summary>날이 바뀌었으면 만료까지 남은 날과 탭의 배지를 다시 센다. 넥슨은 부르지 않는다.</summary>
+    public void Recount(DateTimeOffset now)
+    {
+        if (GameDate.Containing(now) == GameDate.Containing(countedAt)) return;
+        countedAt = now;
+        BuildPageTabs();
+        OnPropertyChanged(nameof(PageContent));
     }
 
     /// <summary>
@@ -799,6 +812,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>만료 목록과 탭의 배지는 장비·펫·캐시 중 무엇이 바뀌어도 함께 바뀐다.</summary>
     private void CollectExpiration()
     {
+        countedAt = DateTimeOffset.UtcNow;
         ExpirationItems = Equipment is null && Pets is null && Cash is null
             ? null
             : ExpirationItem.Collect(Equipment?.Value, Pets?.Value, Cash?.Value);
@@ -843,8 +857,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     private void BuildPageTabs()
     {
-        var urgent = ExpirationItems is { } items ? ExpirationSummary.From(items).UrgentCount : 0;
-        PageTabs =
+        var urgent = ExpirationItems is { } items ? ExpirationSummary.From(items, countedAt).UrgentCount : 0;
+        List<CharacterPageTab> tabs =
         [
             Tab(CharacterPage.Overview, "개요"),
             Tab(CharacterPage.Equipment, "장비"),
@@ -857,6 +871,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             Tab(CharacterPage.Expiration, "만료", urgent > 0 ? urgent.ToString() : ""),
             Tab(CharacterPage.Scheduler, "일정"),
         ];
+        // 그대로인데 새로 놓으면 탭에 있던 초점을 잃는다.
+        if (!tabs.SequenceEqual(PageTabs)) PageTabs = tabs;
 
         CharacterPageTab Tab(CharacterPage page, string title, string badge = "") => new(page, title, ActivePage == page, badge);
     }

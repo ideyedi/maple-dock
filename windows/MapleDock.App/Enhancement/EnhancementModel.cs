@@ -53,6 +53,8 @@ internal sealed partial class EnhancementModel : ObservableObject
     private bool isUpdatingChoices;
     private IReadOnlyList<GearEnhancement> gear = [];
     private int shownGear = GearPageSize;
+    /// <summary>마지막으로 셀 때 이력을 받을 수 있던 가장 최근 날.</summary>
+    private GameDate lastDay;
 
     [ObservableProperty]
     public partial EnhancementPeriod Period { get; set; } = EnhancementPeriod.Week;
@@ -128,7 +130,7 @@ internal sealed partial class EnhancementModel : ObservableObject
     [ObservableProperty]
     public partial bool CanFetch { get; private set; }
 
-    /// <summary>받기가 멈추거나 실패한 까닭. 기간이나 캐릭터, 키를 바꾸거나 다시 받을 때까지 남긴다.</summary>
+    /// <summary>받기가 멈추거나 실패한 까닭. 기간이나 캐릭터, 키를 바꾸거나 다시 받을 때, 받을 수 있는 날이 바뀔 때까지 남긴다.</summary>
     [ObservableProperty]
     public partial string? Notice { get; private set; }
 
@@ -206,10 +208,20 @@ internal sealed partial class EnhancementModel : ObservableObject
     }
 
     [RelayCommand]
-    public async Task LoadAsync()
+    public Task LoadAsync() => LoadAsync(DateTimeOffset.UtcNow);
+
+    /// <summary>받을 수 있는 가장 최근 날이 바뀌었으면 다시 센다. 전날 이력은 02:00 부터 나온다. 계정을 모르면 넥슨에 물어야 하므로 세지 않는다.</summary>
+    public Task RecountAsync(DateTimeOffset now)
+    {
+        if (IsFetching || access.Account is null || GameDate.LatestRecorded(now) == lastDay) return Task.CompletedTask;
+        Notice = null;
+        return LoadAsync(now);
+    }
+
+    private async Task LoadAsync(DateTimeOffset now)
     {
         var period = Period;
-        var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
+        var last = lastDay = GameDate.LatestRecorded(now);
         var first = last.AddDays(1 - (int)period);
         var includesSoul = IncludesSoulPotential;
         try
@@ -239,11 +251,13 @@ internal sealed partial class EnhancementModel : ObservableObject
             if (period != Period || character != selectedCharacter) return;
 
             isUpdatingChoices = true;
-            CharacterChoices =
+            List<CharacterFilterChoice> choices =
             [
                 new CharacterFilterChoice(null, AllCharactersLabel),
                 .. characters.Select(name => new CharacterFilterChoice(name, name)),
             ];
+            // 날이 바뀌면 저절로 다시 센다. 그대로면 펼쳐 둔 목록을 새로 놓지 않는다.
+            if (!choices.SequenceEqual(CharacterChoices)) CharacterChoices = choices;
             ShowsCharacterPicker = characters.Count > 1;
             isUpdatingChoices = false;
             OnPropertyChanged(nameof(SelectedCharacterChoice));

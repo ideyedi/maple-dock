@@ -222,7 +222,8 @@ export function update() {
         const star = card.querySelector(".star");
         star.textContent = isMain ? "★" : "☆";
         star.classList.toggle("main", isMain);
-        star.title = star.ariaLabel = isMain ? "대표 캐릭터 해제" : "대표 캐릭터로 설정";
+        star.title = isMain ? "대표 캐릭터 해제" : "대표 캐릭터로 설정";
+        star.ariaLabel = `${name} ${star.title}`;
         const hide = card.querySelector(".hide");
         hide.textContent = isHidden(character) ? "다시 보이기" : "숨기기";
         hide.ariaLabel = `${name} ${hide.textContent}`;
