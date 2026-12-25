@@ -77,8 +77,11 @@ public sealed record GrowthModel(IReadOnlyList<GameDate> Days, IReadOnlyList<str
 /// <param name="DetailCalls">그것을 받는 호출의 수.</param>
 public sealed record GrowthRange(HistoryRange Range, IReadOnlyList<DailyRecord> Records, IReadOnlyList<DailyGrowth> Growth, int Days, int DetailDays, int DetailCalls)
 {
+    /// <summary>빈 날을 받는 호출의 수.</summary>
+    public int DayCalls => Days * GrowthModel.CallsPerDay;
+
     /// <summary>빈 날을 채우다 전투력이 달라진 날이 나오면 그날의 심볼·HEXA 도 받으므로 더 들 수 있다.</summary>
-    public string Status => Days > 0 ? $"빈 날 {Days}일, 호출 {Days * GrowthModel.CallsPerDay + DetailCalls}건 이상"
+    public string Status => Days > 0 ? $"빈 날 {Days}일, 호출 {DayCalls + DetailCalls}건 이상"
         : DetailDays > 0 ? $"심볼·HEXA 기록이 없는 날 {DetailDays}일, 호출 {DetailCalls}건"
         : "이 기간의 기록이 모두 있습니다.";
 
