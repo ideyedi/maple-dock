@@ -61,9 +61,6 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
     public partial bool IsBackfillingThis { get; private set; }
 
     [ObservableProperty]
-    public partial bool IsBackfillingOther { get; private set; }
-
-    [ObservableProperty]
     public partial bool CanStartBackfill { get; private set; }
 
     [ObservableProperty]
@@ -234,7 +231,6 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
         if (runner.Run is { } run)
         {
             IsBackfillingThis = run.Ocid == ocid;
-            IsBackfillingOther = run.Ocid != ocid;
             ShowsStartButton = false;
             CanStartBackfill = false;
             if (IsBackfillingThis)
@@ -258,7 +254,6 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
         }
 
         IsBackfillingThis = false;
-        IsBackfillingOther = false;
         ProgressText = null;
         if (Plan is { } plan)
         {

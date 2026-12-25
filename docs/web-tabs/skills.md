@@ -56,12 +56,12 @@
 - 웹: `CharacterBanner`(얇은 것), `ExperienceBar`, `Guide`, `NexonImage.Address`, `render()`, `callNexon()`, `.choice`
 - 그림: `windows/MapleDock.App/Assets/Menu/skills.png`
 
-`SkillsModel.cs` 는 Avalonia 의 붓과 CommunityToolkit 에 기대어 연결하지 못한다. 웹에 다시 적는 규칙은 이것이 전부다.
+`SkillsModel.cs` 는 Avalonia 의 붓과 CommunityToolkit 에 기대어 연결하지 못한다. 묶음 이름은 Core 의 것을 함께 쓰고, 웹에 다시 적는 규칙은 나머지가 전부다.
 
 | 규칙 | 데스크톱 자리 |
 |---|---|
-| 묶음 이름: `hyperactive` 하이퍼 액티브, `hyperpassive` 하이퍼 패시브, 나머지는 `{키}차 스킬`, 링크는 `링크 스킬` | `TitleForGradeKey`, `ReadSkills` |
-| 짧은 이름: `하이퍼A`, `하이퍼P`, 그 밖은 끝의 " 스킬"을 뗀다 | `ShortTitleForTitle` |
+| 묶음 이름: `hyperactive` 하이퍼 액티브, `hyperpassive` 하이퍼 패시브, 나머지는 `{키}차 스킬`, 링크는 `링크 스킬` | Core 의 `SkillTitles.Of`, `SkillTitles.Link` |
+| 짧은 이름: `하이퍼A`, `하이퍼P`, 그 밖은 끝의 " 스킬"을 뗀다 | Core 의 `SkillTitles.Short` |
 | 차수 스킬은 레벨이 0보다 큰 것만. 링크 스킬에는 이 조건이 없다 | `ReadSkills` |
 | 링크는 내 것(`Own`)이 먼저, 그다음 받은 것 | `ReadSkills` |
 | 스킬이 없는 묶음은 버튼도 묶음도 없다 | `ReadSkills` |
@@ -115,7 +115,7 @@
 `Skills.Count` 가 0 이면 아무것도 그리지 않는다. `icon` 은 `NexonImage.Address(skill.Icon)` 이고, 없으면 `img` 를 두지 않는다.
 
 ```razor
-<button type="button" class="choice" data-group="@Title" aria-pressed="false">@SkillFragments.ShortTitle(Title)</button>
+<button type="button" class="choice" data-group="@Title" aria-pressed="false">@SkillTitles.Short(Title)</button>
 <section class="skill-group">
     <h3>@Title<span class="skill-count muted number">@(Skills.Count)개</span></h3>
     <ul>
@@ -367,8 +367,8 @@ export function openSkills(page) {
   - 다시 받을지는 `isBehind` 대신 `isComplete()`, 조회 시각은 `fetchedAt()` 를 쓴다. `receive` 가 `false` 이고 사용자가 누른 새로고침이면 `tellNothingNew` 로 15분 알림을 띄운다.
 - `app.css`: 위의 스킬 묶음. `#key` 의 입력칸 모양(700px 아래의 높이 36px, 글자 16px 까지)에 `.skill-search input` 을 더해 함께 쓴다. `input` 으로 넓히면 일정과 기록의 체크 상자까지 바뀐다.
 - `WebTests.cs`: 지문 시험의 기대 목록에 `skills`(`overview` 와 `thief` 사이). `조각에_스타일과_스크립트를_적지_않는다` 에도 스킬 조각을 넣는다.
-- `MapleDock.Web.Tests.csproj` 의 `Content` 와 `.github/workflows/web.yml` 의 paths 두 곳에 `windows/MapleDock.App/Skills/SkillsModel.cs`. 이름을 견주는 시험이 읽는다. 앱에는 넣지 않으므로 `Dockerfile.dockerignore` 에는 더하지 않는다.
-- 문서: `docs/design.md` 의 "웹"(탭 목록과 아래의 다른 점), `web/README.md` 의 첫 문장, `docs/status.md` 의 "앱을 맡은 쪽에". 마지막 것에는 가져다 쓰는 그림에 `skills`, Core 로 옮겨 주면 좋은 것에 `TitleForGradeKey`·`ShortTitleForTitle`, 그리고 설명 글의 `secondary` 가 화면에 듣지 않는다는 것을 적는다.
+- `.github/workflows/web.yml` 의 paths 두 곳에 `windows/MapleDock.App/Skills/SkillsModel.cs`. `ported.test.mjs` 가 읽는다. 앱에는 넣지 않으므로 `Dockerfile.dockerignore` 에는 더하지 않는다.
+- 문서: `docs/design.md` 의 "웹"(탭 목록과 아래의 다른 점), `web/README.md` 의 첫 문장, `docs/status.md` 의 "앱을 맡은 쪽에". 마지막 것에는 가져다 쓰는 그림에 `skills`, 그리고 설명 글의 `secondary` 가 화면에 듣지 않는다는 것을 적는다.
 
 ## 시험
 
@@ -382,7 +382,6 @@ export function openSkills(page) {
 6. 모두 합쳐 600개는 200, 601개는 413. `null`, `[]`, 깨진 JSON, 모르는 이름 → 400. 풀리지 않는 묶음은 그 자리만 빠진다.
 7. 그림은 넥슨 주소만. 이름·효과·설명에 든 HTML 은 글자로(칸, `title`, `aria-label`, `template` 모두).
 8. 인라인 스타일과 스크립트가 없다.
-9. 이름이 데스크톱과 같다: `SkillsModel.cs` 에서 `"6" => "6차 스킬"` 과 `"하이퍼 액티브" => "하이퍼A"` 꼴의 줄을 뽑아 견준다. 뽑은 줄이 없으면 실패한다.
 
 **`browser.test.mjs`** 의 `arrange`: 처음은 전체와 첫 스킬 / 묶음을 고르면 그것만 / 없어진 묶음은 전체 / 이름·효과·설명 어디에 있어도 찾고 대소문자와 앞뒤 공백을 무시 / 고른 것이 걸러지면 남은 첫 스킬, 아니면 그대로 / 맞는 것이 없으면 고른 것도 없음 / 스킬이 하나도 없는 처음 상태.
 

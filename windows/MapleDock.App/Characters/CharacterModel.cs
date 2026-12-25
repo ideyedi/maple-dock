@@ -754,12 +754,12 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 .. SnapshotLoader.AllSkillGradeKeys.Select(grade => (Func<Task>)(async () =>
                 {
                     if (await store.LatestAsync(CharacterResource.Skills(grade), ocid) is not { } saved) return;
-                    Add(SkillsModel.TitleForGradeKey(grade), saved.FetchedAt, [.. saved.Value.Skills.Where(skill => skill.Level > 0)]);
+                    Add(SkillTitles.Of(grade), saved.FetchedAt, [.. saved.Value.Skills.Where(skill => skill.Level > 0)]);
                 })),
                 async () =>
                 {
                     if (await store.LatestAsync(CharacterResource.LinkSkills, ocid) is not { } saved) return;
-                    Add("링크 스킬", saved.FetchedAt, [.. new[] { saved.Value.Own }.OfType<Skill>(), .. saved.Value.Received]);
+                    Add(SkillTitles.Link, saved.FetchedAt, [.. new[] { saved.Value.Own }.OfType<Skill>(), .. saved.Value.Received]);
                 },
             ]);
         }

@@ -60,7 +60,7 @@ return new RazorComponentResult<HexaPage>(new
 
 `SymbolsModel` 은 `internal` 이라 화면의 파라미터로 받을 수 없다. Core 의 `SymbolEquipment` 를 받아 안에서 만든다(`@using MapleDock.App.Hexa`).
 
-`Hexa/HexaModel.cs` 는 `HexaCoreCardModel` 이 Avalonia 붓(`IBrush`)을 들고 있어 연결할 수 없다. 규칙을 `HexaPage.razor` 에 다시 적는다.
+`Hexa/HexaModel.cs` 는 `HexaCoreCardModel` 이 Avalonia 붓(`IBrush`)을 들고 있어 연결할 수 없다. 코어 묶기는 Core 의 `HexaMatrix.GroupCores` 를 함께 쓰고, 나머지 규칙은 `HexaPage.razor` 에 다시 적는다.
 
 **새로 쓰는 것**
 
@@ -122,7 +122,7 @@ return new RazorComponentResult<HexaPage>(new
         <div class="scroll" tabindex="0" role="group" aria-label="HEXA">
             <div class="sections">
                 @StatSection("적용 중인 HEXA 스탯", Stat?.ActiveCores)
-                @foreach (var group in CoreGroups)
+                @foreach (var group in Matrix?.GroupCores() ?? [])
                 {
                     <section>
                         <div class="tile-line"><h3>@group.Title</h3><span class="secondary number">@(group.Cores.Count)개</span></div>
@@ -152,8 +152,6 @@ return new RazorComponentResult<HexaPage>(new
 </div>
 
 @code {
-    private static readonly string[] Types = ["스킬 코어", "마스터리 코어", "강화 코어", "공용 코어"];
-
     [Parameter, EditorRequired]
     public required CharacterBasic Basic { get; set; }
 
@@ -168,13 +166,6 @@ return new RazorComponentResult<HexaPage>(new
     /// <summary>풀지 못한 응답의 이름. 브라우저가 알림 띠에 알린다.</summary>
     [Parameter]
     public string? Unreadable { get; set; }
-
-    private IEnumerable<(string Title, List<HexaCore> Cores)> CoreGroups =>
-        from core in Matrix?.Cores ?? []
-        let known = Array.IndexOf(Types, core.Type)
-        group core by known < 0 ? Types.Length : known into cores
-        orderby cores.Key
-        select (cores.Key < Types.Length ? Types[cores.Key] : "기타", cores.ToList());
 
     private static RenderFragment? StatSection(string title, IReadOnlyList<HexaStatCore>? cores) => cores is not { Count: > 0 } ? null :
         @<section>

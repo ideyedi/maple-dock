@@ -1,5 +1,4 @@
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MapleDock.App.Shared;
@@ -11,8 +10,6 @@ internal sealed record ExpirationFilterTab(ExpirationCategory? Category, string 
 
 internal sealed class ExpirationRowModel
 {
-    private static readonly IBrush ExpiredBrush = new ImmutableSolidColorBrush(Color.Parse("#F2776B"));
-
     public required string Name { get; init; }
     public required string Subtitle { get; init; }
     public required Uri? Icon { get; init; }
@@ -28,7 +25,7 @@ internal sealed class ExpirationRowModel
         BadgeText = item.Expiry.BadgeText(now),
         BadgeBrush = item.Urgency(now) switch
         {
-            ExpirationUrgency.Expired => ExpiredBrush,
+            ExpirationUrgency.Expired => ThemeBrushes.Loss,
             ExpirationUrgency.Soon => ThemeBrushes.Maple,
             _ => ThemeBrushes.Primary,
         },
@@ -40,7 +37,6 @@ internal sealed record UrgencyBadge(string Text, IBrush Foreground);
 
 internal sealed partial class ExpirationModel : ObservableObject
 {
-    private static readonly IBrush ExpiredBrush = new ImmutableSolidColorBrush(Color.Parse("#F2776B"));
     private readonly IReadOnlyList<ExpirationItem> source;
 
     [ObservableProperty]
@@ -87,7 +83,7 @@ internal sealed partial class ExpirationModel : ObservableObject
         var now = DateTimeOffset.UtcNow;
         var summary = ExpirationSummary.From(source, now);
         var badges = new List<UrgencyBadge>();
-        if (summary.Expired > 0) badges.Add(new($"만료 {summary.Expired}", ExpiredBrush));
+        if (summary.Expired > 0) badges.Add(new($"만료 {summary.Expired}", ThemeBrushes.Loss));
         if (summary.WithinWeek > 0) badges.Add(new($"7일 내 {summary.WithinWeek}", ThemeBrushes.Maple));
         if (summary.WithinMonth > 0) badges.Add(new($"30일 내 {summary.WithinMonth}", ThemeBrushes.Secondary));
         UrgencyBadges = badges;
