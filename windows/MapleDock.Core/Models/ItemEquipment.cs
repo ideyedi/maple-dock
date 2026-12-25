@@ -150,6 +150,10 @@ public sealed class EquippedItem
     /// <summary>주문서로 강화한 횟수.</summary>
     public required int ScrollUpgrades { get; init; }
     public required int ScrollUpgradesLeft { get; init; }
+    /// <summary>특수 반지(시드링)의 레벨. 다른 장비는 0 으로 온다.</summary>
+    public required int SpecialRingLevel { get; init; }
+    /// <summary>카르마의 가위를 더 쓸 수 있는 횟수. 횟수가 없는 장비는 null.</summary>
+    public required int? ScissorsLeft { get; init; }
     public required string? SoulName { get; init; }
     public required string? SoulOption { get; init; }
     /// <summary>기간제 장비가 아니면 null.</summary>
@@ -183,6 +187,9 @@ public sealed class EquippedItem
         AdditionalPotential = Models.Potential.Read(json, "additional_potential_option"),
         ScrollUpgrades = json.FlexibleInteger("scroll_upgrade") ?? 0,
         ScrollUpgradesLeft = json.FlexibleInteger("scroll_upgradeable_count") ?? 0,
+        SpecialRingLevel = json.FlexibleInteger("special_ring_level") ?? 0,
+        // 교환할 수 없거나 가위 횟수가 없는 장비는 255 로 온다.
+        ScissorsLeft = json.FlexibleInteger("cuttable_count") is >= 0 and < 255 and var left ? left : null,
         SoulName = json.OptionalText("soul_name"),
         SoulOption = json.OptionalText("soul_option"),
         Expiry = ItemExpiry.Read(json, "date_expire"),

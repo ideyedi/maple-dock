@@ -350,6 +350,8 @@ const gear = {
 // 장비가 보인 뒤에 개요를 뒤에서 다시 그리는 요청이 하나 더 나간다.
 await gear.open(1); await settled(); const posts = ours.length, nexonCalls = nexon.calls.length;
 ok("처음에는 적용 중인 프리셋의 무기", await gear.detail() === "시험용 무기 1" && await gear.chosen() === "무기" && await text(".choice[aria-pressed=true]") === "프리셋 1 적용 중");
+const summary = () => text(".detail:not([hidden]) header p.secondary:not(.stars, .expiry)"); ok("가위 횟수", await summary() === "아대 · 주문서 5회, 남은 횟수 1 · 가위 3회 남음", await summary());
+await gear.pick("반지1"); ok("특수 반지 레벨", await summary() === "반지 · 주문서 0회, 남은 횟수 2 · 특수 반지 레벨 4", await summary()); await gear.pick("무기");
 ok("칸에 이름이 뜸", await ev(`${gear.slot("모자")}.title`) === "모자: 시험용 모자 1");
 ok("비교 세 줄", await gear.rows() === "1 적용 중,시험용 무기 1,★8,유니크|2,시험용 무기 2,★13,레어|3,시험용 무기 3,★4,에픽" || await gear.rows());
 await loaded(); ok("숨은 프리셋의 그림은 아직 받지 않음", await ev(`[...document.querySelectorAll(".preset[hidden] img")].length > 40 && [...document.querySelectorAll(".preset[hidden] img")].every(x => !x.complete)`));

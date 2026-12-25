@@ -179,7 +179,8 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         var text = await Equipment(Gear(null, [("무기", "가", rest)]));
         Assert.Equal(["★★★★★", "★★★★★", "★★"], Values(text, "<span class=\"star\"[^>]*>(★+)<"));
         Assert.Equal(["STR+3010812", "올스탯+6%6%"], Values(text, "<tr><th>(.*?)</tr>").Where(row => !row.StartsWith("옵션") && !row.StartsWith("잠재")).Select(row => Regex.Replace(row, "<[^>]*>", "")));
-        Assert.Contains("부위 · 주문서 4회, 남은 횟수 1", text);
+        Assert.Contains(">부위 · 주문서 4회, 남은 횟수 1<", text);
+        Assert.Contains(">부위 · 특수 반지 레벨 4 · 가위 3회 남음<", await Equipment(Gear(1, [("반지1", "가", ",\"special_ring_level\":4,\"cuttable_count\":\"3\"")])));
         Assert.Contains("2030년 1월 2일 23:59까지", text);
         Assert.Contains("class=\"grade legendary\">잠재능력 레전드리<", text);
         Assert.Contains("class=\"grade \">에디셔널 잠재능력 모르는등급<", text);

@@ -95,6 +95,17 @@ public class EquipmentModelTests
         Assert.Equal((true, false), (detail.HasSoul, detail.HasSoulOption));
     }
 
+    [Theory]
+    [InlineData("", "반지"), InlineData("\"special_ring_level\":0,\"cuttable_count\":\"255\"", "반지"), InlineData("\"cuttable_count\":\"\"", "반지")]
+    [InlineData("\"special_ring_level\":4,\"cuttable_count\":\"255\"", "반지 · 특수 반지 레벨 4")]
+    [InlineData("\"special_ring_level\":0,\"cuttable_count\":\"3\"", "반지 · 가위 3회 남음"), InlineData("\"cuttable_count\":\"0\"", "반지 · 가위 0회 남음")]
+    [InlineData("\"scroll_upgrade\":\"2\",\"special_ring_level\":1,\"cuttable_count\":\"10\"", "반지 · 주문서 2회, 남은 횟수 0 · 특수 반지 레벨 1 · 가위 10회 남음")]
+    public void 특수_반지_레벨과_가위_횟수는_있을_때만_적는다(string fields, string expected)
+    {
+        var item = $$"""{"item_equipment_slot":"반지1","item_equipment_part":"반지","item_name":"시험 반지"{{(fields.Length > 0 ? "," : "")}}{{fields}}}""";
+        Assert.Equal(expected, ItemDetail.From(Read($$"""{"item_equipment":[{{item}}]}""").Equipped[0]).Summary);
+    }
+
     private static ItemEquipment Read(string json) => Endpoint.Character(CharacterResource.ItemEquipment, "x").Decode(Stub.Utf8(json));
 
     private static IEnumerable<string?> Differing(EquipmentModel model) => model.Slots.Where(cell => cell.Differs).Select(cell => cell.Slot);
