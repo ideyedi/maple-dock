@@ -26,7 +26,7 @@ internal static class Fragments
     /// <summary>한 벌이 서른 자리쯤이라 프리셋 셋이 백 벌을 넘지 않는다. 장비 하나를 그리는 데 드는 메모리가 읽을 때의 수십 배라 따로 막는다. 카드로 그리는 심볼과 HEXA 에도 건다.</summary>
     public const int MaxItems = 300;
 
-    /// <summary>한 줄씩 그리는 목록(만료, 일정)의 줄 수.</summary>
+    /// <summary>한 줄씩 그리는 목록(만료, 일정)과 세팅의 줄 수.</summary>
     public const int MaxRows = 500;
 
     /// <summary>기록 탭은 날마다의 장비를 보내 따로 정한다. 이틀에 한 곳씩 바뀐 3년치가 1.3MB 다. 넘는 날은 records.js 가 빼고 보낸다.
@@ -101,6 +101,23 @@ internal static class Fragments
             });
         }));
 
+        app.MapPost("/fragments/loadout", (HttpRequest request) => RenderAsync(request, body =>
+        {
+            var responses = CharacterResponses.Read(body);
+            List<string> unreadable = [];
+            var hyper = DecodeReadable(CharacterResource.HyperStat, responses.HyperStat, "hyper-stat", unreadable);
+            var ability = DecodeReadable(CharacterResource.Ability, responses.Ability, "ability", unreadable);
+            var effect = DecodeReadable(CharacterResource.SetEffect, responses.SetEffect, "set-effect", unreadable);
+            var rows = (hyper?.Presets.Sum(preset => preset.Stats.Count) ?? 0) + (ability?.Presets.Sum(preset => preset.Lines.Count) ?? 0) + (effect?.Sets.Sum(set => 1 + set.Active.Count) ?? 0);
+            if (rows > MaxRows) return RefuseTooLarge();
+            return new RazorComponentResult<LoadoutPage>(new
+            {
+                Basic = Decode(CharacterResource.Basic, responses.Basic),
+                Loadout = new Loadout(hyper, ability, effect),
+                Unreadable = Join(unreadable),
+            });
+        }));
+
         app.MapPost("/fragments/expiration", (HttpRequest request) => RenderAsync(request, body =>
         {
             var responses = CharacterResponses.Read(body);
@@ -150,6 +167,8 @@ internal static class Fragments
                 Basic = basic,
                 Scheduler = scheduler,
                 Cut = CombatState.From(basic, stat) is { } state ? new BossCutModel(BossTable.Current, state, basic.Job, fetchedAt) : null,
+                // 세팅 탭에서 받아 두었을 때만 온다. 풀리지 않는다는 것은 그 탭이 이미 알렸다.
+                HuntingText = DecodeReadable(CharacterResource.Ability, responses.Ability, "ability", [])?.HuntingText,
                 Unreadable = Join(unreadable),
             });
         }));
@@ -263,6 +282,14 @@ internal static class Fragments
 
         [JsonPropertyName("hexamatrix-stat")]
         public JsonElement? HexaMatrixStat { get; init; }
+
+        [JsonPropertyName("hyper-stat")]
+        public JsonElement? HyperStat { get; init; }
+
+        public JsonElement? Ability { get; init; }
+
+        [JsonPropertyName("set-effect")]
+        public JsonElement? SetEffect { get; init; }
 
         public JsonElement? Scheduler { get; init; }
 

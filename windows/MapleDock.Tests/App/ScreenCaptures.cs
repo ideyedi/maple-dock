@@ -46,10 +46,10 @@ public class ScreenCaptures : StoreTests
         var model = (CharacterModel)app.Main.Detail!;
         await Wait(() => model.Overview is OverviewModel && !model.IsRefreshing);
         await SavePages(window, folder, model, "1");
-        await SaveSchedule("1");
+        await SaveTall("1");
         app.Main.ToggleAuctionSplitCommand.Execute(null);
         await SavePages(window, folder, model, "2-split");
-        await SaveSchedule("2-split");
+        await SaveTall("2-split");
         app.Main.ToggleAuctionSplitCommand.Execute(null);
         foreach (var destination in Enum.GetValues<Destination>())
         {
@@ -67,14 +67,17 @@ public class ScreenCaptures : StoreTests
         Save(window, folder, $"3-split-{Destination.Enhancement}-tall");
         window.Close();
 
-        // 보스는 일정의 맨 아래라 창을 늘려야 한 장에 들어온다.
-        async Task SaveSchedule(string prefix)
+        // 세트 효과와 보스는 맨 아래라 창을 늘려야 한 장에 들어온다.
+        async Task SaveTall(string prefix)
         {
-            await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
-            window.Height = 1500;
-            await Settle();
-            Save(window, folder, $"{prefix}-{(int)CharacterPage.Scheduler}-{CharacterPage.Scheduler}-tall");
-            window.Height = height;
+            foreach (var page in new[] { CharacterPage.Loadout, CharacterPage.Scheduler })
+            {
+                await model.SelectPageCommand.ExecuteAsync(page);
+                window.Height = 1500;
+                await Settle();
+                Save(window, folder, $"{prefix}-{(int)page}-{page}-tall");
+                window.Height = height;
+            }
         }
     }
 
@@ -166,6 +169,14 @@ public class ScreenCaptures : StoreTests
             _ => Server.Answer(address),
         });
         await Capture("expiration", new TestApp(Open(), new MemoryKeyStore("dummy"), nothingExpires), CharacterPage.Expiration);
+        // 세트 효과를 받지 못했고, 어빌리티는 몇 번이 적용 중인지 모른다.
+        var unknownPreset = new StubTransport(address => address.Resource() switch
+        {
+            "set-effect" => (400, Stub.Error("OPENAPI00009")),
+            "ability" => (200, Sample(address)!.Replace("\"preset_no\":1,\"ability_info\":[]", "\"preset_no\":null,\"ability_info\":[{\"ability_grade\":\"레어\",\"ability_value\":\"STR 5 증가\"}]")),
+            _ => Sample(address) is { } json ? (200, json) : Server.Answer(address),
+        });
+        await Capture("loadout", new TestApp(Open(), new MemoryKeyStore("dummy"), unknownPreset), CharacterPage.Loadout, height: 1000);
         // 레벨이 낮아 주간 보스의 전체가 0 으로 오는 캐릭터.
         var noBossLimit = new StubTransport(address => address.AbsolutePath.EndsWith("scheduler/character-state", StringComparison.Ordinal)
             ? (200, """{"boss_contents":[{"content_name":"시험 보스","difficulty":"easy","cycle":"bossDaily"}],"weekly_boss_clear_count":0,"weekly_boss_clear_limit_count":0}""")
@@ -282,7 +293,7 @@ public class ScreenCaptures : StoreTests
         }
     }
 
-    /// <summary>시험 자료에 없는 스킬·심볼·HEXA·펫·캐시·일정. 모두 지어낸 값이다.</summary>
+    /// <summary>시험 자료에 없는 스킬·심볼·HEXA·세팅·펫·캐시·일정. 모두 지어낸 값이다.</summary>
     private static string? Sample(Uri address)
     {
         const string icon = "https://example.com/icon.png";
@@ -295,6 +306,16 @@ public class ScreenCaptures : StoreTests
         string Content(string name, int now, int max) => $$"""{"content_name":"{{name}}","type":"contents","registration_flag":"true","now_count":{{now}},"max_count":{{max}} }""";
         string Stat(int slot, string main, int level) =>
             $$"""{"slot_id":{{slot}},"main_stat_name":"{{main}}","main_stat_level":{{level}},"sub_stat_name_1":"보스 데미지 증가","sub_stat_level_1":6,"sub_stat_name_2":"주력 스탯 증가","sub_stat_level_2":7,"stat_grade":20}""";
+        string HyperStats(int preset) => string.Join(",", new[] { "STR", "INT", "크리티컬 데미지", "방어율 무시", "보스 몬스터 공격 시 데미지 증가", "일반 몬스터 공격 시 데미지 증가", "획득 경험치", "아케인포스" }.Select((name, n) =>
+        {
+            var level = n == 0 || (n + preset) % 3 == 0 ? 0 : (n * 4 + preset * 3) % 15 + 1;
+            return $$"""{"stat_type":"{{name}}","stat_level":{{level}},"stat_increase":{{(level == 0 ? "null" : $"\"{name} {level * 3}% 증가\"")}}}""";
+        }));
+        string Ability(string grade, params string[] values) =>
+            $$"""{"ability_preset_grade":"{{grade}}","ability_info":[{{string.Join(",", values.Select((value, n) => $$"""{"ability_no":"{{n + 1}}","ability_grade":"{{(n == 0 ? grade : n == 1 ? "유니크" : "에픽")}}","ability_value":"{{value}}"}"""))}}]}""";
+        string Stage(int count) => $$"""{"set_count":{{count}},"set_option":"공격력 +{{count * 10}}, 마력 +{{count * 10}}, 보스 몬스터 공격 시 데미지 +10%"}""";
+        string Set(string name, int count, int full) =>
+            $$"""{"set_name":"{{name}}","total_set_count":{{count}},"set_effect_info":[{{Each(Math.Max(0, count - 1), n => Stage(n + 2))}}],"set_option_full":[{{Each(full, n => Stage(n + 2))}}]}""";
         string Post(int number, string title, string rest = "") =>
             $$"""{"title":"{{title}}","url":"https://maplestory.nexon.com/News/{{number}}","notice_id":{{number}},"date":"{{Day(-number)}}"{{rest}}}""";
         string Event(int number, string title, int start, int? end) =>
@@ -309,6 +330,9 @@ public class ScreenCaptures : StoreTests
             "character/symbol-equipment" => $$"""{"symbol":[{{Each(9, n => $$"""{"symbol_name":"{{(n < 6 ? "아케인심볼" : "어센틱심볼")}} : 시험 지역 {{n + 1}}","symbol_icon":"{{icon}}","symbol_force":"{{(n < 6 ? 220 : 70)}}","symbol_level":{{(n < 5 ? 20 : n == 5 ? 14 : n + 3)}},"symbol_other_effect_description":{{(n < 6 ? "null" : "\"성장 레벨 11 이상: 시험 보스 공격 시 데미지 +20%, 추가 경험치 획득 +10%\"")}},"symbol_int":"{{(n < 6 ? 2200 : 1700)}}","symbol_growth_count":{{(n == 5 ? 373 : n < 8 ? 60 * n : 0)}},"symbol_require_growth_count":{{(n == 5 ? 207 : n is 6 or 7 ? 900 : 0)}} }""")}}]}""",
             "character/hexamatrix" => $$"""{"character_hexa_core_equipment":[{{Each(9, n => $$"""{"hexa_core_name":"시험 코어 {{n + 1}}","hexa_core_level":{{(n == 8 ? 0 : n * 3 + 1)}},"hexa_core_event_level":{{(n < 7 ? 0 : 30)}},"hexa_core_type":"{{(n < 2 ? "스킬 코어" : n < 5 ? "마스터리 코어" : n < 8 ? "강화 코어" : "공용 코어")}}","linked_skill":["시험 스킬 {{n + 1}}","시험 스킬 {{n + 2}}"]}""")}}]}""",
             "character/hexamatrix-stat" => $$"""{"character_hexa_stat_core":[{{Stat(0, "크리티컬 데미지 증가", 8)}}],"character_hexa_stat_core_2":[{{Stat(1, "방어율 무시", 5)}}],"preset_hexa_stat_core":[{{Stat(0, "공격력 증가", 6)}}]}""",
+            "character/hyper-stat" => $$"""{"use_preset_no":"2","hyper_stat_preset_1":[{{HyperStats(0)}}],"hyper_stat_preset_1_remain_point":1234,"hyper_stat_preset_2":[{{HyperStats(1)}}],"hyper_stat_preset_2_remain_point":15,"hyper_stat_preset_3":[{{HyperStats(2)}}],"hyper_stat_preset_3_remain_point":0}""",
+            "character/ability" => $$"""{"preset_no":1,"ability_info":[],"remain_fame":1234567,"ability_preset_1":{{Ability("레전드리", "메소 획득량 20% 증가", "아이템 드롭률 15% 증가", "버프 스킬의 지속 시간 30% 증가")}},"ability_preset_2":{{Ability("유니크", "보스 몬스터 공격 시 데미지 10% 증가", "크리티컬 확률 20% 증가", "모든 능력치 10 증가, 최대 HP 300 증가")}},"ability_preset_3":null}""",
+            "character/set-effect" => $$"""{"set_effect":[{{Set("시험 주화 세트", 1, 0)}},{{Set("시험 방어구 세트(마법사)", 4, 4)}},{{Set("이름이 아주 길어서 한 줄에 들어가지 않는 시험 장신구 세트", 7, 6)}},{{Set("시험 무기 세트", 2, 3)}}]}""",
             "character/item-equipment" => Stub.FixtureText("item-equipment").Replace("\"date_option_expire\":null", $"\"date_option_expire\":\"{Day(3)}\""),
             "character/pet-equipment" => $$"""{"pet_1_name":"시험 펫","pet_1_nickname":"별명","pet_1_icon":"{{icon}}","pet_1_date_expire":"{{Day(5)}}","pet_1_equipment":{"item_name":"시험 펫 장비","item_icon":"{{icon}}","item_date_expire":"{{Day(20)}}"} }""",
             "character/cashitem-equipment" => $$"""{"cash_item_equipment_base":[{"cash_item_equipment_part":"모자","cash_item_equipment_slot":"모자","cash_item_name":"시험 캐시 모자","cash_item_icon":"{{icon}}","date_expire":"expired"},{"cash_item_equipment_part":"망토","cash_item_equipment_slot":"망토","cash_item_name":"시험 캐시 망토","cash_item_icon":"{{icon}}","date_option_expire":"{{Day(2)}}"}]}""",

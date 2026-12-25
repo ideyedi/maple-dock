@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using MapleDock.App;
 using MapleDock.App.Characters;
 using MapleDock.App.Enhancement;
+using MapleDock.App.Hexa;
 using MapleDock.App.News;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
@@ -340,6 +341,29 @@ public class WindowTests : StoreTests
         window.Close();
     }
 
+    /// <summary>처음 켠 창과 가장 작은 창, 그 창에서 옥션을 나란히 연 폭. 탭과 오른쪽 버튼이 겹치거나 밀려나지 않는다.</summary>
+    [AvaloniaTheory]
+    [InlineData(1200, false), InlineData(1040, false), InlineData(1200, true), InlineData(1040, true)]
+    public async Task 탭_줄은_만료_배지가_있어도_넘치지_않는다(double width, bool isSplit)
+    {
+        var gear = Stub.FixtureText("item-equipment").Replace("\"date_option_expire\":null", $"\"date_option_expire\":\"{DateTimeOffset.UtcNow.AddDays(3):yyyy-MM-ddTHH:mm}+00:00\"");
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(address => address.Resource() == "item-equipment" ? (200, gear) : Server.Answer(address)),
+            new AppSettings { IsAuctionSplit = isSplit });
+        var window = new MainWindow { DataContext = app.Main, Width = width, Height = 680 };
+        window.Show();
+        await Until(() => app.Names.Any() && !app.Library.IsLoading);
+        app.Main.Selected = app.Row("시험하나");
+        await Until(() => app.Main.Detail is CharacterModel model && model.PageTabs.Any(tab => tab.HasBadge) && !model.IsRefreshing);
+        var bar = Find<Grid>(window, "Bar")!;
+        var tabs = bar.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("tab")).ToList();
+        Assert.Equal(Enum.GetValues<CharacterPage>().Length, tabs.Count);
+        Assert.True(Right(tabs[^1]) <= Find<Button>(window, "AuctionButton")!.TranslatePoint(default, bar)!.Value.X);
+        Assert.True(Right(Find<Button>(window, "RefreshButton")!) <= bar.Bounds.Width);
+        window.Close();
+
+        double Right(Button button) => button.TranslatePoint(new(button.Bounds.Width, 0), bar)!.Value.X;
+    }
+
     [AvaloniaTheory]
     [InlineData(1000, 1, 0)]
     [InlineData(460, 0, 1)]
@@ -352,6 +376,27 @@ public class WindowTests : StoreTests
 
         var potential = view.FindControl<Border>("PotentialPanel")!;
         Assert.Equal((column, row), (Grid.GetColumn(potential), Grid.GetRow(potential)));
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1000, 2, 0)]
+    [InlineData(400, 0, 1)]
+    public void 세팅의_상승량은_좁으면_스탯_이름_아래에_쓴다(double width, int column, int row)
+    {
+        var stats = new HyperStatPreset(1, true, [new HyperStatLevel("보스 몬스터 데미지", 10, "보스 몬스터 데미지 35% 증가")], 5);
+        var view = new LoadoutView { DataContext = new Loadout(new HyperStat(1, [stats]), null, null) };
+        var window = new Window { Width = width, Height = 700, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var texts = view.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).ToList();
+        var increase = texts.Single(text => text.Text == "보스 몬스터 데미지 35% 증가");
+        Assert.Equal((column, row), (Grid.GetColumn(increase), Grid.GetRow(increase)));
+        Assert.All(texts, text => Assert.True(text.TranslatePoint(new(text.Bounds.Width, 0), view)!.Value.X <= width - 16));
+        // 받지 못한 것은 이름만 알리고 구역을 두지 않는다.
+        Assert.Contains("받지 못한 자료: 어빌리티, 세트 효과", texts.Select(text => text.Text));
+        Assert.DoesNotContain("세트 효과", texts.Select(text => text.Text));
         window.Close();
     }
 

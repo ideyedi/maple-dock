@@ -18,7 +18,7 @@
 | 우리 서버가 그리지 못했을 때 | 받은 응답을 남기고 다시 열 때 그리기만 한다. 400·413 이면 남기지 않는다 | 우리 쪽 사정으로 넥슨을 또 부르지 않는다. 풀리지 않는 것을 남기면 다시 열어도 계속 400 이다 |
 | 개요 다시 그리기 | 개요가 쓰는 응답이 새로 오면 뒤에서 `/fragments/overview` 를 한 번 부른다. 장비 조각에 개요를 넣던 것은 없앤다 | 탭마다 개요를 함께 돌려주면 큰 장비 응답을 매번 다시 올려야 한다 |
 | 안내 문구 | 탭 버튼의 `data-loading`, `data-empty` | `update` 가 이미 탭 버튼을 돌며 고른 것을 가린다 |
-| 항목 수의 상한 | 칸이나 카드로 그리는 것(장비, 심볼, HEXA)은 `MaxItems` 300, 스킬은 모두 합쳐 `MaxSkills` 600, 한 줄씩인 것(만료, 일정)은 `MaxRows` 500. 넘으면 413 | 빈 항목으로 채운 본문이 수 MB 의 HTML 이 되는 것을 막는다. 탭마다 다른 수를 두지 않는다 |
+| 항목 수의 상한 | 칸이나 카드로 그리는 것(장비, 심볼, HEXA)은 `MaxItems` 300, 스킬은 모두 합쳐 `MaxSkills` 600, 한 줄씩인 것(만료, 일정)과 세팅의 줄은 `MaxRows` 500. 넘으면 413 | 빈 항목으로 채운 본문이 수 MB 의 HTML 이 되는 것을 막는다. 탭마다 다른 수를 두지 않는다 |
 | 막대 | 값을 보이는 막대는 `Gauge.razor`(SVG). 받는 중의 진행은 `<progress>` | 앞은 곁에 같은 글자가 있어 화면 읽기에 숨긴다. 뒤는 이름과 값을 브라우저가 읽어 준다. 둘 다 `style` 속성이 필요 없다 |
 
 ## 2. `nexon.js` 와 `fragments.js`
@@ -141,6 +141,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 | `skills` | 스킬 | 스킬을 불러오는 중 | 아직 불러온 스킬이 없습니다 |
 | `symbols` | 심볼 | 심볼을 불러오는 중 | 아직 불러온 심볼이 없습니다 |
 | `hexa` | HEXA | HEXA 정보를 불러오는 중 | 아직 불러온 HEXA 정보가 없습니다 |
+| `loadout` | 세팅 | 세팅을 불러오는 중 | 아직 불러온 세팅이 없습니다 |
 | `growth`, `history` | 성장, 기록 | 정보를 불러오는 중 | 아직 불러온 정보가 없습니다 |
 | `expiration` | 만료 | 만료일 정보를 불러오는 중 | 아직 불러온 만료일 정보가 없습니다 |
 | `scheduler` | 일정 | 스케줄러 정보를 불러오는 중 | 아직 불러온 스케줄러 정보가 없습니다 |
@@ -183,7 +184,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 
 ## 6. 탭 줄
 
-탭이 넷이면 360px 에서 탭 이름과 새로고침이 두 줄로 꺾인다. `Characters/TabBarFit.cs` 의 줄이는 차례를 옮긴다: 새로고침 글자, 탭 글자, 그림만 남은 탭의 여백. 데스크톱에 없는 한 단계를 더 두어, 352px 아래에서는 줄의 여백까지 없앤다(`edge`). 폭 320 에 탭 아홉과 새로고침이 32px 씩 꼭 들어간다.
+탭이 넷이면 360px 에서 탭 이름과 새로고침이 두 줄로 꺾인다. `Characters/TabBarFit.cs` 의 줄이는 차례를 옮긴다: 새로고침 글자, 탭 글자, 그림만 남은 탭의 여백. 데스크톱에 없는 한 단계를 더 두어, 384px 아래에서는 줄의 여백까지 없앤다(`edge`). 폭 352 에 탭 열과 새로고침이 32px 씩 꼭 들어간다. 더 좁으면 탭의 폭만 똑같이 줄어, 320 에서 28.8px 이다. 누르는 곳의 하한 32px 를 지키지 못하는 것은 이때뿐이고 `e2e.mjs` 도 이만큼만 봐준다.
 
 - 셈은 `wwwroot/tabs.js` 의 `fit` 이고 화면 없이 시험한다. `app.js` 와 따로 `Home.razor` 가 부르고, `ResizeObserver` 로 `.bar` 를 보다가 `.bar` 의 `data-fit` 에 적는다. 값은 데스크톱의 클래스와 같은 `action-icons`, `tab-icons`, `tight` 와 웹에만 있는 `edge` 를 공백으로 이은 것이라 CSS 는 `[data-fit~=tab-icons]` 처럼 고른다.
 - 탭의 글자는 `.tab-name` 에 둔다. 숨긴 글자는 화면 읽기에 남기고(`visually-hidden` 과 같은 방법) `title` 을 둔다.
@@ -211,8 +212,9 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 |---|---|---|---|---|
 | 심볼 | `calls: ["symbol-equipment"]` | `symbol-equipment` | `Hexa/SymbolsModel.cs` | |
 | HEXA | `calls`, `optional` 모두 `["hexamatrix", "hexamatrix-stat"]` | `hexamatrix` | | |
+| 세팅 | `calls`, `optional` 모두 `["hyper-stat", "ability", "set-effect"]` | | | 일정의 `extras` 에 `ability` |
 | 만료 | `calls`, `optional` 모두 `["item-equipment", "pet-equipment", "cashitem-equipment"]` | `pet-equipment`, `cashitem-equipment` | | 탭의 배지 |
-| 일정 | `calls: ["basic", "scheduler", "stat"]`, `optional: ["stat"]` | `scheduler`(오늘 받은 것만) | | CSP, 고지, 저절로 다시 받기 |
+| 일정 | `calls: ["basic", "scheduler", "stat"]`, `optional: ["stat"]`, `extras: ["ability"]` | `scheduler`(오늘 받은 것만) | | CSP, 고지, 저절로 다시 받기 |
 | 스킬 | `calls: ["basic"]`(껍데기에 드는 것). 받기는 `skills.js` | | | |
 | 성장, 기록 | `calls: ["basic", "days"]`, `["basic", "records"]`. 뒤의 것은 넥슨이 아니라 `records.js` 가 읽은 날짜별 기록 | | `Growth/HistoryRange.cs`, `Growth/PresetPowerText.cs`, `Shared/GameDateText.cs`, `History/HistoryText.cs` | `app.js` 의 키 지우기 |
 | 강화 통계 | 탭이 아니다 | | | `app.js`, `picker.js` |
