@@ -114,7 +114,8 @@ internal sealed class PackedDays
             writer.WritePropertyName(name);
             if (value.ValueKind != JsonValueKind.Array)
             {
-                value.WriteTo(writer);
+                // WriteTo 는 글자를 풀다가 던질 수 있어, 값 하나 때문에 탭 전체가 열리지 않는다.
+                writer.WriteRawValue(JsonMarshal.GetRawUtf8Value(value), skipInputValidation: true);
                 continue;
             }
             if (value.GetArrayLength() > MaxList) throw new JsonException();
