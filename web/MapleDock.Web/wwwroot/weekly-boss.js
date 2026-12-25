@@ -25,6 +25,8 @@ const progress = screen.querySelector("progress");
 const schedules = new Map();
 /** 마지막으로 받아 보았지만 새것을 두지 못한 까닭 { result, time }. result 는 Core 의 WeeklyBossAttempt 다. */
 const attempts = new Map();
+/** 비었거나 풀리지 않아 앞의 것으로 되돌린 일정. 일정 탭에는 남아 있어도 다시 쓰지 않는다. */
+const reverted = new WeakSet();
 /** 그린 줄 { item, schedule, attempt, day }. 뒤의 셋이 그대로면 다시 그리지 않는다. */
 const rows = new Map();
 /** 놓인 줄의 이름표. */
@@ -81,7 +83,7 @@ export function clear() {
 /** 이 창에서 받은 가장 새 일정. */
 export function scheduleOf({ ocid, label }) {
     const [mine, other] = [schedules.get(label), scheduleInTab(ocid)];
-    return mine && !(other?.time > mine.time) ? mine : other;
+    return mine && !(other?.time > mine.time) || reverted.has(other) ? mine : other;
 }
 
 /** 숨긴 캐릭터는 고른 적이 있어도 뺀다. */
@@ -183,7 +185,7 @@ async function drawRows(signal) {
     for (const character of picked()) {
         const { label } = character, row = rows.get(label), input = inputOf(character, now);
         if (row && ["schedule", "attempt", "day"].every(name => row[name] === input[name])) continue;
-        if (input.schedule || input.attempt) behind.push({ label, input });
+        if (input.schedule || input.attempt) behind.push({ character, input });
         else rows.set(label, { ...input, item: sample("row") });
     }
     let isReverted = false;
@@ -191,7 +193,7 @@ async function drawRows(signal) {
         const group = behind.slice(start, start + DRAWN);
         const items = await renderItems(group.map(({ input }) => input), now, signal);
         signal.throwIfAborted();
-        for (const [index, { label, input }] of group.entries()) isReverted = !keep(label, input, items[index], now) || isReverted;
+        for (const [index, { character, input }] of group.entries()) isReverted = !keep(character, input, items[index], now) || isReverted;
     }
     if (isReverted) await drawRows(signal);
 }
@@ -205,15 +207,17 @@ function inputOf(character, now) {
 }
 
 /** 그린 줄을 둔다. 새로 받은 것이 풀리지 않거나, 이번 주에 받아 둔 것이 있는데 비어 왔으면 앞의 것으로 되돌리고 거짓을 돌려준다. */
-function keep(label, input, item, now) {
+function keep(character, input, item, now) {
+    const { label } = character;
     const last = rows.get(label);
     const hasContent = last?.schedule && !("empty" in last.item.dataset) && isSameBossWeek(last.schedule.time, now);
     const result = "unreadable" in item.dataset ? "Failed" : "empty" in item.dataset && hasContent ? "Empty" : undefined;
-    if (!result || input.schedule !== schedules.get(label)) {
+    if (!result || input.schedule !== scheduleOf(character)) {
         rows.set(label, { ...input, item });
         return true;
     }
-    attempts.set(label, { result, time: now });
+    reverted.add(input.schedule);
+    attempts.set(label, { result, time: input.schedule.time });
     if (last?.schedule) schedules.set(label, last.schedule);
     else schedules.delete(label);
     return false;
@@ -347,3 +351,5 @@ function showIfOpen() {
 }
 for (const name of ["focus", "storage"]) window.addEventListener(name, showIfOpen);
 document.addEventListener("visibilitychange", showIfOpen);
+// 켜 둔 채 15분이 지나거나 날이 바뀌면 버튼의 호출 수와 줄이 달라진다.
+setInterval(() => fetching || showIfOpen(), 60_000);
