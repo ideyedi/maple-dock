@@ -87,6 +87,10 @@
                             {
                                 <p class="star">@Cut.Warning</p>
                             }
+                            @if (HuntingText is not null)
+                            {
+                                <p class="star">@HuntingText</p>
+                            }
                             <p>@BossCutText.Doping</p>
                             <p>@BossCutText.Rate</p>
                             <p class="verdict-notes">
@@ -188,6 +192,10 @@
     /// <summary>스탯을 받지 못했거나 셈에 드는 값이 빠졌으면 null 이고, 일정만 그린다.</summary>
     [Parameter]
     public BossCutModel? Cut { get; set; }
+
+    /// <summary>적용 중인 어빌리티에 사냥 옵션이 있을 때 보스컷에 적는 글. 없거나 어빌리티를 받지 않았으면 null.</summary>
+    [Parameter]
+    public string? HuntingText { get; set; }
 
     /// <summary>풀리지 않은 응답의 이름. 브라우저가 앞서 받은 값으로 다시 그린다.</summary>
     [Parameter]

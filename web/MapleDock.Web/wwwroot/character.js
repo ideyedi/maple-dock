@@ -26,7 +26,7 @@ const PAGES = {
     growth: { calls: ["basic", "days"], dated: [] },
     history: { calls: ["basic", "records"], dated: [] },
     expiration: { calls: EXPIRING, optional: EXPIRING, countsDays: true },
-    scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], dated: ["scheduler"] },
+    scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], extras: ["ability"], dated: ["scheduler"] },
 };
 /** 날짜별 기록을 쓰는 탭의 모듈. 첫 화면을 늦추지 않게 처음 열 때 받는다. */
 const MODULES = { growth: () => import("./growth.js"), history: () => import("./history.js") };

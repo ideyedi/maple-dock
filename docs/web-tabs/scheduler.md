@@ -26,6 +26,7 @@
   - 불러 본 시각을 적어 두고, 실패해도 같은 날 15분 안에는 다시 부르지 않는다. 다만 오늘 받은 것이 없으면 탭을 열 때마다 부른다.
 - 새로고침은 `basic` → 일정 → `stat` 차례로 부른다(데스크톱은 일정이 먼저다). 모두 받은 뒤 한 번에 그리므로 화면은 같다.
 - 레벨(`basic`)과 스탯은 보스컷이 쓴다. 탭의 필수 자료는 일정과 `basic` 이고, 스탯은 없어도 그린다.
+- 이 창에서 세팅 탭이 받아 둔 어빌리티가 있으면 조각에 함께 보낸다(`ability`). 적용 중인 것에 사냥 옵션이 있으면 보스컷에 한 줄(`Ability.HuntingText`)을 적고 판정은 바꾸지 않는다. 이 탭에서 새로 부르지는 않는다.
 - 개요는 일정을 부르지 않는다. 이 탭에서 오늘 받아 둔 것이 있을 때만 점검과 요약에 쓴다.
 - 일정은 키를 발급받은 계정의 캐릭터만 온다. 그날 접속하지 않은 캐릭터는 비어 올 수 있다. 응답에 `ocid` 나 계정 식별자는 없다.
 - 보스 얼굴은 Open API 가 아니라 홈페이지 그림(`lwi.nexon.com`)이다. 키를 싣지 않는다.
@@ -290,7 +291,7 @@ export function dueResponses(times, triedAt, now, { isOpening }) {
 
 ```js
     // 조회 시각은 일정을 받은 시각이다. 셋 가운데 가장 오래된 것이 아니다.
-    scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], dated: ["scheduler"] },
+    scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], extras: ["ability"], dated: ["scheduler"] },
 ```
 
 - `update` 는 조회 시각을 `dated` 에서, 없으면 `calls` 에서 센다.

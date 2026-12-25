@@ -212,9 +212,9 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 |---|---|---|---|---|
 | 심볼 | `calls: ["symbol-equipment"]` | `symbol-equipment` | `Hexa/SymbolsModel.cs` | |
 | HEXA | `calls`, `optional` 모두 `["hexamatrix", "hexamatrix-stat"]` | `hexamatrix` | | |
-| 세팅 | `calls`, `optional` 모두 `["hyper-stat", "ability", "set-effect"]` | | | |
+| 세팅 | `calls`, `optional` 모두 `["hyper-stat", "ability", "set-effect"]` | | | 일정의 `extras` 에 `ability` |
 | 만료 | `calls`, `optional` 모두 `["item-equipment", "pet-equipment", "cashitem-equipment"]` | `pet-equipment`, `cashitem-equipment` | | 탭의 배지 |
-| 일정 | `calls: ["basic", "scheduler", "stat"]`, `optional: ["stat"]` | `scheduler`(오늘 받은 것만) | | CSP, 고지, 저절로 다시 받기 |
+| 일정 | `calls: ["basic", "scheduler", "stat"]`, `optional: ["stat"]`, `extras: ["ability"]` | `scheduler`(오늘 받은 것만) | | CSP, 고지, 저절로 다시 받기 |
 | 스킬 | `calls: ["basic"]`(껍데기에 드는 것). 받기는 `skills.js` | | | |
 | 성장, 기록 | `calls: ["basic", "days"]`, `["basic", "records"]`. 뒤의 것은 넥슨이 아니라 `records.js` 가 읽은 날짜별 기록 | | `Growth/HistoryRange.cs`, `Growth/PresetPowerText.cs`, `Shared/GameDateText.cs`, `History/HistoryText.cs` | `app.js` 의 키 지우기 |
 | 강화 통계 | 탭이 아니다 | | | `app.js`, `picker.js` |

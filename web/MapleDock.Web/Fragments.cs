@@ -167,6 +167,8 @@ internal static class Fragments
                 Basic = basic,
                 Scheduler = scheduler,
                 Cut = CombatState.From(basic, stat) is { } state ? new BossCutModel(BossTable.Current, state, basic.Job, fetchedAt) : null,
+                // 세팅 탭에서 받아 두었을 때만 온다. 풀리지 않는다는 것은 그 탭이 이미 알렸다.
+                HuntingText = DecodeReadable(CharacterResource.Ability, responses.Ability, "ability", [])?.HuntingText,
                 Unreadable = Join(unreadable),
             });
         }));

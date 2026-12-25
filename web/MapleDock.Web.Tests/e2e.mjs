@@ -530,7 +530,7 @@ for (const [i, title, answer, expected] of [
     nexon.answers = {}; await open("overview"); calledNames = await calledBy(() => open("hexa")); ok(`HEXA 스탯만 ${title}: 다시 열면 그것만`, calledNames === "hexamatrix-stat" && await ev(CORES_LEFT) === 11 && await notice() === "", calledNames);
 }
 
-// 세팅. 하나만 실패하면 나머지를 그리고 빠진 것의 이름을 적는다.
+// 세팅. 하나만 실패하면 나머지를 그리고 빠진 것의 이름을 적는다. 일정의 보스컷은 받아 둔 어빌리티를 함께 보내 한 줄 적는다.
 await show(0); await open("loadout"); ok("빈 세팅", await guide() === "하이퍼스탯, 어빌리티, 세트 효과가 비어 있습니다" && await notice() === "", await guide());
 const loadoutTitles = () => ev(`[...document.querySelectorAll("#panel-loadout h3")].map(x => x.textContent).join()`), says = text => ev(`document.querySelector("#panel-loadout").textContent.includes(${JSON.stringify(text)})`);
 for (const [i, title, answer, expected] of [
@@ -545,6 +545,11 @@ await show(36); nexon.answers = { "hyper-stat": refuse("OPENAPI00009") }; called
 await show(37); nexon.answers = { "*": refuse("OPENAPI00009") }; await open("loadout"); ok("세팅을 하나도 받지 못함", await guide() === "아직 불러온 세팅이 없습니다" && (await notice()).includes("준비"), await guide());
 nexon.answers = { "hyper-stat": { wait: 600 } }; await click("#tab-overview"); await click("#tab-loadout"); await sleep(100); ok("세팅을 받는 동안의 안내", await guide() === "세팅을 불러오는 중", await guide()); await idle(); nexon.answers = {};
 nexon.answers = { ability: { body: "{}" } }; calledNames = await calledBy(async () => { await refresh(); await idle(); }); ok("새로 받은 것이 풀리지 않으면 앞의 것을 둠", calledNames === LOADOUT && await loadoutTitles() === "하이퍼스탯,어빌리티,세트 효과" && (await notice()).includes("해석하지 못"), `${calledNames} ${await notice()}`); nexon.answers = {};
+const HUNTING = "어빌리티에 메소 획득량과 아이템 드롭률이 있어 사냥 세팅일 수 있습니다", cutNotes = () => text("#panel-scheduler .cut-notes"), sentToScheduler = () => posted().findLast(request => request.url.endsWith("/scheduler")).postData;
+await show(41); calledNames = await calledBy(() => open("scheduler")); ok("어빌리티를 받지 않았으면 적지도 부르지도 않음", calledNames === "scheduler" && !(await cutNotes()).includes("사냥 세팅") && !sentToScheduler().includes('"ability"'), calledNames);
+const verdicts = await text("#panel-scheduler .bosses .entries"); await open("loadout"); cost = await spent(() => open("scheduler")); ok("세팅을 본 뒤에는 넥슨을 부르지 않고 보스컷에 한 줄", cost === "0 1" && (await cutNotes()).includes(HUNTING), `${cost} ${await cutNotes()}`);
+ok("판정은 그대로", await text("#panel-scheduler .bosses .entries") === verdicts); ok("일정에는 어빌리티만 더 보냄", Object.keys(JSON.parse(sentToScheduler())).sort().join() === "ability,basic,scheduler,stat,stat-fetched-at" && !/OCID|fake-key/.test(sentToScheduler()), Object.keys(JSON.parse(sentToScheduler())).join());
+await click("[data-show=bosses]"); await nextFrame(); await shot("scheduler-hunting-1200"); await open("overview"); cost = await spent(() => open("scheduler")); ok("다시 열면 그대로", cost === "0 0", cost);
 await ev(`document.querySelector("#tab-hexa").focus()`); await press("ArrowRight", "ArrowRight", 39); cost = await spent(async () => { await press("Enter", "Enter", 13, "\r"); await idle(); }); ok("HEXA 의 오른쪽이 세팅", cost === "0 0" && await ev(`document.activeElement.id === "tab-loadout" && !document.querySelector("#panel-loadout").hidden`), cost);
 await press("ArrowRight", "ArrowRight", 39); ok("세팅의 오른쪽이 성장", await ev(`document.activeElement.id === "tab-growth"`)); await later(); await open("loadout"); calledNames = await calledBy(async () => { await refresh(); await idle(); }); ok("세팅의 새로고침은 셋", calledNames === LOADOUT, calledNames);
 

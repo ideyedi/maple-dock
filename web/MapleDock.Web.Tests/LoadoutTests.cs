@@ -161,4 +161,31 @@ public sealed class LoadoutTests(WebApplicationFactory<Program> factory) : Fragm
         Assert.Contains("&lt;img src=x onerror=alert(1)&gt;", html);
         Assert.DoesNotContain("<img src=x", html);
     }
+
+    /// <summary>스탯을 받지 못했으면 보스컷이 없어 적을 곳도 없다. 풀리지 않는 어빌리티는 없는 것으로 친다.</summary>
+    [Fact]
+    public async Task 어빌리티를_받아_두었으면_사냥_세팅일_수_있다고_보스컷에_적는다()
+    {
+        const string hunting = "사냥 세팅일 수 있습니다";
+        const string schedule = """{"daily_contents":[],"weekly_contents":[],"boss_contents":[{"content_name":"윌","difficulty":"hard","cycle":"bossWeekly","registration_flag":"true","complete_flag":"false"}]}""";
+        (string, string)[] stat = [("stat", Fixture("stat")), ("stat-fetched-at", "\"2026-12-24T08:30:00.000Z\"")];
+        async Task<string> Scheduler(params (string, string)[] received)
+        {
+            var (response, text) = await Post("scheduler", Responses([("scheduler", schedule), .. received]));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return text;
+        }
+
+        var plain = await Scheduler(stat);
+        var noted = await Scheduler([.. stat, ("ability", Ability("메소 획득량 20% 증가"))]);
+        Assert.Contains("<p class=\"star\">어빌리티에 메소 획득량이 있어 사냥 세팅일 수 있습니다</p>", noted);
+        // 판정은 그대로다.
+        Assert.Equal(Values(plain, "(<li class=\"boss\"(?s:.*?)</li>)"), Values(noted, "(<li class=\"boss\"(?s:.*?)</li>)"));
+        Assert.Contains("메소 획득량과 아이템 드롭률이 있어", await Scheduler([.. stat, ("ability", Ability("메소 획득량, 아이템 드롭률 증가"))]));
+
+        // 적용 중이 아닌 프리셋(2번)의 드롭률은 보지 않는다.
+        Assert.Equal(plain, await Scheduler([.. stat, ("ability", Ability())]));
+        Assert.Equal(plain, await Scheduler([.. stat, ("ability", "{}")]));
+        Assert.DoesNotContain(hunting, await Scheduler(("ability", Ability("메소 획득량 20% 증가"))));
+    }
 }
