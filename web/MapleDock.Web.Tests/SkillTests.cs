@@ -24,6 +24,10 @@ public sealed class SkillTests(WebApplicationFactory<Program> factory) : Fragmen
         return text;
     }
 
+    private static string Groups(params (string Resource, string Body)[] groups) => $"{{{string.Join(',', groups.Select(group => $"\"{group.Resource}\":{group.Body}"))}}}";
+
+    private Task<string> DrawGroup(string resource, string body) => Draw("skill-groups", Groups((resource, body)));
+
     private static List<string> Names(string html) => Values(html, "class=\"skill-name\">([^<]*)<");
 
     /// <summary>브라우저는 이 자리의 차례대로 부른다. 많이 보는 차수가 먼저다.</summary>
@@ -42,7 +46,7 @@ public sealed class SkillTests(WebApplicationFactory<Program> factory) : Fragmen
     [Fact]
     public async Task 묶음을_그린다()
     {
-        var text = await Draw("skill-hyperactive", Skills(Skill("가", 30), Skill("나", 7)));
+        var text = await DrawGroup("skill-hyperactive", Skills(Skill("가", 30), Skill("나", 7)));
         Assert.Equal(["하이퍼A"], Values(text, "class=\"choice\" data-group=\"하이퍼 액티브\"[^>]*>([^<]*)<"));
         Assert.Contains("<h3>하이퍼 액티브<span class=\"skill-count muted number\">2개</span></h3>", text);
         Assert.Equal(["가", "나"], Names(text));
@@ -56,9 +60,9 @@ public sealed class SkillTests(WebApplicationFactory<Program> factory) : Fragmen
     public async Task 효과가_설명보다_위이고_없으면_문단도_없다()
     {
         // 줄바꿈까지 그대로 보이므로 앞뒤에 다른 글자가 없어야 한다.
-        var text = await Draw("skill-6", Skills(Skill("가", effect: "첫 줄\n둘째 줄", summary: "풀이")));
+        var text = await DrawGroup("skill-6", Skills(Skill("가", effect: "첫 줄\n둘째 줄", summary: "풀이")));
         Assert.Matches("(?s)<p class=\"skill-effect\">첫 줄\n둘째 줄</p>.*<p class=\"skill-summary\">풀이</p>", text);
-        text = await Draw("skill-6", Skills(Skill("가", effect: null, summary: "")));
+        text = await DrawGroup("skill-6", Skills(Skill("가", effect: null, summary: "")));
         Assert.DoesNotContain("<p class=\"skill-effect\"", text);
         Assert.DoesNotContain("<p class=\"skill-summary\"", text);
     }
@@ -66,42 +70,51 @@ public sealed class SkillTests(WebApplicationFactory<Program> factory) : Fragmen
     [Fact]
     public async Task 배우지_않은_스킬은_빠지고_링크는_내_것이_먼저다()
     {
-        Assert.Equal(["나"], Names(await Draw("skill-5", Skills(Skill("가", 0), Skill("나")))));
-        Assert.Equal(["내 것", "가", "나"], Names(await Draw("link-skill", Links(Skill("내 것", 0), Skill("가", 0), Skill("나")))));
-        Assert.Equal(["가"], Names(await Draw("link-skill", Links(Skill(null), Skill("가")))));
+        Assert.Equal(["나"], Names(await DrawGroup("skill-5", Skills(Skill("가", 0), Skill("나")))));
+        Assert.Equal(["내 것", "가", "나"], Names(await DrawGroup("link-skill", Links(Skill("내 것", 0), Skill("가", 0), Skill("나")))));
+        Assert.Equal(["가"], Names(await DrawGroup("link-skill", Links(Skill(null), Skill("가")))));
+    }
+
+    [Fact]
+    public async Task 여럿을_한_번에_그리고_풀리지_않는_것만_뺀다()
+    {
+        var text = await Draw("skill-groups", Groups(("skill-6", Skills(Skill("가"))), ("skill-5", "null"), ("skill-4", """{"character_skill":"-"}"""), ("skill-0", "{}"), ("link-skill", Links(Skill("나")))));
+        Assert.Equal(["skill-6", "skill-0", "link-skill"], Values(text, "data-resource=\"([^\"]*)\""));
+        Assert.Equal(["6차 스킬", "링크 스킬"], Values(text, "class=\"choice\" data-group=\"([^\"]*)\""));
+        Assert.Equal(["가", "나"], Names(text));
     }
 
     [Theory]
     [InlineData("{}"), InlineData("""{"character_skill":null}"""), InlineData("""{"character_skill":[{"skill_name":"가","skill_level":0}]}""")]
-    public async Task 스킬이_없으면_빈_조각이다(string body)
+    public async Task 스킬이_없으면_빈_자리다(string body)
     {
-        Assert.Equal("", (await Draw("skill-0", body)).Trim());
-        Assert.Equal("", (await Draw("link-skill", "{}")).Trim());
+        Assert.Equal("<div data-resource=\"skill-0\"></div>", (await DrawGroup("skill-0", body)).Trim());
+        Assert.Equal("<div data-resource=\"link-skill\"></div>", (await DrawGroup("link-skill", "{}")).Trim());
     }
 
     [Theory]
-    [InlineData("null"), InlineData("[]"), InlineData("{"), InlineData("""{"character_skill":"-"}""")]
+    [InlineData("null"), InlineData("[]"), InlineData("{"), InlineData("""{"skill-7":{}}""")]
     public async Task 형식이_틀리면_400_이다(string body) =>
-        Assert.Equal(HttpStatusCode.BadRequest, (await Post("skill-6", body)).Response.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post("skill-groups", body)).Response.StatusCode);
 
     [Theory]
-    [InlineData(Fragments.MaxItems, HttpStatusCode.OK), InlineData(Fragments.MaxItems + 1, HttpStatusCode.RequestEntityTooLarge)]
-    public async Task 스킬_수를_제한한다(int count, HttpStatusCode expected) =>
-        Assert.Equal(expected, (await Post("skill-6", Skills([.. Enumerable.Repeat(Skill("가"), count)]))).Response.StatusCode);
+    [InlineData(SkillFragments.MaxSkills, HttpStatusCode.OK), InlineData(SkillFragments.MaxSkills + 1, HttpStatusCode.RequestEntityTooLarge)]
+    public async Task 스킬_수를_모두_합쳐_제한한다(int count, HttpStatusCode expected) =>
+        Assert.Equal(expected, (await Post("skill-groups", Groups(("skill-6", Skills(Skill("가"))), ("skill-0", Skills([.. Enumerable.Repeat(Skill("가"), count - 1)]))))).Response.StatusCode);
 
     [Fact]
     public async Task 그림은_넥슨_주소만_그린다()
     {
         // 칸과 설명에 한 번씩.
-        Assert.Equal(2, Regex.Count(await Draw("skill-6", Skills(Skill("가"))), "<img src=\"https://open[.]api[.]nexon[.]com/"));
-        Assert.DoesNotContain("<img", await Draw("skill-6", Skills(Skill("가", icon: "https://example.com/icon"))));
+        Assert.Equal(2, Regex.Count(await DrawGroup("skill-6", Skills(Skill("가"))), "<img src=\"https://open[.]api[.]nexon[.]com/"));
+        Assert.DoesNotContain("<img", await DrawGroup("skill-6", Skills(Skill("가", icon: "https://example.com/icon"))));
     }
 
     [Fact]
     public async Task 스킬에_든_HTML_은_글자로_보인다()
     {
-        var body = new StringContent(Skills(Skill(Attack + "\"", effect: Attack, summary: Attack)), System.Text.Encoding.UTF8, "application/json");
-        var html = await (await client.PostAsync("/fragments/skill-6", body, Cancellation)).Content.ReadAsStringAsync(Cancellation);
+        var body = new StringContent(Groups(("skill-6", Skills(Skill(Attack + "\"", effect: Attack, summary: Attack)))), System.Text.Encoding.UTF8, "application/json");
+        var html = await (await client.PostAsync("/fragments/skill-groups", body, Cancellation)).Content.ReadAsStringAsync(Cancellation);
         // aria-label, title, 칸, 설명 칸의 이름, 효과, 설명.
         Assert.Equal(6, Regex.Count(html, "&lt;img src=x onerror=alert\\(1\\)&gt;"));
         Assert.DoesNotContain("<img src=x", html);

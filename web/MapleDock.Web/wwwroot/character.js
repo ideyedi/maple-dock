@@ -289,7 +289,7 @@ async function receiveSkills(mine, page, { isRefresh }) {
     const { signal } = mine.closing;
     const hasCalled = await mine.skills.receive(
         (name, stopping) => callNexon(addressOf(name, mine.ocid), signal, { stopping }),
-        (name, body) => render(name, body, signal),
+        answers => render("skill-groups", `{${Object.entries(answers).map(([name, body]) => `"${name}":${body}`)}}`, signal),
         () => {
             if (mine === view) update();
         });

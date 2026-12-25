@@ -451,7 +451,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     public async Task 모듈보다_먼저_실패를_듣는다()
     {
         var html = await client.GetStringAsync("/", Cancellation);
-        Assert.Matches("<script defer src=\"load-failure[.][^\"]*\"></script>\\s*<script type=\"module\" src=\"app.js\"></script>", html);
+        Assert.Matches("<script defer src=\"load-failure[.][^\"]*\"></script>\\s*<script type=\"module\" src=\"m/[0-9a-f]{16}/app[.]js\"></script>", html);
         Assert.Matches("<section id=\"load-failed\"[^>]* hidden", html);
     }
 
@@ -462,11 +462,25 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         var html = await client.GetStringAsync("/", Cancellation);
         var preloaded = Values(html, "rel=\"modulepreload\" href=\"([^\"]*)\"");
         var imported = new HashSet<string>();
-        foreach (var module in preloaded.Append("app.js"))
+        var folder = Values(html, "type=\"module\" src=\"([^\"]*/)app[.]js\"").Single();
+        foreach (var module in preloaded.Append($"{folder}app.js"))
         {
             imported.UnionWith(Values(await client.GetStringAsync(module, Cancellation), "from \"[.]/([^\"]*)\""));
         }
-        Assert.Equal(imported.Order(), preloaded.Order());
+        Assert.Equal(imported.Select(module => folder + module).Order(), preloaded.Order());
+    }
+
+    /// <summary>폴더 이름만 떼고 같은 파일을 준다. 오래 두게 하는 것은 게시한 것에서만 하므로 e2e.mjs 가 본다.</summary>
+    [Theory]
+    [InlineData("/m/0123456789abcdef/app.js", HttpStatusCode.OK), InlineData("/m/0123456789abcdef/none.js", HttpStatusCode.NotFound), InlineData("/m/0123456789abcdef/app.css", HttpStatusCode.NotFound)]
+    [InlineData("/m/app.js", HttpStatusCode.NotFound), InlineData("/m/a/b/app.js", HttpStatusCode.NotFound), InlineData("/m//app.js", HttpStatusCode.NotFound)]
+    public async Task 모듈의_폴더는_이름만_있다(string address, HttpStatusCode expected)
+    {
+        var response = await client.GetAsync(address, Cancellation);
+        Assert.Equal(expected, response.StatusCode);
+        if (expected != HttpStatusCode.OK) return;
+        Assert.Equal(await client.GetStringAsync("/app.js", Cancellation), await response.Content.ReadAsStringAsync(Cancellation));
+        Assert.True(response.Headers.CacheControl?.NoCache);
     }
 
     /// <summary>웹의 색은 데스크톱의 테마와 같다. 이름은 테마의 이름을 낱말로 나눈 것이다.</summary>

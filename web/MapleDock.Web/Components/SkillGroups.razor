@@ -1,0 +1,10 @@
+@* skills.js 가 이름(data-resource)을 보고 제자리에 옮긴다. *@
+@foreach (var (resource, title, skills) in Groups)
+{
+    <div data-resource="@resource"><SkillGroup Title="@title" Skills="skills" /></div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<(string Resource, string Title, IReadOnlyList<Skill> Skills)> Groups { get; set; }
+}

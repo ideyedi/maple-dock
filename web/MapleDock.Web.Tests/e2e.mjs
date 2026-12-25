@@ -188,6 +188,8 @@ const submit = key => ev(`(() => { const input = document.querySelector("#key");
 const text = selector => ev(`document.querySelector(${JSON.stringify(selector)})?.textContent.trim()`);
 const screen = "document.body.dataset.screen";
 const noScroll = () => ev("document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.scroll, #worlds, main')].every(x => x.clientWidth === 0 || x.scrollWidth <= x.clientWidth)");
+/** 화면이 쓰는 모듈의 폴더. 다른 주소로 부르면 따로 도는 모듈이 된다. */
+const MODULES = `document.querySelector("script[type=module]").src.replace(/[^/]+$/, "")`;
 const card = index => `.card[data-character="${index}"]`;
 const position = () => ev("document.querySelector('#picker .scroll').scrollTop + scrollY");
 const isActive = index => ev(`document.querySelector('${card(index)}').getAttribute("aria-current") === "true" && document.querySelectorAll(".card[aria-current]").length === 1`);
@@ -220,6 +222,8 @@ console.log(`     첫 화면 ${first.length}건, 서체 빼고 ${Math.round((tra
 ok("첫 화면은 서체 빼고 45KB 아래", transferred - fontBytes < 45 * 1024); ok("쓰지 않는 모듈은 받지 않음", !first.some(url => /character|looks|banner|faces|enhancement|growth|history|records|days?\b/.test(url)), first.join(" "));
 ok("같은 파일을 두 번 받지 않음", new Set(first).size === first.length, first.join(" "));
 ok("서체 한 번", fonts.length === 1, fonts.join());
+const cached = await ev(`(async () => { const { src } = document.querySelector("script[type=module]"), read = async url => (await fetch(url, { cache: "no-store" })).headers.get("cache-control"); return JSON.stringify([await read(src), await read(src.replace(/\\/m\\/[^/]+/, "/m/0123456789abcdef"))]); })()`);
+ok("모듈은 오래 두고, 옛 폴더로 부르면 두지 않음", cached === '["max-age=31536000, immutable","no-cache"]', cached);
 ok("첫 화면은 키 입력", await ev(`${screen} === "key-setup" && document.querySelector("#save-key").disabled`));
 for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740]]) { await size(w, h); ok(`키 화면 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`key-${w}`, w === 360); }
 const small = await smallTargets(); ok("360 누르는 곳 32px", small === "", small);
@@ -525,13 +529,13 @@ await show(13); nexon.answers = { "skill-hyperactive": { wait: 3000 } }; const f
 ok("온 묶음부터 보임", await until(groupsShown(2)) && await titles() === FIRST_TWO && await text("#panel-skills .fetched") === "불러오는 중" && await picked() === "6차 시험 스킬 1 / 6차 시험 스킬 1", `${await titles()} ${await picked()}`);
 await click(".skill-list [data-resource=skill-5] li:nth-child(3) .skill"); await type("시험"); await sleep(1200); ok("뒤의 것이 먼저 와도 기다림", await titles() === FIRST_TWO, await titles());
 ok("다 옴", await until(groupsShown(10), 9000) && await idle()); ok("고른 것과 검색이 남음", (await picked()).startsWith("5차 시험 스킬 3 ") && await ev(`document.querySelector(".skill-search input").value`) === "시험", await picked());
-ok("열둘을 한 번씩", nexon.calls.slice(firstCall).map(call => call.name).sort().join() === SKILLS);
+ok("모아서 그림", ours.filter(request => request.url.endsWith("/skill-groups")).length <= 6); ok("열둘을 한 번씩", nexon.calls.slice(firstCall).map(call => call.name).sort().join() === SKILLS);
 await click("[data-action=clear-query]"); ok("검색 지우기", await ev(`document.activeElement === document.querySelector(".skill-search input") && document.querySelector("[data-action=clear-query]").hidden`));
 await type("없는 말"); ok("맞는 것이 없음", await ev(`document.querySelector(".skills-empty").checkVisibility() && document.querySelector(".skill-panes").hidden`)); await type("");
 await ev(`document.querySelectorAll(".skill")[3].click(); document.querySelector(".skill-search input").focus()`); const keptSkill = await picked();
 for (const typed of ["ㅅ", "시", "싷", "시허"]) await cdp("Input.imeSetComposition", { text: typed, selectionStart: typed.length, selectionEnd: typed.length }); await cdp("Input.insertText", { text: "시험" }); await sleep(50); ok("한글을 조합해도 고른 것이 남음", await picked() === keptSkill && await ev(`document.querySelector(".skill-search input").value`) === "시험", await picked()); await type("");
 nexon.answers = {}; await ev(`(() => { const skill = document.querySelectorAll(".skill")[2]; skill.click(); skill.focus(); window.swaps = 0; new MutationObserver(() => window.swaps++).observe(document.querySelector(".skill-list [data-resource=skill-6]"), { childList: true }); })()`);
-calledNames = await calledBy(async () => { await refresh(); await sleep(900); ok("새로고침은 다 온 뒤에 바뀜", await ev("window.swaps") === 0); await idle(); }); ok("새로고침 열둘에 한 번 바뀌고 초점과 고른 것이 남음", calledNames === SKILLS && await ev("window.swaps") === 1 && await ev("document.activeElement.title") === "6차 시험 스킬 3" && (await picked()).startsWith("6차 시험 스킬 3"), `${calledNames} ${await picked()}`);
+calledNames = await calledBy(async () => { const before = ours.length; await refresh(); await sleep(900); ok("새로고침은 다 온 뒤에 바뀜", await ev("window.swaps") === 0); await idle(); ok("새로고침은 한 번에 그림", ours.slice(before).filter(request => request.url.endsWith("/skill-groups")).length === 1); }); ok("새로고침 열둘에 한 번 바뀌고 초점과 고른 것이 남음", calledNames === SKILLS && await ev("window.swaps") === 1 && await ev("document.activeElement.title") === "6차 시험 스킬 3" && (await picked()).startsWith("6차 시험 스킬 3"), `${calledNames} ${await picked()}`);
 await click(".choices [data-group='4차 스킬']"); await click(".skill-list [data-resource=skill-4] li:nth-child(2) .skill"); const mineSkill = await picked(); await go(14); cost = await spent(() => go(13)); ok("돌아온 캐릭터의 스킬이 그대로", cost === "0 0" && await picked() === mineSkill && await titles() === "4차 스킬11개", `${cost} ${await titles()}`); await click(".choices [data-group='']"); ok("돌아온 뒤에도 눌림", (await titles()).split("|").length === 10);
 const listTop = () => ev(`document.querySelector(".skill-list").scrollTop`); await ev(`document.querySelector(".skill-list").scrollTop = 300`); const slid = await listTop(); await click(".choices [data-group='3차 스킬']"); ok("묶음을 고르면 목록이 맨 위로", slid === 300 && await listTop() === 0, `${slid} ${await listTop()}`); await click(".choices [data-group='']");
 await show(15); nexon.answers = { "skill-hyperactive": refuse("OPENAPI00009") }; calledNames = await calledBy(() => open("skills")); ok("한 차수만 없으면 나머지는 받음", calledNames === SKILLS && (await titles()).split("|").length === 9 && (await notice()).includes("준비"), `${calledNames} ${await notice()}`);
@@ -542,13 +546,13 @@ await show(17); nexon.answers = { "skill-4": { status: 0 } }; await open("skills
 await show(18); nexon.answers = { "*": { body: "{}" } }; await click("#tab-skills"); await sleep(300); ok("받는 동안의 껍데기", await guide() === "스킬을 불러오는 중" && await text("#panel-skills h2") === "시험18", await guide()); await idle(); ok("배운 스킬이 없음", await guide() === "배운 스킬이 없습니다", await guide());
 await show(19); await click("#tab-skills"); await sleep(500); await show(20); await sleep(1500); ok("늦게 온 스킬이 붙지 않음", await ev("document.querySelectorAll('.skill-group').length") === 0);
 const answer503 = async () => { for (const requestId of held.splice(0)) await cdp("Fetch.fulfillRequest", { requestId, responseCode: 503 }); await cdp("Fetch.disable"); };
-const pauseSkill = () => cdp("Fetch.enable", { patterns: [{ urlPattern: "*/fragments/skill-6" }] });
+const pauseSkill = () => cdp("Fetch.enable", { patterns: [{ urlPattern: "*/fragments/skill-groups" }] });
 await show(22); await pauseSkill(); calledNames = await calledBy(async () => { const before = nexon.calls.length; await click("#tab-skills"); for (let i = 0; i < 100 && (nexon.calls.length - before < 12 || held.length === 0); i++) await sleep(50); await answer503(); await idle(); });
 ok("우리 서버가 스킬을 그리지 못함", calledNames === SKILLS && await guide() === "아직 불러온 스킬이 없습니다" && (await notice()).includes("그리지 못"), `${calledNames} ${await guide()} ${await notice()}`);
 await open("overview"); calledNames = await calledBy(() => open("skills")); ok("다시 열면 받아 둔 스킬을 그리기만", calledNames === "" && await ev(groupsShown(10)) && await notice() === "", calledNames);
 await pauseSkill(); calledNames = await calledBy(async () => { await refresh(); await until(`document.querySelector("#refresh").disabled`); for (let i = 0; i < 100 && held.length === 0; i++) await sleep(50); await answer503(); await idle(); }); const refreshed = calledNames.split(",").length;
-calledNames = await calledBy(async () => { await click("#refresh"); await idle(); }); ok("새로고침도 그리지 못한 것은 넥슨을 부르지 않음", refreshed + (calledNames && calledNames.split(",").length) === 12 && !calledNames.includes("skill-6") && await notice() === "", `${refreshed} ${calledNames} ${await notice()}`);
-await show(23); await cdp("Network.setBlockedURLs", { urls: [`${BASE}/fragments/skill-*`, `${BASE}/fragments/link-skill`] }); calledNames = await calledBy(async () => { for (let i = 0; i < 5; i++) { await open("skills"); await open("overview"); } await cdp("Network.setBlockedURLs", { urls: [] }); await open("skills"); });
+calledNames = await calledBy(async () => { await click("#refresh"); await idle(); }); ok("새로고침도 그리지 못한 것은 넥슨을 부르지 않음", refreshed === 12 && calledNames === "" && await notice() === "", `${refreshed} ${calledNames} ${await notice()}`);
+await show(23); await cdp("Network.setBlockedURLs", { urls: [`${BASE}/fragments/skill-groups`] }); calledNames = await calledBy(async () => { for (let i = 0; i < 5; i++) { await open("skills"); await open("overview"); } await cdp("Network.setBlockedURLs", { urls: [] }); await open("skills"); });
 ok("거듭 열어도 스킬은 모두 한 번씩", calledNames === SKILLS && await ev(groupsShown(10)), calledNames);
 
 // 일정
@@ -643,7 +647,7 @@ const reopen = async () => { await visit(); await until(`!!document.querySelecto
 const setCalls = async count => { await ev(`localStorage.setItem("calls", JSON.stringify({ ...JSON.parse(localStorage.calls), count: ${count} }))`); await reopen(); };
 /** 받은 것처럼 30일치를 저장소에 넣는다. */
 const seedDays = (index, presets) => ev(`(async () => {
-    const [{ putDay }, { shrink }, { labelOf }] = await Promise.all(["days", "records", "choices"].map(name => import("/" + name + ".js"))), label = await labelOf("SECRET-OCID-${index}");
+    const [{ putDay }, { shrink }, { labelOf }] = await Promise.all(["days", "records", "choices"].map(name => import(${MODULES} + name + ".js"))), label = await labelOf("SECRET-OCID-${index}");
     for (const [date, ...parts] of ${JSON.stringify(Array.from({ length: 30 }, (_, n) => [new Date(Date.parse(nexon.lastDay) - n * DAY).toISOString().slice(0, 10), ...["basic", "stat", "item-equipment"].map(name => [name, JSON.stringify(recordOf(name, n, presets))])]))}) await putDay({ label, date, received: Date.now(), ...Object.assign({}, ...parts.map(([name, body]) => shrink(name, body))) });
 })()`);
 await setCalls(0); await show(11); const modules = () => ours.filter(request => /\/(growth|records)\.js$/.test(request.url)).length;
@@ -676,7 +680,7 @@ const cutOff = (...urls) => cdp("Network.setBlockedURLs", { urls }), offline = i
 const states = async () => `${await growth.status()}|${await notice()}|${await growth.notice()}|${await ev(`document.querySelector("${growth.part("stop")}").hidden && !document.querySelector("${growth.part("fill")}").hidden`)}`;
 /** 이틀을 더 받는 동안 이미 받은 날을 부르지 않는가. */
 const fillsRest = async index => {
-    const label = await ev(`import("/choices.js").then(({ labelOf }) => labelOf("SECRET-OCID-${index}"))`), saved = (await storedDays()).filter(day => day.label === label).map(day => day.date);
+    const label = await ev(`import(${MODULES} + "choices.js").then(({ labelOf }) => labelOf("SECRET-OCID-${index}"))`), saved = (await storedDays()).filter(day => day.label === label).map(day => day.date);
     const planned = (await ev(`document.querySelector("#panel-growth [data-days]").dataset.days`)).split(","), before = nexon.calls.length;
     await growth.press("fill"); await growth.received(saved.filter(date => planned.includes(date)).length + 2); await growth.press("stop"); await growth.done();
     const called = nexon.calls.slice(before).map(call => call.date); return saved.some(date => planned.includes(date)) && called.length >= 6 && !called.some(date => saved.includes(date));
@@ -746,7 +750,7 @@ calledNames = await calledBy(async () => { await cdp("Page.reload"); await until
 // 몇 년치. 줄은 60개씩 보이고, 보낼 수 있는 크기를 넘으면 최근 날만 보낸다.
 /** index 의 캐릭터에 count 일을 넣는다. 날마다 바뀌는 장비 하나의 잠재능력이 length 자다. 0 이면 아무것도 바뀌지 않는다. */
 const pile = (index, count, length = 0) => ev(`(async () => {
-    const [{ putDay }, { labelOf }] = await Promise.all(["days", "choices"].map(name => import("/" + name + ".js"))), label = await labelOf("SECRET-OCID-${index}");
+    const [{ putDay }, { labelOf }] = await Promise.all(["days", "choices"].map(name => import(${MODULES} + name + ".js"))), label = await labelOf("SECRET-OCID-${index}");
     for (let n = 0; n < ${count}; n++) await putDay({ label, date: new Date(Date.parse("${nexon.lastDay}") - n * ${DAY}).toISOString().slice(0, 10), received: Date.now(), character_level: 270, character_exp_rate: "45.678", final_stat: [], preset_no: 1, item_equipment_preset_1: [{ item_equipment_slot: "무기", item_name: "시험 지팡이" + (${length} ? n : ""), potential_option_1: "가".repeat(${length}) }] });
 })()`);
 await pile(22, 200); await go(22); await open("history"); ok("줄은 60개까지", await records.count() === 60 && await records.shown(".more-days") === "이전 기록 더 보기 (140일 남음)", `${await records.count()} ${await records.shown(".more-days")}`); await ev(`document.querySelector("#panel-history .more-days").scrollIntoView()`); await shot("history-more-1200");
@@ -830,15 +834,15 @@ await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier: failing.iden
 // 전체 기간을 모두 받은 뒤에도 본문이 상한 안이다.
 await submit(KEY); await until(`${screen} === "character"`); await go(21); await open("growth");
 const whole = await ev(`(async () => {
-    const [{ putDay }, { labelOf }] = await Promise.all(["days", "choices"].map(name => import("/" + name + ".js"))), label = await labelOf("SECRET-OCID-21"), dates = document.querySelector("#panel-growth [data-days]").dataset.days.split(",");
+    const [{ putDay }, { labelOf }] = await Promise.all(["days", "choices"].map(name => import(${MODULES} + name + ".js"))), label = await labelOf("SECRET-OCID-21"), dates = document.querySelector("#panel-growth [data-days]").dataset.days.split(",");
     for (const [n, date] of dates.entries()) await putDay({ label, date, received: Date.now(), character_level: 270, character_exp_rate: "45.678", final_stat: [{ stat_name: "전투력", stat_value: String(123456789 + n) }], preset_no: 1, symbol: [], character_hexa_core_equipment: [], character_hexa_stat_core: [] });
     return dates.length;
 })()`);
 await reopen(); await go(21); await open("growth"); await growth.range(0); const wholeBody = posted().findLast(request => request.url.endsWith("/growth")); console.log(`     전체 ${whole}일의 성장 본문 ${Math.round(wholeBody.postData.length / 1024)}K자`);
 ok("전체 기간의 기록을 압축해 보내 모두 그림", whole > 1000 && JSON.parse(wholeBody.postData).days.length === whole && wholeBody.headers["Content-Encoding"] === "gzip" && await growth.status() === "이 기간의 기록이 모두 있습니다." && await notice() === "", `${whole} ${await growth.status()} ${await notice()}`); await forget();
 await submit(KEY); await until(`${screen} === "character"`); await reopen(); await go(20); await open("growth"); await cdp("Storage.clearDataForOrigin", { origin: BASE, storageTypes: "indexeddb" }); await sleep(200); await go(21); await open("growth"); ok("사이트 데이터를 지워도 성장이 열림", await growth.status() === "빈 날 90일, 호출 270건 이상" && await notice() === "", `${await growth.status()} ${await notice()}`);
-ok("다른 창이 같은 날에 더해 둔 것은 남김", await ev(`(async () => { const { putDay, readDay } = await import("/days.js"), day = { label: "시험", date: "2026-12-20", received: Date.now() }; await putDay({ ...day, symbol: [] }); await putDay({ ...day, character_level: 270 }); const saved = await readDay(day.label, day.date); return saved.symbol.length === 0 && saved.character_level === 270; })()`));
-await ev(`import("/days.js").then(({ putDay }) => Promise.all([1, -1].map(days => putDay({ label: "시험", date: "2026-12-1" + (days + 1), received: Date.now() + days * ${DAY}, character_level: 270 }))))`); await reopen(); await sleep(300); ok("받은 때가 앞날인 줄은 열 때 지움", (await storedDays()).map(day => day.date).join() === "2026-12-10,2026-12-20", (await storedDays()).map(day => day.date).join());
+ok("다른 창이 같은 날에 더해 둔 것은 남김", await ev(`(async () => { const { putDay, readDay } = await import(${MODULES} + "days.js"), day = { label: "시험", date: "2026-12-20", received: Date.now() }; await putDay({ ...day, symbol: [] }); await putDay({ ...day, character_level: 270 }); const saved = await readDay(day.label, day.date); return saved.symbol.length === 0 && saved.character_level === 270; })()`));
+await ev(`import(${MODULES} + "days.js").then(({ putDay }) => Promise.all([1, -1].map(days => putDay({ label: "시험", date: "2026-12-1" + (days + 1), received: Date.now() + days * ${DAY}, character_level: 270 }))))`); await reopen(); await sleep(300); ok("받은 때가 앞날인 줄은 열 때 지움", (await storedDays()).map(day => day.date).join() === "2026-12-10,2026-12-20", (await storedDays()).map(day => day.date).join());
 
 // 전날 기록은 02:00 부터 나온다. 다음 날 00:30 에 열고 01:59 와 02:00 뒤에 다시 연다.
 const clock = await ev("window.name"); await later(await ev("(24.5 * 3600000 - (Date.now() + 9 * 3600000) % 86400000) / 60000")); await go(20); await open("growth"); await open("symbols"); await settled(); await later(89);

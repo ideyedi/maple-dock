@@ -17,7 +17,7 @@
 ## 흐름
 
 1. 탭을 열면 껍데기(얇은 배너, 검색칸, 빈 자리 12개, 경험치 바)를 우리 서버에서 한 번 받는다.
-2. 넥슨을 차례로 하나씩 12건 부른다. 한 건이 올 때마다 그 응답만 서버에 보내 한 묶음의 HTML 을 받고 제자리에 끼운다.
+2. 넥슨을 차례로 하나씩 12건 부른다. 온 응답을 모아 서버에 보내 묶음들의 HTML 을 받고 제자리에 끼운다. 처음은 0.1초, 그 뒤는 1초씩 모으고, 다 오면 기다리지 않는다.
 3. 묶음 고르기, 검색, 스킬 고르기는 받아 둔 HTML 안에서만 한다. 서버도 넥슨도 부르지 않는다.
 4. 스킬 응답의 원문은 그린 뒤 버린다. 새로고침은 새로 받은 것으로 묶음을 통째로 바꾸므로 원문을 다시 쓸 일이 없다. 점검과 요약은 스킬을 쓰지 않으므로 개요를 다시 그릴 필요도 없다.
 
@@ -30,7 +30,7 @@
 | 12 | `link-skill` | `character/link-skill?ocid=…` |
 
 - 차례는 `SnapshotLoader.AllSkillGradeKeys` 뒤에 링크다. 자바스크립트에 목록을 또 적지 않고, 서버가 껍데기에 그린 자리의 `data-resource` 를 읽는다.
-- **부르는 것은 제한기에 맡기고, 온 것은 정한 차례로 하나씩 그린다.** 공용의 `receiveEach` 가 그렇게 한다. 0.2초 간격으로 보내던 때 이 탭이 429 로 끊긴 적이 있어([design.md](../design.md) "구조") 제한기는 1150ms 에 다섯 건을 넘기지 않는다. 멈춰야 하는 오류가 나면 아직 보내지 않은 호출은 나가지 않는다.
+- **부르는 것은 제한기에 맡기고, 온 것은 정한 차례로, 와 있는 것까지 한 번에 그린다.** 공용의 `receiveEach` 가 그렇게 한다. 0.2초 간격으로 보내던 때 이 탭이 429 로 끊긴 적이 있어([design.md](../design.md) "구조") 제한기는 1150ms 에 다섯 건을 넘기지 않는다. 멈춰야 하는 오류가 나면 아직 보내지 않은 호출은 나가지 않는다.
 - **받은 지 15분이 안 된 것은 다시 부르지 않는다.** 공용의 규칙이다. 자리마다 받은 시각을 두고, 저절로 받을 때나 새로고침할 때나 같은 식으로 고른다. 일부만 실패한 뒤의 새로고침은 빠진 것만 부른다.
 - 처음 열 때 12건, 모두 15분이 지난 뒤의 새로고침도 12건이다. 개요 2건까지 더하면 캐릭터 하나에 14건이다(하루 한도 1,000건).
 - 처음 세 건은 바로, 마지막은 2,530ms 에 나가 다 받는 데 2.6초 남짓이다. 넥슨은 한 건에 55~105ms 에 답했다(개요의 호출로 잼).
@@ -42,12 +42,10 @@
 | 경로 | 본문 | 응답 |
 |---|---|---|
 | `/fragments/skills` | `{"basic": <넥슨 응답>}` | 껍데기 `SkillsPage` |
-| `/fragments/skill-6` … `/fragments/skill-0` (11개) | 그 차수의 넥슨 응답 그대로 | 묶음 하나 `SkillGroup`. 보일 스킬이 없으면 200 에 빈 본문 |
-| `/fragments/link-skill` | `link-skill` 응답 그대로 | 위와 같음 |
+| `/fragments/skill-groups` | `{"skill-6": <넥슨 응답>, "link-skill": <넥슨 응답>, …}` | 이름마다 `<div data-resource>` 하나(`SkillGroups`). 보일 스킬이 없으면 빈 자리 |
 
-- 경로는 `AllSkillGradeKeys` 를 돌며 하나씩 등록한다. `CharacterResource.Skills(string)` 은 아무 글자나 받으므로 경로 변수로 두지 않는다. 모르는 차수는 404 다. 개발 환경에서는 405 다(정적 파일이 GET 으로만 받는 자리에 걸린다). 다른 없는 조각도 같다.
-- 한 묶음의 스킬이 `MaxItems`(300)를 넘으면 413 이다.
-- 응답마다 따로 보내므로 하나가 풀리지 않아도(400) 나머지에 번지지 않는다.
+- 모르는 이름이 있으면 400, 스킬이 모두 합쳐 600개를 넘으면 413 이다.
+- 풀리지 않는 응답은 자리째 빼고 그린다. 하나 때문에 나머지를 버리지 않고, `skills.js` 는 빠진 자리를 보고 그것만 실패로 알린다.
 - 공개 명세로는 스킬과 링크 응답에 `ocid` 와 `account_id` 가 없다.
 
 ## 그대로 쓰는 것과 새로 쓰는 것
@@ -69,29 +67,13 @@
 | 스킬이 없는 묶음은 버튼도 묶음도 없다 | `ReadSkills` |
 | 검색과 고르기 | `SkillsModel.Rebuild`, `Matches`, `Update` |
 
-새 파일은 넷이다: `web/MapleDock.Web/` 의 `SkillFragments.cs`, `Components/SkillsPage.razor`, `Components/SkillGroup.razor`, `wwwroot/skills.js`.
+새 파일은 다섯이다: `web/MapleDock.Web/` 의 `SkillFragments.cs`, `Components/SkillsPage.razor`, `Components/SkillGroups.razor`, `Components/SkillGroup.razor`, `wwwroot/skills.js`.
 
 ### SkillFragments.cs
 
-`MapSkillFragments(this IEndpointRouteBuilder app)` 에 조각 13개를 등록하고, 묶음 이름과 짧은 이름, 자리 이름의 목록을 둔다.
+`MapSkillFragments(this IEndpointRouteBuilder app)` 에 조각 둘을 등록하고, 묶음 이름과 짧은 이름, 자리 이름의 목록을 둔다.
 
-```csharp
-/// <summary>자리의 이름이자 조각의 이름. 넥슨을 부르는 순서다.</summary>
-public static IEnumerable<string> Resources => [.. SnapshotLoader.AllSkillGradeKeys.Select(grade => $"skill-{grade}"), "link-skill"];
-
-foreach (var grade in SnapshotLoader.AllSkillGradeKeys)
-{
-    app.MapPost($"/fragments/skill-{grade}", (HttpRequest request) => Fragments.RenderAsync(request, body =>
-        Group(Title(grade), Endpoint.Character(CharacterResource.Skills(grade), "").Decode(body).Skills.Where(skill => skill.Level > 0))));
-}
-app.MapPost("/fragments/link-skill", (HttpRequest request) => Fragments.RenderAsync(request, body =>
-{
-    var links = Endpoint.Character(CharacterResource.LinkSkills, "").Decode(body);
-    return Group("링크 스킬", [.. new[] { links.Own }.OfType<Skill>(), .. links.Received]);
-}));
-```
-
-`Group` 은 스킬 수를 세어 넘으면 413 을, 아니면 `new RazorComponentResult<SkillGroup>(new { Title, Skills })` 를 돌려준다. 껍데기는 `CharacterResponses.Read` 로 읽은 `basic` 을 `SkillsPage` 에 넘긴다. `Program.cs` 의 `pages` 묶음에 지문 정보가 붙어 있으므로 `MapFragments` 안에서 부른다. 따로 등록하면 배너의 `@Assets` 가 지문 붙은 주소를 찾지 못한다.
+껍데기는 `CharacterResponses.Read` 로 읽은 `basic` 을 `SkillsPage` 에 넘긴다. `Program.cs` 의 `pages` 묶음에 지문 정보가 붙어 있으므로 `MapFragments` 안에서 부른다. 따로 등록하면 배너의 `@Assets` 가 지문 붙은 주소를 찾지 못한다.
 
 ### SkillsPage.razor (껍데기)
 
@@ -410,9 +392,9 @@ export function openSkills(page) {
 1. 껍데기: `data-page="skills"`, 이름·레벨·경험치, 자리의 순서가 `skill-6 … skill-0, link-skill` 이고 버튼 쪽과 목록 쪽이 같다.
 2. 묶음: 이름, 짧은 이름, 수, 칸의 순서와 레벨, 효과가 설명보다 앞.
 3. 레벨 0 인 차수 스킬은 빠지고 링크는 남는다. 링크는 내 것이 먼저, 내 것이 비어 오면(`skill_name: null`) 받은 것만.
-4. `{}`, `{"character_skill":null}`, 전부 레벨 0 → 200 에 빈 본문.
+4. `{}`, `{"character_skill":null}`, 전부 레벨 0 → 200 에 빈 자리.
 5. 효과나 설명이 없으면 그 문단이 없다.
-6. 스킬 300개는 200, 301개는 413. `null`, `[]`, `{"character_skill":"-"}`, 깨진 JSON → 400. `/fragments/skill-7` → 405(시험은 개발 환경이다).
+6. 모두 합쳐 600개는 200, 601개는 413. `null`, `[]`, 깨진 JSON, 모르는 이름 → 400. 풀리지 않는 묶음은 그 자리만 빠진다.
 7. 그림은 넥슨 주소만. 이름·효과·설명에 든 HTML 은 글자로(칸, `title`, `aria-label`, `template` 모두).
 8. 인라인 스타일과 스크립트가 없다.
 9. 이름이 데스크톱과 같다: `SkillsModel.cs` 에서 `"6" => "6차 스킬"` 과 `"하이퍼 액티브" => "하이퍼A"` 꼴의 줄을 뽑아 견준다. 뽑은 줄이 없으면 실패한다.
