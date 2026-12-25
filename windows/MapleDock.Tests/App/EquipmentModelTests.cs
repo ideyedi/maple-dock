@@ -43,6 +43,19 @@ public class EquipmentModelTests
         Assert.All(model.Comparisons, row => Assert.False(row.HasStarforce || row.HasGrade));
     }
 
+    [Fact]
+    public void 칸을_고르면_고른_표시가_달라진_칸만_바뀐다()
+    {
+        var model = new EquipmentModel(Read($$"""{"preset_no":1,"item_equipment":[],"item_equipment_preset_1":[{ {{Weapon}} },{"item_equipment_slot":"모자","item_name":"시험 모자"}]}"""));
+        var (slots, before) = (model.Slots, model.Slots.ToList());
+        model.SelectSlotCommand.Execute("모자");
+        Assert.Same(slots, model.Slots);
+        Assert.Equal(["모자", "무기"], model.Slots.Where((cell, index) => !ReferenceEquals(cell, before[index])).Select(cell => cell.Slot));
+        Assert.Equal("모자", Assert.Single(model.Slots, cell => cell.IsSelected).Slot);
+        Assert.Equal("시험 모자", model.SelectedDetail?.Name);
+        Assert.Equal("시험 모자", model.Comparisons[0].Name);
+    }
+
     /// <summary>한벌옷은 상의 자리로만 오고 하의 자리는 오지 않는다.</summary>
     [Fact]
     public void 한벌옷을_입으면_하의_자리가_비었다고_하지_않는다()
