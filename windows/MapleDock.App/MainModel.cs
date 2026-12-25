@@ -61,7 +61,7 @@ internal sealed partial class MainModel : ObservableObject
         this.settings = settings;
         this.auction = auction;
         this.backfill = backfill ?? new BackfillRunner(access, store);
-        this.enhancement = enhancement ?? new EnhancementModel(access, store);
+        this.enhancement = enhancement ?? new EnhancementModel(access, store, settings);
         news = new NewsModel(access);
         weeklyBoss = new WeeklyBossModel(access, store, settings);
         Library = library;

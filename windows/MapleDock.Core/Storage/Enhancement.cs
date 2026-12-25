@@ -19,14 +19,30 @@ public sealed class EnhancementPlan
 /// <param name="Starforce">높은 단계부터.</param>
 /// <param name="ScrollTries">주문서나 특수 재화로 올린 횟수. 스타포스 표에는 들어가지 않는다.</param>
 /// <param name="Potential">많이 쓴 것부터.</param>
+/// <param name="UnknownResults">소울 잠재능력에서 뜻을 몰라 등급 상승으로 세지 않은 결과. 많이 온 것부터.</param>
 public sealed record EnhancementStatistics(
-    IReadOnlyList<StarforceCount> Starforce, int ScrollTries, IReadOnlyList<PotentialCount> Potential);
+    IReadOnlyList<StarforceCount> Starforce, int ScrollTries, IReadOnlyList<PotentialCount> Potential, IReadOnlyList<ResultCount> UnknownResults)
+{
+    /// <summary>소울 잠재능력의 이력도 받을지 고르는 칸.</summary>
+    public const string SoulChoice = "소울 잠재능력 재설정도 받기 (하루에 1건 더)";
+
+    /// <summary>뒤에 받은 글과 횟수를 잇는다.</summary>
+    public const string UnknownNote = "소울 잠재능력 재설정에서 뜻을 모르는 결과는 등급 상승으로 세지 않았습니다. 받은 글:";
+
+    /// <summary>모르는 결과가 없으면 null.</summary>
+    public string? UnknownText => UnknownResults.Count > 0
+        ? $"{UnknownNote} {string.Join(", ", UnknownResults.Select(item => $"{item.Result} {item.Tries}회"))}"
+        : null;
+}
 
 /// <param name="Star">시도하기 전의 스타포스.</param>
 public sealed record StarforceCount(int Star, int Tries, int Successes, int Destroyed);
 
 /// <param name="Source">큐브나 재설정의 종류.</param>
 public sealed record PotentialCount(string Source, int Tries, int GradeUps);
+
+/// <param name="Result">응답에 적힌 그대로.</param>
+public sealed record ResultCount(string Result, int Tries);
 
 /// <summary>기간 안의 강화를 캐릭터와 날짜로 나눈 것.</summary>
 /// <param name="Characters">많이 강화한 캐릭터부터. 캐릭터를 골라 보아도 계정 전체를 준다.</param>
@@ -44,16 +60,18 @@ public sealed record DailyEnhancement(GameDate Date, int StarforceTries, int Pot
 /// <param name="Tries">기간 안의 횟수.</param>
 /// <param name="LastUsed">기간 안에서 마지막으로 쓴 날.</param>
 public sealed record GearEnhancement(
-    string Item, string Character, bool IsAdditional, string Grade, int? Stack, int Tries, GameDate LastUsed)
+    string Item, string Character, bool IsAdditional, string Grade, int? Stack, int Tries, GameDate LastUsed, bool IsSoul = false)
 {
     public const string Note = "마지막 이력에 적힌 스택입니다. 받지 않은 날에 더 썼으면 다를 수 있습니다. 이름이 같은 장비는 가를 수 없습니다.";
 
     /// <summary>누구의 어느 잠재능력인지.</summary>
-    public string Owner => $"{Character} · {(IsAdditional ? "에디셔널" : "잠재")}";
+    public string Owner => $"{Character} · {(IsSoul ? "소울" : IsAdditional ? "에디셔널" : "잠재")}";
 }
 
 public sealed partial class SnapshotStore
 {
+    private static readonly string Soul = EnhancementKind.SoulPotential.Name();
+
     // enhancement_page 는 받은 원본이다. 하루를 다 받아야 넣으므로 0번 장이 있으면 그날은 끝난 것이다.
     // 색인에는 셀 때 쓰는 값을 모두 넣어, 표를 읽지 않고 기간을 센다.
     private const string EnhancementTables = """
@@ -78,18 +96,25 @@ public sealed partial class SnapshotStore
         CREATE INDEX IF NOT EXISTS potential_by_character ON potential_try (account, character)
         """;
 
-    public Task<EnhancementPlan> EnhancementPlanAsync(AccountId account, GameDate first, GameDate last) => Run(() =>
+    /// <param name="includesSoul">소울 잠재능력도 받는다. 본 적이 없는 응답이라, 거기서 멈춰도 나머지는 다 받도록 맨 뒤에 둔다.</param>
+    public Task<EnhancementPlan> EnhancementPlanAsync(AccountId account, GameDate first, GameDate last, bool includesSoul = false) => Run(() =>
     {
         var saved = database.Rows(
             "SELECT kind, date FROM enhancement_page WHERE account = $account AND page = 0",
             row => (row.GetString(0), row.GetString(1)),
             ("$account", account.Ouid)).ToHashSet();
         var items = new List<(EnhancementKind, GameDate)>();
-        for (var day = last; day >= first; day = day.AddDays(-1))
-        {
-            items.AddRange(EnhancementKinds.All.Where(kind => !saved.Contains((kind.Name(), day.ToString()))).Select(kind => (kind, day)));
-        }
+        Add(EnhancementKinds.Always);
+        if (includesSoul) Add([EnhancementKind.SoulPotential]);
         return new EnhancementPlan(account, items);
+
+        void Add(EnhancementKind[] kinds)
+        {
+            for (var day = last; day >= first; day = day.AddDays(-1))
+            {
+                items.AddRange(kinds.Where(kind => !saved.Contains((kind.Name(), day.ToString()))).Select(kind => (kind, day)));
+            }
+        }
     });
 
     /// <summary>강화한 적이 있는 캐릭터 이름. 줄을 모두 읽지 않고 색인에서 다음 이름으로 건너뛴다.</summary>
@@ -129,6 +154,11 @@ public sealed partial class SnapshotStore
             database.Rows(
                 $"SELECT source, COUNT(*), SUM(grade_up) FROM potential_try WHERE {scope} GROUP BY source ORDER BY 2 DESC, source",
                 row => new PotentialCount(row.GetString(0), row.GetInt32(1), row.GetInt32(2)),
+                values),
+            // 결과는 색인에 없다. 날짜에도 `+` 를 붙여 기본 키로 소울의 줄만 찾는다. 날짜로 찾으면 큐브의 줄까지 표에서 읽는다.
+            database.Rows(
+                $"SELECT result, COUNT(*) FROM potential_try WHERE kind = '{Soul}' AND {scope.Replace("date", "+date")} AND result IS NOT NULL GROUP BY result ORDER BY 2 DESC, result",
+                row => new ResultCount(row.GetString(0), row.GetInt32(1)),
                 values));
     });
 
@@ -180,16 +210,16 @@ public sealed partial class SnapshotStore
         // 3회 재설정은 시각이 같은 세 줄로 오고, 응답에 먼저 적힌 줄이 나중에 쓴 것이다. 그 차례로 넣어 rowid 가 작은 것이 나중이다.
         return database.Rows(
             $"""
-            SELECT item, character, additional, grade, stack, date FROM potential_try
+            SELECT item, character, additional, grade, stack, date, kind = '{Soul}' FROM potential_try
             WHERE account = $account AND date BETWEEN $first AND $last AND item <> ''{(character is null ? "" : " AND +character = $character")}
             ORDER BY time DESC, rowid
             """,
             row => new GearEnhancement(
                 row.GetString(0), row.GetString(1), row.GetBoolean(2), row.GetString(3),
-                row.GetInt32(4) is > 0 and var stack ? stack : null, 0, GameDate.Parse(row.GetString(5))!.Value),
+                row.GetInt32(4) is > 0 and var stack ? stack : null, 0, GameDate.Parse(row.GetString(5))!.Value, row.GetBoolean(6)),
             [("$account", account.Ouid), ("$first", first.ToString()), ("$last", last.ToString()),
                 .. character is null ? Array.Empty<(string, object?)>() : [("$character", character)]])
-            .GroupBy(gear => (gear.Item, gear.Character, gear.IsAdditional))
+            .GroupBy(gear => (gear.Item, gear.Character, gear.IsAdditional, gear.IsSoul))
             .Select(tries => tries.First() with { Tries = tries.Count() })
             .ToList();
     });
@@ -251,10 +281,11 @@ public sealed partial class SnapshotStore
 
     private void Insert(PotentialTry item, AccountId account, string kind) => database.Execute(
         """
-        INSERT OR REPLACE INTO potential_try (account, kind, id, date, character, source, grade_up, time, item, additional, grade, stack)
-        VALUES ($account, $kind, $id, $date, $character, $source, $grade_up, $time, $item, $additional, $grade, $stack)
+        INSERT OR REPLACE INTO potential_try (account, kind, id, date, character, source, grade_up, time, item, additional, grade, stack, result)
+        VALUES ($account, $kind, $id, $date, $character, $source, $grade_up, $time, $item, $additional, $grade, $stack, $result)
         """,
         ("$account", account.Ouid), ("$kind", kind), ("$id", item.Id), ("$date", item.Date),
         ("$character", item.Character), ("$source", item.Source), ("$grade_up", item.IsGradeUp),
-        ("$time", item.Time), ("$item", item.Item), ("$additional", item.IsAdditional), ("$grade", item.Grade), ("$stack", item.Stack));
+        ("$time", item.Time), ("$item", item.Item), ("$additional", item.IsAdditional), ("$grade", item.Grade), ("$stack", item.Stack),
+        ("$result", item.UnknownResult));
 }

@@ -13,7 +13,7 @@
 | 2 | 일정 | [scheduler.md](scheduler.md) | 1~3건 | 만들었음 |
 | 3 | 스킬 | [skills.md](skills.md) | 12건 | 만들었음 |
 | 4 | 만료 | [expiration.md](expiration.md) | 2~3건 | 만들었음 |
-| 5 | 강화 통계 | [enhancement.md](enhancement.md) | 0건. 버튼을 누르면 7일 21건, 30일 90건, 90일 270건 이상 | 만들었음 |
+| 5 | 강화 통계 | [enhancement.md](enhancement.md) | 0건. 버튼을 누르면 7일 21건, 30일 90건, 90일 270건 이상. 소울 잠재능력을 켜면 하루에 1건 더 | 만들었음 |
 | 6 | 성장 | [history.md](history.md) | 0건. 버튼을 누르면 90일 270건 이상 | 만들었음. 실제 키로 90일을 채워 봤다 |
 | 7 | 기록 | [history.md](history.md) | 0건. 성장과 같은 기록을 쓴다 | 만들었음. 이날 보기는 하루에 2~3건 |
 | 8 | 소식 | [design.md](../design.md) | 3건. 15분 안에 다시 열면 0건 | 만들었음. 실제 응답은 보지 못했다 |

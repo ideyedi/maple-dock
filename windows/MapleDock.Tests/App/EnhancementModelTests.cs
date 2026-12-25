@@ -30,7 +30,7 @@ public class EnhancementModelTests : StoreTests
 
         var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
         await app.Access.LoadAsync();
-        var model = new EnhancementModel(app.Access, store);
+        var model = new EnhancementModel(app.Access, store, new AppSettings());
         await model.SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Month);
         await model.LoadAsync();
         Assert.True(model.HasStatistics);
@@ -66,7 +66,7 @@ public class EnhancementModelTests : StoreTests
         await Loader(seed, store).LoadEnhancementsAsync(await store.EnhancementPlanAsync(account, last, last), cancellation: Cancellation);
         var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures(), new AppSettings { Account = "account" });
         await app.Access.LoadAsync();
-        var model = new EnhancementModel(app.Access, store);
+        var model = new EnhancementModel(app.Access, store, new AppSettings());
         var loading = model.LoadAsync();
         Assert.Equal("강화 이력을 불러오는 중", model.EmptyGuide?.Title);
         await loading;
@@ -159,7 +159,7 @@ public class EnhancementModelTests : StoreTests
         var app = new TestApp(store, new MemoryKeyStore("dummy"), new StubTransport(address =>
             !isDown ? Server.Answer(address) : code is null ? throw new HttpRequestException() : (400, Stub.Error(code))));
         await app.Access.LoadAsync();
-        var model = new EnhancementModel(app.Access, store);
+        var model = new EnhancementModel(app.Access, store, new AppSettings());
         await model.LoadAsync();
         Assert.Equal((title, text), (model.EmptyGuide!.Title, model.EmptyGuide.Text));
 
@@ -170,13 +170,60 @@ public class EnhancementModelTests : StoreTests
         Assert.Equal("받아 둔 강화 이력이 없습니다", model.EmptyGuide!.Title);
     }
 
+    [Fact]
+    public async Task 소울_잠재능력은_켠_때만_받고_끄거나_키를_지워도_받은_것은_남는다()
+    {
+        var settings = new AppSettings { Account = "account" };
+        var server = new StubTransport(address => (200, address.Resource() is not "soul-potential" and var kind
+            ? $$"""{"count":0,"{{kind}}_history":[]}"""
+            : $$"""{"count":1,"soul_potential_history":[{"id":"{{address.Query("date")}}","item_upgrade_result":"모르는 결과","target_item":"시험 무기","character_name":"가","date_create":"{{address.Query("date")}}T12:00:00.000+09:00"}]}"""));
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server, settings);
+        await app.Main.OpenAsync();
+        app.Main.Selected = app.PageRow(Destination.Enhancement);
+        var model = Assert.IsType<EnhancementModel>(app.Main.Detail);
+        await Until(() => model.CanFetch);
+        Assert.Equal((false, true, "호출 21건 이상"), (model.IncludesSoulPotential, model.ShowsSoulChoice, model.StatusText));
+        await Fetch();
+        Assert.Equal("이 기간의 이력이 모두 있습니다.", model.StatusText);
+
+        // 이미 받은 날에는 그것만 더 든다.
+        model.IncludesSoulPotential = true;
+        Assert.True(settings.IncludesSoulPotential);
+        await Until(() => model.CanFetch);
+        Assert.Equal("호출 7건 이상", model.StatusText);
+        var before = server.Requests.Count;
+        await Fetch();
+        Assert.All(server.Requests.Skip(before), request => Assert.Equal("soul-potential", request.Address.Resource()));
+        Assert.Equal(7, server.Requests.Count - before);
+        Assert.Equal([new PotentialStatRow("소울 잠재능력 재설정", 7, 0, "0.0%", 0)], model.PotentialRows);
+        Assert.EndsWith("모르는 결과 7회", model.UnknownNotice);
+        Assert.Equal("가 · 소울", Assert.Single(model.GearRows).Owner);
+
+        model.IncludesSoulPotential = false;
+        await model.SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Month);
+        Assert.Equal(("호출 69건 이상", 7), (model.StatusText, model.PotentialRows[0].Tries));
+
+        model.IncludesSoulPotential = true;
+        await app.Access.DeleteKeyAsync();
+        await model.LoadAsync();
+        Assert.Equal((false, false, false), (settings.IncludesSoulPotential, model.IncludesSoulPotential, model.ShowsSoulChoice));
+        Assert.Equal(7, model.PotentialRows[0].Tries);
+
+        async Task Fetch()
+        {
+            model.FetchCommand.Execute(null);
+            Assert.True(model.IsFetching);
+            await Until(() => !model.IsFetching && model.Plan?.CallCount == 0);
+        }
+    }
+
     /// <summary>계정은 이미 알고, 이력을 받기 전의 화면.</summary>
     private async Task<EnhancementModel> Model(StubTransport server)
     {
         var store = Open();
         var app = new TestApp(store, new MemoryKeyStore("dummy"), server, new AppSettings { Account = "account" });
         await app.Access.LoadAsync();
-        var model = new EnhancementModel(app.Access, store);
+        var model = new EnhancementModel(app.Access, store, new AppSettings());
         await model.LoadAsync();
         return model;
     }

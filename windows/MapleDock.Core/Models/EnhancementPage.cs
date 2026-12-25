@@ -3,14 +3,15 @@ using System.Text.Json;
 namespace MapleDock.Core.Models;
 
 /// <summary>강화 이력의 종류.</summary>
-internal enum EnhancementKind { Starforce, Cube, Potential }
+internal enum EnhancementKind { Starforce, Cube, Potential, SoulPotential }
 
 internal static class EnhancementKinds
 {
-    public static readonly EnhancementKind[] All = [EnhancementKind.Starforce, EnhancementKind.Cube, EnhancementKind.Potential];
+    /// <summary>늘 받는 것. 소울 잠재능력은 고른 사람만 받는다.</summary>
+    public static readonly EnhancementKind[] Always = [EnhancementKind.Starforce, EnhancementKind.Cube, EnhancementKind.Potential];
 
     /// <summary>주소와 저장소에 쓰는 이름.</summary>
-    public static string Name(this EnhancementKind kind) => kind.ToString().ToLowerInvariant();
+    public static string Name(this EnhancementKind kind) => kind == EnhancementKind.SoulPotential ? "soul-potential" : kind.ToString().ToLowerInvariant();
 }
 
 /// <summary>강화 이력 한 장. 종류마다 목록의 이름만 다르고 나머지 구조는 같다.</summary>
@@ -28,7 +29,10 @@ internal sealed record EnhancementPage(
         json.FlexibleInteger("count") ?? throw new JsonException("count: 값이 없음"),
         json.OptionalText("next_cursor") is { Length: > 0 } cursor ? cursor : null,
         json.OptionalItems("starforce_history", StarforceTry.Read) ?? [],
-        json.OptionalItems("cube_history", PotentialTry.Read) ?? json.OptionalItems("potential_history", PotentialTry.Read) ?? []);
+        json.OptionalItems("cube_history", PotentialTry.Read)
+            ?? json.OptionalItems("potential_history", PotentialTry.Read)
+            ?? json.OptionalItems("soul_potential_history", PotentialTry.ReadSoul)
+            ?? []);
 
     /// <summary>`2026-12-21T17:28:31.000+09:00` 에서 한국 날짜만 남긴다.</summary>
     public static string Day(JsonElement json) => json.Text("date_create") is var text && text.Length > 10 ? text[..10] : text;
@@ -53,9 +57,10 @@ internal sealed record StarforceTry(
 /// <param name="Item">장비의 이름. 오지 않았으면 빈 글자.</param>
 /// <param name="Grade">바뀐 옵션의 등급. 없으면 빈 글자.</param>
 /// <param name="Stack">지금까지 쌓은 스택. 스택이 없는 큐브에도 0 이 온다.</param>
+/// <param name="UnknownResult">소울 잠재능력에서 뜻을 모르는 결과 문구. 온 그대로다.</param>
 internal sealed record PotentialTry(
     string Id, string Date, string Time, string Character, string Source, bool IsGradeUp,
-    string Item, bool IsAdditional, string Grade, int Stack)
+    string Item, bool IsAdditional, string Grade, int Stack, string? UnknownResult = null)
 {
     private static readonly string[] Grades = ["레어", "에픽", "유니크", "레전드리"];
 
@@ -79,9 +84,30 @@ internal sealed record PotentialTry(
                     || Rose(json, "before_additional_potential_option", "after_additional_potential_option")),
             json.OptionalText("target_item") ?? "",
             isAdditional,
-            rank > 0 ? Grades[rank - 1] : "",
+            GradeName(rank),
             json.FlexibleInteger("upgrade_guarantee_count") ?? 0);
     }
+
+    /// <summary>실제 이력을 본 적이 없어, 결과가 "성공"이고 등급도 오른 것만 등급 상승으로 센다.</summary>
+    public static PotentialTry ReadSoul(JsonElement json)
+    {
+        var result = json.OptionalText("item_upgrade_result") ?? "";
+        var isGradeUp = result == "성공" && Rose(json, "before_soul_potential_option", "after_soul_potential_option");
+        return new(
+            json.Text("id"),
+            EnhancementPage.Day(json),
+            json.Text("date_create"),
+            json.OptionalText("character_name") ?? "",
+            "소울 잠재능력 재설정",
+            isGradeUp,
+            json.OptionalText("target_item") ?? "",
+            false,
+            GradeName(Rank(json, "after_soul_potential_option")),
+            json.FlexibleInteger("upgrade_guarantee_count") ?? 0,
+            isGradeUp || result == "실패" ? null : result.Length > 0 ? result : "빈 글");
+    }
+
+    private static string GradeName(int rank) => rank > 0 ? Grades[rank - 1] : "";
 
     private static bool Rose(JsonElement json, string before, string after) =>
         Rank(json, before) is > 0 and var old && Rank(json, after) > old;

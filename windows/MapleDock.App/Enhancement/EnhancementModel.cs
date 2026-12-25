@@ -48,6 +48,7 @@ internal sealed partial class EnhancementModel : ObservableObject
 
     private readonly ApiAccess access;
     private readonly SnapshotStore store;
+    private readonly AppSettings settings;
     private CancellationTokenSource? cancellation;
     private bool isUpdatingChoices;
     private IReadOnlyList<GearEnhancement> gear = [];
@@ -80,6 +81,27 @@ internal sealed partial class EnhancementModel : ObservableObject
             _ = LoadAsync();
         }
     }
+
+    /// <summary>소울 잠재능력의 이력도 받는다. 꺼도 받아 둔 것은 그대로 보인다.</summary>
+    public bool IncludesSoulPotential
+    {
+        get => settings.IncludesSoulPotential;
+        set
+        {
+            if (value == settings.IncludesSoulPotential) return;
+            settings.IncludesSoulPotential = value;
+            settings.Save();
+            Notice = null;
+            // 바뀐 계획이 오기 전에 앞의 계획으로 받지 않게 한다.
+            CanFetch = false;
+            OnPropertyChanged();
+            _ = LoadAsync();
+        }
+    }
+
+    /// <summary>키가 없으면 받을 것이 없어 고르는 칸을 숨긴다.</summary>
+    [ObservableProperty]
+    public partial bool ShowsSoulChoice { get; private set; }
 
     [ObservableProperty]
     public partial EnhancementPlan? Plan { get; private set; }
@@ -132,6 +154,9 @@ internal sealed partial class EnhancementModel : ObservableObject
     public partial IReadOnlyList<PotentialStatRow> PotentialRows { get; private set; } = [];
 
     [ObservableProperty]
+    public partial string? UnknownNotice { get; private set; }
+
+    [ObservableProperty]
     public partial IReadOnlyList<StatTile> Tiles { get; private set; } = [];
 
     /// <summary>캐릭터별 횟수. 강화한 캐릭터가 둘 이상일 때만 보인다.</summary>
@@ -159,15 +184,17 @@ internal sealed partial class EnhancementModel : ObservableObject
     [ObservableProperty]
     public partial string DayAxisEnd { get; private set; } = "";
 
-    public EnhancementModel(ApiAccess access, SnapshotStore store)
+    public EnhancementModel(ApiAccess access, SnapshotStore store, AppSettings settings)
     {
         this.access = access;
         this.store = store;
+        this.settings = settings;
         BuildPeriodTabs();
         this.access.PropertyChanged += async (_, change) =>
         {
             // 키를 지우거나 바꿨으면 이어서 받을 것이 없다.
             Notice = null;
+            OnPropertyChanged(nameof(IncludesSoulPotential));
             if (change.PropertyName == nameof(ApiAccess.KeyRevision)) await LoadAsync();
             SyncFetchControl();
         };
@@ -178,6 +205,7 @@ internal sealed partial class EnhancementModel : ObservableObject
     {
         var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
         var first = last.AddDays(1 - (int)Period);
+        var includesSoul = IncludesSoulPotential;
         try
         {
             var account = await EnsureAccountAsync();
@@ -195,11 +223,11 @@ internal sealed partial class EnhancementModel : ObservableObject
             {
                 selectedCharacter = null;
             }
-            var plan = await store.EnhancementPlanAsync(account, first, last);
+            var plan = await store.EnhancementPlanAsync(account, first, last, includesSoul);
             var stats = await store.EnhancementStatisticsAsync(account, first, last, selectedCharacter);
             var breakdown = await store.EnhancementBreakdownAsync(account, first, last, selectedCharacter);
             var gear = await store.GearEnhancementsAsync(account, first, last, selectedCharacter);
-            if (account != access.Account) return;
+            if (account != access.Account || includesSoul != IncludesSoulPotential) return;
 
             isUpdatingChoices = true;
             CharacterChoices =
@@ -323,6 +351,7 @@ internal sealed partial class EnhancementModel : ObservableObject
         ShowsCharacterRows = false;
         DayBars = [];
         ScrollNotice = null;
+        UnknownNotice = null;
         gear = [];
         ApplyGear();
     }
@@ -358,6 +387,8 @@ internal sealed partial class EnhancementModel : ObservableObject
         ScrollNotice = stats.ScrollTries > 0
             ? $"주문서나 특수 재화를 쓴 {stats.ScrollTries}회는 표에서 뺐습니다."
             : null;
+
+        UnknownNotice = stats.UnknownText;
 
         PotentialSummary = $"{stats.Potential.Sum(row => row.Tries)}회";
         PotentialRows =
@@ -427,6 +458,7 @@ internal sealed partial class EnhancementModel : ObservableObject
 
     private void SyncFetchControl()
     {
+        ShowsSoulChoice = access.Client is not null;
         if (IsFetching)
         {
             StatusText = null;

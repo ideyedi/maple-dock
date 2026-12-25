@@ -225,6 +225,95 @@ public class EnhancementTests : StoreTests
         foreach (var sql in statements) database.Execute(sql);
     }
 
+    /// <summary>소울 잠재능력. 명세만 보고 지어냈다. 웹의 enhancement.test.mjs 와 같다.</summary>
+    private static string Soul(string id, string? result, string before, string after, int stack, string time, string item = "시험 무기", string character = "나", string date = "2026-12-21") =>
+        $$"""{"id":"{{id}}","character_name":"{{character}}","date_create":"{{date}}T{{time}}+09:00","item_upgrade_result":{{(result is null ? "null" : $"\"{result}\"")}},"miracle_time_flag":"미적용","soul_potential_amplified_grade":1,"target_item":"{{item}}","soul_potential_grade":"{{after}}","upgrade_guarantee":false,"upgrade_guarantee_count":{{stack}},"before_soul_potential_option":[{"value":"a","grade":"{{before}}"}],"after_soul_potential_option":[{"value":"b","grade":"{{after}}"}]}""";
+
+    /// <summary>12월 21일 하루만 이력이 있다.</summary>
+    private static StubTransport SoulServer() => new(address => (200, address.Resource() switch
+    {
+        var kind when address.Query("date") != "2026-12-21" => Page(kind.Replace('-', '_'), []),
+        "soul-potential" => Page("soul_potential",
+        [
+            Soul("1", "성공", "에픽", "유니크", 0, "12:00:00.000"),
+            Soul("2", "실패", "에픽", "에픽", 4, "11:00:00.000"),
+            // 앞의 두 가지 말고는 등급이 올랐어도 세지 않고 온 글을 남긴다.
+            Soul("3", "모르는 결과", "레어", "에픽", 3, "10:00:00.000"),
+            Soul("4", "모르는 결과", "레어", "레어", 2, "09:00:00.000", character: "가"),
+            Soul("5", "성공", "레어", "레어", 1, "08:00:00.000"),
+            Soul("6", null, "레어", "레어", 1, "07:00:00.000"),
+        ]),
+        "cube" => Page("cube", [Gear("1", "시험 무기", 2, "13:00:00.000")]),
+        var kind => Page(kind, []),
+    }));
+
+    [Fact]
+    public async Task 소울_잠재능력은_고른_때만_맨_뒤에_받는다()
+    {
+        var store = Open();
+        var server = SoulServer();
+        await Load(server, store, days: 2);
+        Assert.Equal(6, server.Requests.Count);
+        Assert.Equal(0, (await store.EnhancementPlanAsync(Mine, Day.AddDays(-1), Day)).CallCount);
+
+        // 이미 받은 날에 켜면 소울 잠재능력만, 새 날이 있으면 그날의 나머지를 먼저 받는다.
+        var plan = await store.EnhancementPlanAsync(Mine, Day.AddDays(-2), Day, includesSoul: true);
+        Assert.Equal(
+            [
+                (EnhancementKind.Starforce, Day.AddDays(-2)), (EnhancementKind.Cube, Day.AddDays(-2)), (EnhancementKind.Potential, Day.AddDays(-2)),
+                (EnhancementKind.SoulPotential, Day), (EnhancementKind.SoulPotential, Day.AddDays(-1)), (EnhancementKind.SoulPotential, Day.AddDays(-2)),
+            ],
+            plan.Items);
+        var before = server.Requests.Count;
+        await Loader(server, store).LoadEnhancementsAsync(await store.EnhancementPlanAsync(Mine, Day, Day, includesSoul: true), cancellation: Cancellation);
+        Assert.Equal("/maplestory/v1/history/soul-potential?count=1000&date=2026-12-21", Assert.Single(server.Requests.Skip(before)).Address.PathAndQuery);
+        Assert.Equal(0, (await store.EnhancementPlanAsync(Mine, Day, Day, includesSoul: true)).CallCount);
+    }
+
+    [Fact]
+    public async Task 소울_잠재능력에서_모르는_결과는_세지_않고_온_글을_적는다()
+    {
+        var store = Open();
+        await Loader(SoulServer(), store).LoadEnhancementsAsync(await store.EnhancementPlanAsync(Mine, Day, Day, includesSoul: true), cancellation: Cancellation);
+        await Check(store);
+        // 저장된 원본에서 다시 뽑아도 같다.
+        Sql("PRAGMA user_version = 0", "DELETE FROM potential_try");
+        await Check(Open());
+
+        static async Task Check(SnapshotStore store)
+        {
+            var all = await store.EnhancementStatisticsAsync(Mine, Day, Day);
+            Assert.Equal([new PotentialCount("소울 잠재능력 재설정", 6, 1), new PotentialCount("큐브", 1, 0)], all.Potential);
+            Assert.Equal([new ResultCount("모르는 결과", 2), new ResultCount("빈 글", 1), new ResultCount("성공", 1)], all.UnknownResults);
+            Assert.EndsWith(" 받은 글: 모르는 결과 2회, 빈 글 1회, 성공 1회", all.UnknownText);
+            Assert.Equal([new ResultCount("모르는 결과", 1)], (await store.EnhancementStatisticsAsync(Mine, Day, Day, "가")).UnknownResults);
+            Assert.Null((await store.EnhancementStatisticsAsync(Mine, Day.AddDays(-1), Day.AddDays(-1))).UnknownText);
+
+            // 같은 무기의 잠재능력과 따로 묶는다.
+            var gear = await store.GearEnhancementsAsync(Mine, Day, Day);
+            Assert.Equal(
+                [new("시험 무기", "나", false, "에픽", 2, 1, Day), new("시험 무기", "나", false, "유니크", null, 5, Day, true), new("시험 무기", "가", false, "레어", 2, 1, Day, true)],
+                gear);
+            Assert.Equal(["나 · 잠재", "나 · 소울", "가 · 소울"], gear.Select(item => item.Owner));
+        }
+    }
+
+    /// <summary>결과를 적지 않던 때의 표. 받아 둔 이력은 다시 받지도, 다시 뽑지도 않는다.</summary>
+    [Fact]
+    public async Task 결과를_적지_않던_때의_이력을_그대로_쓴다()
+    {
+        var store = Open();
+        await Load(GearServer(), store, days: 2);
+        var expected = await store.GearEnhancementsAsync(Mine, Day.AddDays(-1), Day);
+        Sql("ALTER TABLE potential_try DROP COLUMN result", "UPDATE potential_try SET source = '그대로'");
+        store = Open();
+        Assert.Equal(0, (await store.EnhancementPlanAsync(Mine, Day.AddDays(-1), Day)).CallCount);
+        Assert.Equal(expected, await store.GearEnhancementsAsync(Mine, Day.AddDays(-1), Day));
+        var all = await store.EnhancementStatisticsAsync(Mine, Day.AddDays(-1), Day);
+        Assert.Equal(["그대로"], all.Potential.Select(count => count.Source));
+        Assert.Null(all.UnknownText);
+    }
+
     [Fact]
     public async Task 날짜가_맞지_않으면_0건으로_저장하지_않는다()
     {

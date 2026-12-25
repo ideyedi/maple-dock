@@ -492,7 +492,7 @@ public class ScreenCaptures : StoreTests
         }
     }
 
-    /// <summary>지난 엿새의 스타포스와 큐브 이력.</summary>
+    /// <summary>지난 엿새의 스타포스, 큐브, 소울 잠재능력 이력.</summary>
     private static async Task SeedEnhancements(SnapshotStore store)
     {
         var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
@@ -501,6 +501,8 @@ public class ScreenCaptures : StoreTests
             $$"""{"id":"s{{id++}}","item_upgrade_result":"{{result}}","before_starforce_count":{{before}},"after_starforce_count":{{(result == "성공" ? before + 1 : result == "파괴" ? 12 : before)}},"upgrade_item":"","character_name":"{{character}}","date_create":"{{date}}T17:28:31.000+09:00"}""";
         string Cube(string date, string name, string old, string current, string character, string item, int stack, string side = "") =>
             $$"""{"id":"c{{id++}}","cube_type":"{{name}}","target_item":"{{item}}","upgrade_guarantee_count":{{stack}},"character_name":"{{character}}","date_create":"{{date}}T01:00:00.000+09:00","before_{{side}}potential_option":[{"value":"a","grade":"{{old}}"}],"after_{{side}}potential_option":[{"value":"b","grade":"{{current}}"}]}""";
+        string Soul(string date, string result, string old, string current, int stack) =>
+            $$"""{"id":"p{{id++}}","item_upgrade_result":"{{result}}","target_item":"시험 무기","upgrade_guarantee_count":{{stack}},"character_name":"시험하나","date_create":"{{date}}T00:30:00.000+09:00","before_soul_potential_option":[{"value":"a","grade":"{{old}}"}],"after_soul_potential_option":[{"value":"b","grade":"{{current}}"}]}""";
         var server = new StubTransport(address =>
         {
             var date = address.Query("date")!;
@@ -512,12 +514,13 @@ public class ScreenCaptures : StoreTests
                 ("starforce", 5) => [.. Enumerable.Range(0, 22).Select(n => Star(date, 12 + n % 6, n % 4 != 0 ? "성공" : "실패", "시험하나"))],
                 ("cube", 1) => [.. Enumerable.Range(0, 18).Select(n => Cube(date, "블랙 큐브", "유니크", n == 17 ? "레전드리" : "유니크", "시험하나", n < 12 ? "시험 모자" : "이름이 조금 긴 시험 장갑", n < 12 ? 12 - n : 0))],
                 ("cube", 3) => [.. Enumerable.Range(0, 7).Select(n => Cube(date, "화이트 에디셔널 큐브", "에픽", n == 3 ? "유니크" : "에픽", "시험둘", "시험 무기", 7 - n, "additional_"))],
+                ("soul-potential", 1) => [Soul(date, "성공", "에픽", "유니크", 0), Soul(date, "실패", "에픽", "에픽", 2), .. Enumerable.Range(0, 2).Select(_ => Soul(date, "모르는 결과", "에픽", "에픽", 1))],
                 _ => [],
             };
-            return (200, $$"""{"count":{{items.Length}},"next_cursor":null,"{{address.Resource()}}_history":[{{string.Join(",", items)}}]}""");
+            return (200, $$"""{"count":{{items.Length}},"next_cursor":null,"{{address.Resource().Replace('-', '_')}}_history":[{{string.Join(",", items)}}]}""");
         });
         var account = AccountId.Parse("account")!;
-        await Loader(server, store, perDay: 1000).LoadEnhancementsAsync(await store.EnhancementPlanAsync(account, last.AddDays(-5), last));
+        await Loader(server, store, perDay: 1000).LoadEnhancementsAsync(await store.EnhancementPlanAsync(account, last.AddDays(-5), last, includesSoul: true));
     }
 
     private static void Save(TopLevel window, string folder, string name)
