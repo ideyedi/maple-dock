@@ -38,6 +38,20 @@ public sealed record CharacterEnhancement(string Character, int StarforceTries, 
 
 public sealed record DailyEnhancement(GameDate Date, int StarforceTries, int PotentialTries);
 
+/// <summary>큐브나 재설정을 쓴 장비. 캐릭터, 장비 이름, 잠재능력의 종류마다 하나다.</summary>
+/// <param name="Grade">마지막 이력의 등급. 모르면 빈 글자.</param>
+/// <param name="Stack">마지막 이력에 적힌 스택. 0 이면 스택이 없는 큐브인지 비워진 것인지 가를 수 없어 null.</param>
+/// <param name="Tries">기간 안의 횟수.</param>
+/// <param name="LastUsed">기간 안에서 마지막으로 쓴 날.</param>
+public sealed record GearEnhancement(
+    string Item, string Character, bool IsAdditional, string Grade, int? Stack, int Tries, GameDate LastUsed)
+{
+    public const string Note = "마지막 이력에 적힌 스택입니다. 받지 않은 날에 더 썼으면 다를 수 있습니다. 이름이 같은 장비는 가를 수 없습니다.";
+
+    /// <summary>누구의 어느 잠재능력인지.</summary>
+    public string Owner => $"{Character} · {(IsAdditional ? "에디셔널" : "잠재")}";
+}
+
 public sealed partial class SnapshotStore
 {
     // enhancement_page 는 받은 원본이다. 하루를 다 받아야 넣으므로 0번 장이 있으면 그날은 끝난 것이다.
@@ -55,6 +69,7 @@ public sealed partial class SnapshotStore
         CREATE TABLE IF NOT EXISTS potential_try (
             account TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, date TEXT NOT NULL, character TEXT NOT NULL,
             source TEXT NOT NULL, grade_up INTEGER NOT NULL,
+            time TEXT, item TEXT, additional INTEGER, grade TEXT, stack INTEGER,
             PRIMARY KEY (account, kind, id)
         );
         CREATE INDEX IF NOT EXISTS starforce_by_date ON starforce_try (account, date, character, scroll, before, after, destroyed);
@@ -159,9 +174,34 @@ public sealed partial class SnapshotStore
             [.. days.Values]);
     });
 
+    /// <summary>마지막으로 쓴 것이 가까운 장비부터.</summary>
+    /// <param name="character">null 이면 계정 전체.</param>
+    public Task<List<GearEnhancement>> GearEnhancementsAsync(
+        AccountId account, GameDate first, GameDate last, string? character = null) => Run(() =>
+    {
+        PrepareSummaries();
+        // 3회 재설정은 시각이 같은 세 줄로 오고, 응답에 먼저 적힌 줄이 나중에 쓴 것이다. 그 차례로 넣어 rowid 가 작은 것이 나중이다.
+        return database.Rows(
+            $"""
+            SELECT item, character, additional, grade, stack, date FROM potential_try
+            WHERE account = $account AND date BETWEEN $first AND $last AND item <> ''{(character is null ? "" : " AND +character = $character")}
+            ORDER BY time DESC, rowid
+            """,
+            row => new GearEnhancement(
+                row.GetString(0), row.GetString(1), row.GetBoolean(2), row.GetString(3),
+                row.GetInt32(4) is > 0 and var stack ? stack : null, 0, GameDate.Parse(row.GetString(5))!.Value),
+            [("$account", account.Ouid), ("$first", first.ToString()), ("$last", last.ToString()),
+                .. character is null ? Array.Empty<(string, object?)>() : [("$character", character)]])
+            .GroupBy(gear => (gear.Item, gear.Character, gear.IsAdditional))
+            .Select(tries => tries.First() with { Tries = tries.Count() })
+            .ToList();
+    });
+
     internal Task SaveEnhancementsAsync(
-        IReadOnlyList<(byte[] Body, EnhancementPage Page)> pages, AccountId account, EnhancementKind kind, GameDate date) =>
-        Run(() => database.InTransaction(() =>
+        IReadOnlyList<(byte[] Body, EnhancementPage Page)> pages, AccountId account, EnhancementKind kind, GameDate date) => Run(() =>
+    {
+        PrepareSummaries();
+        database.InTransaction(() =>
         {
             var day = date.ToString();
             foreach (var (index, (body, page)) in pages.Index())
@@ -171,13 +211,15 @@ public sealed partial class SnapshotStore
                     ("$account", account.Ouid), ("$kind", kind.Name()), ("$date", day), ("$page", index), ("$body", Compress(body)));
                 SaveTries(page, account, kind.Name(), day);
             }
-        }));
+        });
+    });
 
     /// <summary>세는 규칙이 바뀌었을 때 저장된 원본에서 다시 뽑는다. 풀리지 않는 원본의 것은 그대로 둔다.</summary>
     private void RecountEnhancements()
     {
         var keys = database.Rows(
-            "SELECT account, kind, date, page FROM enhancement_page", row => (row.GetString(0), row.GetString(1), row.GetString(2), row.GetInt32(3)));
+            "SELECT account, kind, date, page FROM enhancement_page ORDER BY account, kind, date, page",
+            row => (row.GetString(0), row.GetString(1), row.GetString(2), row.GetInt32(3)));
         foreach (var (ouid, name, day, index) in keys)
         {
             var stored = database.FirstRow(
@@ -206,9 +248,10 @@ public sealed partial class SnapshotStore
 
     private void Insert(PotentialTry item, AccountId account, string kind) => database.Execute(
         """
-        INSERT OR REPLACE INTO potential_try (account, kind, id, date, character, source, grade_up)
-        VALUES ($account, $kind, $id, $date, $character, $source, $grade_up)
+        INSERT OR REPLACE INTO potential_try (account, kind, id, date, character, source, grade_up, time, item, additional, grade, stack)
+        VALUES ($account, $kind, $id, $date, $character, $source, $grade_up, $time, $item, $additional, $grade, $stack)
         """,
         ("$account", account.Ouid), ("$kind", kind), ("$id", item.Id), ("$date", item.Date),
-        ("$character", item.Character), ("$source", item.Source), ("$grade_up", item.IsGradeUp));
+        ("$character", item.Character), ("$source", item.Source), ("$grade_up", item.IsGradeUp),
+        ("$time", item.Time), ("$item", item.Item), ("$additional", item.IsAdditional), ("$grade", item.Grade), ("$stack", item.Stack));
 }

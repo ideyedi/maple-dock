@@ -52,15 +52,14 @@ web/gcp.sh terraform -chdir=web/infra apply
 
 ## 배포
 
-빌드는 평소 docker 로 하고, 올리는 것만 `web/gcp.sh` 로 한다.
+병합한 `main` 에서 돌린다. `--check` 를 붙이면 확인만 하고 올리지 않는다.
 
 ```sh
-IMAGE="$(web/gcp.sh terraform -chdir=web/infra output -raw registry)/web:$(git rev-parse --short HEAD)"
-docker build --platform linux/amd64 --provenance=false -f web/Dockerfile -t "$IMAGE" .
-web/gcp.sh docker push "$IMAGE"
-web/gcp.sh gcloud run deploy maple-dock --region=asia-northeast3 --image="$IMAGE"
+web/deploy.sh
 ```
 
+- 깨끗한 `main` 이고 GitHub 와 같은지, 그 커밋에서 실패한 시험이 없는지, 사이트가 멈춰 있거나 되돌린 리비전에 머물러 있지 않은지 본 뒤 올린다. GitHub 의 시험이 도는 중이면 기다리지 않으므로, 브라우저 시험(`e2e.mjs`)은 병합하기 전에 돌린다
+- 올린 뒤에는 첫 화면과 화면 조각이 열리는지, 모듈이 그 커밋의 것과 같은지 본다. 다르면 되돌리는 명령을 보이고 멈춘다. 저절로 되돌리지는 않는다
 - `--provenance=false` 를 빼면 한 번 올릴 때 버전이 여러 개 생겨 남는 이미지가 줄어든다.
 - 배포할 때 `--tag` 와 `--revision-suffix` 는 쓰지 않는다. 리비전 이름이 고정되어 Terraform 의 다음 변경이 충돌한다.
 

@@ -133,9 +133,11 @@ public sealed partial class SnapshotStore : IDisposable
 
     private void AddColumnIfMissing(string table, string column, string definition)
     {
-        if (database.Rows($"SELECT name FROM pragma_table_info('{table}')", row => row.GetString(0)).Contains(column)) return;
-        database.Execute($"ALTER TABLE {table} ADD COLUMN {column} {definition}");
+        if (!HasColumn(table, column)) database.Execute($"ALTER TABLE {table} ADD COLUMN {column} {definition}");
     }
+
+    private bool HasColumn(string table, string column) =>
+        database.Rows($"SELECT name FROM pragma_table_info('{table}')", row => row.GetString(0)).Contains(column);
 
     private Task<T> Run<T>(Func<T> action) => Task.Run(() =>
     {

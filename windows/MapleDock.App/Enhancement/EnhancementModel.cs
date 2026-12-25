@@ -31,6 +31,8 @@ internal sealed record StatTile(string Label, string Value, string Caption);
 
 internal sealed record CharacterStatRow(string Name, int StarforceTries, int Destroyed, IBrush DestroyedBrush, int PotentialTries);
 
+internal sealed record GearStatRow(string Item, string Owner, string Grade, int? Stack, int Tries, string LastUsed);
+
 /// <summary>하루의 강화 횟수를 세운 막대. 스타포스 위에 큐브를 쌓는다.</summary>
 internal sealed record DayBar(double StarforceHeight, double PotentialHeight, string Tip);
 
@@ -41,11 +43,15 @@ internal sealed partial class EnhancementModel : ObservableObject
 
     public const double RateBarWidth = 56;
     private const double DayBarHeight = 56;
+    /// <summary>장비별 표에서 한 번에 보이는 줄. 기록 탭처럼 끊어 보인다.</summary>
+    internal const int GearPageSize = 60;
 
     private readonly ApiAccess access;
     private readonly SnapshotStore store;
     private CancellationTokenSource? cancellation;
     private bool isUpdatingChoices;
+    private IReadOnlyList<GearEnhancement> gear = [];
+    private int shownGear = GearPageSize;
 
     [ObservableProperty]
     public partial EnhancementPeriod Period { get; set; } = EnhancementPeriod.Week;
@@ -68,6 +74,7 @@ internal sealed partial class EnhancementModel : ObservableObject
         {
             if (isUpdatingChoices || value is null || value.Name == selectedCharacter) return;
             selectedCharacter = value.Name;
+            shownGear = GearPageSize;
             Notice = null;
             OnPropertyChanged();
             _ = LoadAsync();
@@ -134,6 +141,14 @@ internal sealed partial class EnhancementModel : ObservableObject
     [ObservableProperty]
     public partial bool ShowsCharacterRows { get; private set; }
 
+    /// <summary>큐브나 재설정을 쓴 장비. 마지막으로 쓴 것이 가까운 차례다.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<GearStatRow> GearRows { get; private set; } = [];
+
+    /// <summary>아직 보이지 않은 장비가 남았을 때의 버튼. 없으면 null.</summary>
+    [ObservableProperty]
+    public partial string? MoreGearText { get; private set; }
+
     /// <summary>기간의 하루마다 하나. 강화하지 않은 날은 높이가 0 이다.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<DayBar> DayBars { get; private set; } = [];
@@ -173,6 +188,8 @@ internal sealed partial class EnhancementModel : ObservableObject
                 SyncFetchControl();
                 return;
             }
+            // 앱을 새로 받은 뒤 처음 열 때는 저장된 이력을 다시 세느라 1초쯤 걸릴 수 있다.
+            if (!HasStatistics) EmptyGuide ??= new Guide("강화 이력을 불러오는 중");
             var characters = await store.EnhancedCharactersAsync(account);
             if (selectedCharacter is not null && !characters.Contains(selectedCharacter))
             {
@@ -181,6 +198,7 @@ internal sealed partial class EnhancementModel : ObservableObject
             var plan = await store.EnhancementPlanAsync(account, first, last);
             var stats = await store.EnhancementStatisticsAsync(account, first, last, selectedCharacter);
             var breakdown = await store.EnhancementBreakdownAsync(account, first, last, selectedCharacter);
+            var gear = await store.GearEnhancementsAsync(account, first, last, selectedCharacter);
             if (account != access.Account) return;
 
             isUpdatingChoices = true;
@@ -195,6 +213,8 @@ internal sealed partial class EnhancementModel : ObservableObject
 
             Plan = plan;
             ApplyStatistics(stats, breakdown, first, last, plan.CallCount == 0);
+            this.gear = gear;
+            ApplyGear();
         }
         catch (Exception error)
         {
@@ -211,9 +231,17 @@ internal sealed partial class EnhancementModel : ObservableObject
     {
         if (Period == period) return;
         Period = period;
+        shownGear = GearPageSize;
         Notice = null;
         BuildPeriodTabs();
         await LoadAsync();
+    }
+
+    [RelayCommand]
+    private void ShowMoreGear()
+    {
+        shownGear += GearPageSize * 2;
+        ApplyGear();
     }
 
     [RelayCommand]
@@ -295,6 +323,8 @@ internal sealed partial class EnhancementModel : ObservableObject
         ShowsCharacterRows = false;
         DayBars = [];
         ScrollNotice = null;
+        gear = [];
+        ApplyGear();
     }
 
     private void ApplyStatistics(EnhancementStatistics stats, EnhancementBreakdown breakdown, GameDate first, GameDate last, bool isComplete)
@@ -373,6 +403,16 @@ internal sealed partial class EnhancementModel : ObservableObject
         DayBars = bars;
         DayAxisStart = first.ShortText();
         DayAxisEnd = last.ShortText();
+    }
+
+    private void ApplyGear()
+    {
+        GearRows =
+        [
+            .. gear.Take(shownGear).Select(row => new GearStatRow(
+                row.Item, row.Owner, row.Grade, row.Stack, row.Tries, row.LastUsed.ShortText())),
+        ];
+        MoreGearText = gear.Count > shownGear ? $"장비 더 보기 ({gear.Count - shownGear}개 남음)" : null;
     }
 
     private void BuildPeriodTabs()

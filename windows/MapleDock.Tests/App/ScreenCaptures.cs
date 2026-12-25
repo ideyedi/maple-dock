@@ -57,6 +57,14 @@ public class ScreenCaptures : StoreTests
             await Settle();
             Save(window, folder, $"3-{destination}");
         }
+        // 장비별 표는 강화 통계의 맨 아래다.
+        app.Main.Selected = app.PageRow(Destination.Enhancement);
+        window.Height = 1500;
+        await Settle();
+        Save(window, folder, $"3-{Destination.Enhancement}-tall");
+        app.Main.ToggleAuctionSplitCommand.Execute(null);
+        await Settle();
+        Save(window, folder, $"3-split-{Destination.Enhancement}-tall");
         window.Close();
 
         // 세트 효과와 보스는 맨 아래라 창을 늘려야 한 장에 들어온다.
@@ -375,8 +383,8 @@ public class ScreenCaptures : StoreTests
         var id = 0;
         string Star(string date, int before, string result, string character) =>
             $$"""{"id":"s{{id++}}","item_upgrade_result":"{{result}}","before_starforce_count":{{before}},"after_starforce_count":{{(result == "성공" ? before + 1 : result == "파괴" ? 12 : before)}},"upgrade_item":"","character_name":"{{character}}","date_create":"{{date}}T17:28:31.000+09:00"}""";
-        string Cube(string date, string name, string old, string current, string character) =>
-            $$"""{"id":"c{{id++}}","cube_type":"{{name}}","character_name":"{{character}}","date_create":"{{date}}T01:00:00.000+09:00","before_potential_option":[{"value":"a","grade":"{{old}}"}],"after_potential_option":[{"value":"b","grade":"{{current}}"}]}""";
+        string Cube(string date, string name, string old, string current, string character, string item, int stack, string side = "") =>
+            $$"""{"id":"c{{id++}}","cube_type":"{{name}}","target_item":"{{item}}","upgrade_guarantee_count":{{stack}},"character_name":"{{character}}","date_create":"{{date}}T01:00:00.000+09:00","before_{{side}}potential_option":[{"value":"a","grade":"{{old}}"}],"after_{{side}}potential_option":[{"value":"b","grade":"{{current}}"}]}""";
         var server = new StubTransport(address =>
         {
             var date = address.Query("date")!;
@@ -386,8 +394,8 @@ public class ScreenCaptures : StoreTests
                 ("starforce", 0) => [.. Enumerable.Range(0, 14).Select(n => Star(date, 17, n % 3 == 0 ? "성공" : "실패", "시험하나")), Star(date, 18, "성공", "시험하나"), Star(date, 18, "파괴", "시험하나")],
                 ("starforce", 2) => [.. Enumerable.Range(0, 9).Select(n => Star(date, 15 + n % 3, n % 2 == 0 ? "성공" : "실패", "시험둘"))],
                 ("starforce", 5) => [.. Enumerable.Range(0, 22).Select(n => Star(date, 12 + n % 6, n % 4 != 0 ? "성공" : "실패", "시험하나"))],
-                ("cube", 1) => [.. Enumerable.Range(0, 18).Select(n => Cube(date, "블랙 큐브", "유니크", n == 17 ? "레전드리" : "유니크", "시험하나"))],
-                ("cube", 3) => [.. Enumerable.Range(0, 7).Select(n => Cube(date, "화이트 에디셔널 큐브", "에픽", n == 3 ? "유니크" : "에픽", "시험둘"))],
+                ("cube", 1) => [.. Enumerable.Range(0, 18).Select(n => Cube(date, "블랙 큐브", "유니크", n == 17 ? "레전드리" : "유니크", "시험하나", n < 12 ? "시험 모자" : "이름이 조금 긴 시험 장갑", n < 12 ? 12 - n : 0))],
+                ("cube", 3) => [.. Enumerable.Range(0, 7).Select(n => Cube(date, "화이트 에디셔널 큐브", "에픽", n == 3 ? "유니크" : "에픽", "시험둘", "시험 무기", 7 - n, "additional_"))],
                 _ => [],
             };
             return (200, $$"""{"count":{{items.Length}},"next_cursor":null,"{{address.Resource()}}_history":[{{string.Join(",", items)}}]}""");
