@@ -10,10 +10,11 @@ namespace MapleDock.Web;
 /// <summary>기록 탭에 그릴 것. 브라우저가 저장해 둔 날짜별 기록에서 만든다.</summary>
 /// <param name="Logs">최근 날부터.</param>
 /// <param name="Missing">전투력이 달라졌는데 심볼·HEXA 를 받지 않은 날.</param>
+/// <param name="Outdated">전투력을 견줄 날 가운데, 스탯과 추가옵션을 남기기 전에 받아 다시 받아야 하는 날.</param>
 /// <param name="IsCut">한 번에 보내거나 그릴 수 있는 크기를 넘어 앞의 날을 뺐다.</param>
-public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameDate> Missing, bool IsCut)
+public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameDate> Missing, IReadOnlySet<GameDate> Outdated, bool IsCut)
 {
-    /// <summary>바뀐 것 하나가 HTML 몇 줄이 된다. 작은 본문이 큰 화면으로 불어나지 않게 한다.</summary>
+    /// <summary>바뀐 것 하나가 HTML 몇 줄이 된다. 작은 본문이 큰 화면으로 불어나지 않게 한다. 달라진 스탯은 하루에 열일곱까지고 짧은 한 줄이라 세지 않는다.</summary>
     internal const int MaxChanges = 5_000;
 
     /// <summary>줄에 적는 글자 수. 이름 하나를 여러 날이 되풀이해 가리킬 수 있어 따로 센다. 전체와 프리셋 셋에 그리고 바꿔 적는 글자는 여섯 배가 되어, HTML 은 이것의 24배까지 된다.</summary>
@@ -27,9 +28,11 @@ public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameD
         var records = json.OptionalObject("records") ?? throw new JsonException();
         var rows = new SortedDictionary<GameDate, JsonElement>();
         var saved = new HashSet<(string Resource, GameDate Date)>();
+        var outdated = new HashSet<GameDate>();
         var absent = SavedDays.Read(records, last, (date, day) =>
         {
             if (SavedDays.HasRecord(day)) rows.Add(date, day);
+            if (SavedDays.IsOutdated(day)) outdated.Add(date);
             foreach (var (name, field) in Details)
             {
                 if (day.TryGetProperty(field, out _)) saved.Add((name, date));
@@ -47,9 +50,15 @@ public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameD
             return changes <= MaxChanges && text <= MaxText;
         }).ToList();
         // 가장 앞에 보이는 날도 뺀 날과 견준 것이라 모든 날로 찾는다.
-        var missing = PowerDetail.From([.. logs.Select(log => log.Record).Reverse()], GameDate.FirstRecorded, last, absent, saved);
-        return new HistoryModel(shown, missing.Select(detail => detail.Date).ToHashSet(), records.Flag("isCut") is true || shown.Count < logs.Count);
+        List<DailyRecord> history = [.. logs.Select(log => log.Record).Reverse()];
+        var missing = PowerDetail.From(history, GameDate.FirstRecorded, last, absent, saved);
+        var again = SavedDays.ToReceiveAgain(history, GameDate.FirstRecorded, last, absent, outdated);
+        return new HistoryModel(shown, missing.Select(detail => detail.Date).ToHashSet(), again.ToHashSet(), records.Flag("isCut") is true || shown.Count < logs.Count);
     });
+
+    /// <summary>데스크톱에는 없는 글이다. 데스크톱은 저장해 둔 응답에서 다시 뽑는다.</summary>
+    internal static string? OutdatedText(int days) =>
+        days > 0 ? $"{days}일은 예전에 받은 기록이라 스탯과 추가옵션을 견주지 못했습니다. 성장 탭의 기록 채우기로 다시 받으면 보입니다." : null;
 
     /// <summary>까닭은 그날의 줄과, 가장 크게 오른 날의 글과 title 에 적는다.</summary>
     private static long LengthOf(DayLog log) =>
@@ -79,7 +88,7 @@ internal sealed class PackedDays
     private readonly Part<(int?, double?)> level;
     private readonly Part<long?> power;
     private readonly Part<(int?, List<GearItem>?)> gear;
-    private readonly Part<string?> symbols, cores, stats;
+    private readonly Part<string?> stats, symbols, cores, hexaStats;
     private long unpacked;
 
     public PackedDays(JsonElement records)
@@ -88,10 +97,11 @@ internal sealed class PackedDays
         items = [.. list.EnumerateArray().Select(item => JsonMarshal.GetRawUtf8Value(item).ToArray())];
         level = new(this, DaySummary.Level, "character_level", "character_exp_rate");
         power = new(this, DaySummary.CombatPower, "final_stat");
+        stats = new(this, StatText.Read, "final_stat");
         gear = new(this, DaySummary.Gear, "preset_no", "item_equipment_preset_1", "item_equipment_preset_2", "item_equipment_preset_3");
         symbols = new(this, LevelText.Symbols, "symbol");
         cores = new(this, LevelText.Cores, "character_hexa_core_equipment");
-        stats = new(this, LevelText.Stats, "character_hexa_stat_core", "character_hexa_stat_core_2", "character_hexa_stat_core_3", "character_hexa_stat_core_4");
+        hexaStats = new(this, LevelText.Stats, "character_hexa_stat_core", "character_hexa_stat_core_2", "character_hexa_stat_core_3", "character_hexa_stat_core_4");
     }
 
     public bool IsTooLarge => unpacked > MaxUnpacked;
@@ -100,7 +110,7 @@ internal sealed class PackedDays
     {
         var (number, rate) = level.Read(day);
         var (preset, worn) = gear.Read(day);
-        return new DayState(new DailyRecord(date, number, rate, power.Read(day), preset), worn, symbols.Read(day), cores.Read(day), stats.Read(day));
+        return new DayState(new DailyRecord(date, number, rate, power.Read(day), preset), worn, symbols.Read(day), cores.Read(day), hexaStats.Read(day), stats.Read(day));
     }
 
     /// <summary>바이트 그대로 이어 붙인다. 글자로 바꾸어 이으면 장비가 자주 바뀐 3년치에서 메모리를 두 배로 쓴다.</summary>

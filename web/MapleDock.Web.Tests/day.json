@@ -14,7 +14,7 @@
   "stat": {
    "date": "2026-12-20T00:00+09:00",
    "character_class": "비숍",
-   "final_stat": [ { "stat_name": "최소 스탯공격력", "stat_value": "1000" }, { "stat_name": "전투력", "stat_value": "123456789" } ],
+   "final_stat": [ { "stat_name": "최소 스탯공격력", "stat_value": "1000" }, { "stat_name": "전투력", "stat_value": "123456789" }, { "stat_name": "STR", "stat_value": "1234" }, { "stat_name": "DEX", "stat_value": "1200" }, { "stat_name": "INT", "stat_value": "45360" }, { "stat_name": "LUK", "stat_value": "4096" }, { "stat_name": "HP", "stat_value": "1069200" }, { "stat_name": "공격력", "stat_value": "2100" }, { "stat_name": "마력", "stat_value": "4380" }, { "stat_name": "데미지", "stat_value": "75.00" }, { "stat_name": "보스 몬스터 데미지", "stat_value": "318.00" }, { "stat_name": "최종 데미지", "stat_value": "60.00" }, { "stat_name": "크리티컬 데미지", "stat_value": "85.50" }, { "stat_name": "방어율 무시", "stat_value": "91.80" }, { "stat_name": "크리티컬 확률", "stat_value": "100" }, { "stat_name": "속성 내성 무시", "stat_value": "10.00" }, { "stat_name": "상태이상 추가 데미지", "stat_value": "5.00" }, { "stat_name": "재사용 대기시간 감소 (초)", "stat_value": "2" }, { "stat_name": "재사용 대기시간 감소 (%)", "stat_value": "0" }, { "stat_name": "메소 획득량", "stat_value": "20" } ],
    "remain_ap": 0
   },
   "item-equipment": {
@@ -22,15 +22,15 @@
    "character_gender": "여",
    "preset_no": 2,
    "item_equipment": [ { "item_equipment_part": "무기", "item_equipment_slot": "무기", "item_name": "시험 지팡이", "item_icon": "https://open.api.nexon.com/static/maplestory/item/icon/A", "starforce": "17", "starforce_scroll_flag": "미사용", "potential_option_grade": "레전드리", "additional_potential_option_grade": "유니크", "potential_option_1": "보스 몬스터 데미지 +40%", "potential_option_2": "공격력 +12%", "potential_option_3": "공격력 +9%", "additional_potential_option_1": "공격력 +9%", "additional_potential_option_2": "공격력 +14", "additional_potential_option_3": "공격력 +12", "item_total_option": { "str": "100", "boss_damage": "40" } } ],
-   "item_equipment_preset_1": [ { "item_equipment_part": "무기", "item_equipment_slot": "무기", "item_name": "시험 지팡이", "item_icon": "https://open.api.nexon.com/static/maplestory/item/icon/A", "starforce": "17", "starforce_scroll_flag": "미사용", "potential_option_grade": "레전드리", "additional_potential_option_grade": "유니크", "potential_option_1": "보스 몬스터 데미지 +40%", "potential_option_2": "공격력 +12%", "potential_option_3": "공격력 +9%", "additional_potential_option_1": "공격력 +9%", "additional_potential_option_2": "공격력 +14", "additional_potential_option_3": "공격력 +12", "item_total_option": { "str": "100", "boss_damage": "40" } }, null, { "item_equipment_part": "모자", "item_equipment_slot": "모자", "item_name": "시험 모자", "item_icon": "https://open.api.nexon.com/static/maplestory/item/icon/A", "starforce": "0", "starforce_scroll_flag": "미사용", "potential_option_grade": null, "additional_potential_option_grade": "유니크", "potential_option_1": null, "potential_option_2": null, "potential_option_3": null, "additional_potential_option_1": "공격력 +9%", "additional_potential_option_2": "공격력 +14", "additional_potential_option_3": "공격력 +12", "item_total_option": { "str": "100", "boss_damage": "40" } } ],
-   "item_equipment_preset_2": [ { "item_equipment_part": "무기", "item_equipment_slot": "무기", "item_name": "사냥 지팡이", "item_icon": "https://open.api.nexon.com/static/maplestory/item/icon/A", "starforce": "12", "starforce_scroll_flag": "미사용", "potential_option_grade": "레전드리", "additional_potential_option_grade": "유니크", "potential_option_1": "보스 몬스터 데미지 +40%", "potential_option_2": "공격력 +12%", "potential_option_3": "공격력 +9%", "additional_potential_option_1": "공격력 +9%", "additional_potential_option_2": "공격력 +14", "item_total_option": { "str": "100", "boss_damage": "40" } } ],
+   "item_equipment_preset_1": [ { "item_equipment_part": "무기", "item_equipment_slot": "무기", "item_name": "시험 지팡이", "item_icon": "https://open.api.nexon.com/static/maplestory/item/icon/A", "starforce": "17", "starforce_scroll_flag": "미사용", "potential_option_grade": "레전드리", "additional_potential_option_grade": "유니크", "potential_option_1": "보스 몬스터 데미지 +40%", "potential_option_2": "공격력 +12%", "potential_option_3": "공격력 +9%", "additional_potential_option_1": "공격력 +9%", "additional_potential_option_2": "공격력 +14", "additional_potential_option_3": "공격력 +12", "item_total_option": { "str": "100", "boss_damage": "40" }, "item_add_option": { "str": "30", "dex": "0", "all_stat": "3" }, "special_ring_level": 0 }, null, { "item_equipment_part": "모자", "item_equipment_slot": "모자", "item_name": "시험 모자", "item_icon": "https://open.api.nexon.com/static/maplestory/item/icon/A", "starforce": "0", "starforce_scroll_flag": "미사용", "potential_option_grade": null, "additional_potential_option_grade": "유니크", "potential_option_1": null, "potential_option_2": null, "potential_option_3": null, "additional_potential_option_1": "공격력 +9%", "additional_potential_option_2": "공격력 +14", "additional_potential_option_3": "공격력 +12", "item_total_option": { "str": "100", "boss_damage": "40" } } ],
+   "item_equipment_preset_2": [ { "item_equipment_part": "무기", "item_equipment_slot": "무기", "item_name": "사냥 지팡이", "item_icon": "https://open.api.nexon.com/static/maplestory/item/icon/A", "starforce": "12", "starforce_scroll_flag": "미사용", "potential_option_grade": "레전드리", "additional_potential_option_grade": "유니크", "potential_option_1": "보스 몬스터 데미지 +40%", "potential_option_2": "공격력 +12%", "potential_option_3": "공격력 +9%", "additional_potential_option_1": "공격력 +9%", "additional_potential_option_2": "공격력 +14", "item_total_option": { "str": "100", "boss_damage": "40" }, "item_add_option": { "str": "0", "all_stat": "0" }, "special_ring_level": 4 } ],
    "item_equipment_preset_3": [],
    "title": { "title_name": "시험 칭호" }
   },
   "symbol-equipment": {
    "date": "2026-12-20T00:00+09:00",
    "character_class": "비숍",
-   "symbol": [ { "symbol_name": "아케인심볼 : 가", "symbol_icon": "https://open.api.nexon.com/static/maplestory/item/icon/A", "symbol_force": "220", "symbol_level": 20, "symbol_int": "2200" }, { "symbol_name": "어센틱심볼 : 나", "symbol_level": 11 } ]
+   "symbol": [ { "symbol_name": "아케인심볼 : 가", "symbol_icon": "https://open.api.nexon.com/static/maplestory/item/icon/A", "symbol_force": "220", "symbol_level": 20, "symbol_int": "2200" }, { "symbol_name": "어센틱심볼 : 나", "symbol_level": 11, "symbol_authentic_spectrum": [ { "stat_name": "시험 스탯", "stat_level": 2, "stat_value": "10" } ] } ]
   },
   "hexamatrix": {
    "date": "2026-12-20T00:00+09:00",
@@ -50,20 +50,20 @@
   "character_level": 271,
   "character_exp_rate": "45.678",
   "final_stat": [
-   { "stat_name": "전투력", "stat_value": "123456789" }
+   { "stat_name": "전투력", "stat_value": "123456789" }, { "stat_name": "STR", "stat_value": "1234" }, { "stat_name": "DEX", "stat_value": "1200" }, { "stat_name": "INT", "stat_value": "45360" }, { "stat_name": "LUK", "stat_value": "4096" }, { "stat_name": "HP", "stat_value": "1069200" }, { "stat_name": "공격력", "stat_value": "2100" }, { "stat_name": "마력", "stat_value": "4380" }, { "stat_name": "데미지", "stat_value": "75.00" }, { "stat_name": "보스 몬스터 데미지", "stat_value": "318.00" }, { "stat_name": "최종 데미지", "stat_value": "60.00" }, { "stat_name": "크리티컬 데미지", "stat_value": "85.50" }, { "stat_name": "방어율 무시", "stat_value": "91.80" }, { "stat_name": "크리티컬 확률", "stat_value": "100" }, { "stat_name": "속성 내성 무시", "stat_value": "10.00" }, { "stat_name": "상태이상 추가 데미지", "stat_value": "5.00" }, { "stat_name": "재사용 대기시간 감소 (초)", "stat_value": "2" }, { "stat_name": "재사용 대기시간 감소 (%)", "stat_value": "0" }
   ],
   "preset_no": 2,
   "item_equipment_preset_1": [
-   { "item_equipment_slot": "무기", "item_name": "시험 지팡이", "starforce": "17", "potential_option_grade": "레전드리", "potential_option_1": "보스 몬스터 데미지 +40%", "potential_option_2": "공격력 +12%", "potential_option_3": "공격력 +9%", "additional_potential_option_grade": "유니크", "additional_potential_option_1": "공격력 +9%", "additional_potential_option_2": "공격력 +14", "additional_potential_option_3": "공격력 +12" },
-   { "item_equipment_slot": "모자", "item_name": "시험 모자", "starforce": "0", "potential_option_grade": null, "potential_option_1": null, "potential_option_2": null, "potential_option_3": null, "additional_potential_option_grade": "유니크", "additional_potential_option_1": "공격력 +9%", "additional_potential_option_2": "공격력 +14", "additional_potential_option_3": "공격력 +12" }
+   { "item_equipment_slot": "무기", "item_name": "시험 지팡이", "starforce": "17", "item_add_option": { "str": "30", "all_stat": "3" }, "special_ring_level": 0, "potential_option_grade": "레전드리", "potential_option_1": "보스 몬스터 데미지 +40%", "potential_option_2": "공격력 +12%", "potential_option_3": "공격력 +9%", "additional_potential_option_grade": "유니크", "additional_potential_option_1": "공격력 +9%", "additional_potential_option_2": "공격력 +14", "additional_potential_option_3": "공격력 +12" },
+   { "item_equipment_slot": "모자", "item_name": "시험 모자", "starforce": "0", "item_add_option": null, "special_ring_level": null, "potential_option_grade": null, "potential_option_1": null, "potential_option_2": null, "potential_option_3": null, "additional_potential_option_grade": "유니크", "additional_potential_option_1": "공격력 +9%", "additional_potential_option_2": "공격력 +14", "additional_potential_option_3": "공격력 +12" }
   ],
   "item_equipment_preset_2": [
-   { "item_equipment_slot": "무기", "item_name": "사냥 지팡이", "starforce": "12", "potential_option_grade": "레전드리", "potential_option_1": "보스 몬스터 데미지 +40%", "potential_option_2": "공격력 +12%", "potential_option_3": "공격력 +9%", "additional_potential_option_grade": "유니크", "additional_potential_option_1": "공격력 +9%", "additional_potential_option_2": "공격력 +14", "additional_potential_option_3": null }
+   { "item_equipment_slot": "무기", "item_name": "사냥 지팡이", "starforce": "12", "item_add_option": {}, "special_ring_level": 4, "potential_option_grade": "레전드리", "potential_option_1": "보스 몬스터 데미지 +40%", "potential_option_2": "공격력 +12%", "potential_option_3": "공격력 +9%", "additional_potential_option_grade": "유니크", "additional_potential_option_1": "공격력 +9%", "additional_potential_option_2": "공격력 +14", "additional_potential_option_3": null }
   ],
   "item_equipment_preset_3": [],
   "symbol": [
-   { "symbol_name": "아케인심볼 : 가", "symbol_level": 20 },
-   { "symbol_name": "어센틱심볼 : 나", "symbol_level": 11 }
+   { "symbol_name": "아케인심볼 : 가", "symbol_level": 20, "symbol_authentic_spectrum": null },
+   { "symbol_name": "어센틱심볼 : 나", "symbol_level": 11, "symbol_authentic_spectrum": [ { "stat_name": "시험 스탯", "stat_level": 2, "stat_value": "10" } ] }
   ],
   "character_hexa_core_equipment": [
    { "hexa_core_name": "시험 오리진", "hexa_core_level": 9 },

@@ -43,7 +43,7 @@ const PORTED = [
     ["windows/MapleDock.App/Hexa/SchedulerView.axaml", "e4634ccd6aae23dd", "Components/SchedulerPage.razor, wwwroot/app.css: 일정의 화면"],
     ["windows/MapleDock.App/Hexa/SymbolsView.axaml", "e0fcd455dd972256", "Components/SymbolsPage.razor, wwwroot/app.css: 심볼의 화면"],
     ["windows/MapleDock.App/History/HistoryModel.cs", "59ab08e519c974c7", "HistoryModel.cs, wwwroot/history.js: 기록의 거르기와 줄 수"],
-    ["windows/MapleDock.App/History/HistoryView.axaml", "c1bf82b0b5a63acb", "Components/HistoryPage.razor, wwwroot/app.css: 기록의 화면"],
+    ["windows/MapleDock.App/History/HistoryView.axaml", "34b67dc68db0e41e", "Components/HistoryPage.razor, wwwroot/app.css: 기록의 화면"],
     ["windows/MapleDock.App/History/HistoryView.axaml.cs", "99042fed6af4e30b", "wwwroot/app.css: 바뀐 것의 이름을 아랫줄로 내리는 폭"],
     ["windows/MapleDock.App/MainModel.cs", "3397847ce4aee7cd", "wwwroot/choices.js: 월드와 캐릭터의 순서"],
     ["windows/MapleDock.App/News/NewsModel.cs", "b6d92124077eaca1", "wwwroot/news.js: 소식을 다시 받는 때와 알림"],
@@ -69,7 +69,7 @@ const PORTED = [
     ["windows/MapleDock.Core/Storage/BackfillPlan.cs", "1c9ae84a9ce12013", "GrowthModel.cs, wwwroot/days.js: 채울 날과 없는 날로 믿는 기간"],
     ["windows/MapleDock.Core/Storage/DaySummary.cs", "a395a8e71fb42d26", "wwwroot/records.js: 기록에 남기는 필드(KEPT)"],
     ["windows/MapleDock.Core/Storage/Enhancement.cs", "7280843e9fcee229", "wwwroot/enhancement-history.js: 강화 이력을 세는 규칙"],
-    ["windows/MapleDock.Core/Storage/GearItem.cs", "4f7b01019c2d203b", "wwwroot/records.js: 기록에 남기는 장비의 필드(KEPT)"],
+    ["windows/MapleDock.Core/Storage/GearItem.cs", "0ce6b857a043b935", "wwwroot/records.js: 기록에 남기는 장비의 필드(KEPT)"],
     ["windows/MapleDock.Core/Storage/SavedCharacter.cs", "bb6a076cdcc28063", "Components/CharacterPicker.razor: 캐릭터의 순서"],
     ["windows/MapleDock.Core/Sync/SnapshotLoader.cs", "835e1531bbd6329c", "wwwroot/records.js: 하루를 채우는 규칙, wwwroot/enhancement-history.js: 이력을 받는 규칙"],
 ];

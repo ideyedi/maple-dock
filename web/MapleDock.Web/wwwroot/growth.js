@@ -54,7 +54,7 @@ export function updateGrowth(content, ocid, isOld) {
     if (isMine) {
         progress.max = filling.total;
         progress.value = filling.finished;
-        part("progress-text").textContent = `${filling.isDetail ? "심볼·HEXA " : ""}${filling.finished} / ${filling.total}일`;
+        part("progress-text").textContent = `${filling.title} ${filling.finished} / ${filling.total}일`.trim();
     }
     part("status").textContent = isMine ? "" : filling ? "다른 캐릭터의 기록을 채우는 중입니다." : isOld ? "" : status + limitOf(pressed(content).dataset);
     for (const guide of content.querySelectorAll(".guide")) guide.hidden = isOld;
@@ -66,7 +66,7 @@ export function updateGrowth(content, ocid, isOld) {
     if (held && !(content.contains(held) && isVisible(held))) (sameAs(content, held) ?? pressed(content)).focus({ preventScroll: true });
 }
 
-/** 심볼·HEXA 는 빈 날을 다 채운 뒤에 받으므로, 빈 날이 있으면 그것이 며칠까지 되는지 적는다. */
+/** 심볼·HEXA 처럼 더 받는 것은 빈 날을 다 채운 뒤에 받으므로, 빈 날이 있으면 그것이 며칠까지 되는지 적는다. */
 function limitOf(dataset) {
     const [days, dayCalls, details, detailCalls] = ["dayCount", "dayCalls", "detailCount", "detailCalls"].map(name => Number(dataset[name]));
     return days > 0 ? limitText(days, dayCalls, detailCalls) : limitText(details, detailCalls);

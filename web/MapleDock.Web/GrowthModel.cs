@@ -8,12 +8,15 @@ namespace MapleDock.Web;
 
 /// <summary>성장 탭에 그릴 것. 브라우저가 저장해 둔 날짜별 기록에서 만든다.</summary>
 /// <param name="Days">전체 기간의 빈 날. 최근 날부터다.</param>
-/// <param name="Details">전체 기간에서 심볼·HEXA 를 더 받을 날. 최근 날부터이고, `2026-12-20 symbol-equipment hexamatrix` 처럼 받을 응답의 이름을 뒤에 적는다.</param>
+/// <param name="Details">전체 기간에서 심볼·HEXA 나, 앞서 남기지 않은 스탯과 추가옵션을 더 받을 날. 최근 날부터이고, `2026-12-20 stat item-equipment symbol-equipment` 처럼 받을 응답의 이름을 뒤에 적는다.</param>
 /// <param name="Ranges">기간마다 하나. 화면에서는 고른 것만 보인다.</param>
 public sealed record GrowthModel(IReadOnlyList<GameDate> Days, IReadOnlyList<string> Details, IReadOnlyList<GrowthRange> Ranges)
 {
     /// <summary>하루를 채우는 데 부르는 응답의 수. 기본 정보, 스탯, 장비다.</summary>
     internal const int CallsPerDay = 3;
+
+    /// <summary>앞서 남기지 않은 값을 다시 받는 데 부르는 응답의 수. 스탯과 장비다.</summary>
+    private const int CallsPerAgain = 2;
 
     /// <param name="body">`days` 에 하루 한 줄씩 든 본문.</param>
     /// <param name="last">조회할 수 있는 가장 최근 날.</param>
@@ -21,10 +24,12 @@ public sealed record GrowthModel(IReadOnlyList<GameDate> Days, IReadOnlyList<str
     {
         var records = new SortedDictionary<GameDate, DailyRecord>();
         var saved = new HashSet<(string Resource, GameDate Date)>();
+        var outdated = new HashSet<GameDate>();
         var absent = JsonReading.Parse(body, json => SavedDays.Read(json, last, (date, day) =>
         {
             if (SavedDays.HasRecord(day)) records.Add(date, Record(date, day));
             foreach (var name in day.OptionalItems("details", item => item.GetString()!) ?? []) saved.Add((name, date));
+            if (SavedDays.IsOutdated(day)) outdated.Add(date);
         }));
 
         var earliest = createdOn is { } created && created > GameDate.FirstRecorded ? created : GameDate.FirstRecorded;
@@ -37,19 +42,22 @@ public sealed record GrowthModel(IReadOnlyList<GameDate> Days, IReadOnlyList<str
         // 기간으로 먼저 자르면 첫날의 성장량이 빠진다.
         var growth = DailyGrowth.From(history);
         List<PowerDetail> Details(GameDate first) => PowerDetail.From(history, first, last, absent, saved);
-        return new GrowthModel(days, [.. Details(earliest).Select(NamesOf)],
+        List<GameDate> Again(GameDate first) => [.. SavedDays.ToReceiveAgain(history, first, last, absent, outdated)];
+        return new GrowthModel(days, Lines(Details(earliest), Again(earliest)),
         [
             .. HistoryRangeExtensions.AllRanges.Select(range =>
             {
                 var first = range.FirstDay(last, earliest);
-                var details = Details(first);
+                var (details, again) = (Details(first), Again(first));
                 return new GrowthRange(
                     range,
                     [.. history.Where(record => record.Date >= first)],
                     [.. growth.Where(item => item.Date >= first)],
                     days.Count(day => day >= first),
                     details.Count,
-                    details.Sum(detail => detail.CallCount));
+                    again.Count,
+                    details.Select(detail => detail.Date).Union(again).Count(),
+                    details.Sum(detail => detail.CallCount) + again.Count * CallsPerAgain);
             }),
         ]);
     }
@@ -62,28 +70,47 @@ public sealed record GrowthModel(IReadOnlyList<GameDate> Days, IReadOnlyList<str
         return new DailyRecord(date, level, rate, JsonReading.ParseOrDefault(body, DaySummary.CombatPower), JsonReading.ParseOrDefault(body, DaySummary.Gear).Preset);
     }
 
-    private static string NamesOf(PowerDetail detail) => string.Join(' ', new[]
+    private static List<string> Lines(List<PowerDetail> details, List<GameDate> again) =>
+    [
+        .. again.Select(date => (Date: date, Names: (IEnumerable<string>)[CharacterResource.Stat.Name, CharacterResource.ItemEquipment.Name]))
+            .Concat(details.Select(detail => (detail.Date, Names: NamesOf(detail))))
+            .GroupBy(day => day.Date, day => day.Names).OrderByDescending(day => day.Key)
+            .Select(day => string.Join(' ', day.SelectMany(names => names).Prepend(day.Key.ToString()))),
+    ];
+
+    private static IEnumerable<string> NamesOf(PowerDetail detail) => new[]
     {
-        detail.Date.ToString(),
         detail.Symbols ? CharacterResource.SymbolEquipment.Name : null,
         detail.Hexa ? CharacterResource.HexaMatrix.Name : null,
         detail.HexaStat ? CharacterResource.HexaMatrixStat.Name : null,
-    }.OfType<string>());
+    }.OfType<string>();
 }
 
 /// <summary>기간 하나. 데스크톱의 Growth/GrowthModel.cs 와 같은 규칙과 글이다.</summary>
 /// <param name="Days">빈 날의 수.</param>
-/// <param name="DetailDays">심볼·HEXA 를 더 받을 날의 수.</param>
+/// <param name="LevelDays">심볼·HEXA 를 더 받을 날의 수.</param>
+/// <param name="AgainDays">스탯과 추가옵션을 다시 받을 날의 수.</param>
+/// <param name="DetailDays">둘 가운데 하나라도 받을 날의 수.</param>
 /// <param name="DetailCalls">그것을 받는 호출의 수.</param>
-public sealed record GrowthRange(HistoryRange Range, IReadOnlyList<DailyRecord> Records, IReadOnlyList<DailyGrowth> Growth, int Days, int DetailDays, int DetailCalls)
+public sealed record GrowthRange(HistoryRange Range, IReadOnlyList<DailyRecord> Records, IReadOnlyList<DailyGrowth> Growth, int Days, int LevelDays, int AgainDays, int DetailDays, int DetailCalls)
 {
     /// <summary>빈 날을 받는 호출의 수.</summary>
     public int DayCalls => Days * GrowthModel.CallsPerDay;
 
-    /// <summary>빈 날을 채우다 전투력이 달라진 날이 나오면 그날의 심볼·HEXA 도 받으므로 더 들 수 있다.</summary>
-    public string Status => Days > 0 ? $"빈 날 {Days}일, 호출 {DayCalls + DetailCalls}건 이상"
-        : DetailDays > 0 ? $"심볼·HEXA 기록이 없는 날 {DetailDays}일, 호출 {DetailCalls}건"
-        : "이 기간의 기록이 모두 있습니다.";
+    /// <summary>빈 날을 채우다 전투력이 달라진 날이 나오면 그날의 심볼·HEXA 도 받으므로 더 들 수 있다. 스탯·추가옵션은 데스크톱에 없는 말이다. 데스크톱은 저장해 둔 응답에서 다시 뽑는다.</summary>
+    public string Status
+    {
+        get
+        {
+            string[] missing =
+            [
+                Days > 0 ? $"빈 날 {Days}일" : LevelDays > 0 ? $"심볼·HEXA 기록이 없는 날 {LevelDays}일" : "",
+                AgainDays > 0 ? $"스탯·추가옵션이 없는 날 {AgainDays}일" : "",
+            ];
+            var text = string.Join(", ", missing.Where(part => part.Length > 0));
+            return text.Length == 0 ? "이 기간의 기록이 모두 있습니다." : $"{text}, 호출 {DayCalls + DetailCalls}건{(Days > 0 ? " 이상" : "")}";
+        }
+    }
 
     public string LevelSummary => GrowthText.Level(Records);
 

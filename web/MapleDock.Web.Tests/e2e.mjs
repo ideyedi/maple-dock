@@ -7,7 +7,7 @@ import https from "node:https";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { crc32, deflateSync, gunzipSync } from "node:zlib";
-import { historyOf, newsOf, recordOf, sampleOf } from "./e2e-samples.mjs";
+import { changeOf, historyOf, newsOf, recordOf, sampleOf } from "./e2e-samples.mjs";
 
 const BASE = new URL(process.argv[2] ?? "http://localhost:5000").origin;
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -64,6 +64,8 @@ const characters = Array.from({ length: 45 }, (_, i) => ({
     character_level: 290 - i * 2,
 }));
 
+/** 날짜별 기록에서 스탯과 추가옵션이 바뀌는 캐릭터. */
+const CHANGING = [26, 27];
 /** 0~2번은 시험 자료 그대로, 3번은 한계에 가까운 장비, 4번은 적용 중인 프리셋을 모르는 응답. */
 function gearOf(index) {
     const body = JSON.parse(fixture("item-equipment").replaceAll("https://example.com/icon", "https://open.api.nexon.com/static/maplestory/item/icon/A"));
@@ -116,7 +118,7 @@ const server = https.createServer({ key: fs.readFileSync(keyFile), cert: fs.read
     if (answer?.body) return send(answer.status ?? 200, answer.body);
     if (newsOf(name)) return send(200, JSON.stringify(newsOf(name)));
     if (path.startsWith("history/")) return send(200, JSON.stringify(historyOf(name, date, (Date.parse(nexon.lastDay) - Date.parse(date)) / DAY)));
-    const index = Number(ocid.split("-").pop()), sample = date ? recordOf(name, (Date.parse(nexon.lastDay) - Date.parse(date)) / DAY, 1) : sampleOf(name, index);
+    const index = Number(ocid.split("-").pop()), daysAgo = (Date.parse(nexon.lastDay) - Date.parse(date)) / DAY, sample = date ? CHANGING.includes(index) ? changeOf(name, daysAgo) : recordOf(name, daysAgo, 1) : sampleOf(name, index);
     if (date && !sample) return send(400, JSON.stringify({ error: { name: "OPENAPI00004" } }));
     // 그날의 기본 정보는 지금과 다르다. 이날 보기에서 섞이면 드러난다.
     if (date && name === "basic") return send(200, JSON.stringify({ ...JSON.parse(fixture(name)), character_name: `옛시험${index}`, character_guild_name: "옛길드", character_image: LOOK_ADDRESS + index, ...sample }));
@@ -207,7 +209,7 @@ const overlaps = () => ev(`(() => {
     return ![...banner.querySelectorAll("h2, .affiliation-text, .power")].some(x => { const r = document.createRange(); r.selectNodeContents(x); return hit(r.getBoundingClientRect(), body); });
 })()`);
 /** 누르는 곳은 32px 이상이다. 폭 352 아래에서는 탭 열과 새로고침이 다 들어가지 않아 탭의 폭만 28px 까지 둔다. */
-const smallTargets = () => ev(`[...document.querySelectorAll("button, a.button, a, input")].filter(x => x.checkVisibility()).map(x => { const r = (x.closest("label") ?? x).getBoundingClientRect(), a = getComputedStyle(x, "::after"); const extra = a.content !== "none" && a.top.startsWith("-") ? -2 * parseFloat(a.top) : 0; return [x.textContent.trim().slice(0, 12), Math.round(r.width + extra), Math.round(r.height + extra), x.role === "tab" && innerWidth < 352 ? 28 : 32]; }).filter(([, w, h, min]) => w < min || h < 32).map(String).join(" / ")`);
+const smallTargets = () => ev(`[...document.querySelectorAll("button, a.button, a, input, summary")].filter(x => x.checkVisibility()).map(x => { const r = (x.closest("label") ?? x).getBoundingClientRect(), a = getComputedStyle(x, "::after"); const extra = a.content !== "none" && a.top.startsWith("-") ? -2 * parseFloat(a.top) : 0; return [x.textContent.trim().slice(0, 12), Math.round(r.width + extra), Math.round(r.height + extra), x.role === "tab" && innerWidth < 352 ? 28 : 32]; }).filter(([, w, h, min]) => w < min || h < 32).map(String).join(" / ")`);
 
 for (const domain of ["Page", "Network", "Runtime", "Log"]) await cdp(`${domain}.enable`);
 // 시계는 한국 시각 아침 6시에서 시작해, 시험하는 사이에 날이 바뀌지 않는다. 돌린 만큼은 새로고침해도 남게 window.name 에 둔다.
@@ -866,6 +868,40 @@ await open("growth"); await growth.range(30); await growth.press("fill"); await 
 ok("저절로 다시 그려도 이날 보기에 둔 초점이 남음", await ev(`document.activeElement.checkVisibility() && document.activeElement.dataset.day`) === heldDay, heldDay);
 await cutOff("*/fragments/history"); await go(25); await open("history"); ok("서버에 닿지 못하면 알림", await notice() === UNREACHABLE, await notice()); await cutOff(); await open("symbols"); await open("history"); ok("다시 열면 열림", await notice() === "" && await guide() === "저장된 과거 기록이 없습니다", await notice());
 const historyPosts = posted().filter(request => request.url.endsWith("/history")); ok("기록 조각에 이름표와 받은 때를 보내지 않음", historyPosts.length > 8 && !historyPosts.some(request => /[0-9a-f]{64}|"label"|received/.test(request.postData)));
+
+// 달라진 스탯과 추가옵션. 데스크톱 그림(SeedHistory)과 같은 자료다. 27번은 스탯과 추가옵션을 남기기 전에 받은 줄이다.
+await ev(`(async () => {
+    const [{ putDay }, { shrink }, { labelOf }] = await Promise.all(["days", "records", "choices"].map(name => import(${MODULES} + name + ".js")));
+    for (const [n, parts] of ${JSON.stringify(Array.from({ length: 10 }, (_, n) => [n, ["basic", "stat", "item-equipment", ...n === 1 || n === 2 ? ["symbol-equipment"] : []].map(name => [name, JSON.stringify(changeOf(name, n))])]))}) {
+        const day = Object.assign({ date: new Date(Date.parse("${nexon.lastDay}") - n * ${DAY}).toISOString().slice(0, 10), received: Date.now() }, ...parts.map(([name, body]) => shrink(name, body)));
+        await putDay({ ...day, label: await labelOf("SECRET-OCID-26") });
+        for (const name of ["item_equipment_preset_1", "item_equipment_preset_2"]) day[name] = day[name].map(({ item_add_option, special_ring_level, ...item }) => item);
+        await putDay({ ...day, final_stat: day.final_stat.slice(0, 1), label: await labelOf("SECRET-OCID-27") });
+    }
+})()`);
+const stats = {
+    titles: () => records.shown(".days summary"),
+    toggle: row => click(`#panel-history .days:not([hidden]) > li:nth-child(${row}) summary`),
+    list: row => records.shown(`.days > li:nth-child(${row}) details li`),
+};
+const BUFF = "조회할 때 걸려 있던 버프가 섞일 수 있어, 모두 성장한 값은 아닐 수 있습니다.", OLD = "예전에 받은 기록이라 스탯과 추가옵션을 견주지 못했습니다. 성장 탭의 기록 채우기로 다시 받으면 보입니다.";
+await go(26); await open("history"); ok("달라진 스탯은 접어 둠", (await stats.titles()).startsWith("달라진 스탯 7개|달라진 스탯 3개") && await stats.list(1) === "" && !(await records.shown(".days > li")).includes(BUFF), await stats.titles()); await shot("history-stats-closed-1200");
+await stats.toggle(1); await stats.toggle(2); await until(`document.querySelectorAll("#panel-history details li").length === 10`);
+ok("펼치면 데스크톱 그림과 같은 스탯", await stats.list(1) === "INT 45,360 → 49,382 +4,022|LUK 4,096 → 4,108 +12|HP 106만 9200 → 107만 1600 +2,400|마력 4,380 → 4,390 +10|보스 몬스터 데미지 318% → 319% +1%p|크리티컬 데미지 85% → 82.5% -2.5%p|방어율 무시 91.8% → 91.9% +0.1%p" && await records.shown(".days details > p") === `${BUFF}|${BUFF}` && await ev(`document.querySelectorAll("#panel-history .days .loss").length`) === 1, await stats.list(1));
+const secondRow = (await records.shown(".days > li")).split("|")[1]; ok("추가옵션과 특수 반지가 바뀐 것", secondRow.includes("반지1 시험 특수 반지 추가옵션 INT +30, 올스탯 +3%, 마력 +5 → INT +45, 올스탯 +3%, 마력 +5 특수 반지 레벨 3 → 4") && secondRow.includes("심볼 시험 지역 12 → 13"), secondRow);
+ok("프리셋이 다르면 견주지 않은 까닭", (await records.shown(".days > li")).split("|")[3].endsWith("앞 기록과 프리셋이 달라 스탯을 견주지 않았습니다."), (await records.shown(".days > li")).split("|")[3]);
+for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 640]]) {
+    await size(w, h); await ev(`document.querySelector("#panel-history .scroll").scrollTop = 0; scrollTo(0, 0)`); await loaded(); ok(`달라진 스탯 ${w} 가로 스크롤 없음`, await noScroll()); if (w < 700) { const tiny = await smallTargets(); ok(`달라진 스탯 ${w} 누르는 곳 32px`, tiny === "", tiny); await shot(`history-stats-${w}`, true); continue; }
+    await ev(`document.querySelector("#panel-history .days").scrollIntoView()`); await shot(`history-stats-${w}`);
+}
+await size(1200, 800); await ev(`document.querySelector("#panel-history .days > li:nth-child(2) summary").focus()`); await refresh(); await idle(); ok("다시 그려도 펼친 스탯과 초점이 남음", await until(`document.querySelectorAll("#panel-history .days:not([hidden]) details[open] li").length === 10`) && await ev(`document.activeElement === document.querySelector("#panel-history .days > li:nth-child(2) summary")`), await ev("document.activeElement.outerHTML.slice(0, 80)"));
+await stats.toggle(1); ok("다시 누르면 접힘", await stats.list(1) === "" && await stats.list(2) !== "");
+
+await go(27); await open("history"); const oldRows = await records.shown(".days > li"); ok("옛 줄은 비우지 않고 스탯과 추가옵션만 견주지 않음", oldRows.includes("Lv. 252 49.5% 1억 2345만 6780 +1005만 6780 (+8.9%)") && !/추가옵션|달라진 스탯/.test(oldRows) && (await records.shown(".power-changes")).includes(`8일은 ${OLD}`), await records.shown(".power-changes")); await shot("history-old-1200"); await size(360, 740); await shot("history-old-360", true); await size(1200, 800);
+await open("growth"); await growth.range(30); ok("성장은 다시 받을 날과 호출 수를 적음", await growth.status() === "빈 날 20일, 스탯·추가옵션이 없는 날 8일, 호출 82건 이상", await growth.status()); await shot("growth-old-1200-again"); for (const w of [360, 320]) { await size(w, 740); ok(`다시 받을 날을 적어도 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`growth-old-${w}-again`, true); } await size(1200, 800);
+const beforeAgain = nexon.calls.length; await growth.press("fill"); await until(`document.querySelector("${growth.part("progress-text")}").textContent.startsWith("스탯·추가옵션 ")`, 40000); await shot("growth-again-1200"); await growth.done(30000); await until(`document.querySelector("${growth.part("fill")}").hidden || !document.querySelector("${growth.part("status")}").textContent.includes("스탯")`);
+const again = nexon.calls.slice(beforeAgain).filter(call => call.date && Date.parse(nexon.lastDay) - Date.parse(call.date) < 10 * DAY).map(call => call.name), countOf = name => again.filter(called => called === name).length; ok("견줄 날의 스탯과 장비만 다시 받음", [again.length, countOf("stat"), countOf("item-equipment"), countOf("symbol-equipment")].join() === "22,8,8,6" && !(await growth.status()).includes("스탯"), `${again} ${await growth.status()}`);
+await open("history"); ok("다시 받으면 보임", (await stats.titles()).startsWith("달라진 스탯 7개|달라진 스탯 3개") && !(await records.shown(".power-changes")).includes(OLD) && (await records.shown(".days > li")).includes("추가옵션 INT +30"), await stats.titles());
 
 // 기록의 이날 보기. 그날의 기본 정보는 이름과 길드가 지금과 다르다.
 const day = {
