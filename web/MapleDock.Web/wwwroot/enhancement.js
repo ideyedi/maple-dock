@@ -59,7 +59,7 @@ async function receive() {
     progress.max = plan.length;
     showProgress(finished);
     update();
-    // 하루치(많아야 세 건)씩 부른다. 한꺼번에 부르면 그동안 연 다른 탭이 끝까지 기다린다.
+    // 하루치(많아야 세 건)씩 부른다. 한꺼번에 부르면 그동안 연 스킬이 끝까지 기다린다.
     while (plan.length > 0) {
         const { day } = plan[0];
         const { failure } = await receiveEach(

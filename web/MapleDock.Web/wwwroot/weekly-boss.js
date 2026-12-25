@@ -6,7 +6,7 @@ import { callNexon, isRecent, koreanDay, messageOf, receiveEach } from "./nexon.
 import * as picker from "./picker.js";
 import { isSameBossWeek, isToday } from "./scheduler.js";
 
-/** 한 번에 부르는 캐릭터. 모두 한꺼번에 부르면 그동안 연 다른 탭이 끝까지 기다린다. */
+/** 한 번에 부르는 캐릭터. 모두 한꺼번에 부르면 그동안 연 스킬이 끝까지 기다린다. */
 const CALLS = 3;
 /** 한 번에 그리는 캐릭터. 서버는 본문 1MiB, 묶음 5,000개까지 받는다. */
 const DRAWN = 10;
