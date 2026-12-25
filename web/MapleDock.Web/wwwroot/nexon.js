@@ -50,6 +50,8 @@ let refusedAt = -Infinity;
 /** 차례를 기다리는 호출. 먼저 부른 것이 앞이다. */
 const waiting = [];
 let timer;
+/** 가린 창에서도 제때 알리는 타이머(alarm.js). 처음 기다릴 때 띄운다. */
+let alarm;
 let lastTicket = 0;
 
 /** 화면에 그대로 보여도 되는 문구만 담는다. isLimited 는 그 자료만의 오류라 나머지를 마저 받아도 되는가, isAbsent 는 그 가운데 넥슨에 자료가 없는 것인가, isDailyLimit 은 하루 횟수를 우리가 세어 멈춘 것인가, isTransient 는 조금 뒤에 다시 부르면 될 수 있는가, isUnknownId 는 넥슨이 모르는 캐릭터인가다. */
@@ -188,7 +190,7 @@ function sendWaiting() {
         const isSpent = isBackground && leftToday() === 0;
         const rest = nextCall() - performance.now();
         if (!aborted && !isSpent && rest > 0) {
-            timer = setTimeout(sendWaiting, rest);
+            wakeAfter(rest);
             return;
         }
         waiting.shift();
@@ -200,6 +202,20 @@ function sendWaiting() {
             markSent();
             resolve();
         }
+    }
+}
+
+/** 창을 가리면 브라우저가 창의 타이머를 늦춰 Worker 의 것도 함께 건다. 먼저 울린 것이 sendWaiting 을 부르고, Worker 를 띄우지 못했으면 창의 것만 남는다. 둘 다 울려도 차례가 아니면 보내지 않는다. */
+function wakeAfter(milliseconds) {
+    timer = setTimeout(sendWaiting, milliseconds);
+    try {
+        if (!alarm) {
+            alarm = new Worker(new URL("./alarm.js", import.meta.url));
+            alarm.addEventListener("message", sendWaiting);
+        }
+        alarm.postMessage(milliseconds);
+    } catch {
+        // 창의 타이머로 기다린다.
     }
 }
 

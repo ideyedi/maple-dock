@@ -417,6 +417,52 @@ test("채울 것이 오늘의 몫을 넘으면 며칠까지 되는지 알린다"
     assert.equal(limitText(0, 0), "");
 });
 
+test("창의 타이머가 늦어도 Worker 가 알리면 제때 보내고 간격을 지킨다", async () => {
+    const { setTimeout } = globalThis;
+    let alarms = 0;
+    globalThis.Worker = class extends EventTarget {
+        constructor(address) {
+            super();
+            alarms++;
+            assert.match(address.pathname, /\/wwwroot\/alarm[.]js$/);
+        }
+        postMessage(milliseconds) {
+            clearTimeout(this.timer);
+            this.timer = setTimeout(() => this.dispatchEvent(new Event("message")), milliseconds);
+        }
+    };
+    // 가린 창처럼 1초보다 자주 울리지 않는다.
+    const nexon = await reload();
+    globalThis.setTimeout = (act, milliseconds) => setTimeout(act, Math.max(milliseconds, 1000));
+    try {
+        const view = new AbortController();
+        const calls = [..."abcdefgh"].map(name => call(view.signal, { name, nexon, isBackground: true }));
+        await pass(1200);
+        assert.deepEqual(times(), [0, 0, 0, 230, 460, 1150]);
+        view.abort();
+        await pass(3000);
+        for (const left of calls.slice(6)) await assert.rejects(left, { name: "AbortError" });
+        assert.deepEqual([names(), alarms], ["abcdef", 1]);
+    } finally {
+        globalThis.setTimeout = setTimeout;
+        delete globalThis.Worker;
+    }
+});
+
+test("Worker 가 뜨지 않거나 알리지 않으면 창의 타이머로 보낸다", async () => {
+    for (const broken of [class { constructor() { throw new Error("막힘"); } }, class extends EventTarget { postMessage() {} }]) {
+        await pass(5000);
+        globalThis.Worker = broken;
+        const nexon = await reload();
+        requests = [];
+        const calls = [..."abcd"].map(name => call(undefined, { name, nexon }));
+        await pass(500);
+        await Promise.all(calls);
+        delete globalThis.Worker;
+        assert.deepEqual(times().map(at => at - times()[0]), [0, 0, 0, 230]);
+    }
+});
+
 test("한 건이 거절되면 다시 부르기를 기다리던 다른 건도 바로 끝난다", async () => {
     // a 가 2초를 기다리는 사이와, 또 실패해 10초를 기다리는 사이에 b 가 거절된다.
     for (const [failures, later] of [[1, 500], [2, 2500]]) {
