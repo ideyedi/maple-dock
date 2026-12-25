@@ -446,6 +446,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .set-stages li { display: flex; gap: 10px; }
 .set-stages .number { flex: none; }
 .set-next { display: grid; gap: 2px; }
+.hyper td:last-child, .ability-lines, .set-stages, .set-next { white-space: pre-line; word-break: keep-all; }
 /* 상승량을 쓸 자리가 없으면 이름 아래로 내린다(LoadoutView.axaml.cs). 데스크톱은 양옆 여백 32 까지 넣어 600 으로 잰다. */
 @container (width < 568px) {
     .hyper tr { display: grid; grid-template-columns: minmax(0, 190px) repeat(3, 48px); }

@@ -79,6 +79,14 @@ public sealed class LoadoutTests(WebApplicationFactory<Program> factory) : Fragm
         Assert.Contains(AbilityPreset.EmptyText, text);
     }
 
+    /// <summary>줄은 화면(app.css 의 white-space)이 바꾼다. 데스크톱은 온 줄바꿈을 그대로 보인다.</summary>
+    [Fact]
+    public async Task 글에_든_줄바꿈을_그대로_둔다()
+    {
+        var text = await Draw(("hyper-stat", HyperStat.Replace("힘 90 증가", "힘 90 증가\\n민첩 90 증가")), ("ability", Ability("첫 줄\\n둘째 줄")), ("set-effect", SetEffect.Replace("공격력 : +5", "공격력 : +5\\n마력 : +5").Replace("마력 : +7", "마력 : +7\\n공격력 : +7")));
+        Assert.All(["힘 90 증가\n민첩 90 증가", "첫 줄\n둘째 줄", "공격력 : +5\n마력 : +5", "마력 : +7\n공격력 : +7"], line => Assert.Contains($">{line}<", text));
+    }
+
     [Fact]
     public async Task 적용_중인_어빌리티가_몇_번인지_모르면_따로_한_장을_둔다()
     {
