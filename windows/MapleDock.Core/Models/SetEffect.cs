@@ -14,7 +14,7 @@ public sealed record SetEffect(IReadOnlyList<EquippedSet> Sets)
 
 /// <param name="Count">갖춘 개수. 럭키 아이템도 센다. 모르면 null.</param>
 /// <param name="Active">적용 중인 효과.</param>
-/// <param name="Next">지금 개수보다 큰 가장 가까운 단계. 없거나 모르면 null.</param>
+/// <param name="Next">효과가 적힌 단계 가운데 지금 개수보다 큰 가장 가까운 것. 없거나 모르면 null.</param>
 public sealed record EquippedSet(string Name, int? Count, IReadOnlyList<SetStage> Active, SetStage? Next)
 {
     /// <summary>모르면 빈칸.</summary>
@@ -29,8 +29,10 @@ public sealed record EquippedSet(string Name, int? Count, IReadOnlyList<SetStage
         return new EquippedSet(
             json.PresentText("set_name"),
             count,
-            [.. json.PresentItems("set_effect_info", SetStage.Read).Where(stage => stage.Option.Length > 0)],
-            json.PresentItems("set_option_full", SetStage.Read).Where(stage => stage.Count > count).MinBy(stage => stage.Count));
+            [.. Stages("set_effect_info")],
+            Stages("set_option_full").Where(stage => stage.Count > count).MinBy(stage => stage.Count));
+
+        IEnumerable<SetStage> Stages(string name) => json.PresentItems(name, SetStage.Read).Where(stage => stage.Option.Length > 0);
     }
 }
 

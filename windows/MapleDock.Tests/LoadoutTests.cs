@@ -107,6 +107,16 @@ public class LoadoutTests : StoreTests
         Assert.Equal(("3세트", "올스탯 10"), (sets[0].Active[0].Title, sets[0].Active[0].Option));
     }
 
+    [Theory]
+    [InlineData("null"), InlineData("\"\"")]
+    public void 효과가_비어_온_단계는_다음_단계로_치지_않는다(string option)
+    {
+        string Next(string full) => Read(CharacterResource.SetEffect, $$"""{"set_effect":[{"set_name":"가 세트","total_set_count":3,"set_effect_info":[],"set_option_full":[{{full}}]}]}""").Sets[0] is var set ? $"{set.NextText}|{set.Next?.Option}" : "";
+        var blank = $$"""{"set_count":4,"set_option":{{option}}}""";
+        Assert.Equal("5세트까지 2개 더|공격력 30", Next($$"""{{blank}},{"set_count":5,"set_option":"공격력 30"}"""));
+        Assert.Equal("|", Next(blank));
+    }
+
     [Fact]
     public void 목록이_비어_오면_비었다고_본다()
     {
