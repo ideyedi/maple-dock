@@ -13,9 +13,11 @@ public sealed class RemoteImage : Image
         AvaloniaProperty.RegisterDirect<RemoteImage, bool>(nameof(IsMissing), image => image.IsMissing);
 
     private const int MaxBody = 5 * 1024 * 1024;
-    private const int MaxCached = 200;
+    /// <summary>카드 한 화면(48명이면 98장쯤)과 한 명의 탭(136장쯤)이 함께 들어간다.</summary>
+    private const int MaxCached = 300;
 
-    private static readonly Dictionary<Uri, Task<Bitmap?>> Cache = [];
+    /// <summary>오래 안 쓴 것이 앞이다. 화면 스레드에서만 만진다.</summary>
+    private static readonly OrderedDictionary<Uri, Task<Bitmap?>> Cache = [];
 
     /// <summary>시험할 때 네트워크를 쓰지 않도록 바꿔 끼운다.</summary>
     internal static HttpClient Client { get; set; } = CreateClient(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false });
@@ -56,12 +58,13 @@ public sealed class RemoteImage : Image
 
     private static async Task<Bitmap?> Load(Uri address)
     {
-        if (!Cache.TryGetValue(address, out var loading))
+        if (!Cache.Remove(address, out var loading))
         {
-            // 화면에 떠 있는 그림은 화면이 들고 있어 비워도 사라지지 않는다.
-            if (Cache.Count >= MaxCached) Cache.Clear();
-            Cache[address] = loading = FetchBitmap(address);
+            // 화면에 떠 있는 그림은 화면이 들고 있어 빼도 사라지지 않는다.
+            if (Cache.Count >= MaxCached) Cache.RemoveAt(0);
+            loading = FetchBitmap(address);
         }
+        Cache.Add(address, loading);
         var bitmap = await loading;
         // 실패한 것은 다음에 다시 받는다.
         if (bitmap is null) Cache.Remove(address);

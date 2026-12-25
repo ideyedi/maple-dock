@@ -27,6 +27,7 @@
 
 - `Failure` 에 `isLimited` 를 더한다. `OPENAPI00004`, `OPENAPI00009` 에 켠다.
 - 200 인데 JSON 객체가 아닌 본문(`null`, 목록, 깨진 것)은 `isLimited` 인 "응답을 해석하지 못했습니다."로 던진다. 그대로 이어 붙이면 요청 본문 전체가 깨진다.
+- `date` 없는 `character/basic` 의 `character_name` 이 null 이면 `isLimited` 인 "오래 접속하지 않아 넥슨에 정보가 없는 캐릭터입니다."로 던진다. 데스크톱의 `ErrorMessage.cs` 와 같은 문구다. 카드의 그림 채우기는 이것을 건너뛰어 카드의 이름과 레벨을 지우지 않는다.
 - 한 호출은 보낸 뒤 15초에서 끊는다. 데스크톱과 같은 시간이다. 결과를 차례로 쓰므로, 끝내 오지 않는 응답 하나가 뒤의 탭까지 막는다. 17.4 전의 Safari 에 없는 `AbortSignal.any` 는 쓰지 않는다. `fetchText` 에 `AbortController` 를 두고 `signal` 의 `abort` 와 `setTimeout` 이 그것을 끊게 하고, 끝나면 둘 다 뗀다. 우리 서버의 조각(`fragments.js`)도 이것으로 받고 28초에서 끊는다.
 
 ```js

@@ -345,6 +345,8 @@ async function callOnce(path, signal) {
     if (response.ok) {
         // 원문을 그대로 이어 붙여 우리 서버로 보내므로, 깨진 것이 하나라도 들면 요청 전체가 깨진다.
         if (typeof json !== "object" || json === null || Array.isArray(json)) throw unreadable();
+        // 오래 접속하지 않은 캐릭터는 모든 값이 null 로 온다. 지난 날의 것은 값이 없는 날로 남기므로 가리지 않는다.
+        if (json.character_name === null && /^character\/basic\?(?!.*\bdate=)/.test(path)) throw new Failure("오래 접속하지 않아 넥슨에 정보가 없는 캐릭터입니다.", { isLimited: true });
         return body;
     }
 
