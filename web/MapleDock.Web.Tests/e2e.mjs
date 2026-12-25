@@ -888,7 +888,14 @@ await open("symbols"); await settled(); ok("뒤로 가면 성장에서 고른 �
 const growthPlace = await ev("JSON.stringify(history.state)"); calledNames = await calledBy(async () => { await cdp("Page.reload"); await until(at("growth", "시험16")); await idle(); });
 ok("성장에서 F5 는 받은 기록을 그대로 읽고 고른 것만 처음으로", calledNames === "basic,list" && await growth.pressed() === "90일,전체" && await growth.status() === "빈 날 60일, 호출 196건 이상" && /^\{"screen":"character","label":"[0-9a-f]{64}","page":"growth"\}$/.test(growthPlace), `${calledNames} ${await growth.pressed()} ${await growth.status()} ${growthPlace}`);
 // 빈 날을 다 채운 뒤에 심볼·HEXA 를 받는다. 몫이 그 사이에서 끝나면 빈 날은 모두 된다.
-await setCalls(780); await go(16); await open("growth"); ok("심볼·HEXA 의 호출이 빈 날의 수를 줄이지 않음", await growth.status() === "빈 날 60일, 호출 196건 이상 · 오늘은 약 60일까지", await growth.status()); await setCalls(0); await go(16); await open("growth");
+await setCalls(740); await go(16); await open("growth");
+/** 오늘 left 건이 남았을 때의 상태. 이 창이 센 수보다 줄일 수는 없어 많이 남은 것부터 본다. */
+const statusWith = async left => { await ev(`(async () => { const { labelOfKey } = await import(${MODULES} + "nexon.js"), calls = JSON.parse(localStorage.calls); calls.counts[await labelOfKey()] = ${970 - left}; localStorage.setItem("calls", JSON.stringify(calls)); })()`); await growth.range(30); await growth.range(90); return growth.status(); };
+for (const [left, limit] of [[196, ""], [195, " · 오늘은 빈 날까지만 채울 수 있습니다"], [180, " · 오늘은 빈 날까지만 채울 수 있습니다"], [179, " · 오늘은 약 59일까지"]]) {
+    const limited = await statusWith(left); ok(`${left}건이 남았을 때 어디까지 되는지`, limited === `빈 날 60일, 호출 196건 이상${limit}`, limited);
+    if (left === 180) { for (const w of [1200, 360, 320]) { await size(w, 740); ok(`빈 날까지만 된다고 적어도 ${w} 가로 스크롤 없음`, await noScroll()); if (w > 320) await shot(`growth-days-only-${w}`); } await size(1200, 800); }
+}
+await setCalls(0); await go(16); await open("growth");
 await size(1200, 520); ok("문서는 밀리지 않음(성장)", await ev("document.documentElement.scrollHeight <= innerHeight")); await ev(`document.querySelector("#panel-growth .scroll").scrollTop = 9999`); await shot("growth-1200-down"); await size(1200, 800);
 
 // 기록. 성장이 받아 둔 것으로 그리고, 자료는 위의 것과 같다.

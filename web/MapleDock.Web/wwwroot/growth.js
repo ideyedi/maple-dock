@@ -1,5 +1,5 @@
 // 성장 탭의 화면. 서버가 모두 그려 둔 기간과 프리셋 가운데 고른 것을 보이고, 채우기가 얼마나 됐는지 알린다. 받기는 records.js 가 맡는다.
-import { limitText } from "./nexon.js";
+import { leftToday, limitText } from "./nexon.js";
 import { currentFill, fill, noticeOf, planOf, stop } from "./records.js";
 export { forget, readGrowth as read } from "./records.js";
 
@@ -66,9 +66,11 @@ export function updateGrowth(content, ocid, isOld) {
     if (held && !(content.contains(held) && isVisible(held))) (sameAs(content, held) ?? pressed(content)).focus({ preventScroll: true });
 }
 
-/** 심볼·HEXA 처럼 더 받는 것은 빈 날을 다 채운 뒤에 받으므로, 빈 날이 있으면 그것이 며칠까지 되는지 적는다. */
+/** 심볼·HEXA 처럼 더 받는 것은 빈 날을 다 채운 뒤에 받으므로, 빈 날이 있으면 그것이 며칠까지 되는지 적는다. 빈 날은 다 되고 더 받는 것만 넘치면 며칠인지는 적지 않는다. 채우다 더 받을 날이 늘 수 있다. */
 function limitOf(dataset) {
     const [days, dayCalls, details, detailCalls] = ["dayCount", "dayCalls", "detailCount", "detailCalls"].map(name => Number(dataset[name]));
+    const left = leftToday();
+    if (days > 0 && dayCalls <= left && left < dayCalls + detailCalls) return " · 오늘은 빈 날까지만 채울 수 있습니다";
     return days > 0 ? limitText(days, dayCalls, detailCalls) : limitText(details, detailCalls);
 }
 
