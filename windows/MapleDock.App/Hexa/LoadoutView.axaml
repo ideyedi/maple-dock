@@ -1,0 +1,195 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:hexa="using:MapleDock.App.Hexa"
+             xmlns:models="using:MapleDock.Core.Models"
+             xmlns:shared="using:MapleDock.App.Shared"
+             x:Class="MapleDock.App.Hexa.LoadoutView"
+             x:DataType="models:Loadout">
+  <UserControl.Styles>
+    <!-- 적용 중인 프리셋은 한 단 올라온 면으로 보인다. -->
+    <Style Selector="Border.preset">
+      <Setter Property="Background" Value="{StaticResource BackgroundBrush}" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="10,8" />
+    </Style>
+    <Style Selector="Border.preset.active"><Setter Property="Background" Value="{StaticResource RaisedBrush}" /></Style>
+    <Style Selector="TextBlock.remaining"><Setter Property="Foreground" Value="{StaticResource MapleBrush}" /></Style>
+    <Style Selector="Border.level"><Setter Property="Width" Value="48" /></Style>
+    <Style Selector="Border.level.active"><Setter Property="Background" Value="{StaticResource RaisedBrush}" /></Style>
+    <Style Selector="TextBlock.zero"><Setter Property="Foreground" Value="{StaticResource MutedBrush}" /></Style>
+    <Style Selector="Border.ability">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Padding" Value="15" />
+    </Style>
+    <Style Selector="Border.ability.active"><Setter Property="BorderBrush" Value="{StaticResource MapleBrush}" /></Style>
+    <!-- 상승량은 넓으면 레벨 옆에, 좁으면(narrow 는 코드에서 폭을 보고 단다) 이름 아래에 쓴다. -->
+    <Style Selector="TextBlock.increase">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="Margin" Value="16,6,0,6" />
+    </Style>
+    <Style Selector="hexa|LoadoutView.narrow TextBlock.increase">
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Margin" Value="0,0,8,6" />
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer>
+    <StackPanel Margin="16" Spacing="24">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="secondary number" Text="{Binding ActiveText}"
+                   IsVisible="{Binding ActiveText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="secondary" Text="{Binding MissingText}" TextWrapping="Wrap"
+                   IsVisible="{Binding MissingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+
+      <StackPanel Spacing="12" DataContext="{Binding HyperStat}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Classes="section" Text="하이퍼스탯" />
+        <Border Classes="panel">
+          <StackPanel Spacing="12">
+            <ItemsControl ItemsSource="{Binding Presets}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="models:HyperStatPreset">
+                  <Border Classes="preset" Classes.active="{Binding IsActive}">
+                    <StackPanel Spacing="2">
+                      <TextBlock Classes="number" FontSize="12" FontWeight="SemiBold" Text="{Binding Title}" />
+                      <TextBlock Classes="secondary number" Classes.remaining="{Binding HasRemaining}" FontSize="12" Text="{Binding RemainingText}"
+                                 IsVisible="{Binding RemainingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Classes="secondary" Text="{x:Static models:Loadout.NoHyperStat}" IsVisible="{Binding !Rows.Count}" />
+
+            <StackPanel IsVisible="{Binding !!Rows.Count}">
+              <Grid ColumnDefinitions="190,Auto,*">
+                <TextBlock Classes="secondary" FontSize="12" Text="스탯" VerticalAlignment="Center" />
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding Presets}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="models:HyperStatPreset">
+                      <Border Classes="level" Classes.active="{Binding IsActive}" CornerRadius="8,8,0,0" Padding="0,6">
+                        <TextBlock Classes="secondary number" FontSize="12" Text="{Binding Number, StringFormat='{}{0}번'}" HorizontalAlignment="Center" />
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Grid>
+              <Border Height="1" Background="{StaticResource LineBrush}" />
+              <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="models:HyperStatRow">
+                    <Grid ColumnDefinitions="190,Auto,*" RowDefinitions="Auto,Auto">
+                      <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="0,6,8,6" VerticalAlignment="Center" />
+                      <ItemsControl Grid.Column="1" Grid.RowSpan="2" ItemsSource="{Binding Cells}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="models:HyperStatCell">
+                            <Border Classes="level" Classes.active="{Binding IsActive}">
+                              <TextBlock Classes="number" Classes.zero="{Binding IsZero}" Text="{Binding Level}"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock Classes="secondary increase" FontSize="12" Text="{Binding Increase}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                 IsVisible="{Binding Increase, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <StackPanel Spacing="12" DataContext="{Binding Ability}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
+        <shared:BaselineGrid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="section" Text="어빌리티" />
+          <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding FameText}" />
+        </shared:BaselineGrid>
+        <TextBlock Classes="secondary" Text="{x:Static models:Loadout.NoAbility}" IsVisible="{Binding IsEmpty}" />
+        <ItemsControl ItemsSource="{Binding Presets}" IsVisible="{Binding !IsEmpty}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel ItemSpacing="12" LineSpacing="12" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="models:AbilityPreset">
+              <Border Classes="panel ability" Classes.active="{Binding IsActive}" Width="280">
+                <StackPanel Spacing="8">
+                  <shared:BaselineGrid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="section number" Text="{Binding Title}" />
+                    <TextBlock Grid.Column="1" FontSize="12" Text="{Binding Grade}"
+                               Foreground="{Binding Grade, Converter={x:Static shared:ThemeBrushes.GradeToText}}" />
+                  </shared:BaselineGrid>
+                  <Border Height="1" Background="{StaticResource LineBrush}" />
+                  <TextBlock Classes="secondary" Text="{x:Static models:AbilityPreset.EmptyText}" IsVisible="{Binding !Lines.Count}" />
+                  <ItemsControl ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="models:AbilityLine">
+                        <TextBlock FontSize="13" Text="{Binding Text}" TextWrapping="Wrap"
+                                   Foreground="{Binding Grade, Converter={x:Static shared:ThemeBrushes.GradeToText}}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <StackPanel Spacing="12" DataContext="{Binding SetEffect}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Classes="section" Text="세트 효과" />
+        <TextBlock Classes="secondary" Text="{x:Static models:Loadout.NoSetEffect}" IsVisible="{Binding !Sets.Count}" />
+        <ItemsControl ItemsSource="{Binding Sets}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel ItemSpacing="12" LineSpacing="12" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="models:EquippedSet">
+              <Border Classes="panel" Width="280">
+                <StackPanel Spacing="8">
+                  <shared:BaselineGrid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                    <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding CountText}" />
+                  </shared:BaselineGrid>
+                  <Border Height="1" Background="{StaticResource LineBrush}" />
+                  <ItemsControl ItemsSource="{Binding Active}" IsVisible="{Binding !!Active.Count}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="models:SetStage">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                          <TextBlock Classes="secondary number" FontSize="12" Text="{Binding Title}" />
+                          <TextBlock Grid.Column="1" FontSize="12" Text="{Binding Option}" TextWrapping="Wrap" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <StackPanel Spacing="2" IsVisible="{Binding NextText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Classes="number" FontSize="12" Text="{Binding NextText}" Foreground="{StaticResource MapleBrush}" />
+                    <TextBlock Classes="secondary" FontSize="12" Text="{Binding Next.Option}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

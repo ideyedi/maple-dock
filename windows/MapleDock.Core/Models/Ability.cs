@@ -11,7 +11,7 @@ public sealed record Ability(int? ActivePreset, IReadOnlyList<AbilityPreset> Pre
 {
     private static readonly string[] HuntingOptions = ["메소 획득량", "아이템 드롭률"];
 
-    internal bool IsEmpty => Presets.All(preset => preset.Lines.Count == 0);
+    public bool IsEmpty => Presets.All(preset => preset.Lines.Count == 0);
 
     /// <summary>모르면 빈칸.</summary>
     public string FameText => Fame is { } fame ? $"남은 명성치 {fame.ToString("#,0", CultureInfo.InvariantCulture)}" : "";

@@ -205,6 +205,76 @@ public class CharacterModelTests : StoreTests
         Assert.Equal("아직 불러온 HEXA 정보가 없습니다", Assert.IsType<Guide>(model.PageContent).Title);
     }
 
+    private const string HyperStat = """{"use_preset_no":"2","hyper_stat_preset_1":[],"hyper_stat_preset_2":[{"stat_type":"STR","stat_level":3,"stat_increase":"힘 90 증가"}],"hyper_stat_preset_3":[]}""";
+    private const string NoAbility = """{"ability_info":[],"ability_preset_1":null,"ability_preset_2":null,"ability_preset_3":null}""";
+
+    private static string Ability(string option) =>
+        $$"""{"preset_no":1,"ability_info":[],"ability_preset_1":{"ability_info":[{"ability_grade":"레전드리","ability_value":"{{option}} 20% 증가"}]},"ability_preset_2":null,"ability_preset_3":null}""";
+
+    private static (int, string)? LoadoutReply(string name) => name switch
+    {
+        "hyper-stat" => (200, HyperStat),
+        "ability" => (200, Ability("메소 획득량")),
+        "set-effect" => (200, """{"set_effect":[]}"""),
+        _ => null,
+    };
+
+    [AvaloniaFact]
+    public async Task 세팅은_탭을_처음_열_때만_세_건을_받는다()
+    {
+        var server = Replying(LoadoutReply);
+        var store = Open();
+        var model = await Model(server, store);
+        await model.OpenAsync();
+        Assert.Equal(["basic", "stat", "item-equipment"], Calls(server));
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Loadout);
+        var shown = Assert.IsType<Loadout>(model.PageContent);
+        Assert.Equal(("하이퍼스탯 2번 · 어빌리티 1번 적용 중", null), (shown.ActiveText, shown.MissingText));
+        await model.RefreshCommand.ExecuteAsync(null);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Loadout);
+        Assert.Same(shown, model.PageContent);
+        Assert.Equal(["hyper-stat", "ability", "set-effect"], Calls(server).Skip(3));
+
+        // 하루 갱신으로 새로 받은 것은 보고 있는 화면에도 보인다.
+        await store.SaveLatestAsync(Stub.Utf8(HyperStat.Replace("\"2\"", "\"3\"")), CharacterResource.HyperStat, "a", DateTimeOffset.UtcNow.AddMinutes(1));
+        await model.ReloadAsync();
+        Assert.Equal("하이퍼스탯 3번 · 어빌리티 1번 적용 중", Assert.IsType<Loadout>(model.PageContent).ActiveText);
+    }
+
+    [AvaloniaFact]
+    public async Task 세팅은_하나를_받지_못해도_나머지를_보이고_무엇인지_알린다()
+    {
+        var server = Replying(name => name == "ability" ? (400, Stub.Error("OPENAPI00009")) : LoadoutReply(name));
+        var model = await Model(server, Open());
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Loadout);
+        var shown = Assert.IsType<Loadout>(model.PageContent);
+        Assert.Equal(("하이퍼스탯 2번 적용 중", "받지 못한 자료: 어빌리티"), (shown.ActiveText, shown.MissingText));
+        Assert.NotNull(shown.SetEffect);
+        Assert.NotNull(model.Notice);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, "하이퍼스탯, 어빌리티, 세트 효과가 비어 있습니다"), InlineData(true, "아직 불러온 세팅이 없습니다")]
+    public async Task 세팅에_보일_것이_없으면_안내를_보인다(bool fails, string expected)
+    {
+        using var held = new Held("set-effect");
+        var server = Replying(name => (held.Reply(name), name) switch
+        {
+            (_, "hyper-stat") => (200, """{"hyper_stat_preset_1":[],"hyper_stat_preset_2":[],"hyper_stat_preset_3":[]}"""),
+            (_, "ability") => (200, NoAbility),
+            (_, "set-effect") => fails ? (400, Stub.Error("OPENAPI00009")) : LoadoutReply(name),
+            _ => null,
+        });
+        var model = await Model(server, Open());
+        var selecting = model.SelectPageCommand.ExecuteAsync(CharacterPage.Loadout);
+        await Until(() => held.IsAsked);
+        Assert.Equal("세팅을 불러오는 중", Assert.IsType<Guide>(model.PageContent).Title);
+        held.Release();
+        await selecting;
+        Assert.Equal(expected, Assert.IsType<Guide>(model.PageContent).Title);
+    }
+
     [AvaloniaFact]
     public async Task 기간제_항목이_하나도_없으면_다른_빈_화면과_같은_안내를_보인다()
     {
@@ -533,6 +603,9 @@ public class CharacterModelTests : StoreTests
         await Save(CharacterResource.SymbolEquipment, "{}", 5);
         await Save(CharacterResource.HexaMatrix, "{}", 6);
         await Save(CharacterResource.HexaMatrixStat, "{}", 1);
+        await Save(CharacterResource.HyperStat, HyperStat, 1);
+        await Save(CharacterResource.Ability, NoAbility, 8);
+        await Save(CharacterResource.SetEffect, """{"set_effect":[]}""", 1);
         foreach (var grade in Core.Sync.SnapshotLoader.AllSkillGradeKeys) await Save(CharacterResource.Skills(grade), "{}", grade == "3" ? 7 : 1);
         await Save(CharacterResource.LinkSkills, "{}", 1);
         var model = await Model(Replying(), store);
@@ -542,7 +615,7 @@ public class CharacterModelTests : StoreTests
         (CharacterPage Page, int? DaysAgo)[] expected =
         [
             (CharacterPage.Equipment, 3), (CharacterPage.Skills, 7), (CharacterPage.Symbols, 5), (CharacterPage.Hexa, 6),
-            (CharacterPage.Expiration, 4), (CharacterPage.Growth, null), (CharacterPage.History, null), (CharacterPage.Overview, 2),
+            (CharacterPage.Loadout, 8), (CharacterPage.Expiration, 4), (CharacterPage.Growth, null), (CharacterPage.History, null), (CharacterPage.Overview, 2),
         ];
         foreach (var (page, daysAgo) in expected)
         {

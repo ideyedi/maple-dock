@@ -17,8 +17,8 @@ internal static class TabBar
     // 줄의 양쪽 여백과, 탭과 버튼 사이.
     private const double Margins = 12 + 12 + 8;
     private const double TabGap = 2;
-    // 탭 하나에서 글자를 뺀 폭: 여백 6 + 그림 22 + 사이 5 + 여백 9.
-    private const double TabFrame = 42;
+    // 탭 하나에서 글자를 뺀 폭: 여백 5 + 그림 22 + 사이 4 + 여백 7.
+    private const double TabFrame = 38;
     private const double IconTab = 34;
     private const double Badge = 21;
     // 버튼 하나에서 글자를 뺀 폭: 여백 10 + 그림 16 + 사이 6 + 여백 10.
