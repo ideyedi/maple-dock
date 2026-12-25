@@ -48,6 +48,12 @@ public enum BossVerdict
     Short,
 }
 
+/// <summary>보스에게 들어가는 데미지의 배율. 셋을 곱한다. 1 이면 그대로 들어간다.</summary>
+public sealed record BossRate(double Level, double Defence, double Force)
+{
+    public double Total => Level * Defence * Force;
+}
+
 /// <summary>제한 시간에 혼자 잡는 데 필요한 전투력의 범위와, 지금 전투력과 견준 결과.</summary>
 /// <param name="Low">클리어를 올린 사람들만 놓고 맞춘 값.</param>
 /// <param name="High">실패한 기록까지 넣어 맞춘 값.</param>
@@ -77,7 +83,7 @@ public sealed record BossCut(long Low, long High, BossVerdict Verdict)
     public static BossCut? Make(Boss boss, CombatState state, DopingKind doping, int limit)
     {
         if (Lacking(boss, state) is not null) return null;
-        var load = boss.Pace * boss.Phases.Sum(phase => phase.Hp / Landed(boss.Force, phase, state));
+        var load = boss.Pace * boss.Phases.Sum(phase => phase.Hp / Rate(boss.Force, phase, state).Total);
         var minutes = Minutes(load, state.Power / 10_000d, doping, Clears);
         var ample = boss.Caution == BossCaution.None ? AmpleMinutes : limit / 6d;
         return new BossCut(
@@ -91,9 +97,9 @@ public sealed record BossCut(long Low, long High, BossVerdict Verdict)
     {
         foreach (var phase in boss.Phases)
         {
-            if (LevelFactor(state.Level, phase.Level) <= 0) return BossLack.Level;
-            var (defence, force) = (DefenceFactor(state, phase), ForceFactor(boss.Force, phase, state));
-            if (defence * force < LeastLanded) return force < defence ? BossLack.Force : BossLack.IgnoreDefence;
+            var rate = Rate(boss.Force, phase, state);
+            if (rate.Level <= 0) return BossLack.Level;
+            if (rate.Defence * rate.Force < LeastLanded) return rate.Force < rate.Defence ? BossLack.Force : BossLack.IgnoreDefence;
         }
         return null;
     }
@@ -122,9 +128,8 @@ public sealed record BossCut(long Low, long High, BossVerdict Verdict)
         double Of((double Power, double Cheap, double Full) gain) => doping == DopingKind.Cheap ? gain.Cheap : gain.Full;
     }
 
-    /// <summary>데미지가 들어가는 비율. 1 이면 그대로 들어간다.</summary>
-    public static double Landed(BossForce force, BossPhase phase, CombatState state) =>
-        LevelFactor(state.Level, phase.Level) * DefenceFactor(state, phase) * ForceFactor(force, phase, state);
+    public static BossRate Rate(BossForce force, BossPhase phase, CombatState state) =>
+        new(LevelFactor(state.Level, phase.Level), DefenceFactor(state, phase), ForceFactor(force, phase, state));
 
     private static double DefenceFactor(CombatState state, BossPhase phase) => Math.Max(0, 1 - phase.Defence / 100d * (1 - state.IgnoreDefence / 100));
 

@@ -15,6 +15,8 @@
                    IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
                    Text="{x:Static bosses:BossCutText.Doping}" />
+        <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
+                   Text="{x:Static bosses:BossCutText.Rate}" />
         <WrapPanel ItemSpacing="10" LineSpacing="2">
           <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Gain}" Text="{x:Static bosses:BossCutText.Ample}" />
           <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Star}" Text="{x:Static bosses:BossCutText.Varies}" />
@@ -140,6 +142,11 @@
                                 </DataTemplate>
                               </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                          </Grid>
+                          <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="10" IsVisible="{Binding Cut.Rate, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+                            <TextBlock Classes="muted" FontSize="12" Text="배율" />
+                            <TextBlock Grid.Column="1" Classes="number" FontSize="12" Text="{Binding Cut.Rate}" />
+                            <TextBlock Grid.Column="2" Classes="muted" FontSize="11" Text="{Binding Cut.RateParts}" VerticalAlignment="Center" />
                           </Grid>
                           <ItemsControl ItemsSource="{Binding Cut.Rows}" IsVisible="{Binding Cut.HasRows, FallbackValue=False}">
                             <ItemsControl.ItemsPanel>

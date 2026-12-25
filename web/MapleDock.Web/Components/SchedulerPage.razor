@@ -88,6 +88,7 @@
                                 <p class="star">@Cut.Warning</p>
                             }
                             <p>@BossCutText.Doping</p>
+                            <p>@BossCutText.Rate</p>
                             <p class="verdict-notes">
                                 <span class="ok">@BossCutText.Ample</span>
                                 <span class="star">@BossCutText.Varies</span>
@@ -137,9 +138,14 @@
                                         </div>
                                     }
                                 </div>
-                                @if (cell is { HasRows: true })
+                                @if (cell is { Rate: not null })
                                 {
                                     <div class="cuts">
+                                        <div>
+                                            <span class="secondary">배율</span>
+                                            <span class="number">@cell.Rate</span>
+                                            <span class="muted">@cell.RateParts</span>
+                                        </div>
                                         @foreach (var row in cell.Rows)
                                         {
                                             <div>

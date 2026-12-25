@@ -8,6 +8,8 @@ public static class BossCutText
 
     public const string Doping = "노도핑: 버프 물약 없이 본인 스킬과 길드 스킬만 · 흙도핑: 세이람의 영약, 익스트림 레드(블루), 반짝이는 빨간별까지";
 
+    public const string Rate = "배율: 이 캐릭터의 데미지가 그 보스에게 몇 배로 들어가는지(레벨 차이 × 방어율 × 포스). 필요 전투력에는 이미 들어 있습니다";
+
     public const string Ample = "넉넉함: 솔플 가능, 시간이 많이 남음";
     public const string Varies = "갈림: 솔플할 전투력은 되지만 실패할 수도 있음";
     public const string Tight = "빠듯함: 솔플하기에는 조금 모자람";
