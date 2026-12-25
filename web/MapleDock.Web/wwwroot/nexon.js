@@ -47,7 +47,7 @@ let calls;
 let labeled = {};
 /** 호출량 초과로 마지막에 거절된 시각. */
 let refusedAt = -Infinity;
-/** 차례를 기다리는 호출. 먼저 부른 것이 앞이다. */
+/** 차례를 기다리는 호출. 양보하는 것(isYielding)은 나머지의 뒤에 서고, 그 안에서는 먼저 부른 것이 앞이다. */
 const waiting = [];
 let timer;
 /** 가린 창에서도 제때 알리는 타이머(alarm.js). 처음 기다릴 때 띄운다. */
@@ -181,22 +181,26 @@ function nextCall() {
     return Math.max(early, before(LIMIT) + WINDOW, refusedAt + COOLDOWN);
 }
 
+const abortedOf = ({ signals }) => signals.find(signal => signal?.aborted);
+
 /** 기다리는 호출을 차례로 내보낸다. 기다리다 버려진 호출은 자리를 쓰지 않아 다음 호출을 늦추지 않는다. */
 function sendWaiting() {
     clearTimeout(timer);
+    // 앞에 선 것이 많아도 멈추기가 늦게 듣지 않게, 버려진 것은 차례가 오기 전에 끝낸다.
+    for (const call of waiting.filter(abortedOf)) {
+        waiting.splice(waiting.indexOf(call), 1);
+        call.reject(abortedOf(call).reason);
+    }
     while (waiting.length > 0) {
-        const [{ signals, isBackground, resolve, reject }] = waiting;
-        const aborted = signals.find(signal => signal?.aborted);
+        const [{ isBackground, resolve, reject }] = waiting;
         const isSpent = isBackground && leftToday() === 0;
         const rest = nextCall() - performance.now();
-        if (!aborted && !isSpent && rest > 0) {
+        if (!isSpent && rest > 0) {
             wakeAfter(rest);
             return;
         }
         waiting.shift();
-        if (aborted) {
-            reject(aborted.reason);
-        } else if (isSpent) {
+        if (isSpent) {
             reject(new Failure("새로고침에 쓸 몫을 남기고 오늘의 호출을 다 썼습니다.", { isDailyLimit: true }));
         } else {
             markSent();
@@ -219,25 +223,26 @@ function wakeAfter(milliseconds) {
     }
 }
 
-/** 보낼 차례가 되면 풀린다. 번호표가 앞선 것이 먼저라, 다시 부르는 호출은 뒤에 부른 것보다 앞에 선다. */
-const takeTurn = (ticket, signals, isBackground) => new Promise((resolve, reject) => {
-    const at = waiting.findIndex(other => other.ticket > ticket);
-    waiting.splice(at < 0 ? waiting.length : at, 0, { ticket, signals, isBackground, resolve, reject });
+/** 보낼 차례가 되면 풀린다. 양보하는 것끼리, 나머지끼리는 번호표가 앞선 것이 먼저라, 다시 부르는 호출은 뒤에 부른 것보다 앞에 선다. */
+const takeTurn = (ticket, signals, { isBackground, isYielding }) => new Promise((resolve, reject) => {
+    const at = waiting.findIndex(other => other.isYielding === isYielding ? other.ticket > ticket : other.isYielding);
+    waiting.splice(at < 0 ? waiting.length : at, 0, { ticket, signals, isBackground, isYielding, resolve, reject });
     sendWaiting();
 });
 
 /**
  * 호출량 초과로 거절됐을 때만 한 번 다시 부른다. 하루 한도면 또 거절돼 그대로 알린다.
  * 뒤에서 많이 하는 호출(isBackground)은 잠깐의 오류에도 기다렸다 두 번까지 다시 부르고, 하루 횟수가 차면 멈춘다. 데스크톱의 OpenApiClient 와 같은 규칙이다.
+ * 여럿을 한꺼번에 부르는 것은 isYielding 으로 그사이 연 다른 화면의 호출을 먼저 보낸다. 뒤에서 하는 호출도 양보한다. 이 둘은 부른 차례로 나가 서로를 끝없이 미루지 않는다.
  * signal 은 보낸 것까지 끊고, stopping 은 아직 보내지 않은 것만 그만둔다.
  */
-export async function callNexon(path, signal, { stopping, isBackground = false } = {}) {
+export async function callNexon(path, signal, { stopping, isBackground = false, isYielding = isBackground } = {}) {
     const ticket = ++lastTicket;
     const signals = [signal, stopping];
     // 하루 횟수를 어느 키로 셀지 안 뒤에 줄을 선다.
     await labelOfKey();
     const callInTurn = async () => {
-        await takeTurn(ticket, signals, isBackground);
+        await takeTurn(ticket, signals, { isBackground, isYielding });
         return callOnce(path, signal);
     };
     // 앞에서 하는 호출은 callOnce 가 다음 차례를 미뤄 두었으므로 여기서 더 기다리지 않는다.

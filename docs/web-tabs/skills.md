@@ -257,7 +257,9 @@ export function openSkills(page) {
 
 - 다 받아 둔 것을 새로고침하면 끝난 뒤에 한 번만 바꾼다.
 - 사용자가 새로고침을 눌렀는데 모두 15분 안이면 넥슨을 부르지 않고 5초 동안 알린다: "받은 지 15분이 안 돼 다시 부르지 않았습니다. 서버 값도 평균 15분마다 바뀝니다."
-- 받는 동안 다른 탭으로 가도 끝까지 받고, 다른 탭의 받기는 그 뒤에 시작한다(`turn`). 다른 캐릭터로 가거나 키를 지우면 `closing` 으로 멎는다.
+- 받는 동안 다른 탭으로 가도 뒤에서 끝까지 받는다. 차례(`turn`)는 껍데기까지만 쓰고, 스킬의 호출은 다른 탭의 것에 양보한다(`callNexon` 의 `isYielding`). 그래서 새 탭이 바로 뜨고, 호출량 초과로 다시 부르는 스킬도 그 뒤에 선다. 기록 채우기처럼 뒤에서 하는 호출과는 부른 차례다. 처음에는 열둘이 끝나야 다음 탭을 받아, 스킬을 지나가기만 해도 2.7초를 기다렸다(가짜 넥슨으로 잼).
+- 그동안 다른 탭의 새로고침 버튼은 켜져 있다. 스킬로 돌아오면 다시 꺼지고, 거듭 부르지 않는다. 다른 탭에 있는 동안 스킬이 실패하면 알리지 않고 돌아올 때 빠진 것을 받는다.
+- 다른 캐릭터로 가거나 키를 지우면 `closing` 으로 멎는다.
 
 ## 비었을 때와 일부 실패
 
@@ -360,7 +362,7 @@ export function openSkills(page) {
 - `character.js`
   - `PAGES` 에 `skills: { calls: ["basic"] }` 를 둔다. 껍데기에 드는 것이다. 빠뜨리면 `close()` 가 이 패널을 비우지 않아 앞 캐릭터의 스킬이 남는다.
   - 넥슨 주소를 만드는 줄을 `addressOf` 로 뗀다(일정 탭이 먼저 떼었으면 거기에 더한다). `skill-<차수>` 만 `character/skill` 에 `character_skill_grade` 를 붙인다.
-  - 받기는 `receive` 대신 따로 한다. `basic` 이 없으면 받아 `responses` 에 넣고, 처음이면 `render("skills", …)` 의 껍데기를 `show()` 로 붙인 뒤(배너의 자리를 잡는 `watchBanner` 가 거기 있다) `mine.skills = openSkills(page)` 로 둔다. 그다음 `mine.skills.receive((이름, stopping) => callNexon(주소, signal, { stopping }), 응답들 => render("skill-groups", …, signal), 바뀜)`.
+  - 받기는 `receive` 대신 따로 한다. `basic` 이 없으면 받아 `responses` 에 넣고, 처음이면 `render("skills", …)` 의 껍데기를 `show()` 로 붙인 뒤(배너의 자리를 잡는 `watchBanner` 가 거기 있다) `mine.skills = openSkills(page)` 로 둔다. 그다음 `mine.skills.receive((이름, stopping) => callNexon(주소, signal, { stopping, isYielding: true }), 응답들 => render("skill-groups", …, signal), 바뀜)`.
   - `update()` 가 `view.skills?.update(fetching.size > 0)` 를 부른다. 껍데기를 붙인 뒤, 묶음이 올 때마다, 끝난 뒤에 돌아야 한다. 끝은 지금 `fetchPage` 의 `finally` 가 한다. `바뀜` 은 `mine === view` 일 때만 `update()` 를 부른다. 키를 지운 뒤에는 `view` 가 없다.
   - 다시 받을지는 `isBehind` 대신 `isComplete()`, 조회 시각은 `fetchedAt()` 를 쓴다. `receive` 가 `false` 이고 사용자가 누른 새로고침이면 `tellNothingNew` 로 15분 알림을 띄운다.
 - `app.css`: 위의 스킬 묶음. `#key` 의 입력칸 모양(700px 아래의 높이 36px, 글자 16px 까지)에 `.skill-search input` 을 더해 함께 쓴다. `input` 으로 넓히면 일정과 기록의 체크 상자까지 바뀐다.
