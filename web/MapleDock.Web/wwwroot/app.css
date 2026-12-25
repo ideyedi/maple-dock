@@ -182,7 +182,7 @@ main > *, .page, .page-content { min-width: 0; min-height: 0; }
 #key-form .button { justify-self: start; }
 .key-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 #key, .skill-search input { min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--strong-line); border-radius: 8px; background: var(--sidebar); color: inherit; font: inherit; }
-#key::placeholder, .skill-search input::placeholder { color: var(--muted); opacity: .5; }
+#key::placeholder, .skill-search input::placeholder { color: var(--muted); opacity: 1; }
 #key:hover, .skill-search input:hover { border-color: var(--text-control-border-brush-pointer-over); }
 #key:focus, .skill-search input:focus { border-color: var(--maple); outline: none; }
 #key-error { margin-top: -4px; }
@@ -206,7 +206,7 @@ main > *, .page, .page-content { min-width: 0; min-height: 0; }
 .card[aria-current] .pick { border-color: var(--maple); }
 .picture { position: relative; height: 120px; overflow: hidden; border-radius: 10px 10px 0 0; }
 .job { position: absolute; bottom: 0; left: calc(50% - 56px); opacity: .55; }
-span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
+span.job { inset: 0; display: grid; place-items: center; color: var(--secondary); opacity: 1; }
 /* 원본 300×300 에서 발바닥이 200번째 줄이다. 모두 같은 바닥에 세운다. */
 .card .look { position: absolute; top: -88px; left: calc(50% - 150px); image-rendering: pixelated; }
 .card-text { display: grid; gap: 2px; padding: 4px 12px 10px; }
@@ -214,7 +214,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .card-text .number { flex: none; }
 /* 아이콘을 눌러도 아래의 카드가 눌린다. */
 .card > .world-icon { position: absolute; top: 12px; left: 12px; pointer-events: none; }
-.card .ghost { position: absolute; top: 3px; height: 32px; padding: 0; color: var(--muted); }
+.card .ghost { position: absolute; top: 3px; height: 32px; padding: 0; color: var(--secondary); }
 .card .star { right: 3px; width: 32px; font-size: 15px; }
 .card .star.main { color: var(--star); }
 .card .hide { right: 35px; padding: 0 6px; font-size: 12px; }
