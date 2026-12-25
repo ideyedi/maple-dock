@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -11,19 +12,27 @@ internal sealed class SkillGroupModel
 {
     public required string Title { get; init; }
     public required string CountText { get; init; }
-    public required IReadOnlyList<SkillCellModel> Skills { get; init; }
+    public required ObservableCollection<SkillCellModel> Skills { get; init; }
+
+    /// <summary>고른 표시가 달라진 칸만 바꾼다. 목록을 새로 만들면 백여 칸을 모두 다시 그린다.</summary>
+    public void Mark(Skill selected)
+    {
+        for (var index = 0; index < Skills.Count; index++)
+        {
+            var isSelected = Equals(Skills[index].Skill, selected);
+            if (Skills[index].IsSelected != isSelected) Skills[index] = Skills[index] with { IsSelected = isSelected };
+        }
+    }
 }
 
 internal sealed record SkillFilterChip(string Key, string Label, bool IsSelected);
 
-internal sealed record SkillCellModel(
-    Skill Skill,
-    bool IsSelected,
-    IBrush Background,
-    IBrush BorderBrush,
-    Thickness BorderThickness,
-    IBrush NameBrush)
+internal sealed record SkillCellModel(Skill Skill, bool IsSelected)
 {
+    public IBrush Background => IsSelected ? ThemeBrushes.Raised : ThemeBrushes.Surface;
+    public IBrush BorderBrush => IsSelected ? ThemeBrushes.Primary : ThemeBrushes.Line;
+    public Thickness BorderThickness => new(IsSelected ? 1.5 : 1);
+    public IBrush NameBrush => IsSelected ? ThemeBrushes.Primary : ThemeBrushes.Secondary;
     public string Name => Skill.Name;
     public int Level => Skill.Level;
     public Uri? Icon => Skill.Icon;
@@ -122,7 +131,7 @@ internal sealed partial class SkillsModel : ObservableObject
     {
         Selected = skill;
         NotifySelection();
-        Rebuild();
+        foreach (var group in Groups) group.Mark(skill);
     }
 
     private void NotifySelection()
@@ -169,20 +178,7 @@ internal sealed partial class SkillsModel : ObservableObject
             {
                 Title = group.Title,
                 CountText = $"{group.Skills.Count}개",
-                Skills =
-                [
-                    .. group.Skills.Select(skill =>
-                    {
-                        var isSelected = Equals(skill, Selected);
-                        return new SkillCellModel(
-                            skill,
-                            isSelected,
-                            isSelected ? ThemeBrushes.Raised : ThemeBrushes.Surface,
-                            isSelected ? ThemeBrushes.Primary : ThemeBrushes.Line,
-                            isSelected ? new Thickness(1.5) : new Thickness(1),
-                            isSelected ? ThemeBrushes.Primary : ThemeBrushes.Secondary);
-                    }),
-                ],
+                Skills = [.. group.Skills.Select(skill => new SkillCellModel(skill, Equals(skill, Selected)))],
             }),
         ];
         IsFilteredEmpty = Groups.Count == 0;

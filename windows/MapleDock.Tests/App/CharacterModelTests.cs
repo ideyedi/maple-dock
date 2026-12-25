@@ -270,6 +270,20 @@ public class CharacterModelTests : StoreTests
     }
 
     [AvaloniaFact]
+    public void 스킬을_고르면_고른_표시가_달라진_칸만_바뀐다()
+    {
+        var skills = Enumerable.Range(0, 5).Select(index => new Skill($"스킬 {index}", 1, null, null, null, null)).ToList();
+        var model = new SkillsModel([("6차 스킬", skills[..3]), ("5차 스킬", skills[3..])]);
+        var (groups, before) = (model.Groups, Cells());
+        model.SelectCommand.Execute(skills[4]);
+        Assert.Same(groups, model.Groups);
+        Assert.Equal(["스킬 0", "스킬 4"], Cells().Where((cell, index) => !ReferenceEquals(cell, before[index])).Select(cell => cell.Name));
+        Assert.Equal("스킬 4", Assert.Single(Cells(), cell => cell.IsSelected).Name);
+
+        List<SkillCellModel> Cells() => [.. model.Groups.SelectMany(group => group.Skills)];
+    }
+
+    [AvaloniaFact]
     public async Task 저장된_차수_하나가_풀리지_않아도_나머지_스킬은_보인다()
     {
         var store = Open();
