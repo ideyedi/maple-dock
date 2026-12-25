@@ -15,6 +15,7 @@ using MapleDock.App.News;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Update;
+using MapleDock.App.WeeklyBoss;
 using MapleDock.Core.Models;
 using MapleDock.Core.Storage;
 using MapleDock.Core.Update;
@@ -115,6 +116,62 @@ public class FocusTests : StoreTests
         Assert.Equal(ocid, app.Main.Items[0].Character.Ocid);
         Assert.Equal("대표 캐릭터 해제", FocusedName(window));
         window.Close();
+    }
+
+    /// <summary>놓인 차례로 되돌리면 Enter 에 다른 캐릭터가 열린다.</summary>
+    [AvaloniaFact]
+    public async Task 줄의_차례가_바뀌어도_초점이_그_캐릭터의_줄에_남는다()
+    {
+        // 시험하나만 끝낸 보스여서 다 받으면 맨 뒤로 간다.
+        var (app, window) = await OpenWindow(new StubTransport(address => address.Resource() == "character-state"
+            ? (200, $$"""{"boss_contents":[{"content_name":"시험 보스","difficulty":"hard","cycle":"bossWeekly","complete_flag":"{{(address.Query("ocid") == "ocid-1" ? "true" : "false")}}"}]}""")
+            : Server.Answer(address)));
+        app.Main.Selected = app.PageRow(Destination.WeeklyBoss);
+        var model = Assert.IsType<WeeklyBossModel>(app.Main.Detail);
+        await model.Loading;
+        model.PickAllCommand.Execute(true);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("ocid-1", model.Rows[0].Character.Ocid);
+        Press(window, PhysicalKey.Tab);
+        Assert.True(Buttons(window).First(button => button.Classes.Contains("row")).Focus(NavigationMethod.Tab));
+
+        await model.FetchCommand.ExecuteAsync(null);
+        Assert.Equal("ocid-1", model.Rows[^1].Character.Ocid);
+        await Until(() => FocusedName(window) is not null);
+        await Settle();
+        Assert.Equal("ocid-1", Assert.IsType<WeeklyBossRow>(((Button)Focused(window)!).DataContext).Character.Ocid);
+        window.Close();
+    }
+
+    /// <summary>카드는 뒤에서 받은 레벨로, 소식은 새 글로 차례가 바뀐다.</summary>
+    [AvaloniaFact]
+    public async Task 카드와_소식도_차례가_바뀌면_누르던_것에_남는다()
+    {
+        var old = """{"title":"옛 이벤트","url":"https://maplestory.nexon.com/News/Event/1"}""";
+        var events = old;
+        var (app, window) = await OpenWindow(new StubTransport(address => address.Resource() == "notice-event" ? (200, $$"""{"event_notice":[{{events}}]}""") : Server.Answer(address)));
+        app.Main.Selected = app.Main.Worlds[0];
+        Dispatcher.UIThread.RunJobs();
+        var ocid = app.Main.Items[^1].Character.Ocid;
+        Press(window, PhysicalKey.Tab);
+        Assert.True(Buttons(window).Last(button => button.Classes.Contains("card")).Focus(NavigationMethod.Tab));
+        app.Main.ToggleMainCharacterCommand.Execute(ocid);
+        Assert.Equal(ocid, app.Main.Items[0].Character.Ocid);
+        await Settle();
+        await Until(() => Focused(window) is Button { DataContext: CharacterCard card } button && button.Classes.Contains("card") && card.Item.Character.Ocid == ocid);
+
+        app.Main.Selected = app.PageRow(Destination.News);
+        var news = Assert.IsType<NewsModel>(app.Main.Detail);
+        await Until(() => news.FetchedText.Length > 0 && Buttons(window).Any(IsOld));
+        Assert.True(Buttons(window).Single(IsOld).Focus(NavigationMethod.Tab));
+        events = $$"""{"title":"새 이벤트","url":"https://maplestory.nexon.com/News/Event/2"},{{old}}""";
+        await news.LoadAsync(DateTimeOffset.UtcNow.AddMinutes(20));
+        Assert.Equal(["새 이벤트", "옛 이벤트"], news.Events!.Rows.Select(row => row.Title));
+        await Settle();
+        await Until(() => Focused(window) is Button button && IsOld(button));
+        window.Close();
+
+        static bool IsOld(Button button) => button.DataContext is NoticeRow { Title: "옛 이벤트" };
     }
 
     [AvaloniaFact]
@@ -245,7 +302,8 @@ public class FocusTests : StoreTests
     {
         var (app, window) = await OpenWindow();
         app.Main.Selected = app.PageRow(Destination.Enhancement);
-        await Until(() => Buttons(window).Any(button => Name(button) == "30일"));
+        // 키보드로 쓰다가 마우스로 바꾼다.
+        await PressAndKeep(window, "7일");
         var button = Buttons(window).Single(button => Name(button) == "30일");
         var center = button.TranslatePoint(new Rect(button.Bounds.Size).Center, window)!.Value;
         window.MouseDown(center, MouseButton.Left);

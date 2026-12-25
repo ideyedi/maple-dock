@@ -18,7 +18,7 @@
     </DataTemplate>
     <DataTemplate DataType="models:NoticeRow">
       <!-- 열 주소가 없는 줄은 글자로만 보인다. -->
-      <HyperlinkButton Classes="row" Theme="{StaticResource {x:Type Button}}" NavigateUri="{Binding Page}"
+      <HyperlinkButton Classes="row" Theme="{StaticResource {x:Type Button}}" NavigateUri="{Binding Page}" Tag="{Binding Page}"
                        IsHitTestVisible="{Binding Page, Converter={x:Static ObjectConverters.IsNotNull}}"
                        Focusable="{Binding Page, Converter={x:Static ObjectConverters.IsNotNull}}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
