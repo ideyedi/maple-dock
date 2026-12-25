@@ -1,0 +1,35 @@
+@* 모든 프리셋이 같은 이름을 같은 차례로 두어 옆 카드와 줄이 맞는다. *@
+@if (Presets.Shown.Count == 0)
+{
+    <p class="secondary">@None</p>
+}
+else
+{
+    <ul class="tile-list">
+        @foreach (var preset in Presets.Shown)
+        {
+            <li class="panel tile loadout-card @(preset.IsActive ? "active" : null)">
+                <div class="tile-line"><h5 class="number">@preset.Title</h5></div>
+                <ul class="union-effects">
+                    @foreach (var effect in preset.Effects)
+                    {
+                        <li class="@(effect.IsMissing ? "secondary" : null)"><span>@effect.Name</span> <span class="number">@effect.Value</span></li>
+                    }
+                </ul>
+            </li>
+        }
+    </ul>
+}
+@if (Presets.EmptyText is { } empty)
+{
+    <p class="secondary number">@empty</p>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required UnionPresets Presets { get; set; }
+
+    /// <summary>하나도 없을 때의 글.</summary>
+    [Parameter, EditorRequired]
+    public required string None { get; set; }
+}

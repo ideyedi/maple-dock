@@ -1,10 +1,14 @@
 <div class="page-content" data-page="loadout" data-unreadable="@Unreadable">
     <CharacterBanner Basic="Basic" />
-    @if (Loadout.HasContent)
+    @if (Loadout.HasContent || Loadout.IsComplete || Union.HasContent)
     {
         <div class="scroll" tabindex="0" role="group" aria-label="세팅">
             <div class="sections">
-                @if (Loadout.ActiveText is not null || Loadout.MissingText is not null)
+                @if (!Loadout.HasContent)
+                {
+                    <p class="secondary">@(Loadout.IsComplete ? Loadout.EmptyText : Loadout.NotLoadedText)</p>
+                }
+                else if (Loadout.ActiveText is not null || Loadout.MissingText is not null)
                 {
                     <div class="loadout-top secondary">
                         @if (Loadout.ActiveText is not null)
@@ -17,7 +21,7 @@
                         }
                     </div>
                 }
-                @if (Loadout.HyperStat is { } hyper)
+                @if (Loadout is { HasContent: true, HyperStat: { } hyper })
                 {
                     var rows = hyper.Rows;
                     <section>
@@ -70,7 +74,7 @@
                         </div>
                     </section>
                 }
-                @if (Loadout.Ability is { } ability)
+                @if (Loadout is { HasContent: true, Ability: { } ability })
                 {
                     <section>
                         <div class="tile-line"><h3>어빌리티</h3><span class="secondary number">@ability.FameText</span></div>
@@ -107,7 +111,7 @@
                         }
                     </section>
                 }
-                @if (Loadout.SetEffect is { } effect)
+                @if (Loadout is { HasContent: true, SetEffect: { } effect })
                 {
                     <section>
                         <h3>세트 효과</h3>
@@ -141,12 +145,13 @@
                         }
                     </section>
                 }
+                <UnionSection Union="Union" />
             </div>
         </div>
     }
     else
     {
-        <Guide Title="@(Loadout.IsComplete ? Loadout.EmptyText : Loadout.NotLoadedText)" />
+        <Guide Title="@Loadout.NotLoadedText" />
     }
     <ExperienceBar Basic="Basic" />
 </div>
@@ -157,6 +162,9 @@
 
     [Parameter, EditorRequired]
     public required Loadout Loadout { get; set; }
+
+    [Parameter, EditorRequired]
+    public required UnionCheck Union { get; set; }
 
     /// <summary>풀지 못한 응답의 이름. 브라우저가 알림 띠에 알린다.</summary>
     [Parameter]

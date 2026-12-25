@@ -58,7 +58,7 @@ public sealed class LoadoutTests(WebApplicationFactory<Program> factory) : Fragm
     public async Task 하이퍼스탯은_스탯마다_한_줄에_프리셋_셋을_견준다()
     {
         var text = await Draw(("hyper-stat", HyperStat), ("ability", Ability()), ("set-effect", SetEffect));
-        Assert.Equal(["하이퍼스탯", "어빌리티", "세트 효과"], Titles(text));
+        Assert.Equal(["하이퍼스탯", "어빌리티", "세트 효과", "유니온"], Titles(text));
         Assert.Contains("하이퍼스탯 2번 · 어빌리티 1번 적용 중", text);
         Assert.DoesNotContain("받지 못한 자료", text);
         Assert.Equal(["스탯 1번 2번 3번", "STR 0 3 0 힘 90 증가", "크리티컬 확률 5 0 0"], Values(text, "<tr>((?s:.*?))</tr>").Select(Words));
@@ -117,7 +117,7 @@ public sealed class LoadoutTests(WebApplicationFactory<Program> factory) : Fragm
         foreach (var text in new[] { missing, broken })
         {
             Assert.Contains($"받지 못한 자료: {title}<", text);
-            Assert.Equal(2, Titles(text).Count);
+            Assert.Equal(3, Titles(text).Count);
             Assert.DoesNotContain(title, Titles(text));
         }
     }

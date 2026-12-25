@@ -29,6 +29,12 @@ internal static class Fragments
     /// <summary>한 줄씩 그리는 목록(만료, 일정)과 세팅의 줄 수.</summary>
     public const int MaxRows = 500;
 
+    /// <summary>유니온의 줄 수. 모든 프리셋이 같은 효과를 한 줄씩 두어, 열 벌의 글에서 수치를 하나도 떼지 못하면 천 줄이 넘는다.</summary>
+    public const int MaxUnionRows = 2000;
+
+    /// <summary>유니온 스탯은 읽을 때 이미 프리셋 수와 효과 수를 곱한 만큼 줄이 생긴다. 1MiB 로 수천만 줄을 만들 수 있어 풀기 전에 따옴표의 수로 막는다. 열 벌에 서른 줄씩이면 800개쯤이다.</summary>
+    public const int MaxRaiderQuotes = 4000;
+
     /// <summary>기록 탭은 날마다의 장비를 보내 따로 정한다. 이틀에 한 곳씩 바뀐 3년치가 1.3MB 다. 넘는 날은 records.js 가 빼고 보낸다.
     /// 본문이 4MiB 면 한꺼번에 넷을 그리다 메모리(512MB)가 모자랐다.</summary>
     public const int MaxRecordsBody = 2 * MaxBody, MaxRecordsObjects = 20_000, MaxRecordsEscapes = 60_000;
@@ -109,13 +115,22 @@ internal static class Fragments
             var ability = DecodeReadable(CharacterResource.Ability, responses.Ability, "ability", unreadable);
             var effect = DecodeReadable(CharacterResource.SetEffect, responses.SetEffect, "set-effect", unreadable);
             var rows = (hyper?.Presets.Sum(preset => preset.Stats.Count) ?? 0) + (ability?.Presets.Sum(preset => preset.Lines.Count) ?? 0) + (effect?.Sets.Sum(set => 1 + set.Active.Count) ?? 0);
-            if (rows > MaxRows) return RefuseTooLarge();
+            if (rows > MaxRows || responses.UnionRaider is { } raider && JsonMarshal.GetRawUtf8Value(raider).Count((byte)'"') > MaxRaiderQuotes) return RefuseTooLarge();
+            var union = new UnionCheck(
+                Part(CharacterResource.Union, responses.Union, "union"), Part(CharacterResource.UnionRaider, responses.UnionRaider, "union-raider"),
+                Part(CharacterResource.UnionArtifact, responses.UnionArtifact, "union-artifact"), Part(CharacterResource.UnionChampion, responses.UnionChampion, "union-champion"));
+            if (RowsOf(union) > MaxUnionRows) return RefuseTooLarge();
             return new RazorComponentResult<LoadoutPage>(new
             {
                 Basic = Decode(CharacterResource.Basic, responses.Basic),
                 Loadout = new Loadout(hyper, ability, effect),
+                Union = union,
                 Unreadable = Join(unreadable),
             });
+
+            UnionPart<T>? Part<T>(CharacterResource<T> resource, JsonElement? response, string name) where T : class =>
+                DecodeReadable(resource, response, name, unreadable) is not { } value ? null
+                : responses.UnionFetchedAt?.TryGetValue(name, out var at) is true ? new(value, KoreanTime(at)) : throw new JsonException();
         }));
 
         app.MapPost("/fragments/expiration", (HttpRequest request) => RenderAsync(request, body =>
@@ -235,6 +250,10 @@ internal static class Fragments
 
     private static IResult Refuse(int status, string reason) => Results.Text(reason, statusCode: status);
 
+    private static int RowsOf(UnionCheck union) =>
+        new[] { union.Raider?.Value.Stats, union.Artifact?.Value.Effects }.Sum(presets => presets?.Shown.Sum(preset => preset.Effects.Count) ?? 0)
+        + (union.Raider?.Value.Members.Count ?? 0) + (union.Champion?.Value.Badges.Count ?? 0);
+
     private static WeeklyBossRows.Row Row(WeeklyBossResponses.Schedule? schedule, DateTimeOffset now)
     {
         if (schedule is null) throw new JsonException();
@@ -334,6 +353,22 @@ internal static class Fragments
 
         [JsonPropertyName("set-effect")]
         public JsonElement? SetEffect { get; init; }
+
+        /// <summary>유니온 넷은 브라우저가 화면에 쓰는 것만 골라 보낸다(union.js).</summary>
+        public JsonElement? Union { get; init; }
+
+        [JsonPropertyName("union-raider")]
+        public JsonElement? UnionRaider { get; init; }
+
+        [JsonPropertyName("union-artifact")]
+        public JsonElement? UnionArtifact { get; init; }
+
+        [JsonPropertyName("union-champion")]
+        public JsonElement? UnionChampion { get; init; }
+
+        /// <summary>브라우저가 유니온을 하나하나 받은 시각.</summary>
+        [JsonPropertyName("union-fetched-at")]
+        public IReadOnlyDictionary<string, DateTimeOffset>? UnionFetchedAt { get; init; }
 
         public JsonElement? Scheduler { get; init; }
 

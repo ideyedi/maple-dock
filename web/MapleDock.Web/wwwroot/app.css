@@ -76,7 +76,7 @@ body {
 }
 
 ul, ol, dl { padding: 0; list-style: none; }
-strong, h2, h3, h4 { font-size: inherit; font-weight: 600; }
+strong, h2, h3, h4, h5 { font-size: inherit; font-weight: 600; }
 a { color: inherit; }
 .number { font-family: var(--number-font); font-variant-numeric: tabular-nums; }
 .maple { font-family: Maplestory, var(--body-font); font-weight: 700; }
@@ -447,6 +447,18 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .set-stages .number { flex: none; }
 .set-next { display: grid; gap: 2px; }
 .hyper td:last-child, .ability-lines, .set-stages, .set-next { white-space: pre-line; word-break: keep-all; }
+/* 유니온은 맨 아래의 한 구역이고, 그 안의 네 부분은 조금 더 붙는다. */
+.sections .union { gap: 16px; }
+.union-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.union-title { flex: 1 1 220px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+.union-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.union-part :is(h4, .union-title), .union-effects, .union-texts { font-size: 13px; }
+.union-part > .number { font-size: 12px; }
+.union-part li { word-break: keep-all; }
+.union-effects li { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(60%); align-items: baseline; gap: 8px; }
+.union-effects .number { text-align: right; }
+.union-texts { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.union-texts li { width: 248px; }
 /* 상승량을 쓸 자리가 없으면 이름 아래로 내린다(LoadoutView.axaml.cs). 데스크톱은 양옆 여백 32 까지 넣어 600 으로 잰다. */
 @container (width < 568px) {
     .hyper tr { display: grid; grid-template-columns: minmax(0, 190px) repeat(3, 48px); }

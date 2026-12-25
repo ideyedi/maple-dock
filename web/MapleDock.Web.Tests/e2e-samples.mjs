@@ -17,6 +17,10 @@ const ability = (grade, ...values) => ({ ability_preset_grade: grade, ability_in
 const stage = count => ({ set_count: count, set_option: `공격력 +${count * 10}, 마력 +${count * 10}, 보스 몬스터 공격 시 데미지 +10%` });
 const set = (name, count, full) => ({ set_name: name, total_set_count: count, set_effect_info: each(count - 1, n => stage(n + 2)), set_option_full: each(full, n => stage(n + 2)) });
 const pet = (n, name, days) => ({ [`pet_${n}_name`]: name, [`pet_${n}_nickname`]: name, [`pet_${n}_icon`]: ICON, [`pet_${n}_date_expire`]: day(days) });
+const unionStats = (preset, isLong) => [n => `STR ${n} 증가`, n => `INT ${n} 증가`, n => `마력 ${n} 증가`, n => `크리티컬 데미지 ${n}.00% 증가`, n => `보스 몬스터 공격 시 데미지 ${n}% 증가`, n => `방어율 무시 ${n}% 증가`, n => `버프 지속시간 ${n}% 증가`, n => `획득 경험치 ${n}.00% 증가`]
+    .filter((_, n) => (n + preset) % 4 !== 0).map((text, n) => `${isLong && n === 1 ? `${LONG} 스탯과 ` : ""}${text(10 + n * 3 + preset)}`);
+const artifact = (preset, isLong) => [n => `올스탯 ${n} 증가`, n => `공격력, 마력 ${n} 증가`, n => `보스 몬스터 공격 시 데미지 ${n}.00% 증가`, n => `아이템 드롭률 ${n}% 증가, 메소 획득량 ${n}% 증가`]
+    .filter((_, n) => n !== preset).map((text, n) => ({ name: `${isLong ? `${LONG} ` : ""}${text(15 * (n + preset))}`, level: n + preset }));
 const cash = (slot, name, days) => ({ cash_item_equipment_slot: slot, cash_item_name: name, cash_item_icon: ICON, date_expire: day(days), date_option_expire: null });
 const content = (name, now, max, isRegistered = true) => ({ content_name: name, type: "contents", registration_flag: String(isRegistered), now_count: now, max_count: max });
 const boss = (name, difficulty, cycle, isComplete = false, isRegistered = true) => ({ content_name: name, difficulty, cycle, registration_flag: String(isRegistered), complete_flag: String(isComplete) });
@@ -46,6 +50,19 @@ const SAMPLES = {
         preset_no: 1, ability_info: [], remain_fame: 1234567, ability_preset_1: ability("레전드리", "메소 획득량 20% 증가", "아이템 드롭률 15% 증가", "버프 스킬의 지속 시간 30% 증가"),
         ability_preset_2: ability("유니크", "보스 몬스터 공격 시 데미지 10% 증가", "크리티컬 확률 20% 증가", "모든 능력치 10 증가, 최대 HP 300 증가"), ability_preset_3: null },
     "set-effect": (isEmpty, isLong) => ({ set_effect: isEmpty ? [] : [set("시험 주화 세트", 1, 0), set("시험 방어구 세트(마법사)", 4, 4), set(`${LONG} 장신구 세트`, 7, 6), set("시험 무기 세트", 2, 3), ...isLong ? each(12, n => set(`${LONG} 세트 ${n}`, 5, 8)) : []] }),
+    // 유니온. 적용 중인 것과 비어 온 프리셋은 ScreenCaptures.cs 의 것과 같다. 3번은 열 벌이 모두 차고 블록이 많다.
+    "union": isEmpty => isEmpty ? { union_level: null, union_grade: null } : { union_level: 8512, union_grade: "시험 그랜드 마스터 유니온 3", union_artifact_level: 60 },
+    "union-raider": (isEmpty, isLong) => isEmpty ? { union_state_stat: null, union_raider_stat: [], union_state_stat_preset: [] } : {
+        use_preset_no: 2, union_state_stat: unionStats(2, isLong), union_state_stat_preset: each(10, n => ({ preset_no: n + 1, union_state_stat: n < 5 || isLong ? unionStats(n + 1, isLong) : [] })),
+        union_raider_stat: ["STR, DEX, LUK 310 증가", "INT 420 증가", "크리티컬 확률 5% 증가", "보스 몬스터 공격 시 데미지 6% 증가", "공격 시 20%의 확률로 데미지 20% 증가", "적 공격마다 70%의 확률로 순수 HP의 8% 회복", ...isLong ? each(12, n => `${LONG} 공격대원 효과 ${n}% 증가`) : []],
+        ...Object.fromEntries(["union_block", ...each(isLong ? 5 : 1, n => `union_raider_preset_${n + 1}`)].map(name => [name, each(isLong ? 45 : 2, n => ({ block_type: "전사", block_class: "SECRET-CLASS", block_level: "250", block_position: each(isLong ? 100 : 5, x => ({ x, y: n })) }))])),
+    },
+    "union-artifact": (isEmpty, isLong) => isEmpty ? { union_artifact_effect: [], union_artifact_remain_ap: null } : {
+        use_preset_no: 1, union_artifact_effect: artifact(1, isLong), union_artifact_remain_ap: 3, union_artifact_crystal: [{ name: "크리스탈 : 시험", level: 5 }],
+        ...Object.fromEntries([1, 2, 3].map(n => [`union_artifact_preset_${n}`, { union_artifact_effect: n < 3 ? artifact(n, isLong) : [], union_artifact_remain_ap: [3, 0, null][n - 1] }])),
+    },
+    "union-champion": (isEmpty, isLong) => ({ union_champion: [{ champion_name: "SECRET-CHAMPION", champion_slot: 1, champion_grade: "SSS", champion_class: "비숍", champion_badge_info: [{ stat: "올스탯 20" }] }],
+        champion_badge_total_info: isEmpty ? [] : [{ stat: "올스탯 40, 최대 HP/MP 2000 증가" }, { stat: "공격력/마력 20 증가" }, { stat: `${isLong ? `${LONG} ` : ""}보스 몬스터 공격 시 데미지 10% 증가` }] }),
     "pet-equipment": (isEmpty, isLong) => isEmpty ? {} : { ...pet(1, isLong ? `${LONG} 펫` : "시험 펫 1", 3), ...pet(2, "시험 펫 2", 20) },
     "cashitem-equipment": (isEmpty, isLong) => ({ cash_item_equipment_base: isEmpty ? [] : isLong
         ? each(40, n => cash(`자리 ${n}`, `${LONG} 캐시 ${n}`, n + 1)) : [cash("모자", "시험 캐시 모자", -2), cash("신발", "시험 캐시 신발", 100)] }),

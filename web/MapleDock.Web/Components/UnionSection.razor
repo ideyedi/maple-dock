@@ -1,0 +1,82 @@
+@* 세팅 탭의 맨 아래. 버튼은 character.js 가 듣고, 받는 동안의 글로 바꾼다. 글과 규칙은 Core 의 Union.cs, UnionCheck.cs 다. *@
+<section class="union">
+    <div class="union-head">
+        <div class="union-title">
+            <h3>@UnionText.Title</h3>
+            @if (Union.Level is { } level)
+            {
+                <span class="number">@level.Value.Text</span>
+            }
+            @if (Union.FetchedText is { } fetched)
+            {
+                <span class="secondary number">@fetched</span>
+            }
+        </div>
+        <button type="button" id="fetch-union" class="number" data-loading="@UnionText.Loading">@UnionText.Fetch</button>
+    </div>
+    @if (!Union.HasContent)
+    {
+        <p class="secondary">@UnionText.NotLoaded</p>
+    }
+    @if (Union.MissingText is { } missing)
+    {
+        <p class="secondary">@missing</p>
+    }
+    @if (Union.OlderText is { } older)
+    {
+        <p class="secondary number">@older</p>
+    }
+    @if (Union.Raider is { Value: var raider })
+    {
+        <div class="union-part">
+            <h4>@UnionText.Stats</h4>
+            <UnionPresetCards Presets="raider.Stats" None="@UnionText.NoStats" />
+        </div>
+        <div class="union-part">
+            <h4>@UnionText.Members</h4>
+            @Texts(raider.Members, UnionText.NoMembers)
+        </div>
+    }
+    @if (Union.Artifact is { Value: var artifact })
+    {
+        <div class="union-part">
+            <div class="union-title">
+                <h4>@UnionText.Artifact</h4>
+                @if (artifact.RemainingText is { } remaining)
+                {
+                    <span class="number @(artifact.HasRemaining ? "warning" : "secondary")">@remaining</span>
+                }
+            </div>
+            <UnionPresetCards Presets="artifact.Effects" None="@UnionText.NoArtifact" />
+        </div>
+    }
+    @if (Union.Champion is { Value: var champion })
+    {
+        <div class="union-part">
+            <h4>@UnionText.Badges</h4>
+            @Texts(champion.Badges, UnionText.NoBadges)
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public required UnionCheck Union { get; set; }
+
+    private static RenderFragment Texts(IReadOnlyList<string> texts, string none) =>
+        @<text>
+            @if (texts.Count == 0)
+            {
+                <p class="secondary">@none</p>
+            }
+            else
+            {
+                <ul class="panel union-texts">
+                    @foreach (var text in texts)
+                    {
+                        <li>@text</li>
+                    }
+                </ul>
+            }
+        </text>;
+}

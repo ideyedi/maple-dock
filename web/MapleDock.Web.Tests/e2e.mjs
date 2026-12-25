@@ -223,7 +223,7 @@ await size(1200, 800); await load(); await sleep(500);
 const first = [...urls.values()].map(url => url.slice(BASE.length)); const fonts = first.filter(url => url.includes(".ttf"));
 const fontBytes = await ev("performance.getEntriesByType('resource').filter(x => x.name.includes('.ttf')).reduce((n, x) => n + x.transferSize, 0)");
 console.log(`     첫 화면 ${first.length}건, 서체 빼고 ${Math.round((transferred - fontBytes) / 102.4) / 10}KB, 서체 ${Math.round(fontBytes / 1024)}KB`);
-ok("첫 화면은 서체 빼고 45KB 아래", transferred - fontBytes < 45 * 1024); ok("쓰지 않는 모듈은 받지 않음", !first.some(url => /character|looks|banner|faces|news|weekly|enhancement|growth|history|records|days?\b/.test(url)), first.join(" "));
+ok("첫 화면은 서체 빼고 45KB 아래", transferred - fontBytes < 45 * 1024); ok("쓰지 않는 모듈은 받지 않음", !first.some(url => /character|looks|banner|faces|union|news|weekly|enhancement|growth|history|records|days?\b/.test(url)), first.join(" "));
 ok("같은 파일을 두 번 받지 않음", new Set(first).size === first.length, first.join(" "));
 ok("서체 한 번", fonts.length === 1, fonts.join());
 const cached = await ev(`(async () => { const { src } = document.querySelector("script[type=module]"), read = async url => (await fetch(url, { cache: "no-store" })).headers.get("cache-control"); return JSON.stringify([await read(src), await read(src.replace(/\\/m\\/[^/]+/, "/m/0123456789abcdef"))]); })()`);
@@ -533,8 +533,8 @@ for (const [i, title, answer, expected] of [
 }
 
 // 세팅. 하나만 실패하면 나머지를 그리고 빠진 것의 이름을 적는다. 일정의 보스컷은 받아 둔 어빌리티를 함께 보내 한 줄 적는다.
-await show(0); await open("loadout"); ok("빈 세팅", await guide() === "하이퍼스탯, 어빌리티, 세트 효과가 비어 있습니다" && await notice() === "", await guide());
-const loadoutTitles = () => ev(`[...document.querySelectorAll("#panel-loadout h3")].map(x => x.textContent).join()`), says = text => ev(`document.querySelector("#panel-loadout").textContent.includes(${JSON.stringify(text)})`);
+await show(0); await open("loadout"); const loadoutTitles = () => ev(`[...document.querySelectorAll("#panel-loadout section:not(.union) h3")].map(x => x.textContent).join()`), says = text => ev(`document.querySelector("#panel-loadout").textContent.includes(${JSON.stringify(text)})`);
+ok("빈 세팅", await guide() === "" && await loadoutTitles() === "" && await says("하이퍼스탯, 어빌리티, 세트 효과가 비어 있습니다") && await notice() === "", await guide());
 for (const [i, title, answer, expected] of [
     [31, "준비되지 않음", refuse("OPENAPI00009"), "준비"], [32, "풀리지 않음", { body: "{}" }, "해석하지 못"], [33, "객체가 아님", { body: "[]" }, "해석하지 못"],
     [34, "429", refuse("OPENAPI00007", 429), "호출량"], [35, "끊김", { status: 0 }, "네트워크"],
@@ -558,6 +558,51 @@ ok("판정은 그대로", await text("#panel-scheduler .bosses .entries") === ve
 await click("[data-show=bosses]"); await nextFrame(); await shot("scheduler-hunting-1200"); await open("overview"); cost = await spent(() => open("scheduler")); ok("다시 열면 그대로", cost === "0 0", cost);
 await ev(`document.querySelector("#tab-hexa").focus()`); await press("ArrowRight", "ArrowRight", 39); cost = await spent(async () => { await press("Enter", "Enter", 13, "\r"); await idle(); }); ok("HEXA 의 오른쪽이 세팅", cost === "0 0" && await ev(`document.activeElement.id === "tab-loadout" && !document.querySelector("#panel-loadout").hidden`), cost);
 await press("ArrowRight", "ArrowRight", 39); ok("세팅의 오른쪽이 성장", await ev(`document.activeElement.id === "tab-growth"`)); await later(); await open("loadout"); calledNames = await calledBy(async () => { await refresh(); await idle(); }); ok("세팅의 새로고침은 셋", calledNames === LOADOUT, calledNames); await ev(`document.querySelector("#panel-loadout .scroll").scrollTop = 9999`); await shot("loadout-1200-down");
+
+// 유니온. 버튼을 눌러야만 받고, 받은 것은 이 창에 남아 다시 열 때 먼저 보인다.
+const UNION = "union,union-artifact,union-champion,union-raider", LEVEL = "레벨 8,512 · 시험 그랜드 마스터 유니온 3", PARTS = "유니온 스탯,공격대원 효과,아티팩트 효과,챔피언 휘장 효과 합계";
+const unionParts = () => ev(`[...document.querySelectorAll("#panel-loadout .union h4")].map(x => x.textContent).join()`), unionButton = () => ev(`(x => x.textContent + (x.ariaDisabled ? " 꺼짐" : ""))(document.querySelector("#fetch-union"))`), pressUnion = async () => { await click("#fetch-union"); await idle(); };
+const loadoutTime = () => text("#panel-loadout .banner .fetched"), READY = "유니온 받기 · 호출 4건", BUSY = "유니온을 불러오는 중 꺼짐";
+await show(28); await open("loadout"); await later(); calledNames = await calledBy(async () => { await click("#refresh"); await idle(); }); ok("열거나 새로고침해도 유니온은 부르지 않음", calledNames === LOADOUT && await says("저절로 부르지 않습니다") && await unionParts() === "" && await unionButton() === READY, `${calledNames} ${await unionButton()}`);
+await settled(); const diagnosed = await text("#panel-overview .diagnostics"), loadoutFetched = await loadoutTime(); await later(1);
+nexon.answers = { "union-champion": { wait: 600 } }; await ev(`document.querySelector("#panel-loadout .scroll").scrollTop = 9999; document.querySelector("#fetch-union").focus()`); let unionBusy;
+const unionAt = await ev(`document.querySelector("#panel-loadout .scroll").scrollTop`); calledNames = await calledBy(async () => { await enter(); await enter(); unionBusy = `${await isHolding("fetch-union")} ${await unionButton()} ${await guide()}`; await idle(); });
+ok("버튼을 누르면 넷을 한 번만 받음", calledNames === UNION && unionBusy === `true ${BUSY} ` && await unionButton() === READY && await notice() === "", `${calledNames} ${unionBusy} ${await notice()}`);
+ok("받은 뒤에도 초점과 보던 자리가 남음", await ev(`document.activeElement.id === "fetch-union" && document.querySelector("#panel-loadout .scroll").scrollTop === ${unionAt}`), await ev(`document.activeElement.id + document.querySelector("#panel-loadout .scroll").scrollTop`));
+ok("레벨과 네 부분", await unionParts() === PARTS && await says(LEVEL) && await says("아티팩트 AP 3 남음") && await says("비어 온 프리셋: 6번, 7번, 8번, 9번, 10번") && !await says("받지 못한") && !await says("전에 받은"), await unionParts());
+ok("적용 중인 프리셋에만 테두리", await ev(`[...document.querySelectorAll(".union .loadout-card")].map(x => x.querySelector("h5").textContent + (getComputedStyle(x).boxShadow === "none" ? "" : "*")).join()`) === "프리셋 1,프리셋 2 적용 중*,프리셋 3,프리셋 4,프리셋 5,프리셋 1 적용 중*,프리셋 2");
+const sentUnion = posted().findLast(request => request.url.endsWith("/loadout")).postData; ok("쓰지 않는 것과 이름을 보내지 않음", Object.keys(JSON.parse(sentUnion)).sort().join() === `ability,basic,hyper-stat,set-effect,union,union-artifact,union-champion,union-fetched-at,union-raider` && !/SECRET|OCID|fake-key|union_block|champion_name|crystal/.test(sentUnion), Object.keys(JSON.parse(sentUnion)).join());
+await settled(); ok("개요의 점검과 세팅의 조회 시각은 그대로", await text("#panel-overview .diagnostics") === diagnosed && await loadoutTime() === loadoutFetched, `${await loadoutTime()} ${loadoutFetched}`);
+nexon.answers = {}; cost = await spent(pressUnion); ok("15분 안에 다시 누르면 알리기만", cost === "0 0" && await notice() === BRIEF && await unionParts() === PARTS, `${cost} ${await notice()}`);
+await later(); calledNames = await calledBy(async () => { await click("#refresh"); await idle(); }); ok("받은 뒤의 새로고침도 셋", calledNames === LOADOUT && await unionParts() === PARTS, calledNames);
+nexon.answers = { "union-artifact": refuse("OPENAPI00009") }; calledNames = await calledBy(pressUnion); ok("하나를 받지 못하면 앞의 것을 두고 언제 것인지 적음", calledNames === UNION && await unionParts() === PARTS && await says("전에 받은 자료: 유니온 아티팩트(") && (await notice()).includes("준비"), `${calledNames} ${await notice()}`); nexon.answers = {};
+for (const [name, answer, expected, missing] of [
+    ["union-raider", refuse("OPENAPI00009"), "준비", "유니온 공격대"], ["union-raider", { body: "{}" }, "해석하지 못", "유니온 공격대"], ["union-champion", { body: `{"champion_badge_total_info":3}` }, "해석하지 못", "유니온 챔피언"],
+    ["union-champion", { status: 0 }, "네트워크", "유니온 챔피언"], ["union-champion", refuse("OPENAPI00007", 429), "호출량", "유니온 챔피언"],
+]) {
+    // 키를 지우지 않고 유니온을 잊게 하려고 새로 연다.
+    await visit(); await until(at("overview", "시험30")); await idle(); await open("loadout"); nexon.answers = { [name]: answer }; await pressUnion(); const got = await unionParts();
+    ok(`${missing}만 ${expected}`, await says(LEVEL) && await says(`받지 못한 자료: ${missing}`) && got === PARTS.split(",").filter(part => missing === "유니온 공격대" ? !/스탯|공격대원/.test(part) : !/휘장/.test(part)).join() && (await notice()).includes(expected), `${got} ${await notice()}`);
+    nexon.answers = {}; calledNames = await calledBy(pressUnion); ok(`${missing}만 ${expected}: 다시 누르면 그것만`, calledNames === name && await unionParts() === PARTS && await notice() === "", `${calledNames} ${await notice()}`);
+}
+await show(0); await open("loadout"); await pressUnion(); ok("비어 와도 없다고 하지 않음", await says("하이퍼스탯, 어빌리티, 세트 효과가 비어 있습니다") && await says("응답에 유니온 레벨과 등급이 없습니다") && await says("응답에 유니온 스탯이 없습니다") && await says("남은 아티팩트 AP는 응답에 없습니다") && await says("응답에 챔피언 휘장 효과가 없습니다") && await notice() === "", await notice()); await loaded(); await shot("union-empty-1200");
+// 받는 도중 다른 탭과 다른 캐릭터에 다녀온다.
+await show(43); await open("loadout"); nexon.answers = { "union-raider": { wait: 600 } }; calledNames = await calledBy(async () => { await click("#fetch-union"); await sleep(100); await click("#tab-symbols"); await idle(); }); ok("받다가 다른 탭을 열어도 마저 받음", calledNames === [...UNION.split(","), "symbol-equipment"].sort().join() && await notice() === "", calledNames);
+cost = await spent(() => open("loadout")); ok("돌아오면 받은 것이 보임", cost === "0 0" && await unionParts() === PARTS && await unionButton() === READY, `${cost} ${await unionButton()}`);
+await show(44); await open("loadout"); nexon.answers = { "union-raider": { wait: 600 } }; await click("#fetch-union"); await sleep(100); await go(43); await sleep(800); nexon.answers = {}; await open("loadout"); ok("받다가 옮겨 가면 앞의 캐릭터 것이 붙지 않음", await unionParts() === PARTS && await notice() === "");
+calledNames = await calledBy(async () => { await go(44); await idle(); }); ok("돌아오면 저절로 이어 받지 않고 다시 누를 수 있음", calledNames === "" && await unionParts() === "" && await unionButton() === READY, `${calledNames} ${await unionButton()}`); calledNames = await calledBy(pressUnion); ok("다시 누르면 넷", calledNames === UNION && await unionParts() === PARTS, calledNames);
+for (const i of [31, 32, 33, 34, 35]) await show(i); await go(44); calledNames = await calledBy(() => open("loadout")); ok("여러 캐릭터를 본 뒤에도 받아 둔 유니온이 먼저 보임", calledNames === LOADOUT && await unionParts() === PARTS, `${calledNames} ${await unionParts()}`);
+await later(); for (const i of [31, 32, 33, 34, 35]) await go(i); nexon.answers = { "*": refuse("OPENAPI00009") }; await go(44); await open("loadout"); ok("세팅 셋을 받지 못해도 유니온은 보임", await unionParts() === PARTS && await says("아직 불러온 세팅이 없습니다") && (await notice()).includes("준비"), `${await unionParts()} ${await notice()}`); nexon.answers = {};
+// 길고 많은 자료(열 벌)와 보통 자료를 폭마다.
+const clipped = () => ev(`[...document.querySelectorAll("#panel-loadout .union, #panel-loadout .union *")].filter(x => x.checkVisibility() && (x.scrollWidth > x.clientWidth + 1 && x.clientWidth > 0 || x.getBoundingClientRect().right > document.querySelector("#panel-loadout .sections").getBoundingClientRect().right + 1)).map(x => x.className + x.textContent.slice(0, 20)).join("|")`);
+for (const [i, kind] of [[28, ""], [3, "-long"]]) {
+    await show(i); await open("loadout"); await pressUnion();
+    for (const [w, h] of [[1200, 800], [768, 1024], [360, 740], [320, 640]]) {
+        await size(w, h); const cut = await clipped(), tiny = w < 700 ? await smallTargets() : ""; ok(`유니온${kind} ${w} 잘리지 않음`, await noScroll() && cut === "" && tiny === "", `${cut} ${tiny}`);
+        await size(w, 4600); await ev(`document.querySelector(".union").scrollIntoView()`); await loaded(); await shot(`union${kind}-${w}`);
+    }
+    await size(1200, 800);
+}
 
 // 스탯만 없는 개요
 for (const [i, title, answer, expected] of [[38, "비어 옴", { body: "{}" }, "해석하지 못"], [39, "받지 못함", refuse("OPENAPI00009"), "준비"]]) {
@@ -715,8 +760,8 @@ await click("#forget-key"); ok("지울지 물음", await ev(`document.querySelec
 await size(360, 740); ok("물을 때 360 누르는 곳 32px", await smallTargets() === "" && await noScroll(), await smallTargets()); await ev("scrollTo(0, 0)"); await shot("forget-confirm-360"); await size(1200, 800);
 await click("#keep-key"); ok("취소하면 그대로", await ev(`document.activeElement.id === "forget-key" && !document.querySelector("#forget-confirm").checkVisibility() && sessionStorage.length === 3 && ${screen} === "character"`));
 await click("#forget-key"); await click("#switcher"); ok("다른 화면으로 가면 묻던 것을 접음", await ev(`document.querySelector("#forget-key").checkVisibility() && !document.querySelector("#forget-confirm").checkVisibility()`));
-await show(2); await open("loadout"); nexon.delays["SECRET-OCID-2"] = 400; await click("#tab-hexa"); await sleep(100); await forget(); await sleep(900); ok("받는 중에 키를 지우면 멎음", await ev(`${screen} === "key-setup" && !document.querySelector(".banner") && document.querySelector("#forget-confirm").hidden`)); delete nexon.delays["SECRET-OCID-2"];
-await submit(KEY); await until(`${screen} === "character"`); await idle(); await click("#switcher"); await click('#worlds [data-world=""]');
+await show(2); await open("loadout"); await pressUnion(); nexon.delays["SECRET-OCID-2"] = 400; await click("#tab-hexa"); await sleep(100); await forget(); await sleep(900); ok("받는 중에 키를 지우면 멎음", await ev(`${screen} === "key-setup" && !document.querySelector(".banner") && document.querySelector("#forget-confirm").hidden`)); delete nexon.delays["SECRET-OCID-2"];
+await submit(KEY); await until(`${screen} === "character"`); await idle(); await show(2); calledNames = await calledBy(() => open("loadout")); ok("키를 지우면 유니온도 지워짐", calledNames === LOADOUT && await unionParts() === "", `${calledNames} ${await unionParts()}`); await click("#switcher"); await click('#worlds [data-world=""]');
 
 // 성장. 날짜별 기록은 누르기 전에는 부르지 않고, 받은 것은 이 브라우저에 남는다.
 const growth = {
@@ -1279,6 +1324,7 @@ nexon.calls.length = 0; await cdp("Page.reload"); ok("F5 는 보던 캐릭터와
 const place = await ev("JSON.stringify(history.state)"); ok("주소와 기록에 이름·ocid·키 없음", await ev("location.href") === `${BASE}/` && /^\{"screen":"character","label":"[0-9a-f]{64}","page":"symbols"\}$/.test(place), place);
 await open("loadout"); nexon.calls.length = 0; await cdp("Page.reload"); ok("세팅에서 F5", await until(at("loadout", "시험17"))); await idle(); ok("세팅의 F5 에 드는 호출만", nexon.calls.map(call => call.name).sort().join() === "ability,basic,hyper-stat,list,set-effect", nexon.calls.map(call => call.name).join());
 await ev("history.back()"); ok("세팅에서 뒤로", await until(at("symbols", "시험17"))); await idle(); await ev("history.forward()"); ok("세팅으로 앞으로", await until(at("loadout", "시험17"))); await idle();
+ok("F5 뒤에는 유니온을 다시 눌러야 함", await says("저절로 부르지 않습니다")); await pressUnion(); cost = await spent(async () => { await ev("history.back()"); await until(at("symbols", "시험17")); await ev("history.forward()"); await until(at("loadout", "시험17")); }); ok("뒤로 갔다 와도 유니온이 보임", cost === "0 0" && await unionParts() === PARTS, cost);
 nexon.list = characters.filter((_, i) => i !== 17); await cdp("Page.reload"); ok("보던 캐릭터가 사라졌으면 고르기", await until(`${screen} === "picker"`) && await ev(`history.state.screen === "picker"`)); nexon.list = characters;
 nexon.mode = "500"; await cdp("Page.reload"); await until(`${screen} === "list-failed"`); await showEnhancement(); ok("목록이 없으면 뒤로 와도 그 안내", await move("back", `${screen} === "list-failed"`), cost); nexon.mode = "ok"; await visit(); await until(`${screen} === "character"`); await idle();
 await showEnhancement(); await forget(); await ev("history.back()"); await sleep(200); ok("키를 지웠으면 뒤로 가도 키 화면", await ev(`${screen} === "key-setup"`)); await submit(KEY); await until(`${screen} === "character"`); await idle();
