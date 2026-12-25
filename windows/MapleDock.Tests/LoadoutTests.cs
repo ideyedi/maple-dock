@@ -70,13 +70,24 @@ public class LoadoutTests : StoreTests
     }
 
     [Theory]
-    [InlineData("null", "null"), InlineData("2", "null"), InlineData("null", """{"ability_info":[]}""")]
-    public void 몇_번이_적용_중인지_몰라도_적용_중인_어빌리티는_보인다(string number, string second)
+    [InlineData("null"), InlineData("""{"ability_info":[]}""")]
+    public void 몇_번이_적용_중인지_몰라도_적용_중인_어빌리티는_보인다(string second)
     {
-        var ability = Read(CharacterResource.Ability, $$"""{"preset_no":{{number}},"ability_grade":"유니크","ability_info":{{Lines("메소 획득량 20% 증가")}},"ability_preset_1":null,"ability_preset_2":{{second}},"ability_preset_3":null}""");
+        var ability = Read(CharacterResource.Ability, $$"""{"preset_no":null,"ability_grade":"유니크","ability_info":{{Lines("메소 획득량 20% 증가")}},"ability_preset_1":null,"ability_preset_2":{{second}},"ability_preset_3":null}""");
         Assert.Equal(["적용 중", "프리셋 1", "프리셋 2", "프리셋 3"], ability.Presets.Select(preset => preset.Title));
         Assert.Equal(("유니크", 1), (ability.Presets[0].Grade, ability.Presets[0].Lines.Count));
         Assert.Equal("", ability.FameText);
+        Assert.NotNull(ability.HuntingText);
+    }
+
+    [Theory]
+    [InlineData("null"), InlineData("""{"ability_info":[]}""")]
+    public void 적용_중인_프리셋이_비어_오면_적용_중인_어빌리티로_채운다(string second)
+    {
+        var ability = Read(CharacterResource.Ability, $$"""{"preset_no":2,"ability_grade":"유니크","ability_info":{{Lines("메소 획득량 20% 증가")}},"ability_preset_1":null,"ability_preset_2":{{second}},"ability_preset_3":null}""");
+        Assert.Equal(["프리셋 1", "프리셋 2 적용 중", "프리셋 3"], ability.Presets.Select(preset => preset.Title));
+        Assert.Equal(("유니크", 1), (ability.Presets[1].Grade, ability.Presets[1].Lines.Count));
+        Assert.Equal("어빌리티 2번 적용 중", new Loadout(null, ability, null).ActiveText);
         Assert.NotNull(ability.HuntingText);
     }
 

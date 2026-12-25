@@ -30,12 +30,16 @@ public sealed record Ability(int? ActivePreset, IReadOnlyList<AbilityPreset> Pre
     internal static Ability Read(JsonElement json)
     {
         var active = json.PresetNumber("preset_no");
-        var applied = new AbilityPreset(null, true, json.FlexibleText("ability_grade"), ReadLines(json));
+        var applied = new AbilityPreset(active, true, json.FlexibleText("ability_grade"), ReadLines(json));
         List<AbilityPreset> presets = [.. Enumerable.Range(1, 3).Select(number => json.Present($"ability_preset_{number}") is { } preset
             ? new AbilityPreset(number, number == active, preset.FlexibleText("ability_preset_grade"), ReadLines(preset))
             : new AbilityPreset(number, number == active, "", []))];
-        var isKnown = applied.Lines.Count == 0 || presets.Any(preset => preset.IsActive && preset.Lines.Count > 0);
-        return new Ability(active, isKnown ? presets : [applied, .. presets.Select(preset => preset with { IsActive = false })], json.FlexibleInteger("remain_fame"));
+        if (applied.Lines.Count > 0)
+        {
+            if (active is not { } number) presets.Insert(0, applied);
+            else if (presets[number - 1].Lines.Count == 0) presets[number - 1] = applied;
+        }
+        return new Ability(active, presets, json.FlexibleInteger("remain_fame"));
     }
 
     private static List<AbilityLine> ReadLines(JsonElement json) => [.. json.PresentItems("ability_info", AbilityLine.Read).Where(line => line.Text.Length > 0)];
