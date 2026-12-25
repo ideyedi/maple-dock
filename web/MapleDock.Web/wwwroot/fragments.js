@@ -19,6 +19,8 @@ export async function render(fragment, json, signal) {
     }
     // 받은 자료 탓인 것은 이 둘뿐이다. 실행 환경도 429 를 준다.
     if ([400, 413].includes(response.status)) throw unreadable();
+    // 창을 열어 둔 사이에 배포해 없어진 조각이다.
+    if ([404, 405].includes(response.status)) throw new Failure("새 버전이 나왔습니다. 페이지를 새로고침해 주세요.");
     if (!response.ok) throw new Failure("화면을 그리지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
     const template = document.createElement("template");
     template.innerHTML = html;

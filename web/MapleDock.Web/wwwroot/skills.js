@@ -1,5 +1,8 @@
 // 스킬 탭. 받은 묶음을 제자리에 끼우고, 검색과 고르기는 받아 둔 HTML 안에서 한다.
-import { isRecent, receiveEach } from "./nexon.js";
+import { isRecent, receiveEach, unreadable } from "./nexon.js";
+
+/** 그리기 전에 다른 응답을 기다리는 시간(ms). 처음 것은 빨리 보인다. */
+const FIRST_GATHER = 100, GATHER = 1000;
 
 /** 데스크톱의 SkillsModel.Rebuild 와 같은 규칙이다. group 이 비면 전체, 없어진 묶음이어도 전체다. */
 export function arrange(groups, { group, query, selected }) {
@@ -93,29 +96,67 @@ export function openSkills(page) {
     }
 
     /**
-     * 빠진 것과 받은 지 15분이 지난 것만 받아 차례로 그린다. call 은 넥슨 응답을, draw 는 그 묶음의 HTML 을 준다.
-     * onChange 는 하나를 그릴 때마다 부른다. 받을 것이 없었으면 false.
+     * 빠진 것과 받은 지 15분이 지난 것만 받아 차례로 그린다. call 은 넥슨 응답을, draw 는 { 이름: 응답 } 의 HTML 을 준다.
+     * onChange 는 그릴 때마다 부른다. 받을 것이 없었으면 false.
      * 우리 서버가 그리지 못한 응답은 남겨 두고, 다음에 넥슨을 부르지 않고 그것부터 그린다.
      */
     async function receive(call, draw, onChange) {
         const wanted = resources.filter(name => !isRecent(times.get(name)));
+        // 새로 부르는 사이에 옛 응답을 그리지 않는다.
+        for (const name of wanted) if (!isRecent(undrawn.get(name)?.time)) undrawn.delete(name);
         // 이미 다 있으면 보던 목록이 거듭 바뀌지 않게 끝난 뒤에 한 번만 바꾼다.
         const isRefresh = isComplete();
         const held = [];
-        const { failure } = await receiveEach(wanted, async (name, stopping) => {
-            if (!isRecent(undrawn.get(name)?.time)) undrawn.set(name, { body: await call(name, stopping), time: Date.now() });
-        }, async name => {
-            const answer = undrawn.get(name);
-            undrawn.delete(name);
-            const drawn = await draw(name, answer.body).catch(error => {
-                // 받은 자료 탓이면 두지 않는다. 다시 그려도 같다.
-                if (!error.isLimited) undrawn.set(name, answer);
-                throw error;
-            });
-            if (isRefresh) held.push([name, drawn]);
-            else put(name, drawn);
-            times.set(name, answer.time);
+        let left = wanted.length, tellAllCame;
+        const allCame = new Promise(resolve => tellAllCame = resolve);
+        /** 받은 자료 탓에 그리지 못한 것. 다시 그려도 같아 받은 것을 두지 않는다. */
+        const broken = new Set();
+        /** 와 있는 것들을 한 번에 그린다. */
+        const drawAll = async names => {
+            const answers = names.map(name => [name, undrawn.get(name)]);
+            for (const name of names) undrawn.delete(name);
+            let drawn;
+            try {
+                drawn = await draw(Object.fromEntries(answers.map(([name, { body }]) => [name, body])));
+            } catch (error) {
+                if (!error.isLimited || names.length > 1) for (const [name, answer] of answers) undrawn.set(name, answer);
+                if (!error.isLimited) throw error;
+                // 따로는 받아 주는 크기라도 합치면 넘을 수 있다.
+                if (names.length > 1) {
+                    for (const name of names) await drawAll([name]);
+                    return;
+                }
+            }
+            for (const [name, { time }] of answers) {
+                const part = drawn?.querySelector(`[data-resource="${name}"]`);
+                if (!part) {
+                    broken.add(name);
+                    continue;
+                }
+                if (isRefresh) held.push([name, part]);
+                else put(name, part);
+                times.set(name, time);
+            }
             onChange();
+        };
+        /** 그 이름부터 차례를 건너뛰지 않고 와 있는 것까지 그린다. 하나씩 그리면 서버를 열두 번 부른다. */
+        const drawFrom = async first => {
+            await (isRefresh ? allCame : Promise.race([allCame, new Promise(resolve => setTimeout(resolve, groups.size === 0 ? FIRST_GATHER : GATHER))]));
+            const rest = wanted.slice(wanted.indexOf(first)), isCame = name => undrawn.has(name);
+            // 다 왔으면 빈자리는 받지 못한 것이다.
+            const missing = left === 0 ? -1 : rest.findIndex(name => !isCame(name));
+            await drawAll(missing < 0 ? rest.filter(isCame) : rest.slice(0, missing));
+        };
+        const { failure } = await receiveEach(wanted, async (name, stopping) => {
+            try {
+                if (!undrawn.has(name)) undrawn.set(name, { body: await call(name, stopping), time: Date.now() });
+            } finally {
+                if (--left === 0) tellAllCame();
+            }
+        }, async name => {
+            // 앞의 것을 그리는 사이에 온 것은 그때 함께 그렸다.
+            if (undrawn.has(name)) await drawFrom(name);
+            if (broken.has(name)) throw unreadable();
         });
         // 도중에 멈춰도 그때까지 받은 것은 보인다.
         for (const [name, drawn] of held) put(name, drawn);

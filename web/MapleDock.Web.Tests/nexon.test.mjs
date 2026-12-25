@@ -505,10 +505,10 @@ test("받은 지 15분이 안 됐는지 가린다", () => {
 });
 
 test("우리 서버의 오류는 받은 자료 탓인 것만 그 자료의 오류다", async () => {
-    for (const [status, isLimited] of [[400, true], [413, true], [405, false], [415, false], [429, false], [500, false], [503, false]]) {
+    for (const [status, isLimited] of [[400, true], [413, true], [404, false], [405, false], [415, false], [429, false], [500, false], [503, false]]) {
         replies = [refusal(status)];
         const error = await renderFailure("{}");
-        assert.deepEqual([error.isLimited, messageOf(error)], [isLimited, isLimited ? "응답을 해석하지 못했습니다." : "화면을 그리지 못했습니다. 잠시 뒤 다시 시도해 주세요."], String(status));
+        assert.deepEqual([error.isLimited, messageOf(error)], [isLimited, isLimited ? "응답을 해석하지 못했습니다." : status < 406 ? "새 버전이 나왔습니다. 페이지를 새로고침해 주세요." : "화면을 그리지 못했습니다. 잠시 뒤 다시 시도해 주세요."], String(status));
     }
 });
 

@@ -12,10 +12,10 @@
     <link rel="stylesheet" href="@Assets["app.css"]">
     @foreach (var module in Modules)
     {
-        <link rel="modulepreload" href="@module">
+        <link rel="modulepreload" href="@(ModuleFolder + module)">
     }
     <script defer src="@Assets["load-failure.js"]"></script>
-    <script type="module" src="app.js"></script>
+    <script type="module" src="@(ModuleFolder)app.js"></script>
 </head>
 <body data-screen="key-setup" data-font="@Assets["maplestory-bold.ttf"]">
     <h1 class="visually-hidden">MapleDock</h1>
@@ -125,9 +125,13 @@
 </html>
 
 @code {
+    /// <summary>ModuleFolder.cs 가 정한 모듈의 폴더.</summary>
+    [Parameter, EditorRequired]
+    public required string ModuleFolder { get; set; }
+
     private const string Description = "NEXON Open API 키로 메이플스토리 캐릭터의 스탯, 장비, 스킬, 심볼, HEXA, 성장, 날짜별 기록, 만료일, 일정과 계정의 강화 통계를 봅니다.";
 
-    /// <summary>app.js 가 처음부터 쓰는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 캐릭터와 강화 통계의 모듈은 app.js 가, 성장과 기록의 모듈은 character.js 가 쓸 때 받는다. 서로 부르는 이름이 고정돼 있어 지문은 붙이지 않는다.</summary>
+    /// <summary>app.js 가 처음부터 쓰는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 캐릭터와 강화 통계의 모듈은 app.js 가, 성장과 기록의 모듈은 character.js 가 쓸 때 받는다.</summary>
     private static readonly string[] Modules = ["nexon.js", "fragments.js", "choices.js", "picker.js"];
 
     /// <summary>탭의 차례와, 받는 중과 아직 없을 때의 안내. 데스크톱과 같다.</summary>
