@@ -18,6 +18,7 @@ public sealed partial class SnapshotStore : IDisposable
     private readonly SqliteDatabase database;
     // 장비처럼 큰 응답은 푸는 데 시간이 걸려, 한 번 푼 최신 값을 들고 있는다.
     private readonly Dictionary<(string Ocid, string Resource), object> decodedLatest = [];
+    private int recordRevision;
 
     public SnapshotStore(string path)
     {
@@ -50,6 +51,9 @@ public sealed partial class SnapshotStore : IDisposable
     {
         lock (gate) database.Dispose();
     }
+
+    /// <summary>날짜별 기록을 쓸 때마다 오른다. 읽은 뒤로 그대로면 다시 읽어도 같은 값이 나온다.</summary>
+    public int RecordRevision => Volatile.Read(ref recordRevision);
 
     public Task<LatestSnapshot<T>?> LatestAsync<T>(CharacterResource<T> resource, string ocid) => Run(() =>
     {
@@ -119,6 +123,7 @@ public sealed partial class SnapshotStore : IDisposable
                 ("$ocid", ocid), ("$resource", resource.Name), ("$date", date.ToString()), ("$body", compressed));
             SaveSummary(body, resource.Name, ocid, date.ToString());
         });
+        Interlocked.Increment(ref recordRevision);
     });
 
     internal Task SaveLatestAsync<T>(byte[] body, CharacterResource<T> resource, string ocid, DateTimeOffset fetchedAt) => Run(() =>

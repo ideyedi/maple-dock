@@ -62,27 +62,21 @@ internal static class ThemeBrushes
     /// <summary>오르고 내린 값을 적는 글자색.</summary>
     public static readonly FuncValueConverter<long, IBrush> Change = new(change => change > 0 ? Gain : change < 0 ? Loss : Secondary);
 
-    public static IBrush Grade(string? name) => name switch
+    private static IBrush? KnownGrade(string? name) => name switch
     {
         "레전드리" => Legendary,
         "유니크" => Unique,
         "에픽" => Epic,
         "레어" => Rare,
-        _ => Line,
+        _ => null,
     };
+
+    public static IBrush Grade(string? name) => KnownGrade(name) ?? Line;
+    public static IBrush GradeText(string? name) => KnownGrade(name) ?? Secondary;
 
     /// <summary>등급에서 테두리 색과 글자색으로. 등급이 없으면 null 이나 빈칸으로 온다.</summary>
     public static readonly FuncValueConverter<string?, IBrush> GradeToBorder = new(Grade);
     public static readonly FuncValueConverter<string?, IBrush> GradeToText = new(GradeText);
-
-    public static IBrush GradeText(string? name) => name switch
-    {
-        "레전드리" => Legendary,
-        "유니크" => Unique,
-        "에픽" => Epic,
-        "레어" => Rare,
-        _ => Secondary,
-    };
 
     /// <summary>홈페이지 직업 그림의 계열 방패와 같은 색. 모르는 계열이면 null.</summary>
     public static IBrush? Branch(JobBranch branch) => branch switch

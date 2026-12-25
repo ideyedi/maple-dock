@@ -29,9 +29,13 @@ public sealed partial class SnapshotStore
     private const int AbsentPeriod = 30;
 
     /// <summary>서버에 기록이 없는 날로 적어 둔다. 서버가 잠시 잘못 답했을 수 있어 <see cref="AbsentPeriod"/> 일이 지나면 다시 부른다.</summary>
-    internal Task MarkAbsentAsync(string ocid, GameDate date, GameDate today) => Run(() => database.Execute(
-        "INSERT OR REPLACE INTO absent (ocid, date, checked) VALUES ($ocid, $date, $checked)",
-        ("$ocid", ocid), ("$date", date.ToString()), ("$checked", today.ToString())));
+    internal Task MarkAbsentAsync(string ocid, GameDate date, GameDate today) => Run(() =>
+    {
+        database.Execute(
+            "INSERT OR REPLACE INTO absent (ocid, date, checked) VALUES ($ocid, $date, $checked)",
+            ("$ocid", ocid), ("$date", date.ToString()), ("$checked", today.ToString()));
+        Interlocked.Increment(ref recordRevision);
+    });
 
     public Task<BackfillPlan> BackfillPlanAsync(string ocid, GameDate first, GameDate last, GameDate? today = null) => Run(() =>
     {

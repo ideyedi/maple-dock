@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -23,7 +24,7 @@ internal sealed partial class EquipmentModel : ObservableObject
     public partial string DifferenceText { get; private set; } = "";
 
     [ObservableProperty]
-    public partial IReadOnlyList<SlotCellModel> Slots { get; private set; } = [];
+    public partial ObservableCollection<SlotCellModel> Slots { get; private set; } = [];
 
     [ObservableProperty]
     public partial IReadOnlyList<StarforceBarModel> StarforceRows { get; private set; } = [];
@@ -69,7 +70,13 @@ internal sealed partial class EquipmentModel : ObservableObject
     {
         if (slot is null) return;
         SelectedSlot = slot;
-        Rebuild();
+        // 고른 표시가 달라진 칸만 바꾼다. 칸과 합계는 어느 칸을 골라도 그대로다.
+        for (var index = 0; index < Slots.Count; index++)
+        {
+            var isSelected = Slots[index].Slot == slot;
+            if (Slots[index].IsSelected != isSelected) Slots[index] = Slots[index] with { IsSelected = isSelected };
+        }
+        ShowSelected();
     }
 
     private void Rebuild()
@@ -129,7 +136,13 @@ internal sealed partial class EquipmentModel : ObservableObject
                 row.Delta > 0 ? ThemeBrushes.Maple : ThemeBrushes.Secondary)),
         ];
         HasOptionTotals = OptionTotalRows.Count > 0;
+        ShowSelected();
+    }
 
+    /// <summary>고른 칸의 상세와 프리셋 비교.</summary>
+    private void ShowSelected()
+    {
+        var items = equipment.Preset(Preset);
         var selectedItem = items.FirstOrDefault(candidate => candidate.Slot == SelectedSlot);
         SelectedDetail = selectedItem is null ? null : ItemDetail.From(selectedItem);
         EmptyDetailText = SelectedSlot is { } slot ? ItemEquipment.EmptyText(items, slot) : "장비를 고르면 옵션이 나옵니다.";
