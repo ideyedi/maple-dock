@@ -1,9 +1,12 @@
 // 강화 통계 화면. 받은 이력을 브라우저가 세어, 서버가 감춰 그려 둔 표를 채운다.
-import { count, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay } from "./enhancement-history.js";
+import { count, gearIn, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay } from "./enhancement-history.js";
 import { callNexon, labelOfKey, limitText, messageOf, receiveEach } from "./nexon.js";
 
 const RATE_WIDTH = 56;
 const BAR_HEIGHT = 56;
+/** 장비별 표에서 한 번에 보이는 줄. 데스크톱의 EnhancementModel.GearPageSize 와 같다. */
+const GEAR_PAGE = 60;
+const GRADE_CLASSES = { "레전드리": "legendary", "유니크": "unique", "에픽": "epic", "레어": "rare" };
 
 const screen = document.getElementById("enhancement");
 const part = name => screen.querySelector(`[data-part=${name}]`);
@@ -11,12 +14,14 @@ const periods = [...screen.querySelectorAll("[data-days]")];
 const picker = part("character");
 const fetchButton = part("fetch");
 const stopButton = part("stop");
+const moreGear = part("more-gear");
 const progress = screen.querySelector("progress");
 
 /** 받은 하루하루의 시도. 이 창에만 두고, 새로고침하거나 키를 지우면 사라진다. */
 let received = new Map();
 let period = 7;
 let character;
+let shownGear = GEAR_PAGE;
 let notice = "";
 /** 받는 중이면 멈추는 데 쓰는 것. */
 let fetching;
@@ -36,6 +41,7 @@ export function clear() {
     fetching = undefined;
     received = new Map();
     character = undefined;
+    shownGear = GEAR_PAGE;
     notice = "";
     for (const list of screen.querySelectorAll("[data-rows]")) list.replaceChildren();
     update();
@@ -98,7 +104,9 @@ function update() {
     screen.querySelector("#enhancement-none").hidden = !(isEmpty && left.length === 0);
     screen.querySelector("#enhancement-missing").hidden = !(isEmpty && left.length > 0);
     part("statistics").hidden = isEmpty;
-    if (!isEmpty) showStatistics(stats, days);
+    if (isEmpty) return;
+    showStatistics(stats, days);
+    showGear(gearIn(received, days, character));
 }
 
 function updateFetch(left) {
@@ -161,6 +169,15 @@ function showStatistics({ stars, sources, characters, perDay, scrollTries }, day
     });
 }
 
+function showGear(gear) {
+    part("gear").hidden = gear.length === 0;
+    fill("gear", gear.slice(0, shownGear), (row, { item, character, isAdditional, grade, stack, tries, lastUsed }) => {
+        write(row, [item, `${character} · ${isAdditional ? "에디셔널" : "잠재"}`, grade, stack, tries, shortDay(lastUsed)]);
+        if (grade) row.querySelector(".grade").classList.add(GRADE_CLASSES[grade]);
+    });
+    moreGear.textContent = gear.length > shownGear ? `장비 더 보기 (${gear.length - shownGear}개 남음)` : "";
+}
+
 /** 서버가 그려 둔 줄을 베껴 채운다. */
 function fill(name, items, show) {
     const list = screen.querySelector(`[data-rows=${name}]`);
@@ -179,14 +196,24 @@ const dimZero = (cell, number) => cell.classList.toggle("secondary", number === 
 screen.addEventListener("click", ({ target }) => {
     if (target === fetchButton) receive();
     else if (target === stopButton) fetching?.abort();
-    else if (target.dataset.days) {
+    else if (target === moreGear) {
+        const first = shownGear;
+        shownGear += GEAR_PAGE * 2;
+        update();
+        // 버튼이 없어지거나 저 아래로 밀리므로 새로 보인 첫 줄부터 이어 읽게 한다.
+        const row = screen.querySelector("[data-rows=gear]").children[first];
+        row.tabIndex = -1;
+        row.focus({ preventScroll: true });
+    } else if (target.dataset.days) {
         period = Number(target.dataset.days);
+        shownGear = GEAR_PAGE;
         notice = "";
         update();
     }
 });
 picker.addEventListener("change", () => {
     character = picker.selectedIndex === 0 ? undefined : picker.value;
+    shownGear = GEAR_PAGE;
     notice = "";
     update();
 });

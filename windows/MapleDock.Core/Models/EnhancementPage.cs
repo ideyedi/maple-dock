@@ -48,21 +48,40 @@ internal sealed record StarforceTry(
         json.OptionalText("upgrade_item") is { Length: > 0 } scroll ? scroll : null);
 }
 
+/// <param name="Time">`date_create` 그대로. 모두 한국 시각이라 글자로 견주어도 차례가 맞다.</param>
 /// <param name="Source">쓴 큐브의 이름이거나, 메소로 재설정한 잠재능력의 종류.</param>
-internal sealed record PotentialTry(string Id, string Date, string Character, string Source, bool IsGradeUp)
+/// <param name="Item">장비의 이름. 오지 않았으면 빈 글자.</param>
+/// <param name="Grade">바뀐 옵션의 등급. 없으면 빈 글자.</param>
+/// <param name="Stack">지금까지 쌓은 스택. 스택이 없는 큐브에도 0 이 온다.</param>
+internal sealed record PotentialTry(
+    string Id, string Date, string Time, string Character, string Source, bool IsGradeUp,
+    string Item, bool IsAdditional, string Grade, int Stack)
 {
     private static readonly string[] Grades = ["레어", "에픽", "유니크", "레전드리"];
 
-    public static PotentialTry Read(JsonElement json) => new(
-        json.Text("id"),
-        EnhancementPage.Day(json),
-        json.OptionalText("character_name") ?? "",
-        json.OptionalText("cube_type") is { Length: > 0 } cube ? cube : json.OptionalText("potential_type") is { Length: > 0 } type ? $"{type} 재설정" : "알 수 없음",
-        // 3회 재설정은 앞의 옵션이 같은 세 줄로 와서, 등급만 견주면 한 번 오른 것을 여러 번으로 셀 수 있다.
-        // 오르지 않은 줄의 결과는 "실패"다(실제 응답). 다른 문구는 확인하지 못해 앞뒤 옵션의 등급을 견준다.
-        json.OptionalText("item_upgrade_result") != "실패"
-            && (Rose(json, "before_potential_option", "after_potential_option")
-                || Rose(json, "before_additional_potential_option", "after_additional_potential_option")));
+    public static PotentialTry Read(JsonElement json)
+    {
+        // 큐브 이력에는 잠재능력의 종류가 없고, 바꾼 쪽의 옵션만 채워 온다(실제 응답).
+        var isAdditional = json.OptionalText("potential_type") is { Length: > 0 } kind
+            ? kind.Contains("에디셔널")
+            : json.OptionalItems("after_additional_potential_option", option => option) is { Count: > 0 };
+        var rank = Rank(json, isAdditional ? "after_additional_potential_option" : "after_potential_option");
+        return new(
+            json.Text("id"),
+            EnhancementPage.Day(json),
+            json.Text("date_create"),
+            json.OptionalText("character_name") ?? "",
+            json.OptionalText("cube_type") is { Length: > 0 } cube ? cube : json.OptionalText("potential_type") is { Length: > 0 } type ? $"{type} 재설정" : "알 수 없음",
+            // 3회 재설정은 앞의 옵션이 같은 세 줄로 와서, 등급만 견주면 한 번 오른 것을 여러 번으로 셀 수 있다.
+            // 오르지 않은 줄의 결과는 "실패"다(실제 응답). 다른 문구는 확인하지 못해 앞뒤 옵션의 등급을 견준다.
+            json.OptionalText("item_upgrade_result") != "실패"
+                && (Rose(json, "before_potential_option", "after_potential_option")
+                    || Rose(json, "before_additional_potential_option", "after_additional_potential_option")),
+            json.OptionalText("target_item") ?? "",
+            isAdditional,
+            rank > 0 ? Grades[rank - 1] : "",
+            json.FlexibleInteger("upgrade_guarantee_count") ?? 0);
+    }
 
     private static bool Rose(JsonElement json, string before, string after) =>
         Rank(json, before) is > 0 and var old && Rank(json, after) > old;

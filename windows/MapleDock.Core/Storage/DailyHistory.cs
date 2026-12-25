@@ -74,27 +74,42 @@ public sealed partial class SnapshotStore
     private void PrepareSummaries()
     {
         if (summariesReady) return;
-        if (database.FirstRow("PRAGMA user_version", row => row.GetInt32(0)) != SummaryVersion)
+        var isOld = database.FirstRow("PRAGMA user_version", row => row.GetInt32(0)) != SummaryVersion;
+        // 장비별 표의 값만 없으면 강화 이력만 다시 뽑는다. 번호를 올리면 몇 년치 장비까지 다시 풀어 훨씬 오래 걸린다.
+        var lacksGear = !HasColumn("potential_try", "item");
+        if (isOld || lacksGear)
         {
-            var keys = database.Rows(
-                "SELECT ocid, resource, date FROM record", row => (row.GetString(0), row.GetString(1), row.GetString(2)));
             database.InTransaction(() =>
             {
-                database.Execute("DROP TABLE daily");
-                database.Execute(DailyTable);
-                foreach (var (ocid, resource, date) in keys)
+                if (lacksGear)
                 {
-                    var stored = database.FirstRow(
-                        "SELECT body FROM record WHERE ocid = $ocid AND resource = $resource AND date = $date",
-                        row => row.Blob(0),
-                        ("$ocid", ocid), ("$resource", resource), ("$date", date))!;
-                    if (TryDecompress(stored) is { } body) SaveSummary(body, resource, ocid, date);
+                    foreach (var column in new[] { "time TEXT", "item TEXT", "additional INTEGER", "grade TEXT", "stack INTEGER" })
+                    {
+                        database.Execute($"ALTER TABLE potential_try ADD COLUMN {column}");
+                    }
                 }
+                if (isOld) RebuildDaily();
                 RecountEnhancements();
                 database.Execute($"PRAGMA user_version = {SummaryVersion}");
             });
         }
         summariesReady = true;
+    }
+
+    private void RebuildDaily()
+    {
+        var keys = database.Rows(
+            "SELECT ocid, resource, date FROM record", row => (row.GetString(0), row.GetString(1), row.GetString(2)));
+        database.Execute("DROP TABLE daily");
+        database.Execute(DailyTable);
+        foreach (var (ocid, resource, date) in keys)
+        {
+            var stored = database.FirstRow(
+                "SELECT body FROM record WHERE ocid = $ocid AND resource = $resource AND date = $date",
+                row => row.Blob(0),
+                ("$ocid", ocid), ("$resource", resource), ("$date", date))!;
+            if (TryDecompress(stored) is { } body) SaveSummary(body, resource, ocid, date);
+        }
     }
 
     private void SaveSummary(byte[] body, string resource, string ocid, string date)
