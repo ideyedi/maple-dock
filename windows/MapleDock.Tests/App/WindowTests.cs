@@ -257,6 +257,11 @@ public class WindowTests : StoreTests
         await app.Main.RefreshIfDayChangedAsync(now.AddDays(1));
         Assert.Equal("만료됨, D-7 / 2", Badges());
         Assert.Contains(nameof(CharacterModel.PageContent), names);
+        // 배지가 그대로면 남은 날만 바뀌고 탭 줄은 새로 놓지 않는다.
+        tabs = model.PageTabs;
+        await app.Main.RefreshIfDayChangedAsync(now.AddDays(2));
+        Assert.Equal("만료됨, D-6 / 2", Badges());
+        Assert.Same(tabs, model.PageTabs);
         // 창으로 돌아올 때와 다른 탭을 열 때도 지금에 맞춰 다시 센다.
         await app.Main.RefreshOldScheduleAsync();
         Assert.Equal("오늘 만료, D-8 / 1", Badges());
