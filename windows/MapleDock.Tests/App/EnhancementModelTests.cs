@@ -93,6 +93,26 @@ public class EnhancementModelTests : StoreTests
         Assert.False(model.ShowsFetchButton);
     }
 
+    [Fact]
+    public async Task 받다가_실패한_뒤에_키를_지우면_다시_받으라고_하지_않는다()
+    {
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(400, Stub.Error("OPENAPI00010")), new AppSettings { Account = "account" });
+        await app.Main.OpenAsync();
+        app.Main.Selected = app.PageRow(Destination.Enhancement);
+        var model = Assert.IsType<EnhancementModel>(app.Main.Detail);
+        await Until(() => model.ShowsFetchButton);
+        Assert.Equal("받아 둔 강화 이력이 없습니다", model.EmptyGuide!.Title);
+        model.FetchCommand.Execute(null);
+        await Until(() => model is { ShowsFetchButton: true, Notice: not null });
+
+        await app.Access.DeleteKeyAsync();
+        await model.LoadAsync();
+        Assert.Null(model.Notice);
+        // 받기 버튼을 누를 수 없으니 그것을 누르라고 하지 않는다.
+        Assert.False(model.CanFetch);
+        Assert.Equal("API 키를 넣어 주세요", model.EmptyGuide!.Title);
+    }
+
     [Theory]
     [InlineData(null, "연결하지 못했습니다", "네트워크를 확인하고 다시 받아 주세요.")]
     [InlineData("OPENAPI00010", "강화 이력을 불러오지 못했습니다", "넥슨 점검 중입니다.")]

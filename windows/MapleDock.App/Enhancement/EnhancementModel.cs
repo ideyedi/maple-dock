@@ -98,7 +98,7 @@ internal sealed partial class EnhancementModel : ObservableObject
     [ObservableProperty]
     public partial bool CanFetch { get; private set; }
 
-    /// <summary>받기가 멈추거나 실패한 까닭. 기간이나 캐릭터를 바꾸거나 다시 받을 때까지 남긴다.</summary>
+    /// <summary>받기가 멈추거나 실패한 까닭. 기간이나 캐릭터, 키를 바꾸거나 다시 받을 때까지 남긴다.</summary>
     [ObservableProperty]
     public partial string? Notice { get; private set; }
 
@@ -151,11 +151,9 @@ internal sealed partial class EnhancementModel : ObservableObject
         BuildPeriodTabs();
         this.access.PropertyChanged += async (_, change) =>
         {
-            if (change.PropertyName == nameof(ApiAccess.KeyRevision))
-            {
-                Notice = null;
-                await LoadAsync();
-            }
+            // 키를 지우거나 바꿨으면 이어서 받을 것이 없다.
+            Notice = null;
+            if (change.PropertyName == nameof(ApiAccess.KeyRevision)) await LoadAsync();
             SyncFetchControl();
         };
     }
@@ -305,7 +303,7 @@ internal sealed partial class EnhancementModel : ObservableObject
         HasStatistics = !empty;
         EmptyGuide = !empty ? null
             : isComplete ? new Guide("이 기간에는 강화하지 않았습니다")
-            : new Guide("받아 둔 강화 이력이 없습니다", "위의 이력 받기를 누르면 어제까지의 이력을 받아 옵니다.", GuideArt.History);
+            : Guide.ForKey(access.KeyState) ?? new Guide("받아 둔 강화 이력이 없습니다", "위의 이력 받기를 누르면 어제까지의 이력을 받아 옵니다.", GuideArt.History);
         if (empty)
         {
             // 앞서 보던 기간의 표가 빈 안내 옆에 남지 않게 한다.
