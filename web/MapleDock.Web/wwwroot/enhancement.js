@@ -1,5 +1,5 @@
 // 강화 통계 화면. 받은 이력을 브라우저가 세어, 서버가 감춰 그려 둔 표를 채운다.
-import { count, gearIn, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay, SOUL } from "./enhancement-history.js";
+import { count, gearIn, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay, SOUL, takeDay } from "./enhancement-history.js";
 import { callNexon, labelOfKey, limitText, messageOf, receiveEach } from "./nexon.js";
 import { includesSoul, setIncludesSoul } from "./picker.js";
 
@@ -62,10 +62,8 @@ async function receive() {
     // 하루치(많아야 세 건)씩 부른다. 한꺼번에 부르면 그동안 연 다른 탭이 끝까지 기다린다.
     while (plan.length > 0) {
         const { day } = plan[0];
-        const next = plan.findIndex(item => item.day !== day);
-        const kinds = plan.splice(0, next < 0 ? plan.length : next).map(({ kind }) => kind);
         const { failure } = await receiveEach(
-            kinds,
+            takeDay(plan).map(({ kind }) => kind),
             (kind, stopping) => receiveDay(kind, day, path => callNexon(path, mine.signal, { stopping, isBackground: true })),
             (kind, tries) => {
                 into.set(keyOf(kind, day), tries);

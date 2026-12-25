@@ -27,6 +27,13 @@ export const missing = (received, days, includesSoul = false) => [KINDS, include
     .flatMap(kinds => days.toReversed().flatMap(day => kinds.map(kind => ({ kind, day }))))
     .filter(({ kind, day }) => !received.has(keyOf(kind, day)));
 
+/** 계획의 앞에서 함께 부를 하루치를 떼어 낸다. 소울 잠재능력은 같은 날이어도 나머지와 함께 부르지 않는다. */
+export function takeDay(plan) {
+    const [first] = plan;
+    const next = plan.findIndex(({ kind, day }) => day !== first.day || (kind === SOUL) !== (first.kind === SOUL));
+    return plan.splice(0, next < 0 ? plan.length : next);
+}
+
 /** 하루의 한 종류를 끝까지 받는다. call 은 주소를 받아 응답 글자를 돌려준다. */
 export async function receiveDay(kind, day, call) {
     const tries = new Map();

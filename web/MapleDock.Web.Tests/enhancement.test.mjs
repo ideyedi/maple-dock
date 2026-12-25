@@ -1,7 +1,7 @@
 // 강화 이력을 세는 규칙. 자료와 기대값은 데스크톱의 EnhancementTests.cs 와 같다. 한쪽을 바꾸면 다른 쪽도 고친다.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { count, gearIn, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay, SOUL } from "../MapleDock.Web/wwwroot/enhancement-history.js";
+import { count, gearIn, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay, SOUL, takeDay } from "../MapleDock.Web/wwwroot/enhancement-history.js";
 
 const DAY = "2026-12-21";
 
@@ -162,6 +162,19 @@ test("소울 잠재능력은 고른 때만 맨 뒤에 받는다", async () => {
         return page(SOUL, []);
     }));
     assert.equal(missing(received, [DAY], true).length, 0);
+});
+
+test("하루치씩 떼어 부르고, 소울 잠재능력은 같은 날의 나머지와 묶지 않는다", () => {
+    const EVE = "2026-12-20";
+    const parts = plan => {
+        const taken = [];
+        while (plan.length > 0) taken.push(takeDay(plan).map(({ kind, day }) => keyOf(kind, day)));
+        return taken;
+    };
+    const rest = day => ["starforce", "cube", "potential"].map(kind => keyOf(kind, day));
+    assert.deepEqual(parts(missing(new Map(), [EVE, DAY])), [rest(DAY), rest(EVE)]);
+    // 가장 최근 날만 남으면 그날의 나머지 바로 뒤에 그날의 소울 잠재능력이 온다.
+    assert.deepEqual(parts(missing(new Map(rest(EVE).map(key => [key, []])), [EVE, DAY], true)), [rest(DAY), [keyOf(SOUL, DAY)], [keyOf(SOUL, EVE)]]);
 });
 
 test("소울 잠재능력에서 모르는 결과는 세지 않고 온 글을 적는다", async () => {
