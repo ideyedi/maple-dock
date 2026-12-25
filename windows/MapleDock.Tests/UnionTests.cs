@@ -60,11 +60,16 @@ public class UnionTests : StoreTests
     [Theory]
     [InlineData("보스 몬스터 공격 시 데미지 40% 증가", "보스 몬스터 공격 시 데미지 증가", "40%")]
     [InlineData("최대 HP +10,000", "최대 HP", "+10,000")]
-    // 수치가 없거나 여럿이거나 글자에 붙어 있으면 온 그대로 둔다.
+    // 수치가 여럿이면 온 차례대로 적는다.
+    [InlineData("올스탯 20, 최대 HP/MP 1,000 증가", "올스탯, 최대 HP/MP 증가", "20, 1,000")]
+    [InlineData("올스탯 20, 최대 HP 증가", "올스탯, 최대 HP 증가", "20")]
+    // 수치가 없거나 글자에 붙어 있으면 온 그대로 둔다.
     [InlineData("시험 효과", "시험 효과", "있음")]
-    [InlineData("올스탯 20, 최대 HP/MP 1000 증가", "올스탯 20, 최대 HP/MP 1000 증가", "있음")]
     [InlineData("5초마다 회복", "5초마다 회복", "있음")]
+    [InlineData("5초마다 HP 100 회복", "5초마다 HP 100 회복", "있음")]
+    [InlineData("시험 1,00 증가", "시험 1,00 증가", "있음")]
     [InlineData("75", "75", "있음")]
+    [InlineData("75, 80", "75, 80", "있음")]
     public void 읽지_못한_효과는_버리지_않고_온_그대로_보인다(string text, string name, string value)
     {
         var raider = Read(CharacterResource.UnionRaider, $$"""{"union_state_stat":["{{text}}"],"union_raider_stat":[]}""");
@@ -91,6 +96,42 @@ public class UnionTests : StoreTests
         Assert.Equal(["프리셋 1 적용 중: 올스탯 증가=150 · Lv.10, 시험 효과=있음", "프리셋 2: 올스탯 증가=75 · Lv.5, 시험 효과=-"], Lines(artifact.Effects));
         // 바깥의 값이 아니라 적용 중인 프리셋의 것이다.
         Assert.Equal((3, "아티팩트 AP 3 남음", true), (artifact.RemainingAp, artifact.RemainingText, artifact.HasRemaining));
+    }
+
+    [Fact]
+    public void 수치가_둘인_효과도_레벨이_다르면_같은_줄에서_견준다()
+    {
+        var artifact = Read(CharacterResource.UnionArtifact, """
+            {"use_preset_no":1,"union_artifact_effect":[],
+             "union_artifact_preset_1":{"union_artifact_effect":[{"name":"올스탯 150, 최대 HP/MP 7500 증가","level":10},{"name":"공격력 30, 마력 30 증가","level":10}]},
+             "union_artifact_preset_2":{"union_artifact_effect":[{"name":"공격력 15, 마력 15 증가","level":5},{"name":"올스탯 75, 최대 HP/MP 3750 증가","level":5}]} }
+            """);
+        Assert.Equal(
+            ["프리셋 1 적용 중: 올스탯, 최대 HP/MP 증가=150, 7500 · Lv.10, 공격력, 마력 증가=30, 30 · Lv.10", "프리셋 2: 올스탯, 최대 HP/MP 증가=75, 3750 · Lv.5, 공격력, 마력 증가=15, 15 · Lv.5"],
+            Lines(artifact.Effects));
+    }
+
+    [Fact]
+    public void 적용_중인_프리셋이_비어_와도_몇_번인지_적는다()
+    {
+        var artifact = Read(CharacterResource.UnionArtifact, """
+            {"use_preset_no":3,"union_artifact_effect":[],"union_artifact_preset_1":{"union_artifact_effect":[{"name":"올스탯 15 증가","level":1}]},
+             "union_artifact_preset_2":{"union_artifact_effect":[]},"union_artifact_preset_3":{"union_artifact_effect":[],"union_artifact_remain_ap":12} }
+            """);
+        Assert.Equal(["프리셋 1"], artifact.Effects.Shown.Select(preset => preset.Title));
+        Assert.Equal(("비어 온 프리셋: 2번, 3번(적용 중)", 12), (artifact.Effects.EmptyText, artifact.RemainingAp));
+    }
+
+    [Theory]
+    // 적용 중인 효과가 그 번호의 프리셋과 다르면 AP 도 바깥의 것을 쓴다.
+    [InlineData(5, 0), InlineData(1, 7)]
+    public void 효과에서_믿지_않은_번호는_AP_에서도_믿지_않는다(int applied, int expected)
+    {
+        var artifact = Read(CharacterResource.UnionArtifact, $$"""
+            {"use_preset_no":1,"union_artifact_effect":[{"name":"데미지 {{applied}}.00% 증가","level":{{applied}}}],"union_artifact_remain_ap":0,
+             "union_artifact_preset_1":{"union_artifact_effect":[{"name":"데미지 1.00% 증가","level":1}],"union_artifact_remain_ap":7} }
+            """);
+        Assert.Equal(expected, artifact.RemainingAp);
     }
 
     [Theory]

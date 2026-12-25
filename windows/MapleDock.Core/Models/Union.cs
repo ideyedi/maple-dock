@@ -69,11 +69,12 @@ public sealed record UnionArtifact(UnionPresets Effects, int? RemainingAp)
             .Where(preset => preset.Json is not null)
             .Select(preset => (preset.Number, Json: preset.Json!.Value))
             .ToList();
-        // 바깥의 값도 잔여 AP 지만, 프리셋마다 따로 오므로 적용 중인 프리셋의 것을 먼저 본다.
-        var applied = presets.Where(preset => preset.Number == active).Select(preset => preset.Json.FlexibleInteger("union_artifact_remain_ap")).FirstOrDefault();
-        return new UnionArtifact(
-            UnionPresets.Compare(active, ReadEffects(json), presets.Select(preset => ((int?)preset.Number, ReadEffects(preset.Json)))),
-            applied ?? json.FlexibleInteger("union_artifact_remain_ap"));
+        var effects = UnionPresets.Compare(active, ReadEffects(json), presets.Select(preset => ((int?)preset.Number, ReadEffects(preset.Json))));
+        // 바깥의 값도 잔여 AP 지만, 프리셋마다 따로 오므로 적용 중인 프리셋의 것을 먼저 본다. 효과에서 번호를 믿지 않았으면 여기서도 믿지 않는다.
+        var applied = effects.Shown.Any(preset => preset is { Number: null, IsActive: true })
+            ? null
+            : presets.Where(preset => preset.Number == active).Select(preset => preset.Json.FlexibleInteger("union_artifact_remain_ap")).FirstOrDefault();
+        return new UnionArtifact(effects, applied ?? json.FlexibleInteger("union_artifact_remain_ap"));
     }
 
     private static List<UnionEffect> ReadEffects(JsonElement json) =>
@@ -96,7 +97,7 @@ public sealed record UnionChampion(IReadOnlyList<string> Badges)
 
 /// <summary>효과 하나.</summary>
 /// <param name="Name">"보스 몬스터 공격 시 데미지 증가"처럼 수치를 뺀 글. 수치를 가려내지 못하면 온 그대로다.</param>
-/// <param name="Value">"40%"나 "150 · Lv.10". 수치를 가려내지 못했으면 "있음", 그 프리셋에 없으면 "-".</param>
+/// <param name="Value">"40%"나 "150, 7500 · Lv.10". 수치를 가려내지 못했으면 "있음", 그 프리셋에 없으면 "-".</param>
 public sealed partial record UnionEffect(string Name, string Value)
 {
     private const string Included = "있음", Missing = "-";
@@ -106,21 +107,19 @@ public sealed partial record UnionEffect(string Name, string Value)
 
     internal static UnionEffect MissingOf(string name) => new(name, Missing);
 
-    /// <summary>수치가 하나뿐일 때만 떼어 낸다. "올스탯 20, 최대 HP 1000 증가"처럼 여럿이면 무엇의 수치인지 가를 수 없다.</summary>
+    /// <summary>수치를 떼어 내 레벨만 다른 같은 효과가 같은 이름이 되게 한다. "올스탯 20, 최대 HP 1000 증가"처럼 여럿이면 온 차례대로 "20, 1000"으로 적는다.</summary>
     internal static UnionEffect From(string text, int? level = null)
     {
         var grade = level is { } number ? $"Lv.{number}" : null;
-        if (Number().Match(text) is { Success: true } match)
-        {
-            var name = string.Join(' ', text.Remove(match.Index, match.Length).Split(' ', StringSplitOptions.RemoveEmptyEntries));
-            if (name.Length > 0 && !name.Any(char.IsDigit)) return new(name, grade is null ? match.Value : $"{match.Value} · {grade}");
-        }
-        return new(text, grade ?? Included);
+        var name = string.Join(' ', Number().Replace(text, "").Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        var numbers = string.Join(", ", Number().Matches(text).Select(match => match.Groups["value"].Value));
+        if (numbers.Length == 0 || !name.Any(char.IsLetter) || name.Any(char.IsDigit)) return new(text, grade ?? Included);
+        return new(name, grade is null ? numbers : $"{numbers} · {grade}");
     }
 
     internal static string ReadText(JsonElement json) => json.ValueKind == JsonValueKind.String ? json.GetString()! : throw new JsonException("효과: 글자가 아닌 값");
 
-    [GeneratedRegex(@"(?<!\S)[+-]?[0-9][0-9,]*(\.[0-9]+)?%?(?!\S)")]
+    [GeneratedRegex(@"(^|\s+)(?<value>[+-]?[0-9]+(,[0-9]{3})*(\.[0-9]+)?%?)(?=[\s,]|$)", RegexOptions.ExplicitCapture)]
     private static partial Regex Number();
 }
 
@@ -154,7 +153,8 @@ public sealed record UnionPresets(IReadOnlyList<UnionPreset> Shown, string? Empt
         if (applied.Count > 0 && !filled.Any(preset => preset.IsActive)) filled.Insert(0, new UnionPreset(null, true, applied));
 
         var names = filled.SelectMany(preset => preset.Effects).Select(effect => effect.Name).Distinct(StringComparer.Ordinal).ToList();
-        var empty = all.Where(preset => preset.Effects.Count == 0 && preset.Number is not null).Select(preset => $"{preset.Number}번").ToList();
+        var empty = all.Where(preset => preset.Effects.Count == 0 && preset.Number is not null)
+            .Select(preset => applied.Count == 0 && preset.Number == active ? $"{preset.Number}번(적용 중)" : $"{preset.Number}번").ToList();
         return new UnionPresets(
             [.. filled.Select(preset => preset with { Effects = [.. names.Select(name => Row(preset.Effects, name))] })],
             filled.Count == 0 || empty.Count == 0 ? null : $"비어 온 프리셋: {string.Join(", ", empty)}");
