@@ -345,6 +345,20 @@ public class CharacterModelTests : StoreTests
     }
 
     [AvaloniaFact]
+    public async Task 일정_탭을_보는_동안_계정의_캐릭터로_밝혀지면_바로_받는다()
+    {
+        var server = Replying(name => name == "character-state" ? (200, Boss) : null);
+        var model = await Model(server, Open());
+        model.IsManual = true;
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        Assert.IsType<Guide>(model.PageContent);
+        model.IsManual = false;
+        await Until(() => model.PageContent is SchedulerModel);
+        Assert.Single(Calls(server), "character-state");
+    }
+
+    [AvaloniaFact]
     public async Task 어제_받은_일정만_있으면_이상이_없다고_단정하지_않는다()
     {
         var store = Open();

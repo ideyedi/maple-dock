@@ -651,6 +651,12 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         BuildPageTabs();
     }
 
+    /// <summary>일정 탭을 보는 동안 계정을 불러와 그 계정의 캐릭터로 밝혀졌으면 이제 받는다.</summary>
+    partial void OnIsManualChanged(bool value)
+    {
+        if (!value) _ = RefreshOldScheduleAsync();
+    }
+
     partial void OnBasicChanged(LatestSnapshot<CharacterBasic>? oldValue, LatestSnapshot<CharacterBasic>? newValue)
     {
         // 기본 정보가 없어 열지 못한 성장 탭을 보고 있었으면 이제 연다.
