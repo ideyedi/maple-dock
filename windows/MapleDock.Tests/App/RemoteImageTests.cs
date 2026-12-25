@@ -46,6 +46,77 @@ public class RemoteImageTests
     }
 
     [AvaloniaFact]
+    public async Task 한_명의_탭을_보고_카드로_돌아와도_카드의_그림을_다시_받지_않는다()
+    {
+        var before = RemoteImage.Client;
+        var server = new ImageServer(Dot);
+        RemoteImage.Client = RemoteImage.CreateClient(server);
+        try
+        {
+            await Show("card", 98);
+            // 한 명마다 다른 그림을 써서, 모두 더하면 두는 수를 훌쩍 넘는다.
+            for (var person = 0; person < 4; person++)
+            {
+                await Show($"person{person}", 136);
+                await Show("card", 98);
+                Assert.Equal(98 + 136 * (person + 1), server.Calls);
+            }
+            // 오래 안 쓴 것은 빠져 다시 받는다.
+            await Show("person0", 1);
+            Assert.Equal(98 + 136 * 4 + 1, server.Calls);
+        }
+        finally
+        {
+            RemoteImage.Client = before;
+        }
+
+        static async Task Show(string kind, int count)
+        {
+            RemoteImage[] images = [.. Enumerable.Range(0, count).Select(number => new RemoteImage { Address = new Uri($"https://open.api.nexon.com/{kind}/{number}.png") })];
+            await Settle(() => images.All(image => image.Source is not null));
+            Assert.All(images, image => Assert.NotNull(image.Source));
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task 받는_중인_그림은_함께_기다리고_받지_못한_그림은_다음에_다시_받는다()
+    {
+        var before = RemoteImage.Client;
+        var server = new ImageServer(Dot) { IsDown = true };
+        RemoteImage.Client = RemoteImage.CreateClient(server);
+        try
+        {
+            await Show(isMissing: true);
+            Assert.Equal(1, server.Calls);
+            server.IsDown = false;
+            await Show(isMissing: false);
+            await Show(isMissing: false);
+            Assert.Equal(2, server.Calls);
+        }
+        finally
+        {
+            RemoteImage.Client = before;
+        }
+
+        static async Task Show(bool isMissing)
+        {
+            RemoteImage[] images = [.. Enumerable.Range(0, 3).Select(_ => new RemoteImage { Address = new Uri("https://open.api.nexon.com/together.png") })];
+            Assert.All(images, image => Assert.False(image.IsMissing));
+            await Settle(() => images.All(image => image.IsMissing || image.Source is not null));
+            Assert.All(images, image => Assert.Equal(isMissing, image.IsMissing));
+        }
+    }
+
+    private static async Task Settle(Func<bool> isDone)
+    {
+        for (var i = 0; i < 500 && !isDone(); i++)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task 보스_그림은_받지_못했을_때만_다시_받는다()
     {
         const string boss = "시즌 보스 힐데";

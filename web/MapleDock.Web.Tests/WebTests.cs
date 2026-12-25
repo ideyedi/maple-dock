@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -133,6 +134,20 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         var (response, text) = await Post("overview", Responses(("stat", Fixture("stat")), ("item-equipment", gear)));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal((await Post("overview", Responses(("stat", Fixture("stat"))))).Text, text);
+    }
+
+    /// <summary>장비 프리셋이 없던 때(2024-01-19 전)의 장비. 이날 보기에서도 같다.</summary>
+    [Theory]
+    [InlineData(false), InlineData(true)]
+    public async Task 프리셋이_없던_때의_장비는_프리셋_1_로_그린다(bool isPast)
+    {
+        var old = JsonNode.Parse(Fixture("item-equipment"))!.AsObject();
+        foreach (var name in new[] { "preset_no", "item_equipment_preset_1", "item_equipment_preset_2", "item_equipment_preset_3" }) old[name] = null;
+        var body = Responses(("item-equipment", old.ToJsonString()));
+        var (response, text) = await Post("equipment", isPast ? body.Insert(1, "\"is-past\":true,") : body);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(["프리셋 1 적용 중", "프리셋 2", "프리셋 3"], Values(text, "class=\"choice\"[^>]*>([^<]*)<"));
+        Assert.Equal(old["item_equipment"]!.AsArray().Count, Values(text, "role=\"radio\"[^>]* data-item=\"([^\"]*)\"").Count());
     }
 
     /// <summary>프리셋마다 든 장비. 자리와 이름 말고는 넘긴 것만 채운다.</summary>

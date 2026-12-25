@@ -630,6 +630,20 @@ test("그 자료만의 오류를 가린다", async () => {
     }
 });
 
+test("오래 접속하지 않은 캐릭터는 기본 정보의 이름이 null 로 오고, 지난 날의 것은 그대로 돌려준다", async () => {
+    const body = '{"date":null,"character_name":null,"character_level":null}', { signal } = new AbortController();
+    const reply = async path => {
+        replies = [{ status: 200, body }];
+        const answer = callNexon(path, signal).catch(error => error);
+        await pass(1500);
+        return answer;
+    };
+    const failure = await reply(`character/basic?ocid=${OCID}`);
+    assert.deepEqual([messageOf(failure), failure.isLimited], ["오래 접속하지 않아 넥슨에 정보가 없는 캐릭터입니다.", true]);
+    assert.equal(await reply(`character/basic?ocid=${OCID}&date=2026-12-01`), body);
+    assert.equal(await reply(`character/stat?ocid=${OCID}`), body);
+});
+
 test("보낸 뒤 15초 동안 오지 않으면 끊고, 기다린 시간은 세지 않는다", async () => {
     const answer = globalThis.fetch;
     globalThis.fetch = (url, options) => names() === "" ? (answer(url, options).catch(() => {}), new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(options.signal.reason)))) : answer(url, options);
