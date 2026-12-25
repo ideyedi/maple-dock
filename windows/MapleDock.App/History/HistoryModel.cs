@@ -81,14 +81,18 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     }
 
     /// <summary>탭을 열 때마다 부른다. 읽은 뒤로 달라진 기록이 없으면 보이던 줄을 그대로 둔다. 새로 만들면 모든 줄을 두 번 그린다.</summary>
-    public async Task LoadAsync()
+    /// <param name="today">null 이면 지금 날짜.</param>
+    public async Task LoadAsync(GameDate? today = null)
     {
-        var current = (store.RecordRevision, GameDate.Containing(DateTimeOffset.UtcNow));
+        // 읽는 사이에 쓴 기록은 다음에 열 때 읽도록, 읽기 전의 수를 적어 둔다.
+        var current = (store.RecordRevision, Today: today ?? GameDate.Containing(DateTimeOffset.UtcNow));
         if (loaded == current) return;
         try
         {
-            logs = await store.DayLogsAsync(ocid);
-            missing = await store.PowerDetailDaysAsync(ocid);
+            var days = await store.DayLogsAsync(ocid);
+            var details = await store.PowerDetailDaysAsync(ocid, current.Today);
+            // 읽기가 겹쳐도 보이는 줄과 loaded 가 어긋나지 않게 기다린 뒤에 한꺼번에 바꾼다.
+            (logs, missing) = (days, details);
             IsEmpty = logs.Count == 0;
             HasRows = logs.Count > 0;
             Presets.Update(PresetPower.Choices(logs.Select(log => log.Record)));
