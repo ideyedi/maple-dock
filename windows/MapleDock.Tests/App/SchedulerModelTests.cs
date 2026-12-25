@@ -216,9 +216,50 @@ public class SchedulerModelTests
         Assert.Equal(expected, new BossCutModel(BossTable.Current, State with { Power = power }, job, default).Warning is not null);
 
     [Theory]
-    [InlineData(35_064_700, 2, "3,500만"), InlineData(99_600_000, 2, "1억"), InlineData(142_160_000, 2, "1.4억"), InlineData(1_240_000_000, 2, "12억")]
-    [InlineData(123_460_000, 4, "1.235억"), InlineData(30_019_527, 4, "3,002만"), InlineData(4_310_000, 2, "430만"), InlineData(12_000, 2, "1만")]
-    public void 전투력은_어림한_만큼만_보인다(long power, int digits, string expected) => Assert.Equal(expected, BossCutModel.PowerLabel(power, digits));
+    [InlineData(35_064_700, "3,600만"), InlineData(35_000_000, "3,500만"), InlineData(99_600_000, "1억"), InlineData(142_160_000, "1.5억")]
+    [InlineData(1_240_000_000, "13억"), InlineData(4_310_000, "440만"), InlineData(12_000, "2만")]
+    public void 필요_전투력은_두_자리로_올려_보인다(long power, string expected) =>
+        Assert.Equal(expected, BossCutModel.PowerLabel(power, 2, MidpointRounding.ToPositiveInfinity));
+
+    [Theory]
+    [InlineData(123_460_000, "1.234억"), InlineData(30_019_527, "3,001만"), InlineData(37_999_999, "3,799만"), InlineData(38_000_000, "3,800만")]
+    public void 내_전투력은_네_자리로_내려_보인다(long power, string expected) =>
+        Assert.Equal($"내 전투력 {expected}", Cut(State with { Power = power }).PowerText);
+
+    [Theory]
+    [InlineData(38_100_000, 47_200_000, "3,900만~4,800만"), InlineData(99_600_000, 124_000_000, "1억~1.3억")]
+    // 어림하고 나면 같아질 수 있다.
+    [InlineData(38_100_000, 38_900_000, "3,900만"), InlineData(10_100, 12_400, "2만")]
+    public void 앞값과_뒷값이_같아지면_하나만_적는다(long low, long high, string expected) =>
+        Assert.Equal(expected, BossCutModel.Range(new BossCut(low, high, BossVerdict.Varies)));
+
+    /// <summary>보이는 숫자끼리 견주어 앞값을 넘겼는데 "빠듯함"이라고 적으면 틀린 것으로 보인다.</summary>
+    [Fact]
+    public void 보이는_내_전투력이_보이는_앞값_이상이면_어느_보스도_빠듯함이나_부족이_아니다()
+    {
+        var checkedRows = 0;
+        foreach (var boss in BossTable.Current.Bosses)
+        {
+            var entry = new SchedulerEntry(boss.Name, null, boss.Difficulty, "bossWeekly", null, true, null, null, null, false);
+            for (var ignore = 90; ignore <= 98; ignore++)
+            {
+                var state = new CombatState(295, ignore, 1500, 800, 1);
+                foreach (var row in Cut(state).Cell(entry)!.Rows)
+                {
+                    var low = Number(row.Range.Split('~')[0]);
+                    Assert.True(At(low).Verdict is BossVerdict.Ample or BossVerdict.Varies, $"{boss.Name} {boss.Difficulty} {row.Range}");
+                    // 앞값에 1 이라도 모자라면 내 전투력도 앞값보다 작게 보여야 한다.
+                    Assert.True(Number(Cut(state with { Power = low - 1 }).PowerText["내 전투력 ".Length..]) < low, row.Range);
+                    checkedRows++;
+
+                    BossCutRow At(long power) => Cut(state with { Power = power }).Cell(entry)!.Rows.Single(same => same.Doping == row.Doping);
+                }
+            }
+        }
+        Assert.True(checkedRows > 500);
+
+        static long Number(string text) => (long)(decimal.Parse(text[..^1], System.Globalization.CultureInfo.InvariantCulture) * (text[^1] == '억' ? 100_000_000 : 10_000));
+    }
 
     [Fact]
     public void 스탯이_없으면_보스컷을_보이지_않는다()
