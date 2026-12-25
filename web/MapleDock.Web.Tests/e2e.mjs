@@ -427,8 +427,8 @@ await forget(); await submit(KEY); await until(`${screen} === "character"`); awa
 
 // 캐릭터 그림. 앞 캐릭터의 그림이 늦게 와 섞이지 않게 다 받고 센다.
 await until(`document.querySelector("#panel-overview .look").naturalWidth === 300`); nexon.looks.length = 0; await go(23); await until(`document.querySelector("#panel-overview .look").naturalWidth === 300`); await click("#switcher"); await loaded(); await sleep(200);
-// 카드는 같은 주소를 그냥 부른다. 가짜 서버는 오래 두라고 하지 않아 다시 올 수 있다.
-ok("그림은 그냥 받은 뒤 CORS 로 받고, 카드도 보임", /^23,23 CORS(,23)?$/.test(nexon.looks.join()) && await ev(`(() => { const look = document.querySelector('${card(23)} .look'); return !look.hidden && look.naturalWidth === 300; })()`), nexon.looks.join());
+// 카드는 같은 주소를 그냥 부른다. 앞서 연 캐릭터의 카드도 그렇다. 가짜 서버는 오래 두라고 하지 않아 다시 올 수 있다.
+ok("그림은 그냥 받은 뒤 CORS 로 받고, 카드도 보임", /^23,23 CORS(,23)?$/.test(nexon.looks.filter(look => look.startsWith("23")).join()) && await ev(`(() => { const look = document.querySelector('${card(23)} .look'); return !look.hidden && look.naturalWidth === 300; })()`), nexon.looks.join());
 nexon.looks.length = 0; nexon.cdn.delete("24"); nexon.noImage = 24; await click(`${card(24)} .pick`); await until(`document.querySelector("#panel-overview h2")?.textContent === "시험24"`); await loaded(); await sleep(300); ok("빈 그림은 배너에 두지 않고 CORS 로 다시 부르지 않음", nexon.looks.join() === "24,24 A00.1" && await ev(`document.querySelector("#panel-overview .look").hidden`), nexon.looks.join()); await shot("no-image-1200");
 await click("#switcher"); ok("카드는 직업 그림 그대로", await ev(`document.querySelector('${card(24)} .look').hidden && !document.querySelector('${card(24)} .job').hidden`)); nexon.noImage = undefined;
 nexon.corsLook = false; await click(`${card(22)} .pick`); await loaded(); ok("CORS 로만 빈 그림이 와도 캐릭터가 섬", await until(`(() => { const look = document.querySelector("#panel-overview .look"); return look.naturalWidth === 300 && !look.hidden && !look.crossOrigin; })()`)); nexon.corsLook = true;
