@@ -95,12 +95,12 @@ public sealed partial class SnapshotStore
     private void ResetOldSummaries()
     {
         if (database.FirstRow("PRAGMA user_version", row => row.GetInt32(0)) == SummaryVersion) return;
-        foreach (var (column, type) in new[] { ("time", "TEXT"), ("item", "TEXT"), ("additional", "INTEGER"), ("grade", "TEXT"), ("stack", "INTEGER") })
-        {
-            AddColumnIfMissing("potential_try", column, type);
-        }
         database.InTransaction(() =>
         {
+            foreach (var (column, type) in new[] { ("time", "TEXT"), ("item", "TEXT"), ("additional", "INTEGER"), ("grade", "TEXT"), ("stack", "INTEGER") })
+            {
+                AddColumnIfMissing("potential_try", column, type);
+            }
             database.Execute("DROP TABLE daily");
             database.Execute(DailyTable);
             database.Execute("DELETE FROM summary_pending");

@@ -24,6 +24,22 @@ public sealed partial class SnapshotStore : IDisposable
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         database = new SqliteDatabase(path);
+        try
+        {
+            // 문장마다 따로 적으면 새 파일을 만들 때 디스크를 열 번 넘게 비운다. 도중에 실패하면 파일은 열기 전 그대로 남는다.
+            database.InTransaction(CreateTables);
+            ResetOldSummaries();
+            CountOldTriesAgain();
+        }
+        catch
+        {
+            database.Dispose();
+            throw;
+        }
+    }
+
+    private void CreateTables()
+    {
         database.Execute("""
             CREATE TABLE IF NOT EXISTS record (
                 ocid TEXT NOT NULL, resource TEXT NOT NULL, date TEXT NOT NULL,
@@ -48,8 +64,6 @@ public sealed partial class SnapshotStore : IDisposable
         // 소울 잠재능력에서 뜻을 모르는 결과. 앞서 받은 이력에는 없어 다시 뽑지 않는다.
         AddColumnIfMissing("potential_try", "result", "TEXT");
         database.Execute(PendingTable);
-        ResetOldSummaries();
-        CountOldTriesAgain();
     }
 
     public void Dispose()
