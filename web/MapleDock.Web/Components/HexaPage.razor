@@ -6,7 +6,7 @@
         <div class="scroll" tabindex="0" role="group" aria-label="HEXA">
             <div class="sections">
                 @StatSection("적용 중인 HEXA 스탯", Stat?.ActiveCores)
-                @foreach (var group in CoreGroups)
+                @foreach (var group in Matrix?.GroupCores() ?? [])
                 {
                     <section>
                         <div class="tile-line"><h3>@group.Title</h3><span class="secondary number">@(group.Cores.Count)개</span></div>
@@ -36,8 +36,6 @@
 </div>
 
 @code {
-    private static readonly string[] Types = ["스킬 코어", "마스터리 코어", "강화 코어", "공용 코어"];
-
     [Parameter, EditorRequired]
     public required CharacterBasic Basic { get; set; }
 
@@ -52,13 +50,6 @@
     /// <summary>풀지 못한 응답의 이름. 브라우저가 알림 띠에 알린다.</summary>
     [Parameter]
     public string? Unreadable { get; set; }
-
-    private IEnumerable<(string Title, List<HexaCore> Cores)> CoreGroups =>
-        from core in Matrix?.Cores ?? []
-        let known = Array.IndexOf(Types, core.Type)
-        group core by known < 0 ? Types.Length : known into cores
-        orderby cores.Key
-        select (cores.Key < Types.Length ? Types[cores.Key] : "기타", cores.ToList());
 
     private static RenderFragment? StatSection(string title, IReadOnlyList<HexaStatCore>? cores) => cores is not { Count: > 0 } ? null :
         @<section>

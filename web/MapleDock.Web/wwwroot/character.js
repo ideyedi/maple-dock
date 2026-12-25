@@ -247,7 +247,7 @@ const isBehind = (mine, page, how) => page === "skills"
     ? !mine.skills?.isComplete()
     : wantedOf(mine, page, how).length > 0 || isChanged(mine, page, mine.responses);
 
-/** 앞의 받기가 끝나기를 기다렸다가 받는다. 다른 캐릭터로 옮겨 갔으면 늦게 온 것을 버린다. how 는 wantedOf 에 넘긴다. 유니온은 세팅 탭의 것과 따로 센다. */
+/** 앞의 받기가 끝나기를 기다렸다가 받는다. 스킬은 껍데기까지만 차례를 쓴다. 다른 캐릭터로 옮겨 갔으면 늦게 온 것을 버린다. how 는 wantedOf 에 넘긴다. 유니온은 세팅 탭의 것과 따로 센다. */
 function fetchPage(page, how = {}) {
     const mine = view;
     if (page in MODULES && !(page in loaded)) {
@@ -258,11 +258,11 @@ function fetchPage(page, how = {}) {
     if (mine.fetching.has(work)) return;
     mine.fetching.add(work);
     mine.error = mine.brief = undefined;
-    mine.turn = mine.turn.then(async () => {
+    mine.turn = mine.turn.then(() => new Promise(async release => {
         try {
             // 저절로 받을 때는, 차례가 왔을 때 다른 탭을 보고 있으면 부르지 않는다.
             if (mine !== view || !how.isRefresh && mine.page !== page) return;
-            await (page === "skills" ? receiveSkills : receive)(mine, page, how);
+            await (page === "skills" ? receiveSkills(mine, page, how, release) : receive(mine, page, how));
         } catch (error) {
             if (mine !== view) return;
             if (error.isKeyRejected) {
@@ -274,8 +274,9 @@ function fetchPage(page, how = {}) {
         } finally {
             mine.fetching.delete(work);
             if (mine === view) update();
+            release();
         }
-    });
+    }));
 }
 
 /** 받은 것까지 그린 뒤에 오류를 던진다. */
@@ -302,17 +303,18 @@ async function receive(mine, page, how) {
     if (failure) throw failure;
 }
 
-/** 스킬은 응답이 열둘이라 껍데기를 먼저 붙이고 온 묶음부터 보인다. 무엇을 다시 받을지는 skills.js 가 고른다. */
-async function receiveSkills(mine, page, { isRefresh }) {
+/** 스킬은 응답이 열둘이라 껍데기를 먼저 붙이고 온 묶음부터 보인다. 무엇을 다시 받을지는 skills.js 가 고른다. 받은 묶음은 skills.js 에만 두어 다른 탭의 받기와 섞이지 않으므로, 껍데기를 붙이면 차례를 넘기고(release) 끝까지 받는다. */
+async function receiveSkills(mine, page, { isRefresh }, release) {
     if (!mine.skills) {
         await receive(mine, page, {});
         if (mine !== view) return;
         mine.skills = openSkills(panel(page).firstElementChild);
         update();
     }
+    release();
     const { signal } = mine.closing;
     const hasCalled = await mine.skills.receive(
-        (name, stopping) => callNexon(addressOf(name, mine.ocid), signal, { stopping }),
+        (name, stopping) => callNexon(addressOf(name, mine.ocid), signal, { stopping, isYielding: true }),
         answers => render("skill-groups", `{${Object.entries(answers).map(([name, body]) => `"${name}":${body}`)}}`, signal),
         () => {
             if (mine === view) update();
@@ -490,7 +492,8 @@ function fetchedAt({ drawn, skills }, page) {
 function update() {
     const { page, responses, drawn, skills, urgent, fetching, importing, error, brief } = view;
     const past = isPast(view) ? view.past : undefined;
-    const isFetching = fetching.size > 0 || importing.has(page) || past?.isFetching;
+    // 다른 탭을 보는 동안 이어 받는 스킬은 그 탭의 받기를 막지 않아 세지 않는다.
+    const isFetching = [...fetching].some(work => work !== "skills" || page === "skills") || importing.has(page) || past?.isFetching;
     const isDrawn = past ? past.isDrawn : page in drawn;
     for (const tab of tabs) {
         const isSelected = tab.dataset.page === page;

@@ -40,26 +40,10 @@ internal static class SkillFragments
         if (resource == "link-skill")
         {
             return Fragments.DecodeReadable(CharacterResource.LinkSkills, response, resource, []) is { } links
-                ? ("링크 스킬", [.. new[] { links.Own }.OfType<Skill>(), .. links.Received]) : null;
+                ? (SkillTitles.Link, [.. new[] { links.Own }.OfType<Skill>(), .. links.Received]) : null;
         }
         var grade = SnapshotLoader.AllSkillGradeKeys.FirstOrDefault(grade => resource == $"skill-{grade}") ?? throw new JsonException();
         return Fragments.DecodeReadable(CharacterResource.Skills(grade), response, resource, []) is { } own
-            ? (Title(grade), [.. own.Skills.Where(skill => skill.Level > 0)]) : null;
+            ? (SkillTitles.Of(grade), [.. own.Skills.Where(skill => skill.Level > 0)]) : null;
     }
-
-    /// <summary>데스크톱의 SkillsModel.TitleForGradeKey 와 같다.</summary>
-    internal static string Title(string grade) => grade switch
-    {
-        "hyperactive" => "하이퍼 액티브",
-        "hyperpassive" => "하이퍼 패시브",
-        _ => $"{grade}차 스킬",
-    };
-
-    /// <summary>묶음을 고르는 버튼의 글자. 데스크톱의 SkillsModel.ShortTitleForTitle 과 같다.</summary>
-    internal static string ShortTitle(string title) => title switch
-    {
-        "하이퍼 액티브" => "하이퍼A",
-        "하이퍼 패시브" => "하이퍼P",
-        _ => title.Replace(" 스킬", ""),
-    };
 }

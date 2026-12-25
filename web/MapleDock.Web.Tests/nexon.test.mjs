@@ -77,8 +77,8 @@ async function renderFailure(json) {
 }
 
 /** name 은 어느 호출인지 가리려고 주소에 붙인다. */
-const call = (signal = new AbortController().signal, { name = "", stopping, isBackground, nexon = callNexon } = {}) => {
-    const result = nexon(`character/basic?ocid=${OCID}&name=${name}`, signal, { stopping, isBackground });
+const call = (signal = new AbortController().signal, { name = "", nexon = callNexon, ...options } = {}) => {
+    const result = nexon(`character/basic?ocid=${OCID}&name=${name}`, signal, options);
     // 시계를 돌리는 동안 실패해도 뒤에서 assert 로 본다.
     result.catch(() => {});
     return result;
@@ -157,6 +157,48 @@ test("stopping 은 아직 보내지 않은 것만 그만둔다", async () => {
     await Promise.all(calls.slice(0, 3));
     await assert.rejects(calls[3], { name: "AbortError" });
     assert.equal(names(), "abc");
+});
+
+test("양보하는 호출은 뒤에 부른 다른 호출을 먼저 보내고, 다시 부를 때도 그렇다", async () => {
+    replies = [OVER_LIMIT];
+    const calls = [..."abcde"].map(name => call(undefined, { name, isYielding: true }));
+    await pass(150);
+    // 다시 부를 a 와 기다리던 d, e 가 줄을 서 있다.
+    calls.push(...callEach("x", "y"));
+    await pass(4000);
+    await Promise.all(calls);
+    assert.equal(names(), "abcxyade");
+});
+
+test("스킬과 채우기처럼 양보하는 것끼리는 부른 차례로 나가 서로를 끝없이 미루지 않는다", async () => {
+    let isFilling = true;
+    const fill = async () => {
+        while (isFilling) await Promise.all([..."fff"].map(name => call(undefined, { name, isBackground: true })));
+    };
+    const filling = fill();
+    await pass(1000);
+    const from = requests.length;
+    const skills = Array.from({ length: 12 }, () => call(undefined, { name: "s", isYielding: true }));
+    await pass(6000);
+    isFilling = false;
+    await Promise.all(skills);
+    await pass(2000);
+    await filling;
+    // 기다리던 하루치(세 건까지) 뒤에 열둘이 이어 나가고, 그 뒤에 채우기가 이어진다.
+    assert.match(names().slice(from), /^f{0,3}s{12}f{3,}$/);
+});
+
+test("앞에 선 것이 많아도 그만둔 호출은 다음 차례에 끝난다", async () => {
+    callEach(..."abcdefgh");
+    const view = new AbortController();
+    let failure;
+    call(view.signal, { isBackground: true }).catch(error => failure = error);
+    await pass(300);
+    view.abort();
+    await pass(250);
+    assert.equal(failure?.name, "AbortError");
+    assert.equal(names(), "abcde");
+    await pass(2000);
 });
 
 test("새로고침해도 앞서 보낸 것을 센다", async () => {

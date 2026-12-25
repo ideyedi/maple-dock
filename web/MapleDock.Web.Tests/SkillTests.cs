@@ -121,16 +121,4 @@ public sealed class SkillTests(WebApplicationFactory<Program> factory) : Fragmen
         Assert.DoesNotContain("<img src=x", html);
         Assert.DoesNotContain("&gt;\"\"", html);
     }
-
-    /// <summary>SkillsModel 은 Avalonia 에 기대어 연결하지 못하고 이름만 옮겨 적었다.</summary>
-    [Fact]
-    public void 묶음의_이름이_데스크톱과_같다()
-    {
-        var names = Regex.Matches(Fixture("SkillsModel.cs"), "\"([^\"]+)\" => \"([^\"]+)\",").Select(match => (From: match.Groups[1].Value, To: match.Groups[2].Value)).ToLookup(name => name.From.Contains(' '));
-        Assert.NotEmpty(names[false]);
-        Assert.NotEmpty(names[true]);
-        Assert.All(names[false], name => Assert.Equal(name.To, SkillFragments.Title(name.From)));
-        Assert.All(names[true], name => Assert.Equal(name.To, SkillFragments.ShortTitle(name.From)));
-        Assert.Equal("2.5차", SkillFragments.ShortTitle(SkillFragments.Title("2.5")));
-    }
 }

@@ -1,5 +1,5 @@
 // 성장 탭의 화면. 서버가 모두 그려 둔 기간과 프리셋 가운데 고른 것을 보이고, 채우기가 얼마나 됐는지 알린다. 받기는 records.js 가 맡는다.
-import { limitText } from "./nexon.js";
+import { leftToday, limitText } from "./nexon.js";
 import { currentFill, fill, noticeOf, planOf, stop } from "./records.js";
 export { forget, readGrowth as read } from "./records.js";
 
@@ -41,7 +41,7 @@ function choose(content, range, preset) {
     }
 }
 
-/** 기간 옆의 상태와 버튼, 그 아래의 알림을 맞춘다. 화면에 붙은 뒤에 부른다. isOld 는 화면이 지금의 기록으로 그린 것이 아닌가이고, 그러면 맞지 않는 상태와 기록이 없다는 안내를 보이지 않는다. */
+/** 기간 옆의 상태와 버튼, 그 아래의 알림을 맞춘다. 화면에 붙은 뒤에 부른다. isOld 는 화면이 지금의 기록으로 그린 것이 아닌가이고, 그러면 맞지 않는 상태와 기록이 없다는 안내를 보이지 않는다. 채우는 동안에도 누를 버튼이 없어 안내를 숨긴다. */
 export function updateGrowth(content, ocid, isOld) {
     const held = lost ?? (content.contains(document.activeElement) ? document.activeElement : undefined);
     lost = undefined;
@@ -57,7 +57,7 @@ export function updateGrowth(content, ocid, isOld) {
         part("progress-text").textContent = `${filling.title} ${filling.finished} / ${filling.total}일`.trim();
     }
     part("status").textContent = isMine ? "" : filling ? "다른 캐릭터의 기록을 채우는 중입니다." : isOld ? "" : status + limitOf(pressed(content).dataset);
-    for (const guide of content.querySelectorAll(".guide")) guide.hidden = isOld;
+    for (const guide of content.querySelectorAll(".guide")) guide.hidden = isOld || Boolean(filling);
     // 다 채웠으면 남은 것이 있는지는 다시 그려야 안다. 하다 만 것은 바로 이어서 채울 수 있다.
     const notice = noticeOf(ocid);
     part("fill").hidden = Boolean(filling) || isOld && !notice || Number(dayCount) + Number(detailCount) === 0;
@@ -66,9 +66,11 @@ export function updateGrowth(content, ocid, isOld) {
     if (held && !(content.contains(held) && isVisible(held))) (sameAs(content, held) ?? pressed(content)).focus({ preventScroll: true });
 }
 
-/** 심볼·HEXA 처럼 더 받는 것은 빈 날을 다 채운 뒤에 받으므로, 빈 날이 있으면 그것이 며칠까지 되는지 적는다. */
+/** 심볼·HEXA 처럼 더 받는 것은 빈 날을 다 채운 뒤에 받으므로, 빈 날이 있으면 그것이 며칠까지 되는지 적는다. 빈 날은 다 되고 더 받는 것만 넘치면 며칠인지는 적지 않는다. 채우다 더 받을 날이 늘 수 있다. */
 function limitOf(dataset) {
     const [days, dayCalls, details, detailCalls] = ["dayCount", "dayCalls", "detailCount", "detailCalls"].map(name => Number(dataset[name]));
+    const left = leftToday();
+    if (days > 0 && dayCalls <= left && left < dayCalls + detailCalls) return " · 오늘은 빈 날까지만 채울 수 있습니다";
     return days > 0 ? limitText(days, dayCalls, detailCalls) : limitText(details, detailCalls);
 }
 

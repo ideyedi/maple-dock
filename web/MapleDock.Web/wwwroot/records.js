@@ -156,7 +156,7 @@ export async function fill({ ocid, basic, range, plan }, { onProgress, onEnd, on
 async function fillDays(mine, { ocid, basic, range, plan }, onProgress) {
     const { signal } = mine.stopping;
     const label = await labelOf(ocid);
-    // 하루치씩 부른다. 한꺼번에 부르면 그동안 연 다른 탭이 끝까지 기다린다.
+    // 하루치씩 부른다. 한꺼번에 부르면 그동안 연 스킬이 끝까지 기다린다.
     const receiveDay = async (date, names) => {
         const { received, failure } = await receiveEach(names,
             (name, stopping) => callNexon(`character/${name}?${new URLSearchParams({ ocid, date })}`, signal, { stopping, isBackground: true }), shrink);

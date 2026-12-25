@@ -20,7 +20,6 @@ internal sealed partial class BackfillRunner(ApiAccess access, SnapshotStore sto
     private CancellationTokenSource? cancellation;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsRunning))]
     public partial BackfillRun? Run { get; private set; }
 
     [ObservableProperty]
@@ -29,8 +28,6 @@ internal sealed partial class BackfillRunner(ApiAccess access, SnapshotStore sto
     /// <summary>마지막으로 끝난 채우기의 결과. 다 채웠으면 null.</summary>
     [ObservableProperty]
     public partial (string Ocid, string Text)? Notice { get; private set; }
-
-    public bool IsRunning => Run is not null;
 
     public void Start(BackfillPlan plan, string ocid)
     {

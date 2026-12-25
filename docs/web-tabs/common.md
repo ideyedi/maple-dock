@@ -75,7 +75,7 @@ export async function receiveEach(names, call, take = (name, result) => result) 
 
 - `call(name, stopping)` 은 `stopping` 을 `callNexon(주소, signal, { stopping })` 에 넘긴다. 넘기지 않으면 멈춘 뒤에도 남은 호출이 나간다.
 - `take` 는 앞의 것이 끝난 뒤에 다음을 부른다. 스킬이 묶음을 정한 차례로 그리고, 우리 서버에 한 번에 하나씩만 보낸다.
-- 호출량 초과로 다시 부르는 호출은 뒤에 부른 것보다 앞에 선다(`callNexon`). 하루 한도를 다 썼으면 그 한 번으로 드러나 나머지 열 건 남짓을 헛되이 보내지 않는다.
+- 호출량 초과로 다시 부르는 호출은 뒤에 부른 것보다 앞에 선다(`callNexon`). 양보하는 호출(`isYielding`)만은 양보하지 않는 것보다 늘 뒤다. 하루 한도를 다 썼으면 그 한 번으로 드러나 나머지 열 건 남짓을 헛되이 보내지 않는다.
 - 스킬 12건은 0, 0, 0, 230, 460, 1150ms 에 나가고 그 뒤는 230ms 씩이다. 마지막은 2,530ms 로 처음부터 고르게 보낸 것과 같다.
 
 `fragments.js`: 400 과 413 만 `isLimited` 인 "응답을 해석하지 못했습니다."로 하고, 나머지는 "화면을 그리지 못했습니다. 잠시 뒤 다시 시도해 주세요."로 한다. 지금은 500 아래가 모두 앞의 문구라 실행 환경이 주는 429 도 여기 걸린다.
@@ -92,7 +92,7 @@ export async function receiveEach(names, call, take = (name, result) => result) 
 - **`redraw`**: `data-unreadable` 에 적힌 것은 앞서 받은 값으로 되돌려 다시 그리고, 없으면 받지 않은 것으로 친다. 우리 서버가 끊긴 것이면 받은 것을 둔다. 400·413 이면 두지 않는다.
 - **`redrawBehind`**: 개요나 만료를 뒤에서 다시 그린다. 차례(`turn`)에 세우지 않고, 그사이 더 새 자료로 그린 것이 있으면 버린다. 실패하면 있던 화면을 두고 그 탭을 열 때 다시 그린다.
 - **`addressOf(이름, ocid)`**: 넥슨 주소를 만든다. `character/이름` 이 아닌 것(일정, 스킬, 유니온)은 여기에 적는다.
-- 스킬은 `receiveSkills` 가 따로 받는다. 껍데기만 `receive` 로 그린다. 우리 서버가 그리지 못한 응답은 `skills.js` 의 `undrawn` 에 두었다가 넥슨을 부르지 않고 그린다.
+- 스킬은 `receiveSkills` 가 따로 받는다. 껍데기만 `receive` 로 그리고, 나머지는 차례(`turn`) 밖에서 받아 다른 탭을 막지 않는다. 우리 서버가 그리지 못한 응답은 `skills.js` 의 `undrawn` 에 두었다가 넥슨을 부르지 않고 그린다.
 
 `show`
 
@@ -222,7 +222,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 | 주간 보스 | 탭이 아니다. 일정 탭과 받은 일정을 서로 쓴다 | | | `app.js` 의 `toolScreens`, `picker.js`, `choices.js` |
 
 - `PAGES` 에서 빠지면 `close` 가 그 패널을 비우지 않아 앞 캐릭터의 것이 남는다.
-- 연결하는 `.cs` 는 `MapleDock.Web.csproj`, `web/Dockerfile.dockerignore`, `web.yml` 의 `paths` 두 곳에 함께 적는다. 시험만 읽는 파일(스킬의 `Skills/SkillsModel.cs`, 강화 통계의 `Enhancement/EnhancementView.axaml`, 기록의 `History/HistoryModel.cs`·`HistoryView.axaml`, 이날 보기의 `Characters/CharacterModel.cs`)은 `MapleDock.Web.Tests.csproj` 와 `web.yml` 에만 적는다. 일정의 `Shared/BossArt.cs` 는 `faces.test.mjs` 가 바로 읽어 `web.yml` 에만 적는다.
+- 연결하는 `.cs` 는 `MapleDock.Web.csproj`, `web/Dockerfile.dockerignore`, `web.yml` 의 `paths` 두 곳에 함께 적는다. 시험만 읽는 파일(강화 통계의 `Enhancement/EnhancementView.axaml`, 기록의 `History/HistoryModel.cs`·`HistoryView.axaml`, 이날 보기의 `Characters/CharacterModel.cs`)은 `MapleDock.Web.Tests.csproj` 와 `web.yml` 에만 적는다. 일정의 `Shared/BossArt.cs` 는 `faces.test.mjs` 가 바로 읽어 `web.yml` 에만 적는다.
 - 개요에 쓰는 응답을 더하는 탭은 `CharacterResponses`, `/fragments/overview`, `OverviewPage.razor` 의 `DiagnosticItem.Evaluate`·`CharacterSummaryText.Make` 에 넘기는 값도 고친다. 받지 않은 것(장비·펫·캐시·심볼·HEXA·오늘 일정)의 이름은 `DiagnosticItem.Missing` 이 고른다.
 - CSP 를 고치는 것은 일정뿐이다. 보스 얼굴을 자르려고 `connect-src` 에 `https://lwi.nexon.com` 을 더한다.
 
@@ -231,7 +231,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 모두 들어 있다.
 
 - **`callNexon(path, signal, { isBackground })`**: 뒤에서 여러 건을 받을 때다. 네트워크 오류, 호출량 초과, 까닭을 모르는 5xx 에 2초, 10초 뒤 두 번까지 다시 부른다(데스크톱의 `CallPriority.Background`). 이것을 가리려고 `Failure` 에 `isTransient` 를 둔다. `isBackground` 가 아닌 호출은 지금처럼 호출량 초과만 한 번 다시 부른다. 멈췄는지는 오류가 아니라 `signal.aborted` 로 본다. 보낸 것이 끊기면 네트워크 오류로 온다.
-- **수백 건을 받을 때의 간격**: 따로 할 것이 없다. 처음 다섯 건을 앞당겨 보낸 뒤에는 1150ms 안에 늘 다섯 건이 차 있어 저절로 230ms 씩이다. `receiveEach` 에 수백 건을 한꺼번에 넘기지 않고 하루치(3건)씩 부른다. 그래야 그동안 다른 탭을 열어도 많아야 3건 뒤에 끼어든다.
+- **수백 건을 받을 때의 간격**: 따로 할 것이 없다. 처음 다섯 건을 앞당겨 보낸 뒤에는 1150ms 안에 늘 다섯 건이 차 있어 저절로 230ms 씩이다. `receiveEach` 에 수백 건을 한꺼번에 넘기지 않고 하루치(3건)씩 부른다. 뒤에서 하는 호출은 다른 탭의 것에 양보하지만 스킬과는 부른 차례라, 한꺼번에 넘기면 스킬이 끝까지 기다린다.
 - **하루 횟수**: `nexon.js` 가 모든 호출을 `localStorage` 의 `calls` 에 세고, `isBackground` 인 호출만 970건에서 막는다(`isDailyLimit`). 횟수는 키마다 세고, 넘칠 것은 누르기 전에 `limitText` 로 알린다. 성장과 강화 통계가 함께 멈춘다([history.md](history.md)).
 - **`<progress>` 의 모양**: 160×8, 바탕 `--line`, 채움 `--maple`. `app.css` 에 한 번만 적는다.
 - **`--preset2`**, 그림 `Empty/history.webp`(`empty/history.webp`)
