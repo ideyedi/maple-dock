@@ -1,7 +1,17 @@
+using System.Globalization;
 using System.Net;
+using System.Text;
 using System.Text.RegularExpressions;
 using MapleDock.Core.Bosses;
+using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
+using MapleDock.Web.Components;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Endpoint = MapleDock.Core.OpenApi.Endpoint;
 
 namespace MapleDock.Web.Tests;
 
@@ -64,6 +74,24 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
         Assert.Equal(["라"], With(text, "data-registered"));
         Assert.Equal(["라 완료 라 하드 주간", "마 마 모르는난이도 모르는주기"], Cells(text).Select(Words));
         Assert.Contains("class=\"difficulty easy\">모르는난이도<", text);
+    }
+
+    /// <summary>표가 아직 새것이라 조각으로는 볼 수 없어, 화면에 오늘을 바꿔 넘긴다.</summary>
+    [Theory]
+    [InlineData(63, false), InlineData(64, true)]
+    public async Task 보스_표가_낡았으면_보스컷에_한_줄로_알린다(int days, bool isOld)
+    {
+        static T Read<T>(CharacterResource<T> resource, string json) where T : class => Endpoint.Character(resource, "").Decode(Encoding.UTF8.GetBytes(json));
+        var (basic, scheduler) = (Read(CharacterResource.Basic, Fixture("basic")), Read(CharacterResource.Scheduler, Bosses(Boss("윌", "hard", "bossWeekly"))));
+        var today = GameDate.Parse(BossTable.Current.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))!.Value.AddDays(days);
+        var cut = new BossCutModel(BossTable.Current, CombatState.From(basic, Read(CharacterResource.Stat, Fixture("stat")))!, basic.Job, default, today);
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(services, NullLoggerFactory.Instance);
+        var html = await renderer.Dispatcher.InvokeAsync(async () => (await renderer.RenderComponentAsync<SchedulerPage>(ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            ["Basic"] = basic, ["Scheduler"] = scheduler, ["Cut"] = cut, ["HuntingText"] = "사냥 세팅",
+        }))).ToHtmlString());
+        Assert.Equal(isOld ? [cut.OldTableText!, "사냥 세팅"] : ["사냥 세팅"], Values(WebUtility.HtmlDecode(html), "<p class=\"star\">([^<]*)</p>").Where(text => text != cut.Warning));
     }
 
     [Fact]

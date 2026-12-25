@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MapleDock.Core.Models;
 
 namespace MapleDock.Core.Bosses;
 
@@ -38,12 +40,24 @@ public sealed record Boss(
 }
 
 /// <summary>앱에 넣어 둔 보스 표. 패치로 값이 바뀌면 틀리므로 언제의 값인지 함께 보인다.</summary>
+/// <param name="Date">표의 값을 마지막으로 확인한 날. 값을 다시 확인했을 때만 바꾼다.</param>
 /// <param name="Minutes">주간·월간 보스의 제한 시간(분).</param>
 public sealed record BossTable(DateOnly Date, int Minutes, IReadOnlyList<Boss> Bosses)
 {
     private static readonly Lazy<BossTable> Loaded = new(Load);
 
+    /// <summary>
+    /// 이 날수가 지나면 표가 낡았다고 알린다. 2026년에 주간·월간 보스가 새로 나오거나 HP 가 바뀐 업데이트는
+    /// 1/15, 2/12, 3/19, 6/18, 8/20, 10/22 이고, 그 사이(28, 35, 91, 63, 63일)의 가운데 값이다.
+    /// </summary>
+    internal const int FreshDays = 63;
+
     public static BossTable Current => Loaded.Value;
+
+    /// <summary>표를 확인한 지 오래됐을 때 보스컷에 적는 한 줄. 아니면 null.</summary>
+    public string? OldText(GameDate today) => today.Date.DayNumber - Date.DayNumber > FreshDays
+        ? $"보스 표를 확인한 지 {FreshDays}일이 지났습니다({Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} 확인). 그 뒤 업데이트로 보스의 값이 달라졌을 수 있습니다"
+        : null;
 
     /// <summary>표에 없는 보스는 null. 모르는 것을 0 으로 보이지 않는다.</summary>
     public Boss? Find(string name, string? difficulty) => Bosses.FirstOrDefault(boss =>

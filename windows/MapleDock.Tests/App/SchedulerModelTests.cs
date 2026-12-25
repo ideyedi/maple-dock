@@ -219,7 +219,7 @@ public class SchedulerModelTests
     [Theory]
     [InlineData(19_999_999, "비숍", true), InlineData(20_000_000, "비숍", false), InlineData(300_000_001, "비숍", true), InlineData(50_000_000, "제논", true)]
     public void 근거가_적은_전투력과_직업에는_그렇게_적는다(long power, string job, bool expected) =>
-        Assert.Equal(expected, new BossCutModel(BossTable.Current, State with { Power = power }, job, default).Warning is not null);
+        Assert.Equal(expected, new BossCutModel(BossTable.Current, State with { Power = power }, job, default, default).Warning is not null);
 
     [Theory]
     [InlineData(35_064_700, "3,600만"), InlineData(35_000_000, "3,500만"), InlineData(99_600_000, "1억"), InlineData(142_160_000, "1.5억")]
@@ -371,6 +371,21 @@ public class SchedulerModelTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(1000, 63, false), InlineData(1000, 64, true), InlineData(400, 64, true)]
+    public void 보스_표가_낡았을_때만_보스컷에_한_줄을_적는다(double width, int days, bool isShown)
+    {
+        var cut = new BossCutModel(BossTable.Current, State, "비숍", default, GameDate.Parse($"{BossTable.Current.Date:yyyy-MM-dd}")!.Value.AddDays(days));
+        var view = new SchedulerView { DataContext = New(Bosses, cut) };
+        var window = new Window { Width = width, Height = 700, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var line = view.GetVisualDescendants().OfType<TextBlock>().SingleOrDefault(text => text.IsEffectivelyVisible && text.Text?.StartsWith("보스 표를 확인한 지", StringComparison.Ordinal) == true);
+        Assert.Equal(isShown, line is not null);
+        if (line is not null) Assert.True(line.TranslatePoint(new(line.Bounds.Width, 0), view)!.Value.X <= width - 16);
+        window.Close();
+    }
+
     private static readonly CharacterScheduler Bosses = new([], [],
         [Boss("진 힐라"), Boss("스우"), Boss("선택받은 세렌"), Boss("유피테르"), Boss("루시드"), Boss("시험 보스")], 0, 12);
 
@@ -378,7 +393,7 @@ public class SchedulerModelTests
 
     private static SchedulerModel New(CharacterScheduler scheduler, BossCutModel? cut = null) => new(scheduler, cut, new AppSettings());
 
-    private static BossCutModel Cut(CombatState state) => new(BossTable.Current, state, "비숍", default);
+    private static BossCutModel Cut(CombatState state) => new(BossTable.Current, state, "비숍", default, default);
 
     private static SchedulerEntryRow Row(SchedulerModel model, string name) => model.Sections.Single().Entries.Single(row => row.FullName == name);
 

@@ -228,8 +228,8 @@ public class CharacterModelTests : StoreTests
         await model.OpenAsync();
         Assert.Equal(["basic", "stat", "item-equipment"], Calls(server));
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Loadout);
-        var shown = Assert.IsType<Loadout>(model.PageContent);
-        Assert.Equal(("하이퍼스탯 2번 · 어빌리티 1번 적용 중", null), (shown.ActiveText, shown.MissingText));
+        var shown = Assert.IsType<LoadoutModel>(model.PageContent);
+        Assert.Equal(("하이퍼스탯 2번 · 어빌리티 1번 적용 중", null), (shown.Loadout.ActiveText, shown.Loadout.MissingText));
         await model.RefreshCommand.ExecuteAsync(null);
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Loadout);
@@ -239,7 +239,7 @@ public class CharacterModelTests : StoreTests
         // 하루 갱신으로 새로 받은 것은 보고 있는 화면에도 보인다.
         await store.SaveLatestAsync(Stub.Utf8(HyperStat.Replace("\"2\"", "\"3\"")), CharacterResource.HyperStat, "a", DateTimeOffset.UtcNow.AddMinutes(1));
         await model.ReloadAsync();
-        Assert.Equal("하이퍼스탯 3번 · 어빌리티 1번 적용 중", Assert.IsType<Loadout>(model.PageContent).ActiveText);
+        Assert.Equal("하이퍼스탯 3번 · 어빌리티 1번 적용 중", Assert.IsType<LoadoutModel>(model.PageContent).Loadout.ActiveText);
     }
 
     [AvaloniaFact]
@@ -248,10 +248,102 @@ public class CharacterModelTests : StoreTests
         var server = Replying(name => name == "ability" ? (400, Stub.Error("OPENAPI00009")) : LoadoutReply(name));
         var model = await Model(server, Open());
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Loadout);
-        var shown = Assert.IsType<Loadout>(model.PageContent);
+        var shown = Assert.IsType<LoadoutModel>(model.PageContent).Loadout;
         Assert.Equal(("하이퍼스탯 2번 적용 중", "받지 못한 자료: 어빌리티"), (shown.ActiveText, shown.MissingText));
         Assert.NotNull(shown.SetEffect);
         Assert.NotNull(model.Notice);
+    }
+
+    private static (int, string)? UnionReply(string name) => name switch
+    {
+        "union" => (200, """{"union_level":8500,"union_grade":"시험 등급"}"""),
+        "union-raider" => (200, """{"use_preset_no":1,"union_state_stat":["STR 5 증가"],"union_raider_stat":["STR 9 증가"],"union_state_stat_preset":[{"preset_no":1,"union_state_stat":["STR 5 증가"]}]}"""),
+        "union-artifact" => (200, """{"union_artifact_effect":[],"union_artifact_remain_ap":2}"""),
+        "union-champion" => (200, """{"champion_badge_total_info":[{"stat":"올스탯 20 증가"}]}"""),
+        _ => LoadoutReply(name),
+    };
+
+    private static readonly string[] UnionCalls = ["union", "union-raider", "union-artifact", "union-champion"];
+
+    [AvaloniaFact]
+    public async Task 유니온은_버튼을_누를_때만_네_건을_받는다()
+    {
+        using var held = new Held("union-champion");
+        var server = Replying(name => held.Reply(name) ?? UnionReply(name));
+        var store = Open();
+        var model = await Model(server, store);
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Loadout);
+        await model.RefreshCommand.ExecuteAsync(null);
+        Assert.DoesNotContain(Calls(server), UnionCalls.Contains);
+        var shown = Assert.IsType<LoadoutModel>(model.PageContent);
+        Assert.Equal((false, "유니온 받기 · 호출 4건"), (shown.Union.HasContent, shown.FetchUnionText));
+        var (subtitle, before) = (model.Subtitle, server.Requests.Count);
+
+        var fetching = model.FetchUnionCommand.ExecuteAsync(null);
+        await Until(() => held.IsAsked);
+        Assert.Same(shown, model.PageContent);
+        Assert.Equal("유니온을 불러오는 중", shown.FetchUnionText);
+        Assert.False(model.FetchUnionCommand.CanExecute(null) || model.RefreshCommand.CanExecute(null));
+        held.Release();
+        await fetching;
+        Assert.Equal(UnionCalls, Calls(server).Skip(before));
+        // 보던 자리가 남게 같은 화면의 내용만 바꾼다.
+        Assert.Same(shown, model.PageContent);
+        Assert.Equal((true, null, "유니온 받기 · 호출 4건"), (shown.Union.HasContent, shown.Union.MissingText, shown.FetchUnionText));
+        Assert.Equal((subtitle, null), (model.Subtitle, model.Notice));
+        Assert.True(model.FetchUnionCommand.CanExecute(null));
+
+        // 15분 안에 다시 누르면 부르지 않고 그렇게 알린다.
+        await model.FetchUnionCommand.ExecuteAsync(null);
+        Assert.Equal(before + 4, server.Requests.Count);
+        Assert.StartsWith("받은 지 15분이 안 돼", model.Notice, StringComparison.Ordinal);
+
+        // 다시 열면 받아 둔 것을 먼저 보이고 부르지 않는다.
+        var again = Replying();
+        var next = await Model(again, store);
+        await next.OpenAsync();
+        await next.SelectPageCommand.ExecuteAsync(CharacterPage.Loadout);
+        Assert.Equal("레벨 8,500 · 시험 등급", Assert.IsType<LoadoutModel>(next.PageContent).Union.Level?.Value.Text);
+        Assert.Empty(again.Requests);
+    }
+
+    [AvaloniaTheory]
+    // 그 종류만의 오류와 형식이 다른 응답은 나머지를 마저 받고, 한도 초과는 거기서 멈춘다.
+    [InlineData(400, "OPENAPI00009", 4, "받지 못한 자료: 유니온 공격대")]
+    [InlineData(200, null, 4, "받지 못한 자료: 유니온 공격대")]
+    [InlineData(400, "OPENAPI00010", 2, "받지 못한 자료: 유니온 공격대, 유니온 아티팩트, 유니온 챔피언")]
+    public async Task 유니온은_하나를_받지_못해도_나머지를_보이고_무엇인지_알린다(int status, string? error, int calls, string expected)
+    {
+        var server = Replying(name => name == "union-raider" ? (status, error is null ? "{}" : Stub.Error(error)) : UnionReply(name));
+        var model = await Model(server, Open());
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Loadout);
+        await model.FetchUnionCommand.ExecuteAsync(null);
+        var union = Assert.IsType<LoadoutModel>(model.PageContent).Union;
+        Assert.Equal(calls, Calls(server).Count(UnionCalls.Contains));
+        Assert.Equal((expected, false, true), (union.MissingText, union.Level is null, union.Raider is null));
+        Assert.NotNull(model.Notice);
+    }
+
+    [AvaloniaFact]
+    public async Task 받아_둔_유니온은_개요의_받지_않은_자료와_조회_시각을_바꾸지_않는다()
+    {
+        var store = Open();
+        var at = DateTimeOffset.UtcNow.AddMinutes(-1);
+        await store.SaveLatestAsync(Stub.Utf8(BasicOf(250)), CharacterResource.Basic, "a", at);
+        await store.SaveLatestAsync(Stub.Utf8(Stub.FixtureText("stat")), CharacterResource.Stat, "a", at);
+        await store.SaveLatestAsync(Stub.Utf8(FullGear), CharacterResource.ItemEquipment, "a", at);
+        var before = await Opened();
+        await store.SaveLatestAsync(Stub.Utf8(UnionReply("union")!.Value.Item2), CharacterResource.Union, "a", at.AddDays(-3));
+        Assert.Equal(before, await Opened());
+
+        async Task<(string, string)> Opened()
+        {
+            var model = await Model(Replying(), store);
+            await model.OpenAsync();
+            var overview = Assert.IsType<OverviewModel>(model.Overview);
+            return (model.Subtitle, string.Join('|', overview.Diagnostics!.Select(item => item.ToString())));
+        }
     }
 
     /// <summary>저장된 값이 하나라도 있으면 연결 실패 그림을 보이지 않는다.</summary>
@@ -287,7 +379,8 @@ public class CharacterModelTests : StoreTests
         Assert.Equal("세팅을 불러오는 중", Assert.IsType<Guide>(model.PageContent).Title);
         held.Release();
         await selecting;
-        Assert.Equal(expected, Assert.IsType<Guide>(model.PageContent).Title);
+        // 비어 왔을 때는 유니온 버튼이 있는 화면에 적는다.
+        Assert.Equal(expected, fails ? Assert.IsType<Guide>(model.PageContent).Title : Assert.IsType<LoadoutModel>(model.PageContent).Guide);
     }
 
     [AvaloniaFact]

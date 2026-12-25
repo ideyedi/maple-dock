@@ -18,7 +18,7 @@
 | 우리 서버가 그리지 못했을 때 | 받은 응답을 남기고 다시 열 때 그리기만 한다. 400·413 이면 남기지 않는다 | 우리 쪽 사정으로 넥슨을 또 부르지 않는다. 풀리지 않는 것을 남기면 다시 열어도 계속 400 이다 |
 | 개요 다시 그리기 | 개요가 쓰는 응답이 새로 오면 뒤에서 `/fragments/overview` 를 한 번 부른다. 장비 조각에 개요를 넣던 것은 없앤다 | 탭마다 개요를 함께 돌려주면 큰 장비 응답을 매번 다시 올려야 한다 |
 | 안내 문구 | 탭 버튼의 `data-loading`, `data-empty` | `update` 가 이미 탭 버튼을 돌며 고른 것을 가린다 |
-| 항목 수의 상한 | 칸이나 카드로 그리는 것(장비, 심볼, HEXA)은 `MaxItems` 300, 스킬은 모두 합쳐 `MaxSkills` 600, 한 줄씩인 것(만료, 일정)과 세팅의 줄은 `MaxRows` 500. 넘으면 413 | 빈 항목으로 채운 본문이 수 MB 의 HTML 이 되는 것을 막는다. 탭마다 다른 수를 두지 않는다 |
+| 항목 수의 상한 | 칸이나 카드로 그리는 것(장비, 심볼, HEXA)은 `MaxItems` 300, 스킬은 모두 합쳐 `MaxSkills` 600, 한 줄씩인 것(만료, 일정)과 세팅의 줄은 `MaxRows` 500, 유니온의 줄은 `MaxUnionRows` 2,000. 넘으면 413 이고, 유니온 공격대 때문이면 그것만 `data-unreadable` 에 넣고 나머지를 그린다 | 빈 항목으로 채운 본문이 수 MB 의 HTML 이 되는 것을 막는다. 탭마다 다른 수를 두지 않는다 |
 | 막대 | 값을 보이는 막대는 `Gauge.razor`(SVG). 받는 중의 진행은 `<progress>` | 앞은 곁에 같은 글자가 있어 화면 읽기에 숨긴다. 뒤는 이름과 값을 브라우저가 읽어 준다. 둘 다 `style` 속성이 필요 없다 |
 
 ## 2. `nexon.js` 와 `fragments.js`
@@ -86,12 +86,12 @@ export async function receiveEach(names, call, take = (name, result) => result) 
 
 - **`PAGES`**: 탭마다 `calls`(그 탭이 받는 것, 부르는 차례), `optional`(그 가운데 없어도 그리는 것), `extras`(다른 탭에서 받아 두었으면 함께 보내는 것), `dated`(조회 시각을 셀 것. 없으면 `calls`), `countsDays`(남은 날을 세어 날이 바뀌면 다시 그리는 것)를 둔다. 기본 정보는 배너와 경험치 바가 쓰므로 적지 않아도 받고 보낸다.
 - **`responses`, `drawn`**: 받은 것은 `responses[이름] = { body, time }`, 탭을 그릴 때 쓴 것은 `drawn[탭]` 이다. 같은 것인지로 견주므로 고치지 않고 새로 만들어 바꾼다.
-- **`wantedOf`**: 지금 넥슨에서 받을 이름이다. 새로고침이면 15분이 지난 것, 일정을 저절로 받을 때는 `dueResponses` 가 준 것, 나머지는 빠진 것이다.
+- **`wantedOf`**: 지금 넥슨에서 받을 이름이다. 새로고침이면 15분이 지난 것, 일정을 저절로 받을 때는 `dueResponses` 가 준 것, 나머지는 빠진 것이다. 탭이 받는 것(`calls`) 말고 다른 것을 버튼으로 받을 때는 `fetchPage(탭, { isRefresh: true, calls })` 로 넘긴다. 유니온이 이렇게 받는다.
 - **`isBehind`**: 받을 것이 있거나, 그릴 때 쓴 것과 달라졌으면 참이다. 부를 것이 없으면 넥슨은 0건이고 조각만 다시 받는다. 만료와 장비처럼 같은 응답을 쓰는 탭이 이렇게 맞춰진다. 기본 정보만 새로 왔으면 다시 그리지 않고 `matchBasic` 이 배너와 경험치 바를 맞춘다. 앞서 받은 것으로 그릴 때는 부르지 않는다. 그 뒤에 불러온 목록의 새 레벨을 되돌리기 때문이다.
 - **`receive`**: 받은 것까지 그린 뒤에 오류를 던져 알림 띠에 나오게 한다. 키가 거절됐으면 그리지 않는다.
 - **`redraw`**: `data-unreadable` 에 적힌 것은 앞서 받은 값으로 되돌려 다시 그리고, 없으면 받지 않은 것으로 친다. 우리 서버가 끊긴 것이면 받은 것을 둔다. 400·413 이면 두지 않는다.
 - **`redrawBehind`**: 개요나 만료를 뒤에서 다시 그린다. 차례(`turn`)에 세우지 않고, 그사이 더 새 자료로 그린 것이 있으면 버린다. 실패하면 있던 화면을 두고 그 탭을 열 때 다시 그린다.
-- **`addressOf(이름, ocid)`**: 넥슨 주소를 만든다. 이름이 주소의 끝과 다른 것(일정, 스킬)은 여기에 적는다.
+- **`addressOf(이름, ocid)`**: 넥슨 주소를 만든다. `character/이름` 이 아닌 것(일정, 스킬, 유니온)은 여기에 적는다.
 - 스킬은 `receiveSkills` 가 따로 받는다. 껍데기만 `receive` 로 그린다. 우리 서버가 그리지 못한 응답은 `skills.js` 의 `undrawn` 에 두었다가 넥슨을 부르지 않고 그린다.
 
 `show`
@@ -212,7 +212,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 |---|---|---|---|---|
 | 심볼 | `calls: ["symbol-equipment"]` | `symbol-equipment` | `Hexa/SymbolsModel.cs` | |
 | HEXA | `calls`, `optional` 모두 `["hexamatrix", "hexamatrix-stat"]` | `hexamatrix` | | |
-| 세팅 | `calls`, `optional` 모두 `["hyper-stat", "ability", "set-effect"]` | | | 일정의 `extras` 에 `ability` |
+| 세팅 | `calls`, `optional` 모두 `["hyper-stat", "ability", "set-effect"]`, `extras` 는 버튼을 눌러 받는 유니온 넷(`union.js` 의 `UNION`) | | | 일정의 `extras` 에 `ability` |
 | 만료 | `calls`, `optional` 모두 `["item-equipment", "pet-equipment", "cashitem-equipment"]` | `pet-equipment`, `cashitem-equipment` | | 탭의 배지 |
 | 일정 | `calls: ["basic", "scheduler", "stat"]`, `optional: ["stat"]`, `extras: ["ability"]` | `scheduler`(오늘 받은 것만) | | CSP, 고지, 저절로 다시 받기 |
 | 스킬 | `calls: ["basic"]`(껍데기에 드는 것). 받기는 `skills.js` | | | |

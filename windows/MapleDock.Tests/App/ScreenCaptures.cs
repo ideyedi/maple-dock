@@ -49,9 +49,13 @@ public class ScreenCaptures : StoreTests
         await Wait(() => model.Overview is OverviewModel && !model.IsRefreshing);
         await SavePages(window, folder, model, "1");
         await SaveTall("1");
+        await SaveUnion("1");
+        await model.FetchUnionCommand.ExecuteAsync(null);
+        await SaveUnion("1-fetched");
         app.Main.ToggleAuctionSplitCommand.Execute(null);
         await SavePages(window, folder, model, "2-split");
         await SaveTall("2-split");
+        await SaveUnion("2-split");
         app.Main.ToggleAuctionSplitCommand.Execute(null);
         foreach (var destination in Enum.GetValues<Destination>())
         {
@@ -68,6 +72,16 @@ public class ScreenCaptures : StoreTests
         await Settle();
         Save(window, folder, $"3-split-{Destination.Enhancement}-tall");
         window.Close();
+
+        // 유니온은 세팅의 맨 아래에 있고 버튼을 눌러야 받는다.
+        async Task SaveUnion(string prefix)
+        {
+            await model.SelectPageCommand.ExecuteAsync(CharacterPage.Loadout);
+            window.Height = 4000;
+            await Settle();
+            Save(window, folder, $"{prefix}-union");
+            window.Height = height;
+        }
 
         // 세트 효과와 보스, 기록의 펼친 스탯은 아래에 있어 창을 늘려야 한 장에 들어온다.
         async Task SaveTall(string prefix)
@@ -392,6 +406,11 @@ public class ScreenCaptures : StoreTests
         string Stage(int count) => $$"""{"set_count":{{count}},"set_option":"공격력 +{{count * 10}}, 마력 +{{count * 10}}, 보스 몬스터 공격 시 데미지 +10%"}""";
         string Set(string name, int count, int full) =>
             $$"""{"set_name":"{{name}}","total_set_count":{{count}},"set_effect_info":[{{Each(Math.Max(0, count - 1), n => Stage(n + 2))}}],"set_option_full":[{{Each(full, n => Stage(n + 2))}}]}""";
+        string Texts(params string[] texts) => $"[{string.Join(",", texts.Select(text => $"\"{text}\""))}]";
+        string UnionStats(int preset) => Texts([.. new[] { "STR {0} 증가", "INT {0} 증가", "마력 {0} 증가", "크리티컬 데미지 {0}.00% 증가", "보스 몬스터 공격 시 데미지 {0}% 증가", "방어율 무시 {0}% 증가", "버프 지속시간 {0}% 증가", "획득 경험치 {0}.00% 증가" }
+            .Where((_, n) => (n + preset) % 4 != 0).Select((text, n) => string.Format(System.Globalization.CultureInfo.InvariantCulture, text, 10 + n * 3 + preset))]);
+        string Artifact(int preset) =>
+            $$"""[{{string.Join(",", new[] { "올스탯 {0} 증가", "공격력, 마력 {0} 증가", "보스 몬스터 공격 시 데미지 {0}.00% 증가", "아이템 드롭률 {0}% 증가, 메소 획득량 {0}% 증가" }.Where((_, n) => n != preset).Select((text, n) => $$"""{"name":"{{string.Format(System.Globalization.CultureInfo.InvariantCulture, text, 15 * (n + preset))}}","level":{{n + preset}}}"""))}}]""";
         string Post(int number, string title, string rest = "") =>
             $$"""{"title":"{{title}}","url":"https://maplestory.nexon.com/News/{{number}}","notice_id":{{number}},"date":"{{Day(-number)}}"{{rest}}}""";
         string Event(int number, string title, int start, int? end) =>
@@ -409,6 +428,10 @@ public class ScreenCaptures : StoreTests
             "character/hyper-stat" => $$"""{"use_preset_no":"2","hyper_stat_preset_1":[{{HyperStats(0)}}],"hyper_stat_preset_1_remain_point":1234,"hyper_stat_preset_2":[{{HyperStats(1)}}],"hyper_stat_preset_2_remain_point":15,"hyper_stat_preset_3":[{{HyperStats(2)}}],"hyper_stat_preset_3_remain_point":0}""",
             "character/ability" => $$"""{"preset_no":1,"ability_info":[],"remain_fame":1234567,"ability_preset_1":{{Ability("레전드리", "메소 획득량 20% 증가", "아이템 드롭률 15% 증가", "버프 스킬의 지속 시간 30% 증가")}},"ability_preset_2":{{Ability("유니크", "보스 몬스터 공격 시 데미지 10% 증가", "크리티컬 확률 20% 증가", "모든 능력치 10 증가, 최대 HP 300 증가")}},"ability_preset_3":null}""",
             "character/set-effect" => $$"""{"set_effect":[{{Set("시험 주화 세트", 1, 0)}},{{Set("시험 방어구 세트(마법사)", 4, 4)}},{{Set("이름이 아주 길어서 한 줄에 들어가지 않는 시험 장신구 세트", 7, 6)}},{{Set("시험 무기 세트", 2, 3)}}]}""",
+            "user/union" => """{"union_level":8512,"union_grade":"시험 그랜드 마스터 유니온 3"}""",
+            "user/union-raider" => $$"""{"use_preset_no":2,"union_state_stat":{{UnionStats(2)}},"union_raider_stat":{{Texts("STR, DEX, LUK 310 증가", "INT 420 증가", "크리티컬 확률 5% 증가", "보스 몬스터 공격 시 데미지 6% 증가", "공격 시 20%의 확률로 데미지 20% 증가", "적 공격마다 70%의 확률로 순수 HP의 8% 회복")}},"union_state_stat_preset":[{{string.Join(",", Enumerable.Range(1, 10).Select(n => $$"""{"preset_no":{{n}},"union_state_stat":{{(n <= 5 ? UnionStats(n) : "[]")}}}"""))}}]}""",
+            "user/union-artifact" => $$"""{"use_preset_no":1,"union_artifact_effect":{{Artifact(1)}},"union_artifact_remain_ap":3,"union_artifact_preset_1":{"union_artifact_effect":{{Artifact(1)}},"union_artifact_remain_ap":3},"union_artifact_preset_2":{"union_artifact_effect":{{Artifact(2)}},"union_artifact_remain_ap":0},"union_artifact_preset_3":{"union_artifact_effect":[],"union_artifact_remain_ap":null} }""",
+            "user/union-champion" => """{"champion_badge_total_info":[{"stat":"올스탯 40, 최대 HP/MP 2000 증가"},{"stat":"공격력/마력 20 증가"},{"stat":"보스 몬스터 공격 시 데미지 10% 증가"}]}""",
             "character/item-equipment" => Stub.FixtureText("item-equipment").Replace("\"date_option_expire\":null", $"\"date_option_expire\":\"{Day(3)}\""),
             "character/pet-equipment" => $$"""{"pet_1_name":"시험 펫","pet_1_nickname":"별명","pet_1_icon":"{{icon}}","pet_1_date_expire":"{{Day(5)}}","pet_1_equipment":{"item_name":"시험 펫 장비","item_icon":"{{icon}}","item_date_expire":"{{Day(20)}}"} }""",
             "character/cashitem-equipment" => $$"""{"cash_item_equipment_base":[{"cash_item_equipment_part":"모자","cash_item_equipment_slot":"모자","cash_item_name":"시험 캐시 모자","cash_item_icon":"{{icon}}","date_expire":"expired"},{"cash_item_equipment_part":"망토","cash_item_equipment_slot":"망토","cash_item_name":"시험 캐시 망토","cash_item_icon":"{{icon}}","date_option_expire":"{{Day(2)}}"}]}""",

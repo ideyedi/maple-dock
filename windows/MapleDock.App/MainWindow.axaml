@@ -28,7 +28,7 @@
     <DataTemplate DataType="skills:SkillsModel"><skills:SkillsView /></DataTemplate>
     <DataTemplate DataType="hexa:SymbolsModel"><hexa:SymbolsView /></DataTemplate>
     <DataTemplate DataType="hexa:HexaModel"><hexa:HexaView /></DataTemplate>
-    <DataTemplate DataType="models:Loadout"><hexa:LoadoutView /></DataTemplate>
+    <DataTemplate DataType="hexa:LoadoutModel"><hexa:LoadoutView /></DataTemplate>
     <DataTemplate DataType="hexa:ExpirationModel"><hexa:ExpirationView /></DataTemplate>
     <DataTemplate DataType="hexa:SchedulerModel"><hexa:SchedulerView /></DataTemplate>
     <DataTemplate DataType="growth:GrowthModel"><growth:GrowthView /></DataTemplate>

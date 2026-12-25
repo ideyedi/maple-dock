@@ -87,6 +87,10 @@
                             {
                                 <p class="star">@Cut.Warning</p>
                             }
+                            @if (Cut.OldTableText is not null)
+                            {
+                                <p class="star">@Cut.OldTableText</p>
+                            }
                             @if (HuntingText is not null)
                             {
                                 <p class="star">@HuntingText</p>

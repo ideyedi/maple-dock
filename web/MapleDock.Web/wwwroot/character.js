@@ -6,6 +6,7 @@ import { render } from "./fragments.js";
 import { callNexon, fetchedText, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable } from "./nexon.js";
 import { dueResponses, isToday, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
+import { UNION, isUnion, trim } from "./union.js";
 
 const EXPIRING = ["item-equipment", "pet-equipment", "cashitem-equipment"];
 const HEXA = ["hexamatrix", "hexamatrix-stat"];
@@ -22,7 +23,8 @@ const PAGES = {
     skills: { calls: ["basic"] },
     symbols: { calls: ["symbol-equipment"] },
     hexa: { calls: HEXA, optional: HEXA },
-    loadout: { calls: LOADOUT, optional: LOADOUT },
+    // 유니온은 탭을 열거나 새로고침할 때 부르지 않고, 버튼을 눌러 받아 둔 것만 함께 보낸다.
+    loadout: { calls: LOADOUT, optional: LOADOUT, extras: UNION },
     growth: { calls: ["basic", "days"], dated: [] },
     history: { calls: ["basic", "records"], dated: [] },
     expiration: { calls: EXPIRING, optional: EXPIRING, countsDays: true },
@@ -56,13 +58,15 @@ const loaded = {};
 const seen = new Map();
 /** 다른 캐릭터로 옮겨 갈 때 받아 두었던 일정. ocid 로 찾는다. 주간 보스가 쓰므로 seen 에서 밀려나도 남긴다. */
 const schedules = new Map();
+/** 받아 두었던 유니온. ocid 로 찾는다. 저절로 다시 받지 않으므로 seen 에서 밀려나거나 이름과 레벨이 달라져도 남긴다. */
+const unions = new Map();
 
 /** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. day 가 있으면 개요와 장비는 그날의 것을 보인다. schedule 은 주간 보스에서 받은 일정이고, 더 새것이면 쓴다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
 export function open({ ocid, name, level }, { page, day, schedule, onPage, onBasic, onRejectedKey }) {
     if (view?.ocid !== ocid || !matches(view, name, level)) {
         leave();
         const last = seen.get(ocid);
-        const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: "overview", responses: {}, drawn: {}, urgent: 0, scrolled: {} };
+        const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: "overview", responses: { ...unions.get(ocid) }, drawn: {}, urgent: 0, scrolled: {} };
         seen.delete(ocid);
         if (seen.size === MAX_SEEN) seen.delete(seen.keys().next().value);
         view = {
@@ -100,11 +104,12 @@ export function close() {
     drop();
     seen.clear();
     schedules.clear();
+    unions.clear();
 }
 
 /** 목록에서 사라진 캐릭터를 버린다. */
 export function keepOnly(ocids) {
-    for (const kept of [seen, schedules]) {
+    for (const kept of [seen, schedules, unions]) {
         for (const ocid of kept.keys()) {
             if (!ocids.includes(ocid)) kept.delete(ocid);
         }
@@ -120,6 +125,7 @@ function leave() {
     if (!view) return;
     const { ocid, page, responses, drawn, skills, fetching, urgent, scrolled } = view;
     if (responses.scheduler) schedules.set(ocid, responses.scheduler);
+    unions.set(ocid, Object.fromEntries(Object.entries(responses).filter(([name]) => isUnion(name))));
     // 우리가 끊은 일정은 불러 본 것으로 치지 않는다. 그러지 않으면 돌아와도 15분 동안 옛 일정이 남는다.
     const scheduleTriedAt = fetching.has("scheduler") ? undefined : view.scheduleTriedAt;
     if (Object.keys(drawn).length > 0) {
@@ -205,11 +211,10 @@ async function fetchDay() {
 const latestRecorded = (time = new Date()) => recentDays(1, time.getTime())[0];
 
 /**
- * 지금 넥슨에서 받을 응답의 이름. isRefresh 는 새로고침을 누른 것, isReturning 은 일정을 보던 창으로 돌아온 것이고, 둘 다 아니면 탭을 연 것이다.
+ * 지금 넥슨에서 받을 응답의 이름. isRefresh 는 새로고침이나 유니온 받기를 누른 것, isReturning 은 일정을 보던 창으로 돌아온 것이고, 둘 다 아니면 탭을 연 것이다. calls 는 탭이 받는 것 말고 다른 것을 받을 때 넘긴다.
  * 새로고침해도 받은 지 15분이 안 된 것은 다시 부르지 않는다. 일정은 날이 바뀌었으면 부르고, 날짜별 기록은 조회할 수 있는 날이 늘었으면 다시 읽는다.
  */
-function wantedOf({ responses, scheduleTriedAt }, page, { isRefresh = false, isReturning = false } = {}) {
-    const { calls } = PAGES[page];
+function wantedOf({ responses, scheduleTriedAt }, page, { isRefresh = false, isReturning = false, calls = PAGES[page].calls } = {}) {
     const times = Object.fromEntries(Object.entries(responses).map(([name, { time }]) => [name, time]));
     const lacksDays = name => STORED.includes(name) && latestRecorded(times[name]) !== latestRecorded();
     const names = isRefresh ? calls.filter(name => !isRecent(times[name]) || name === "scheduler" && !isToday(times[name]) || lacksDays(name))
@@ -242,15 +247,16 @@ const isBehind = (mine, page, how) => page === "skills"
     ? !mine.skills?.isComplete()
     : wantedOf(mine, page, how).length > 0 || isChanged(mine, page, mine.responses);
 
-/** 앞의 받기가 끝나기를 기다렸다가 받는다. 다른 캐릭터로 옮겨 갔으면 늦게 온 것을 버린다. how 는 wantedOf 에 넘긴다. */
+/** 앞의 받기가 끝나기를 기다렸다가 받는다. 다른 캐릭터로 옮겨 갔으면 늦게 온 것을 버린다. how 는 wantedOf 에 넘긴다. 유니온은 세팅 탭의 것과 따로 센다. */
 function fetchPage(page, how = {}) {
     const mine = view;
     if (page in MODULES && !(page in loaded)) {
         loadModule(mine, page, how);
         return;
     }
-    if (mine.fetching.has(page)) return;
-    mine.fetching.add(page);
+    const work = how.calls === UNION ? "union" : page;
+    if (mine.fetching.has(work)) return;
+    mine.fetching.add(work);
     mine.error = mine.brief = undefined;
     mine.turn = mine.turn.then(async () => {
         try {
@@ -266,7 +272,7 @@ function fetchPage(page, how = {}) {
             // 다른 탭으로 옮겨 갔으면 알리지 않는다. 돌아오면 다시 받는다.
             if (mine.page === page) mine.error = error;
         } finally {
-            mine.fetching.delete(page);
+            mine.fetching.delete(work);
             if (mine === view) update();
         }
     });
@@ -274,21 +280,23 @@ function fetchPage(page, how = {}) {
 
 /** 받은 것까지 그린 뒤에 오류를 던진다. */
 async function receive(mine, page, how) {
-    const { calls, optional = [] } = PAGES[page];
+    const { calls, optional = [], extras = [] } = PAGES[page];
     const wanted = wantedOf(mine, page, how);
     if (how.isRefresh && wanted.length === 0) tellNothingNew(mine, page);
     // 저절로 다시 받은 일정이 비어 와도 오늘 받아 보이던 것은 지우지 않는다.
     const keepsSchedule = page === "scheduler" && !how.isRefresh && isToday(mine.responses.scheduler?.time);
     if (wanted.includes("scheduler")) mine.scheduleTriedAt = new Date();
-    const { received, failure } = await receiveEach(wanted, async (name, stopping) =>
-        ({ body: await (STORED.includes(name) ? loaded[page].read(mine.ocid) : callNexon(addressOf(name, mine.ocid), mine.closing.signal, { stopping })), time: new Date() }));
+    const { received, failure } = await receiveEach(wanted, async (name, stopping) => {
+        const body = await (STORED.includes(name) ? loaded[page].read(mine.ocid) : callNexon(addressOf(name, mine.ocid), mine.closing.signal, { stopping }));
+        return { body: isUnion(name) ? trim(name, body) : body, time: new Date() };
+    });
     if (mine !== view) return;
     // 키가 거절됐으면 그리지 않고 키 화면으로 간다.
     if (failure?.isKeyRejected) throw failure;
 
     const responses = { ...mine.responses, ...received };
     const has = name => name in responses;
-    const canDraw = has("basic") && calls.some(has) && calls.every(name => has(name) || optional.includes(name));
+    const canDraw = has("basic") && [...calls, ...extras].some(has) && calls.every(name => has(name) || optional.includes(name));
     if (canDraw && isChanged(mine, page, responses)) await redraw(mine, page, responses, keepsSchedule);
     else mine.responses = responses;
     if (failure) throw failure;
@@ -360,6 +368,7 @@ const growthHandlers = {
 export function addressOf(name, ocid) {
     const query = new URLSearchParams({ ocid });
     if (name === "scheduler") return `scheduler/character-state?${query}`;
+    if (isUnion(name)) return `user/${name}?${query}`;
     if (!name.startsWith("skill-")) return `character/${name}?${query}`;
     query.set("character_skill_grade", name.slice("skill-".length));
     return `character/skill?${query}`;
@@ -401,6 +410,8 @@ async function draw(mine, page, responses) {
     const parts = Object.entries(inputs).map(([name, { body }]) => `"${name}":${body}`);
     // 보스컷에 스탯을 언제 받았는지 적는다.
     if (page === "scheduler" && "stat" in responses) parts.push(`"stat-fetched-at":"${responses.stat.time.toISOString()}"`);
+    const union = Object.keys(inputs).filter(isUnion);
+    if (union.length > 0) parts.push(`"union-fetched-at":${JSON.stringify(Object.fromEntries(union.map(name => [name, inputs[name].time])))}`);
     return (await render(page, `{${parts}}`, mine.closing.signal)).querySelector("[data-page]");
 }
 
@@ -438,8 +449,11 @@ function show(content) {
     if (page in MODULES) loaded.day?.forgetDates();
     // 장비 조각에는 없다. 장비만 센 수로 줄어들지 않게 한다.
     if ("urgent" in content.dataset) view.urgent = Number(content.dataset.urgent);
-    const scrolled = panel(page).querySelector(".scroll")?.scrollTop;
+    const scroll = panel(page).querySelector(".scroll"), scrolled = scroll?.scrollTop;
+    // 받는 동안 키보드로 읽던 곳이나 누른 버튼에 초점을 남긴다.
+    const focused = document.activeElement === element("fetch-union") ? "#fetch-union" : document.activeElement === scroll ? ".scroll" : undefined;
     panel(page).replaceChildren(content);
+    if (focused) panel(page).querySelector(focused)?.focus({ preventScroll: true });
     if (scrolled) panel(page).querySelector(".scroll")?.scrollTo(0, scrolled);
     watchBanner(content.querySelector(".banner"));
 }
@@ -508,9 +522,16 @@ function update() {
     refresh.ariaDisabled = isFetching ? "true" : null;
     refresh.querySelector("span").textContent = isFetching ? "불러오는 중" : "새로고침";
     refresh.title = `최신 값 다시 받기\n${state}`.trim();
+    const fetchUnion = element("fetch-union");
+    if (fetchUnion) {
+        fetchUnion.ariaDisabled = refresh.ariaDisabled;
+        fetchUnion.dataset.title ??= fetchUnion.textContent;
+        write(fetchUnion, fetching.has("union") ? fetchUnion.dataset.loading : fetchUnion.dataset.title);
+    }
     notice.hidden = !error && !brief;
     notice.textContent = error ? messageOf(error) : brief?.text ?? "";
-    const hasNothing = Object.keys(responses).length === 0;
+    // 받아 두었던 유니온은 다른 탭에서 보일 것이 없다.
+    const hasNothing = Object.keys(responses).every(isUnion);
     // 기본 정보는 왔는데 날짜별 기록을 읽거나 그리지 못했다. 없는 것이 아니므로 오류만 보인다.
     const isUnread = error && page in MODULES && "basic" in responses;
     const guide = isDrawn ? undefined : isFetching ? "page-loading" : error?.isOffline && (past || hasNothing) ? "page-offline" : isUnread ? undefined : "page-empty";
@@ -541,6 +562,10 @@ screen.addEventListener("click", event => {
         // 지난 하루는 달라지지 않으므로 받지 못했을 때만 다시 받는다. 받았으면 데스크톱처럼 최신 값을 받아 둔다.
         if (isPast(view) && !view.past.isDrawn) select(view.page);
         else fetchPage(view.page, { isRefresh: true });
+        update();
+    } else if (button.id === "fetch-union") {
+        if (button.ariaDisabled) return;
+        fetchPage("loadout", { isRefresh: true, calls: UNION });
         update();
     } else if ("summary" in button.dataset) copySummary(button);
 });
