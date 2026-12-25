@@ -28,12 +28,15 @@ public sealed class ItemDetail
     public required string Summary { get; init; }
     public required string? ExpiryText { get; init; }
     public required IReadOnlyList<ItemOptionRow> Options { get; init; }
+    /// <summary>익셉셔널 강화. 하지 않았으면 null.</summary>
+    public required string? ExceptionalText { get; init; }
     public required IReadOnlyList<PotentialSection> Potentials { get; init; }
     public required string? SoulName { get; init; }
     public required string? SoulOption { get; init; }
 
     public bool HasStarforce => Starforce > 0;
     public bool HasOptions => Options.Count > 0;
+    public bool HasExceptional => ExceptionalText is not null;
     public bool HasExpiry => ExpiryText is not null;
     public bool HasPotentials => Potentials.Count > 0;
     public bool HasSoul => SoulName is not null;
@@ -79,12 +82,14 @@ public sealed class ItemDetail
                 ? expiry.At is null ? expiry.DateText : $"{expiry.DateText}까지"
                 : null,
             Options = optionRows,
+            ExceptionalText = FormatExceptional(item),
             Potentials =
             [
                 .. new[]
                 {
-                    item.Potential is { } potential ? new PotentialSection($"잠재능력 {potential.Grade}", potential.Grade, potential.Lines) : null,
-                    item.AdditionalPotential is { } additional ? new PotentialSection($"에디셔널 잠재능력 {additional.Grade}", additional.Grade, additional.Lines) : null,
+                    Section("잠재능력", item.Potential, item.IsPotentialSealed ? "봉인" : null),
+                    Section("에디셔널 잠재능력", item.AdditionalPotential, item.IsAdditionalPotentialSealed ? "봉인" : null),
+                    Section("소울 잠재능력", item.SoulPotential, item.SoulAmplification > 0 ? $"증폭 {item.SoulAmplification}단계" : null),
                 }.OfType<PotentialSection>(),
             ],
             SoulName = item.SoulName,
@@ -96,6 +101,24 @@ public sealed class ItemDetail
     internal static string OptionsText(ItemOptions options) => string.Join(", ", OptionLabels
         .Where(row => options[row.Key] != 0)
         .Select(row => $"{row.Label} +{options[row.Key]}{row.Unit}"));
+
+    /// <summary>등급이 오지 않아도 붙일 말이 있으면 그것만 적는다. 둘 다 없으면 null.</summary>
+    private static PotentialSection? Section(string name, Potential? potential, string? note) => potential is null && note is null
+        ? null
+        : new PotentialSection(
+            string.Join(" · ", new[] { potential is null ? name : $"{name} {potential.Grade}", note }.OfType<string>()),
+            potential?.Grade ?? "",
+            potential?.Lines ?? []);
+
+    /// <summary>옵션 표에는 익셉셔널의 칸이 없어, 총합이 틀린 것으로 보이지 않게 까닭을 함께 적는다.</summary>
+    private static string? FormatExceptional(EquippedItem item)
+    {
+        var title = item.ExceptionalUpgrades > 0 ? $"익셉셔널 강화 {item.ExceptionalUpgrades}회" : "익셉셔널 강화";
+        var options = OptionsText(item.Exceptional);
+        return options.Length > 0 ? $"{title}: {options}. 표에 익셉셔널 칸이 없어 총합이 나머지 칸의 합과 다를 수 있습니다."
+            : item.ExceptionalUpgrades > 0 ? title
+            : null;
+    }
 
     private static string FormatPart(int value, string unit) => value == 0 ? "" : $"{value}{unit}";
 }

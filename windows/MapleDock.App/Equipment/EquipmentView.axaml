@@ -204,6 +204,8 @@
               </ItemsControl>
             </StackPanel>
 
+            <TextBlock Classes="secondary" FontSize="12" Text="{Binding ExceptionalText}" TextWrapping="Wrap" IsVisible="{Binding HasExceptional}" />
+
             <Border Height="1" Background="{StaticResource LineBrush}" IsVisible="{Binding HasPotentials}" />
             <ItemsControl ItemsSource="{Binding Potentials}" IsVisible="{Binding HasPotentials}">
               <ItemsControl.ItemsPanel>

@@ -27,7 +27,7 @@ const PORTED = [
     ["windows/MapleDock.App/Enhancement/EnhancementView.axaml", "0fcf35bca62c4f1f", "Components/EnhancementPage.razor, wwwroot/app.css: 강화 통계의 화면"],
     ["windows/MapleDock.App/Enhancement/EnhancementView.axaml.cs", "972f033cd5de90b4", "wwwroot/app.css: 표 둘을 나란히 두는 폭"],
     ["windows/MapleDock.App/Equipment/EquipmentModel.cs", "afc5b4bc6050491c", "Components/EquipmentPage.razor, Components/PresetPanel.razor, wwwroot/equipment.js: 장비의 고르기와 문구"],
-    ["windows/MapleDock.App/Equipment/EquipmentView.axaml", "22c44cd74c3de9e7", "Components/EquipmentPage.razor, Components/ItemPanel.razor, wwwroot/app.css: 장비의 화면"],
+    ["windows/MapleDock.App/Equipment/EquipmentView.axaml", "791569050bef4775", "Components/EquipmentPage.razor, Components/ItemPanel.razor, wwwroot/app.css: 장비의 화면"],
     ["windows/MapleDock.App/Equipment/EquipmentView.axaml.cs", "c5d7bbc2d418e28b", "wwwroot/app.css: 상세를 아래로 내리는 폭"],
     ["windows/MapleDock.App/Growth/BackfillRunner.cs", "e420566c2bedd538", "wwwroot/records.js: 기록 채우기의 차례와 알림"],
     ["windows/MapleDock.App/Growth/GrowthModel.cs", "ae51f5e47ee70083", "GrowthModel.cs, wwwroot/growth.js: 성장의 상태와 요약"],

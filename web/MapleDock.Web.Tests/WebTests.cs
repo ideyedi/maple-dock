@@ -184,7 +184,23 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.Contains("2030년 1월 2일 23:59까지", text);
         Assert.Contains("class=\"grade legendary\">잠재능력 레전드리<", text);
         Assert.Contains("class=\"grade \">에디셔널 잠재능력 모르는등급<", text);
+        Assert.DoesNotContain("exceptional", text);
         Assert.Contains("기간 만료", await Equipment(Gear(1, [("무기", "가", ",\"date_expire\":\"expired\"")])));
+    }
+
+    [Fact]
+    public async Task 봉인과_소울_잠재능력과_익셉셔널을_적는다()
+    {
+        var text = await Equipment(Gear(1, [("무기", "가", """
+            ,"potential_option_grade":"레전드리","potential_option_flag":"true","additional_potential_option_flag":"true"
+            ,"soul_potential_grade":"유니크","soul_potential_amplified_grade":2,"soul_potential_option_1":"공격력 +9%"
+            ,"item_exceptional_option":{"str":"15","exceptional_upgrade":1}
+            """)], [("무기", "가", ",\"potential_option_grade\":\"레전드리\"")]));
+        // 봉인만 달라도 상세를 따로 둔다.
+        Assert.Equal(["0", "1"], Values(text, "<article[^>]* data-item=\"([^\"]*)\""));
+        Assert.Equal(["잠재능력 레전드리 · 봉인", "에디셔널 잠재능력 · 봉인", "소울 잠재능력 유니크 · 증폭 2단계", "잠재능력 레전드리"], Values(text, "<h4 class=\"grade [a-z]*\">([^<]*)<"));
+        Assert.Contains("공격력 +9%", text);
+        Assert.Contains(">익셉셔널 강화 1회: STR +15. 표에 익셉셔널 칸이 없어 총합이 나머지 칸의 합과 다를 수 있습니다.<", text);
     }
 
     [Fact]

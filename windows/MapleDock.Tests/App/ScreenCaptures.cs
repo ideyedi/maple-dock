@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -432,7 +433,7 @@ public class ScreenCaptures : StoreTests
             "user/union-raider" => $$"""{"use_preset_no":2,"union_state_stat":{{UnionStats(2)}},"union_raider_stat":{{Texts("STR, DEX, LUK 310 증가", "INT 420 증가", "크리티컬 확률 5% 증가", "보스 몬스터 공격 시 데미지 6% 증가", "공격 시 20%의 확률로 데미지 20% 증가", "적 공격마다 70%의 확률로 순수 HP의 8% 회복")}},"union_state_stat_preset":[{{string.Join(",", Enumerable.Range(1, 10).Select(n => $$"""{"preset_no":{{n}},"union_state_stat":{{(n <= 5 ? UnionStats(n) : "[]")}}}"""))}}]}""",
             "user/union-artifact" => $$"""{"use_preset_no":1,"union_artifact_effect":{{Artifact(1)}},"union_artifact_remain_ap":3,"union_artifact_preset_1":{"union_artifact_effect":{{Artifact(1)}},"union_artifact_remain_ap":3},"union_artifact_preset_2":{"union_artifact_effect":{{Artifact(2)}},"union_artifact_remain_ap":0},"union_artifact_preset_3":{"union_artifact_effect":[],"union_artifact_remain_ap":null} }""",
             "user/union-champion" => """{"champion_badge_total_info":[{"stat":"올스탯 40, 최대 HP/MP 2000 증가"},{"stat":"공격력/마력 20 증가"},{"stat":"보스 몬스터 공격 시 데미지 10% 증가"}]}""",
-            "character/item-equipment" => Stub.FixtureText("item-equipment").Replace("\"date_option_expire\":null", $"\"date_option_expire\":\"{Day(3)}\""),
+            "character/item-equipment" => Gear().Replace("\"date_option_expire\":null", $"\"date_option_expire\":\"{Day(3)}\""),
             "character/pet-equipment" => $$"""{"pet_1_name":"시험 펫","pet_1_nickname":"별명","pet_1_icon":"{{icon}}","pet_1_date_expire":"{{Day(5)}}","pet_1_equipment":{"item_name":"시험 펫 장비","item_icon":"{{icon}}","item_date_expire":"{{Day(20)}}"} }""",
             "character/cashitem-equipment" => $$"""{"cash_item_equipment_base":[{"cash_item_equipment_part":"모자","cash_item_equipment_slot":"모자","cash_item_name":"시험 캐시 모자","cash_item_icon":"{{icon}}","date_expire":"expired"},{"cash_item_equipment_part":"망토","cash_item_equipment_slot":"망토","cash_item_name":"시험 캐시 망토","cash_item_icon":"{{icon}}","date_option_expire":"{{Day(2)}}"}]}""",
             "scheduler/character-state" => $$"""
@@ -443,6 +444,20 @@ public class ScreenCaptures : StoreTests
                 """,
             _ => null,
         };
+    }
+
+    /// <summary>처음 보이는 무기에 봉인, 소울 잠재능력, 익셉셔널을 더한다. 실제 응답에서 본 적이 없는 값이다.</summary>
+    private static string Gear()
+    {
+        var gear = JsonNode.Parse(Stub.FixtureText("item-equipment"))!;
+        var weapon = gear["item_equipment_preset_1"]!.AsArray().First(item => (string?)item!["item_equipment_slot"] == "무기")!;
+        weapon["additional_potential_option_flag"] = "true";
+        weapon["soul_potential_grade"] = "유니크";
+        weapon["soul_potential_amplified_grade"] = 2;
+        weapon["soul_potential_option_1"] = "공격력 +9%";
+        weapon["soul_potential_option_2"] = "보스 몬스터 데미지 +20%";
+        weapon["item_exceptional_option"] = JsonNode.Parse("""{"str":"15","dex":"15","int":"15","luk":"15","max_hp":"750","max_mp":"750","attack_power":"10","magic_power":"10","exceptional_upgrade":1}""");
+        return gear.ToJsonString(new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
     }
 
     /// <summary>시험하나(ocid-1)의 지난 열흘. 장비를 바꾼 날, 레벨이 오른 날, 둘 다인 날, 심볼을 올린 날, 프리셋을 바꾼 날을 섞는다.</summary>

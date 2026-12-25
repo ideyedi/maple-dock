@@ -74,7 +74,9 @@ function gearOf(index) {
     const all = value => Object.fromEntries(["str", "dex", "int", "luk", "all_stat", "max_hp", "max_mp", "max_hp_rate", "max_mp_rate", "attack_power", "magic_power", "armor", "speed", "jump", "boss_damage", "ignore_monster_armor", "damage"].map(name => [name, String(/rate|all_stat|damage|ignore/.test(name) ? 100 : value)]));
     const one = body.item_equipment_preset_1, weapon = one.find(item => item.item_equipment_slot === "무기");
     Object.assign(weapon, { item_name: LONG_NAME, starforce: "30", date_expire: "expired", item_total_option: all(9999), item_base_option: all(5000), item_add_option: all(1175), item_etc_option: all(1105), item_starforce_option: all(1255),
-        soul_name: "아주 긴 이름을 가진 위대한 시험용 소울 적용", soul_option: "공격 시 100% 확률로 시험용 스킬 발동, 보스 몬스터 공격 시 데미지 +7%" });
+        soul_name: "아주 긴 이름을 가진 위대한 시험용 소울 적용", soul_option: "공격 시 100% 확률로 시험용 스킬 발동, 보스 몬스터 공격 시 데미지 +7%",
+        potential_option_flag: "true", soul_potential_grade: "유니크", soul_potential_amplified_grade: 2, soul_potential_option_1: "공격력 +9%", soul_potential_option_2: "보스 몬스터 데미지 +20%",
+        item_exceptional_option: { str: "15", dex: "15", int: "15", luk: "15", max_hp: "750", max_mp: "750", attack_power: "10", magic_power: "10", exceptional_upgrade: 1 } });
     one.find(item => item.item_equipment_slot === "모자").item_name = HTML_NAME;
     const two = structuredClone(one).filter(item => item.item_equipment_slot !== "망토"), hat = two.find(item => item.item_equipment_slot === "모자");
     hat.item_add_option.str = "77"; hat.item_total_option.str = "77";
@@ -376,6 +378,8 @@ ok("옵션 표가 표로 읽힘", nodes.some(node => node.role?.value === "colum
 await gear.preset(3); await refresh(); await until(`document.querySelector("#refresh").textContent.trim() === "새로고침"`); ok("새로 받으면 데스크톱처럼 처음부터", await gear.detail() === "시험용 무기 1");
 await click("#switcher"); await gear.open(3);
 ok("만료, 별 30개, 소울", await ev(`(() => { const d = document.querySelector(".detail:not([hidden])"); return d.querySelector(".expiry").textContent === "기간 만료" && d.querySelectorAll(".stars > .star").length === 6 && d.querySelectorAll(".options tbody tr").length === 17 && d.querySelector(".soul h4").textContent.startsWith("아주 긴"); })()`));
+const extras = () => ev(`(() => { const d = document.querySelector(".detail:not([hidden])"); return [...d.querySelectorAll("h4.grade"), d.querySelector(".exceptional")].map(x => x?.textContent).join("|"); })()`);
+ok("봉인, 소울 잠재능력, 익셉셔널", /^잠재능력 유니크 · 봉인\|에디셔널 잠재능력 에픽\|소울 잠재능력 유니크 · 증폭 2단계\|익셉셔널 강화 1회: STR \+15.* 표에 익셉셔널 칸이 없어 총합이 나머지 칸의 합과 다를 수 있습니다\.$/.test(await extras()), await extras());
 await gear.pick("모자"); ok("HTML 이름은 글자", await gear.detail() === HTML_NAME && await ev(`!document.querySelector("#panel-equipment b")`));
 await gear.preset(2); ok("이름이 같아도 옵션이 다르면 다른 상세", await ev(`document.querySelector(".detail:not([hidden]) .options tbody tr").textContent`) === "STR+77" + "77" || await ev(`document.querySelector(".detail:not([hidden]) .options tbody tr").textContent`));
 ok("달라진 자리만 점", await ev(`[...document.querySelectorAll(".preset:not([hidden]) .slot:has(.differs)")].map(x => x.ariaLabel.split(":")[0]).join()`) === "장갑,망토,새로 생긴 자리");
