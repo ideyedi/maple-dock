@@ -811,6 +811,9 @@ const seedDays = (index, presets) => ev(`(async () => {
     const [{ putDay }, { shrink }, { labelOf }] = await Promise.all(["days", "records", "choices"].map(name => import(${MODULES} + name + ".js"))), label = await labelOf("SECRET-OCID-${index}");
     for (const [date, ...parts] of ${JSON.stringify(Array.from({ length: 30 }, (_, n) => [new Date(Date.parse(nexon.lastDay) - n * DAY).toISOString().slice(0, 10), ...["basic", "stat", "item-equipment"].map(name => [name, JSON.stringify(recordOf(name, n, presets))])]))}) await putDay({ label, date, received: Date.now(), ...Object.assign({}, ...parts.map(([name, body]) => shrink(name, body))) });
 })()`);
+// 여기부터 성장과 기록은 3분쯤 걸린다. 서버의 마지막 날은 진짜 시계로 02:00 에 바뀌므로, 사이에 걸치겠으면 지난 뒤에 시작한다.
+const untilNewDay = DAY - (Date.now() + (9 - 2) * 3_600_000) % DAY;
+if (untilNewDay < 6 * 60_000) { console.log(`     02:00 이 지나기를 ${Math.ceil(untilNewDay / 1000)}초 기다림`); await sleep(untilNewDay + 1000); }
 await setCalls(0); await show(11); const modules = () => ours.filter(request => /\/(growth|records)\.js$/.test(request.url)).length;
 ok("성장의 모듈은 탭을 열 때 받음", modules() === 0); cost = await spent(() => open("growth"));
 ok("성장을 여는 것만으로는 부르지 않음", cost === "0 1" && modules() === 2 && await guide() === "저장된 과거 기록이 없습니다" && await growth.status() === "빈 날 90일, 호출 270건 이상" && await growth.pressed() === "90일", `${cost} ${modules()} ${await guide()} ${await growth.status()}`); await loaded(); await shot("growth-none-1200");
