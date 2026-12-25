@@ -41,7 +41,7 @@ function choose(content, range, preset) {
     }
 }
 
-/** 기간 옆의 상태와 버튼, 그 아래의 알림을 맞춘다. 화면에 붙은 뒤에 부른다. isOld 는 화면이 지금의 기록으로 그린 것이 아닌가이고, 그러면 맞지 않는 상태와 기록이 없다는 안내를 보이지 않는다. */
+/** 기간 옆의 상태와 버튼, 그 아래의 알림을 맞춘다. 화면에 붙은 뒤에 부른다. isOld 는 화면이 지금의 기록으로 그린 것이 아닌가이고, 그러면 맞지 않는 상태와 기록이 없다는 안내를 보이지 않는다. 채우는 동안에도 누를 버튼이 없어 안내를 숨긴다. */
 export function updateGrowth(content, ocid, isOld) {
     const held = lost ?? (content.contains(document.activeElement) ? document.activeElement : undefined);
     lost = undefined;
@@ -57,7 +57,7 @@ export function updateGrowth(content, ocid, isOld) {
         part("progress-text").textContent = `${filling.title} ${filling.finished} / ${filling.total}일`.trim();
     }
     part("status").textContent = isMine ? "" : filling ? "다른 캐릭터의 기록을 채우는 중입니다." : isOld ? "" : status + limitOf(pressed(content).dataset);
-    for (const guide of content.querySelectorAll(".guide")) guide.hidden = isOld;
+    for (const guide of content.querySelectorAll(".guide")) guide.hidden = isOld || Boolean(filling);
     // 다 채웠으면 남은 것이 있는지는 다시 그려야 안다. 하다 만 것은 바로 이어서 채울 수 있다.
     const notice = noticeOf(ocid);
     part("fill").hidden = Boolean(filling) || isOld && !notice || Number(dayCount) + Number(detailCount) === 0;

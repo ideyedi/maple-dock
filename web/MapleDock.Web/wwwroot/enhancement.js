@@ -105,7 +105,8 @@ function update() {
 
     const isEmpty = stats.stars.length + stats.sources.length + stats.scrollTries === 0;
     screen.querySelector("#enhancement-none").hidden = !(isEmpty && left.length === 0);
-    screen.querySelector("#enhancement-missing").hidden = !(isEmpty && left.length > 0);
+    // 받는 동안에는 누르라는 버튼이 없다.
+    screen.querySelector("#enhancement-missing").hidden = !(isEmpty && left.length > 0 && !fetching);
     part("statistics").hidden = isEmpty;
     if (isEmpty) return;
     showStatistics(stats, days);

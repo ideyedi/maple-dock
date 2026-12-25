@@ -824,7 +824,9 @@ await size(1200, 800); await growth.range(30); ok("들어가는 기간에는 적
 // 받다가 다른 탭과 다른 캐릭터에 다녀오고, 멈추고 새로 연 뒤에 이어 받는다.
 const filled = nexon.calls.length, datedCalls = () => nexon.calls.slice(filled).filter(call => call.date).map(call => `${call.date} ${call.name}`);
 await growth.press("fill"); ok("채우는 동안 멈추기로 초점", await growth.focused("[data-part=stop]") && (await text(growth.part("progress-text"))).endsWith(" / 30일") && await ev(`document.querySelector("${growth.part("fill")}").hidden`)); await growth.received(2); await shot("growth-filling-1200");
+ok("채우는 동안에는 누르라는 안내가 없음", await guide() === "" && await ev(`document.querySelector("#panel-growth .guide") !== null`), await guide());
 const openedAt = Date.now(); await click("#tab-symbols"); ok("채우는 동안에도 다른 탭이 열림", await until(`!document.querySelector("#panel-symbols").hidden`, 3000), `${Date.now() - openedAt}ms`); await go(12); await open("growth"); ok("다른 캐릭터에는 채우는 중이라고 적음", await growth.status() === "다른 캐릭터의 기록을 채우는 중입니다." && await ev(`document.querySelector("${growth.part("fill")}").hidden && document.querySelector("${growth.part("stop")}").hidden`), await growth.status());
+ok("다른 캐릭터를 채우는 동안에도 누르라는 안내가 없음", await guide() === "", await guide());
 const awayDays = datedCalls().length; await sleep(1500); ok("다른 캐릭터를 보는 동안에도 이어 받음", datedCalls().length > awayDays); await go(11); await open("growth"); ok("채우는 중에 돌아오면 그때까지 받은 날을 보임", await guide() === "" && (await growth.summaries()).includes(" → ") && await ev(`!document.querySelector("${growth.part("stop")}").hidden`), `${await guide()} ${await growth.summaries()}`); await growth.press("stop"); await growth.done();
 let days = await storedDays(); ok("멈추면 받은 날까지 그림", await growth.notice() === "멈췄습니다. 다시 누르면 남은 날부터 이어집니다." && days.length >= 4 && days.length < 30 && datedCalls().length - days.length * 3 <= 3 && (await growth.status()).startsWith(`빈 날 ${30 - days.length}일`) && await growth.pressed() === "30일" && await growth.focused("[data-part=fill]"), `${await growth.notice()} ${days.length} ${datedCalls().length} ${await growth.status()} ${await growth.pressed()}`); await shot("growth-stopped-1200");
 ok("최근 날부터 빠짐없이", days.map(day => day.date).join() === days.map((_, n) => new Date(Date.parse(nexon.lastDay) - (days.length - 1 - n) * DAY).toISOString().slice(0, 10)).join(), days.map(day => day.date).join());
@@ -1090,6 +1092,7 @@ cost = await spent(showEnhancement);
 ok("강화 통계를 여는 것만으로는 부르지 않음", cost === "0 0" && await ev(`${screen} === "enhancement"`) && await focused("h2") && await guide() === "받아 둔 강화 이력이 없습니다" && await history.status() === "호출 21건 이상", `${cost} ${await guide()} ${await history.status()}`);
 ok("도구 줄만 골라짐", await ev(`[...document.querySelectorAll("aside [aria-current]")].map(x => x.id).join()`) === "open-enhancement"); await loaded(); await shot("enhancement-none-1200");
 const firstDay = nexon.calls.length, postsBefore = posted().length; await history.fetch();
+ok("이력을 받는 동안에는 누르라는 안내가 없음", await guide() === "", await guide());
 ok("받는 동안 멈추기로 초점", await focused("[data-part=stop]") && await ev(`document.querySelector("#enhancement progress").max`) === 21 && (await text("#enhancement [data-part=progress-text]")).endsWith(" / 21건")); await history.received(4); await shot("enhancement-fetching-1200"); await history.done(15000);
 const week = nexon.calls.slice(firstDay); ok("7일 21건을 최근 날부터", week.length === 21 && [0, 3, 6, 9, 12, 15, 18].every((at, n) => week.slice(at, at + 3).map(call => call.name).sort().join() === "cube,potential,starforce" && week.slice(at, at + 3).every(call => Date.parse(nexon.lastDay) - Date.parse(call.date) === n * DAY)), JSON.stringify(week.map(call => [call.name, call.date])));
 ok("이력도 1150ms 에 다섯 건까지", week.every((call, i) => !week[i + 5] || week[i + 5].at - call.at > 1000)); ok("이력을 우리 서버로 보내지 않음", posted().length === postsBefore);
@@ -1136,6 +1139,7 @@ nexon.answers = { cube: refuse("OPENAPI00001", 500) }; await history.fetch(); aw
 nexon.answers = { potential: refuse("OPENAPI00010") }; await history.done(); ok("점검이면 멈추고 받은 날을 남김", await history.notice() === "넥슨 점검 중입니다. 받은 날까지는 남아 있습니다." && (await history.totals()).startsWith("48 "), await history.notice()); nexon.answers = {};
 await history.press("soul"); await history.fetch(); await history.received(1); await forget(); const forgotten = nexon.calls.length; await sleep(800); ok("받는 중에 키를 지우면 멎고 이력도 비움", nexon.calls.length === forgotten && await ev(`${screen} === "key-setup" && !document.querySelector("#enhancement tr[class], .day-bars li, #enhancement tbody tr") && document.querySelector("#enhancement select").options.length === 1`));
 await submit(KEY); await until(`${screen} === "character"`); await idle(); await showEnhancement(); ok("다음 키에서 앞의 이력과 고른 것이 보이지 않음", await guide() === "받아 둔 강화 이력이 없습니다" && await history.notice() === "" && await soulChoice() === "false,false,false", await soulChoice());
+nexon.answers = { starforce: { wait: 1500 }, cube: { wait: 1500 }, potential: { wait: 1500 } }; await history.fetch(); const hiddenMissing = await guide(); await history.press("stop"); await history.done(); nexon.answers = {}; ok("받은 이력 없이 멈추면 안내가 돌아옴", hiddenMissing === "" && await guide() === "받아 둔 강화 이력이 없습니다" && (await history.notice()).startsWith("멈췄습니다."), `${hiddenMissing} ${await guide()}`);
 // 하루 횟수는 키마다 센다.
 const otherKey = async key => { await forget(); await submit(key); await until(`${screen} === "character"`); await idle(); await showEnhancement(); return history.status(); };
 await setCalls(970); await showEnhancement(); ok("몫을 다 썼으면 누르기 전에 적음", await history.status() === "호출 21건 이상 · 오늘 몫은 다 썼습니다", await history.status()); for (const w of [1200, 360]) { await size(w, 800); ok(`몫을 적어도 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`enhancement-limit-${w}`); } await size(1200, 800);
@@ -1169,6 +1173,7 @@ nexon.mode = "OPENAPI00005"; await history.fetch(); ok("이력을 받다 키가 
 
 // 목록이 없어도 쓴다
 nexon.mode = "500"; await submit(KEY); await until(`${screen} === "list-failed"`); await showEnhancement(); await click("#sync"); ok("목록을 받지 못해도 화면 그대로", await until(`document.querySelector("#library-error").textContent.includes("HTTP 500")`) && await ev(`${screen} === "enhancement"`));
+ok("키가 거절돼 끝났어도 안내가 돌아와 있음", await guide() === "받아 둔 강화 이력이 없습니다", await guide());
 nexon.mode = "ok"; await click("#sync"); ok("처음 받은 목록도 화면을 바꾸지 않음", await until(`!document.querySelector("#sync").ariaDisabled && !document.querySelector("#switcher").hidden`) && await ev(`${screen} === "enhancement"`)); await click("#switcher"); ok("전환 버튼으로 고르기", await ev(`${screen} === "picker" && !document.querySelector("#open-enhancement").ariaCurrent`)); await click('#worlds [data-world=""]');
 
 // 소식. 캐릭터와 상관없고, 누르기 전에는 부르지 않는다.
