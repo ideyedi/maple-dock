@@ -41,6 +41,7 @@ public sealed record PageItem(Destination Destination, string Title) : SidebarIt
 
     public IImage Icon => AppAssets.Menu(Destination switch
     {
+        Destination.News => "news",
         Destination.Enhancement => "enhancement",
         Destination.Auction => "auction",
         _ => "settings",
@@ -49,4 +50,4 @@ public sealed record PageItem(Destination Destination, string Title) : SidebarIt
     public bool IsAuction => Destination == Destination.Auction;
 }
 
-public enum Destination { Enhancement, Auction, Settings }
+public enum Destination { News, Enhancement, Auction, Settings }

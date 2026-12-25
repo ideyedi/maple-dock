@@ -5,6 +5,7 @@ using MapleDock.App.Auction;
 using MapleDock.App.Characters;
 using MapleDock.App.Enhancement;
 using MapleDock.App.Growth;
+using MapleDock.App.News;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Update;
@@ -24,6 +25,7 @@ internal sealed partial class MainModel : ObservableObject
     private readonly AuctionModel auction;
     private readonly BackfillRunner backfill;
     private readonly EnhancementModel enhancement;
+    private readonly NewsModel news;
     private readonly CharacterPickerModel picker;
     private SidebarItem? selected;
     private bool showsHidden;
@@ -58,6 +60,7 @@ internal sealed partial class MainModel : ObservableObject
         this.auction = auction;
         this.backfill = backfill ?? new BackfillRunner(access, store);
         this.enhancement = enhancement ?? new EnhancementModel(access, store);
+        news = new NewsModel(access);
         Library = library;
         picker = new CharacterPickerModel(access, store, library);
         Update = update;
@@ -99,6 +102,7 @@ internal sealed partial class MainModel : ObservableObject
     /// </summary>
     public IReadOnlyList<PageItem> Pages { get; } =
     [
+        new(Destination.News, "소식"),
         new(Destination.Enhancement, "강화 통계"),
         new(Destination.Auction, "웹 옥션"),
         new(Destination.Settings, "설정"),
@@ -198,6 +202,7 @@ internal sealed partial class MainModel : ObservableObject
         await access.LoadAsync();
         // 키를 읽기 전에 열었으면 이제 보인다.
         if (Detail == enhancement) _ = enhancement.LoadAsync();
+        if (Detail == news) _ = news.LoadAsync();
         if (access.KeyState == KeyState.Ready && Library.Characters.Count == 0) await Library.SyncAccountAsync();
         if (selected is null)
         {
@@ -218,11 +223,17 @@ internal sealed partial class MainModel : ObservableObject
         await RefreshOutdatedAsync(now);
     }
 
-    /// <summary>보고 있는 캐릭터를 새로 받는다(F5). 받을 수 없는 화면이면 false.</summary>
+    /// <summary>보고 있는 캐릭터나 소식을 새로 받는다(F5). 받을 수 없는 화면이면 false.</summary>
     public bool RefreshShown()
     {
-        if (IsAuctionOpen || Detail is not CharacterModel model || !model.RefreshCommand.CanExecute(null)) return false;
-        model.RefreshCommand.Execute(null);
+        var refresh = Detail switch
+        {
+            CharacterModel model => model.RefreshCommand,
+            NewsModel => news.RefreshCommand,
+            _ => null,
+        };
+        if (IsAuctionOpen || refresh is null || !refresh.CanExecute(null)) return false;
+        refresh.Execute(null);
         return true;
     }
 
@@ -468,6 +479,11 @@ internal sealed partial class MainModel : ObservableObject
             Auction = auction;
             IsAuctionOpen = true;
             Detail = null;
+        }
+        else if (item is PageItem { Destination: Destination.News })
+        {
+            Detail = news;
+            _ = news.LoadAsync();
         }
         else if (item is PageItem { Destination: Destination.Enhancement })
         {

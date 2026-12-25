@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using MapleDock.App;
 using MapleDock.App.Characters;
 using MapleDock.App.Enhancement;
+using MapleDock.App.News;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Update;
@@ -75,9 +76,13 @@ public class WindowTests : StoreTests
 
         // 화면 줄은 월드 목록과 따로 아래에 있다. 고르면 월드 쪽 표시는 지워진다.
         var pages = Find<ListBox>(window, "PageList")!;
-        Assert.Equal(3, pages.ItemCount);
+        Assert.Equal(4, pages.ItemCount);
         Assert.Equal(app.PageRow(Destination.Settings), pages.SelectedItem);
         Assert.Null(Find<ListBox>(window, "List")!.SelectedItem);
+
+        pages.SelectedItem = app.PageRow(Destination.News);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Single(window.GetVisualDescendants().OfType<NewsView>());
 
         pages.SelectedItem = app.PageRow(Destination.Enhancement);
         Dispatcher.UIThread.RunJobs();

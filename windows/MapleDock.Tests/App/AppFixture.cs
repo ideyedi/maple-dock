@@ -143,6 +143,9 @@ internal static class Server
             """,
         "id" => """{"ocid":"ocid-9"}""",
         "ouid" => """{"ouid":"account"}""",
+        "notice-event" => """{"event_notice":[]}""",
+        "notice-update" => """{"update_notice":[]}""",
+        "notice" => """{"notice":[]}""",
         // 강화 이력은 없는 것으로 답한다.
         var history when history.StartsWith("history/", StringComparison.Ordinal) => $$"""{"count":0,"next_cursor":null,"{{history["history/".Length..]}}_history":[]}""",
         // 기본 정보는 목록의 그 캐릭터 것으로 답한다. 목록의 이름·레벨이 받은 값을 따라가기 때문이다.
