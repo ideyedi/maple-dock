@@ -9,6 +9,7 @@ import { openSkills } from "./skills.js";
 
 const EXPIRING = ["item-equipment", "pet-equipment", "cashitem-equipment"];
 const HEXA = ["hexamatrix", "hexamatrix-stat"];
+const LOADOUT = ["hyper-stat", "ability", "set-effect"];
 /**
  * 탭마다 쓰는 넥슨 응답. calls 는 그 탭이 받는 것(부르는 차례), optional 은 그 가운데 없어도 그리는 것,
  * extras 는 다른 탭에서 받아 두었으면 함께 보내는 것, dated 는 조회 시각을 셀 것(없으면 calls), past 는 지난 하루를 볼 때 받는 그날의 것, countsDays 는 만료까지 남은 날을 세는가다.
@@ -21,10 +22,11 @@ const PAGES = {
     skills: { calls: ["basic"] },
     symbols: { calls: ["symbol-equipment"] },
     hexa: { calls: HEXA, optional: HEXA },
+    loadout: { calls: LOADOUT, optional: LOADOUT },
     growth: { calls: ["basic", "days"], dated: [] },
     history: { calls: ["basic", "records"], dated: [] },
     expiration: { calls: EXPIRING, optional: EXPIRING, countsDays: true },
-    scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], dated: ["scheduler"] },
+    scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], extras: ["ability"], dated: ["scheduler"] },
 };
 /** 날짜별 기록을 쓰는 탭의 모듈. 첫 화면을 늦추지 않게 처음 열 때 받는다. */
 const MODULES = { growth: () => import("./growth.js"), history: () => import("./history.js") };
