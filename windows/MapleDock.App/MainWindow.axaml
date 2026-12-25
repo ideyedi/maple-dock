@@ -8,6 +8,7 @@
         xmlns:growth="using:MapleDock.App.Growth"
         xmlns:hexa="using:MapleDock.App.Hexa"
         xmlns:history="using:MapleDock.App.History"
+        xmlns:models="using:MapleDock.Core.Models"
         xmlns:news="using:MapleDock.App.News"
         xmlns:overview="using:MapleDock.App.Overview"
         xmlns:settings="using:MapleDock.App.Settings"
@@ -26,6 +27,7 @@
     <DataTemplate DataType="skills:SkillsModel"><skills:SkillsView /></DataTemplate>
     <DataTemplate DataType="hexa:SymbolsModel"><hexa:SymbolsView /></DataTemplate>
     <DataTemplate DataType="hexa:HexaModel"><hexa:HexaView /></DataTemplate>
+    <DataTemplate DataType="models:Loadout"><hexa:LoadoutView /></DataTemplate>
     <DataTemplate DataType="hexa:ExpirationModel"><hexa:ExpirationView /></DataTemplate>
     <DataTemplate DataType="hexa:SchedulerModel"><hexa:SchedulerView /></DataTemplate>
     <DataTemplate DataType="growth:GrowthModel"><growth:GrowthView /></DataTemplate>

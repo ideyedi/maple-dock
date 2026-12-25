@@ -99,6 +99,14 @@ internal static class JsonReading
         _ => throw new JsonException($"{name}: 목록이 아닌 값"),
     };
 
+    /// <summary>null 로 온 것은 빈 것이고, 이름이 아예 없으면 형식이 다른 것이다.</summary>
+    public static JsonElement? Present(this JsonElement element, string name) =>
+        element.Find(name) ?? (element.TryGetProperty(name, out _) ? (JsonElement?)null : throw Missing(name));
+
+    /// <summary>null 이면 비우고, 이름이 아예 없으면 형식이 다른 것이다.</summary>
+    public static List<T> PresentItems<T>(this JsonElement element, string name, Func<JsonElement, T> read) =>
+        element.Present(name) is null ? [] : element.Items(name, read);
+
     private static JsonElement? Find(this JsonElement element, string name)
     {
         if (element.ValueKind != JsonValueKind.Object) throw new JsonException($"{name}: 묶음이 아닌 곳에서 찾음");

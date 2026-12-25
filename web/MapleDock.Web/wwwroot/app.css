@@ -227,7 +227,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 
 .bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 48px; margin: 0 12px; }
 [role=tablist] { display: flex; gap: 2px; }
-[role=tab] { position: relative; height: 32px; padding: 0 9px 0 6px; gap: 5px; border: 0; background: transparent; color: var(--secondary); font-size: 14px; overflow: hidden; }
+[role=tab] { position: relative; height: 32px; padding: 0 7px 0 5px; gap: 4px; border: 0; background: transparent; color: var(--secondary); font-size: 14px; overflow: hidden; }
 [role=tab]:hover { background: var(--hover); color: var(--secondary); }
 [role=tab][aria-selected=true] { background: var(--raised); color: var(--primary); }
 [role=tab][aria-selected=true]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--maple); }
@@ -240,7 +240,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .bar[data-fit~=edge] { gap: 0; margin: 0; padding: 0; }
 [data-fit~=edge] [role=tablist] { flex: 1; min-width: 0; }
 [data-fit~=edge] [role=tab] { flex: 1; min-width: 0; padding: 0; }
-.badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--maple); color: var(--on-maple); font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; }
+.badge { min-width: 16px; height: 16px; margin-left: 1px; padding: 0 4px; border-radius: 8px; background: var(--maple); color: var(--on-maple); font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; }
 /* 그림만 남은 탭에서는 그림의 오른쪽 위에 걸친다. */
 [data-fit~=tab-icons] .badge { position: absolute; top: 1px; right: 1px; }
 [data-fit~=tight] .badge { right: -1px; }
@@ -422,6 +422,41 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .hexa-stat { width: 280px; }
 .hexa-stat dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
 .gauge.maxed .fill { fill: var(--star); }
+
+/* 세팅. 적용 중인 하이퍼스탯 프리셋은 한 단 올라온 면으로, 어빌리티 카드는 테두리로 보인다. */
+#panel-loadout .scroll { container-type: inline-size; }
+.loadout-top { display: grid; gap: 4px; }
+.hyper { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.hyper ul { display: flex; flex-wrap: wrap; gap: 8px; }
+.hyper li { display: grid; align-content: start; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--background); font-size: 12px; }
+.hyper table { width: 100%; border-spacing: 0; table-layout: fixed; }
+.hyper :is(th, td) { width: 48px; padding: 6px 0; font-weight: 400; text-align: center; }
+.hyper :is(th, td):first-child { width: 190px; padding-right: 8px; text-align: left; word-break: keep-all; }
+.hyper :is(th, td):last-child { width: auto; padding-left: 16px; font-size: 12px; text-align: left; }
+.hyper thead > tr > * { border-bottom: 1px solid var(--line); color: var(--secondary); font-size: 12px; }
+.hyper .active { background: var(--raised); }
+.hyper thead .active { border-radius: 8px 8px 0 0; }
+.loadout-card { width: 280px; }
+.loadout-card.active { box-shadow: inset 0 0 0 1px var(--maple); }
+.loadout-card > .tile-line { gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.loadout-card .tile-name { font-weight: 500; }
+.loadout-card ul { display: grid; gap: 6px; }
+.ability-lines { font-size: 13px; }
+.preset-grade, .set-stages, .set-next { font-size: 12px; }
+.set-stages li { display: flex; gap: 10px; }
+.set-stages .number { flex: none; }
+.set-next { display: grid; gap: 2px; }
+.hyper td:last-child, .ability-lines, .set-stages, .set-next { white-space: pre-line; word-break: keep-all; }
+/* 상승량을 쓸 자리가 없으면 이름 아래로 내린다(LoadoutView.axaml.cs). 데스크톱은 양옆 여백 32 까지 넣어 600 으로 잰다. */
+@container (width < 568px) {
+    .hyper tr { display: grid; grid-template-columns: minmax(0, 190px) repeat(3, 48px); }
+    .hyper thead tr { border-bottom: 1px solid var(--line); }
+    .hyper thead > tr > * { border: 0; }
+    .hyper :is(th, td) { display: grid; align-items: center; width: auto; grid-row: 1 / span 2; }
+    .hyper :is(th, td):first-child { width: auto; grid-row: 1; }
+    .hyper :is(th, td):last-child { grid-area: 2 / 1; padding: 0 8px 6px 0; }
+    .hyper :is(th, td):last-child:empty { display: none; }
+}
 
 /* 일정 */
 .schedule { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; }

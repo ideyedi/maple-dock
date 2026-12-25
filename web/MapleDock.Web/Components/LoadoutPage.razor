@@ -1,0 +1,164 @@
+<div class="page-content" data-page="loadout" data-unreadable="@Unreadable">
+    <CharacterBanner Basic="Basic" />
+    @if (Loadout.HasContent)
+    {
+        <div class="scroll" tabindex="0" role="group" aria-label="세팅">
+            <div class="sections">
+                @if (Loadout.ActiveText is not null || Loadout.MissingText is not null)
+                {
+                    <div class="loadout-top secondary">
+                        @if (Loadout.ActiveText is not null)
+                        {
+                            <p class="number">@Loadout.ActiveText</p>
+                        }
+                        @if (Loadout.MissingText is not null)
+                        {
+                            <p>@Loadout.MissingText</p>
+                        }
+                    </div>
+                }
+                @if (Loadout.HyperStat is { } hyper)
+                {
+                    var rows = hyper.Rows;
+                    <section>
+                        <h3>하이퍼스탯</h3>
+                        <div class="panel hyper">
+                            <ul>
+                                @foreach (var preset in hyper.Presets)
+                                {
+                                    <li class="number @(preset.IsActive ? "active" : null)">
+                                        <strong>@preset.Title</strong>
+                                        @if (preset.RemainingText.Length > 0)
+                                        {
+                                            <p class="@(preset.HasRemaining ? "warning" : "secondary")">@preset.RemainingText</p>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                            @if (rows.Count == 0)
+                            {
+                                <p class="secondary">@Loadout.NoHyperStat</p>
+                            }
+                            else
+                            {
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">스탯</th>
+                                            @foreach (var preset in hyper.Presets)
+                                            {
+                                                <th scope="col" class="number @(preset.IsActive ? "active" : null)">@(preset.Number)번</th>
+                                            }
+                                            <td></td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var row in rows)
+                                        {
+                                            <tr>
+                                                <th scope="row">@row.Name</th>
+                                                @foreach (var cell in row.Cells)
+                                                {
+                                                    <td class="number @(cell.IsActive ? "active" : null) @(cell.IsZero ? "secondary" : null)">@cell.Level</td>
+                                                }
+                                                <td class="secondary">@row.Increase</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            }
+                        </div>
+                    </section>
+                }
+                @if (Loadout.Ability is { } ability)
+                {
+                    <section>
+                        <div class="tile-line"><h3>어빌리티</h3><span class="secondary number">@ability.FameText</span></div>
+                        @if (ability.IsEmpty)
+                        {
+                            <p class="secondary">@Loadout.NoAbility</p>
+                        }
+                        else
+                        {
+                            <ul class="tile-list">
+                                @foreach (var preset in ability.Presets)
+                                {
+                                    <li class="panel tile loadout-card @(preset.IsActive ? "active" : null)">
+                                        <div class="tile-line">
+                                            <h4 class="number">@preset.Title</h4>
+                                            <span class="preset-grade grade @GradeStyle.ClassOf(preset.Grade)">@preset.Grade</span>
+                                        </div>
+                                        @if (preset.Lines.Count == 0)
+                                        {
+                                            <p class="secondary">@AbilityPreset.EmptyText</p>
+                                        }
+                                        else
+                                        {
+                                            <ul class="ability-lines">
+                                                @foreach (var line in preset.Lines)
+                                                {
+                                                    <li class="grade @GradeStyle.ClassOf(line.Grade)" title="@line.Grade">@line.Text</li>
+                                                }
+                                            </ul>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </section>
+                }
+                @if (Loadout.SetEffect is { } effect)
+                {
+                    <section>
+                        <h3>세트 효과</h3>
+                        @if (effect.Sets.Count == 0)
+                        {
+                            <p class="secondary">@Loadout.NoSetEffect</p>
+                        }
+                        else
+                        {
+                            <ul class="tile-list">
+                                @foreach (var set in effect.Sets)
+                                {
+                                    <li class="panel tile loadout-card">
+                                        <div class="tile-line"><h4 class="tile-name" title="@set.Name">@set.Name</h4><span class="secondary number">@set.CountText</span></div>
+                                        @if (set.Active.Count > 0)
+                                        {
+                                            <ul class="set-stages">
+                                                @foreach (var stage in set.Active)
+                                                {
+                                                    <li><span class="secondary number">@stage.Title</span> <span>@stage.Option</span></li>
+                                                }
+                                            </ul>
+                                        }
+                                        @if (set.NextText is { } next)
+                                        {
+                                            <p class="set-next"><span class="warning number">@next</span> <span class="secondary">@set.Next?.Option</span></p>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </section>
+                }
+            </div>
+        </div>
+    }
+    else
+    {
+        <Guide Title="@(Loadout.IsComplete ? Loadout.EmptyText : Loadout.NotLoadedText)" />
+    }
+    <ExperienceBar Basic="Basic" />
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required CharacterBasic Basic { get; set; }
+
+    [Parameter, EditorRequired]
+    public required Loadout Loadout { get; set; }
+
+    /// <summary>풀지 못한 응답의 이름. 브라우저가 알림 띠에 알린다.</summary>
+    [Parameter]
+    public string? Unreadable { get; set; }
+}

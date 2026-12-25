@@ -5,30 +5,6 @@
              xmlns:bosses="using:MapleDock.Core.Bosses"
              x:Class="MapleDock.App.Hexa.SchedulerView"
              x:DataType="hexa:SchedulerModel">
-  <UserControl.DataTemplates>
-    <DataTemplate DataType="bosses:BossCutModel">
-      <StackPanel Spacing="6">
-        <TextBlock Classes="number" FontWeight="SemiBold" Text="{Binding PowerText}" />
-        <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
-                   Text="{x:Static bosses:BossCutText.Explanation}" />
-        <TextBlock FontSize="12" Foreground="{x:Static shared:ThemeBrushes.Star}" TextWrapping="Wrap" Text="{Binding Warning}"
-                   IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
-                   Text="{x:Static bosses:BossCutText.Doping}" />
-        <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
-                   Text="{x:Static bosses:BossCutText.Rate}" />
-        <WrapPanel ItemSpacing="10" LineSpacing="2">
-          <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Gain}" Text="{x:Static bosses:BossCutText.Ample}" />
-          <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Star}" Text="{x:Static bosses:BossCutText.Varies}" />
-          <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Maple}" Text="{x:Static bosses:BossCutText.Tight}" />
-          <TextBlock Classes="secondary" FontSize="11" Text="{x:Static bosses:BossCutText.Short}" />
-          <TextBlock Classes="secondary" FontSize="11" Text="{x:Static bosses:BossCutText.Unknown}" />
-          <TextBlock Classes="muted" FontSize="11" Text="{x:Static bosses:BossCutText.Limit}" />
-        </WrapPanel>
-        <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{Binding Basis}" ToolTip.Tip="{x:Static bosses:BossCutText.Source}" />
-      </StackPanel>
-    </DataTemplate>
-  </UserControl.DataTemplates>
   <ScrollViewer x:Name="Scroller">
     <StackPanel Margin="16" Spacing="12">
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
@@ -70,7 +46,28 @@
                              Height="6" MinHeight="6" Foreground="{StaticResource MapleBrush}"
                              Background="{StaticResource LineBrush}" />
 
-                <ContentControl Content="{Binding Cut}" IsVisible="{Binding Cut, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <StackPanel Spacing="6" IsVisible="{Binding Cut, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <TextBlock Classes="number" FontWeight="SemiBold" Text="{Binding Cut.PowerText}" />
+                  <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
+                             Text="{x:Static bosses:BossCutText.Explanation}" />
+                  <TextBlock FontSize="12" Foreground="{x:Static shared:ThemeBrushes.Star}" TextWrapping="Wrap" Text="{Binding Cut.Warning}"
+                             IsVisible="{Binding Cut.Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <TextBlock FontSize="12" Foreground="{x:Static shared:ThemeBrushes.Star}" TextWrapping="Wrap" Text="{Binding HuntingText}"
+                             IsVisible="{Binding HuntingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
+                             Text="{x:Static bosses:BossCutText.Doping}" />
+                  <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
+                             Text="{x:Static bosses:BossCutText.Rate}" />
+                  <WrapPanel ItemSpacing="10" LineSpacing="2">
+                    <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Gain}" Text="{x:Static bosses:BossCutText.Ample}" />
+                    <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Star}" Text="{x:Static bosses:BossCutText.Varies}" />
+                    <TextBlock FontSize="11" Foreground="{x:Static shared:ThemeBrushes.Maple}" Text="{x:Static bosses:BossCutText.Tight}" />
+                    <TextBlock Classes="secondary" FontSize="11" Text="{x:Static bosses:BossCutText.Short}" />
+                    <TextBlock Classes="secondary" FontSize="11" Text="{x:Static bosses:BossCutText.Unknown}" />
+                    <TextBlock Classes="muted" FontSize="11" Text="{x:Static bosses:BossCutText.Limit}" />
+                  </WrapPanel>
+                  <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{Binding Cut.Basis}" ToolTip.Tip="{x:Static bosses:BossCutText.Source}" />
+                </StackPanel>
 
                 <Border Height="1" Background="{StaticResource LineBrush}" />
 

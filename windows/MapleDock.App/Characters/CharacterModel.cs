@@ -25,6 +25,7 @@ public enum CharacterPage
     Skills,
     Symbols,
     Hexa,
+    Loadout,
     Growth,
     History,
     Expiration,
@@ -123,6 +124,18 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner))]
+    public partial LatestSnapshot<HyperStat>? HyperStat { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner))]
+    public partial LatestSnapshot<Ability>? Ability { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner))]
+    public partial LatestSnapshot<SetEffect>? SetEffect { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner))]
     public partial LatestSnapshot<PetEquipment>? Pets { get; private set; }
 
     [ObservableProperty]
@@ -208,6 +221,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private LatestSnapshot<CharacterScheduler>? TodayScheduler =>
         Scheduler is { } scheduler && GameDate.Containing(scheduler.FetchedAt) == GameDate.Containing(DateTimeOffset.UtcNow) ? scheduler : null;
 
+    private Loadout Loadout => new(HyperStat?.Value, Ability?.Value, SetEffect?.Value);
+
     /// <summary>지금 탭의 화면. 보이는 값이 그대로면 같은 것을 돌려줘, 새로고침하거나 다른 탭에 다녀와도 고른 칸·검색어가 남는다.</summary>
     public object PageContent
     {
@@ -231,8 +246,9 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Skills => (object?)skillsFetchedAt.Newest ?? ActivePage,
         CharacterPage.Symbols => (object?)Symbols?.FetchedAt ?? ActivePage,
         CharacterPage.Hexa => (HexaMatrix?.FetchedAt, HexaStat?.FetchedAt),
+        CharacterPage.Loadout => (HyperStat?.FetchedAt, Ability?.FetchedAt, SetEffect?.FetchedAt),
         CharacterPage.Expiration => ExpirationKey,
-        CharacterPage.Scheduler => (Scheduler?.FetchedAt, Basic?.FetchedAt, Stat?.FetchedAt),
+        CharacterPage.Scheduler => (Scheduler?.FetchedAt, Basic?.FetchedAt, Stat?.FetchedAt, Ability?.FetchedAt),
         _ => ActivePage,
     };
 
@@ -260,6 +276,11 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             : IsRefreshing
                 ? new Guide("HEXA 정보를 불러오는 중")
                 : HexaMatrix is null || HexaStat is null ? Missing("아직 불러온 HEXA 정보가 없습니다") : new Guide("활성화된 HEXA 코어가 없습니다"),
+        CharacterPage.Loadout => Loadout is { HasContent: true } loadout
+            ? loadout
+            : IsRefreshing
+                ? new Guide(Loadout.LoadingText)
+                : Loadout.IsComplete ? new Guide(Loadout.EmptyText) : Missing(Loadout.NotLoadedText),
         // 장비만 있어도 목록은 만들어진다. 펫과 캐시를 받기 전에는 비었다고 말하지 않는다.
         CharacterPage.Expiration => ExpirationItems is { Count: > 0 } items
             ? new ExpirationModel(items)
@@ -302,6 +323,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Skills => skillsFetchedAt.Oldest,
         CharacterPage.Symbols => Symbols?.FetchedAt,
         CharacterPage.Hexa => Oldest(HexaMatrix?.FetchedAt, HexaStat?.FetchedAt),
+        CharacterPage.Loadout => Oldest(HyperStat?.FetchedAt, Ability?.FetchedAt, SetEffect?.FetchedAt),
         CharacterPage.Expiration => Oldest(Equipment?.FetchedAt, Pets?.FetchedAt, Cash?.FetchedAt),
         CharacterPage.Scheduler => Scheduler?.FetchedAt,
         _ => null,
@@ -315,7 +337,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private Guide Missing(string text) => IsOffline && HasNothing ? Guide.Offline(RefreshCommand) : new Guide(text);
 
     private bool HasNothing =>
-        (Basic, Stat, Equipment) is (null, null, null) && (Skills, Symbols, HexaMatrix, HexaStat) is (null, null, null, null) && (Pets, Cash, Scheduler) is (null, null, null);
+        (Basic, Stat, Equipment) is (null, null, null) && (Skills, Symbols, HexaMatrix, HexaStat) is (null, null, null, null)
+        && (HyperStat, Ability, SetEffect) is (null, null, null) && (Pets, Cash, Scheduler) is (null, null, null);
 
     private string EmptyText => (ActivePage, Day) switch
     {
@@ -413,6 +436,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Skills => new(ReadSkills, () => Skills is null || !hasAllSkills, loader => loader.RefreshStaleSkillsAsync(ocid, received: SkillsReceived(), cancellation: closed)),
         CharacterPage.Symbols => new(ReadSymbols, () => Symbols is null, loader => loader.RefreshStaleSymbolsAsync(ocid, cancellation: closed)),
         CharacterPage.Hexa => new(ReadHexa, () => HexaMatrix is null || HexaStat is null, loader => loader.RefreshStaleHexaAsync(ocid, cancellation: closed)),
+        CharacterPage.Loadout => new(ReadLoadout, () => !Loadout.IsComplete, loader => loader.RefreshStaleLoadoutAsync(ocid, cancellation: closed)),
         CharacterPage.Expiration => new(ReadExpiration, () => Equipment is null || Pets is null || Cash is null, loader => loader.RefreshStaleExpirationAsync(ocid, cancellation: closed)),
         CharacterPage.Scheduler => new(ReadSchedulerPage, () => TodayScheduler is null, Tried(loader => loader.RefreshStaleBossCutAsync(ocid, cancellation: closed))),
         _ => new(ReadSaved, () => Basic is null || Stat is null || Equipment is null, loader => loader.RefreshStaleAsync(ocid, cancellation: closed)),
@@ -544,6 +568,13 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         async () => HexaMatrix = await store.LatestAsync(CharacterResource.HexaMatrix, ocid),
         async () => HexaStat = await store.LatestAsync(CharacterResource.HexaMatrixStat, ocid));
 
+    private Task ReadLoadout() => ReadEach(
+        async () => HyperStat = await store.LatestAsync(CharacterResource.HyperStat, ocid),
+        ReadAbility,
+        async () => SetEffect = await store.LatestAsync(CharacterResource.SetEffect, ocid));
+
+    private async Task ReadAbility() => Ability = await store.LatestAsync(CharacterResource.Ability, ocid);
+
     private Task ReadExpiration() => ReadEach(
         ReadEquipment,
         async () => Pets = await store.LatestAsync(CharacterResource.PetEquipment, ocid),
@@ -552,16 +583,18 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>전에 받아 둔 것이 있어도 보이지 않는다.</summary>
     private async Task ReadScheduler() => Scheduler = IsManual ? null : await store.LatestAsync(CharacterResource.Scheduler, ocid);
 
+    /// <summary>어빌리티는 보스컷에 한 줄 적는 데만 쓰므로 받아 둔 것만 읽는다.</summary>
     private Task ReadSchedulerPage() => ReadEach(
         ReadScheduler,
+        ReadAbility,
         async () => Basic = await store.LatestAsync(CharacterResource.Basic, ocid),
         async () => Stat = await store.LatestAsync(CharacterResource.Stat, ocid));
 
     /// <summary>일정이나 스탯을 새로 받아도 보던 자리가 남게, 보이던 화면이 있으면 내용만 바꾼다.</summary>
     private SchedulerModel ShowScheduler(CharacterScheduler scheduler)
     {
-        if (!pages.TryGetValue(CharacterPage.Scheduler, out var kept) || kept.Content is not SchedulerModel shown) return new SchedulerModel(scheduler, BossCut(), Settings);
-        shown.Update(scheduler, BossCut());
+        if (!pages.TryGetValue(CharacterPage.Scheduler, out var kept) || kept.Content is not SchedulerModel shown) return new SchedulerModel(scheduler, BossCut(), Settings, Ability?.Value.HuntingText);
+        shown.Update(scheduler, BossCut(), Ability?.Value.HuntingText);
         return shown;
     }
 
@@ -569,12 +602,12 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private BossCutModel? BossCut() =>
         CombatState.From(Basic?.Value, Stat?.Value) is { } state ? new BossCutModel(BossTable.Current, state, Basic!.Value.Job, Stat!.FetchedAt.ToLocalTime()) : null;
 
-    /// <summary>개요에 곁들이는 자료. 읽지 못해도 알리지 않는다.</summary>
+    /// <summary>개요에 곁들이는 자료와 나머지 탭의 자료. 읽지 못해도 알리지 않는다.</summary>
     private async Task ReadRestLeniently()
     {
         try
         {
-            await ReadEach(ReadSymbols, ReadHexa, ReadScheduler, ReadExpiration);
+            await ReadEach(ReadSymbols, ReadHexa, ReadLoadout, ReadScheduler, ReadExpiration);
         }
         catch (Exception)
         {
@@ -695,6 +728,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             Tab(CharacterPage.Skills, "스킬"),
             Tab(CharacterPage.Symbols, "심볼"),
             Tab(CharacterPage.Hexa, "HEXA"),
+            Tab(CharacterPage.Loadout, "세팅"),
             Tab(CharacterPage.Growth, "성장"),
             Tab(CharacterPage.History, "기록"),
             Tab(CharacterPage.Expiration, "만료", urgent > 0 ? urgent.ToString() : ""),

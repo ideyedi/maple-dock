@@ -143,7 +143,7 @@
     [Parameter, EditorRequired]
     public required string ModuleFolder { get; set; }
 
-    private const string Description = "NEXON Open API 키로 메이플스토리 캐릭터의 스탯, 장비, 스킬, 심볼, HEXA, 성장, 날짜별 기록, 만료일, 일정과 계정의 강화 통계, 홈페이지의 소식을 봅니다.";
+    private const string Description = "NEXON Open API 키로 메이플스토리 캐릭터의 스탯, 장비, 스킬, 심볼, HEXA, 세팅, 성장, 날짜별 기록, 만료일, 일정과 계정의 강화 통계, 홈페이지의 소식을 봅니다.";
 
     /// <summary>app.js 가 처음부터 쓰는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 캐릭터, 소식, 강화 통계의 모듈은 app.js 가, 성장과 기록의 모듈은 character.js 가 쓸 때 받는다.</summary>
     private static readonly string[] Modules = ["nexon.js", "fragments.js", "choices.js", "picker.js"];
@@ -156,6 +156,7 @@
         ("skills", "스킬", "스킬을 불러오는 중", "아직 불러온 스킬이 없습니다"),
         ("symbols", "심볼", "심볼을 불러오는 중", "아직 불러온 심볼이 없습니다"),
         ("hexa", "HEXA", "HEXA 정보를 불러오는 중", "아직 불러온 HEXA 정보가 없습니다"),
+        ("loadout", "세팅", Loadout.LoadingText, Loadout.NotLoadedText),
         ("growth", "성장", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
         ("history", "기록", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
         ("expiration", "만료", "만료일 정보를 불러오는 중", "아직 불러온 만료일 정보가 없습니다"),

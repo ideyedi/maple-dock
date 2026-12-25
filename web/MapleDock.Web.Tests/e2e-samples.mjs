@@ -8,6 +8,14 @@ const symbol = (name, isMaxed, fields) => ({ symbol_name: name, symbol_icon: ICO
 const CORES = ["스킬 코어", "마스터리 코어", "강화 코어", "공용 코어", "새로운 코어"];
 const core = (name, level, type) => ({ hexa_core_name: name, hexa_core_level: level, hexa_core_type: CORES[type] });
 const hexaStat = (slot, main) => ({ slot_id: slot, main_stat_name: main, main_stat_level: 8, sub_stat_name_1: "보스 데미지 증가", sub_stat_level_1: 6, sub_stat_name_2: "주력 스탯 증가", sub_stat_level_2: 7, stat_grade: 20 });
+/** 데스크톱 그림과 견주려고 ScreenCaptures.cs 의 것과 같은 모양으로 둔다. 0 이면 상승량이 비어 온다. */
+const hyperStats = (preset, isLong) => ["STR", "INT", "크리티컬 데미지", "방어율 무시", "보스 몬스터 공격 시 데미지 증가", "일반 몬스터 공격 시 데미지 증가", "획득 경험치", "아케인포스"].map((name, n) => {
+    const level = n === 0 || (n + preset) % 3 === 0 ? 0 : (n * 4 + preset * 3) % 15 + 1;
+    return { stat_type: name, stat_level: level, stat_increase: level === 0 ? null : `${isLong ? `${LONG} 스탯과 ` : ""}${name} ${level * 3}% 증가` };
+});
+const ability = (grade, ...values) => ({ ability_preset_grade: grade, ability_info: values.map((value, n) => ({ ability_no: String(n + 1), ability_grade: [grade, "유니크", "에픽"][n], ability_value: value })) });
+const stage = count => ({ set_count: count, set_option: `공격력 +${count * 10}, 마력 +${count * 10}, 보스 몬스터 공격 시 데미지 +10%` });
+const set = (name, count, full) => ({ set_name: name, total_set_count: count, set_effect_info: each(count - 1, n => stage(n + 2)), set_option_full: each(full, n => stage(n + 2)) });
 const pet = (n, name, days) => ({ [`pet_${n}_name`]: name, [`pet_${n}_nickname`]: name, [`pet_${n}_icon`]: ICON, [`pet_${n}_date_expire`]: day(days) });
 const cash = (slot, name, days) => ({ cash_item_equipment_slot: slot, cash_item_name: name, cash_item_icon: ICON, date_expire: day(days), date_option_expire: null });
 const content = (name, now, max, isRegistered = true) => ({ content_name: name, type: "contents", registration_flag: String(isRegistered), now_count: now, max_count: max });
@@ -32,6 +40,12 @@ const SAMPLES = {
         ? each(30, n => core(n % 3 ? `코어 ${n}` : `${LONG} 스킬 VI/${LONG} 스킬 VI 강화`, n + 2, n % 5))
         : each(9, n => core(`시험 코어 ${n + 1}`, n * 3 + 6, n < 2 ? 0 : n < 5 ? 1 : n < 8 ? 2 : 3)) }),
     "hexamatrix-stat": (isEmpty, isLong) => isEmpty ? {} : { character_hexa_stat_core: [hexaStat("0", isLong ? `${LONG} 스탯의 데미지 증가` : "크리티컬 데미지 증가")], preset_hexa_stat_core: [hexaStat("0", "공격력 증가")] },
+    "hyper-stat": (isEmpty, isLong) => ({ use_preset_no: isEmpty ? null : "2", ...Object.fromEntries(each(3, n => [`hyper_stat_preset_${n + 1}`, isEmpty ? [] : hyperStats(n, isLong)])),
+        ...isEmpty ? {} : { hyper_stat_preset_1_remain_point: 1234, hyper_stat_preset_2_remain_point: 15, hyper_stat_preset_3_remain_point: 0 } }),
+    "ability": isEmpty => isEmpty ? { ability_info: [], ability_preset_1: null, ability_preset_2: null, ability_preset_3: null } : {
+        preset_no: 1, ability_info: [], remain_fame: 1234567, ability_preset_1: ability("레전드리", "메소 획득량 20% 증가", "아이템 드롭률 15% 증가", "버프 스킬의 지속 시간 30% 증가"),
+        ability_preset_2: ability("유니크", "보스 몬스터 공격 시 데미지 10% 증가", "크리티컬 확률 20% 증가", "모든 능력치 10 증가, 최대 HP 300 증가"), ability_preset_3: null },
+    "set-effect": (isEmpty, isLong) => ({ set_effect: isEmpty ? [] : [set("시험 주화 세트", 1, 0), set("시험 방어구 세트(마법사)", 4, 4), set(`${LONG} 장신구 세트`, 7, 6), set("시험 무기 세트", 2, 3), ...isLong ? each(12, n => set(`${LONG} 세트 ${n}`, 5, 8)) : []] }),
     "pet-equipment": (isEmpty, isLong) => isEmpty ? {} : { ...pet(1, isLong ? `${LONG} 펫` : "시험 펫 1", 3), ...pet(2, "시험 펫 2", 20) },
     "cashitem-equipment": (isEmpty, isLong) => ({ cash_item_equipment_base: isEmpty ? [] : isLong
         ? each(40, n => cash(`자리 ${n}`, `${LONG} 캐시 ${n}`, n + 1)) : [cash("모자", "시험 캐시 모자", -2), cash("신발", "시험 캐시 신발", 100)] }),

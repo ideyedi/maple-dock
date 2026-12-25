@@ -76,7 +76,8 @@ internal sealed record SchedulerSectionModel(
     bool ShowsBossFilters,
     IReadOnlyList<BossFilterTab> BossFilters,
     IReadOnlyList<SchedulerEntryRow> Entries,
-    BossCutModel? Cut = null)
+    BossCutModel? Cut = null,
+    string? HuntingText = null)
 {
     /// <summary>레벨이 낮은 캐릭터는 보스가 있어도 전체가 0 으로 온다.</summary>
     public bool HasProgress => Total > 0;
@@ -97,6 +98,7 @@ internal sealed partial class SchedulerModel : ObservableObject
     private readonly AppSettings settings;
     private CharacterScheduler scheduler;
     private BossCutModel? cut;
+    private string? huntingText;
 
     public bool RegisteredOnly
     {
@@ -129,18 +131,20 @@ internal sealed partial class SchedulerModel : ObservableObject
 
     /// <param name="cut">보스컷에 쓰는 스탯. 스탯을 받지 않았으면 null 이고 보스컷을 보이지 않는다.</param>
     /// <param name="settings">고른 필터를 두는 곳. 캐릭터를 옮기거나 앱을 다시 켜도 이어진다.</param>
-    public SchedulerModel(CharacterScheduler scheduler, BossCutModel? cut, AppSettings settings)
+    /// <param name="huntingText">어빌리티가 사냥 세팅일 수 있다고 보스컷에 적는 한 줄. 없으면 null.</param>
+    public SchedulerModel(CharacterScheduler scheduler, BossCutModel? cut, AppSettings settings, string? huntingText = null)
     {
         this.settings = settings;
-        Update(scheduler, cut);
+        Update(scheduler, cut, huntingText);
     }
 
-    /// <summary>일정이나 스탯을 새로 받았을 때.</summary>
+    /// <summary>일정이나 스탯, 어빌리티를 새로 받았을 때.</summary>
     [MemberNotNull(nameof(scheduler))]
-    public void Update(CharacterScheduler scheduler, BossCutModel? cut)
+    public void Update(CharacterScheduler scheduler, BossCutModel? cut, string? huntingText = null)
     {
         this.scheduler = scheduler;
         this.cut = cut;
+        this.huntingText = huntingText;
         OnPropertyChanged(nameof(HasBossCut));
         CrystalSummary = scheduler.WeeklyBossClearCount is { } cleared && scheduler.WeeklyBossClearLimitCount is { } limit and > 0
             ? $"주간 보스 결정석 {cleared} / {limit}"
@@ -213,7 +217,8 @@ internal sealed partial class SchedulerModel : ObservableObject
             showsBossFilters,
             filterTabs,
             [.. entries.Select(entry => SchedulerEntryRow.From(entry, names, showsBossFilters ? cut?.Cell(entry) : null))],
-            showsBossFilters ? cut : null);
+            showsBossFilters ? cut : null,
+            showsBossFilters ? huntingText : null);
     }
 
     private List<SchedulerEntry> FilterRegistered(IReadOnlyList<SchedulerEntry> entries) =>
