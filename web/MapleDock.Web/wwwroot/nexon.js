@@ -54,9 +54,9 @@ let timer;
 let alarm;
 let lastTicket = 0;
 
-/** 화면에 그대로 보여도 되는 문구만 담는다. isLimited 는 그 자료만의 오류라 나머지를 마저 받아도 되는가, isAbsent 는 그 가운데 넥슨에 자료가 없는 것인가, isDailyLimit 은 하루 횟수를 우리가 세어 멈춘 것인가, isTransient 는 조금 뒤에 다시 부르면 될 수 있는가, isUnknownId 는 넥슨이 모르는 캐릭터인가다. */
+/** 화면에 그대로 보여도 되는 문구만 담는다. isLimited 는 그 자료만의 오류라 나머지를 마저 받아도 되는가, isAbsent 는 그 가운데 넥슨에 자료가 없는 것인가, isDailyLimit 은 하루 횟수를 우리가 세어 멈춘 것인가, isTransient 는 조금 뒤에 다시 부르면 될 수 있는가, isUnknownId 는 넥슨이 모르는 캐릭터인가, isOutdated 는 페이지를 새로고침해야만 풀리는가다. */
 export class Failure extends Error {
-    constructor(message, { isOffline = false, isKeyRejected = false, isOverLimit = false, isLimited = false, isAbsent = false, isDailyLimit = false, isTransient = false, isUnknownId = false } = {}) {
+    constructor(message, { isOffline = false, isKeyRejected = false, isOverLimit = false, isLimited = false, isAbsent = false, isDailyLimit = false, isTransient = false, isUnknownId = false, isOutdated = false } = {}) {
         super(message);
         this.isOffline = isOffline;
         this.isKeyRejected = isKeyRejected;
@@ -66,13 +66,17 @@ export class Failure extends Error {
         this.isDailyLimit = isDailyLimit;
         this.isTransient = isTransient;
         this.isUnknownId = isUnknownId;
+        this.isOutdated = isOutdated;
     }
 }
 
 export const unreadable = () => new Failure("응답을 해석하지 못했습니다.", { isLimited: true });
 
-/** 나중에 받는 모듈을 받지 못했다. */
-export const notLoaded = () => new Failure("화면을 불러오지 못했습니다. 네트워크를 확인하고 새로고침해 주세요.");
+/** 창을 열어 둔 사이에 배포해, 이 창의 것과 서버의 것이 맞지 않는다. */
+export const outdated = () => new Failure("새 버전이 나왔습니다. 페이지를 새로고침해 주세요.", { isOutdated: true });
+
+/** 나중에 받는 모듈을 쓰지 못했다. 배포 앞뒤의 모듈이 섞여 이름이 맞지 않으면 SyntaxError 이고, 나머지는 받지 못한 것으로 친다. */
+export const notLoaded = error => error instanceof SyntaxError ? outdated() : new Failure("화면을 불러오지 못했습니다. 네트워크를 확인하고 새로고침해 주세요.");
 
 /** 화면에 보일 문구. 원래 오류 내용은 보이지 않는다. */
 export const messageOf = error => error instanceof Failure ? error.message : "처리하지 못했습니다.";
