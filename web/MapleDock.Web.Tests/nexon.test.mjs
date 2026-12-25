@@ -408,10 +408,14 @@ test("채울 것이 오늘의 몫을 넘으면 며칠까지 되는지 알린다"
     await setDailyCount(0);
     assert.equal(limitText(323, 969), "");
     assert.equal(limitText(365, 1095), " · 오늘은 약 323일까지");
+    // 심볼·HEXA 는 빈 날을 다 채운 뒤에 받아, 빈 날의 수를 줄이지 않는다.
+    assert.equal(limitText(733, 2199, 600), " · 오늘은 약 323일까지");
+    assert.equal(limitText(300, 900, 70), " · 오늘은 약 300일까지");
+    assert.equal(limitText(300, 900, 69), "");
     await setDailyCount(900);
     assert.equal(limitText(23, 69), "");
     // 이틀 치를 받아 둔 90일의 강화 이력.
-    assert.equal(limitText("88", "264"), " · 오늘은 약 23일까지");
+    assert.equal(limitText(88, 264), " · 오늘은 약 23일까지");
     await setDailyCount(999);
     assert.equal(limitText(30, 90), " · 오늘 몫은 다 썼습니다");
     assert.equal(limitText(0, 0), "");

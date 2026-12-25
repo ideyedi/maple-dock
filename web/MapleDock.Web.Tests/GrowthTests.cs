@@ -98,6 +98,15 @@ public sealed class GrowthTests(WebApplicationFactory<Program> factory) : Fragme
     }
 
     [Fact]
+    public void 빈_날의_호출과_심볼_HEXA_의_호출을_따로_센다()
+    {
+        // 앞의 열흘만 받았고, 그 가운데 하루에 전투력이 올랐다.
+        var month = Range(Read(Enumerable.Range(0, 10).Select(day => Day(day, power: day <= 1 ? 1100 : 1000))), HistoryRange.Month);
+        Assert.Equal((20, 60, 2, 6), (month.Days, month.DayCalls, month.DetailDays, month.DetailCalls));
+        Assert.Equal("빈 날 20일, 호출 66건 이상", month.Status);
+    }
+
+    [Fact]
     public void 기간의_첫날은_기간_밖의_앞_기록과_견준다()
     {
         // 30일의 첫날(29일 앞)에 전투력과 레벨이 오른다.

@@ -780,6 +780,8 @@ await ev(`[...document.querySelectorAll("#panel-growth [data-preset='3']")].find
 await open("symbols"); await settled(); ok("뒤로 가면 성장에서 고른 기간과 프리셋 그대로", await move("back", at("growth", "시험16")) && await growth.pressed() === "전체,프리셋 3", `${cost} ${await growth.pressed()}`);
 const growthPlace = await ev("JSON.stringify(history.state)"); calledNames = await calledBy(async () => { await cdp("Page.reload"); await until(at("growth", "시험16")); await idle(); });
 ok("성장에서 F5 는 받은 기록을 그대로 읽고 고른 것만 처음으로", calledNames === "basic,list" && await growth.pressed() === "90일,전체" && await growth.status() === "빈 날 60일, 호출 196건 이상" && /^\{"screen":"character","label":"[0-9a-f]{64}","page":"growth"\}$/.test(growthPlace), `${calledNames} ${await growth.pressed()} ${await growth.status()} ${growthPlace}`);
+// 빈 날을 다 채운 뒤에 심볼·HEXA 를 받는다. 몫이 그 사이에서 끝나면 빈 날은 모두 된다.
+await setCalls(780); await go(16); await open("growth"); ok("심볼·HEXA 의 호출이 빈 날의 수를 줄이지 않음", await growth.status() === "빈 날 60일, 호출 196건 이상 · 오늘은 약 60일까지", await growth.status()); await setCalls(0); await go(16); await open("growth");
 await size(1200, 520); ok("문서는 밀리지 않음(성장)", await ev("document.documentElement.scrollHeight <= innerHeight")); await ev(`document.querySelector("#panel-growth .scroll").scrollTop = 9999`); await shot("growth-1200-down"); await size(1200, 800);
 
 // 기록. 성장이 받아 둔 것으로 그리고, 자료는 위의 것과 같다.

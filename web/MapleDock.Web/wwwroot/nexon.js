@@ -147,11 +147,11 @@ function callsToday() {
 /** 뒤에서 하는 호출을 오늘 더 할 수 있는 수. */
 const leftToday = () => Math.max(0, BACKGROUND_PER_DAY - (callsToday().counts[labeled.label] ?? 0));
 
-/** days 일을 채우는 데 calls 건이 들 때, 오늘의 몫을 넘으면 상태 뒤에 붙일 글. 넘지 않으면 빈 글자다. */
-export function limitText(days, calls) {
+/** days 일을 채우는 데 calls 건, 그 뒤에 이어 받는 것에 later 건이 들 때, 오늘의 몫을 넘으면 상태 뒤에 붙일 글. 넘지 않으면 빈 글자다. */
+export function limitText(days, calls, later = 0) {
     const left = leftToday();
-    if (calls <= left) return "";
-    const reached = Math.floor(days * left / calls);
+    if (calls + later <= left) return "";
+    const reached = Math.min(days, Math.floor(days * left / calls));
     return reached > 0 ? ` · 오늘은 약 ${reached}일까지` : " · 오늘 몫은 다 썼습니다";
 }
 

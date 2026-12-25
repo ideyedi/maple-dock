@@ -48,7 +48,7 @@ export function updateGrowth(content, ocid, isOld) {
     const part = name => content.querySelector(`[data-part="${name}"]`);
     const filling = currentFill();
     const isMine = filling?.ocid === ocid;
-    const { dayCount, detailCount, callCount, status } = pressed(content).dataset;
+    const { dayCount, detailCount, status } = pressed(content).dataset;
     const progress = content.querySelector("progress");
     for (const item of [progress, part("progress-text"), part("stop")]) item.hidden = !isMine;
     if (isMine) {
@@ -56,7 +56,7 @@ export function updateGrowth(content, ocid, isOld) {
         progress.value = filling.finished;
         part("progress-text").textContent = `${filling.isDetail ? "심볼·HEXA " : ""}${filling.finished} / ${filling.total}일`;
     }
-    part("status").textContent = isMine ? "" : filling ? "다른 캐릭터의 기록을 채우는 중입니다." : isOld ? "" : status + limitText(dayCount > 0 ? dayCount : detailCount, callCount);
+    part("status").textContent = isMine ? "" : filling ? "다른 캐릭터의 기록을 채우는 중입니다." : isOld ? "" : status + limitOf(pressed(content).dataset);
     for (const guide of content.querySelectorAll(".guide")) guide.hidden = isOld;
     // 다 채웠으면 남은 것이 있는지는 다시 그려야 안다. 하다 만 것은 바로 이어서 채울 수 있다.
     const notice = noticeOf(ocid);
@@ -64,6 +64,12 @@ export function updateGrowth(content, ocid, isOld) {
     // 같은 글자면 두어 화면 읽기가 다시 읽지 않는다.
     if (part("notice").textContent !== notice) part("notice").textContent = notice;
     if (held && !(content.contains(held) && isVisible(held))) (sameAs(content, held) ?? pressed(content)).focus({ preventScroll: true });
+}
+
+/** 심볼·HEXA 는 빈 날을 다 채운 뒤에 받으므로, 빈 날이 있으면 그것이 며칠까지 되는지 적는다. */
+function limitOf(dataset) {
+    const [days, dayCalls, details, detailCalls] = ["dayCount", "dayCalls", "detailCount", "detailCalls"].map(name => Number(dataset[name]));
+    return days > 0 ? limitText(days, dayCalls, detailCalls) : limitText(details, detailCalls);
 }
 
 const isVisible = button => button.offsetParent !== null;
