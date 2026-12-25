@@ -38,7 +38,9 @@ export function clear() {
     update();
 }
 
-refreshButton.addEventListener("click", () => load(notice.dataset.stillRecent));
+refreshButton.addEventListener("click", () => {
+    if (!refreshButton.ariaDisabled) load(notice.dataset.stillRecent);
+});
 
 /** 받은 지 15분이 지난 것만 다시 받는다. 부를 것이 없으면 still 을 알리고, 날이 바뀌었거나 그리지 못한 것이 있을 때만 다시 그린다. */
 async function load(still) {
@@ -108,7 +110,7 @@ function tell(text) {
 }
 
 function update() {
-    refreshButton.disabled = !!fetching;
+    refreshButton.ariaDisabled = fetching ? "true" : null;
     refreshButton.querySelector("span").textContent = fetching ? "불러오는 중" : "새로고침";
     cards.hidden = cards.childElementCount === 0;
     element("news-loading").hidden = !cards.hidden || !fetching;

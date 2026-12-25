@@ -1006,7 +1006,7 @@ const news = {
     /** 카드마다 줄이나, 줄이 없을 때의 글. */
     cards: () => ev(`[...document.querySelectorAll("#news-cards section")].map(x => x.querySelectorAll("li").length || x.querySelector("p").textContent).join("|")`),
     badges: () => ev(`[...document.querySelectorAll("#news-cards section:first-child li")].map(x => x.querySelector("strong")?.textContent ?? "").join("|")`),
-    done: () => until(`document.querySelector("#news-cards").checkVisibility() && !document.querySelector("#refresh-news").disabled`),
+    done: () => until(`document.querySelector("#news-cards").checkVisibility() && !document.querySelector("#refresh-news").ariaDisabled`),
     open: async () => { await click("#open-news"); await until(`document.activeElement === document.querySelector("#news h2")`); await news.done(); },
     refresh: async () => { await click("#refresh-news"); await news.done(); },
 };
@@ -1035,10 +1035,12 @@ await later(); nexon.mode = "OPENAPI00010"; const newsBefore = nexon.calls.lengt
 await forget(); ok("키를 지우면 소식도 지워짐", await ev(`!document.querySelector("#news-cards").firstElementChild && document.querySelector("#news-time").textContent === ""`)); nexon.answers = { "notice-event": { body: "{}" }, "notice-update": refuse("OPENAPI00004") }; await submit(KEY); await until(`${screen} === "character"`); await idle();
 await news.open(); ok("받지 못한 카드에만 적음", await news.cards() === `${NOT_RECEIVED}|${NOT_RECEIVED}|4` && await news.notice() === NEWS_FAILED, `${await news.cards()} ${await news.notice()}`); await loaded(); await shot("news-failed-1200");
 nexon.answers = {}; await click("#switcher"); nexon.calls.length = 0; await news.open(); ok("다시 열면 받지 못한 것만 받음", nexon.calls.map(call => call.name).join() === "notice-event,notice-update" && await news.cards() === "6|10|4", nexon.calls.map(call => call.name).join());
-await cdp("Page.reload"); ok("소식에서 F5", await until(`${screen} === "news" && document.activeElement === document.querySelector("#news h2") && document.querySelectorAll("#news-cards li").length === 20 && !document.querySelector("#sync").disabled`));
+await cdp("Page.reload"); ok("소식에서 F5", await until(`${screen} === "news" && document.activeElement === document.querySelector("#news h2") && document.querySelectorAll("#news-cards li").length === 20 && !document.querySelector("#sync").ariaDisabled`));
 await click("#switcher"); ok("뒤로 가면 소식", await move("back", `${screen} === "news"`), cost); await click("#switcher");
 await later(); await ev(`document.querySelector("#open-news").click(); document.querySelector("#refresh-news").click(); document.querySelector("#open-news").click()`); nexon.calls.length = 0; await news.done(); ok("받는 동안 또 눌러도 한 번만", nexon.calls.length <= 3, nexon.calls.length);
 const newsClock = await ev("window.name"); await later(await ev("(23 * 60 + 55) - ((Date.now() + 9 * 3600000) % 86400000) / 60000")); await news.refresh(); await click("#switcher"); await later(10); cost = await spent(news.open); ok("날이 바뀐 뒤에 열면 부르지 않고 다시 그림", cost === "0 1", cost);
+await later(); nexon.answers = { notice: { wait: 500 } }; await ev(`document.querySelector("#refresh-news").focus()`); nexon.calls.length = 0; await enter(); await enter(); const isNewsKept = await isHolding("refresh-news"); await news.done();
+ok("소식의 새로고침을 키보드로 눌러도 초점이 남고 한 번만 부름", isNewsKept === true && nexon.calls.length === 3 && await ev("document.activeElement.id") === "refresh-news", `${isNewsKept} ${nexon.calls.length}`); nexon.answers = {};
 // 받는 동안 키를 지운다. 늦게 온 것이 화면에 남지 않는다.
 await later(); nexon.answers = { notice: { wait: 800 } }; await click("#refresh-news"); await sleep(100); ok("받는 동안의 버튼", await text("#refresh-news") === "불러오는 중"); await forget(); await sleep(1200); ok("받는 동안 키를 지우면 버림", await ev(`${screen} === "key-setup" && !document.querySelector("#news-cards").firstElementChild`)); nexon.answers = {}; await ev(`void (window.name = "${newsClock}")`);
 await submit(KEY); await until(`${screen} === "character"`); await idle(); nexon.answers = { "notice-event": refuse("OPENAPI00005") }; await click("#open-news"); ok("소식을 받다 키가 거절되면 입력으로", await until(`${screen} === "key-setup" && document.querySelector("#key-error").textContent.includes("올바르지")`)); nexon.answers = {};
