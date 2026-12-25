@@ -439,7 +439,8 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .hyper .zero { color: var(--muted); }
 .loadout-card { width: 280px; }
 .loadout-card.active { box-shadow: inset 0 0 0 1px var(--maple); }
-.loadout-card > .tile-line { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.loadout-card > .tile-line { gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.loadout-card .tile-name { font-weight: 500; }
 .loadout-card ul { display: grid; gap: 6px; }
 .ability-lines { font-size: 13px; }
 .preset-grade, .set-stages, .set-next { font-size: 12px; }

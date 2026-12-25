@@ -74,7 +74,7 @@
                 {
                     <section>
                         <div class="tile-line"><h3>어빌리티</h3><span class="secondary number">@ability.FameText</span></div>
-                        @if (ability.Presets.All(preset => preset.Lines.Count == 0))
+                        @if (ability.IsEmpty)
                         {
                             <p class="secondary">@Loadout.NoAbility</p>
                         }
