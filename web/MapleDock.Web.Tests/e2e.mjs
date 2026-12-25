@@ -314,6 +314,7 @@ for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 6
         await click(`${card(i)} .pick`); await until(`!document.querySelector("#panel-overview").hidden`); await loaded(); await sleep(150);
         ok(`개요 ${w} #${i} 가로 스크롤 없음`, await noScroll()); ok(`개요 ${w} #${i} 글자를 가리지 않음`, await overlaps());
         if (w > 320) await shot(`overview-${i}-${w}`, w === 360);
+        if (i === 3) ok(`전투 보조 ${w} 이름이 잘리지 않음`, await ev(`(() => { const x = [...document.querySelectorAll("#panel-overview .stats section")].find(x => x.querySelector("h3").textContent === "전투 보조"); return x.checkVisibility() && x.querySelectorAll("dt").length === 6 && [...x.querySelectorAll("dt")].every(x => x.scrollWidth <= x.clientWidth); })()`));
         if (i === 1) { if (w < 700) { const tiny = await smallTargets(); ok(`개요 ${w} 누르는 곳 32px`, tiny === "", tiny); } await click("#tab-equipment"); await until(`!document.querySelector("#panel-equipment").hidden`); await loaded(); await sleep(150); ok(`장비 ${w} 가로 스크롤 없음`, await noScroll()); if (w > 320) await shot(`equipment-${w}`); }
         await click("#switcher");
     }

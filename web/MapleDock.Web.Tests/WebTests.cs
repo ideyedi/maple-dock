@@ -64,6 +64,10 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.All(
             ["스카니아 · 나이트로드 · 시험길드 길드", "Lv. 251", "45.678%", "1234만 5678", "스탯 공격력", "캐릭터 점검", "받은 자료에서는 특이 사항 없음"],
             expected => Assert.Contains(expected, text));
+        // 0 으로 온 '재사용 대기시간 미적용'은 적지 않는다.
+        Assert.Equal(
+            ["재사용 대기시간 감소 1초", "재사용 대기시간 감소 3%", "속성 내성 무시 10%", "상태이상 추가 데미지 1%", "소환수 지속시간 증가 5%", "공격 속도 6"],
+            Regex.Matches(Assert.Single(Values(text, "<h3>전투 보조</h3>((?s:.*?))</section>")), "<dt[^>]*>([^<]*)</dt><dd[^>]*>([^<]*)<").Select(line => $"{line.Groups[1].Value} {line.Groups[2].Value}"));
     }
 
     /// <summary>오래 접속하지 않은 캐릭터는 스탯이 비어 온다. 이름과 레벨까지 잃지 않고, 받지 못한 것과 풀리지 않은 것을 가린다.</summary>

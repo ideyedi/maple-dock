@@ -1,6 +1,8 @@
 using MapleDock.App.Auction;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
+using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
 
 namespace MapleDock.Tests.App;
 
@@ -63,4 +65,26 @@ public class SettingsTests : StoreTests
     [InlineData("75.00", "%", "75%"), InlineData("12.34", "%", "12.34%"), InlineData("12345678", "", "1234만 5678")]
     [InlineData("50000", "", "50,000"), InlineData(null, "%", "-"), InlineData("없음", "", "없음")]
     public void 스탯_표기(string? value, string unit, string expected) => Assert.Equal(expected, StatGroup.Text(value, unit));
+
+    [Fact]
+    public void 전투_보조는_값이_있는_줄만_적는다()
+    {
+        Assert.Equal(
+            ["재사용 대기시간 감소 2초", "재사용 대기시간 감소 5%", "속성 내성 무시 12.5%", "공격 속도 8"],
+            Support("""
+                {"stat_name":"재사용 대기시간 감소 (초)","stat_value":"2"},{"stat_name":"재사용 대기시간 감소 (%)","stat_value":"5"},
+                {"stat_name":"재사용 대기시간 미적용","stat_value":"0"},{"stat_name":"속성 내성 무시","stat_value":"12.50"},
+                {"stat_name":"상태이상 추가 데미지","stat_value":"0.00"},{"stat_name":"소환수 지속시간 증가","stat_value":null},{"stat_name":"공격 속도","stat_value":"8"}
+                """));
+        Assert.Null(Support("""{"stat_name":"재사용 대기시간 감소 (초)","stat_value":"0"},{"stat_name":"속성 내성 무시","stat_value":"0.00"}"""));
+
+        static IEnumerable<string>? Support(string stats)
+        {
+            var groups = StatGroup.Columns(Endpoint.Character(CharacterResource.Stat, "x").Decode(Stub.Utf8($$"""{"final_stat":[{{stats}}]}"""))).SelectMany(column => column).ToList();
+            // 다른 묶음은 값이 없어도 줄을 남긴다.
+            Assert.Equal(["공격", "능력치", "사냥", "포스"], groups.Select(group => group.Title).Where(title => title != "전투 보조"));
+            Assert.All(groups.Where(group => group.Title != "전투 보조").SelectMany(group => group.Lines), line => Assert.Equal("-", line.Value));
+            return groups.SingleOrDefault(group => group.Title == "전투 보조")?.Lines.Select(line => $"{line.Label} {line.Value}");
+        }
+    }
 }
