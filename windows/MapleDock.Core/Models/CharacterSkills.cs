@@ -3,13 +3,15 @@ using System.Text.Json;
 namespace MapleDock.Core.Models;
 
 /// <param name="Effect">지금 레벨의 효과.</param>
-public sealed record Skill(string Name, int Level, string? Summary, string? Effect, Uri? Icon)
+/// <param name="NextEffect">다음 레벨의 효과. 더 올릴 수 없는 스킬과 내 링크 스킬은 비어 온다.</param>
+public sealed record Skill(string Name, int Level, string? Summary, string? Effect, string? NextEffect, Uri? Icon)
 {
     internal static Skill Read(JsonElement json) => new(
         json.OptionalText("skill_name")?.Trim() ?? "",
         json.FlexibleInteger("skill_level") ?? 0,
         json.OptionalText("skill_description"),
         json.OptionalText("skill_effect"),
+        json.OptionalText("skill_effect_next"),
         json.OptionalNonEmptyUri("skill_icon"));
 }
 

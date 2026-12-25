@@ -90,6 +90,16 @@ public class Phase2ModelTests
     }
 
     [Fact]
+    public void 스킬과_링크의_다음_레벨_효과를_해석한다()
+    {
+        const string skill = """{ "skill_name": "가", "skill_level": 1, "skill_effect": "지금", "skill_effect_next": "다음" }""", last = """{ "skill_name": "나", "skill_level": 30, "skill_effect_next": null }""";
+        var skills = Endpoint.Character(CharacterResource.Skills("6"), "test").Decode(Encoding.UTF8.GetBytes($$"""{ "character_skill": [{{skill}}, {{last}}] }"""));
+        Assert.Equal(["다음", null], skills.Skills.Select(item => item.NextEffect));
+        var links = Endpoint.Character(CharacterResource.LinkSkills, "test").Decode(Encoding.UTF8.GetBytes($$"""{ "character_link_skill": [{{skill}}], "character_owned_link_skill": {{last}} }"""));
+        Assert.Equal(("다음", null), (links.Received[0].NextEffect, links.Own?.NextEffect));
+    }
+
+    [Fact]
     public void 만료일_보드는_만료된_항목을_앞에_두고_펫장비도_포함한다()
     {
         var petJson = Encoding.UTF8.GetBytes("""
@@ -119,6 +129,62 @@ public class Phase2ModelTests
     }
 
     [Theory]
+    [InlineData("제로", "베타"), InlineData("엔젤릭버스터", "드레스 업")]
+    public void 다른_모습의_캐시도_만료일을_모은다(string job, string look)
+    {
+        const string hat = """{ "cash_item_equipment_slot": "모자", "cash_item_name": "가", "date_expire": "2026-12-25T17:28+09:00" }""", cape = """{ "cash_item_equipment_slot": "망토", "cash_item_name": "나", "date_option_expire": "expired" }""";
+        // 이름과 때가 같은 것끼리는 순서가 없다.
+        Assert.Equivalent(new[] { $"{look} 망토 옵션", "모자", $"{look} 모자" }, CashSlots($$"""
+            { "character_class": "{{job}}", "cash_item_equipment_base": [{{hat}}],
+              "additional_cash_item_equipment_base": [{{hat}}], "additional_cash_item_equipment_preset_1": [{{hat}}], "additional_cash_item_equipment_preset_3": [{{cape}}] }
+            """), strict: true);
+    }
+
+    [Theory]
+    [InlineData("\"1\"", new[] { "월드 공유 망토" }), InlineData("\"0\"", new string[0]), InlineData("null", new string[0])]
+    public void 월드_공유_마스터라벨은_켜_두었을_때만_모은다(string flag, string[] slots) =>
+        Assert.Equal(slots, CashSlots($$"""{ "world_share_master_label_activate_flag": {{flag}}, "world_share_master_label_base": [{ "cash_item_equipment_slot": "망토", "cash_item_name": "가", "date_expire": "2026-12-25T17:28+09:00" }] }"""));
+
+    private static IEnumerable<string> CashSlots(string json) =>
+        ExpirationItem.Collect(null, null, Endpoint.Character(CharacterResource.CashItemEquipment, "test").Decode(Encoding.UTF8.GetBytes(json))).Select(item => item.Slot);
+
+    [Theory]
+    [InlineData("0", new[] { "펫 1" })]
+    [InlineData("1", new[] { "월드 공유 펫 2 장비", "월드 공유 펫 2", "펫 1" })]
+    [InlineData("2", new[] { "월드 링크 펫 1", "펫 1" })]
+    public void 월드_공유_펫과_월드_링크_펫은_켜_둔_것만_모은다(string flag, string[] slots)
+    {
+        var pets = Endpoint.Character(CharacterResource.PetEquipment, "test").Decode(Encoding.UTF8.GetBytes($$"""
+            { "pet_activate_flag": "{{flag}}", "pet_1_name": "가", "pet_1_date_expire": "2027-01-10T17:00+09:00",
+              "world_share_pet_1_name": null, "world_share_pet_2_name": "나", "world_share_pet_2_date_expire": "2026-12-28T17:00+09:00",
+              "world_share_pet_2_equipment": { "item_name": "다", "item_date_expire": "2026-12-25T17:00+09:00" },
+              "world_link_pet_1_name": "라", "world_link_pet_1_date_expire": "2026-12-28T17:00+09:00", "world_link_pet_1_equipment": { "item_name": null, "item_date_expire": "-1" } }
+            """));
+        Assert.Equal(slots, ExpirationItem.Collect(null, pets, null).Select(item => item.Slot));
+    }
+
+    [Theory]
+    [InlineData("\"2027-01-10T17:28+09:00\"", "\"2026-12-25T17:00+09:00\"", "칭호 옵션 2026년 12월 25일 17:00, 칭호 2027년 1월 10일 17:28")]
+    [InlineData("null", "\"expired\"", "칭호 옵션 기간 만료")]
+    [InlineData("\"expired\"", "null", "칭호 기간 만료")]
+    [InlineData("null", "null", ""), InlineData("\"\"", "\"\"", "")]
+    public void 적용_중인_칭호와_옵션의_만료일을_모은다(string expiry, string optionExpiry, string expected)
+    {
+        var gear = Endpoint.Character(CharacterResource.ItemEquipment, "test").Decode(Encoding.UTF8.GetBytes($$"""
+            { "item_equipment": [], "title": { "title_name": "시험 칭호", "date_expire": {{expiry}}, "date_option_expire": {{optionExpiry}},
+              "title_preset_2": { "title_name": "쓰지 않는 칭호", "date_expire": "expired" } } }
+            """));
+        var items = ExpirationItem.Collect(gear, null, null);
+        Assert.All(items, item => Assert.Equal(("시험 칭호", "장비"), (item.Name, item.CategoryLabel)));
+        Assert.Equal(expected, string.Join(", ", items.Select(item => $"{item.Slot} {item.Expiry.DateText}")));
+    }
+
+    [Theory]
+    [InlineData("null"), InlineData("""{ "title_name": null, "date_expire": "expired", "date_option_expire": "expired" }""")]
+    public void 칭호를_달지_않았으면_만료일도_없다(string title) =>
+        Assert.Empty(ExpirationItem.Collect(Endpoint.Character(CharacterResource.ItemEquipment, "test").Decode(Encoding.UTF8.GetBytes($$"""{ "item_equipment": [], "title": {{title}} }""")), null, null));
+
+    [Theory]
     // 한국 시각 12월 24일 00:30 이고, 세계 표준시로는 아직 23일이다.
     [InlineData("2026-12-23T23:59+09:00", "만료됨", ExpirationUrgency.Expired, "2026년 12월 23일 23:59")]
     [InlineData("2026-12-24T23:59+09:00", "오늘 만료", ExpirationUrgency.Soon, "2026년 12월 24일 23:59")]
@@ -141,7 +207,7 @@ public class Phase2ModelTests
     }
 
     [Theory]
-    [InlineData("0001-01-01"), InlineData("0001-01-01T00:00+09:00"), InlineData("0001-01-01T00:00:00+09:00"), InlineData("9999-12-31T23:59:59Z"), InlineData("언젠가")]
+    [InlineData("0001-01-01"), InlineData("0001-01-01T00:00+09:00"), InlineData("0001-01-01T00:00:00+09:00"), InlineData("9999-12-31T23:59:59Z"), InlineData("언젠가"), InlineData("-1")]
     public void 읽을_수_없는_만료일은_없는_것으로_본다(string text) => Assert.Null(ItemExpiry.Parse(text));
 
     [Fact]

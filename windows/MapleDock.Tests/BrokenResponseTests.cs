@@ -90,7 +90,7 @@ public class BrokenResponseTests : StoreTests
         var strong = JsonReading.Parse(Stub.Utf8("""{"item_equipment_slot":"모자","item_equipment_part":"모자","item_name":"-","item_total_option":{"str":"1000000000"}}"""), EquippedItem.Read);
         Assert.Equal([new OptionTotal("STR", 60_000_000_000, "", 60_000_000_000)], EquipmentStatistics.From([.. Enumerable.Repeat(strong, 60)], []).OptionTotals);
         var basic = Endpoint.Character(CharacterResource.Basic, "a").Decode(Stub.Fixture("basic"));
-        Assert.Contains("★60000000000", CharacterSummaryText.Make(basic, new CharacterStat([]), new ItemEquipment(1, [.. Enumerable.Repeat(Item("1000000000"), 60)], []), null, null));
+        Assert.Contains("★60000000000", CharacterSummaryText.Make(basic, new CharacterStat([]), new ItemEquipment(1, [.. Enumerable.Repeat(Item("1000000000"), 60)], [], null), null, null));
     }
 
     /// <summary>그래프와 전날 비교에 쓰는 값은 셈이 넘치지 않는 것만 남긴다.</summary>

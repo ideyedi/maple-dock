@@ -73,6 +73,7 @@ internal sealed partial class SkillsModel : ObservableObject
 
     public bool HasSelected => Selected is not null;
     public bool HasEffect => Selected?.Effect is { Length: > 0 };
+    public bool HasNextEffect => Selected?.NextEffect is { Length: > 0 };
     public bool HasSummary => Selected?.Summary is { Length: > 0 };
     public bool HasClearQuery => Query.Length > 0;
     public string SelectedLevelText => Selected is { } skill ? $"Lv. {skill.Level}" : "";
@@ -128,6 +129,7 @@ internal sealed partial class SkillsModel : ObservableObject
     {
         OnPropertyChanged(nameof(HasSelected));
         OnPropertyChanged(nameof(HasEffect));
+        OnPropertyChanged(nameof(HasNextEffect));
         OnPropertyChanged(nameof(HasSummary));
         OnPropertyChanged(nameof(SelectedLevelText));
     }

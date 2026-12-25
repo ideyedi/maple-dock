@@ -258,6 +258,18 @@ public class CharacterModelTests : StoreTests
     }
 
     [AvaloniaFact]
+    public void 다음_레벨은_값이_있을_때만_보인다()
+    {
+        var skills = new[] { "다음", "", null }.Select((next, index) => new Skill($"스킬 {index}", 1, null, null, next, null)).ToList();
+        var model = new SkillsModel([("6차 스킬", skills)]);
+        Assert.Equal([true, false, false], skills.Select(skill =>
+        {
+            model.SelectCommand.Execute(skill);
+            return model.HasNextEffect;
+        }));
+    }
+
+    [AvaloniaFact]
     public async Task 저장된_차수_하나가_풀리지_않아도_나머지_스킬은_보인다()
     {
         var store = Open();
