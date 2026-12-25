@@ -249,7 +249,8 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 #day-bar span { font-weight: 600; word-break: keep-all; }
 #day-bar > :last-child { flex: none; margin-left: auto; }
 
-.banner { position: relative; isolation: isolate; flex: none; overflow: hidden; border-radius: 14px; background: var(--banner); color: var(--banner-text); }
+/* 자리를 px 로 정해 두어, 휴대폰에서 글자만 키우면 잘린다. */
+.banner { position: relative; isolation: isolate; flex: none; overflow: hidden; border-radius: 14px; background: var(--banner); color: var(--banner-text); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .banner.full { height: 250px; margin-bottom: 16px; }
 .banner.thin { height: 84px; margin: 0 16px 16px; }
 .banner > * { position: absolute; }
@@ -581,8 +582,12 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .expiration-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .expiration-date { justify-items: end; }
 .expiration-text .secondary, .expiration-date .secondary { font-size: 12px; }
-/* 날짜 옆에 이름이 들 폭이 100 안팎이고 이름을 다시 볼 곳이 없어 줄을 바꾼다. */
+/* 날짜 옆에 이름이 들 폭이 100 안팎이고 이름을 다시 볼 곳이 없어 줄을 바꾼다. 글자를 키워 그 폭도 모자라면 날짜를 이름 아래로 내린다. */
 @media (max-width: 480px) {
+    .expiration-bar { grid-template-columns: minmax(0, 1fr); }
+    .expirations li { display: flex; flex-wrap: wrap; }
+    .expiration-text { flex: 1 1 5.5em; }
+    .expiration-date { margin-left: auto; }
     .expiration-name { white-space: normal; }
 }
 

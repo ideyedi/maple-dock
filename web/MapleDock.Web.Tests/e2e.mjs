@@ -774,6 +774,15 @@ await click("#tab-symbols"); await ev("scrollTo(0, 400)"); await nextFrame(); aw
 await later(1); await ev("scrollTo(0, 400)"); await click("#refresh"); await nextFrame(); ok("내려 보는 중에도 알림이 보임", await ev(`(() => { const r = document.querySelector("#notice").getBoundingClientRect(); return r.top >= 47 && r.bottom < innerHeight; })()`)); await shot("notice-360");
 await size(1200, 800);
 
+// 휴대폰에서 글자만 키움
+for (const w of [360, 320]) {
+    await size(w, 740); await ev(`void document.documentElement.style.setProperty("text-size-adjust", "200%")`); await click("#tab-expiration"); await ev("scrollTo(0, 0)"); await loaded(); await shot(`expiration-${w}-large`);
+    const spilled = await ev(`[...document.querySelectorAll(".expiration-bar .choice, .expiration-name")].filter(x => { const range = document.createRange(), box = x.getBoundingClientRect(); range.selectNodeContents(x); const text = range.getBoundingClientRect(); return text.right > box.right + 1 || text.bottom > box.bottom + 1 || x.matches(".expiration-name") && box.width < 100; }).map(x => x.textContent).join(" / ")`);
+    ok(`글자를 키워도 만료의 필터와 이름이 읽힘 ${w}`, spilled === "" && await noScroll(), spilled);
+    await click("#tab-overview"); await nextFrame(); ok(`글자를 키워도 전투력이 배너 안 ${w}`, await ev(`(() => { const range = document.createRange(); range.selectNodeContents(document.querySelector("#panel-overview .power")); return range.getBoundingClientRect().right <= document.querySelector("#panel-overview .banner").getBoundingClientRect().right; })()`));
+}
+await ev(`void document.documentElement.style.removeProperty("text-size-adjust")`); await size(1200, 800);
+
 // 윈도우의 고대비처럼 색을 정해 둔 화면. 바탕색이 지워져도 고른 것이 다르게 보인다.
 const forced = isOn => cdp("Emulation.setEmulatedMedia", { features: isOn ? [{ name: "forced-colors", value: "active" }] : [] });
 await click("#tab-skills"); await forced(true); const alike = await ev(`[["[role=tab][aria-selected=true]", "[role=tab][aria-selected=false]"], [".skill[aria-pressed=true]", ".skill[aria-pressed=false]"], [".skill-tools .choice[aria-pressed=true]", ".skill-tools .choice[aria-pressed=false]"]].filter(pair => { const [chosen, other] = pair.map(x => getComputedStyle(document.querySelector(x))); return chosen.forcedColorAdjust !== "none" || chosen.backgroundColor === other.backgroundColor; }).map(([chosen]) => chosen).join()`);
