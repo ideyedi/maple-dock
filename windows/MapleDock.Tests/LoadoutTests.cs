@@ -121,7 +121,7 @@ public class LoadoutTests : StoreTests
     [Fact]
     public void 이름이_아예_없으면_비었다고_하지_않고_형식이_다르다고_본다()
     {
-        Fails(CharacterResource.HyperStat, "{}", """{"hyper_stat_preset_1":[],"hyper_stat_preset_2":[]}""", """{"hyper_stat_preset_1":[{"stat_level":1}],"hyper_stat_preset_2":[],"hyper_stat_preset_3":[]}""", """{"hyper_stat_preset_1":"-","hyper_stat_preset_2":[],"hyper_stat_preset_3":[]}""");
+        Fails(CharacterResource.HyperStat, "{}", """{"hyper_stat_preset_1":[],"hyper_stat_preset_2":[]}""", """{"hyper_stat_preset_1":[{"stat_level":1}],"hyper_stat_preset_2":[],"hyper_stat_preset_3":[]}""", """{"hyper_stat_preset_1":[{"stat_type":"STR","stat_increase":"30"}],"hyper_stat_preset_2":[],"hyper_stat_preset_3":[]}""", """{"hyper_stat_preset_1":"-","hyper_stat_preset_2":[],"hyper_stat_preset_3":[]}""");
         Fails(CharacterResource.Ability, "{}", """{"ability_info":[]}""", """{"ability_info":[],"ability_preset_1":{},"ability_preset_2":null,"ability_preset_3":null}""", """{"ability_info":[{"ability_value":true}],"ability_preset_1":null,"ability_preset_2":null,"ability_preset_3":null}""");
         Fails(CharacterResource.SetEffect, "{}", "[]", """{"set_effect":[{"set_name":"가","total_set_count":1,"set_effect_info":[]}]}""", """{"set_effect":[{"total_set_count":1,"set_effect_info":[],"set_option_full":[]}]}""");
 

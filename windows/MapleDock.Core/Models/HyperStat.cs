@@ -48,9 +48,10 @@ public sealed record HyperStatPreset(int Number, bool IsActive, IReadOnlyList<Hy
 /// <param name="Increase">상승량을 적은 글. 레벨이 0 이면 비어 올 수 있다.</param>
 public sealed record HyperStatLevel(string Name, int Level, string Increase)
 {
+    /// <summary>레벨의 이름이 아예 없으면 0 으로 보지 않는다. 0 으로 보면 올린 것이 없다는 틀린 말이 나온다.</summary>
     internal static HyperStatLevel Read(JsonElement json) => new(
         json.PresentText("stat_type"),
-        json.FlexibleInteger("stat_level") ?? 0,
+        json.Present("stat_level") is null ? 0 : json.FlexibleInteger("stat_level") ?? 0,
         json.FlexibleText("stat_increase"));
 }
 

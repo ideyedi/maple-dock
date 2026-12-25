@@ -170,7 +170,7 @@ public class DailyRefreshTests : StoreTests
          "character_skill":[{"skill_name":"가"}],"character_link_skill":[{"skill_name":"가"}],
          "symbol":[{"symbol_name":"가"}],"character_hexa_core_equipment":[{"hexa_core_name":"가"}],"character_hexa_stat_core":[{"slot_id":"0"}],
          "pet_1_name":"가","cash_item_equipment_base":[{"cash_item_name":"가"}],"daily_contents":[{"content_name":"가"}],
-         "hyper_stat_preset_1":[{"stat_type":"가"}],"hyper_stat_preset_2":[],"hyper_stat_preset_3":[],
+         "hyper_stat_preset_1":[{"stat_type":"가","stat_level":1}],"hyper_stat_preset_2":[],"hyper_stat_preset_3":[],
          "ability_info":[{"ability_value":"가"}],"ability_preset_1":null,"ability_preset_2":null,"ability_preset_3":null,
          "set_effect":[{"set_name":"가","set_effect_info":[],"set_option_full":[]}]}
         """;
