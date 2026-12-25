@@ -55,7 +55,7 @@ const PORTED = [
     ["windows/MapleDock.App/Shared/PresetChoice.cs", "b2daa923efee95bd", "Components/PresetChoices.razor, wwwroot/growth.js: 프리셋 고르기"],
     ["windows/MapleDock.App/Shared/PresetChoiceView.axaml", "b5cef90bdc6dc6a5", "Components/PresetChoices.razor, wwwroot/app.css: 프리셋 고르기의 화면"],
     ["windows/MapleDock.App/Shared/Theme.axaml", "8a6f96c4ef623639", "wwwroot/app.css: 버튼과 글자의 모양"],
-    ["windows/MapleDock.App/Shared/ThemeBrushes.cs", "666e57b2f8dc94f3", "Components/HistoryPage.razor: 증감의 색"],
+    ["windows/MapleDock.App/Shared/ThemeBrushes.cs", "84924492fe85836d", "Components/HistoryPage.razor: 증감의 색"],
     ["windows/MapleDock.App/Skills/SkillsModel.cs", "8b833c9918b56ee6", "wwwroot/skills.js: 스킬 고르기와 검색, SkillFragments.cs: 묶음의 이름"],
     ["windows/MapleDock.App/Skills/SkillsView.axaml", "c71e68c3f9f4e734", "Components/SkillsPage.razor, wwwroot/app.css: 스킬의 화면"],
     ["windows/MapleDock.App/Skills/SkillsView.axaml.cs", "340cbc5a2b44a623", "wwwroot/app.css: 설명을 아래로 내리는 폭"],
