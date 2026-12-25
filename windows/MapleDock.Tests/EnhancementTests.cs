@@ -161,13 +161,28 @@ public class EnhancementTests : StoreTests
         Assert.Empty(await store.GearEnhancementsAsync(Other, Day, Day));
     }
 
+    /// <summary>세 줄이 다음 장으로 갈려도, 원본에서 다시 뽑아도 차례가 같다.</summary>
     [Fact]
     public async Task 시각이_같은_세_줄은_응답에_먼저_적힌_것이_마지막이다()
     {
         var store = Open();
-        await Load(Server((kind, _) => Page(kind, kind != "cube" ? [] :
-            [Gear("1", "모자", 0, "09:00:00.000", grade: "유니크"), Gear("3", "모자", 41, "09:00:00.000"), Gear("2", "모자", 40, "09:00:00.000")])), store);
-        Assert.Equal([new GearEnhancement("모자", "나", false, "유니크", null, 3, Day)], await store.GearEnhancementsAsync(Mine, Day, Day));
+        await Load(Server((kind, cursor) => (kind, cursor) switch
+        {
+            ("cube", null) => Page(kind, [Gear("1", "모자", 0, "09:00:00.000", grade: "유니크"), Gear("6", "반지", 6, "09:00:00.000")], "c1"),
+            ("cube", _) => Page(kind, [Gear("3", "모자", 41, "09:00:00.000"), Gear("2", "모자", 40, "09:00:00.000"), Gear("5", "반지", 5, "09:00:00.000"), Gear("4", "반지", 4, "09:00:00.000")]),
+            _ => Page(kind, []),
+        }), store);
+        GearEnhancement[] expected = [new("모자", "나", false, "유니크", null, 3, Day), new("반지", "나", false, "에픽", 6, 3, Day)];
+        Assert.Equal(expected, await store.GearEnhancementsAsync(Mine, Day, Day));
+        ForgetGear();
+        Assert.Equal(expected, await Open().GearEnhancementsAsync(Mine, Day, Day));
+    }
+
+    /// <summary>장비를 적지 않던 때의 표로 되돌린다.</summary>
+    private void ForgetGear()
+    {
+        using var old = new SqliteDatabase(File);
+        foreach (var column in new[] { "time", "item", "additional", "grade", "stack" }) old.Execute($"ALTER TABLE potential_try DROP COLUMN {column}");
     }
 
     [Fact]
@@ -176,9 +191,9 @@ public class EnhancementTests : StoreTests
         var store = Open();
         await Load(GearServer(), store, days: 2);
         var expected = await store.GearEnhancementsAsync(Mine, Day.AddDays(-1), Day);
+        ForgetGear();
         using (var old = new SqliteDatabase(File))
         {
-            foreach (var column in new[] { "time", "item", "additional", "grade", "stack" }) old.Execute($"ALTER TABLE potential_try DROP COLUMN {column}");
             old.Execute("INSERT INTO daily (ocid, date, level) VALUES ('ocid', '2026-12-21', 200)");
         }
         var reopened = Open();

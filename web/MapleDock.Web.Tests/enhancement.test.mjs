@@ -130,9 +130,11 @@ test("장비마다 마지막 이력의 스택과 횟수를 낸다", async () => 
 });
 
 test("시각이 같은 세 줄은 응답에 먼저 적힌 것이 마지막이다", async () => {
-    const { received } = await load(kind => page(kind, kind !== "cube" ? [] :
-        [gear("1", "모자", 0, "09:00:00.000", { grade: "유니크" }), gear("3", "모자", 41, "09:00:00.000"), gear("2", "모자", 40, "09:00:00.000")]));
-    assert.deepEqual(gearIn(received, [DAY]), [row("모자", "나", false, "유니크", undefined, 3)]);
+    // 세 줄이 다음 장으로 갈려도 차례가 같다.
+    const { received } = await load((kind, cursor) => kind !== "cube" ? page(kind, []) : !cursor
+        ? page(kind, [gear("1", "모자", 0, "09:00:00.000", { grade: "유니크" }), gear("6", "반지", 6, "09:00:00.000")], "c1")
+        : page(kind, [gear("3", "모자", 41, "09:00:00.000"), gear("2", "모자", 40, "09:00:00.000"), gear("5", "반지", 5, "09:00:00.000"), gear("4", "반지", 4, "09:00:00.000")]));
+    assert.deepEqual(gearIn(received, [DAY]), [row("모자", "나", false, "유니크", undefined, 3), row("반지", "나", false, "에픽", 6, 3)]);
 });
 
 test("재설정은 잠재능력의 종류로 이름을 짓는다", async () => {
