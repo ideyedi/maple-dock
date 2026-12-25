@@ -1,6 +1,6 @@
 // 강화 통계 화면. 받은 이력을 브라우저가 세어, 서버가 감춰 그려 둔 표를 채운다.
 import { count, gearIn, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay, SOUL, takeDay } from "./enhancement-history.js";
-import { callNexon, labelOfKey, limitText, messageOf, receiveEach } from "./nexon.js";
+import { callNexon, labelOfKey, leftToday, limitText, messageOf, receiveEach } from "./nexon.js";
 import { includesSoul, setIncludesSoul } from "./picker.js";
 
 const RATE_WIDTH = 56;
@@ -122,10 +122,14 @@ function updateFetch(left) {
     if (hadFocus) (fetching ? stopButton : fetchButton.hidden ? periods.find(button => button.ariaPressed === "true") : fetchButton).focus();
 }
 
-/** 소울 잠재능력은 맨 뒤에 받는다. 다른 것이 남았으면 그것이 며칠까지 되는지 적는다. */
+/** 소울 잠재능력은 맨 뒤에 받는다. 다른 것이 남았으면 그것이 며칠까지 되는지 적고, 그것이 다 되면 소울 잠재능력이 며칠까지 되는지 적는다. */
 function limitOf(left) {
     const souls = left.filter(({ kind }) => kind === SOUL).length;
     const others = left.filter(({ kind }) => kind !== SOUL);
+    const leftForSouls = leftToday() - others.length;
+    if (others.length > 0 && leftForSouls >= 0 && leftForSouls < souls) {
+        return ` · 오늘 소울 잠재능력은 ${leftForSouls > 0 ? `약 ${leftForSouls}일까지` : "받지 못합니다"}`;
+    }
     return others.length > 0 ? limitText(new Set(others.map(({ day }) => day)).size, others.length, souls) : limitText(souls, souls);
 }
 
