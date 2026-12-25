@@ -12,11 +12,15 @@ public sealed record ItemEquipment(
     IReadOnlyList<IReadOnlyList<EquippedItem>> Presets,
     EquippedTitle? Title)
 {
-    internal static ItemEquipment Read(JsonElement json) => new(
-        json.OptionalInteger("preset_no"),
-        Named(json.Items("item_equipment", EquippedItem.Read)),
-        [.. Enumerable.Range(1, 3).Select(number => Named(json.OptionalItems($"item_equipment_preset_{number}", EquippedItem.Read) ?? []))],
-        json.OptionalObject("title") is { } title ? EquippedTitle.Read(title) : null);
+    internal static ItemEquipment Read(JsonElement json)
+    {
+        var active = json.OptionalInteger("preset_no");
+        var equipped = Named(json.Items("item_equipment", EquippedItem.Read));
+        List<EquippedItem>[] presets = [.. Enumerable.Range(1, 3).Select(number => Named(json.OptionalItems($"item_equipment_preset_{number}", EquippedItem.Read) ?? []))];
+        // 장비 프리셋은 2024-01-19 에 생겨, 그 전의 응답에는 끼고 있던 장비만 있다. 그것을 프리셋 1 로 본다.
+        if (active is null && equipped.Count > 0 && presets.All(items => items.Count == 0)) (active, presets[0]) = (1, equipped);
+        return new(active, equipped, presets, json.OptionalObject("title") is { } title ? EquippedTitle.Read(title) : null);
+    }
 
     /// <summary>프리셋 1~3 의 장비. 다른 번호면 비어 있다.</summary>
     public IReadOnlyList<EquippedItem> Preset(int number) => number >= 1 && number <= Presets.Count ? Presets[number - 1] : [];

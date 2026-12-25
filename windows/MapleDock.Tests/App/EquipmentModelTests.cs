@@ -43,6 +43,30 @@ public class EquipmentModelTests
         Assert.All(model.Comparisons, row => Assert.False(row.HasStarforce || row.HasGrade));
     }
 
+    /// <summary>장비 프리셋은 2024-01-19 에 생겼다. 그 전의 응답에서 프리셋이 어떤 모양으로 비어 오는지는 보지 못했다.</summary>
+    [Theory]
+    [InlineData(""), InlineData(""","preset_no":null,"item_equipment_preset_1":null,"item_equipment_preset_2":null,"item_equipment_preset_3":null""")]
+    [InlineData(""","item_equipment_preset_1":[],"item_equipment_preset_2":[],"item_equipment_preset_3":[]""")]
+    public void 프리셋이_없던_때의_장비는_프리셋_1_로_본다(string presets)
+    {
+        var model = new EquipmentModel(Read($$"""{"item_equipment":[{ {{Weapon}} }]{{presets}}}"""));
+        Assert.Equal((1, "지금 적용 중인 장비입니다."), (model.Preset, model.DifferenceText));
+        Assert.Equal(["프리셋 1 적용 중", "프리셋 2", "프리셋 3"], model.PresetTabs.Select(tab => tab.Title));
+        Assert.Equal(["시험 무기", "비어 있음", "비어 있음"], model.Comparisons.Select(row => row.Name));
+        model.SelectPresetCommand.Execute(2);
+        Assert.Equal("프리셋 1과 다른 자리 1곳을 점으로 표시했습니다.", model.DifferenceText);
+    }
+
+    /// <summary>프리셋이 하나라도 왔거나 번호가 왔으면 온 그대로 읽는다.</summary>
+    [Theory]
+    [InlineData("2", "[]", 2), InlineData("null", """[{"item_equipment_slot":"모자","item_name":"모자"}]""", null)]
+    public void 프리셋이_온_응답은_고치지_않는다(string number, string second, int? expected)
+    {
+        var gear = Read($$"""{"preset_no":{{number}},"item_equipment":[{ {{Weapon}} }],"item_equipment_preset_2":{{second}}}""");
+        Assert.Equal(expected, gear.ActivePreset);
+        Assert.Empty(gear.Preset(1));
+    }
+
     [Fact]
     public void 칸을_고르면_고른_표시가_달라진_칸만_바뀐다()
     {
