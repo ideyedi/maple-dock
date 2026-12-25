@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App.Hexa;
 using MapleDock.App.Settings;
+using MapleDock.App.Shared;
 using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 
@@ -285,6 +286,74 @@ public class SchedulerModelTests
         Assert.Contains(shown.OfType<TextBlock>(), text => text.Text == "흙도핑");
         Assert.Empty(shown.Where(control => control.TranslatePoint(new(control.Bounds.Width, 0), window)!.Value.X > width).Select(control => $"{control.GetType().Name} {(control as TextBlock)?.Text}"));
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void 필터를_바꾸면_칸을_다시_만들지_않고_보이기만_바꾼다()
+    {
+        var scheduler = Bosses with
+        {
+            Boss = [Boss("진 힐라") with { IsComplete = true }, Boss("스우"), Boss("루시드") with { Cycle = "bossMonthly" }, Boss("윌") with { IsRegistered = false }],
+        };
+        var model = New(scheduler);
+        model.SelectBossFilterCommand.Execute(BossFilter.Completed);
+        var window = new Window { Width = 1000, Height = 700, Content = new SchedulerView { DataContext = model } };
+        window.Show();
+        // 거른 채로 열면 보이는 칸만 만들고 그 그림만 받는다.
+        Assert.Equal(["진 힐라"], Portraits().Select(portrait => portrait.Boss));
+
+        model.SelectBossFilterCommand.Execute(BossFilter.All);
+        var all = Portraits();
+        Assert.Equal(["진 힐라", "스우", "루시드", "윌"], all.Select(portrait => portrait.Boss));
+        var gap = Places(all);
+        foreach (var (filter, names) in new (BossFilter, string[])[]
+        {
+            (BossFilter.Remaining, ["스우", "루시드", "윌"]), (BossFilter.Completed, ["진 힐라"]), (BossFilter.Weekly, ["진 힐라", "스우", "윌"]),
+            (BossFilter.Monthly, ["루시드"]), (BossFilter.Daily, []), (BossFilter.All, ["진 힐라", "스우", "루시드", "윌"]),
+        })
+        {
+            model.SelectBossFilterCommand.Execute(filter);
+            var shown = Portraits();
+            Assert.Equal(names, shown.Select(portrait => portrait.Boss));
+            Assert.Equal(names, model.Sections.Single().Entries.Select(row => row.FullName));
+            Assert.All(shown, portrait => Assert.Contains(portrait, all));
+            // 숨은 칸의 자리와 간격이 남지 않는다.
+            Assert.Equal(gap.Take(names.Length), Places(shown));
+        }
+        model.RegisteredOnly = true;
+        Assert.Equal(["진 힐라", "스우", "루시드"], Portraits().Select(portrait => portrait.Boss));
+        window.Close();
+
+        List<BossPortrait> Portraits()
+        {
+            Dispatcher.UIThread.RunJobs();
+            return [.. window.GetVisualDescendants().OfType<BossPortrait>().Where(portrait => portrait.IsEffectivelyVisible)];
+        }
+
+        List<Point> Places(List<BossPortrait> portraits) => [.. portraits.Select(portrait => portrait.TranslatePoint(default, window)!.Value)];
+    }
+
+    [Fact]
+    public void 서버가_센_수가_없으면_보이는_보스를_센다()
+    {
+        var model = New(Bosses with { Boss = [Boss("진 힐라") with { IsComplete = true }, Boss("스우")], WeeklyBossClearCount = null, WeeklyBossClearLimitCount = null });
+        Assert.Equal("1 / 2 완료", model.Sections.Single().Summary);
+        model.SelectBossFilterCommand.Execute(BossFilter.Completed);
+        Assert.Equal(("1 / 1 완료", false), (model.Sections.Single().Summary, model.Sections.Single().IsEmpty));
+        model.SelectBossFilterCommand.Execute(BossFilter.Daily);
+        Assert.Equal(("0 / 0 완료", true), (model.Sections.Single().Summary, model.Sections.Single().IsEmpty));
+        Assert.False(model.IsEmpty);
+    }
+
+    [Fact]
+    public void 등록한_것이_없는_묶음은_빼고_돌아오면_다시_보인다()
+    {
+        var model = New(new CharacterScheduler([Entry("첫째", isRegistered: false)], [Entry("둘째", isRegistered: true)], [], null, null));
+        Assert.Equal(["일일 콘텐츠", "주간 콘텐츠"], model.Sections.Select(section => section.Title));
+        model.RegisteredOnly = true;
+        Assert.Equal(["주간 콘텐츠"], model.Sections.Select(section => section.Title));
+        model.RegisteredOnly = false;
+        Assert.Equal(["일일 콘텐츠", "주간 콘텐츠"], model.Sections.Select(section => section.Title));
     }
 
     [AvaloniaFact]

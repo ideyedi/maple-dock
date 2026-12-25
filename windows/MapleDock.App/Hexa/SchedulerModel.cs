@@ -67,24 +67,57 @@ internal sealed record SchedulerEntryRow(
     }
 }
 
-internal sealed record SchedulerSectionModel(
-    string Title,
-    string Summary,
-    IBrush SummaryBrush,
-    int Done,
-    int Total,
-    bool ShowsBossFilters,
-    IReadOnlyList<BossFilterTab> BossFilters,
-    IReadOnlyList<SchedulerEntryRow> Entries,
-    BossCutModel? Cut = null,
-    string? HuntingText = null)
+/// <summary>항목 하나와 그 칸. 거르는 조건을 바꿔도 칸은 그대로 두고 보이기만 바꾼다. 다시 만들면 보스 수십 칸을 모두 새로 그린다.</summary>
+internal sealed partial class SchedulerCell(SchedulerEntry entry, SchedulerEntryRow row) : ObservableObject
 {
+    public SchedulerEntry Entry => entry;
+    public SchedulerEntryRow Row => row;
+
+    [ObservableProperty]
+    public partial bool IsShown { get; set; }
+}
+
+internal sealed partial class SchedulerSectionModel : ObservableObject
+{
+    public required string Title { get; init; }
+    /// <summary>거르기 전의 모든 칸.</summary>
+    public required IReadOnlyList<SchedulerCell> Cells { get; init; }
+    public bool ShowsBossFilters { get; init; }
+    public BossCutModel? Cut { get; init; }
+    public string? HuntingText { get; init; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BossFilterTab> BossFilters { get; set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary), nameof(SummaryBrush))]
+    public partial int Done { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary), nameof(SummaryBrush), nameof(HasProgress))]
+    public partial int Total { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsEmpty { get; private set; }
+
+    public string Summary => $"{Done} / {Total} 완료";
+    public IBrush SummaryBrush => Done == Total ? ThemeBrushes.Maple : ThemeBrushes.Secondary;
     /// <summary>레벨이 낮은 캐릭터는 보스가 있어도 전체가 0 으로 온다.</summary>
     public bool HasProgress => Total > 0;
-    public bool IsEmpty => Entries.Count == 0;
     /// <summary>보스는 얼굴이 있는 큰 칸으로 그린다.</summary>
-    public IReadOnlyList<SchedulerEntryRow> Bosses => ShowsBossFilters ? Entries : [];
-    public IReadOnlyList<SchedulerEntryRow> Contents => ShowsBossFilters ? [] : Entries;
+    public IReadOnlyList<SchedulerCell> Bosses => ShowsBossFilters ? Cells : [];
+    public IReadOnlyList<SchedulerCell> Contents => ShowsBossFilters ? [] : Cells;
+    /// <summary>지금 보이는 칸.</summary>
+    public IEnumerable<SchedulerEntryRow> Entries => Cells.Where(cell => cell.IsShown).Select(cell => cell.Row);
+
+    /// <summary>조건에 맞는 칸만 보인다. 서버가 센 수(done, total)가 없으면 보이는 칸을 센다.</summary>
+    public void Show(Func<SchedulerCell, bool> isWanted, int? done = null, int? total = null)
+    {
+        foreach (var cell in Cells) cell.IsShown = isWanted(cell);
+        Done = done ?? Entries.Count(row => row.IsComplete);
+        Total = total ?? Entries.Count();
+        IsEmpty = !Entries.Any();
+    }
 }
 
 internal sealed partial class SchedulerModel : ObservableObject
@@ -98,7 +131,8 @@ internal sealed partial class SchedulerModel : ObservableObject
     private readonly AppSettings settings;
     private CharacterScheduler scheduler;
     private BossCutModel? cut;
-    private string? huntingText;
+    /// <summary>거르기 전의 묶음.</summary>
+    private IReadOnlyList<SchedulerSectionModel> sections = [];
 
     public bool RegisteredOnly
     {
@@ -109,7 +143,7 @@ internal sealed partial class SchedulerModel : ObservableObject
             settings.RegisteredOnly = value;
             settings.Save();
             OnPropertyChanged();
-            Rebuild();
+            Filter();
         }
     }
 
@@ -144,12 +178,17 @@ internal sealed partial class SchedulerModel : ObservableObject
     {
         this.scheduler = scheduler;
         this.cut = cut;
-        this.huntingText = huntingText;
         OnPropertyChanged(nameof(HasBossCut));
         CrystalSummary = scheduler.WeeklyBossClearCount is { } cleared && scheduler.WeeklyBossClearLimitCount is { } limit and > 0
             ? $"주간 보스 결정석 {cleared} / {limit}"
             : null;
-        Rebuild();
+        sections =
+        [
+            Section("일일 콘텐츠", scheduler.Daily),
+            Section("주간 콘텐츠", scheduler.Weekly),
+            new SchedulerSectionModel { Title = "보스", Cells = Cells(scheduler.Boss, cut), ShowsBossFilters = true, Cut = cut, HuntingText = huntingText },
+        ];
+        Filter();
     }
 
     public bool HasCrystalSummary => CrystalSummary is not null;
@@ -161,66 +200,46 @@ internal sealed partial class SchedulerModel : ObservableObject
     {
         settings.BossFilter = filter;
         settings.Save();
-        Rebuild();
+        Filter();
     }
 
-    private void Rebuild()
+    private void Filter()
     {
-        var sections = new List<SchedulerSectionModel>();
-        var daily = FilterRegistered(scheduler.Daily);
-        var weekly = FilterRegistered(scheduler.Weekly);
-        var bossBase = FilterRegistered(scheduler.Boss);
-        var boss = BossFilter switch
+        var remaining = scheduler.RemainingBosses().ToHashSet();
+        foreach (var section in sections)
         {
-            BossFilter.Completed => [.. bossBase.Where(entry => entry.IsComplete)],
-            BossFilter.Weekly => [.. bossBase.Where(entry => entry.Cycle == "bossWeekly")],
-            BossFilter.Monthly => [.. bossBase.Where(entry => entry.Cycle == "bossMonthly")],
-            BossFilter.Daily => [.. bossBase.Where(entry => entry.Cycle == "bossDaily")],
-            BossFilter.Remaining => FilterRegistered(scheduler.RemainingBosses()),
-            BossFilter.WorthTrying => [.. FilterRegistered(scheduler.RemainingBosses()).Where(entry => cut?.Cell(entry) is { IsWorthTrying: true })],
-            _ => bossBase,
-        };
-
-        if (daily.Count > 0) sections.Add(BuildSection("일일 콘텐츠", daily, scheduler.Daily, null, null, false));
-        if (weekly.Count > 0) sections.Add(BuildSection("주간 콘텐츠", weekly, scheduler.Weekly, null, null, false));
-        if (scheduler.Boss.Count > 0)
-        {
-            sections.Add(BuildSection("보스", boss, scheduler.Boss, scheduler.WeeklyBossClearCount, scheduler.WeeklyBossClearLimitCount, true));
+            if (section.ShowsBossFilters)
+            {
+                section.BossFilters = [.. Filters.Select(item => new BossFilterTab(item.Filter, item.Title, item.Filter == BossFilter))];
+                section.Show(cell => IsRegisteredEnough(cell) && IsWantedBoss(cell), scheduler.WeeklyBossClearCount, scheduler.WeeklyBossClearLimitCount);
+            }
+            else section.Show(IsRegisteredEnough);
         }
+        // 보스는 걸러 남은 것이 없어도 필터를 바꿀 수 있게 남긴다.
+        IReadOnlyList<SchedulerSectionModel> shown = [.. sections.Where(section => section.ShowsBossFilters ? section.Cells.Count > 0 : !section.IsEmpty)];
+        if (!shown.SequenceEqual(Sections)) Sections = shown;
+        IsEmpty = shown.Count == 0;
 
-        Sections = sections;
-        IsEmpty = sections.Count == 0;
+        bool IsRegisteredEnough(SchedulerCell cell) => !RegisteredOnly || cell.Entry.IsRegistered;
+
+        bool IsWantedBoss(SchedulerCell cell) => BossFilter switch
+        {
+            BossFilter.Completed => cell.Entry.IsComplete,
+            BossFilter.Weekly => cell.Entry.Cycle == "bossWeekly",
+            BossFilter.Monthly => cell.Entry.Cycle == "bossMonthly",
+            BossFilter.Daily => cell.Entry.Cycle == "bossDaily",
+            BossFilter.Remaining => remaining.Contains(cell.Entry),
+            BossFilter.WorthTrying => remaining.Contains(cell.Entry) && cell.Row.Cut is { IsWorthTrying: true },
+            _ => true,
+        };
     }
 
-    /// <param name="all">거르기 전의 묶음. 말머리가 되풀이되는지를 여기서 봐야 거르는 조건을 바꿔도 이름이 그대로다.</param>
-    private SchedulerSectionModel BuildSection(
-        string title,
-        List<SchedulerEntry> entries,
-        IReadOnlyList<SchedulerEntry> all,
-        int? doneOverride,
-        int? totalOverride,
-        bool showsBossFilters)
+    private static SchedulerSectionModel Section(string title, IReadOnlyList<SchedulerEntry> entries) => new() { Title = title, Cells = Cells(entries, null) };
+
+    /// <summary>말머리가 되풀이되는지는 거르기 전의 묶음에서 봐야 거르는 조건을 바꿔도 이름이 그대로다.</summary>
+    private static IReadOnlyList<SchedulerCell> Cells(IReadOnlyList<SchedulerEntry> entries, BossCutModel? cut)
     {
-        var names = SchedulerNames.Shorten(all.Select(entry => entry.Name));
-        var done = doneOverride ?? entries.Count(entry => entry.IsComplete);
-        var total = totalOverride ?? entries.Count;
-        var summaryBrush = done == total ? ThemeBrushes.Maple : ThemeBrushes.Secondary;
-        IReadOnlyList<BossFilterTab> filterTabs = showsBossFilters
-            ? [.. Filters.Select(item => new BossFilterTab(item.Filter, item.Title, item.Filter == BossFilter))]
-            : [];
-        return new SchedulerSectionModel(
-            title,
-            $"{done} / {total} 완료",
-            summaryBrush,
-            done,
-            total,
-            showsBossFilters,
-            filterTabs,
-            [.. entries.Select(entry => SchedulerEntryRow.From(entry, names, showsBossFilters ? cut?.Cell(entry) : null))],
-            showsBossFilters ? cut : null,
-            showsBossFilters ? huntingText : null);
+        var names = SchedulerNames.Shorten(entries.Select(entry => entry.Name));
+        return [.. entries.Select(entry => new SchedulerCell(entry, SchedulerEntryRow.From(entry, names, cut?.Cell(entry))))];
     }
-
-    private List<SchedulerEntry> FilterRegistered(IReadOnlyList<SchedulerEntry> entries) =>
-        RegisteredOnly ? [.. entries.Where(entry => entry.IsRegistered)] : [.. entries];
 }
