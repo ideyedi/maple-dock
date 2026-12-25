@@ -107,11 +107,11 @@ internal sealed record PowerDetail(GameDate Date, bool Symbols, bool Hexa, bool 
 public sealed partial class SnapshotStore
 {
     /// <summary>전투력이 달라졌는데 심볼·HEXA 기록을 받지 않은 날. 성장 화면에서 채울 수 있는 기간만 본다.</summary>
-    public Task<HashSet<GameDate>> PowerDetailDaysAsync(string ocid, GameDate? today = null) => Run(() =>
+    public Task<HashSet<GameDate>> PowerDetailDaysAsync(string ocid, GameDate? today = null) => RunSummarized(Records, ocid, () =>
         PowerDetails(ocid, GameDate.FirstRecorded, GameDate.LatestRecorded(DateTimeOffset.UtcNow), today).Select(detail => detail.Date).ToHashSet());
 
     internal Task<List<PowerDetail>> PowerDetailsAsync(string ocid, GameDate first, GameDate last, GameDate? today = null) =>
-        Run(() => PowerDetails(ocid, first, last, today));
+        RunSummarized(Records, ocid, () => PowerDetails(ocid, first, last, today));
 
     private List<PowerDetail> PowerDetails(string ocid, GameDate first, GameDate last, GameDate? today) => PowerDetail.From(
         History(ocid, GameDate.FirstRecorded), first, last, AbsentDays(ocid, today), SavedDetails(ocid));

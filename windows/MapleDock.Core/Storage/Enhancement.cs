@@ -110,9 +110,8 @@ public sealed partial class SnapshotStore
 
     /// <param name="character">null 이면 계정 전체를 센다.</param>
     public Task<EnhancementStatistics> EnhancementStatisticsAsync(
-        AccountId account, GameDate first, GameDate last, string? character = null) => Run(() =>
+        AccountId account, GameDate first, GameDate last, string? character = null) => RunSummarized(Enhancements, account.Ouid, () =>
     {
-        PrepareSummaries();
         // `+` 를 붙여 캐릭터 색인 대신 날짜 색인을 쓰게 한다. 캐릭터로 찾으면 모든 기간의 줄을 읽는다.
         var scope = "account = $account AND date BETWEEN $first AND $last" + (character is null ? "" : " AND +character = $character");
         List<(string, object?)> scoped = [("$account", account.Ouid), ("$first", first.ToString()), ("$last", last.ToString())];
@@ -135,9 +134,8 @@ public sealed partial class SnapshotStore
 
     /// <param name="character">null 이 아니면 날짜별 횟수는 그 캐릭터 것만 센다.</param>
     public Task<EnhancementBreakdown> EnhancementBreakdownAsync(
-        AccountId account, GameDate first, GameDate last, string? character = null) => Run(() =>
+        AccountId account, GameDate first, GameDate last, string? character = null) => RunSummarized(Enhancements, account.Ouid, () =>
     {
-        PrepareSummaries();
         const string period = "account = $account AND date BETWEEN $first AND $last";
         (string, object?)[] values = [("$account", account.Ouid), ("$first", first.ToString()), ("$last", last.ToString())];
         var characters = new Dictionary<string, CharacterEnhancement>();
@@ -177,9 +175,8 @@ public sealed partial class SnapshotStore
     /// <summary>마지막으로 쓴 것이 가까운 장비부터.</summary>
     /// <param name="character">null 이면 계정 전체.</param>
     public Task<List<GearEnhancement>> GearEnhancementsAsync(
-        AccountId account, GameDate first, GameDate last, string? character = null) => Run(() =>
+        AccountId account, GameDate first, GameDate last, string? character = null) => RunSummarized(Enhancements, account.Ouid, () =>
     {
-        PrepareSummaries();
         // 3회 재설정은 시각이 같은 세 줄로 오고, 응답에 먼저 적힌 줄이 나중에 쓴 것이다. 그 차례로 넣어 rowid 가 작은 것이 나중이다.
         return database.Rows(
             $"""
@@ -199,8 +196,6 @@ public sealed partial class SnapshotStore
 
     internal Task SaveEnhancementsAsync(
         IReadOnlyList<(byte[] Body, EnhancementPage Page)> pages, AccountId account, EnhancementKind kind, GameDate date) => Run(() =>
-    {
-        PrepareSummaries();
         database.InTransaction(() =>
         {
             var day = date.ToString();
@@ -211,21 +206,16 @@ public sealed partial class SnapshotStore
                     ("$account", account.Ouid), ("$kind", kind.Name()), ("$date", day), ("$page", index), ("$body", Compress(body)));
                 SaveTries(page, account, kind.Name(), day);
             }
-        });
-    });
+        }));
 
     /// <summary>세는 규칙이 바뀌었을 때 저장된 원본에서 다시 뽑는다. 풀리지 않는 원본의 것은 그대로 둔다.</summary>
-    private void RecountEnhancements()
+    private void CountAgain(string ouid, string first, string last)
     {
-        var keys = database.Rows(
-            "SELECT account, kind, date, page FROM enhancement_page ORDER BY account, kind, date, page",
-            row => (row.GetString(0), row.GetString(1), row.GetString(2), row.GetInt32(3)));
-        foreach (var (ouid, name, day, index) in keys)
+        foreach (var (name, day, stored) in database.Rows(
+            "SELECT kind, date, body FROM enhancement_page WHERE account = $account AND date BETWEEN $first AND $last ORDER BY kind, date, page",
+            row => (row.GetString(0), row.GetString(1), row.Blob(2)),
+            ("$account", ouid), ("$first", first), ("$last", last)))
         {
-            var stored = database.FirstRow(
-                "SELECT body FROM enhancement_page WHERE account = $account AND kind = $kind AND date = $date AND page = $page",
-                row => row.Blob(0),
-                ("$account", ouid), ("$kind", name), ("$date", day), ("$page", index))!;
             if (TryDecompress(stored) is not { } body || JsonReading.ParseOrDefault(body, EnhancementPage.Read) is not { } page) continue;
             SaveTries(page, AccountId.Parse(ouid)!, name, day);
         }

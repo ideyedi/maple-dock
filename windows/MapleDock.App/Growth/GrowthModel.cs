@@ -78,6 +78,10 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool IsEmpty { get; private set; }
 
+    /// <summary>저장된 기록에서 보일 값을 다시 뽑는 중이다. 끝나면 차트가 나온다.</summary>
+    [ObservableProperty]
+    public partial bool IsRebuilding { get; private set; }
+
     public Guide EmptyGuide { get; } = new("저장된 과거 기록이 없습니다", "위의 기록 채우기를 누르면 어제까지의 기록을 받아 옵니다.", GuideArt.History);
 
     public PresetChoice Presets { get; }
@@ -116,6 +120,7 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
     {
         try
         {
+            IsRebuilding = await store.IsRebuildingAsync(ocid);
             history = await store.HistoryAsync(ocid, earliest);
             Error = null;
         }
@@ -123,6 +128,7 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
         {
             Error = ErrorMessage.For(error);
         }
+        IsRebuilding = false;
         ApplyRange();
         await UpdatePlanAsync();
         IsLoading = false;

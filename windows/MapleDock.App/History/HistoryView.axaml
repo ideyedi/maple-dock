@@ -38,6 +38,7 @@
     </StackPanel>
 
     <ContentControl Content="{Binding EmptyGuide}" IsVisible="{Binding IsEmpty}" />
+    <ContentControl Content="{x:Static shared:Guide.Rebuilding}" IsVisible="{Binding IsRebuilding}" />
 
     <ScrollViewer IsVisible="{Binding HasRows}">
       <StackPanel Margin="16" Spacing="12">

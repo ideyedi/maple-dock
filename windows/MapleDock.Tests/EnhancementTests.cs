@@ -178,10 +178,11 @@ public class EnhancementTests : StoreTests
         Assert.Equal(expected, await Open().GearEnhancementsAsync(Mine, Day, Day));
     }
 
-    /// <summary>장비를 적지 않던 때의 표로 되돌린다.</summary>
+    /// <summary>장비를 적지 않던 때의 표로 되돌린다. 1.0.2 의 요약 번호는 4 다.</summary>
     private void ForgetGear()
     {
         using var old = new SqliteDatabase(File);
+        old.Execute("PRAGMA user_version = 4");
         foreach (var column in new[] { "time", "item", "additional", "grade", "stack" }) old.Execute($"ALTER TABLE potential_try DROP COLUMN {column}");
     }
 
@@ -192,14 +193,7 @@ public class EnhancementTests : StoreTests
         await Load(GearServer(), store, days: 2);
         var expected = await store.GearEnhancementsAsync(Mine, Day.AddDays(-1), Day);
         ForgetGear();
-        using (var old = new SqliteDatabase(File))
-        {
-            old.Execute("INSERT INTO daily (ocid, date, level) VALUES ('ocid', '2026-12-21', 200)");
-        }
-        var reopened = Open();
-        Assert.Equal(expected, await reopened.GearEnhancementsAsync(Mine, Day.AddDays(-1), Day));
-        // 날짜별 요약까지 다시 만들지는 않는다.
-        Assert.Equal(200, Assert.Single(await reopened.HistoryAsync("ocid", Day)).Level);
+        Assert.Equal(expected, await Open().GearEnhancementsAsync(Mine, Day.AddDays(-1), Day));
     }
 
     [Fact]

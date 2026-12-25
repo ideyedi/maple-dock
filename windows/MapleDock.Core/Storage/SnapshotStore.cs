@@ -45,6 +45,8 @@ public sealed partial class SnapshotStore : IDisposable
         AddAbsentCheckDate();
         database.Execute(DailyTable);
         database.Execute(EnhancementTables);
+        database.Execute(PendingTable);
+        ResetOldSummaries();
     }
 
     public void Dispose()
@@ -114,14 +116,13 @@ public sealed partial class SnapshotStore : IDisposable
 
     internal Task SaveRecordAsync<T>(byte[] body, CharacterResource<T> resource, string ocid, GameDate date) => Run(() =>
     {
-        PrepareSummaries();
         var compressed = Compress(body);
         database.InTransaction(() =>
         {
             database.Execute(
                 "INSERT OR IGNORE INTO record (ocid, resource, date, body) VALUES ($ocid, $resource, $date, $body)",
                 ("$ocid", ocid), ("$resource", resource.Name), ("$date", date.ToString()), ("$body", compressed));
-            SaveSummary(body, resource.Name, ocid, date.ToString());
+            UpdateDaily(ocid, date.ToString(), Summarize(body, resource.Name));
         });
         Interlocked.Increment(ref recordRevision);
     });

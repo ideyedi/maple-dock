@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -256,6 +257,38 @@ public class HistoryModelTests : StoreTests
         Assert.Equal((null, null), (model.Rows![1].PowerChange, model.Rows[1].CauseText));
         Assert.Equal(("+200 (+20.0%)", "전투력은 26.10.1 기록과 비교"), (model.Rows[0].PowerChange, model.Rows[0].GapText));
         Assert.False(model.Presets.HasChoice);
+    }
+
+    [Fact]
+    public async Task 요약을_다시_만드는_동안_기록을_정리하는_중이라고_알린다()
+    {
+        await Save(Open(), 260, (1, 1000), (1, 1100));
+        using (var old = new SqliteDatabase(File)) old.Execute("PRAGMA user_version = 4");
+        var store = Open();
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var history = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        using var growth = new GrowthModel("a", null, store, new BackfillRunner(app.Access, store), app.Access);
+        var shown = new List<(string Screen, bool IsRebuilding, bool IsEmpty, bool HasContent)>();
+        history.PropertyChanged += (_, change) => Note(change, "기록", history.IsRebuilding, history.IsEmpty, history.HasRows);
+        growth.PropertyChanged += (_, change) => Note(change, "성장", growth.IsRebuilding, growth.IsEmpty, growth.HasRecords);
+        await history.LoadAsync();
+        // 기록을 열며 다 만들었으므로, 성장을 열기 전에 다시 만들 것으로 적는다.
+        using (var old = new SqliteDatabase(File)) old.Execute("INSERT INTO summary_pending VALUES ('record', 'a', '')");
+        await growth.LoadAsync();
+        await growth.SelectRangeCommand.ExecuteAsync(HistoryRange.All);
+
+        Assert.Equal([("기록", true, false, false), ("기록", false, false, true), ("성장", true, false, false), ("성장", false, false, false)], shown);
+        Assert.Equal((2, 2), (history.Rows!.Count, growth.Records.Count));
+
+        // 다 만든 뒤에는 다시 열어도 알리지 않는다.
+        await history.LoadAsync();
+        await growth.LoadAsync();
+        Assert.Equal(4, shown.Count);
+
+        void Note(PropertyChangedEventArgs change, string screen, bool isRebuilding, bool isEmpty, bool hasContent)
+        {
+            if (change.PropertyName == nameof(HistoryModel.IsRebuilding)) shown.Add((screen, isRebuilding, isEmpty, hasContent));
+        }
     }
 
     [Fact]
