@@ -410,6 +410,30 @@ public class WindowTests : StoreTests
     }
 
     [AvaloniaTheory]
+    [InlineData(false), InlineData(true)]
+    public async Task 유니온을_키보드로_받아도_초점이_버튼에_남는다(bool isMoving)
+    {
+        var received = new TaskCompletionSource();
+        var command = new AsyncRelayCommand(() => received.Task);
+        var view = new LoadoutView { DataContext = new LoadoutModel(new Loadout(null, null, null), new UnionCheck(null, null, null, null), command) };
+        var other = new Button();
+        var window = new Window { Width = 1000, Height = 700, Content = new StackPanel { Children = { other, view } } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var button = Find<Button>(window, "FetchButton")!;
+        button.Focus();
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((true, false), (command.IsRunning, button.IsEffectivelyEnabled));
+        // 받는 동안 다른 곳으로 옮겨 갔으면 빼앗지 않는다.
+        if (isMoving) other.Focus();
+        received.SetResult();
+        await Until(() => button.IsEffectivelyEnabled);
+        Assert.Same(isMoving ? other : button, window.FocusManager?.GetFocusedElement());
+        window.Close();
+    }
+
+    [AvaloniaTheory]
     [InlineData(1000, 2, 0)]
     [InlineData(400, 0, 1)]
     public void 세팅의_상승량은_좁으면_스탯_이름_아래에_쓴다(double width, int column, int row)
