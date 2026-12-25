@@ -288,7 +288,10 @@ element("picker").addEventListener("click", event => {
     else looks.show(picker);
 });
 for (const button of [syncButton, ...document.querySelectorAll("[data-action=sync]")]) button.addEventListener("click", () => {
-    if (!syncButton.ariaDisabled) sync();
+    if (syncButton.ariaDisabled) return;
+    sync();
+    // 안내의 버튼은 누르면 사라진다. 같은 일을 하는 위의 버튼에서 다시 누를 수 있다.
+    if (!button.checkVisibility()) syncButton.focus();
 });
 
 document.addEventListener("visibilitychange", () => {

@@ -571,6 +571,8 @@ screen.addEventListener("click", event => {
         if (isPast(view) && !view.past.isDrawn) select(view.page);
         else fetchPage(view.page, { isRefresh: true });
         update();
+        // 안내의 "다시 받기"는 누르면 사라진다. 같은 일을 하는 위의 버튼에서 다시 누를 수 있다.
+        if (!button.checkVisibility()) refresh.focus();
     } else if (button.id === "fetch-union") {
         if (button.ariaDisabled) return;
         fetchPage("loadout", { isRefresh: true, calls: UNION });

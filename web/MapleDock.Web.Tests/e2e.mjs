@@ -1347,13 +1347,15 @@ await submit(KEY); await until(`${screen} === "character"`); await idle(); await
 for (const [mode, expected] of [["OPENAPI00010", "넥슨 점검 중입니다."], ["OPENAPI00007", "넥슨 API 호출량을 넘었습니다. 잠시 뒤 다시 시도해 주세요."], ["500", "넥슨 서버 오류입니다(HTTP 500)."]]) {
     nexon.mode = mode; await visit(); await sleep(100); ok(`첫 목록 ${mode}`, await until(`${screen} === "list-failed" && document.querySelector("#list-failed p").textContent === "${expected}" && document.querySelector("#library-error").textContent === ""`), await ev(screen));
 }
-await loaded(); await shot("list-failed-1200"); nexon.mode = "ok"; await click("#list-failed button"); ok("다시 받으면 열림", await until(`document.querySelector("#panel-overview h2")?.textContent === "시험30"`));
+await loaded(); await shot("list-failed-1200"); await ev(`document.querySelector("#list-failed button").focus()`); await press("Enter", "Enter", 13, "\r");
+ok("다시 받기를 키보드로 눌러 또 실패해도 불러오기에 초점이 남음", await until(`${screen} === "list-failed" && !document.querySelector("#sync").ariaDisabled`) && await ev("document.activeElement.id") === "sync", await ev("document.activeElement.id")); nexon.mode = "ok"; await press("Enter", "Enter", 13, "\r"); ok("다시 받으면 열림", await until(`document.querySelector("#panel-overview h2")?.textContent === "시험30"`));
 await click("#switcher"); await click('#worlds [data-world=""]'); await click(`${card(13)} .pick`);
 
 // 오류와 다시 시도
 await click("#switcher"); nexon.mode = "cut"; await click(`${card(14)} .pick`);
 ok("끊기면 오프라인 안내", await until(`!document.querySelector("#page-offline").hidden && document.querySelector("#notice").textContent === "네트워크에 연결하지 못했습니다."`)); await loaded(); await shot("offline-1200");
-nexon.mode = "ok"; await click("#page-offline button"); ok("다시 받기", await until(`document.querySelector("#panel-overview h2")?.textContent === "시험14" && document.querySelector("#notice").hidden`));
+await ev(`document.querySelector("#page-offline button").focus()`); await press("Enter", "Enter", 13, "\r"); const pressedAt = await ev("document.activeElement.id"); await until(`!document.querySelector("#page-offline").hidden`);
+ok("다시 받기를 키보드로 눌러 또 실패해도 새로고침에 초점이 남음", pressedAt === "refresh" && await ev("document.activeElement.id") === "refresh", pressedAt); nexon.mode = "ok"; await press("Enter", "Enter", 13, "\r"); ok("다시 받기", await until(`document.querySelector("#panel-overview h2")?.textContent === "시험14" && document.querySelector("#notice").hidden`));
 for (const [mode, expected] of [["OPENAPI00007", "호출량"], ["OPENAPI00010", "점검"], ["500", "HTTP 500"]]) {
     nexon.mode = mode; await refresh(); ok(`${mode} 에도 보던 것이 남음`, await until(`document.querySelector("#notice").textContent.includes("${expected}") && !document.querySelector("#panel-overview").hidden`));
 }
