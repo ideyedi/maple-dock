@@ -36,10 +36,10 @@
 `POST /fragments/scheduler`. 돌려주는 것은 `<div class="page-content" data-page="scheduler">` 다.
 
 ```json
-{ "basic": {}, "scheduler": {}, "stat": {}, "stat-fetched-at": "2026-12-24T08:30:00.000Z" }
+{ "basic": {}, "scheduler": {}, "stat": {}, "stat-fetched-at": "2026-12-24T08:30:00.000Z", "ability": {} }
 ```
 
-앞의 셋은 넥슨 응답 원문이고, 마지막은 브라우저가 스탯을 받은 시각이다.
+`stat-fetched-at` 은 브라우저가 스탯을 받은 시각이고, 나머지는 넥슨 응답 원문이다.
 
 | 받은 것 | 하는 일 |
 |---|---|
@@ -48,6 +48,7 @@
 | `scheduler` 가 비어 있음(`IsEmpty`) | "등록된 스케줄러 항목이 없습니다" |
 | `stat` 이 없거나 풀리지 않음, `CombatState.From` 이 null | 보스컷 없이 일정만 그린다 |
 | `stat` 은 있는데 시각이 없거나 읽을 수 없음 | 400 |
+| `ability` 가 없거나 풀리지 않음 | 사냥 세팅 글 없이 그린다 |
 
 - `stat` 의 `{}` 는 Core 에서 `JsonException` 이다. 조각 전체를 400 으로 돌리면 접속하지 않은 캐릭터의 일정을 볼 수 없으므로 스탯만 버린다. 공용의 `DecodeReadable` 을 쓰고 이름을 `data-unreadable` 에 적는다.
 - `BossCutModel` 은 넘긴 시각을 시간대 그대로 적는다(`Basis`). **한국 시각으로 바꿔 넘긴다.** `ToOffset` 은 9999년 끝에서 오류를 던지므로 그런 값은 400 으로 막는다.
