@@ -22,6 +22,8 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     private HashSet<GameDate> missing = [];
     private IReadOnlyList<DayRowModel> all = [];
     private int shown = PageSize;
+    // 마지막으로 읽었을 때의 기록과 날짜. 없는 날로 적은 것을 믿는 기간이 있어 날짜가 바뀌어도 다시 읽는다.
+    private (int Revision, GameDate Today)? loaded;
 
     public PresetChoice Presets { get; }
 
@@ -78,8 +80,11 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
         this.runner.PropertyChanged += OnRunnerChanged;
     }
 
+    /// <summary>탭을 열 때마다 부른다. 읽은 뒤로 달라진 기록이 없으면 보이던 줄을 그대로 둔다. 새로 만들면 모든 줄을 두 번 그린다.</summary>
     public async Task LoadAsync()
     {
+        var current = (store.RecordRevision, GameDate.Containing(DateTimeOffset.UtcNow));
+        if (loaded == current) return;
         try
         {
             logs = await store.DayLogsAsync(ocid);
@@ -89,9 +94,11 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
             Presets.Update(PresetPower.Choices(logs.Select(log => log.Record)));
             ApplyPreset();
             Error = null;
+            loaded = current;
         }
         catch (Exception error)
         {
+            loaded = null;
             Error = ErrorMessage.For(error);
             all = [];
             Rows = null;

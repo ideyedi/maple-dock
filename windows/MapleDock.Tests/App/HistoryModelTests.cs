@@ -77,6 +77,29 @@ public class HistoryModelTests : StoreTests
         Assert.False(model.IsFilteredEmpty);
     }
 
+    [Fact]
+    public async Task 달라진_기록이_없으면_다시_열어도_줄을_새로_만들지_않는다()
+    {
+        var store = Open();
+        await Save(store, 260, (1, 1000), (1, 1100));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync();
+        var rows = model.Rows;
+        Assert.StartsWith("2일은 심볼·HEXA 기록을", model.MissingText);
+        await model.LoadAsync();
+        Assert.Same(rows, model.Rows);
+
+        await store.SaveRecordAsync(Stub.Utf8("{}"), CharacterResource.Basic, "a", First.AddDays(2));
+        await model.LoadAsync();
+        Assert.Equal(3, model.Rows?.Count);
+
+        // 없는 날로 적으면 심볼·HEXA 를 채울 날이 줄어든다.
+        await store.MarkAbsentAsync("a", First, GameDate.Containing(DateTimeOffset.UtcNow));
+        await model.LoadAsync();
+        Assert.StartsWith("1일은 심볼·HEXA 기록을", model.MissingText);
+    }
+
     /// <summary>하루에 하나씩. 프리셋이 null 이면 장비 응답이 없는 날이다. 2번 프리셋의 무기는 셋째 날에 바뀐다.</summary>
     private static async Task Save(SnapshotStore store, int level, params (int? Preset, int Power)[] days)
     {
