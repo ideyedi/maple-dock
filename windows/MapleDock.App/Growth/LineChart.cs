@@ -196,7 +196,8 @@ public sealed class GrowthChartCanvas : Canvas
         var spanX = Math.Max(last - first, 1);
         var maxVal = Math.Max(growth.Max(g => Math.Max(g.Levels, g.WeeklyAverage ?? 0)), 0.01);
 
-        var barW = Math.Clamp(w / Math.Max(growth.Count, 1) * 0.65, 2, 16);
+        // 빠진 날이 많아도 막대가 겹치지 않게 막대의 수가 아니라 날의 수로 나눈다.
+        var barW = Math.Clamp(w / (last - first + 1) * 0.65, 2, 16);
         double X(GameDate d) => growth.Count == 1 ? left + w / 2 : left + (d.Date.DayNumber - first) / (double)spanX * w;
         double Y(double v) => top + h - Math.Max(v, 0) / maxVal * h;
 

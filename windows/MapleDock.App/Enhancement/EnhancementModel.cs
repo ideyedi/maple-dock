@@ -319,7 +319,7 @@ internal sealed partial class EnhancementModel : ObservableObject
                 RateBarWidth * row.Successes / Math.Max(row.Tries, 1))),
         ];
         ScrollNotice = stats.ScrollTries > 0
-            ? $"주문서나 특수 재화로 올린 {stats.ScrollTries}회는 표에서 뺐습니다."
+            ? $"주문서나 특수 재화를 쓴 {stats.ScrollTries}회는 표에서 뺐습니다."
             : null;
 
         PotentialSummary = $"{stats.Potential.Sum(row => row.Tries)}회";
@@ -361,7 +361,7 @@ internal sealed partial class EnhancementModel : ObservableObject
             bars.Add(new DayBar(
                 DayBarHeight * star / most,
                 DayBarHeight * cube / most,
-                star + cube == 0 ? $"{date.ShortText()} · 강화 없음" : $"{date.ShortText()} · 스타포스 {star:N0}회 · 큐브 {cube:N0}회"));
+                star + cube == 0 ? $"{date.ShortText()} · 강화 없음" : $"{date.ShortText()} · 스타포스 {star:N0}회 · 큐브·재설정 {cube:N0}회"));
         }
         DayBars = bars;
         DayAxisStart = first.ShortText();

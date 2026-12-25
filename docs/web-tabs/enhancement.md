@@ -54,9 +54,9 @@
 | 첫 장에 건수가 있는데 물어본 날의 것이 하나도 없으면 오류다. 다른 날이 섞여 오면 거기서 멈추고 물어본 날의 것만 센다 | `EnhancementPagesAsync` |
 | 본 cursor 가 다시 오거나 50장을 넘으면 오류다 | 같음 |
 | 같은 종류의 같은 `id` 는 한 번만, 뒤에 온 것으로 센다. 큐브와 재설정은 번호가 같아도 따로 센다 | 표의 기본 키와 `INSERT OR REPLACE` |
-| 스타포스는 뒤의 별이 앞보다 많으면 성공, 결과 문구에 "파괴"가 있으면 파괴다 | `StarforceTry`, `SUM(after > before)` |
+| 스타포스는 뒤의 별이 앞보다 많으면 성공, 결과 문구에 "파괴"가 있고 "방지"가 없으면 파괴다 | `StarforceTry`, `SUM(after > before)` |
 | `upgrade_item` 이 있는 것(주문서, 특수 재화)은 스타포스 표, 캐릭터별, 날짜별에서 모두 빼고 횟수만 따로 적는다 | `scroll = ''` |
-| 등급 상승은 앞뒤 옵션의 가장 높은 등급을 견준다. 앞의 등급을 모르면 오른 것으로 보지 않는다 | `PotentialTry.Rose` |
+| 등급 상승은 앞뒤 옵션의 가장 높은 등급을 견준다. 결과 문구가 "실패"면 오른 것으로 보지 않는다(3회 재설정은 앞의 옵션이 같은 세 줄로 온다). 앞의 등급을 모르면 오른 것으로 보지 않는다 | `PotentialTry.Rose` |
 | 종류는 `cube_type`, 없으면 `{potential_type} 재설정`, 둘 다 없으면 "알 수 없음" | `PotentialTry.Read` |
 | 별은 높은 것부터, 종류와 캐릭터는 많은 것부터(같으면 이름) | `ORDER BY`, `EnhancementBreakdownAsync` |
 | 캐릭터를 고르면 숫자 넷, 날짜별, 두 표가 그 캐릭터 것이고 "캐릭터별"은 계정 전체다 | `EnhancementBreakdownAsync` |
@@ -263,7 +263,7 @@ const starforceTry = item => {
         ...common(item),
         star: before,
         isSuccess: integer(item.after_starforce_count || 0) > before,
-        isDestroyed: (item.item_upgrade_result ?? "").includes("파괴"),
+        isDestroyed: /파괴/.test(item.item_upgrade_result) && !/방지/.test(item.item_upgrade_result),
         // 주문서나 특수 재화로 올린 것은 확률이 달라 보통 강화와 섞지 않는다.
         isScroll: Boolean(item.upgrade_item),
     };
@@ -271,10 +271,12 @@ const starforceTry = item => {
 
 const potentialTry = item => ({
     ...common(item),
-    source: item.cube_type ?? (item.potential_type == null ? "알 수 없음" : `${item.potential_type} 재설정`),
-    // 결과 문구의 형식이 문서에 없어, 앞뒤 옵션의 등급을 직접 견준다.
-    isGradeUp: rose(item.before_potential_option, item.after_potential_option)
-        || rose(item.before_additional_potential_option, item.after_additional_potential_option),
+    source: item.cube_type || (item.potential_type ? `${item.potential_type} 재설정` : "알 수 없음"),
+    // 3회 재설정은 앞의 옵션이 같은 세 줄로 와서, 등급만 견주면 한 번 오른 것을 여러 번으로 셀 수 있다.
+    // 오르지 않은 줄의 결과는 "실패"다(실제 응답). 다른 문구는 확인하지 못해 앞뒤 옵션의 등급을 견준다.
+    isGradeUp: item.item_upgrade_result !== "실패"
+        && (rose(item.before_potential_option, item.after_potential_option)
+            || rose(item.before_additional_potential_option, item.after_additional_potential_option)),
 });
 
 const rose = (before, after) => rank(before) > 0 && rank(after) > rank(before);
@@ -460,7 +462,7 @@ function showStatistics({ stars, sources, characters, perDay, scrollTries }, day
     fill("days", days, (bar, day) => {
         const { starforce, potential } = perDay.get(day) ?? { starforce: 0, potential: 0 };
         const isBusy = starforce + potential > 0;
-        const tip = `${shortDay(day)} · ${isBusy ? `스타포스 ${grouped(starforce)}회 · 큐브 ${grouped(potential)}회` : "강화 없음"}`;
+        const tip = `${shortDay(day)} · ${isBusy ? `스타포스 ${grouped(starforce)}회 · 큐브·재설정 ${grouped(potential)}회` : "강화 없음"}`;
         bar.title = tip;
         // 화면 읽기에는 강화한 날만 들려준다.
         if (isBusy) write(bar, [tip]);
@@ -477,7 +479,7 @@ function showStatistics({ stars, sources, characters, perDay, scrollTries }, day
         showRate(row, successes, tries);
         dimZero(row.lastElementChild, destroyed);
     });
-    part("scroll-notice").textContent = scrollTries > 0 ? `주문서나 특수 재화로 올린 ${scrollTries}회는 표에서 뺐습니다.` : "";
+    part("scroll-notice").textContent = scrollTries > 0 ? `주문서나 특수 재화를 쓴 ${scrollTries}회는 표에서 뺐습니다.` : "";
 
     part("potential-summary").textContent = `${cubes}회`;
     fill("potential", sources, (row, { source, tries, successes }) => {
@@ -728,7 +730,7 @@ axaml 만 봐서는 알기 어려운 것:
 | 받은 데에는 강화가 없는데 남은 날이 있음 | "받아 둔 강화 이력이 없습니다"(데스크톱과 같다) |
 | 받다가 멈춤 | 받은 데까지 센 화면과 "멈췄습니다. 다시 누르면 남은 날부터 이어집니다." |
 | 받다가 실패 | 받은 데까지 센 화면과 "{오류 문구} 받은 날까지는 남아 있습니다." 전체 화면 안내로 바꾸지 않는다 |
-| 주문서로 올린 것뿐 | 숫자 넷과 빈 표, "주문서나 특수 재화로 올린 N회는 표에서 뺐습니다." |
+| 주문서로 올린 것뿐 | 숫자 넷과 빈 표, "주문서나 특수 재화를 쓴 N회는 표에서 뺐습니다." |
 | 스타포스나 큐브 한쪽만 없음 | 그 칸의 설명은 `-`, 표는 머리만 |
 
 ## 360px
@@ -744,7 +746,7 @@ axaml 만 봐서는 알기 어려운 것:
 ## 접근성
 
 - 기간은 `role="group"` 과 `aria-pressed`, 고르기는 `<select>`, 진행은 이름이 있는 `<progress>` 다. 세 표는 `scope` 를 달고 제목으로 이름을 준다
-- 날짜별 막대는 목록이고 강화한 날만 "26.12.23 · 스타포스 16회 · 큐브 0회"로 읽힌다. 마우스로는 `title` 로 빈 날도 보인다
+- 날짜별 막대는 목록이고 강화한 날만 "26.12.23 · 스타포스 16회 · 큐브·재설정 0회"로 읽힌다. 마우스로는 `title` 로 빈 날도 보인다
 - 멈춤과 실패는 `role="alert"`, 남은 건수와 끝남은 `role="status"` 다. 진행 수는 한 건마다 바뀌므로 읽는 영역에 넣지 않는다. `role="status"` 인 곳은 비어도 감추지 않는다. 감췄다가 보이면 읽지 않는 프로그램이 있을 수 있다(추측)
 - `이력 받기` 를 누르면 초점이 `멈추기` 로, 끝나면 `이력 받기` 나 고른 기간으로 간다. 그사이 다른 곳을 눌렀으면 옮기지 않는다
 

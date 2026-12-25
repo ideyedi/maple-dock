@@ -184,14 +184,8 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
         Presets.Update(PresetPower.Choices(filtered));
         ApplyPreset();
 
-        var levels = filtered.Where(r => DailyGrowth.Height(r) is not null).ToList();
-        LevelSummary = levels.Count > 0
-            ? $"Lv.{levels[0].Level} {GameDateText.DecimalOne(levels[0].ExperienceRate ?? 0)}% → Lv.{levels[^1].Level} {GameDateText.DecimalOne(levels[^1].ExperienceRate ?? 0)}%"
-            : "기록 없음";
-
-        GrowthSummary = growth.Count > 0
-            ? $"하루 평균 +{GameDateText.DecimalOne(growth.Average(g => g.Levels) * 100)}% (기간 합계 +{GameDateText.DecimalOne(growth.Sum(g => g.Levels) * 100)}%)"
-            : "";
+        LevelSummary = GrowthText.Level(filtered);
+        GrowthSummary = GrowthText.Daily(filtered, growth);
     }
 
     private void ApplyPreset()

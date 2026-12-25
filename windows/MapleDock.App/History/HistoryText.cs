@@ -96,7 +96,7 @@ internal sealed class DayRowModel
         var record = log.Record;
         var levelText = record.Level is { } level
             ? record.ExperienceRate is { } rate
-                ? $"Lv. {level} {GameDateText.DecimalOne(rate)}%"
+                ? $"Lv. {level} {GameDateText.ExperienceRate(rate)}%"
                 : $"Lv. {level}"
             : "-";
 
@@ -149,7 +149,7 @@ internal sealed class DayRowModel
                 .. log.Hexa.Select(change => ToLevelLine("HEXA", change, ReferenceEquals(change, only) ? gain : null)),
             ],
             HasChange = gain is not null || log.Gear.Count > 0 || log.Symbols.Count > 0 || log.Hexa.Count > 0 || presetChange is not null
-                || (log.Previous is { } previous && previous.Level != record.Level),
+                || (log.Previous?.Level is { } before && record.Level is { } after && before != after),
         };
     }
 

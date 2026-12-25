@@ -71,6 +71,18 @@ test("큐브와 재설정의 번호가 같아도 따로 센다", async () => {
     assert.deepEqual(count(received, [DAY]).sources.map(row => row.source), ["cube", "potential"]);
 });
 
+test("결과 문구가 말하는 것을 먼저 따른다", async () => {
+    const rose = (id, result, name = "큐브") => ({ ...cube(id, name, "에픽", "유니크"), item_upgrade_result: result });
+    const { received } = await load(kind => page(kind, {
+        starforce: [star("1", 17, 17, { result: "실패(파괴 방지)" }), star("2", 17, 12, { result: "실패(파괴)" })],
+        cube: [rose("3", "성공"), rose("4", "실패"), rose("5", "실패"), rose("6", undefined, "")],
+        potential: [],
+    }[kind]));
+    const all = count(received, [DAY]);
+    assert.deepEqual(all.stars, [{ star: 17, tries: 2, successes: 0, destroyed: 1 }]);
+    assert.deepEqual(all.sources, [{ source: "큐브", tries: 3, successes: 1 }, { source: "알 수 없음", tries: 1, successes: 1 }]);
+});
+
 test("재설정은 잠재능력의 종류로 이름을 짓는다", async () => {
     const { cube_type, ...reset } = cube("1", "", "에픽", "에픽");
     const [named, unknown] = await receiveDay("potential", DAY, async () => page("potential", [{ ...reset, potential_type: "잠재능력" }, { ...reset, id: "2" }]));

@@ -10,7 +10,7 @@ namespace MapleDock.Core.Storage;
 /// </remarks>
 public sealed partial class SnapshotStore
 {
-    private const int SummaryVersion = 4;
+    private const int SummaryVersion = 5;
 
     private const string DailyTable = """
         CREATE TABLE IF NOT EXISTS daily (
@@ -90,6 +90,7 @@ public sealed partial class SnapshotStore
                         ("$ocid", ocid), ("$resource", resource), ("$date", date))!;
                     if (TryDecompress(stored) is { } body) SaveSummary(body, resource, ocid, date);
                 }
+                RecountEnhancements();
                 database.Execute($"PRAGMA user_version = {SummaryVersion}");
             });
         }

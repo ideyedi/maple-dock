@@ -97,6 +97,7 @@ public sealed partial class SnapshotStore
     public Task<EnhancementStatistics> EnhancementStatisticsAsync(
         AccountId account, GameDate first, GameDate last, string? character = null) => Run(() =>
     {
+        PrepareSummaries();
         // `+` 를 붙여 캐릭터 색인 대신 날짜 색인을 쓰게 한다. 캐릭터로 찾으면 모든 기간의 줄을 읽는다.
         var scope = "account = $account AND date BETWEEN $first AND $last" + (character is null ? "" : " AND +character = $character");
         List<(string, object?)> scoped = [("$account", account.Ouid), ("$first", first.ToString()), ("$last", last.ToString())];
@@ -121,6 +122,7 @@ public sealed partial class SnapshotStore
     public Task<EnhancementBreakdown> EnhancementBreakdownAsync(
         AccountId account, GameDate first, GameDate last, string? character = null) => Run(() =>
     {
+        PrepareSummaries();
         const string period = "account = $account AND date BETWEEN $first AND $last";
         (string, object?)[] values = [("$account", account.Ouid), ("$first", first.ToString()), ("$last", last.ToString())];
         var characters = new Dictionary<string, CharacterEnhancement>();
@@ -167,11 +169,32 @@ public sealed partial class SnapshotStore
                 database.Execute(
                     "INSERT OR REPLACE INTO enhancement_page (account, kind, date, page, body) VALUES ($account, $kind, $date, $page, $body)",
                     ("$account", account.Ouid), ("$kind", kind.Name()), ("$date", day), ("$page", index), ("$body", Compress(body)));
-                // 다음 장이 다른 날로 넘어갈 수 있어, 물어본 날의 것만 센다.
-                foreach (var item in page.Starforce.Where(item => item.Date == day)) Insert(item, account);
-                foreach (var item in page.Potential.Where(item => item.Date == day)) Insert(item, account, kind);
+                SaveTries(page, account, kind.Name(), day);
             }
         }));
+
+    /// <summary>세는 규칙이 바뀌었을 때 저장된 원본에서 다시 뽑는다. 풀리지 않는 원본의 것은 그대로 둔다.</summary>
+    private void RecountEnhancements()
+    {
+        var keys = database.Rows(
+            "SELECT account, kind, date, page FROM enhancement_page", row => (row.GetString(0), row.GetString(1), row.GetString(2), row.GetInt32(3)));
+        foreach (var (ouid, name, day, index) in keys)
+        {
+            var stored = database.FirstRow(
+                "SELECT body FROM enhancement_page WHERE account = $account AND kind = $kind AND date = $date AND page = $page",
+                row => row.Blob(0),
+                ("$account", ouid), ("$kind", name), ("$date", day), ("$page", index))!;
+            if (TryDecompress(stored) is not { } body || JsonReading.ParseOrDefault(body, EnhancementPage.Read) is not { } page) continue;
+            SaveTries(page, AccountId.Parse(ouid)!, name, day);
+        }
+    }
+
+    /// <summary>다음 장이 다른 날로 넘어갈 수 있어, 물어본 날의 것만 센다.</summary>
+    private void SaveTries(EnhancementPage page, AccountId account, string kind, string day)
+    {
+        foreach (var item in page.Starforce.Where(item => item.Date == day)) Insert(item, account);
+        foreach (var item in page.Potential.Where(item => item.Date == day)) Insert(item, account, kind);
+    }
 
     private void Insert(StarforceTry item, AccountId account) => database.Execute(
         """
@@ -181,11 +204,11 @@ public sealed partial class SnapshotStore
         ("$account", account.Ouid), ("$id", item.Id), ("$date", item.Date), ("$character", item.Character),
         ("$before", item.Before), ("$after", item.After), ("$destroyed", item.IsDestroyed), ("$scroll", item.Scroll ?? ""));
 
-    private void Insert(PotentialTry item, AccountId account, EnhancementKind kind) => database.Execute(
+    private void Insert(PotentialTry item, AccountId account, string kind) => database.Execute(
         """
         INSERT OR REPLACE INTO potential_try (account, kind, id, date, character, source, grade_up)
         VALUES ($account, $kind, $id, $date, $character, $source, $grade_up)
         """,
-        ("$account", account.Ouid), ("$kind", kind.Name()), ("$id", item.Id), ("$date", item.Date),
+        ("$account", account.Ouid), ("$kind", kind), ("$id", item.Id), ("$date", item.Date),
         ("$character", item.Character), ("$source", item.Source), ("$grade_up", item.IsGradeUp));
 }

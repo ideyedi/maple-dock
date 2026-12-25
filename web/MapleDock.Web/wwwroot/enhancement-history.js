@@ -73,7 +73,7 @@ const starforceTry = item => {
         ...common(item),
         star: before,
         isSuccess: integer(item.after_starforce_count || 0) > before,
-        isDestroyed: (item.item_upgrade_result ?? "").includes("파괴"),
+        isDestroyed: /파괴/.test(item.item_upgrade_result) && !/방지/.test(item.item_upgrade_result),
         // 주문서나 특수 재화로 올린 것은 확률이 달라 보통 강화와 섞지 않는다.
         isScroll: Boolean(item.upgrade_item),
     };
@@ -81,10 +81,12 @@ const starforceTry = item => {
 
 const potentialTry = item => ({
     ...common(item),
-    source: item.cube_type ?? (item.potential_type == null ? "알 수 없음" : `${item.potential_type} 재설정`),
-    // 결과 문구의 형식이 문서에 없어, 앞뒤 옵션의 등급을 직접 견준다.
-    isGradeUp: rose(item.before_potential_option, item.after_potential_option)
-        || rose(item.before_additional_potential_option, item.after_additional_potential_option),
+    source: item.cube_type || (item.potential_type ? `${item.potential_type} 재설정` : "알 수 없음"),
+    // 3회 재설정은 앞의 옵션이 같은 세 줄로 와서, 등급만 견주면 한 번 오른 것을 여러 번으로 셀 수 있다.
+    // 오르지 않은 줄의 결과는 "실패"다(실제 응답). 다른 문구는 확인하지 못해 앞뒤 옵션의 등급을 견준다.
+    isGradeUp: item.item_upgrade_result !== "실패"
+        && (rose(item.before_potential_option, item.after_potential_option)
+            || rose(item.before_additional_potential_option, item.after_additional_potential_option)),
 });
 
 const rose = (before, after) => rank(before) > 0 && rank(after) > rank(before);

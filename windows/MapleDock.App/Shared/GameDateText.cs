@@ -26,5 +26,8 @@ internal static class GameDateText
     public static string PercentText(int count, int total) =>
         $"{(double)count / Math.Max(total, 1) * 100.0:0.0}%";
 
+    /// <summary>경험치 비율. 레벨이 오르기 전에는 반올림해도 100.0 으로 적지 않는다.</summary>
+    public static string ExperienceRate(double rate) => DecimalOne(rate < 100 ? Math.Min(rate, 99.9) : rate);
+
     public static string DecimalOne(double value) => value.ToString("0.0", CultureInfo.InvariantCulture);
 }

@@ -44,7 +44,7 @@ internal sealed record StarforceTry(
         json.OptionalText("character_name") ?? "",
         json.FlexibleInteger("before_starforce_count") ?? 0,
         json.FlexibleInteger("after_starforce_count") ?? 0,
-        json.OptionalText("item_upgrade_result")?.Contains("파괴") ?? false,
+        json.OptionalText("item_upgrade_result") is { } result && result.Contains("파괴") && !result.Contains("방지"),
         json.OptionalText("upgrade_item") is { Length: > 0 } scroll ? scroll : null);
 }
 
@@ -57,10 +57,12 @@ internal sealed record PotentialTry(string Id, string Date, string Character, st
         json.Text("id"),
         EnhancementPage.Day(json),
         json.OptionalText("character_name") ?? "",
-        json.OptionalText("cube_type") ?? (json.OptionalText("potential_type") is { } type ? $"{type} 재설정" : "알 수 없음"),
-        // 결과 문구의 형식이 문서에 없어, 앞뒤 옵션의 등급을 직접 견준다.
-        Rose(json, "before_potential_option", "after_potential_option")
-            || Rose(json, "before_additional_potential_option", "after_additional_potential_option"));
+        json.OptionalText("cube_type") is { Length: > 0 } cube ? cube : json.OptionalText("potential_type") is { Length: > 0 } type ? $"{type} 재설정" : "알 수 없음",
+        // 3회 재설정은 앞의 옵션이 같은 세 줄로 와서, 등급만 견주면 한 번 오른 것을 여러 번으로 셀 수 있다.
+        // 오르지 않은 줄의 결과는 "실패"다(실제 응답). 다른 문구는 확인하지 못해 앞뒤 옵션의 등급을 견준다.
+        json.OptionalText("item_upgrade_result") != "실패"
+            && (Rose(json, "before_potential_option", "after_potential_option")
+                || Rose(json, "before_additional_potential_option", "after_additional_potential_option")));
 
     private static bool Rose(JsonElement json, string before, string after) =>
         Rank(json, before) is > 0 and var old && Rank(json, after) > old;

@@ -60,9 +60,9 @@ public sealed record Trend(string Start, string End, IReadOnlyList<TrendLine> Li
         double Y(double value) => Height - Math.Max(value, 0) / highest * Height;
         List<TrendLine> lines =
         [
-            // cqw 는 차트 안쪽 폭의 1% 다.
+            // cqw 는 차트 안쪽 폭의 1% 다. 빠진 날이 많아도 막대가 겹치지 않게 막대의 수가 아니라 날의 수로 나눈다.
             new("bars", string.Concat(growth.Select(item => $"M{Number(x(item.Date))} {Number(Math.Min(Y(item.Levels), Height - MinBar))}V{Number(Height)}")),
-                $"clamp(2px, {Number(65.0 / growth.Count)}cqw, 16px)"),
+                $"clamp(2px, {Number(65.0 / (growth[^1].Date.Date.DayNumber - growth[0].Date.Date.DayNumber + 1))}cqw, 16px)"),
         ];
         List<DailyGrowth> averages = [.. growth.Where(item => item.WeeklyAverage is not null)];
         if (averages.Count >= 2) lines.Add(new("average-line", Join(averages.Select(item => $"{Number(x(item.Date))} {Number(Y(item.WeeklyAverage!.Value))}"))));
