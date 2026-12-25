@@ -556,6 +556,10 @@ await pauseSkill(); calledNames = await calledBy(async () => { await refresh(); 
 calledNames = await calledBy(async () => { await click("#refresh"); await idle(); }); ok("새로고침도 그리지 못한 것은 넥슨을 부르지 않음", refreshed === 12 && calledNames === "" && await notice() === "", `${refreshed} ${calledNames} ${await notice()}`);
 await show(23); await cdp("Network.setBlockedURLs", { urls: [`${BASE}/fragments/skill-groups`] }); calledNames = await calledBy(async () => { for (let i = 0; i < 5; i++) { await open("skills"); await open("overview"); } await cdp("Network.setBlockedURLs", { urls: [] }); await open("skills"); });
 ok("거듭 열어도 스킬은 모두 한 번씩", calledNames === SKILLS && await ev(groupsShown(10)), calledNames);
+await show(24); nexon.answers = { "skill-4": { body: '{"character_skill":"-"}' } }; await open("skills"); ok("풀리지 않는 차수만 빠지고 알림", (await titles()).split("|").length === 9 && (await notice()).includes("해석하지 못"), `${await titles()} ${await notice()}`);
+nexon.answers = {}; await open("overview"); calledNames = await calledBy(() => open("skills")); ok("다시 열면 풀리지 않은 차수만", calledNames === "skill-4" && await ev(groupsShown(10)), calledNames);
+// 하나는 100KB 라 받아 주지만 열둘을 합치면 넘는다.
+nexon.answers = { "*": { body: JSON.stringify({ character_skill: [{ skill_name: "긴 스킬", skill_level: 1, skill_description: "가".repeat(33_000) }] }) } }; await refresh(); await idle(); ok("합치면 너무 큰 응답은 나눠 그림", await notice() === "" && (await titles()).split("|").length === 11, `${await titles()} ${await notice()}`); nexon.answers = {};
 
 // 일정
 const entries = () => ev(`[...document.querySelectorAll(".bosses .entries > li")].filter(x => x.checkVisibility()).length`);

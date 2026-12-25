@@ -102,6 +102,8 @@ export function openSkills(page) {
      */
     async function receive(call, draw, onChange) {
         const wanted = resources.filter(name => !isRecent(times.get(name)));
+        // 새로 부르는 사이에 옛 응답을 그리지 않는다.
+        for (const name of wanted) if (!isRecent(undrawn.get(name)?.time)) undrawn.delete(name);
         // 이미 다 있으면 보던 목록이 거듭 바뀌지 않게 끝난 뒤에 한 번만 바꾼다.
         const isRefresh = isComplete();
         const held = [];
@@ -109,18 +111,22 @@ export function openSkills(page) {
         const allCame = new Promise(resolve => tellAllCame = resolve);
         /** 받은 자료 탓에 그리지 못한 것. 다시 그려도 같아 받은 것을 두지 않는다. */
         const broken = new Set();
-        /** 그 이름부터 차례를 건너뛰지 않고 와 있는 것까지 한 번에 그린다. 하나씩 그리면 서버를 열두 번 부른다. */
-        const drawFrom = async first => {
-            await (isRefresh ? allCame : Promise.race([allCame, new Promise(resolve => setTimeout(resolve, times.size === 0 ? FIRST_GATHER : GATHER))]));
-            const rest = wanted.slice(wanted.indexOf(first));
-            const missing = rest.findIndex(name => !undrawn.has(name));
-            const answers = (missing < 0 ? rest : rest.slice(0, missing)).map(name => [name, undrawn.get(name)]);
-            for (const [name] of answers) undrawn.delete(name);
-            const drawn = await draw(Object.fromEntries(answers.map(([name, { body }]) => [name, body]))).catch(error => {
-                if (error.isLimited) return undefined;
-                for (const [name, answer] of answers) undrawn.set(name, answer);
-                throw error;
-            });
+        /** 와 있는 것들을 한 번에 그린다. */
+        const drawAll = async names => {
+            const answers = names.map(name => [name, undrawn.get(name)]);
+            for (const name of names) undrawn.delete(name);
+            let drawn;
+            try {
+                drawn = await draw(Object.fromEntries(answers.map(([name, { body }]) => [name, body])));
+            } catch (error) {
+                if (!error.isLimited || names.length > 1) for (const [name, answer] of answers) undrawn.set(name, answer);
+                if (!error.isLimited) throw error;
+                // 따로는 받아 주는 크기라도 합치면 넘을 수 있다.
+                if (names.length > 1) {
+                    for (const name of names) await drawAll([name]);
+                    return;
+                }
+            }
             for (const [name, { time }] of answers) {
                 const part = drawn?.querySelector(`[data-resource="${name}"]`);
                 if (!part) {
@@ -133,9 +139,17 @@ export function openSkills(page) {
             }
             onChange();
         };
+        /** 그 이름부터 차례를 건너뛰지 않고 와 있는 것까지 그린다. 하나씩 그리면 서버를 열두 번 부른다. */
+        const drawFrom = async first => {
+            await (isRefresh ? allCame : Promise.race([allCame, new Promise(resolve => setTimeout(resolve, groups.size === 0 ? FIRST_GATHER : GATHER))]));
+            const rest = wanted.slice(wanted.indexOf(first)), isCame = name => undrawn.has(name);
+            // 다 왔으면 빈자리는 받지 못한 것이다.
+            const missing = left === 0 ? -1 : rest.findIndex(name => !isCame(name));
+            await drawAll(missing < 0 ? rest.filter(isCame) : rest.slice(0, missing));
+        };
         const { failure } = await receiveEach(wanted, async (name, stopping) => {
             try {
-                if (!isRecent(undrawn.get(name)?.time)) undrawn.set(name, { body: await call(name, stopping), time: Date.now() });
+                if (!undrawn.has(name)) undrawn.set(name, { body: await call(name, stopping), time: Date.now() });
             } finally {
                 if (--left === 0) tellAllCame();
             }

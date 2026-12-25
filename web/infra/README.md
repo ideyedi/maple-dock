@@ -71,7 +71,7 @@ web/gcp.sh gcloud run revisions list --service=maple-dock --region=asia-northeas
 web/gcp.sh gcloud run services update-traffic maple-dock --region=asia-northeast3 --to-revisions=REVISION=100
 ```
 
-되돌린 뒤에는 새로 배포해도 그 리비전에 머문다. 새 배포를 내보낼 때 최신으로 돌린다.
+없어진 조각이나 모듈을 부르는 열린 창은 페이지를 새로고침해야 한다. 되돌린 뒤에는 새로 배포해도 그 리비전에 머문다. 새 배포를 내보낼 때 최신으로 돌린다.
 
 ```sh
 web/gcp.sh gcloud run services update-traffic maple-dock --region=asia-northeast3 --to-latest

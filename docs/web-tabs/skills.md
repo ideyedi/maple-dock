@@ -152,7 +152,7 @@
 ```js
 // 스킬 탭. 받은 묶음을 제자리에 끼우고, 검색과 고르기는 서버를 부르지 않고 한다.
 
-import { isRecent, receiveEach } from "./nexon.js";
+import { isRecent, receiveEach, unreadable } from "./nexon.js";
 
 /** 데스크톱의 SkillsModel.Rebuild 와 같은 규칙이다. group 이 비면 전체, 없어진 묶음이어도 전체다. */
 export function arrange(groups, { group, query, selected }) {
@@ -220,7 +220,7 @@ export function openSkills(page) {
 }
 ```
 
-`call` 은 이름과 `stopping` 을 받는다. 조각의 400·413 과 답에서 빠진 자리는 그 묶음만의 실패(`isLimited`)로 친다.
+`call` 은 이름과 `stopping` 을 받는다. 여럿을 보내 400·413 이면 하나씩 다시 그리고, 하나만 보내 그렇거나 답에서 자리가 빠지면 그 묶음만의 실패(`isLimited`)로 친다.
 
 `update(isFetching)` 가 하는 일. `character.js` 의 `update()` 가 부르고, 아래 이벤트에서는 마지막에 받은 값을 그대로 쓴다.
 
@@ -264,7 +264,7 @@ export function openSkills(page) {
 |---|---|
 | 접속하지 않은 캐릭터 등 `{}` 나 null 목록 | 오류가 아니라 빈 묶음이다. 12건이 모두 비면 "배운 스킬이 없습니다" |
 | `basic` 이 실패하거나 풀리지 않음 | 껍데기를 그릴 수 없다. 스킬을 부르지 않고 공용 안내와 알림 띠를 보인다 |
-| 그 차수만의 오류: `OPENAPI00004`, `OPENAPI00009`, 풀리지 않는 응답(조각의 400) | 나머지를 마저 받고 끝난 뒤 첫 오류를 알림 띠에 보인다 |
+| 그 차수만의 오류: `OPENAPI00004`, `OPENAPI00009`, 풀리지 않는 응답(답에서 빠진 자리) | 나머지를 마저 받고 끝난 뒤 첫 오류를 알림 띠에 보인다 |
 | 그 밖: `OPENAPI00003`, 점검, 5xx, 네트워크, 문서에 없는 코드, 우리 서버의 5xx | 거기서 멈춘다. 받은 묶음은 보이고 알림 띠를 띄운다 |
 | 429 | 1초 뒤 한 번만 다시 부른다. 또 거절되면 위와 같이 멈춘다 |
 | 받은 묶음이 없는 채 멈춤 | 배너 아래 "아직 불러온 스킬이 없습니다"와 알림 띠. 그림이 있는 "연결하지 못했습니다"는 껍데기도 없을 때만 나온다(데스크톱의 `HasNothing`) |
@@ -358,7 +358,7 @@ export function openSkills(page) {
 - `character.js`
   - `PAGES` 에 `skills: { calls: ["basic"] }` 를 둔다. 껍데기에 드는 것이다. 빠뜨리면 `close()` 가 이 패널을 비우지 않아 앞 캐릭터의 스킬이 남는다.
   - 넥슨 주소를 만드는 줄을 `addressOf` 로 뗀다(일정 탭이 먼저 떼었으면 거기에 더한다). `skill-<차수>` 만 `character/skill` 에 `character_skill_grade` 를 붙인다.
-  - 받기는 `receive` 대신 따로 한다. `basic` 이 없으면 받아 `responses` 에 넣고, 처음이면 `render("skills", …)` 의 껍데기를 `show()` 로 붙인 뒤(배너의 자리를 잡는 `watchBanner` 가 거기 있다) `mine.skills = openSkills(page)` 로 둔다. 그다음 `mine.skills.receive((이름, stopping) => callNexon(주소, signal, { stopping }), (이름, 본문) => render(이름, 본문, signal), 바뀜)`.
+  - 받기는 `receive` 대신 따로 한다. `basic` 이 없으면 받아 `responses` 에 넣고, 처음이면 `render("skills", …)` 의 껍데기를 `show()` 로 붙인 뒤(배너의 자리를 잡는 `watchBanner` 가 거기 있다) `mine.skills = openSkills(page)` 로 둔다. 그다음 `mine.skills.receive((이름, stopping) => callNexon(주소, signal, { stopping }), 응답들 => render("skill-groups", …, signal), 바뀜)`.
   - `update()` 가 `view.skills?.update(fetching.size > 0)` 를 부른다. 껍데기를 붙인 뒤, 묶음이 올 때마다, 끝난 뒤에 돌아야 한다. 끝은 지금 `fetchPage` 의 `finally` 가 한다. `바뀜` 은 `mine === view` 일 때만 `update()` 를 부른다. 키를 지운 뒤에는 `view` 가 없다.
   - 다시 받을지는 `isBehind` 대신 `isComplete()`, 조회 시각은 `fetchedAt()` 를 쓴다. `receive` 가 `false` 이고 사용자가 누른 새로고침이면 `tellNothingNew` 로 15분 알림을 띄운다.
 - `app.css`: 위의 스킬 묶음. `#key` 의 입력칸 모양(700px 아래의 높이 36px, 글자 16px 까지)에 `.skill-search input` 을 더해 함께 쓴다. `input` 으로 넓히면 일정과 기록의 체크 상자까지 바뀐다.
