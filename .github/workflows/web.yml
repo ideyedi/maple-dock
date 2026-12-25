@@ -191,7 +191,7 @@ jobs:
           dotnet restore MapleDock.Web.slnx --locked-mode
           dotnet build MapleDock.Web.slnx --no-restore
           dotnet run --no-build --project MapleDock.Web.Tests
-          # 몇 초면 끝난다. 12-25 에 한 번 끝나지 않고 멈췄는데 까닭을 찾지 못했다. 밖에서 끊으면 멈춘 파일의 이름이 남는다.
+          # 몇 초면 끝난다. 가짜 시계를 쓰는 시험이 풀리지 않는 것을 기다리면 끝나지 않는다. 밖에서 끊으면 멈춘 파일의 이름이 남는다.
           timeout 120 node --test MapleDock.Web.Tests/*.test.mjs
 
       - name: 이미지 만들기 확인

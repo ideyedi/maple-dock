@@ -7,6 +7,7 @@ performance.now = () => Date.now();
 const LOOK = "https://open.api.nexon.com/static/maplestory/character/look/";
 const LATENCY = 100;
 
+const { labelOfKey } = await import("../MapleDock.Web/wwwroot/nexon.js");
 const { fill, forget, isFilling, remember, show, stop } = await import("../MapleDock.Web/wwwroot/looks.js");
 
 /** 부른 캐릭터와 받은 그림의 주소. */
@@ -55,6 +56,8 @@ beforeEach(async () => {
         const [status, body] = refusals[ocid] ? [400, { error: { name: refusals[ocid] } }] : [200, { character_level: 200, character_image: ocid in addresses ? addresses[ocid] : LOOK + ocid }];
         setTimeout(() => resolve(new Response(JSON.stringify(body), { status })), LATENCY);
     });
+    // 이름표를 셈하는 시간은 시계와 상관없어 미리 셈해 둔다.
+    await labelOfKey();
 });
 
 async function pass(milliseconds) {

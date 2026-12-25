@@ -56,6 +56,15 @@ async function pass(milliseconds) {
     await new Promise(setImmediate);
 }
 
+/** 끝날 때까지 시계를 돌린다. 이름표와 압축은 시계와 상관없이 진짜로 걸려, 바쁜 기계에서는 정해 둔 시간보다 늦게 끝난다. */
+async function settle(promise) {
+    let isDone = false;
+    const done = () => isDone = true;
+    promise.then(done, done);
+    while (!isDone) await pass(10);
+    return promise;
+}
+
 /** 끝까지 채운다. each 는 하루가 끝날 때마다 부른다. */
 async function run(days, { planned = [], each = () => {} } = {}) {
     const seen = [], ended = [], rejected = [];
@@ -68,8 +77,7 @@ async function run(days, { planned = [], each = () => {} } = {}) {
         onEnd: ocid => ended.push(ocid),
         onRejectedKey: reason => rejected.push(reason),
     });
-    await pass(30_000);
-    await filling;
+    await settle(filling);
     return { seen, ended, rejected };
 }
 const dates = async () => (await readDays(LABEL)).map(({ date }) => date);
