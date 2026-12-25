@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
 
 namespace MapleDock.App.Shared;
@@ -22,6 +23,7 @@ internal static class ErrorMessage
             OpenApiFailure.MalformedResponse => Unreadable,
             _ => $"넥슨 서버 오류입니다({api.Code ?? $"HTTP {api.Status}"}).",
         },
+        NoCharacterDataException => "오래 접속하지 않아 넥슨에 정보가 없는 캐릭터입니다.",
         JsonException => Unreadable,
         _ => "처리하지 못했습니다.",
     };

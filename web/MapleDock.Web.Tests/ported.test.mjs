@@ -53,7 +53,7 @@ const PORTED = [
     ["windows/MapleDock.App/News/NewsView.axaml.cs", "44789bc26a87287e", "wwwroot/app.css: 업데이트와 공지를 위아래로 쌓는 폭"],
     ["windows/MapleDock.App/Overview/OverviewView.axaml", "2f3ce930994e3329", "Components/OverviewPage.razor, wwwroot/app.css: 개요의 화면"],
     ["windows/MapleDock.App/Settings/KeySetupView.axaml", "451d24f2e3faafe0", "Components/Home.razor, wwwroot/app.css: 키 화면"],
-    ["windows/MapleDock.App/Shared/ErrorMessage.cs", "4d4b55e718dd661d", "wwwroot/nexon.js: 오류의 문구"],
+    ["windows/MapleDock.App/Shared/ErrorMessage.cs", "02c5eb06a953d19a", "wwwroot/nexon.js: 오류의 문구"],
     ["windows/MapleDock.App/Shared/GameDateText.cs", "6548ce8c009067f1", "wwwroot/character.js: 날짜 줄(longText)"],
     ["windows/MapleDock.App/Shared/GuideView.axaml", "32ac65e5085e1fed", "Components/Guide.razor, wwwroot/app.css: 빈 화면의 안내"],
     ["windows/MapleDock.App/Shared/PresetChoice.cs", "b2daa923efee95bd", "Components/PresetChoices.razor, wwwroot/growth.js: 프리셋 고르기"],

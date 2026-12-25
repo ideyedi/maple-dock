@@ -14,8 +14,9 @@ public sealed record CharacterBasic(
     Uri? Image,
     GameDate? CreatedOn)
 {
+    /// <exception cref="NoCharacterDataException">오래 접속하지 않은 캐릭터는 모든 값이 null 로 온다.</exception>
     internal static CharacterBasic Read(JsonElement json) => new(
-        json.Text("character_name"),
+        json.OptionalText("character_name") ?? throw new NoCharacterDataException(),
         json.Text("world_name"),
         json.Text("character_class"),
         json.Integer("character_level"),
@@ -24,3 +25,6 @@ public sealed record CharacterBasic(
         json.OptionalUri("character_image"),
         json.OptionalText("character_date_create") is { Length: >= 10 } text ? GameDate.Parse(text[..10]) : null);
 }
+
+/// <summary>응답은 왔지만 넥슨에 그 캐릭터의 정보가 없다.</summary>
+public sealed class NoCharacterDataException() : JsonException("character_name: 값이 없음");
