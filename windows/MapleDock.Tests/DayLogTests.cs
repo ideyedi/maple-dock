@@ -76,6 +76,16 @@ public class DayLogTests : StoreTests
     }
 
     [Fact]
+    public async Task 바꿨다_되돌린_장비도_날마다의_것으로_견준다()
+    {
+        string Star(int star) => Body([[Item("무기", "검", star), Item("모자", "모자", 5)], [Item("무기", "검", 17)]]);
+        var logs = await Logs((Day, Star(17)), (Day.AddDays(1), Star(18)), (Day.AddDays(2), Star(17)), (Day.AddDays(3), Star(17)));
+        Assert.Equal([0, 1, 1, 0], logs.Select(log => log.Gear.Count));
+        Assert.Equal([(18, 17), (17, 18)], logs.SelectMany(log => log.Gear).Select(change => (change.Before!.Starforce, change.After!.Starforce)));
+        Assert.All(logs.SelectMany(log => log.Gear), change => Assert.Equal([1], change.Presets));
+    }
+
+    [Fact]
     public async Task 비어_온_날의_기록은_null()
     {
         var store = Open();

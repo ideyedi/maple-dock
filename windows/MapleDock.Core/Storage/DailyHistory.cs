@@ -45,41 +45,47 @@ public sealed partial class SnapshotStore
     /// <summary>저장된 모든 날의 변화를 최근 날짜부터 읽는다. 서버를 부르지 않는다.</summary>
     public Task<List<DayLog>> DayLogsAsync(string ocid) => RunSummarized(Records, ocid, () =>
     {
-        var records = History(ocid, GameDate.FirstRecorded);
-        var gear = database.Rows(
-            "SELECT date, gear FROM daily WHERE ocid = $ocid AND gear IS NOT NULL",
-            row => (Date: row.GetString(0), Gear: row.Blob(1)),
-            ("$ocid", ocid)).ToDictionary(row => row.Date, row => row.Gear);
-        var levels = database.Rows(
-            "SELECT date, symbols, hexa, hexa_stat, stats FROM daily WHERE ocid = $ocid",
-            row => (Date: row.GetString(0), Symbols: Text(row, 1), Hexa: Text(row, 2), HexaStat: Text(row, 3), Stats: Text(row, 4)),
-            ("$ocid", ocid)).ToDictionary(row => row.Date);
-        var days = new List<DayState>();
         (byte[] Stored, List<GearItem> Items)? last = null;
-        foreach (var record in records)
-        {
-            // 장비가 그대로인 날이 대부분이라, 저장한 값이 같으면 다시 풀지 않고 앞날의 목록을 넘긴다.
-            var stored = gear.GetValueOrDefault(record.Date.ToString());
-            if (stored is not null && !(last is { } same && stored.AsSpan().SequenceEqual(same.Stored)))
-            {
-                last = (stored, JsonSerializer.Deserialize(stored, GearJson.Default.ListGearItem)!);
-            }
-            var level = levels[record.Date.ToString()];
-            days.Add(new DayState(record, stored is null ? null : last?.Items, level.Symbols, level.Hexa, level.HexaStat, level.Stats));
-        }
+        var known = new Dictionary<string, GearItem>();
+        // 장비가 커서 여러 번 나눠 읽으면 그때마다 표를 다 훑는다. 한 번에 읽는다.
+        var days = Daily(ocid, GameDate.FirstRecorded, "gear, symbols, hexa, hexa_stat, stats", (row, record) => new DayState(
+            record, row.IsDBNull(5) ? null : Gear(row.Blob(5)), Text(row, 6), Text(row, 7), Text(row, 8), Text(row, 9)));
         return DayLog.From(days, SavedDetails(ocid));
+
+        // 장비가 그대로인 날이 대부분이라, 저장한 값이 같으면 다시 풀지 않고 앞날의 목록을 넘긴다.
+        List<GearItem> Gear(byte[] stored)
+        {
+            if (last is not { } same || !stored.AsSpan().SequenceEqual(same.Stored))
+            {
+                using var json = JsonDocument.Parse(stored);
+                last = same = (stored, [.. json.RootElement.EnumerateArray().Select(Item)]);
+            }
+            return same.Items;
+        }
+
+        // 바뀐 날에도 한두 곳만 다르다. 나머지는 앞서 푼 것을 쓴다.
+        GearItem Item(JsonElement json)
+        {
+            var text = json.GetRawText();
+            if (!known.TryGetValue(text, out var item)) known[text] = item = json.Deserialize(GearJson.Default.GearItem)!;
+            return item;
+        }
 
         static string? Text(SqliteDataReader row, int column) => row.IsDBNull(column) ? null : row.GetString(column);
     });
 
-    private List<DailyRecord> History(string ocid, GameDate first) => database.Rows(
-        """
-        SELECT date, level, experience_rate, combat_power, preset FROM daily
+    private List<DailyRecord> History(string ocid, GameDate first) => Daily(ocid, first, "NULL", (_, record) => record);
+
+    /// <summary>날짜순으로 읽는다.</summary>
+    /// <param name="columns">기록 말고 더 읽을 칸. 여섯째부터 온다.</param>
+    private List<T> Daily<T>(string ocid, GameDate first, string columns, Func<SqliteDataReader, DailyRecord, T> read) => database.Rows(
+        $"""
+        SELECT date, level, experience_rate, combat_power, preset, {columns} FROM daily
         WHERE ocid = $ocid AND date >= $first ORDER BY date
         """,
-        row => new DailyRecord(
+        row => read(row, new DailyRecord(
             GameDate.Parse(row.GetString(0))!.Value,
-            row.Optional<int>(1), row.Optional<double>(2), row.Optional<long>(3), row.Optional<int>(4)),
+            row.Optional<int>(1), row.Optional<double>(2), row.Optional<long>(3), row.Optional<int>(4))),
         ("$ocid", ocid), ("$first", first.ToString()));
 
     /// <summary>
