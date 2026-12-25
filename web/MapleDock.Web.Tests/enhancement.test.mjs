@@ -1,7 +1,7 @@
 // 강화 이력을 세는 규칙. 자료와 기대값은 데스크톱의 EnhancementTests.cs 와 같다. 한쪽을 바꾸면 다른 쪽도 고친다.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { count, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay } from "../MapleDock.Web/wwwroot/enhancement-history.js";
+import { count, gearIn, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay } from "../MapleDock.Web/wwwroot/enhancement-history.js";
 
 const DAY = "2026-12-21";
 
@@ -81,6 +81,58 @@ test("결과 문구가 말하는 것을 먼저 따른다", async () => {
     const all = count(received, [DAY]);
     assert.deepEqual(all.stars, [{ star: 17, tries: 2, successes: 0, destroyed: 1 }]);
     assert.deepEqual(all.sources, [{ source: "큐브", tries: 3, successes: 1 }, { source: "알 수 없음", tries: 1, successes: 1 }]);
+});
+
+/** 장비별 표의 자료. 응답처럼 나중에 쓴 것부터 적는다. */
+const gear = (id, item, stack, time, { name = "큐브", grade = "에픽", character = "나", side = "", type = "", date = DAY } = {}) => ({
+    id, cube_type: name, potential_type: type, target_item: item, item_upgrade_result: "실패", upgrade_guarantee_count: stack,
+    character_name: character, date_create: `${date}T${time}+09:00`,
+    [`before_${side}potential_option`]: [{ value: "a", grade }], [`after_${side}potential_option`]: [{ value: "b", grade: "노멀" }, { value: "c", grade }],
+});
+const row = (item, character, isAdditional, grade, stack, tries, lastUsed = DAY) => ({ item, character, isAdditional, grade, stack, tries, lastUsed });
+
+test("장비마다 마지막 이력의 스택과 횟수를 낸다", async () => {
+    const EVE = "2026-12-20", side = "additional_";
+    const pages = {
+        [`cube ${DAY}`]: [
+            gear("1", "반지", 0, "10:00:00.000", { name: "이벤트 큐브", grade: "유니크" }),
+            // 3회 재설정. 세 줄의 시각이 같고 먼저 적힌 줄이 나중이다.
+            gear("4", "모자", 6, "09:00:00.991", { grade: "유니크", side }),
+            gear("3", "모자", 5, "09:00:00.991", { side }),
+            gear("2", "모자", 4, "09:00:00.991", { side }),
+            gear("5", "모자", 3, "09:00:00.99", { side }),
+            gear("6", "모자", 0, "08:00:00.000", { name: "이벤트 큐브", grade: "레전드리" }),
+            gear("7", "반지", 9, "07:00:00.000"),
+            gear("8", "", 1, "06:00:00.000"),
+            gear("9", "모자", null, "05:00:00.000", { character: "가" }),
+        ],
+        [`potential ${DAY}`]: [
+            gear("1", "모자", 7, "11:00:00.000", { name: "", side, type: "에디셔널 잠재능력" }),
+            gear("2", "망토", 1, "04:00:00.000", { name: "", grade: "노멀", type: "잠재능력" }),
+        ],
+        [`cube ${EVE}`]: [gear("10", "망토", 2, "23:00:00.000", { date: EVE }), gear("11", "신발", 8, "22:00:00.000", { date: EVE })],
+    };
+    const received = new Map();
+    for (const { kind, day } of missing(received, [EVE, DAY])) {
+        received.set(keyOf(kind, day), await receiveDay(kind, day, async () => page(kind, pages[`${kind} ${day}`] ?? [])));
+    }
+    const today = [
+        row("모자", "나", true, "에픽", 7, 5),
+        // 스택이 없는 큐브를 마지막에 썼으면 앞의 스택을 이어 적지 않는다.
+        row("반지", "나", false, "유니크", undefined, 2),
+        row("모자", "나", false, "레전드리", undefined, 1),
+        row("모자", "가", false, "에픽", undefined, 1),
+        row("망토", "나", false, "", 1, 1),
+    ];
+    assert.deepEqual(gearIn(received, [DAY]), today);
+    assert.deepEqual(gearIn(received, [DAY], "가"), [today[3]]);
+    assert.deepEqual(gearIn(received, [EVE, DAY]), [...today.slice(0, 4), { ...today[4], tries: 2 }, row("신발", "나", false, "에픽", 8, 1, EVE)]);
+});
+
+test("시각이 같은 세 줄은 응답에 먼저 적힌 것이 마지막이다", async () => {
+    const { received } = await load(kind => page(kind, kind !== "cube" ? [] :
+        [gear("1", "모자", 0, "09:00:00.000", { grade: "유니크" }), gear("3", "모자", 41, "09:00:00.000"), gear("2", "모자", 40, "09:00:00.000")]));
+    assert.deepEqual(gearIn(received, [DAY]), [row("모자", "나", false, "유니크", undefined, 3)]);
 });
 
 test("재설정은 잠재능력의 종류로 이름을 짓는다", async () => {

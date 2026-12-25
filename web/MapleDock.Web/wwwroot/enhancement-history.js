@@ -79,15 +79,25 @@ const starforceTry = item => {
     };
 };
 
-const potentialTry = item => ({
-    ...common(item),
-    source: item.cube_type || (item.potential_type ? `${item.potential_type} 재설정` : "알 수 없음"),
-    // 3회 재설정은 앞의 옵션이 같은 세 줄로 와서, 등급만 견주면 한 번 오른 것을 여러 번으로 셀 수 있다.
-    // 오르지 않은 줄의 결과는 "실패"다(실제 응답). 다른 문구는 확인하지 못해 앞뒤 옵션의 등급을 견준다.
-    isGradeUp: item.item_upgrade_result !== "실패"
-        && (rose(item.before_potential_option, item.after_potential_option)
-            || rose(item.before_additional_potential_option, item.after_additional_potential_option)),
-});
+const potentialTry = item => {
+    // 큐브 이력에는 잠재능력의 종류가 없고, 바꾼 쪽의 옵션만 채워 온다(실제 응답).
+    const isAdditional = item.potential_type ? item.potential_type.includes("에디셔널") : item.after_additional_potential_option?.length > 0;
+    return {
+        ...common(item),
+        source: item.cube_type || (item.potential_type ? `${item.potential_type} 재설정` : "알 수 없음"),
+        // 3회 재설정은 앞의 옵션이 같은 세 줄로 와서, 등급만 견주면 한 번 오른 것을 여러 번으로 셀 수 있다.
+        // 오르지 않은 줄의 결과는 "실패"다(실제 응답). 다른 문구는 확인하지 못해 앞뒤 옵션의 등급을 견준다.
+        isGradeUp: item.item_upgrade_result !== "실패"
+            && (rose(item.before_potential_option, item.after_potential_option)
+                || rose(item.before_additional_potential_option, item.after_additional_potential_option)),
+        // 모두 한국 시각이라 글자로 견주어도 차례가 맞다.
+        time: item.date_create,
+        item: item.target_item ?? "",
+        isAdditional,
+        grade: GRADES[rank(isAdditional ? item.after_additional_potential_option : item.after_potential_option) - 1] ?? "",
+        stack: integer(item.upgrade_guarantee_count || 0),
+    };
+};
 
 const rose = (before, after) => rank(before) > 0 && rank(after) > rank(before);
 /** 가장 높은 등급의 순서. 등급이 없으면 0. */
@@ -132,6 +142,20 @@ export function count(received, days, character) {
         perDay,
         scrollTries,
     };
+}
+
+/** 큐브나 재설정을 쓴 장비. 캐릭터, 장비 이름, 잠재능력의 종류마다 하나고, 마지막으로 쓴 것이 가까운 장비부터다. */
+export function gearIn(received, days, character) {
+    const tries = days.flatMap(day => ["cube", "potential"].flatMap(kind => received.get(keyOf(kind, day)) ?? []))
+        .filter(({ item, character: owner }) => item && (character === undefined || owner === character))
+        // 3회 재설정은 시각이 같은 세 줄로 오고, 응답에 먼저 적힌 줄이 나중에 쓴 것이다. 정렬해도 그 차례는 남는다.
+        .sort((a, b) => inOrder(b.time, a.time));
+    const gear = new Map();
+    for (const { item, character, isAdditional, grade, stack, day } of tries) {
+        // 스택이 0 이면 스택이 없는 큐브인지 비워진 것인지 가를 수 없어 비워 둔다.
+        entry(gear, JSON.stringify([item, character, isAdditional]), { item, character, isAdditional, grade, stack: stack || undefined, tries: 0, lastUsed: day }).tries++;
+    }
+    return [...gear.values()];
 }
 
 function entry(map, key, first) {
