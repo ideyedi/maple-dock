@@ -64,6 +64,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private (DateTimeOffset? Oldest, DateTimeOffset? Newest) skillsFetchedAt;
     // 일정을 마지막으로 불러 본 때. 실패해도 창으로 돌아올 때마다 부르지 않게 한다.
     private DateTimeOffset scheduleTriedAt;
+    /// <summary>저절로 받은 일정이 비어 와서 앞날의 것을 저장소에 둔 때.</summary>
+    private DateTimeOffset emptyScheduleAt;
     private readonly Dictionary<CharacterPage, (object Key, object Content)> pages = [];
     private GrowthModel? growthModel;
     private HistoryModel? historyModel;
@@ -219,7 +221,13 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     /// <summary>오늘 받은 일정. 일정은 날마다 새로 시작해, 지난 것으로는 남은 횟수를 말할 수 없다.</summary>
     private LatestSnapshot<CharacterScheduler>? TodayScheduler =>
-        Scheduler is { } scheduler && GameDate.Containing(scheduler.FetchedAt) == GameDate.Containing(DateTimeOffset.UtcNow) ? scheduler : null;
+        ShownScheduler is { } scheduler && GameDate.Containing(scheduler.FetchedAt) == GameDate.Containing(DateTimeOffset.UtcNow) ? scheduler : null;
+
+    /// <summary>이 탭에 보이는 일정. 날이 바뀐 뒤 비어 온 일정은 저장하지 않지만(주간 보스가 이번 주에 받아 둔 것을 쓴다), 여기에는 어제의 완료 표시를 남기지 않고 빈 것으로 보인다.</summary>
+    private LatestSnapshot<CharacterScheduler>? ShownScheduler =>
+        Scheduler is { } saved && GameDate.Containing(saved.FetchedAt) < GameDate.Containing(emptyScheduleAt)
+            ? new(new CharacterScheduler([], [], [], null, null), emptyScheduleAt)
+            : Scheduler;
 
     private Loadout Loadout => new(HyperStat?.Value, Ability?.Value, SetEffect?.Value);
 
@@ -248,7 +256,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Hexa => (HexaMatrix?.FetchedAt, HexaStat?.FetchedAt),
         CharacterPage.Loadout => (HyperStat?.FetchedAt, Ability?.FetchedAt, SetEffect?.FetchedAt),
         CharacterPage.Expiration => ExpirationKey,
-        CharacterPage.Scheduler => (Scheduler?.FetchedAt, Basic?.FetchedAt, Stat?.FetchedAt, Ability?.FetchedAt),
+        CharacterPage.Scheduler => (ShownScheduler?.FetchedAt, Basic?.FetchedAt, Stat?.FetchedAt, Ability?.FetchedAt),
         _ => ActivePage,
     };
 
@@ -288,7 +296,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 ? new Guide("만료일 정보를 불러오는 중")
                 : ExpirationItems is null || Pets is null || Cash is null ? Missing("아직 불러온 만료일 정보가 없습니다") : new Guide("기간제 항목이 없습니다"),
         CharacterPage.Scheduler when IsManual => new Guide("일정을 볼 수 없습니다", "일정은 API 키를 발급받은 계정의 캐릭터만 볼 수 있습니다"),
-        CharacterPage.Scheduler => Scheduler?.Value is { IsEmpty: false } sched
+        CharacterPage.Scheduler => ShownScheduler?.Value is { IsEmpty: false } sched
             ? ShowScheduler(sched)
             : IsRefreshing
                 ? new Guide("스케줄러 정보를 불러오는 중")
@@ -325,7 +333,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Hexa => Oldest(HexaMatrix?.FetchedAt, HexaStat?.FetchedAt),
         CharacterPage.Loadout => Oldest(HyperStat?.FetchedAt, Ability?.FetchedAt, SetEffect?.FetchedAt),
         CharacterPage.Expiration => Oldest(Equipment?.FetchedAt, Pets?.FetchedAt, Cash?.FetchedAt),
-        CharacterPage.Scheduler => Scheduler?.FetchedAt,
+        CharacterPage.Scheduler => ShownScheduler?.FetchedAt,
         _ => null,
     };
 
@@ -391,7 +399,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 await EnsureHistoryModel().LoadAsync();
                 break;
             default:
-                var data = DataOf(page);
+                var data = DataOf(page, isAutomatic: true);
                 await Capture(data.Read);
                 if (data.IsMissing()) await FetchAsync(page, data, isWanted: () => ActivePage == page);
                 else await RefreshOldScheduleAsync();
@@ -407,7 +415,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     {
         if (ActivePage != CharacterPage.Scheduler || IsManual || access.Client is null) return;
         var now = DateTimeOffset.UtcNow;
-        var data = DataOf(CharacterPage.Scheduler);
+        var data = DataOf(CharacterPage.Scheduler, isAutomatic: true);
         if (TodayScheduler is { } today)
         {
             if (now - today.FetchedAt < SnapshotLoader.UpdateInterval) return;
@@ -425,20 +433,30 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         return refresh(loader);
     };
 
+    /// <summary>오늘 받은 것이 없을 때 저절로 받는다. 비어 와도 이번 주에 받아 둔 것은 지우지 않는다.</summary>
+    private async Task<bool> RefreshScheduleAsync(SnapshotLoader loader)
+    {
+        var at = DateTimeOffset.UtcNow;
+        var fetched = await loader.RefreshStaleBossCutAsync(ocid, cancellation: closed, keepsContent: Scheduler is { } saved && WeeklyBossStatus.IsThisWeek(saved.FetchedAt, at));
+        if (await store.LatestAsync(CharacterResource.Scheduler, ocid) is { } kept && GameDate.Containing(kept.FetchedAt) < GameDate.Containing(at)) emptyScheduleAt = at;
+        return fetched;
+    }
+
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     private Task RefreshAsync() => FetchAsync(ActivePage, DataOf(ActivePage));
 
     /// <summary>탭 하나가 쓰는 자료를 읽고, 모자란지 보고, 받는 방법.</summary>
     private sealed record PageData(Func<Task> Read, Func<bool> IsMissing, Func<SnapshotLoader, Task<bool>> Refresh);
 
-    private PageData DataOf(CharacterPage page) => page switch
+    /// <param name="isAutomatic">사용자가 누른 새로고침이 아니다.</param>
+    private PageData DataOf(CharacterPage page, bool isAutomatic = false) => page switch
     {
         CharacterPage.Skills => new(ReadSkills, () => Skills is null || !hasAllSkills, loader => loader.RefreshStaleSkillsAsync(ocid, received: SkillsReceived(), cancellation: closed)),
         CharacterPage.Symbols => new(ReadSymbols, () => Symbols is null, loader => loader.RefreshStaleSymbolsAsync(ocid, cancellation: closed)),
         CharacterPage.Hexa => new(ReadHexa, () => HexaMatrix is null || HexaStat is null, loader => loader.RefreshStaleHexaAsync(ocid, cancellation: closed)),
         CharacterPage.Loadout => new(ReadLoadout, () => !Loadout.IsComplete, loader => loader.RefreshStaleLoadoutAsync(ocid, cancellation: closed)),
         CharacterPage.Expiration => new(ReadExpiration, () => Equipment is null || Pets is null || Cash is null, loader => loader.RefreshStaleExpirationAsync(ocid, cancellation: closed)),
-        CharacterPage.Scheduler => new(ReadSchedulerPage, () => TodayScheduler is null, Tried(loader => loader.RefreshStaleBossCutAsync(ocid, cancellation: closed))),
+        CharacterPage.Scheduler => new(ReadSchedulerPage, () => TodayScheduler is null, Tried(isAutomatic ? RefreshScheduleAsync : loader => loader.RefreshStaleBossCutAsync(ocid, cancellation: closed))),
         _ => new(ReadSaved, () => Basic is null || Stat is null || Equipment is null, loader => loader.RefreshStaleAsync(ocid, cancellation: closed)),
     };
 
