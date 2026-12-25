@@ -787,7 +787,9 @@ await ev(`void document.documentElement.style.removeProperty("text-size-adjust")
 // 윈도우의 고대비처럼 색을 정해 둔 화면. 바탕색이 지워져도 고른 것이 다르게 보인다.
 const forced = isOn => cdp("Emulation.setEmulatedMedia", { features: isOn ? [{ name: "forced-colors", value: "active" }] : [] });
 await click("#tab-skills"); await forced(true); const alike = await ev(`[["[role=tab][aria-selected=true]", "[role=tab][aria-selected=false]"], [".skill[aria-pressed=true]", ".skill[aria-pressed=false]"], [".skill-tools .choice[aria-pressed=true]", ".skill-tools .choice[aria-pressed=false]"]].filter(pair => { const [chosen, other] = pair.map(x => getComputedStyle(document.querySelector(x))); return chosen.forcedColorAdjust !== "none" || chosen.backgroundColor === other.backgroundColor; }).map(([chosen]) => chosen).join()`);
-ok("강제 색에서도 고른 탭, 묶음, 스킬이 다름", alike === "", alike); await loaded(); await shot("skills-forced-1200"); await forced(false);
+ok("강제 색에서도 고른 탭, 묶음, 스킬이 다름", alike === "", alike); await loaded(); await shot("skills-forced-1200");
+await press("Tab", "Tab", 9); for (const w of [360, 1200]) { await size(w, 800); const buried = await ev(`["#tab-skills", ".skill-tools .choice[aria-pressed=true]", ".skill[aria-pressed=true]"].filter(x => { const chosen = document.querySelector(x); chosen.focus(); const { outlineStyle, outlineColor, outlineOffset, color, backgroundColor } = getComputedStyle(chosen); return outlineStyle !== "solid" || outlineColor !== color || outlineColor === backgroundColor || outlineOffset !== "-4px"; }).join()`); ok(`강제 색에서 고른 것의 초점 테두리가 강조색 안에 보임 ${w}`, buried === "", buried); }
+await forced(false);
 
 // 키 지우기는 한 번 더 묻는다
 await click("#forget-key"); ok("지울지 물음", await ev(`document.querySelector("#forget-confirm").checkVisibility() && !document.querySelector("#forget-key").checkVisibility() && document.activeElement.id === "keep-key" && sessionStorage.length === 3`)); await shot("forget-confirm-1200");

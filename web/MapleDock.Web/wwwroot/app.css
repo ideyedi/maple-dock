@@ -900,7 +900,9 @@ a.news-row:focus-visible { outline-offset: -2px; }
 
 /* 윈도우의 고대비처럼 색을 정해 둔 화면. 바탕색이 지워져, 고른 것은 시스템의 강조색으로, 바탕색만으로 그린 막대는 제 색으로 보인다. */
 @media (forced-colors: active) {
-    [role=tab][aria-selected=true], .choice[aria-pressed=true], .row[aria-current], .skill[aria-pressed=true] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+    [role=tab][aria-selected=true], .choice[aria-pressed=true], .row[aria-current], .skill[aria-pressed=true] { forced-color-adjust: none; border-color: transparent; background: Highlight; color: HighlightText; box-shadow: none; }
+    /* forced-color-adjust 는 초점 테두리도 앱의 색으로 돌려놓아 밝은 화면에서 묻힌다. 어느 테마에서나 보이게 강조색 안에 그린다. */
+    :is([role=tab][aria-selected=true], .choice[aria-pressed=true], .row[aria-current], .skill[aria-pressed=true]):focus-visible { outline-color: HighlightText; outline-offset: -4px; }
     .row[aria-current] .count, .skill[aria-pressed=true] .skill-name { color: inherit; }
     .skill-level { forced-color-adjust: auto; }
     .card[aria-current] .pick { border-color: Highlight; }
