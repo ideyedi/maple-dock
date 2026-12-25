@@ -9,15 +9,20 @@ const saveButton = element("save-key");
 const keyError = element("key-error");
 const syncButton = element("sync");
 const tools = element("tools");
-const enhancementButton = element("open-enhancement");
 const libraryError = element("library-error");
-const screens = ["key-setup", "load-failed", "loading", "offline", "list-failed", "no-characters", "picker", "character", "enhancement"].map(element);
+const screens = ["key-setup", "load-failed", "loading", "offline", "list-failed", "no-characters", "picker", "character", "news", "enhancement"].map(element);
 
 /** 서버는 한동안 부르지 않으면 꺼진다. 이보다 오래 다른 탭에 있다 돌아오면 미리 깨운다. */
 const AWAY = 5 * 60 * 1000;
 
-/** 첫 화면에는 쓰지 않는 모듈. 키가 있을 때, 처음 열 때 받는다. */
-let character, looks, enhancement;
+/** 캐릭터 목록이 없어도 쓰는 도구의 화면. 모듈은 처음 열 때 받아 module 에 둔다. */
+const toolScreens = {
+    news: { button: element("open-news"), load: () => import("./news.js") },
+    enhancement: { button: element("open-enhancement"), load: () => import("./enhancement.js") },
+};
+
+/** 첫 화면에는 쓰지 않는 모듈. 키가 있을 때 받는다. */
+let character, looks;
 /** 받는 중인 캐릭터 목록. 새로 부르면 앞의 것을 버린다. */
 let syncing;
 /** 목록이 없는 동안 고르기 대신 보일 화면. */
@@ -29,38 +34,38 @@ let leftAt;
 // 서체는 주소의 지문을 서버만 알아 CSS 대신 여기서 알린다. 그 글자가 화면에 나올 때 받는다.
 document.fonts.add(new FontFace("Maplestory", `url("${document.body.dataset.font}")`, { weight: "700", display: "swap" }));
 
-const isAtEnhancement = () => document.body.dataset.screen === "enhancement";
+const isAtTool = () => document.body.dataset.screen in toolScreens;
 
 function show(id) {
     for (const screen of screens) screen.hidden = screen.id !== id;
     document.body.dataset.screen = id;
     if (id !== "picker") looks?.stop();
     askToForget(false);
-    enhancementButton.ariaCurrent = isAtEnhancement() ? "true" : null;
+    for (const [name, { button }] of Object.entries(toolScreens)) button.ariaCurrent = name === id ? "true" : null;
     window.scrollTo(0, 0);
 }
 
-/** 목록이 없어도 강화 통계는 쓰므로, 그 화면이면 돌아올 때 보인다. */
+/** 목록이 없어도 도구는 쓰므로, 그 화면이면 돌아올 때 보인다. */
 function showEmpty(id) {
     emptyScreen = id;
-    if (!isAtEnhancement()) show(id);
+    if (!isAtTool()) show(id);
 }
 
 /** 받지 못하면 모듈 없이(undefined) 끝난다. 그사이 다른 화면으로 옮겨 갔을 수 있어 알리는 것은 부른 쪽이 한다. */
 const load = module => module.catch(() => undefined);
 
-/** 뒤로 가기와 새로고침으로 돌아올 자리를 브라우저의 기록에 적는다. 주소에는 아무것도 남기지 않고, 캐릭터는 이름표로만 적는다. day 는 이날 보기로 보는 지난 날짜다. 앞뒤 날로 옮기는 것은 새 자리가 아니어서, 뒤로 가면 기록으로 돌아온다. 저절로 처음 연 화면은 새 자리가 아니다. 강화 통계는 저절로 열리지 않으므로, 목록을 기다리다 눌러도 새 자리다. */
+/** 뒤로 가기와 새로고침으로 돌아올 자리를 브라우저의 기록에 적는다. 주소에는 아무것도 남기지 않고, 캐릭터는 이름표로만 적는다. day 는 이날 보기로 보는 지난 날짜다. 앞뒤 날로 옮기는 것은 새 자리가 아니어서, 뒤로 가면 기록으로 돌아온다. 저절로 처음 연 화면은 새 자리가 아니다. 도구의 화면은 저절로 열리지 않으므로, 목록을 기다리다 눌러도 새 자리다. */
 function remember(place) {
     const { state } = history;
     const isSame = ["screen", "label", "page"].every(name => state?.[name] === place[name]);
-    if (!state && place.screen !== "enhancement" || isSame && state.day && place.day) history.replaceState(place, "");
+    if (!state && !(place.screen in toolScreens) || isSame && state.day && place.day) history.replaceState(place, "");
     else if (!isSame || state.day !== place.day) history.pushState(place, "");
 }
 
 /** 적어 둔 자리로 간다. 적은 것이 없으면 대표 캐릭터, 갈 곳이 없으면 고르기다. */
 function goTo(place) {
-    if (place?.screen === "enhancement") {
-        openEnhancement();
+    if (place?.screen in toolScreens) {
+        openTool(place.screen);
         return;
     }
     if (picker.isEmpty()) {
@@ -87,13 +92,14 @@ function openPicker(world) {
     remember({ screen: "picker" });
 }
 
-async function openEnhancement() {
-    show("enhancement");
+async function openTool(name) {
+    const tool = toolScreens[name];
+    show(name);
     picker.update();
-    remember({ screen: "enhancement" });
-    enhancement ??= await load(import("./enhancement.js"));
-    if (!isAtEnhancement()) return;
-    if (enhancement) enhancement.open({ onRejectedKey: forgetKey });
+    remember({ screen: name });
+    tool.module ??= await load(tool.load());
+    if (document.body.dataset.screen !== name) return;
+    if (tool.module) tool.module.open({ onRejectedKey: forgetKey });
     else show("load-failed");
 }
 
@@ -128,7 +134,7 @@ async function sync() {
         [character, looks] = await loading ?? [];
         if (syncing !== mine) return;
         if (!character) {
-            if (isAtEnhancement()) libraryError.textContent = messageOf(notLoaded());
+            if (isAtTool()) libraryError.textContent = messageOf(notLoaded());
             showEmpty("load-failed");
             return;
         }
@@ -137,7 +143,7 @@ async function sync() {
         if (picker.isEmpty()) {
             character.close();
             showEmpty("no-characters");
-        } else if (isFirst ? !isAtEnhancement() : document.body.dataset.screen === "character" && !picker.openedCharacter()) goTo(history.state);
+        } else if (isFirst ? !isAtTool() : document.body.dataset.screen === "character" && !picker.openedCharacter()) goTo(history.state);
         else if (document.body.dataset.screen === "picker") looks.show(picker);
     } catch (error) {
         if (syncing !== mine) return;
@@ -145,7 +151,7 @@ async function sync() {
             forgetKey(error.message);
             return;
         }
-        if (!isFirst || error.isOffline || isAtEnhancement()) libraryError.textContent = messageOf(error);
+        if (!isFirst || error.isOffline || isAtTool()) libraryError.textContent = messageOf(error);
         if (isFirst) {
             element("list-failed").querySelector("p").textContent = messageOf(error);
             showEmpty(error.isOffline ? "offline" : "list-failed");
@@ -187,7 +193,7 @@ function forgetKey(reason = "") {
     character?.close();
     looks?.forget();
     picker.clear();
-    enhancement?.clear();
+    for (const { module } of Object.values(toolScreens)) module?.clear();
     history.replaceState(null, "");
     tools.hidden = true;
     syncButton.disabled = true;
@@ -251,7 +257,7 @@ element("remove-key").addEventListener("click", () => {
     labelOfKey().then(label => removals.postMessage(label));
     forgetAll();
 });
-enhancementButton.addEventListener("click", openEnhancement);
+for (const [name, { button }] of Object.entries(toolScreens)) button.addEventListener("click", () => openTool(name));
 element("switcher").addEventListener("click", () => openPicker(picker.activeCharacter().world));
 element("worlds").addEventListener("click", event => {
     const row = event.target.closest("[data-world]");
@@ -301,7 +307,7 @@ allowSaving();
 // 저장소가 막혔으면 지울 것도 없다. 남은 것이 있어도 읽을 때 한 번 더 거른다.
 dropOldDays().catch(() => {});
 if (hasKey()) {
-    if (history.state?.screen === "enhancement") openEnhancement();
+    if (history.state?.screen in toolScreens) openTool(history.state.screen);
     sync();
 } else if (document.body.dataset.screen === "load-failed") {
     // 확장 프로그램처럼 남의 스크립트가 낸 오류였다.

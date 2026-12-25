@@ -84,3 +84,20 @@ export function sampleOf(name, index) {
     const isLong = index === 3, count = SKILLS[grade] ?? 5;
     return { character_skill: each(isLong ? Math.max(count, 1) : count, n => skill(`${grade}차 ${n % 4 === 1 ? "아주 긴 이름의 " : ""}시험 스킬 ${n + 1}`, n * 7 % 30 + 1, isLong ? LONG_SKILL : {})) };
 }
+
+const NEWS = "https://maplestory.nexon.com/News/";
+/** 소식의 응답. 넥슨의 자료 이름이 아니면 undefined 다. 남은 날은 서버가 제 시계로 세므로 그 날짜는 진짜 시각에서 센다. */
+export function newsOf(name) {
+    const day = (days, time = "23:59") => `${new Date(Date.now() + (days * 24 + 9) * 3600000).toISOString().slice(0, 10)}T${time}+09:00`;
+    const post = (number, title) => ({ title, url: `${NEWS}${number}`, notice_id: number, date: day(-number, "10:00") });
+    const event = (number, title, start, end) => ({ ...post(number, title), date_event_start: day(start, "10:00"), date_event_end: end === null ? null : day(end) });
+    return {
+        "notice-event": () => ({ event_notice: [
+            event(1, "시험 상시 이벤트", -30, null), event(2, "시험 가을 이벤트", -60, -2), event(3, "시험 새해 이벤트", 3, 30), event(4, "시험 겨울 이벤트", -7, 40),
+            event(5, `이름이 아주 긴 시험 이벤트의 안내와 보상 교환 기한, 참여할 수 있는 캐릭터의 조건을 모두 적은 제목 <b>굵게</b>`, -10, 5),
+            { ...event(6, "시험 출석 이벤트", -20, 1), url: "https://example.com/" },
+        ] }),
+        "notice-update": () => ({ update_notice: each(12, n => post(n + 1, n === 2 ? "이름이 아주 긴 시험 업데이트의 안내와 바뀐 점을 모두 적은 제목" : `시험 업데이트 ${n + 1}`)) }),
+        "notice": () => ({ notice: each(4, n => post(n + 1, `시험 점검 안내 ${n + 1}`)) }),
+    }[name]?.();
+}

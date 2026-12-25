@@ -1,0 +1,57 @@
+<div class="news-cards" data-unreadable="@Unreadable">
+    @foreach (var (section, rows) in Cards)
+    {
+        <section class="panel" aria-labelledby="title-@section.Name">
+            <h3 id="title-@section.Name">@section.Title</h3>
+            @if (rows is null || rows.Count == 0)
+            {
+                <p class="secondary">@(rows is null ? NoticeList.NotReceived : section.EmptyText)</p>
+            }
+            else
+            {
+                <ul>
+                    @foreach (var row in rows)
+                    {
+                        <li>
+                            @* 열 주소가 없는 줄은 글자로만 보인다. *@
+                            @if (row.Page is { } address)
+                            {
+                                <a class="news-row" href="@address.AbsoluteUri" target="_blank" rel="noopener noreferrer">@Line(row)</a>
+                            }
+                            else
+                            {
+                                <div class="news-row">@Line(row)</div>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+    <div class="news-caution">
+        <p class="secondary">@NoticeList.Caution</p>
+        <a class="button" href="@NoticeList.HomePage.AbsoluteUri" target="_blank" rel="noopener noreferrer">홈페이지에서 보기</a>
+    </div>
+</div>
+
+@code {
+    /// <summary>받지 못한 종류는 줄이 null 이다.</summary>
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<(NoticeSection Section, IReadOnlyList<NoticeRow>? Rows)> Cards { get; set; }
+
+    /// <summary>풀리지 않은 응답의 이름. 없으면 null 이고 속성도 없다.</summary>
+    [Parameter]
+    public string? Unreadable { get; set; }
+
+    private static RenderFragment Line(NoticeRow row) =>
+        @<text>
+            <span class="news-text">
+                <span title="@row.Title" class="news-title">@row.Title</span>
+                <span class="secondary number">@row.DateText</span>
+            </span>
+            @if (row.Badge is not null)
+            {
+                <strong class="number @(row.IsSoon ? "warning" : null)">@row.Badge</strong>
+            }
+        </text>;
+}
