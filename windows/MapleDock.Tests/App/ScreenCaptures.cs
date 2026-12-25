@@ -166,6 +166,12 @@ public class ScreenCaptures : StoreTests
         await Capture("history", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), CharacterPage.History);
         await Capture("growth", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), CharacterPage.Growth);
         await Capture("enhancement", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), destination: Destination.Enhancement);
+        await Capture("enhancement-key", new TestApp(Open(), new MemoryKeyStore(null), noCharacter), destination: Destination.Enhancement);
+        await Capture("enhancement-failed", new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(400, Stub.Error("OPENAPI00010"))), destination: Destination.Enhancement);
+        // 같은 저장소를 쓰므로 닉네임으로 더한 캐릭터는 맨 끝에 둔다.
+        var manual = Open();
+        await manual.SaveCharacterAsync(new SavedCharacter("ocid-1", "시험하나", "크로아", "비숍", 251, CharacterOrigin.Manual));
+        await Capture("schedule-manual", new TestApp(manual, new MemoryKeyStore("dummy"), Server.Fixtures()), CharacterPage.Scheduler);
 
         async Task Capture(string name, TestApp app, CharacterPage? page = null, Destination? destination = null, double width = 1040, double height = 680)
         {

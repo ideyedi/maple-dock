@@ -208,8 +208,11 @@ public class MainModelTests : StoreTests
         await app.Main.AddCommand.ExecuteAsync(null);
         Assert.Equal("시험캐릭터", Assert.IsType<CharacterItem>(app.Main.Selected).Character.Name);
         Assert.Null(app.Main.NewName);
+        Assert.True(Assert.IsType<CharacterModel>(app.Main.Detail).IsManual);
         await app.Main.ToggleListedCommand.ExecuteAsync(app.Row("시험캐릭터"));
         Assert.DoesNotContain("시험캐릭터", app.Names);
+        app.Main.Selected = app.Row("시험하나");
+        Assert.False(Assert.IsType<CharacterModel>(app.Main.Detail).IsManual);
     }
 
     [Fact]

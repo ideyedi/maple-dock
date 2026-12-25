@@ -87,6 +87,12 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>일정 탭에서 고른 필터를 두는 곳.</summary>
     public AppSettings Settings { get; init; } = new();
 
+    /// <summary>닉네임으로 추가한 캐릭터. 일정은 키를 발급받은 계정의 캐릭터만 와서 부르지 않는다.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Overview), nameof(PageContent))]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
+    public partial bool IsManual { get; set; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle), nameof(ActiveBasic), nameof(Overview), nameof(PageContent), nameof(Banner))]
     public partial LatestSnapshot<CharacterBasic>? Basic { get; private set; }
@@ -137,6 +143,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle), nameof(ActiveBasic), nameof(ShowsDayBar), nameof(PageContent), nameof(Banner))]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     public partial CharacterPage ActivePage { get; private set; } = CharacterPage.Overview;
 
     [ObservableProperty]
@@ -199,9 +206,9 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private LatestSnapshot<CharacterScheduler>? TodayScheduler =>
         Scheduler is { } scheduler && GameDate.Containing(scheduler.FetchedAt) == GameDate.Containing(DateTimeOffset.UtcNow) ? scheduler : null;
 
-    /// <summary>점검에 쓰는 자료를 모두 받았는가. 만료 목록은 장비만 있어도 만들어져 그것으로는 알 수 없다.</summary>
+    /// <summary>점검에 쓰는 자료 가운데 받을 수 있는 것을 모두 받았는가. 만료 목록은 장비만 있어도 만들어져 그것으로는 알 수 없다.</summary>
     private bool HasAllDiagnosed =>
-        Equipment is not null && Pets is not null && Cash is not null && Symbols is not null && HexaMatrix is not null && TodayScheduler is not null;
+        Equipment is not null && Pets is not null && Cash is not null && Symbols is not null && HexaMatrix is not null && (IsManual || TodayScheduler is not null);
 
     /// <summary>지금 탭의 화면. 보이는 값이 그대로면 같은 것을 돌려줘, 새로고침하거나 다른 탭에 다녀와도 고른 칸·검색어가 남는다.</summary>
     public object PageContent
@@ -221,7 +228,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>탭이 그리는 값이 언제 받은 것인지. 같으면 화면도 같다.</summary>
     private object PageKey => ActivePage switch
     {
-        CharacterPage.Overview => (Day, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Symbols?.FetchedAt, HexaMatrix?.FetchedAt, (TodayScheduler?.FetchedAt, ExpirationKey)),
+        CharacterPage.Overview => (Day, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Symbols?.FetchedAt, HexaMatrix?.FetchedAt, (IsManual, TodayScheduler?.FetchedAt, ExpirationKey)),
         CharacterPage.Equipment => (Day, Equipment?.FetchedAt),
         CharacterPage.Skills => (object?)skillsFetchedAt.Newest ?? ActivePage,
         CharacterPage.Symbols => (object?)Symbols?.FetchedAt ?? ActivePage,
@@ -261,6 +268,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             : IsRefreshing
                 ? new Guide("만료일 정보를 불러오는 중")
                 : ExpirationItems is null || Pets is null || Cash is null ? Missing("아직 불러온 만료일 정보가 없습니다") : new Guide("기간제 항목이 없습니다"),
+        CharacterPage.Scheduler when IsManual => new Guide("일정을 볼 수 없습니다", "일정은 API 키를 발급받은 계정의 캐릭터만 볼 수 있습니다"),
         CharacterPage.Scheduler => Scheduler?.Value is { IsEmpty: false } sched
             ? ShowScheduler(sched)
             : IsRefreshing
@@ -317,7 +325,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         _ => IsRefreshing ? "정보를 불러오는 중" : "아직 불러온 정보가 없습니다",
     };
 
-    private bool CanRefresh => !IsRefreshing && access.Client is not null;
+    private bool CanRefresh => !IsRefreshing && access.Client is not null && !(IsManual && ActivePage == CharacterPage.Scheduler);
 
     public async Task OpenAsync()
     {
@@ -353,6 +361,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         {
             case CharacterPage.Overview:
             case CharacterPage.Equipment when Day is not null:
+            case CharacterPage.Scheduler when IsManual:
                 break;
             case CharacterPage.Growth:
                 if (EnsureGrowthModel() is { } growth) await growth.LoadAsync();
@@ -375,7 +384,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// </summary>
     public async Task RefreshOldScheduleAsync()
     {
-        if (ActivePage != CharacterPage.Scheduler || access.Client is null) return;
+        if (ActivePage != CharacterPage.Scheduler || IsManual || access.Client is null) return;
         var now = DateTimeOffset.UtcNow;
         var data = DataOf(CharacterPage.Scheduler);
         if (TodayScheduler is { } today)
@@ -542,7 +551,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         async () => Pets = await store.LatestAsync(CharacterResource.PetEquipment, ocid),
         async () => Cash = await store.LatestAsync(CharacterResource.CashItemEquipment, ocid));
 
-    private async Task ReadScheduler() => Scheduler = await store.LatestAsync(CharacterResource.Scheduler, ocid);
+    /// <summary>전에 받아 둔 것이 있어도 보이지 않는다.</summary>
+    private async Task ReadScheduler() => Scheduler = IsManual ? null : await store.LatestAsync(CharacterResource.Scheduler, ocid);
 
     private Task ReadSchedulerPage() => ReadEach(
         ReadScheduler,

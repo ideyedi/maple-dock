@@ -365,6 +365,8 @@ internal sealed partial class MainModel : ObservableObject
             ? new CharacterItem(character, ocid == settings.MainCharacterOcid)
             : null;
 
+    private bool IsManual(string ocid) => Library.Characters.Any(character => character.Ocid == ocid && character.Origin == CharacterOrigin.Manual);
+
     private void OnLibraryChanged(object? sender, PropertyChangedEventArgs change)
     {
         if (change.PropertyName == nameof(CharacterLibrary.Characters)) Rebuild();
@@ -425,6 +427,8 @@ internal sealed partial class MainModel : ObservableObject
         Items = [.. shown, .. hiddenShown];
         picker.Update(World, shown, hiddenShown, hidden.Count, showsHidden, ActiveCharacter?.Ocid);
         KeepSelection();
+        // 닉네임으로 추가한 캐릭터가 계정의 캐릭터로 밝혀지면 일정을 볼 수 있다.
+        if (Detail is CharacterModel model) model.IsManual = IsManual(model.Ocid);
         isRebuilding = false;
         if (Detail == picker) _ = picker.LoadImagesAsync();
         OnPropertyChanged(nameof(Selected));
@@ -480,7 +484,7 @@ internal sealed partial class MainModel : ObservableObject
     {
         Close();
         lastOcid = ocid;
-        var model = new CharacterModel(ocid, access, store, backfill) { AuctionCommand = ToggleAuctionSplitCommand, Settings = settings };
+        var model = new CharacterModel(ocid, access, store, backfill) { AuctionCommand = ToggleAuctionSplitCommand, Settings = settings, IsManual = IsManual(ocid) };
         // 기본 정보를 새로 받으면 사이드바의 레벨·이름도 따라간다.
         model.PropertyChanged += (_, change) =>
         {
