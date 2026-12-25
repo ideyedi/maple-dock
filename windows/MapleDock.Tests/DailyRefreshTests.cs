@@ -169,13 +169,19 @@ public class DailyRefreshTests : StoreTests
          "item_equipment":[{"item_equipment_slot":"모자","item_equipment_part":"모자","item_name":"-"}],
          "character_skill":[{"skill_name":"가"}],"character_link_skill":[{"skill_name":"가"}],
          "symbol":[{"symbol_name":"가"}],"character_hexa_core_equipment":[{"hexa_core_name":"가"}],"character_hexa_stat_core":[{"slot_id":"0"}],
-         "pet_1_name":"가","cash_item_equipment_base":[{"cash_item_name":"가"}],"daily_contents":[{"content_name":"가"}]}
+         "pet_1_name":"가","cash_item_equipment_base":[{"cash_item_name":"가"}],"daily_contents":[{"content_name":"가"}],
+         "hyper_stat_preset_1":[{"stat_type":"가"}],"hyper_stat_preset_2":[],"hyper_stat_preset_3":[],
+         "ability_info":[{"ability_value":"가"}],"ability_preset_1":null,"ability_preset_2":null,"ability_preset_3":null,
+         "set_effect":[{"set_name":"가","set_effect_info":[],"set_option_full":[]}]}
         """;
 
     [Theory]
     [InlineData("{}"), InlineData("""{"symbol":null,"character_hexa_core_equipment":null,"character_skill":null,"pet_1_name":null,"daily_contents":[]}""")]
     // 목록이 없으면 오류인 종류도 빈 목록으로는 올 수 있다.
-    [InlineData("""{"final_stat":[],"item_equipment":[]}""")]
+    [InlineData("""
+        {"final_stat":[],"item_equipment":[],"hyper_stat_preset_1":[],"hyper_stat_preset_2":[],"hyper_stat_preset_3":[],
+         "ability_info":[],"ability_preset_1":null,"ability_preset_2":null,"ability_preset_3":null,"set_effect":[]}
+        """)]
     public async Task 비어_온_값은_저장된_값을_지우지_않고_그_종류만_미룬다(string empty)
     {
         var store = Open();
@@ -186,6 +192,9 @@ public class DailyRefreshTests : StoreTests
         await Check(CharacterResource.SymbolEquipment);
         await Check(CharacterResource.HexaMatrix);
         await Check(CharacterResource.HexaMatrixStat);
+        await Check(CharacterResource.HyperStat);
+        await Check(CharacterResource.Ability);
+        await Check(CharacterResource.SetEffect);
         await Check(CharacterResource.PetEquipment);
         await Check(CharacterResource.CashItemEquipment);
         await Check(CharacterResource.Scheduler);

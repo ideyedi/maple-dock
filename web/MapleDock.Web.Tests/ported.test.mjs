@@ -69,7 +69,7 @@ const PORTED = [
     ["windows/MapleDock.Core/Storage/Enhancement.cs", "a2f44d9c5a32a9e1", "wwwroot/enhancement-history.js: 강화 이력을 세는 규칙"],
     ["windows/MapleDock.Core/Storage/GearItem.cs", "4f7b01019c2d203b", "wwwroot/records.js: 기록에 남기는 장비의 필드(KEPT)"],
     ["windows/MapleDock.Core/Storage/SavedCharacter.cs", "bb6a076cdcc28063", "Components/CharacterPicker.razor: 캐릭터의 순서"],
-    ["windows/MapleDock.Core/Sync/SnapshotLoader.cs", "620f2447cae72150", "wwwroot/records.js: 하루를 채우는 규칙, wwwroot/enhancement-history.js: 이력을 받는 규칙"],
+    ["windows/MapleDock.Core/Sync/SnapshotLoader.cs", "835e1531bbd6329c", "wwwroot/records.js: 하루를 채우는 규칙, wwwroot/enhancement-history.js: 이력을 받는 규칙"],
 ];
 
 const read = path => fs.readFileSync(new URL(path, ROOT), "utf8");
