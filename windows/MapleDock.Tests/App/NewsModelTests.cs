@@ -126,6 +126,37 @@ public class NewsModelTests : StoreTests
         Assert.Equal(("D-1", 3), (Assert.Single(model.Events!.Rows).Badge, Called(server).Count));
     }
 
+    [AvaloniaFact]
+    public async Task 켜_둔_채_날이_바뀌면_부르지_않고_남은_날을_다시_센다()
+    {
+        var now = DateTimeOffset.UtcNow;
+        answers["notice-event"] = (200, $$"""{"event_notice":[{"title":"시험 이벤트","date_event_end":"{{GameDate.Containing(now)}}T00:00+09:00"}]}""");
+        var server = Server();
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server);
+        var window = new MainWindow { DataContext = app.Main };
+        window.Show();
+        await Until(() => app.Main.Selected is not null);
+        app.Main.Selected = app.PageRow(Destination.News);
+        var model = Assert.IsType<NewsModel>(app.Main.Detail);
+        await Until(() => model.FetchedText.Length > 0);
+        Assert.True(Shows("오늘 끝남"));
+        // 달라진 것이 없으면 줄을 새로 놓지 않는다.
+        var events = model.Events;
+        await app.Main.RefreshOldScheduleAsync();
+        Assert.Same(events, model.Events);
+
+        await app.Main.RefreshIfDayChangedAsync(now.AddDays(1));
+        Assert.True(Shows("끝남"));
+        Assert.Equal(3, Called(server).Count);
+        window.Close();
+
+        bool Shows(string text)
+        {
+            Dispatcher.UIThread.RunJobs();
+            return window.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == text);
+        }
+    }
+
     [Fact]
     public async Task 키가_없으면_부르지_않고_키를_넣으라고_한다()
     {

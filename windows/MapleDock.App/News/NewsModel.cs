@@ -69,7 +69,7 @@ internal sealed partial class NewsModel(ApiAccess access) : ObservableObject
         RefreshCommand.NotifyCanExecuteChanged();
         if (access.Client is not { } client) return false;
         List<NoticeSection> wanted = [.. NoticeSection.All.Where(section => !received.TryGetValue(section, out var last) || now - last.At >= SnapshotLoader.UpdateInterval)];
-        if (received.Count > 0) Show(now);
+        Recount(now);
         if (wanted.Count == 0) return false;
         IsRefreshing = true;
         try
@@ -106,16 +106,24 @@ internal sealed partial class NewsModel(ApiAccess access) : ObservableObject
         return true;
     }
 
+    /// <summary>받아 둔 것으로 남은 날만 다시 센다. 켜 둔 채 날이 바뀔 때 부르고, 넥슨은 부르지 않는다.</summary>
+    public void Recount(DateTimeOffset now)
+    {
+        if (received.Count > 0) Show(now);
+    }
+
     private void Show(DateTimeOffset now)
     {
-        (Events, Updates, Notices) = (Card(NoticeSection.Events), Card(NoticeSection.Updates), Card(NoticeSection.Notices));
+        (Events, Updates, Notices) = (Card(NoticeSection.Events, Events), Card(NoticeSection.Updates, Updates), Card(NoticeSection.Notices, Notices));
         FetchedText = received.Count > 0 ? $"{received.Values.Min(last => last.At).ToLocalTime():M월 d일 HH:mm} 조회" : "";
 
-        NewsCard Card(NoticeSection section)
+        NewsCard Card(NoticeSection section, NewsCard? shown)
         {
             if (!received.TryGetValue(section, out var last)) return new NewsCard(section.Title, [], NoticeList.NotReceived);
             var rows = last.List.Rows(now);
-            return new NewsCard(section.Title, rows, rows.Count == 0 ? section.EmptyText : null);
+            var text = rows.Count == 0 ? section.EmptyText : null;
+            // 달라진 것이 없으면 그대로 둔다. 창으로 돌아오며 누른 줄이 새로 놓이면 누른 것이 사라질 수 있다.
+            return shown is not null && shown.Text == text && shown.Rows.SequenceEqual(rows) ? shown : new NewsCard(section.Title, rows, text);
         }
     }
 }
