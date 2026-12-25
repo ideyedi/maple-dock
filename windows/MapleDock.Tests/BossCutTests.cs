@@ -29,6 +29,17 @@ public class BossCutTests
         });
     }
 
+    [Theory]
+    [InlineData(-1, false), InlineData(0, false), InlineData(63, false), InlineData(64, true)]
+    public void 표를_확인한_지_오래되면_한_줄로_알린다(int days, bool isOld)
+    {
+        var table = Table with { Date = new DateOnly(2026, 1, 2) };
+        var today = GameDate.Parse("2026-01-02")!.Value.AddDays(days);
+        var expected = isOld ? "보스 표를 확인한 지 63일이 지났습니다(2026-01-02 확인). 그 뒤 업데이트로 보스의 값이 달라졌을 수 있습니다" : null;
+        Assert.Equal(expected, table.OldText(today));
+        Assert.Equal(expected, new BossCutModel(table, Strong, "비숍", default, today).OldTableText);
+    }
+
     [Fact]
     public void 난이도는_대소문자를_가리지_않고_모르는_보스는_없다고_한다()
     {

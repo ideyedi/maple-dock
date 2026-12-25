@@ -58,6 +58,8 @@
                              Text="{x:Static bosses:BossCutText.Explanation}" />
                   <TextBlock FontSize="12" Foreground="{x:Static shared:ThemeBrushes.Star}" TextWrapping="Wrap" Text="{Binding Cut.Warning}"
                              IsVisible="{Binding Cut.Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <TextBlock FontSize="12" Foreground="{x:Static shared:ThemeBrushes.Star}" TextWrapping="Wrap" Text="{Binding Cut.OldTableText}"
+                             IsVisible="{Binding Cut.OldTableText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   <TextBlock FontSize="12" Foreground="{x:Static shared:ThemeBrushes.Star}" TextWrapping="Wrap" Text="{Binding HuntingText}"
                              IsVisible="{Binding HuntingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"

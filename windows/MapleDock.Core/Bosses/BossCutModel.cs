@@ -26,7 +26,8 @@ public sealed record BossCutCell(IReadOnlyList<BossCutRow> Rows, IReadOnlyList<B
 
 /// <summary>이 캐릭터의 스탯으로 보스마다 필요한 전투력을 셈해 화면에 적을 말로 바꾼다. 색은 화면이 정한다.</summary>
 /// <param name="statFetchedAt">스탯을 받은 때. 화면에 보일 시간대로 바꿔 넘긴다.</param>
-public sealed class BossCutModel(BossTable table, CombatState state, string job, DateTimeOffset statFetchedAt)
+/// <param name="today">보스 표가 낡았는지 볼 때의 오늘.</param>
+public sealed class BossCutModel(BossTable table, CombatState state, string job, DateTimeOffset statFetchedAt, GameDate today)
 {
     /// <summary>맞추는 데 쓴 기록이 몇 건 안 되는 전투력대. 이 밖은 더 어긋날 수 있다.</summary>
     private const long LeastPower = 20_000_000, MostPower = 300_000_000;
@@ -38,6 +39,9 @@ public sealed class BossCutModel(BossTable table, CombatState state, string job,
         job is "제논" or "데몬어벤져" ? $"{job}{(job == "제논" ? "은" : "는")} 12월 17일에 전투력 계산이 바뀌어 더 어긋날 수 있습니다"
         : state.Power is < LeastPower or > MostPower ? "이 전투력대에서 혼자 잡은 기록이 적어 더 어긋날 수 있습니다"
         : null;
+
+    /// <summary>보스 표가 낡았다는 한 줄. 아니면 null.</summary>
+    public string? OldTableText { get; } = table.OldText(today);
 
     public string Basis { get; } = $"스탯 {statFetchedAt:M월 d일 HH:mm} 조회 · 보스 표 {table.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} · 셈한 근거";
 
