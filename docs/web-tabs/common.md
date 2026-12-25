@@ -27,7 +27,7 @@
 
 - `Failure` 에 `isLimited` 를 더한다. `OPENAPI00004`, `OPENAPI00009` 에 켠다.
 - 200 인데 JSON 객체가 아닌 본문(`null`, 목록, 깨진 것)은 `isLimited` 인 "응답을 해석하지 못했습니다."로 던진다. 그대로 이어 붙이면 요청 본문 전체가 깨진다.
-- 한 호출은 보낸 뒤 15초에서 끊는다. 데스크톱과 같은 시간이다. 결과를 차례로 쓰므로, 끝내 오지 않는 응답 하나가 뒤의 탭까지 막는다. 17.4 전의 Safari 에 없는 `AbortSignal.any` 는 쓰지 않는다. `callOnce` 에 `AbortController` 를 두고 `signal` 의 `abort` 와 `setTimeout` 이 그것을 끊게 하고, 끝나면 둘 다 뗀다.
+- 한 호출은 보낸 뒤 15초에서 끊는다. 데스크톱과 같은 시간이다. 결과를 차례로 쓰므로, 끝내 오지 않는 응답 하나가 뒤의 탭까지 막는다. 17.4 전의 Safari 에 없는 `AbortSignal.any` 는 쓰지 않는다. `fetchText` 에 `AbortController` 를 두고 `signal` 의 `abort` 와 `setTimeout` 이 그것을 끊게 하고, 끝나면 둘 다 뗀다. 우리 서버의 조각(`fragments.js`)도 이것으로 받고 28초에서 끊는다.
 
 ```js
 /** 서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다. */
@@ -193,7 +193,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 
 - `WebTests` 의 `client`, `Cancellation`, `Fixture`, `Responses`, `Values`, `Post`, `InlineCode` 를 탭의 시험 파일이 함께 쓰게 밑 클래스 `FragmentTests` 로 옮긴다. `Responses` 는 이름과 응답의 쌍을 받게 한다.
 - `장비를_그리고_개요를_받았으면_함께_고친다` 를 장비와 개요로 나눈다. 풀리지 않는 장비를 보낸 개요는 200 이다.
-- `nexon.test.mjs`: 객체가 아닌 200, 15초 제한, `fragments.js` 의 400·413 과 429 의 문구.
+- `nexon.test.mjs`: 객체가 아닌 200, 15초 제한, `fragments.js` 의 28초 제한과 400·413 과 429 의 문구.
 - `nexon.test.mjs`: `receiveEach` 의 차례, 이어 받기, 멈춤(아직 보내지 않은 것은 나가지 않고 보낸 것은 남는다), `isRecent` 의 경계.
 
 가짜 넥슨을 둔 브라우저로 보는 것(`e2e.mjs`). 새 탭의 응답은 `e2e-samples.mjs` 에 더한다. 시계는 `later(분)` 으로 돌린다:

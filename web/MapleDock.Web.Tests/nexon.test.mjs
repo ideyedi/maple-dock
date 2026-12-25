@@ -497,6 +497,23 @@ test("보낸 뒤 15초 동안 오지 않으면 끊고, 기다린 시간은 세�
     assert.equal(await next, "{}", "제때 온 것은 끊지 않는다");
 });
 
+test("우리 서버의 답도 30초를 넘기 전에 끊고 연결 오류로 알린다", async () => {
+    let failure;
+    // 본문을 압축하는 시간은 시계와 상관없어, 보낼 때까지 기다린 뒤에 시계를 돌린다.
+    await new Promise(sent => {
+        globalThis.fetch = (url, { signal }) => new Promise((_, reject) => {
+            signal.addEventListener("abort", () => reject(signal.reason));
+            sent();
+        });
+        render("overview", "{}", new AbortController().signal).catch(error => failure = error);
+    });
+    await pass(25_000);
+    assert.equal(failure, undefined);
+    await pass(5000);
+    assert.ok(failure.isOffline && !failure.isLimited);
+    assert.equal(messageOf(failure), "서버에 연결하지 못했습니다. 네트워크를 확인해 주세요.");
+});
+
 test("받은 지 15분이 안 됐는지 가린다", () => {
     const minutes = count => count * 60 * 1000;
     assert.equal(isRecent(new Date(0), new Date(minutes(15) - 1)), true);

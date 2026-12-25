@@ -532,6 +532,21 @@ for (const [i, title, answer, expected] of [[38, "비어 옴", { body: "{}" }, "
 await show(7); await cdp("Network.setBlockedURLs", { urls: [`${BASE}/fragments/*`] }); calledNames = await calledBy(() => open("symbols")); ok("우리 서버만 끊김", calledNames === "symbol-equipment" && await notice() !== "" && await ev(`document.querySelector("#page-offline").hidden`), `${calledNames} ${await notice()}`);
 await cdp("Network.setBlockedURLs", { urls: [] }); await open("overview"); cost = await spent(() => open("symbols")); ok("다시 열 때 넥슨은 부르지 않음", cost.startsWith("0 ") && await ev(`document.querySelectorAll("#panel-symbols .tile").length`) === 9, cost);
 
+// 우리 서버의 답이 오지 않음. 28초를 기다리지 않고, 올 것이 다 온 뒤에 시간 제한을 직접 울린다.
+await ev(`{ const real = window.unhurried = window.setTimeout; window.limits = []; window.setTimeout = (act, ms, ...values) => { if (ms > 20000) limits.push(act); return real(act, ms, ...values); }; }`);
+const expire = async button => { for (let i = 0; i < 100 && await ev(`!!document.querySelector("${button}").ariaDisabled`); i++, await sleep(50)) await ev("limits.splice(0).forEach(act => act())"); };
+for (const [i, page, fragment, calls] of [[31, "symbols", "symbols", "symbol-equipment"], [32, "skills", "skill-groups", SKILLS]]) {
+    await show(i); await cdp("Fetch.enable", { patterns: [{ urlPattern: `*/fragments/${fragment}` }] });
+    const before = nexon.calls.length; await click(`#tab-${page}`); for (let n = 0; n < 200 && (held.length === 0 || nexon.calls.length - before < calls.split(",").length); n++) await sleep(50);
+    await expire("#refresh"); calledNames = nexon.calls.slice(before).map(call => call.name).sort().join();
+    ok(`${fragment} 의 답이 오지 않으면 끊고 알림`, held.length > 0 && calledNames === calls && await notice() === "서버에 연결하지 못했습니다. 네트워크를 확인해 주세요.", `${held.length} ${calledNames} ${await notice()}`);
+    await open("hexa"); ok(`${fragment} 뒤에도 다른 탭은 열림`, await ev(CORES_LEFT) === 11 && await notice() === "", await notice());
+    held.length = 0; await cdp("Fetch.disable"); cost = await spent(async () => { await open(page); await click("#refresh"); await idle(); }); ok(`${fragment} 를 다시 열면 넥슨은 부르지 않고 그림`, cost.startsWith("0 ") && await ev(`document.querySelector("#panel-${page}").checkVisibility()`), cost);
+}
+await cdp("Fetch.enable", { patterns: [{ urlPattern: "*/fragments/characters" }] }); await click("#sync"); for (let n = 0; n < 200 && held.length === 0; n++) await sleep(50);
+await expire("#sync"); ok("목록 조각의 답이 오지 않아도 불러오기가 풀리고 알림", held.length === 1 && await text("#library-error") === "서버에 연결하지 못했습니다. 네트워크를 확인해 주세요.", `${held.length} ${await text("#library-error")}`);
+held.length = 0; await cdp("Fetch.disable"); await click("#sync"); await until(`!document.querySelector("#sync").ariaDisabled`); await ev("void (window.setTimeout = window.unhurried)");
+
 // 개요를 뒤에서 다시 그리는 것이 늦어도 다음 탭은 기다리지 않는다
 await show(8); await cdp("Fetch.enable", { patterns: [{ urlPattern: "*/fragments/overview" }] }); await open("symbols"); await open("hexa");
 for (let i = 0; i < 20 && held.length < 2; i++) await sleep(50);

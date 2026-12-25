@@ -1,4 +1,7 @@
-import { Failure, unreadable } from "./nexon.js";
+import { Failure, fetchText, unreadable } from "./nexon.js";
+
+// Cloud Run 이 요청을 끊는 30초(run.tf)보다 조금 짧다. 두지 않으면 끝내 오지 않는 답 하나가 그 캐릭터의 모든 탭을 막는다.
+const TIMEOUT = 28_000;
 
 /** 넥슨의 응답은 되풀이가 많아 압축하면 크게 준다. 압축할 줄 모르는 브라우저는 그대로 보낸다. */
 async function pack(json) {
@@ -12,8 +15,7 @@ async function pack(json) {
 export async function render(fragment, json, signal) {
     let response, html;
     try {
-        response = await fetch(`/fragments/${fragment}`, { method: "POST", ...await pack(json), signal });
-        html = await response.text();
+        ({ response, body: html } = await fetchText(`/fragments/${fragment}`, { method: "POST", ...await pack(json) }, TIMEOUT, signal));
     } catch {
         throw new Failure("서버에 연결하지 못했습니다. 네트워크를 확인해 주세요.", { isOffline: true });
     }

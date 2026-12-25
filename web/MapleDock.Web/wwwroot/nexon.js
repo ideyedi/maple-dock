@@ -259,29 +259,35 @@ export async function receiveEach(names, call, take = (name, result) => result) 
     return { received, failure };
 }
 
-async function callOnce(path, signal) {
+/** 본문까지 받는다. timeout(ms) 안에 다 오지 않거나 signal 이 멈추면 끊고 오류를 던진다. */
+export async function fetchText(address, options, timeout, signal) {
     // 17.4 전의 Safari 에는 AbortSignal.any 가 없어 둘을 손으로 잇는다.
     const cutting = new AbortController();
     const cut = () => cutting.abort();
-    const timer = setTimeout(cut, TIMEOUT);
-    signal.addEventListener("abort", cut);
-    if (signal.aborted) cut();
+    const timer = setTimeout(cut, timeout);
+    signal?.addEventListener("abort", cut);
+    if (signal?.aborted) cut();
+    try {
+        const response = await fetch(address, { ...options, signal: cutting.signal });
+        return { response, body: await response.text() };
+    } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", cut);
+    }
+}
+
+async function callOnce(path, signal) {
     let response, body;
     try {
-        response = await fetch(NEXON + path, {
+        ({ response, body } = await fetchText(NEXON + path, {
             headers: { "x-nxopen-api-key": sessionStorage.getItem(STORED_KEY) },
             // 주소가 같아도 키가 다르면 다른 계정의 응답이다.
             cache: "no-store",
             // 키가 든 헤더가 다른 주소로 따라가지 않게 한다.
             redirect: "error",
-            signal: cutting.signal,
-        });
-        body = await response.text();
+        }, TIMEOUT, signal));
     } catch {
         throw new Failure("네트워크에 연결하지 못했습니다.", { isOffline: true, isTransient: true });
-    } finally {
-        clearTimeout(timer);
-        signal.removeEventListener("abort", cut);
     }
     const json = parse(body);
     if (response.ok) {
