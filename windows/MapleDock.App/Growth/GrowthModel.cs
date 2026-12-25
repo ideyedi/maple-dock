@@ -31,9 +31,11 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
     public partial BackfillPlan? Plan { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
     public partial bool IsLoading { get; private set; } = true;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
     public partial string? Error { get; private set; }
 
     [ObservableProperty]
@@ -58,9 +60,11 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
     public partial double ProgressMaximum { get; private set; } = 1;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
     public partial bool IsBackfillingThis { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
     public partial bool IsBackfillingOther { get; private set; }
 
     [ObservableProperty]
@@ -70,13 +74,17 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
     public partial bool ShowsStartButton { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
     public partial bool HasRecords { get; private set; }
 
     [ObservableProperty]
     public partial bool HasGrowth { get; private set; }
 
-    [ObservableProperty]
-    public partial bool IsEmpty { get; private set; }
+    /// <summary>
+    /// 빈 화면 안내를 보인다. 읽지 못한 것은 없는 것과 달라 오류만 보이고,
+    /// 채우는 동안에는 채우기 버튼이 없으니 그것을 누르라고 하지 않는다.
+    /// </summary>
+    public bool IsEmpty => !IsLoading && Error is null && !HasRecords && !IsBackfillingThis && !IsBackfillingOther;
 
     /// <summary>저장된 기록에서 보일 값을 다시 뽑는 중이다. 끝나면 차트가 나온다.</summary>
     [ObservableProperty]
@@ -132,9 +140,6 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
         ApplyRange();
         await UpdatePlanAsync();
         IsLoading = false;
-        // 범위를 적용할 때는 아직 불러오는 중이라 빈 화면 안내가 꺼져 있었다.
-        // 읽지 못한 것은 없는 것과 다르므로 오류만 보인다.
-        IsEmpty = Error is null && !HasRecords;
         UpdateNotice();
         SyncRunnerState();
     }
@@ -185,7 +190,6 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
         Growth = growth;
         HasRecords = filtered.Count > 0;
         HasGrowth = growth.Count > 0;
-        IsEmpty = !IsLoading && Error is null && filtered.Count == 0;
 
         Presets.Update(PresetPower.Choices(filtered));
         ApplyPreset();
@@ -218,12 +222,14 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
 
     private async void OnRunnerChanged(object? sender, PropertyChangedEventArgs change)
     {
+        if (runner.Run is null)
+        {
+            // 끝나면 다시 센 뒤에 한 번에 바꾼다. 앞의 계획으로 채우기 버튼이 잠깐 보였다 사라지지 않게 한다.
+            if (change.PropertyName == nameof(BackfillRunner.Run)) await LoadAsync();
+            return;
+        }
         SyncRunnerState();
         UpdateNotice();
-        if (change.PropertyName == nameof(BackfillRunner.Run) && runner.Run is null)
-        {
-            await LoadAsync();
-        }
     }
 
     private void OnAccessChanged(object? sender, PropertyChangedEventArgs change) => SyncRunnerState();

@@ -107,6 +107,7 @@ internal sealed partial class EnhancementModel : ObservableObject
     public partial EnhancementPlan? Plan { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsGuide))]
     public partial bool IsFetching { get; private set; }
 
     [ObservableProperty]
@@ -136,7 +137,11 @@ internal sealed partial class EnhancementModel : ObservableObject
 
     /// <summary>보일 숫자가 없을 때의 안내. 없으면 null.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsGuide))]
     public partial Guide? EmptyGuide { get; private set; }
+
+    /// <summary>받는 동안에는 받기 버튼이 없으니 그것을 누르라는 안내를 보이지 않는다.</summary>
+    public bool ShowsGuide => EmptyGuide is not null && !IsFetching;
 
     [ObservableProperty]
     public partial string StarforceSummary { get; private set; } = "";
@@ -324,8 +329,9 @@ internal sealed partial class EnhancementModel : ObservableObject
         {
             cancellation?.Dispose();
             cancellation = null;
-            IsFetching = false;
+            // 다시 센 뒤에 끝낸다. 받기와 멈추기가 모두 없는 사이나 앞의 안내가 잠깐 보이지 않게 한다.
             if (access.Client is null || access.Client == client) await LoadAsync();
+            IsFetching = false;
             // 그사이 키를 지우거나 바꿨으면 이어서 받을 것이 없다.
             if (access.Client == client) Notice = text;
             SyncFetchControl();

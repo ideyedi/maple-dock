@@ -296,6 +296,29 @@ public class HistoryModelTests : StoreTests
     }
 
     [Fact]
+    public async Task 다른_캐릭터를_채우는_동안에도_채우기를_누르라고_하지_않는다()
+    {
+        using var answer = new ManualResetEventSlim();
+        var store = Open();
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), new StubTransport(address =>
+        {
+            Assert.True(answer.Wait(TimeSpan.FromSeconds(5), Cancellation));
+            return Server.Answer(address);
+        }));
+        await app.Access.LoadAsync();
+        var runner = new BackfillRunner(app.Access, store);
+        using var model = new GrowthModel("a", null, store, runner, app.Access);
+        await model.LoadAsync();
+        Assert.True(model.IsEmpty);
+        runner.Start(model.Plan!, "b");
+        Assert.Equal((false, true), (model.IsEmpty, model.IsBackfillingOther));
+        runner.Stop();
+        answer.Set();
+        for (var i = 0; i < 300 && !model.IsEmpty; i++) await Task.Delay(10, Cancellation);
+        Assert.Equal((true, true), (model.IsEmpty, model.ShowsStartButton));
+    }
+
+    [Fact]
     public async Task 프리셋을_모르는_날은_견주지_않고_건너뛴다()
     {
         var store = Open();
