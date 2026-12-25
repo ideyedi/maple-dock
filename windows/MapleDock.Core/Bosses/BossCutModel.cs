@@ -13,7 +13,7 @@ public sealed record BossCutLine(string Text, BossVerdict? Verdict);
 public sealed record BossCutRow(string Doping, string Range, string Text, BossVerdict Verdict);
 
 /// <summary>보스 한 칸에 보일 보스컷.</summary>
-/// <param name="Rows">노도핑과 흙도핑. 필요 전투력을 보이지 않는 보스면 비운다.</param>
+/// <param name="Rows">노도핑과, 흙도핑이나 고른 물약. 필요 전투력을 보이지 않는 보스면 비운다.</param>
 /// <param name="Lines">필요 전투력 없이 결과나 까닭만 말할 때. Rows 가 있으면 비운다. 노도핑과 흙도핑이 같으면 하나만 둔다.</param>
 /// <param name="Rate">"1.25배"처럼 데미지가 들어가는 배율. 페이즈마다 다르면 "0.81~0.88배". 들어갈 수 없는 보스면 null.</param>
 /// <param name="RateParts">"레벨 1.2 × 방어율 0.85 × 포스 1.1"처럼 배율의 내역. 페이즈마다 다르면 null 이고 Tip 에만 있다.</param>
@@ -27,10 +27,30 @@ public sealed record BossCutCell(IReadOnlyList<BossCutRow> Rows, IReadOnlyList<B
 /// <summary>이 캐릭터의 스탯으로 보스마다 필요한 전투력을 셈해 화면에 적을 말로 바꾼다. 색은 화면이 정한다.</summary>
 /// <param name="statFetchedAt">스탯을 받은 때. 화면에 보일 시간대로 바꿔 넘긴다.</param>
 /// <param name="today">보스 표가 낡았는지 볼 때의 오늘.</param>
-public sealed class BossCutModel(BossTable table, CombatState state, string job, DateTimeOffset statFetchedAt, GameDate today)
+/// <param name="potions">고른 물약. null 이면 흙도핑으로 보인다.</param>
+public sealed class BossCutModel(
+    BossTable table, CombatState state, string job, DateTimeOffset statFetchedAt, GameDate today, IReadOnlyList<Potion>? potions = null)
 {
     /// <summary>맞추는 데 쓴 기록이 몇 건 안 되는 전투력대. 이 밖은 더 어긋날 수 있다.</summary>
     private const long LeastPower = 20_000_000, MostPower = 300_000_000;
+
+    /// <summary>스탯을 읽어 물약을 하나씩 셈할 수 있는가.</summary>
+    public bool CanPickPotions => state.Damage is not null;
+
+    /// <summary>같은 스탯에 물약만 바꾼 것. 물약을 셈할 수 없으면 그대로다.</summary>
+    public BossCutModel With(IReadOnlyList<Potion> picked) => CanPickPotions ? new(table, state, job, statFetchedAt, today, picked) : this;
+
+    private const string IgnoreText = "방무 물약의 효과는 보스마다 달라 아래 칸에만 넣습니다";
+
+    /// <summary>고른 물약이 내 데미지를 늘리는 정도. 방어율 무시는 보스마다 달라 여기에 넣지 않는다.</summary>
+    public string? PotionText => potions switch
+    {
+        null => null,
+        [] => "켠 물약이 없어 노도핑만 보입니다",
+        _ when potions.All(potion => potion.IgnoreDefence > 0) => $"내 도핑: {IgnoreText}",
+        _ => $"내 도핑: 데미지 약 +{((BossCut.Gain(BossCut.Share(potions, state.Damage!, table.Minutes), state.Power / 10_000d) - 1) * 100).ToString("0.0", CultureInfo.InvariantCulture)}% ({table.Minutes}분 평균)"
+            + (potions.Any(potion => potion.IgnoreDefence > 0) ? $" · {IgnoreText}" : ""),
+    };
 
     public string PowerText { get; } = $"내 전투력 {PowerLabel(state.Power, 4, MidpointRounding.ToNegativeInfinity)}";
 
@@ -82,26 +102,30 @@ public sealed class BossCutModel(BossTable table, CombatState state, string job,
         }
 
         var none = BossCut.Make(boss, state, DopingKind.None, table.Minutes)!;
-        var cheap = BossCut.Make(boss, state, DopingKind.Cheap, table.Minutes)!;
+        var doped = potions is null ? BossCut.Make(boss, state, DopingKind.Cheap, table.Minutes)! : BossCut.Make(boss, state, potions, table.Minutes)!;
+        var label = potions is null ? "흙도핑" : "내 도핑";
+        var isDoped = potions is not [];
         var full = BossCut.Make(boss, state, DopingKind.Full, table.Minutes)!;
         var hasCut = boss.Caution != BossCaution.NoCut;
         List<string> tips =
         [
             .. hasCut
-                ? [$"혼자 {table.Minutes}분에 잡는 데 필요한 전투력", $"노도핑 {Range(none)}", $"흙도핑 {Range(cheap)}", $"풀도핑 {Range(full)} (다른 사이트의 컷은 대개 이 기준)"]
+                ? [$"혼자 {table.Minutes}분에 잡는 데 필요한 전투력", $"노도핑 {Range(none)}", .. isDoped ? [$"{label} {Range(doped)}{Names()}"] : (string[])[], $"풀도핑 {Range(full)} (다른 사이트의 컷은 대개 이 기준)"]
                 : (string[])["이 보스나 이 보스의 다른 난이도에서 셈한 값이 실제 기록이나 다른 사이트의 컷과 맞지 않아 필요 전투력을 보이지 않습니다"],
             .. !hasCut ? (string[])[]
                 : [boss.Clears > 0 ? $"이 보스를 혼자 잡은 기록 {boss.Clears}건이 식에 들어 있습니다" : "이 보스를 혼자 잡은 기록은 식에 들어 있지 않습니다. 다른 보스의 기록에 맞춘 식으로 셈했습니다"],
             .. boss.Caution == BossCaution.Margin ? ["전투력이 남아도 실패할 수 있는 보스입니다"] : (string[])[],
             .. facts,
         ];
-        // 식이 맞지 않는 보스는 노도핑으로도 아주 크게 남거나 흙도핑으로도 아주 모자랄 때만 결과를 말한다.
-        if (!hasCut && none.Verdict != BossVerdict.Ample && cheap.Verdict != BossVerdict.Short) return Blocked("어림 못 함", string.Join('\n', tips), shortage);
+        // 식이 맞지 않는 보스는 노도핑으로도 아주 크게 남거나 도핑해도 아주 모자랄 때만 결과를 말한다.
+        if (!hasCut && none.Verdict != BossVerdict.Ample && doped.Verdict != BossVerdict.Short) return Blocked("어림 못 함", string.Join('\n', tips), shortage);
         return new BossCutCell(
-            hasCut ? [Row("노도핑", none), Row("흙도핑", cheap)] : [],
-            hasCut ? [] : none.Verdict == cheap.Verdict ? [Line("", none)] : [Line("노도핑 ", none), Line("흙도핑 ", cheap)],
-            string.Join('\n', tips), shortage, cheap.Verdict is BossVerdict.Ample or BossVerdict.Varies);
+            hasCut ? [Row("노도핑", none), .. isDoped ? [Row(label, doped)] : (BossCutRow[])[]] : [],
+            hasCut ? [] : none.Verdict == doped.Verdict ? [Line("", none)] : [Line("노도핑 ", none), Line(label + " ", doped)],
+            string.Join('\n', tips), shortage, doped.Verdict is BossVerdict.Ample or BossVerdict.Varies);
     }
+
+    private string Names() => potions is null ? "" : $" ({string.Join(", ", potions.Select(potion => potion.Name))})";
 
     /// <summary>페이즈마다 다르면 한 줄씩.</summary>
     private IEnumerable<string> RateFacts(Boss boss)

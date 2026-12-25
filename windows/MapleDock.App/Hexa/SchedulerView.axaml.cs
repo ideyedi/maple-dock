@@ -29,6 +29,10 @@ public sealed partial class SchedulerView : UserControl
         }
     }
 
+    private void OnPickCheap(object? sender, RoutedEventArgs e) => (this.DataContext as SchedulerModel)?.PickCheapCommand.Execute(null);
+
+    private void OnPickNone(object? sender, RoutedEventArgs e) => (this.DataContext as SchedulerModel)?.PickNoneCommand.Execute(null);
+
     /// <summary>걸러도 칸은 그대로 남으므로, 받지 못한 얼굴은 여기서 다시 받는다.</summary>
     private void OnFiltered(object? sender, RoutedEventArgs e)
     {

@@ -44,6 +44,9 @@ internal sealed partial class AppSettings
     public bool RegisteredOnly { get; set; }
     public BossFilter BossFilter { get; set; }
 
+    /// <summary>보스컷에서 켠 물약(<see cref="MapleDock.Core.Bosses.Potion.Id"/>)을 켠 차례대로. 고른 적이 없으면 null 이고 흙도핑으로 본다.</summary>
+    public List<string>? Potions { get; set; }
+
     /// <summary>캐릭터 옆에 웹 옥션을 나란히 열어 두었는지.</summary>
     public bool IsAuctionSplit { get; set; }
 
