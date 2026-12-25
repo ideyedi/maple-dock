@@ -52,13 +52,13 @@ public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameD
         // 가장 앞에 보이는 날도 뺀 날과 견준 것이라 모든 날로 찾는다.
         List<DailyRecord> history = [.. logs.Select(log => log.Record).Reverse()];
         var missing = PowerDetail.From(history, GameDate.FirstRecorded, last, absent, saved);
-        var again = SavedDays.ToReceiveAgain(history, GameDate.FirstRecorded, last, absent, outdated);
-        return new HistoryModel(shown, missing.Select(detail => detail.Date).ToHashSet(), again.ToHashSet(), records.Flag("isCut") is true || shown.Count < logs.Count);
+        var again = SavedDays.ToReceiveAgain(logs, GameDate.FirstRecorded, absent, outdated);
+        return new HistoryModel(shown, missing.Select(detail => detail.Date).ToHashSet(), again, records.Flag("isCut") is true || shown.Count < logs.Count);
     });
 
     /// <summary>데스크톱에는 없는 글이다. 데스크톱은 저장해 둔 응답에서 다시 뽑는다.</summary>
     internal static string? OutdatedText(int days) =>
-        days > 0 ? $"{days}일은 예전에 받은 기록이라 스탯과 추가옵션을 견주지 못했습니다. 성장 탭의 기록 채우기로 다시 받으면 보입니다." : null;
+        days > 0 ? $"{days}일은 예전에 받은 기록이라 스탯과 추가옵션을 견주지 못했고, 추가옵션은 원인에서 빠졌을 수 있습니다. 성장 탭의 기록 채우기로 다시 받으면 보입니다." : null;
 
     /// <summary>까닭은 그날의 줄과, 가장 크게 오른 날의 글과 title 에 적는다.</summary>
     private static long LengthOf(DayLog log) =>
@@ -97,7 +97,7 @@ internal sealed class PackedDays
         items = [.. list.EnumerateArray().Select(item => JsonMarshal.GetRawUtf8Value(item).ToArray())];
         level = new(this, DaySummary.Level, "character_level", "character_exp_rate");
         power = new(this, DaySummary.CombatPower, "final_stat");
-        stats = new(this, StatText.Read, "final_stat");
+        stats = new(this, day => StatText.Read(day, "stats"), "stats");
         gear = new(this, DaySummary.Gear, "preset_no", "item_equipment_preset_1", "item_equipment_preset_2", "item_equipment_preset_3");
         symbols = new(this, LevelText.Symbols, "symbol");
         cores = new(this, LevelText.Cores, "character_hexa_core_equipment");

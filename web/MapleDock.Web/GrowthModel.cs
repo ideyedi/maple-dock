@@ -42,7 +42,8 @@ public sealed record GrowthModel(IReadOnlyList<GameDate> Days, IReadOnlyList<str
         // 기간으로 먼저 자르면 첫날의 성장량이 빠진다.
         var growth = DailyGrowth.From(history);
         List<PowerDetail> Details(GameDate first) => PowerDetail.From(history, first, last, absent, saved);
-        List<GameDate> Again(GameDate first) => [.. SavedDays.ToReceiveAgain(history, first, last, absent, outdated)];
+        var logs = DayLog.From(history.Select(record => new DayState(record, null, null, null, null)), saved);
+        HashSet<GameDate> Again(GameDate first) => SavedDays.ToReceiveAgain(logs, first, absent, outdated);
         return new GrowthModel(days, Lines(Details(earliest), Again(earliest)),
         [
             .. HistoryRangeExtensions.AllRanges.Select(range =>
@@ -70,7 +71,7 @@ public sealed record GrowthModel(IReadOnlyList<GameDate> Days, IReadOnlyList<str
         return new DailyRecord(date, level, rate, JsonReading.ParseOrDefault(body, DaySummary.CombatPower), JsonReading.ParseOrDefault(body, DaySummary.Gear).Preset);
     }
 
-    private static List<string> Lines(List<PowerDetail> details, List<GameDate> again) =>
+    private static List<string> Lines(List<PowerDetail> details, HashSet<GameDate> again) =>
     [
         .. again.Select(date => (Date: date, Names: (IEnumerable<string>)[CharacterResource.Stat.Name, CharacterResource.ItemEquipment.Name]))
             .Concat(details.Select(detail => (detail.Date, Names: NamesOf(detail))))

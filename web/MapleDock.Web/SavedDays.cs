@@ -28,13 +28,19 @@ internal static class SavedDays
     }
 
     /// <summary>
-    /// 스탯과 추가옵션을 남기기 전에 받은 줄(outdated) 가운데 다시 받을 날. 전투력이 달라져 그것을 견줄 날과 그 앞 기록이고, 최근 날부터다.
-    /// 심볼·HEXA 를 받을 날과 같은 규칙이다. 그것은 레벨에 따라 빠지므로 레벨을 비워 넘긴다.
+    /// 스탯과 추가옵션을 남기기 전에 받은 줄(outdated) 가운데 다시 받을 날. 전투력이 달라진 날과, 그것을 견준 같은 프리셋의 앞 기록이다.
+    /// 심볼·HEXA 와 달리 프리셋을 바꿨다 돌아온 날도 고른다. 옛 줄마다 한 번만 받고 30일이면 옛 줄이 없어진다.
     /// </summary>
-    public static IEnumerable<GameDate> ToReceiveAgain(
-        IEnumerable<DailyRecord> records, GameDate first, GameDate last, IReadOnlySet<GameDate> absent, IReadOnlySet<GameDate> outdated) =>
-        outdated.Count == 0 ? [] : PowerDetail.From([.. records.Select(record => record with { Level = null })], first, last, absent, new HashSet<(string, GameDate)>())
-            .Select(detail => detail.Date).Where(outdated.Contains);
+    /// <param name="first">
+    /// 기간의 첫날. 기간 밖의 앞 기록은 바로 앞의 것만 고른다. 어느 기간이든 받을 날이 전체의 앞부분이라야 해서(records.js 의 planOf),
+    /// 더 앞의 것은 긴 기간을 골라야 받는다.
+    /// </param>
+    public static HashSet<GameDate> ToReceiveAgain(IEnumerable<DayLog> logs, GameDate first, IReadOnlySet<GameDate> absent, IReadOnlySet<GameDate> outdated) =>
+    [
+        .. logs.Where(log => log.Gain is not null && log.Record.Date >= first)
+            .SelectMany(log => new[] { log.Record.Date, log.PowerSince!.Value }.Where(date => date >= first || date == log.Previous!.Date))
+            .Where(date => outdated.Contains(date) && !absent.Contains(date)),
+    ];
 
     public static bool IsOutdated(JsonElement day) => day.Flag("outdated") is true;
 

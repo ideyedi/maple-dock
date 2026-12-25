@@ -853,7 +853,7 @@ calledNames = await calledBy(async () => { await cdp("Page.reload"); await until
 /** index 의 캐릭터에 count 일을 넣는다. 날마다 바뀌는 장비 하나의 잠재능력이 length 자다. 0 이면 아무것도 바뀌지 않는다. */
 const pile = (index, count, length = 0) => ev(`(async () => {
     const [{ putDay }, { labelOf }] = await Promise.all(["days", "choices"].map(name => import(${MODULES} + name + ".js"))), label = await labelOf("SECRET-OCID-${index}");
-    for (let n = 0; n < ${count}; n++) await putDay({ label, date: new Date(Date.parse("${nexon.lastDay}") - n * ${DAY}).toISOString().slice(0, 10), received: Date.now(), character_level: 270, character_exp_rate: "45.678", final_stat: [], preset_no: 1, item_equipment_preset_1: [{ item_equipment_slot: "무기", item_name: "시험 지팡이" + (${length} ? n : ""), potential_option_1: "가".repeat(${length}) }] });
+    for (let n = 0; n < ${count}; n++) await putDay({ label, date: new Date(Date.parse("${nexon.lastDay}") - n * ${DAY}).toISOString().slice(0, 10), received: Date.now(), character_level: 270, character_exp_rate: "45.678", final_stat: [], stats: [], preset_no: 1, item_equipment_preset_1: [{ item_equipment_slot: "무기", item_name: "시험 지팡이" + (${length} ? n : ""), potential_option_1: "가".repeat(${length}) }] });
 })()`);
 await pile(22, 200); await go(22); await open("history"); ok("줄은 60개까지", await records.count() === 60 && await records.shown(".more-days") === "이전 기록 더 보기 (140일 남음)", `${await records.count()} ${await records.shown(".more-days")}`); await ev(`document.querySelector("#panel-history .more-days").scrollIntoView()`); await shot("history-more-1200");
 await click("#panel-history .more-days"); ok("120줄을 더 보이고 새로 보인 첫 줄로 초점", await records.count() === 180 && await records.shown(".more-days") === "이전 기록 더 보기 (20일 남음)" && await ev(`document.activeElement === document.querySelectorAll("#panel-history .days > li")[60]`), `${await records.count()}`);
@@ -876,7 +876,8 @@ await ev(`(async () => {
         const day = Object.assign({ date: new Date(Date.parse("${nexon.lastDay}") - n * ${DAY}).toISOString().slice(0, 10), received: Date.now() }, ...parts.map(([name, body]) => shrink(name, body)));
         await putDay({ ...day, label: await labelOf("SECRET-OCID-26") });
         for (const name of ["item_equipment_preset_1", "item_equipment_preset_2"]) day[name] = day[name].map(({ item_add_option, special_ring_level, ...item }) => item);
-        await putDay({ ...day, final_stat: day.final_stat.slice(0, 1), label: await labelOf("SECRET-OCID-27") });
+        delete day.stats;
+        await putDay({ ...day, label: await labelOf("SECRET-OCID-27") });
     }
 })()`);
 const stats = {
@@ -884,7 +885,7 @@ const stats = {
     toggle: row => click(`#panel-history .days:not([hidden]) > li:nth-child(${row}) summary`),
     list: row => records.shown(`.days > li:nth-child(${row}) details li`),
 };
-const BUFF = "조회할 때 걸려 있던 버프가 섞일 수 있어, 모두 성장한 값은 아닐 수 있습니다.", OLD = "예전에 받은 기록이라 스탯과 추가옵션을 견주지 못했습니다. 성장 탭의 기록 채우기로 다시 받으면 보입니다.";
+const BUFF = "조회할 때 걸려 있던 버프가 섞일 수 있어, 모두 성장한 값은 아닐 수 있습니다.", OLD = "예전에 받은 기록이라 스탯과 추가옵션을 견주지 못했고, 추가옵션은 원인에서 빠졌을 수 있습니다. 성장 탭의 기록 채우기로 다시 받으면 보입니다.";
 await go(26); await open("history"); ok("달라진 스탯은 접어 둠", (await stats.titles()).startsWith("달라진 스탯 7개|달라진 스탯 3개") && await stats.list(1) === "" && !(await records.shown(".days > li")).includes(BUFF), await stats.titles()); await shot("history-stats-closed-1200");
 await stats.toggle(1); await stats.toggle(2); await until(`document.querySelectorAll("#panel-history details li").length === 10`);
 ok("펼치면 데스크톱 그림과 같은 스탯", await stats.list(1) === "INT 45,360 → 49,382 +4,022|LUK 4,096 → 4,108 +12|HP 106만 9200 → 107만 1600 +2,400|마력 4,380 → 4,390 +10|보스 몬스터 데미지 318% → 319% +1%p|크리티컬 데미지 85% → 82.5% -2.5%p|방어율 무시 91.8% → 91.9% +0.1%p" && await records.shown(".days details > p") === `${BUFF}|${BUFF}` && await ev(`document.querySelectorAll("#panel-history .days .loss").length`) === 1, await stats.list(1));
@@ -972,7 +973,7 @@ await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier: failing.iden
 await submit(KEY); await until(`${screen} === "character"`); await go(21); await open("growth");
 const whole = await ev(`(async () => {
     const [{ putDay }, { labelOf }] = await Promise.all(["days", "choices"].map(name => import(${MODULES} + name + ".js"))), label = await labelOf("SECRET-OCID-21"), dates = document.querySelector("#panel-growth [data-days]").dataset.days.split(",");
-    for (const [n, date] of dates.entries()) await putDay({ label, date, received: Date.now(), character_level: 270, character_exp_rate: "45.678", final_stat: [{ stat_name: "전투력", stat_value: String(123456789 + n) }], preset_no: 1, symbol: [], character_hexa_core_equipment: [], character_hexa_stat_core: [] });
+    for (const [n, date] of dates.entries()) await putDay({ label, date, received: Date.now(), character_level: 270, character_exp_rate: "45.678", final_stat: [{ stat_name: "전투력", stat_value: String(123456789 + n) }], stats: [], preset_no: 1, symbol: [], character_hexa_core_equipment: [], character_hexa_stat_core: [] });
     return dates.length;
 })()`);
 await reopen(); await go(21); await open("growth"); await growth.range(0); const wholeBody = posted().findLast(request => request.url.endsWith("/growth")); console.log(`     전체 ${whole}일의 성장 본문 ${Math.round(wholeBody.postData.length / 1024)}K자`);

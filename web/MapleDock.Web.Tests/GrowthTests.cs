@@ -27,12 +27,12 @@ public sealed class GrowthTests(WebApplicationFactory<Program> factory) : Fragme
     };
 
     /// <summary>스탯과 추가옵션을 남기기 전에 받은 하루.</summary>
-    private static object Outdated(int daysAgo, long power, int level = 270, string[]? details = null, bool absent = false) => new
+    private static object Outdated(int daysAgo, long power, int level = 270, string[]? details = null, bool absent = false, int preset = 2) => new
     {
         date = Last.AddDays(-daysAgo).ToString(),
         character_level = level,
         final_stat = new[] { new { stat_name = "전투력", stat_value = $"{power}" } },
-        preset_no = 2,
+        preset_no = preset,
         details = details ?? [],
         outdated = true,
         absent,
@@ -131,6 +131,20 @@ public sealed class GrowthTests(WebApplicationFactory<Program> factory) : Fragme
     }
 
     [Fact]
+    public void 프리셋을_바꿨다_돌아온_날도_견준_기록과_함께_다시_받는다()
+    {
+        // 프리셋 1 은 40일 앞과 5일 앞, 0일 앞에 썼고, 그사이의 프리셋 2 는 전투력이 그대로다.
+        object Swapped(int day) => Outdated(day, day switch { 0 => 1300, 5 => 1200, 40 => 1000, _ => 5000 }, 199, preset: day is 0 or 5 or 40 ? 1 : 2);
+        var model = Read(Enumerable.Range(0, 60).Select(Swapped));
+        Assert.Equal(["2026-12-21 stat item-equipment", "2026-12-16 stat item-equipment", "2026-11-11 stat item-equipment"], model.Details);
+        // 짧은 기간에서 받을 날도 전체의 앞부분이다. 기간 밖의 먼 기록은 긴 기간에서 받는다.
+        Assert.Equal([2, 3, 3, 3], model.Ranges.Select(range => range.DetailDays));
+        Assert.Equal("스탯·추가옵션이 없는 날 2일, 호출 4건", Range(model, HistoryRange.Month).Status);
+        // 심볼·HEXA 는 이런 날에 받지 않는다.
+        Assert.Empty(Read(Enumerable.Range(0, 60).Select(day => Day(day, power: day is 0 or 5 or 40 ? 1000 + day : 5000, preset: day is 0 or 5 or 40 ? 1 : 2))).Details);
+    }
+
+    [Fact]
     public void 빈_날의_호출과_심볼_HEXA_의_호출을_따로_센다()
     {
         // 앞의 열흘만 받았고, 그 가운데 하루에 전투력이 올랐다.
@@ -176,18 +190,19 @@ public sealed class GrowthTests(WebApplicationFactory<Program> factory) : Fragme
         var row = file.RootElement.GetProperty("row");
         var read = file.RootElement.GetProperty("responses").EnumerateObject().ToDictionary(response => response.Name, response => (Original: Values(response.Name, response.Value), Saved: Values(response.Name, row)));
         Assert.All(read.Values, values => Assert.Equal(values.Original, values.Saved));
+        Assert.Equal(StatText.Read(file.RootElement.GetProperty("responses").GetProperty("stat")), StatText.Read(row, "stats"));
         Assert.Equal("""{"Item1":271,"Item2":45.678}""", read["basic"].Saved);
-        Assert.StartsWith("""{"Item1":123456789,"Item2":"STR\t1234""", read["stat"].Saved);
+        Assert.Equal("123456789", read["stat"].Saved);
         Assert.Contains("스펙트럼 시험 스탯\\t2", read["symbol-equipment"].Saved);
         Assert.Contains("\"Additional\":\"STR +30, 올스탯 +3%\"", read["item-equipment"].Saved);
         // 남기는 스탯의 이름은 records.js 에 옮겨 적었다.
-        Assert.Equal(["전투력", .. StatText.Kept.Select(stat => stat.Name)], row.GetProperty("final_stat").EnumerateArray().Select(stat => stat.GetProperty("stat_name").GetString()!));
+        Assert.Equal(StatText.Kept.Select(stat => stat.Name), row.GetProperty("stats").EnumerateArray().Select(stat => stat.GetProperty("stat_name").GetString()!));
         Assert.Contains("HEXA 스탯 4 마력 증가\\t5", read["hexamatrix-stat"].Saved);
 
         static string Values(string name, JsonElement json) => JsonSerializer.Serialize<object?>(name switch
         {
             "basic" => DaySummary.Level(json),
-            "stat" => (DaySummary.CombatPower(json), StatText.Read(json)),
+            "stat" => DaySummary.CombatPower(json),
             "item-equipment" => DaySummary.Gear(json),
             "symbol-equipment" => LevelText.Symbols(json),
             "hexamatrix" => LevelText.Cores(json),

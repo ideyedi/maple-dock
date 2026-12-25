@@ -73,16 +73,17 @@ export async function readDay(label, date) {
     return saved && isUsable(saved) ? saved : undefined;
 }
 
-/** 다른 창이 그사이 같은 날에 더해 둔 것은 남긴다. */
-export async function putDay(day) {
+/** 한 줄을 쓴다. 더 받은 것이면 그것만 day 로, 받기 전에 읽어 둔 줄을 before 로 넘긴다. 다른 창이 그사이 같은 날에 써 둔 것은 before 보다 앞선다. */
+export async function putDay(day, before) {
+    const added = { ...unsaved.get(keyOf(day)), ...day };
     try {
         await run("readwrite", store => {
-            store.get([day.label, day.date]).onsuccess = ({ target: { result: saved } }) => store.put({ ...saved && isUsable(saved) ? saved : {}, ...day });
+            store.get([day.label, day.date]).onsuccess = ({ target: { result: saved } }) => store.put({ ...before, ...saved && isUsable(saved) ? saved : {}, ...added });
         });
         unsaved.delete(keyOf(day));
     } catch {
         // 저장소가 막혔거나 가득 찼다.
-        unsaved.set(keyOf(day), day);
+        unsaved.set(keyOf(day), { ...before, ...added });
     }
 }
 
