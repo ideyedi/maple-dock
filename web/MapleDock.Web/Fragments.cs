@@ -39,6 +39,9 @@ internal static class Fragments
     /// 본문이 4MiB 면 한꺼번에 넷을 그리다 메모리(512MB)가 모자랐다.</summary>
     public const int MaxRecordsBody = 2 * MaxBody, MaxRecordsObjects = 20_000, MaxRecordsEscapes = 60_000;
 
+    /// <summary>날짜별 기록을 푸는 동안 본문의 수십 배를 잠깐 쓴다. 넷이 한꺼번에 풀면 메모리(512MB)가 모자라 하나씩 푼다. CPU 가 하나라 나눠 풀어도 빨라지지 않는다.</summary>
+    private static readonly Lock RecordsGate = new();
+
     public static void MapFragments(this IEndpointRouteBuilder app)
     {
         app.MapPost("/fragments/characters", (HttpRequest request) => RenderAsync(request, body =>
@@ -217,7 +220,9 @@ internal static class Fragments
         app.MapPost("/fragments/history", (HttpRequest request) => RenderAsync(request, body =>
         {
             var basic = Decode(CharacterResource.Basic, CharacterResponses.Read(body).Basic);
-            if (HistoryModel.Read(body, GameDate.LatestRecorded(DateTimeOffset.UtcNow)) is not { } model) return RefuseTooLarge();
+            HistoryModel? model;
+            lock (RecordsGate) model = HistoryModel.Read(body, GameDate.LatestRecorded(DateTimeOffset.UtcNow));
+            if (model is null) return RefuseTooLarge();
             return new RazorComponentResult<HistoryPage>(new { Basic = basic, Model = model });
         }, MaxRecordsBody, MaxRecordsObjects, MaxRecordsEscapes));
 
