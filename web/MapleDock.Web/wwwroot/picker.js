@@ -6,7 +6,7 @@ const worldList = element("worlds");
 const picker = element("picker");
 
 const choices = readChoices();
-/** 이번에 연 캐릭터의 그림. 카드에 직업 그림 대신 보인다. */
+/** 받아 둔 캐릭터 그림의 주소. 카드에 직업 그림 대신 보인다. */
 const looks = new Map();
 let characters = [];
 let active;
@@ -64,7 +64,7 @@ export function setActive(character) {
 }
 
 /** 새로 받은 이름과 레벨. 목록을 다시 불러오지 않아도 카드와 사이드바가 화면과 같게 한다. */
-export function setBasic({ label }, name, level) {
+export function setBasic({ label }, { character_name: name, character_level: level }) {
     const character = characters.find(item => item.label === label);
     if (!character || character.name === name && character.level === level) return;
     const { card, world } = character;
@@ -77,11 +77,19 @@ export function setBasic({ label }, name, level) {
     update();
 }
 
-/** 배너와 같은 방법(CORS)으로 불러야 브라우저가 받아 둔 것을 함께 쓴다. */
-export function setLook(character, { crossOrigin, src }) {
-    looks.set(character.label, { crossOrigin, src });
+/** 지금 놓인 카드의 캐릭터. 접어 둔 숨긴 캐릭터는 뺀다. */
+export function placed() {
+    const { shown, hidden } = arrange(characters, choices);
+    return { shown, hidden: showsHidden ? hidden : [] };
+}
+
+/** 카드에 보이는 캐릭터 그림의 주소. 직업 그림이면 없다. */
+export const lookOf = ({ label }) => looks.get(label);
+
+export function setLook({ label }, address) {
+    looks.set(label, address);
     // 그사이 목록을 다시 불러왔으면 카드가 새것으로 바뀌어 있다.
-    const current = characters.find(item => item.label === character.label);
+    const current = find(label);
     if (current) showLook(current);
 }
 
@@ -127,10 +135,19 @@ export function press(button) {
     return undefined;
 }
 
+/** 그림을 받는 버튼. left 는 그림을 모르는 카드의 수다. 받을 것이 없으면 숨기고, 초점이 있었으면 제목으로 옮긴다. */
+export function showFilling(left, isFilling) {
+    const button = picker.querySelector(".fill-looks");
+    if (!button) return;
+    const hadFocus = document.activeElement === button;
+    button.hidden = left === 0;
+    button.textContent = isFilling ? `멈추기 · ${left}명 남음` : `캐릭터 그림 채우기 · ${left}명`;
+    if (hadFocus && button.hidden) picker.querySelector("h2").focus({ preventScroll: true });
+}
+
 function showLook({ label, card }) {
     if (!looks.has(label)) return;
-    const look = Object.assign(card.querySelector(".look"), looks.get(label));
-    look.hidden = false;
+    Object.assign(card.querySelector(".look"), { src: looks.get(label), hidden: false });
     card.querySelector(".job").hidden = true;
 }
 

@@ -17,7 +17,7 @@ const screens = ["key-setup", "load-failed", "loading", "offline", "list-failed"
 const AWAY = 5 * 60 * 1000;
 
 /** 첫 화면에는 쓰지 않는 모듈. 키가 있을 때, 처음 열 때 받는다. */
-let character, enhancement;
+let character, looks, enhancement;
 /** 받는 중인 캐릭터 목록. 새로 부르면 앞의 것을 버린다. */
 let syncing;
 /** 목록이 없는 동안 고르기 대신 보일 화면. */
@@ -34,6 +34,7 @@ const isAtEnhancement = () => document.body.dataset.screen === "enhancement";
 function show(id) {
     for (const screen of screens) screen.hidden = screen.id !== id;
     document.body.dataset.screen = id;
+    if (id !== "picker") looks?.stop();
     enhancementButton.ariaCurrent = isAtEnhancement() ? "true" : null;
     window.scrollTo(0, 0);
 }
@@ -77,8 +78,11 @@ function goTo(place) {
 }
 
 function openPicker(world) {
+    // 누른 월드의 그림만 받는다.
+    looks.stop();
     show("picker");
     picker.showWorld(world);
+    looks.show(picker);
     remember({ screen: "picker" });
 }
 
@@ -98,8 +102,10 @@ function openCharacter(chosen, page, day) {
     character.open(chosen, {
         page, day,
         onPage: (page, day) => remember({ screen: "character", label: chosen.label, page, day }),
-        onBasic: (name, level) => picker.setBasic(chosen, name, level),
-        onLook: look => picker.setLook(chosen, look),
+        onBasic: basic => {
+            picker.setBasic(chosen, basic);
+            looks.remember(chosen, basic);
+        },
         onRejectedKey: forgetKey,
     });
 }
@@ -114,11 +120,11 @@ async function sync() {
     libraryError.textContent = "";
     if (isFirst) showEmpty("loading");
     removals ??= openRemovals();
-    const loading = load(import("./character.js"));
+    const loading = load(Promise.all([import("./character.js"), import("./looks.js")]));
     try {
         const { numbered, ocids } = withoutIdentifiers(await callNexon("character/list", mine.signal));
         const [content, labels] = await Promise.all([render("characters", numbered, mine.signal), Promise.all(ocids.map(labelOf))]);
-        character = await loading;
+        [character, looks] = await loading ?? [];
         if (syncing !== mine) return;
         if (!character) {
             if (isAtEnhancement()) libraryError.textContent = messageOf(notLoaded());
@@ -131,6 +137,7 @@ async function sync() {
             character.close();
             showEmpty("no-characters");
         } else if (isFirst ? !isAtEnhancement() : document.body.dataset.screen === "character" && !picker.openedCharacter()) goTo(history.state);
+        else if (document.body.dataset.screen === "picker") looks.show(picker);
     } catch (error) {
         if (syncing !== mine) return;
         if (error.isKeyRejected) {
@@ -144,6 +151,22 @@ async function sync() {
         }
     } finally {
         if (syncing === mine) syncButton.disabled = false;
+    }
+}
+
+/** 받는 중에 누르면 멈춘다. */
+async function fillLooks() {
+    libraryError.textContent = "";
+    if (looks.isFilling()) {
+        looks.stop();
+        looks.show(picker);
+        return;
+    }
+    try {
+        await looks.fill(picker);
+    } catch (error) {
+        if (error.isKeyRejected) forgetKey(error.message);
+        else libraryError.textContent = messageOf(error);
     }
 }
 
@@ -161,6 +184,7 @@ function forgetKey(reason = "") {
     syncing = undefined;
     removeKey();
     character?.close();
+    looks?.forget();
     picker.clear();
     enhancement?.clear();
     history.replaceState(null, "");
@@ -235,8 +259,15 @@ element("worlds").addEventListener("click", event => {
 });
 element("picker").addEventListener("click", event => {
     const button = event.target.closest("[data-action]");
-    const chosen = button && picker.press(button);
+    if (!button) return;
+    if (button.dataset.action === "fill") {
+        fillLooks();
+        return;
+    }
+    const chosen = picker.press(button);
     if (chosen) openCharacter(chosen);
+    // 숨긴 캐릭터를 펼치거나 다시 보이면 놓인 카드가 바뀐다.
+    else looks.show(picker);
 });
 for (const button of [syncButton, ...document.querySelectorAll("[data-action=sync]")]) button.addEventListener("click", sync);
 
@@ -253,6 +284,11 @@ document.addEventListener("visibilitychange", () => {
 async function dropOldDays() {
     if ((await indexedDB.databases()).length > 0) await (await import("./days.js")).dropExpired();
 }
+
+// 다른 창에서 다시 보이게 한 캐릭터는 picker.js 가 이미 카드로 놓았다.
+window.addEventListener("storage", ({ key }) => {
+    if (key === "choices" && document.body.dataset.screen === "picker") looks.show(picker);
+});
 
 window.addEventListener("popstate", ({ state }) => {
     if (hasKey()) goTo(state);
