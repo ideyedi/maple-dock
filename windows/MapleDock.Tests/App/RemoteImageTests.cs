@@ -1,11 +1,17 @@
 using System.Net;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App.Characters;
+using MapleDock.App.Hexa;
+using MapleDock.App.Settings;
 using MapleDock.App.Shared;
+using MapleDock.Core.Models;
 using MapleDock.Core.Storage;
+using SkiaSharp;
 
 namespace MapleDock.Tests.App;
 
@@ -62,6 +68,58 @@ public class RemoteImageTests
         }
     }
 
+    [AvaloniaTheory]
+    // 받은 그림은 시험끼리도 함께 쓰므로 보스를 달리한다.
+    [InlineData("벨로나", true), InlineData("유피테르", false)]
+    public async Task 받지_못한_보스_그림은_일정을_다시_거를_때_다시_받는다(string boss, bool byFilter)
+    {
+        var before = RemoteImage.Client;
+        using var picture = new SKBitmap(400, 400);
+        using var data = picture.Encode(SKEncodedImageFormat.Png, 90);
+        var server = new ImageServer(data.ToArray()) { IsDown = true };
+        RemoteImage.Client = RemoteImage.CreateClient(server);
+        var scheduler = new CharacterScheduler([], [], [new(boss, null, "hard", "bossWeekly", null, true, null, null, null, false)], 0, 12);
+        var window = new Window { Width = 1000, Height = 700, Content = new SchedulerView { DataContext = new SchedulerModel(scheduler, null, new AppSettings()) } };
+        try
+        {
+            window.Show();
+            await Settle();
+            var portrait = window.GetVisualDescendants().OfType<BossPortrait>().Single();
+            Assert.Equal((1, true), (server.Calls, portrait.Source is null));
+
+            server.IsDown = false;
+            Press();
+            await Settle();
+            Assert.Equal((2, false), (server.Calls, portrait.Source is null));
+            // 받은 것은 다시 받지 않는다.
+            Press();
+            await Settle();
+            Assert.Equal((2, false), (server.Calls, portrait.Source is null));
+        }
+        finally
+        {
+            window.Close();
+            RemoteImage.Client = before;
+        }
+
+        void Press()
+        {
+            var button = window.GetVisualDescendants().OfType<Button>().Single(button => byFilter ? button.Tag is BossFilter.Remaining : button is CheckBox);
+            button.Focus();
+            window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        }
+
+        async Task Settle()
+        {
+            for (var i = 0; i < 20; i++)
+            {
+                await Task.Delay(10, TestContext.Current.CancellationToken);
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
+    }
+
     /// <summary>넥슨은 캐릭터 그림을 주지 못하면 빈 그림의 주소로 돌린다(308). 주소가 있어도 그림은 없다.</summary>
     [AvaloniaTheory]
     [InlineData("비숍", "", "캐릭터"), InlineData("비숍", "/look", "직업"), InlineData("은월", "/", "그림 없음")]
@@ -104,6 +162,7 @@ public class RemoteImageTests
     private sealed class ImageServer(byte[] body) : HttpMessageHandler
     {
         public int Calls { get; private set; }
+        public bool IsDown { get; set; }
 
         /// <summary>경로가 이것으로 시작하면 다른 주소로 돌린다. 비어 있으면 돌리지 않는다.</summary>
         public string Redirected { get; init; } = "";
@@ -112,6 +171,7 @@ public class RemoteImageTests
         {
             Calls++;
             await Task.Yield();
+            if (IsDown) throw new HttpRequestException();
             if (Redirected.Length > 0 && request.RequestUri!.AbsolutePath.StartsWith(Redirected, StringComparison.Ordinal))
             {
                 return new HttpResponseMessage(HttpStatusCode.PermanentRedirect) { Headers = { Location = new Uri("https://open.api.nexon.com/static/empty_img.png") } };

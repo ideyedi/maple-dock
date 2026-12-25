@@ -16,7 +16,7 @@
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
         <Button Grid.Column="2" x:Name="BossButton" Classes="ghost" Content="보스컷" Click="OnShowBoss"
                 ToolTip.Tip="아래의 보스로 내려갑니다" IsVisible="{Binding HasBossCut}" />
-        <CheckBox Content="인게임 등록 항목만 보기" IsChecked="{Binding RegisteredOnly}" />
+        <CheckBox Content="인게임 등록 항목만 보기" IsChecked="{Binding RegisteredOnly}" Click="OnFiltered" />
         <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding CrystalSummary}"
                    VerticalAlignment="Center" IsVisible="{Binding HasCrystalSummary}" />
       </Grid>
