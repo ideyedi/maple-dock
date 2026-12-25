@@ -17,12 +17,18 @@ public sealed class BossPortrait : Image
     // Image 의 스타일을 그대로 쓴다.
     protected override Type StyleKeyOverride => typeof(Image);
 
-    protected override async void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
         if (change.Property != BossProperty) return;
         Source = null;
-        if (Boss is not { } boss) return;
+        LoadIfMissing();
+    }
+
+    /// <summary>아직 그림이 없으면 받는다. 전에 받지 못한 것도 다시 받는다.</summary>
+    public async void LoadIfMissing()
+    {
+        if (Source is not null || Boss is not { } boss) return;
         var face = await BossArt.Load(boss);
         // 받는 사이에 다른 보스로 바뀌었으면 버린다.
         if (Boss == boss) Source = face;

@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using MapleDock.App.Shared;
 
 namespace MapleDock.App.Hexa;
 
@@ -23,6 +25,13 @@ public sealed partial class SchedulerView : UserControl
         if (this.DataContext is SchedulerModel model && sender is Button { Tag: BossFilter filter })
         {
             model.SelectBossFilterCommand.Execute(filter);
+            OnFiltered(sender, e);
         }
+    }
+
+    /// <summary>걸러도 칸은 그대로 남으므로, 받지 못한 얼굴은 여기서 다시 받는다.</summary>
+    private void OnFiltered(object? sender, RoutedEventArgs e)
+    {
+        foreach (var portrait in SectionList.GetVisualDescendants().OfType<BossPortrait>().Where(portrait => portrait.IsEffectivelyVisible)) portrait.LoadIfMissing();
     }
 }

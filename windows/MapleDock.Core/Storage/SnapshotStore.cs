@@ -58,7 +58,23 @@ public sealed partial class SnapshotStore : IDisposable
     /// <summary>날짜별 기록을 쓸 때마다 오른다. 읽은 뒤로 그대로면 다시 읽어도 같은 값이 나온다.</summary>
     public int RecordRevision => Volatile.Read(ref recordRevision);
 
-    public Task<LatestSnapshot<T>?> LatestAsync<T>(CharacterResource<T> resource, string ocid) => Run(() =>
+    public Task<LatestSnapshot<T>?> LatestAsync<T>(CharacterResource<T> resource, string ocid) => Run(() => Latest(resource, ocid));
+
+    /// <summary>한 캐릭터의 최신 값 여럿을 한 번에 읽는다. 읽는 사이에 쓰지 못하므로, 먼저 읽은 것이 뒤에 온 새 값을 덮지 않는다.</summary>
+    public Task<T> ReadLatestAsync<T>(string ocid, Func<LatestReader, T> read) => Run(() => read(new LatestReader(this, ocid)));
+
+    /// <summary><see cref="ReadLatestAsync"/> 안에서만 쓴다.</summary>
+    public readonly struct LatestReader
+    {
+        private readonly SnapshotStore store;
+        private readonly string ocid;
+
+        internal LatestReader(SnapshotStore store, string ocid) => (this.store, this.ocid) = (store, ocid);
+
+        public LatestSnapshot<T>? Latest<T>(CharacterResource<T> resource) => store.Latest(resource, ocid);
+    }
+
+    private LatestSnapshot<T>? Latest<T>(CharacterResource<T> resource, string ocid)
     {
         if (decodedLatest.TryGetValue((ocid, resource.Name), out var decoded)) return (LatestSnapshot<T>)decoded;
         var snapshot = database.FirstRow(
@@ -69,7 +85,7 @@ public sealed partial class SnapshotStore : IDisposable
             ("$ocid", ocid), ("$resource", resource.Name));
         if (snapshot is not null) decodedLatest[(ocid, resource.Name)] = snapshot;
         return snapshot;
-    });
+    }
 
     /// <summary>보여 줄 것이 있는 최신 값이 저장돼 있는가. 풀리지 않는 값은 없는 것으로 본다.</summary>
     internal Task<bool> HasContentAsync<T>(CharacterResource<T> resource, string ocid) => Run(() => database.FirstRow(

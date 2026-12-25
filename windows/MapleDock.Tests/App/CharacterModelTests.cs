@@ -679,6 +679,165 @@ public class CharacterModelTests : StoreTests
         Task Save<T>(CharacterResource<T> resource, string body, int daysAgo) => store.SaveLatestAsync(Stub.Utf8(body), resource, "a", now.AddDays(-daysAgo));
     }
 
+    private const string Schedule = """{"boss_contents":[{"content_name":"시험 보스","now_count":0}]}""";
+
+    private static string BasicOf(int level, string job = "아란") =>
+        $$"""{"character_name":"시험","world_name":"스카니아","character_class":"{{job}}","character_level":{{level}}}""";
+
+    /// <summary>개요와 다른 탭에 쓰는 것을 모두 받아 둔다.</summary>
+    private static async Task SaveAll(SnapshotStore store, DateTimeOffset at, int level = 250, string? broken = null)
+    {
+        await Save(CharacterResource.Basic, BasicOf(level));
+        await Save(CharacterResource.Stat, Stub.FixtureText("stat"), """{"final_stat":"-"}""");
+        await Save(CharacterResource.ItemEquipment, FullGear);
+        await Save(CharacterResource.SymbolEquipment, """{"symbol":[{"symbol_name":"아케인심볼 : 가","symbol_force":10}]}""", """{"symbol":"-"}""");
+        await Save(CharacterResource.HexaMatrix, "{}");
+        await Save(CharacterResource.HexaMatrixStat, "{}");
+        await Save(CharacterResource.HyperStat, HyperStat);
+        await Save(CharacterResource.Ability, NoAbility);
+        await Save(CharacterResource.SetEffect, """{"set_effect":[]}""");
+        await Save(CharacterResource.Scheduler, Schedule, """{"boss_contents":"-"}""");
+        await Save(CharacterResource.PetEquipment, "{}");
+        await Save(CharacterResource.CashItemEquipment, "{}");
+
+        Task Save<T>(CharacterResource<T> resource, string body, string wrong = "") =>
+            store.SaveLatestAsync(Stub.Utf8(resource.Name == broken ? wrong : body), resource, "a", at);
+    }
+
+    /// <summary>보인 개요를 차례로 모은다.</summary>
+    private static List<OverviewModel> Shown(CharacterModel model)
+    {
+        var shown = new List<OverviewModel>();
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(CharacterModel.PageContent) && model.PageContent is OverviewModel now && !shown.Contains(now)) shown.Add(now);
+        };
+        return shown;
+    }
+
+    private static int? Level(CharacterModel model) => (model.ActiveBasic ?? model.Basic?.Value)?.Level;
+
+    [AvaloniaFact]
+    public async Task 저장된_것을_열거나_다시_읽을_때_개요를_한_번만_만든다()
+    {
+        var store = Open();
+        await SaveAll(store, DateTimeOffset.UtcNow.AddMinutes(-2));
+        var server = Replying();
+        var model = await Model(server, store);
+        var shown = Shown(model);
+        var names = new List<string?>();
+        model.PropertyChanged += (_, e) => names.Add(e.PropertyName);
+        await model.OpenAsync();
+        Assert.Same(Assert.Single(shown), model.PageContent);
+        // 목록은 이 이름을 보고 다시 읽는다.
+        Assert.Single(names, nameof(CharacterModel.Basic));
+
+        await SaveAll(store, DateTimeOffset.UtcNow.AddMinutes(-1), level: 251);
+        await model.ReloadAsync();
+        Assert.Equal(2, shown.Count);
+        Assert.Same(shown[1], model.PageContent);
+        Assert.Equal(251, Level(model));
+        Assert.Empty(server.Requests);
+    }
+
+    [AvaloniaTheory]
+    // 개요에 꼭 있어야 하는 것이면 알리고, 곁들이는 것이면 알리지 않고 넘어간다.
+    [InlineData("stat", true), InlineData("symbol-equipment", false), InlineData("scheduler", false)]
+    public async Task 저장된_것_하나를_읽지_못해도_나머지는_보인다(string broken, bool isNoticed)
+    {
+        var store = Open();
+        await SaveAll(store, DateTimeOffset.UtcNow, broken: broken);
+        var server = Replying();
+        var model = await Model(server, store);
+        await model.OpenAsync();
+        Assert.Equal(isNoticed, model.Notice is not null);
+        Assert.Empty(server.Requests);
+        Assert.Equal(broken, Assert.Single(new (string Name, object? Value)[]
+        {
+            ("basic", model.Basic), ("stat", model.Stat), ("item-equipment", model.Equipment), ("symbol-equipment", model.Symbols), ("hexamatrix", model.HexaMatrix),
+            ("hexamatrix-stat", model.HexaStat), ("hyper-stat", model.HyperStat), ("ability", model.Ability), ("set-effect", model.SetEffect),
+            ("scheduler", model.Scheduler), ("pet-equipment", model.Pets), ("cashitem-equipment", model.Cash),
+        }, item => item.Value is null).Name);
+    }
+
+    [AvaloniaFact]
+    public async Task 닉네임으로_더한_캐릭터는_저장된_일정이_풀리지_않아도_알리지_않는다()
+    {
+        var store = Open();
+        await SaveAll(store, DateTimeOffset.UtcNow, broken: "scheduler");
+        var model = await Model(Replying(), store);
+        model.IsManual = true;
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        Assert.Null(model.Notice);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, false), InlineData(true, true), InlineData(false, false), InlineData(false, true)]
+    public async Task 읽는_사이_누구의_캐릭터인지_밝혀지면_일정은_그것을_따른다(bool isManual, bool isReloading)
+    {
+        var store = Open();
+        await SaveAll(store, DateTimeOffset.UtcNow);
+        var model = await Model(Replying(), store);
+        model.IsManual = !isManual;
+        if (isReloading) await model.OpenAsync();
+        using var release = new ManualResetEventSlim();
+        var busy = store.ReadLatestAsync("a", _ => release.Wait(TimeSpan.FromSeconds(5)));
+        var reading = isReloading ? model.ReloadAsync() : model.OpenAsync();
+        model.IsManual = isManual;
+        release.Set();
+        await reading;
+        Assert.True(await busy);
+        Assert.Equal(isManual, model.Scheduler is null);
+    }
+
+    [AvaloniaFact]
+    public async Task 받는_사이_저장된_것을_다시_읽어도_새로_받은_값이_남는다()
+    {
+        var store = Open();
+        await SaveAll(store, DateTimeOffset.UtcNow.AddMinutes(-20));
+        using var held = new Held("stat");
+        var model = await Model(Replying(name => name == "basic" ? (200, BasicOf(260, "비숍")) : held.Reply(name)), store);
+        await model.OpenAsync();
+        var refreshing = model.RefreshCommand.ExecuteAsync(null);
+        await Until(() => held.IsAsked);
+        var reloading = model.ReloadAsync();
+        held.Release();
+        await Task.WhenAll(refreshing, reloading);
+        Assert.Equal(260, Level(model));
+        Assert.Equal("비숍", Assert.IsType<OverviewModel>(model.PageContent).Banner.Job);
+        await model.ReloadAsync();
+        Assert.Equal(260, Level(model));
+    }
+
+    [AvaloniaFact]
+    public async Task 이날_보기를_오가도_옛_값이_남지_않는다()
+    {
+        var store = Open();
+        await SaveAll(store, DateTimeOffset.UtcNow.AddMinutes(-2));
+        var day = GameDate.Containing(DateTimeOffset.UtcNow.AddDays(-10));
+        await store.SaveRecordAsync(Stub.Utf8(BasicOf(240)), CharacterResource.Basic, "a", day);
+        await store.SaveRecordAsync(Stub.Fixture("stat"), CharacterResource.Stat, "a", day);
+        await store.SaveRecordAsync(Stub.Utf8(FullGear), CharacterResource.ItemEquipment, "a", day);
+        var model = await Model(Replying(), store);
+        await model.OpenAsync();
+        var today = model.PageContent;
+        await model.ShowDayAsync(day);
+        var then = Assert.IsType<OverviewModel>(model.PageContent);
+        Assert.Equal((240, false), (Level(model), then.HasDiagnostics));
+
+        // 그날을 보는 사이에 온 새 값은 그날의 화면을 바꾸지 않고, 돌아오면 보인다.
+        await SaveAll(store, DateTimeOffset.UtcNow.AddMinutes(-1), level: 251);
+        await model.ReloadAsync();
+        Assert.Equal(240, Level(model));
+        await model.ShowDayAsync(null);
+        Assert.Equal(251, Level(model));
+        Assert.NotSame(today, model.PageContent);
+        Assert.True(Assert.IsType<OverviewModel>(model.PageContent).HasDiagnostics);
+        await model.ShowDayAsync(day);
+        Assert.Equal(240, Level(model));
+    }
+
     private static IEnumerable<string> Diagnostics(CharacterModel model) =>
         Assert.IsType<OverviewModel>(model.Overview).Diagnostics.Select(row => row.Title);
 
