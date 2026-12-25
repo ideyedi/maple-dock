@@ -107,12 +107,12 @@ public sealed record BossCut(long Low, long High, BossVerdict Verdict)
     private static double Minutes(double load, double power, DopingKind doping, (double Scale, double Growth) fit) =>
         Math.Exp(fit.Scale) * load / 6000 / Gain(doping, power) / Math.Pow(power / 6000, fit.Growth);
 
-    /// <summary>도핑의 효과가 전투력에 따라 조금씩 달라 되풀이해 맞춘다.</summary>
+    /// <summary>도핑의 효과가 전투력에 따라 조금씩 달라 되풀이해 맞춘다. 돌려준 값이면 제한 시간 안이 되게 올린다.</summary>
     private static long Required(double load, int limit, DopingKind doping, (double Scale, double Growth) fit)
     {
         var power = 6000d;
         for (var round = 0; round < 30; round++) power = 6000 * Math.Pow(Math.Exp(fit.Scale) * load / 6000 / Gain(doping, power) / limit, 1 / fit.Growth);
-        return (long)(power * 10_000);
+        return (long)Math.Ceiling(power * 10_000);
     }
 
     /// <param name="power">전투력(만).</param>

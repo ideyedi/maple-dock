@@ -31,6 +31,9 @@ public static class Endpoint
 
     public static Endpoint<CharacterId> CharacterId(string name) => new("id", Models.CharacterId.Read, ("character_name", name));
 
+    /// <summary>홈페이지의 이벤트, 업데이트, 공지. 캐릭터나 계정과 상관없다.</summary>
+    public static Endpoint<NoticeList> Notices(NoticeSection section) => new(section.Name, section.Read);
+
     /// <summary>날짜를 생략하면 최신 값이 온다. 오늘 날짜를 넣으면 오류가 난다.</summary>
     public static Endpoint<T> Character<T>(CharacterResource<T> resource, string ocid, GameDate? date = null)
     {

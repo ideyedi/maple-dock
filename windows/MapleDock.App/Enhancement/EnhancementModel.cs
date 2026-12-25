@@ -68,6 +68,7 @@ internal sealed partial class EnhancementModel : ObservableObject
         {
             if (isUpdatingChoices || value is null || value.Name == selectedCharacter) return;
             selectedCharacter = value.Name;
+            Notice = null;
             OnPropertyChanged();
             _ = LoadAsync();
         }
@@ -97,15 +98,14 @@ internal sealed partial class EnhancementModel : ObservableObject
     [ObservableProperty]
     public partial bool CanFetch { get; private set; }
 
+    /// <summary>받기가 멈추거나 실패한 까닭. 기간이나 캐릭터, 키를 바꾸거나 다시 받을 때까지 남긴다.</summary>
     [ObservableProperty]
     public partial string? Notice { get; private set; }
 
     [ObservableProperty]
     public partial bool HasStatistics { get; private set; }
 
-    [ObservableProperty]
-    public partial bool IsEmpty { get; private set; }
-
+    /// <summary>보일 숫자가 없을 때의 안내. 없으면 null.</summary>
     [ObservableProperty]
     public partial Guide? EmptyGuide { get; private set; }
 
@@ -151,11 +151,14 @@ internal sealed partial class EnhancementModel : ObservableObject
         BuildPeriodTabs();
         this.access.PropertyChanged += async (_, change) =>
         {
+            // 키를 지우거나 바꿨으면 이어서 받을 것이 없다.
+            Notice = null;
             if (change.PropertyName == nameof(ApiAccess.KeyRevision)) await LoadAsync();
             SyncFetchControl();
         };
     }
 
+    [RelayCommand]
     public async Task LoadAsync()
     {
         var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
@@ -166,6 +169,7 @@ internal sealed partial class EnhancementModel : ObservableObject
             if (account is null)
             {
                 Clear();
+                EmptyGuide = Guide.ForKey(access.KeyState);
                 SyncFetchControl();
                 return;
             }
@@ -191,12 +195,13 @@ internal sealed partial class EnhancementModel : ObservableObject
 
             Plan = plan;
             ApplyStatistics(stats, breakdown, first, last, plan.CallCount == 0);
-            Notice = null;
         }
         catch (Exception error)
         {
             Clear();
-            Notice = ErrorMessage.For(error);
+            EmptyGuide = error is OpenApiException { Failure: OpenApiFailure.Network }
+                ? Guide.Offline(LoadCommand)
+                : new Guide("강화 이력을 불러오지 못했습니다", ErrorMessage.For(error), Action: new GuideAction("다시 받기", LoadCommand));
         }
         SyncFetchControl();
     }
@@ -206,6 +211,7 @@ internal sealed partial class EnhancementModel : ObservableObject
     {
         if (Period == period) return;
         Period = period;
+        Notice = null;
         BuildPeriodTabs();
         await LoadAsync();
     }
@@ -236,21 +242,22 @@ internal sealed partial class EnhancementModel : ObservableObject
             ProgressValue = finished;
             ProgressText = $"{finished} / {plan.CallCount}건";
         });
+        string? text = null;
         try
         {
             await loader.LoadEnhancementsAsync(plan, reporter, token);
         }
         catch (OperationCanceledException)
         {
-            Notice = "멈췄습니다. 다시 누르면 남은 날부터 이어집니다.";
+            text = "멈췄습니다. 다시 누르면 남은 날부터 이어집니다.";
         }
         catch (OpenApiException error) when (error.Failure == OpenApiFailure.DailyLimitReached)
         {
-            Notice = "새로고침에 쓸 몫을 남기고 오늘의 호출을 다 썼습니다. 내일 남은 날부터 이어서 받을 수 있습니다.";
+            text = "새로고침에 쓸 몫을 남기고 오늘의 호출을 다 썼습니다. 내일 남은 날부터 이어서 받을 수 있습니다.";
         }
         catch (Exception error)
         {
-            Notice = ErrorMessage.For(error) + " 받은 날까지는 저장했습니다.";
+            text = ErrorMessage.For(error) + " 받은 날까지는 저장했습니다.";
         }
         finally
         {
@@ -258,6 +265,8 @@ internal sealed partial class EnhancementModel : ObservableObject
             cancellation = null;
             IsFetching = false;
             if (access.Client is null || access.Client == client) await LoadAsync();
+            // 그사이 키를 지우거나 바꿨으면 이어서 받을 것이 없다.
+            if (access.Client == client) Notice = text;
             SyncFetchControl();
         }
     }
@@ -279,7 +288,6 @@ internal sealed partial class EnhancementModel : ObservableObject
         isUpdatingChoices = false;
         Plan = null;
         HasStatistics = false;
-        IsEmpty = false;
         StarforceRows = [];
         PotentialRows = [];
         Tiles = [];
@@ -292,13 +300,12 @@ internal sealed partial class EnhancementModel : ObservableObject
     private void ApplyStatistics(EnhancementStatistics stats, EnhancementBreakdown breakdown, GameDate first, GameDate last, bool isComplete)
     {
         var empty = stats.Starforce.Count == 0 && stats.Potential.Count == 0 && stats.ScrollTries == 0;
-        IsEmpty = empty;
         HasStatistics = !empty;
+        EmptyGuide = !empty ? null
+            : isComplete ? new Guide("이 기간에는 강화하지 않았습니다")
+            : Guide.ForKey(access.KeyState) ?? new Guide("받아 둔 강화 이력이 없습니다", "위의 이력 받기를 누르면 어제까지의 이력을 받아 옵니다.", GuideArt.History);
         if (empty)
         {
-            EmptyGuide = isComplete
-                ? new Guide("이 기간에는 강화하지 않았습니다")
-                : new Guide("받아 둔 강화 이력이 없습니다", "위의 이력 받기를 누르면 어제까지의 이력을 받아 옵니다.", GuideArt.History);
             // 앞서 보던 기간의 표가 빈 안내 옆에 남지 않게 한다.
             (Tiles, CharacterRows, DayBars, ShowsCharacterRows) = ([], [], [], false);
             return;

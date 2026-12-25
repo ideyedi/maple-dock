@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MapleDock.App.Hexa;
 using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
 
@@ -32,6 +33,10 @@ internal sealed partial class AppSettings
 
     /// <summary>창을 닫을 때의 자리와 크기. 처음 켜면 null.</summary>
     public WindowPlacement? Window { get; set; }
+
+    /// <summary>일정 탭의 "인게임 등록 항목만 보기"와 보스 필터. 모든 캐릭터가 함께 쓴다.</summary>
+    public bool RegisteredOnly { get; set; }
+    public BossFilter BossFilter { get; set; }
 
     /// <summary>캐릭터 옆에 웹 옥션을 나란히 열어 두었는지.</summary>
     public bool IsAuctionSplit { get; set; }

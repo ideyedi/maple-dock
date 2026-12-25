@@ -3,7 +3,7 @@ import { recentDays } from "./enhancement-history.js";
 import { watchGear } from "./equipment.js";
 import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
-import { callNexon, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable } from "./nexon.js";
+import { callNexon, fetchedText, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable } from "./nexon.js";
 import { dueResponses, isToday, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
 
@@ -460,8 +460,6 @@ function fetchedAt({ drawn, skills }, page) {
     const times = dated.filter(name => name in drawn[page]).map(name => drawn[page][name].time);
     return times.length > 0 ? new Date(Math.min(...times)) : undefined;
 }
-
-const fetchedText = time => `${time.getMonth() + 1}월 ${time.getDate()}일 ${[time.getHours(), time.getMinutes()].map(number => String(number).padStart(2, "0")).join(":")} 조회`;
 
 function update() {
     const { page, responses, drawn, skills, urgent, fetching, importing, error, brief } = view;

@@ -222,6 +222,9 @@ async function pause(milliseconds, signals) {
 /** 받은 적이 없으면(undefined) 거짓이다. */
 export const isRecent = (time, now = Date.now()) => now - time < UPDATE_INTERVAL;
 
+/** 화면에 적는 조회 시각. */
+export const fetchedText = time => `${time.getMonth() + 1}월 ${time.getDate()}일 ${[time.getHours(), time.getMinutes()].map(number => String(number).padStart(2, "0")).join(":")} 조회`;
+
 /**
  * 한꺼번에 부르고(보내는 때는 callNexon 이 정한다) 결과는 names 의 차례로 하나씩 take 에 넘긴다.
  * 그 자료만의 오류면 나머지를 마저 받는다. 계속해도 소용없는 오류면 아직 보내지 않은 것을 그만두고, 보낸 것까지만 받는다.

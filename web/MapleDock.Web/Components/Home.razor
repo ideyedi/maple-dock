@@ -36,6 +36,7 @@
         <div id="worlds"></div>
         <div id="tools" hidden>
             <p class="heading">도구</p>
+            <button type="button" id="open-news" class="row"><img src="@Assets["menu/news.png"]" alt="" width="22" height="22" loading="lazy">소식</button>
             <button type="button" id="open-enhancement" class="row"><img src="@Assets["menu/enhancement.png"]" alt="" width="22" height="22" loading="lazy">강화 통계</button>
             <button type="button" id="forget-key" class="row"><LineIcon Name="LockIcon" />키 지우기</button>
             <div id="forget-confirm" role="group" aria-labelledby="forget-question" hidden>
@@ -120,6 +121,18 @@
             <Guide Id="page-empty" Title="아직 불러온 정보가 없습니다" />
             <Guide Id="page-offline" Title="연결하지 못했습니다" Text="네트워크를 확인하고 다시 받아 주세요." Image="@Assets["empty/offline.webp"]" Action="다시 받기" ActionName="refresh" />
         </section>
+        @* 카드는 서버가 그린 조각을 news.js 가 끼운다. 알림의 글은 데스크톱과 같은 것을 미리 적어 둔다. *@
+        <section id="news" aria-labelledby="news-title" hidden>
+            <header class="tool-head">
+                <h2 id="news-title" tabindex="-1">소식</h2>
+                <p class="muted">@NoticeList.Subtitle</p>
+                <span id="news-time" class="secondary number"></span>
+                <button type="button" id="refresh-news" class="ghost"><LineIcon Name="RefreshIcon" /><span>새로고침</span></button>
+            </header>
+            <p id="news-notice" role="alert" data-partly-failed="@NoticeList.PartlyFailed" data-still-recent="@NoticeList.StillRecent" hidden></p>
+            <div class="tool-body scroll" id="news-cards" hidden></div>
+            <Guide Id="news-loading" Title="소식을 불러오는 중" />
+        </section>
         <EnhancementPage />
     </main>
 </body>
@@ -130,9 +143,9 @@
     [Parameter, EditorRequired]
     public required string ModuleFolder { get; set; }
 
-    private const string Description = "NEXON Open API 키로 메이플스토리 캐릭터의 스탯, 장비, 스킬, 심볼, HEXA, 성장, 날짜별 기록, 만료일, 일정과 계정의 강화 통계를 봅니다.";
+    private const string Description = "NEXON Open API 키로 메이플스토리 캐릭터의 스탯, 장비, 스킬, 심볼, HEXA, 성장, 날짜별 기록, 만료일, 일정과 계정의 강화 통계, 홈페이지의 소식을 봅니다.";
 
-    /// <summary>app.js 가 처음부터 쓰는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 캐릭터와 강화 통계의 모듈은 app.js 가, 성장과 기록의 모듈은 character.js 가 쓸 때 받는다.</summary>
+    /// <summary>app.js 가 처음부터 쓰는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 캐릭터, 소식, 강화 통계의 모듈은 app.js 가, 성장과 기록의 모듈은 character.js 가 쓸 때 받는다.</summary>
     private static readonly string[] Modules = ["nexon.js", "fragments.js", "choices.js", "picker.js"];
 
     /// <summary>탭의 차례와, 받는 중과 아직 없을 때의 안내. 데스크톱과 같다.</summary>

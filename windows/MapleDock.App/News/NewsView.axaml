@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="using:MapleDock.Core.Models"
+             xmlns:news="using:MapleDock.App.News"
+             xmlns:shared="using:MapleDock.App.Shared"
+             x:Class="MapleDock.App.News.NewsView"
+             x:DataType="news:NewsModel">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="news:NewsCard">
+      <Border Classes="panel" Padding="0" ClipToBounds="True">
+        <StackPanel>
+          <TextBlock Classes="section" Text="{Binding Title}" Margin="16,16,16,12" />
+          <TextBlock Classes="secondary" Text="{Binding Text}" Margin="16,0,16,16"
+                     IsVisible="{Binding Text, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <ItemsControl ItemsSource="{Binding Rows}" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+    <DataTemplate DataType="models:NoticeRow">
+      <!-- 열 주소가 없는 줄은 글자로만 보인다. -->
+      <HyperlinkButton Classes="row" Theme="{StaticResource {x:Type Button}}" NavigateUri="{Binding Page}"
+                       IsHitTestVisible="{Binding Page, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Focusable="{Binding Page, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+          <StackPanel Spacing="3" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Title}" FontWeight="Medium" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+            <TextBlock Classes="secondary number" FontSize="12" Text="{Binding DateText}" />
+          </StackPanel>
+          <TextBlock Grid.Column="1" Classes="number" Classes.soon="{Binding IsSoon}" FontWeight="SemiBold" Text="{Binding Badge}" VerticalAlignment="Center" />
+        </Grid>
+      </HyperlinkButton>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <UserControl.Styles>
+    <Style Selector="HyperlinkButton.row">
+      <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="16,10" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+    <Style Selector="HyperlinkButton.row /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+    </Style>
+    <Style Selector="HyperlinkButton.row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+    </Style>
+    <Style Selector="TextBlock.soon"><Setter Property="Foreground" Value="{StaticResource MapleBrush}" /></Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="16,16,16,0">
+      <WrapPanel ItemSpacing="12">
+        <TextBlock Classes="title" Text="소식" VerticalAlignment="Center" />
+        <TextBlock Classes="muted" Text="{x:Static models:NoticeList.Subtitle}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </WrapPanel>
+      <TextBlock Grid.Column="1" Classes="secondary number" FontSize="12" Text="{Binding FetchedText}" VerticalAlignment="Center" />
+      <Button Grid.Column="2" Classes="ghost" Command="{Binding RefreshCommand}" AutomationProperties.Name="{Binding RefreshText}" ToolTip.Tip="소식 다시 받기 (F5)">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <shared:LineIcon Data="{StaticResource RefreshIcon}" />
+          <TextBlock Text="{Binding RefreshText}" />
+        </StackPanel>
+      </Button>
+    </Grid>
+    <Border DockPanel.Dock="Top" Classes="banner" CornerRadius="8" Margin="16,8,16,0"
+            IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock FontSize="13" Text="{Binding Notice}" TextWrapping="Wrap" />
+    </Border>
+    <Panel>
+      <ContentControl Content="{Binding EmptyGuide}" />
+      <ScrollViewer IsVisible="{Binding EmptyGuide, Converter={x:Static ObjectConverters.IsNull}}">
+        <StackPanel Margin="16" Spacing="12">
+          <ContentControl Content="{Binding Events}" />
+          <Grid x:Name="Posts" ColumnSpacing="12" RowSpacing="12">
+            <ContentControl Content="{Binding Updates}" VerticalAlignment="Top" />
+            <ContentControl x:Name="NoticesCard" Content="{Binding Notices}" VerticalAlignment="Top" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="secondary" FontSize="12" Text="{x:Static models:NoticeList.Caution}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <HyperlinkButton Grid.Column="1" Theme="{StaticResource {x:Type Button}}" Content="홈페이지에서 보기" NavigateUri="{x:Static models:NoticeList.HomePage}"
+                             Foreground="{StaticResource PrimaryBrush}" FontSize="13" Padding="12,6" VerticalAlignment="Center" />
+          </Grid>
+        </StackPanel>
+      </ScrollViewer>
+    </Panel>
+  </DockPanel>
+</UserControl>

@@ -5,6 +5,7 @@ using MapleDock.App.Auction;
 using MapleDock.App.Characters;
 using MapleDock.App.Enhancement;
 using MapleDock.App.Growth;
+using MapleDock.App.News;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Update;
@@ -24,6 +25,7 @@ internal sealed partial class MainModel : ObservableObject
     private readonly AuctionModel auction;
     private readonly BackfillRunner backfill;
     private readonly EnhancementModel enhancement;
+    private readonly NewsModel news;
     private readonly CharacterPickerModel picker;
     private SidebarItem? selected;
     private bool showsHidden;
@@ -58,6 +60,7 @@ internal sealed partial class MainModel : ObservableObject
         this.auction = auction;
         this.backfill = backfill ?? new BackfillRunner(access, store);
         this.enhancement = enhancement ?? new EnhancementModel(access, store);
+        news = new NewsModel(access);
         Library = library;
         picker = new CharacterPickerModel(access, store, library);
         Update = update;
@@ -99,6 +102,7 @@ internal sealed partial class MainModel : ObservableObject
     /// </summary>
     public IReadOnlyList<PageItem> Pages { get; } =
     [
+        new(Destination.News, "소식"),
         new(Destination.Enhancement, "강화 통계"),
         new(Destination.Auction, "웹 옥션"),
         new(Destination.Settings, "설정"),
@@ -196,6 +200,9 @@ internal sealed partial class MainModel : ObservableObject
         _ = Update.CheckAutomaticallyAsync();
         await Library.LoadAsync();
         await access.LoadAsync();
+        // 키를 읽기 전에 열었으면 이제 보인다.
+        if (Detail == enhancement) _ = enhancement.LoadAsync();
+        if (Detail == news) _ = news.LoadAsync();
         if (access.KeyState == KeyState.Ready && Library.Characters.Count == 0) await Library.SyncAccountAsync();
         if (selected is null)
         {
@@ -216,11 +223,17 @@ internal sealed partial class MainModel : ObservableObject
         await RefreshOutdatedAsync(now);
     }
 
-    /// <summary>보고 있는 캐릭터를 새로 받는다(F5). 받을 수 없는 화면이면 false.</summary>
+    /// <summary>보고 있는 캐릭터나 소식을 새로 받는다(F5). 받을 수 없는 화면이면 false.</summary>
     public bool RefreshShown()
     {
-        if (IsAuctionOpen || Detail is not CharacterModel model || !model.RefreshCommand.CanExecute(null)) return false;
-        model.RefreshCommand.Execute(null);
+        var refresh = Detail switch
+        {
+            CharacterModel model => model.RefreshCommand,
+            NewsModel => news.RefreshCommand,
+            _ => null,
+        };
+        if (IsAuctionOpen || refresh is null || !refresh.CanExecute(null)) return false;
+        refresh.Execute(null);
         return true;
     }
 
@@ -363,6 +376,8 @@ internal sealed partial class MainModel : ObservableObject
             ? new CharacterItem(character, ocid == settings.MainCharacterOcid)
             : null;
 
+    private bool IsManual(string ocid) => Library.Characters.Any(character => character.Ocid == ocid && character.Origin == CharacterOrigin.Manual);
+
     private void OnLibraryChanged(object? sender, PropertyChangedEventArgs change)
     {
         if (change.PropertyName == nameof(CharacterLibrary.Characters)) Rebuild();
@@ -423,6 +438,8 @@ internal sealed partial class MainModel : ObservableObject
         Items = [.. shown, .. hiddenShown];
         picker.Update(World, shown, hiddenShown, hidden.Count, showsHidden, ActiveCharacter?.Ocid);
         KeepSelection();
+        // 닉네임으로 추가한 캐릭터가 계정의 캐릭터로 밝혀지면 일정을 볼 수 있다.
+        if (Detail is CharacterModel model) model.IsManual = IsManual(model.Ocid);
         isRebuilding = false;
         if (Detail == picker) _ = picker.LoadImagesAsync();
         OnPropertyChanged(nameof(Selected));
@@ -463,6 +480,11 @@ internal sealed partial class MainModel : ObservableObject
             IsAuctionOpen = true;
             Detail = null;
         }
+        else if (item is PageItem { Destination: Destination.News })
+        {
+            Detail = news;
+            _ = news.LoadAsync();
+        }
         else if (item is PageItem { Destination: Destination.Enhancement })
         {
             Detail = enhancement;
@@ -478,7 +500,7 @@ internal sealed partial class MainModel : ObservableObject
     {
         Close();
         lastOcid = ocid;
-        var model = new CharacterModel(ocid, access, store, backfill) { AuctionCommand = ToggleAuctionSplitCommand };
+        var model = new CharacterModel(ocid, access, store, backfill) { AuctionCommand = ToggleAuctionSplitCommand, Settings = settings, IsManual = IsManual(ocid) };
         // 기본 정보를 새로 받으면 사이드바의 레벨·이름도 따라간다.
         model.PropertyChanged += (_, change) =>
         {
@@ -500,11 +522,9 @@ internal sealed partial class MainModel : ObservableObject
 
     private object EmptyGuide() => access.KeyState switch
     {
-        KeyState.Loading => new Guide("불러오는 중"),
         // 목록이나 키의 상태가 바뀌어도 쓰던 입력을 잃지 않게 보이던 것을 이어 쓴다.
         _ when NeedsKey => Detail as KeyForm ?? new KeyForm(access),
-        KeyState.Missing => new Guide("API 키를 넣어 주세요", "왼쪽 설정에서 NEXON Open API 키를 넣으면 계정의 캐릭터를 불러옵니다."),
-        KeyState.Unavailable => new Guide("저장된 키를 읽지 못했습니다", "설정에서 키를 다시 저장해 보세요."),
+        var state when Guide.ForKey(state) is { } guide => guide,
         _ when Library.Characters.Count > 0 => new Guide("캐릭터를 골라 주세요"),
         _ when Library.IsLoading => new Guide("캐릭터를 불러오는 중"),
         _ when Library.Failure == OpenApiFailure.Network => Guide.Offline(SyncCommand),

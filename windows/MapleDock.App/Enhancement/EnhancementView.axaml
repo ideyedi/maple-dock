@@ -52,7 +52,7 @@
         <TextBlock Classes="secondary" Text="{Binding Notice}" TextWrapping="Wrap"
                    IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-        <ContentControl Content="{Binding EmptyGuide}" Margin="0,24" IsVisible="{Binding IsEmpty}" />
+        <ContentControl Content="{Binding EmptyGuide}" Margin="0,24" IsVisible="{Binding EmptyGuide, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
         <!-- 기간의 숫자 넷. -->
         <Border x:Name="Tiles" Classes="panel" IsVisible="{Binding HasStatistics}">

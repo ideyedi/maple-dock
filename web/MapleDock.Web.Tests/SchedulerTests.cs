@@ -110,7 +110,7 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
         // 셈의 한계와 출처를 빠뜨리지 않는다.
         Assert.All(
             [
-                "내 전투력 1,235만", BossCutText.Explanation, BossCutText.Doping, BossCutText.Rate, BossCutText.Ample, BossCutText.Varies, BossCutText.Tight, BossCutText.Short,
+                "내 전투력 1,234만", BossCutText.Explanation, BossCutText.Doping, BossCutText.Rate, BossCutText.Ample, BossCutText.Varies, BossCutText.Tight, BossCutText.Short,
                 BossCutText.Unknown, BossCutText.Limit, BossCutText.Source, "이 전투력대에서 혼자 잡은 기록이 적어",
             ],
             expected => Assert.Contains(expected, text));

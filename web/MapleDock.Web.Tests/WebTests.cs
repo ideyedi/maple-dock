@@ -411,7 +411,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         var description = Assert.Single(Values(html, "name=\"description\" content=\"([^\"]*)\""));
         Assert.Equal(description, Assert.Single(Values(html, "property=\"og:description\" content=\"([^\"]*)\"")));
         // 개요에서 보는 것은 스탯이다.
-        Assert.All(Values(html, "class=\"tab-name\">([^<]*)<").Select(name => name == "개요" ? "스탯" : name).Append("강화 통계"), name => Assert.Contains(name, description));
+        Assert.All(Values(html, "class=\"tab-name\">([^<]*)<").Select(name => name == "개요" ? "스탯" : name).Concat(["강화 통계", "소식"]), name => Assert.Contains(name, description));
     }
 
     /// <summary>표의 이름과 안내는 데스크톱의 화면에 적힌 것과 같다. 숫자가 든 문구는 enhancement.js 에 옮겨 적은 것이라 여기서 보지 못한다.</summary>
@@ -444,7 +444,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         foreach (var (fragment, body) in new[]
                  {
                      ("characters", Fixture("character-list")), ("overview", Responses(("stat", Fixture("stat")))), ("equipment", Responses(("item-equipment", Fixture("item-equipment")))),
-                     ("expiration", Responses(("item-equipment", Fixture("item-equipment")))), ("history", Responses(("records", """{"items":[],"days":[]}"""))),
+                     ("expiration", Responses(("item-equipment", Fixture("item-equipment")))), ("history", Responses(("records", """{"items":[],"days":[]}"""))), ("news", "{}"),
                  })
         {
             Assert.DoesNotMatch(InlineCode, (await Post(fragment, body)).Text);
@@ -457,7 +457,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     {
         var html = await client.GetStringAsync("/", Cancellation) + (await Post("overview", Responses(("stat", Fixture("stat"))))).Text;
         var addresses = Values(html, "(?:src|href|data-font)=\"([^\":]+[.](?:webp|png|ttf|css|svg|ico))\"");
-        Assert.Equal(["app", "character", "enhancement", "equipment", "expiration", "growth", "hexa", "history", "icon", "maplestory-bold", "offline", "overview", "scheduler", "skills", "symbols", "thief", "touch-icon"],
+        Assert.Equal(["app", "character", "enhancement", "equipment", "expiration", "growth", "hexa", "history", "icon", "maplestory-bold", "news", "offline", "overview", "scheduler", "skills", "symbols", "thief", "touch-icon"],
             addresses.Select(address => Path.GetFileName(address).Split('.')[0]).Distinct().Order(StringComparer.Ordinal));
         foreach (var address in addresses)
         {

@@ -7,7 +7,7 @@ import https from "node:https";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { crc32, deflateSync, gunzipSync } from "node:zlib";
-import { historyOf, recordOf, sampleOf } from "./e2e-samples.mjs";
+import { historyOf, newsOf, recordOf, sampleOf } from "./e2e-samples.mjs";
 
 const BASE = new URL(process.argv[2] ?? "http://localhost:5000").origin;
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -114,6 +114,7 @@ const server = https.createServer({ key: fs.readFileSync(keyFile), cert: fs.read
     const answer = nexon.answers[name] ?? (name === "basic" ? undefined : nexon.answers["*"]);
     if (answer?.status === 0) return request.socket.destroy();
     if (answer?.body) return send(answer.status ?? 200, answer.body);
+    if (newsOf(name)) return send(200, JSON.stringify(newsOf(name)));
     if (path.startsWith("history/")) return send(200, JSON.stringify(historyOf(name, date, (Date.parse(nexon.lastDay) - Date.parse(date)) / DAY)));
     const index = Number(ocid.split("-").pop()), sample = date ? recordOf(name, (Date.parse(nexon.lastDay) - Date.parse(date)) / DAY, 1) : sampleOf(name, index);
     if (date && !sample) return send(400, JSON.stringify({ error: { name: "OPENAPI00004" } }));
@@ -219,7 +220,7 @@ await size(1200, 800); await load(); await sleep(500);
 const first = [...urls.values()].map(url => url.slice(BASE.length)); const fonts = first.filter(url => url.includes(".ttf"));
 const fontBytes = await ev("performance.getEntriesByType('resource').filter(x => x.name.includes('.ttf')).reduce((n, x) => n + x.transferSize, 0)");
 console.log(`     첫 화면 ${first.length}건, 서체 빼고 ${Math.round((transferred - fontBytes) / 102.4) / 10}KB, 서체 ${Math.round(fontBytes / 1024)}KB`);
-ok("첫 화면은 서체 빼고 45KB 아래", transferred - fontBytes < 45 * 1024); ok("쓰지 않는 모듈은 받지 않음", !first.some(url => /character|looks|banner|faces|enhancement|growth|history|records|days?\b/.test(url)), first.join(" "));
+ok("첫 화면은 서체 빼고 45KB 아래", transferred - fontBytes < 45 * 1024); ok("쓰지 않는 모듈은 받지 않음", !first.some(url => /character|looks|banner|faces|news|enhancement|growth|history|records|days?\b/.test(url)), first.join(" "));
 ok("같은 파일을 두 번 받지 않음", new Set(first).size === first.length, first.join(" "));
 ok("서체 한 번", fonts.length === 1, fonts.join());
 const cached = await ev(`(async () => { const { src } = document.querySelector("script[type=module]"), read = async url => (await fetch(url, { cache: "no-store" })).headers.get("cache-control"); return JSON.stringify([await read(src), await read(src.replace(/\\/m\\/[^/]+/, "/m/0123456789abcdef"))]); })()`);
@@ -918,11 +919,11 @@ ok("표가 데스크톱 그림과 같음", await history.rows("starforce") === "
 ok("이름은 본문 서체, 숫자는 숫자 서체", await ev(`[".potential-table", ".owner-table"].every(x => { const [name, count] = [...document.querySelector(x + " tbody tr").children].map(y => getComputedStyle(y).fontFamily); return name === getComputedStyle(document.body).fontFamily && count !== name; })`));
 ok("날마다의 막대. 쉰 날은 0", await history.bars() === "0+0,0+56,0+0,18+0,0+23,46+0,0+41", await history.bars());
 for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 640]]) {
-    await size(w, h); await ev(`document.querySelector(".enhancement-body").scrollTop = 0; scrollTo(0, 0)`); ok(`강화 통계 ${w} 가로 스크롤 없음`, await noScroll()); if (w > 320) await shot(`enhancement-${w}`, w < 700);
+    await size(w, h); await ev(`document.querySelector("#enhancement .tool-body").scrollTop = 0; scrollTo(0, 0)`); ok(`강화 통계 ${w} 가로 스크롤 없음`, await noScroll()); if (w > 320) await shot(`enhancement-${w}`, w < 700);
     ok(`강화 통계 ${w} 표를 나란히 둘지`, await ev(`(() => { const [a, b] = [...document.querySelectorAll(".enhancement-tables > section")].map(x => x.getBoundingClientRect().top); return a === b; })()`) === (w === 1200));
     if (w < 700) { const tiny = await smallTargets(); ok(`강화 통계 ${w} 누르는 곳 32px`, tiny === "" && await ev(`document.querySelector("#enhancement select").offsetHeight`) >= 32, tiny); }
 }
-await size(1200, 520); ok("문서는 밀리지 않음(강화 통계)", await ev("document.documentElement.scrollHeight <= innerHeight")); await ev(`document.querySelector(".enhancement-body").scrollTop = 9999`); await shot("enhancement-1200-down"); await size(1200, 800);
+await size(1200, 520); ok("문서는 밀리지 않음(강화 통계)", await ev("document.documentElement.scrollHeight <= innerHeight")); await ev(`document.querySelector("#enhancement .tool-body").scrollTop = 9999`); await shot("enhancement-1200-down"); await size(1200, 800);
 const owners = await history.rows("characters"); cost = await spent(() => history.pick("시험둘")); ok("캐릭터를 고르면 그 캐릭터의 수, 캐릭터별은 전체", cost === "0 0" && await history.totals() === "9 성공 5회 · 55.6%|0 시도의 0.0%|7 등급 상승 1회 · 14.3%|2 7일 중" && owners === "시험하나 38 1 18|시험둘 9 0 7" && await history.rows("characters") === owners, `${await history.totals()} ${owners}`);
 
 // 30일을 받다가 다른 화면에 다녀오고, 멈췄다가 이어 받는다.
@@ -955,6 +956,50 @@ nexon.mode = "OPENAPI00005"; await history.fetch(); ok("이력을 받다 키가 
 // 목록이 없어도 쓴다
 nexon.mode = "500"; await submit(KEY); await until(`${screen} === "list-failed"`); await showEnhancement(); await click("#sync"); ok("목록을 받지 못해도 화면 그대로", await until(`document.querySelector("#library-error").textContent.includes("HTTP 500")`) && await ev(`${screen} === "enhancement"`));
 nexon.mode = "ok"; await click("#sync"); ok("처음 받은 목록도 화면을 바꾸지 않음", await until(`!document.querySelector("#sync").disabled && !document.querySelector("#switcher").hidden`) && await ev(`${screen} === "enhancement"`)); await click("#switcher"); ok("전환 버튼으로 고르기", await ev(`${screen} === "picker" && !document.querySelector("#open-enhancement").ariaCurrent`)); await click('#worlds [data-world=""]');
+
+// 소식. 캐릭터와 상관없고, 누르기 전에는 부르지 않는다.
+const news = {
+    notice: () => ev(`document.querySelector("#news-notice").checkVisibility() ? document.querySelector("#news-notice").textContent : ""`),
+    /** 카드마다 줄이나, 줄이 없을 때의 글. */
+    cards: () => ev(`[...document.querySelectorAll("#news-cards section")].map(x => x.querySelectorAll("li").length || x.querySelector("p").textContent).join("|")`),
+    badges: () => ev(`[...document.querySelectorAll("#news-cards section:first-child li")].map(x => x.querySelector("strong")?.textContent ?? "").join("|")`),
+    done: () => until(`document.querySelector("#news-cards").checkVisibility() && !document.querySelector("#refresh-news").disabled`),
+    open: async () => { await click("#open-news"); await until(`document.activeElement === document.querySelector("#news h2")`); await news.done(); },
+    refresh: async () => { await click("#refresh-news"); await news.done(); },
+};
+const NEWS_FAILED = "받지 못한 소식이 있습니다. 잠시 뒤 다시 시도해 주세요.", NOT_RECEIVED = "받지 못했습니다";
+nexon.calls.length = 0; cost = await spent(news.open);
+ok("소식을 여는 데 넥슨 세 건, 우리 서버 한 건", cost === "3 1" && nexon.calls.map(call => call.name).join() === "notice-event,notice-update,notice" && await ev(`${screen} === "news"`) && await news.notice() === "", cost);
+ok("소식 줄만 골라짐", await ev(`[...document.querySelectorAll("aside [aria-current]")].map(x => x.id).join()`) === "open-news");
+ok("끝나는 날이 가까운 차례와 배지", await news.badges() === "D-1|D-5|시작 전|D-40||끝남" && await news.cards() === "6|10|4", `${await news.badges()} ${await news.cards()}`);
+ok("제목의 HTML 은 글자", await ev(`!document.querySelector("#news b") && document.querySelector("#news").textContent.includes("<b>굵게</b>")`));
+ok("넥슨의 글만 새 창으로 열림", await ev(`(() => { const links = [...document.querySelectorAll("#news a")]; return links.length === 20 && links.every(x => new URL(x.href).host === "maplestory.nexon.com" && x.target === "_blank" && x.relList.contains("noopener") && x.relList.contains("noreferrer")); })()`));
+ok("조회 시각", /^\d+월 \d+일 \d\d:\d\d 조회$/.test(await text("#news-time")), await text("#news-time"));
+ok("우리 서버에 캐릭터와 계정을 보내지 않음", posted().filter(request => request.url.endsWith("/news")).every(request => Object.keys(JSON.parse(request.postData)).every(name => name.startsWith("notice"))));
+for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [352, 740], [320, 640]]) {
+    await size(w, h); await ev(`document.querySelector("#news-cards").scrollTop = 0; scrollTo(0, 0)`); ok(`소식 ${w} 가로 스크롤 없음`, await noScroll()); await loaded(); if (w > 352) await shot(`news-${w}`, w < 700);
+    ok(`소식 ${w} 카드 둘을 나란히 둘지`, await ev(`(() => { const [, a, b] = [...document.querySelectorAll("#news-cards section")].map(x => x.getBoundingClientRect().top); return a === b; })()`) === (w >= 1040));
+    if (w < 700) { const tiny = await smallTargets(); ok(`소식 ${w} 누르는 곳 32px`, tiny === "", tiny); }
+}
+await size(1200, 520); ok("문서는 밀리지 않음(소식)", await ev("document.documentElement.scrollHeight <= innerHeight")); await ev(`document.querySelector("#news-cards").scrollTop = 9999`); await shot("news-1200-down"); await size(1200, 800);
+cost = await spent(news.refresh); ok("15분 안의 새로고침은 부르지 않고 알림", cost === "0 0" && await news.notice() === "받은 지 15분이 안 돼 다시 부르지 않았습니다.", `${cost} ${await news.notice()}`);
+await click("#switcher"); cost = await spent(news.open); ok("15분 안에 다시 열면 그대로", cost === "0 0" && await news.notice() === "" && await news.cards() === "6|10|4", cost);
+await later(); nexon.answers = { "notice-event": refuse("OPENAPI00009") }; cost = await spent(news.refresh); ok("하나를 받지 못해도 앞서 받은 것이 남음", cost === "3 1" && await news.notice() === NEWS_FAILED && await news.cards() === "6|10|4", `${cost} ${await news.notice()} ${await news.cards()}`);
+nexon.answers = { "notice-event": { body: '{"events":[]}' } }; cost = await spent(news.refresh); ok("형식이 다르면 앞서 받은 것으로 되돌림", cost === "1 2" && await news.notice() === NEWS_FAILED && await news.cards() === "6|10|4", `${cost} ${await news.cards()}`);
+nexon.answers = { "notice-event": { body: '{"event_notice":[]}' } }; cost = await spent(news.refresh); ok("비었을 때만 없다고 함", cost === "1 1" && await news.notice() === "" && await news.cards() === "진행 중인 이벤트 공지가 없습니다|10|4", `${cost} ${await news.cards()}`); nexon.answers = {};
+await later(); nexon.mode = "OPENAPI00010"; const newsBefore = nexon.calls.length; await news.refresh(); ok("점검이면 나머지를 그만두고 보던 것이 남음", nexon.calls.length - newsBefore <= 3 && await news.notice() === "넥슨 점검 중입니다." && (await news.cards()).endsWith("|10|4"), `${nexon.calls.length - newsBefore} ${await news.notice()}`); nexon.mode = "ok";
+// 처음부터 받지 못했을 때
+await forget(); ok("키를 지우면 소식도 지워짐", await ev(`!document.querySelector("#news-cards").firstElementChild && document.querySelector("#news-time").textContent === ""`)); nexon.answers = { "notice-event": { body: "{}" }, "notice-update": refuse("OPENAPI00004") }; await submit(KEY); await until(`${screen} === "character"`); await idle();
+await news.open(); ok("받지 못한 카드에만 적음", await news.cards() === `${NOT_RECEIVED}|${NOT_RECEIVED}|4` && await news.notice() === NEWS_FAILED, `${await news.cards()} ${await news.notice()}`); await loaded(); await shot("news-failed-1200");
+nexon.answers = {}; await click("#switcher"); nexon.calls.length = 0; await news.open(); ok("다시 열면 받지 못한 것만 받음", nexon.calls.map(call => call.name).join() === "notice-event,notice-update" && await news.cards() === "6|10|4", nexon.calls.map(call => call.name).join());
+await cdp("Page.reload"); ok("소식에서 F5", await until(`${screen} === "news" && document.activeElement === document.querySelector("#news h2") && document.querySelectorAll("#news-cards li").length === 20 && !document.querySelector("#sync").disabled`));
+await click("#switcher"); ok("뒤로 가면 소식", await move("back", `${screen} === "news"`), cost); await click("#switcher");
+await later(); await ev(`document.querySelector("#open-news").click(); document.querySelector("#refresh-news").click(); document.querySelector("#open-news").click()`); nexon.calls.length = 0; await news.done(); ok("받는 동안 또 눌러도 한 번만", nexon.calls.length <= 3, nexon.calls.length);
+const newsClock = await ev("window.name"); await later(await ev("(23 * 60 + 55) - ((Date.now() + 9 * 3600000) % 86400000) / 60000")); await news.refresh(); await click("#switcher"); await later(10); cost = await spent(news.open); ok("날이 바뀐 뒤에 열면 부르지 않고 다시 그림", cost === "0 1", cost);
+// 받는 동안 키를 지운다. 늦게 온 것이 화면에 남지 않는다.
+await later(); nexon.answers = { notice: { wait: 800 } }; await click("#refresh-news"); await sleep(100); ok("받는 동안의 버튼", await text("#refresh-news") === "불러오는 중"); await forget(); await sleep(1200); ok("받는 동안 키를 지우면 버림", await ev(`${screen} === "key-setup" && !document.querySelector("#news-cards").firstElementChild`)); nexon.answers = {}; await ev(`void (window.name = "${newsClock}")`);
+await submit(KEY); await until(`${screen} === "character"`); await idle(); nexon.answers = { "notice-event": refuse("OPENAPI00005") }; await click("#open-news"); ok("소식을 받다 키가 거절되면 입력으로", await until(`${screen} === "key-setup" && document.querySelector("#key-error").textContent.includes("올바르지")`)); nexon.answers = {};
+await submit(KEY); await until(`${screen} === "character"`); await idle(); await click("#switcher"); await click('#worlds [data-world=""]');
 
 // 첫 목록을 받지 못했을 때
 for (const [mode, expected] of [["OPENAPI00010", "넥슨 점검 중입니다."], ["OPENAPI00007", "넥슨 API 호출량을 넘었습니다. 잠시 뒤 다시 시도해 주세요."], ["500", "넥슨 서버 오류입니다(HTTP 500)."]]) {
@@ -1024,6 +1069,7 @@ await block("fragments.js", ["Fetch.fulfillRequest", { responseCode: 200, respon
 await block("character.js"); await visit(); ok("캐릭터의 모듈이 없으면 알림", await loadFailed()); await showEnhancement(); await ev("history.back()"); ok("다른 화면에 다녀와도 그 알림", await loadFailed());
 await ev("history.forward()"); await until(`${screen} === "enhancement"`); await cdp("Page.reload"); ok("캐릭터의 모듈이 없어도 강화 통계는 쓰고 까닭을 알림", await until(`document.querySelector("#library-error").textContent.startsWith("화면을 불러오지") && !document.querySelector("#sync").disabled`) && await ev(`${screen} === "enhancement"`)); await ev("history.back()"); await loadFailed(); ok("새로고침하면 열림", await recover(`${screen} === "character"`)); await idle();
 await block("enhancement.js"); await click("#open-enhancement"); ok("강화 통계의 모듈이 없으면 알림", await loadFailed()); ok("새로고침하면 누른 화면", await recover(`${screen} === "enhancement" && document.activeElement === document.querySelector("#enhancement h2")`));
+await block("news.js"); await click("#open-news"); ok("소식의 모듈이 없으면 알림", await loadFailed()); ok("새로고침하면 소식", await recover(`${screen} === "news" && document.activeElement === document.querySelector("#news h2")`));
 const NOT_LOADED = "화면을 불러오지 못했습니다. 네트워크를 확인하고 새로고침해 주세요.";
 for (const file of ["growth.js", "records.js", "days.js"]) {
     await block(file); await visit(); await until(at("overview", "시험30")); await idle(); await open("growth"); ok(`${file} 가 없으면 성장에만 알림`, await notice() === NOT_LOADED && await ev(`${screen} === "character"`), await notice());
