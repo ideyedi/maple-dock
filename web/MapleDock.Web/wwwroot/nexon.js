@@ -26,10 +26,11 @@ const UPDATE_INTERVAL = 15 * 60 * 1000;
 
 const REJECTED_KEY = "OPENAPI00005";
 const OVER_LIMIT = "OPENAPI00007";
+const UNKNOWN_ID = "OPENAPI00003";
 /** 부른 자료만 없는 오류. 다른 자료는 이어서 받을 수 있다. */
 const LIMITED = ["OPENAPI00004", "OPENAPI00009"];
 const NEXON_ERRORS = {
-    OPENAPI00003: "캐릭터를 찾지 못했습니다.",
+    [UNKNOWN_ID]: "캐릭터를 찾지 못했습니다.",
     OPENAPI00004: "캐릭터를 찾지 못했습니다.",
     [REJECTED_KEY]: "API 키가 올바르지 않습니다. 키를 다시 복사해 붙여 넣어 주세요.",
     [OVER_LIMIT]: "넥슨 API 호출량을 넘었습니다. 잠시 뒤 다시 시도해 주세요.",
@@ -49,9 +50,9 @@ const waiting = [];
 let timer;
 let lastTicket = 0;
 
-/** 화면에 그대로 보여도 되는 문구만 담는다. isLimited 는 그 자료만의 오류라 나머지를 마저 받아도 되는가, isAbsent 는 그 가운데 넥슨에 자료가 없는 것인가, isDailyLimit 은 하루 횟수를 우리가 세어 멈춘 것인가, isTransient 는 조금 뒤에 다시 부르면 될 수 있는가다. */
+/** 화면에 그대로 보여도 되는 문구만 담는다. isLimited 는 그 자료만의 오류라 나머지를 마저 받아도 되는가, isAbsent 는 그 가운데 넥슨에 자료가 없는 것인가, isDailyLimit 은 하루 횟수를 우리가 세어 멈춘 것인가, isTransient 는 조금 뒤에 다시 부르면 될 수 있는가, isUnknownId 는 넥슨이 모르는 캐릭터인가다. */
 export class Failure extends Error {
-    constructor(message, { isOffline = false, isKeyRejected = false, isOverLimit = false, isLimited = false, isAbsent = false, isDailyLimit = false, isTransient = false } = {}) {
+    constructor(message, { isOffline = false, isKeyRejected = false, isOverLimit = false, isLimited = false, isAbsent = false, isDailyLimit = false, isTransient = false, isUnknownId = false } = {}) {
         super(message);
         this.isOffline = isOffline;
         this.isKeyRejected = isKeyRejected;
@@ -60,6 +61,7 @@ export class Failure extends Error {
         this.isAbsent = isAbsent;
         this.isDailyLimit = isDailyLimit;
         this.isTransient = isTransient;
+        this.isUnknownId = isUnknownId;
     }
 }
 
@@ -83,10 +85,8 @@ export function hasKey() {
 /** 다른 창이 같은 키인지 견줄 이름표. 키로 되돌릴 수 없다. */
 export const labelOfKey = () => labelOf(sessionStorage.getItem(STORED_KEY));
 
-export function removeKey() {
-    sessionStorage.removeItem(STORED_KEY);
-    sessionStorage.removeItem(STORED_SENT);
-}
+/** 이 창에 둔 것은 모두 이 키로 받은 것이다. */
+export const removeKey = () => sessionStorage.clear();
 
 /** 붙여 넣을 때 딸려 온 앞뒤 공백은 버린다. 비었거나, 너무 길거나, 헤더에 실을 수 없는 문자가 있으면 저장하지 않는다. 저장하지 못하면 Failure 를 던진다. */
 export function saveKey(text) {
@@ -299,7 +299,7 @@ async function callOnce(path, signal) {
     // 점검처럼 까닭을 아는 오류는 조금 기다려 풀리지 않는다.
     const isTransient = isOverLimit || response.status >= 500 && !NEXON_ERRORS[code];
     const message = NEXON_ERRORS[code] ?? `넥슨 서버 오류입니다(${code ?? `HTTP ${response.status}`}).`;
-    throw new Failure(message, { isKeyRejected: code === REJECTED_KEY, isOverLimit, isLimited: LIMITED.includes(code), isAbsent: LIMITED.includes(code), isTransient });
+    throw new Failure(message, { isKeyRejected: code === REJECTED_KEY, isOverLimit, isLimited: LIMITED.includes(code), isAbsent: LIMITED.includes(code), isTransient, isUnknownId: code === UNKNOWN_ID });
 }
 
 function parse(body) {

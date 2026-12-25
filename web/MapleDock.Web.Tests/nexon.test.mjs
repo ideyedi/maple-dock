@@ -17,7 +17,7 @@ const storage = () => {
     return {
         getItem: name => saved.get(name) ?? null,
         setItem: (name, value) => saved.set(name, String(value)),
-        removeItem: name => saved.delete(name),
+        clear: () => saved.clear(),
         text: () => JSON.stringify([...saved]),
     };
 };

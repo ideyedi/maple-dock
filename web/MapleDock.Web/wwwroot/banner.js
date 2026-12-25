@@ -113,26 +113,38 @@ export function watchBanner(banner) {
 /**
  * 캐릭터가 차지하는 자리를 재려면 그림의 점을 읽어야 해 CORS 로 받는다. 그런데 넥슨은 CDN 에 없는 그림을 CORS 로 부르면 빈 그림을 주고,
  * CDN 이 그것을 몇 시간씩 남겨 그냥 불러도 빈 그림이 온다. 그냥 먼저 받아 CDN 에 제 그림이 남게 한다.
- * 이미 빈 그림이 남은 것은 선 자세의 다음 프레임으로 부른다. CDN 에 따로 남아 제 그림이 온다.
  */
-function loadLook(look, address = look.dataset.address, next = nextFrame(address)) {
-    const plain = new Image();
-    plain.addEventListener("load", () => {
-        if (!isLook(plain)) {
-            if (next) loadLook(look, next, null);
-            return;
-        }
-        // CORS 로는 받지 못하면 점을 읽는 것만 포기하고 그림은 보인다.
-        const giveUp = () => look.removeAttribute("crossorigin");
-        look.addEventListener("error", giveUp, { once: true });
-        look.addEventListener("load", () => {
-            if (!isLook(look)) giveUp();
-        }, { once: true });
-        look.crossOrigin = "anonymous";
-        look.src = address;
-    });
-    plain.src = address;
+async function loadLook(look) {
+    const address = await loadPlain(look.dataset.address);
+    if (!address) return;
+    // CORS 로는 받지 못하면 점을 읽는 것만 포기하고 그림은 보인다.
+    const giveUp = () => look.removeAttribute("crossorigin");
+    look.addEventListener("error", giveUp, { once: true });
+    look.addEventListener("load", () => {
+        if (!isLook(look)) giveUp();
+    }, { once: true });
+    look.crossOrigin = "anonymous";
+    look.src = address;
 }
+
+/**
+ * CORS 없이 받아 보고, 캐릭터가 그려진 그림의 주소를 돌려준다. 받지 못했으면 없다.
+ * 이미 CDN 에 빈 그림이 남은 것은 선 자세의 다음 프레임으로 부른다. CDN 에 따로 남아 제 그림이 온다.
+ */
+export async function loadPlain(address) {
+    const plain = await loadImage(address);
+    if (!plain || isLook(plain)) return plain && address;
+    const next = nextFrame(address);
+    const image = await loadImage(next);
+    return image && isLook(image) ? next : undefined;
+}
+
+const loadImage = address => new Promise(resolve => {
+    const image = new Image();
+    image.addEventListener("load", () => resolve(image));
+    image.addEventListener("error", () => resolve(undefined));
+    image.src = address;
+});
 
 function nextFrame(address) {
     const url = new URL(address);
