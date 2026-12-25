@@ -6,7 +6,7 @@
 - 화면의 크기·간격·문구는 axaml 을 그대로 따른다. 여기에는 axaml 만 봐서는 알기 어려운 것만 적는다.
 - 다른 탭과 함께 쓰는 것은 [common.md](common.md)에 있고 먼저 들어가 있다고 본다.
 - 확인하지 못한 것은 맨 끝에 모았다.
-- 보스 얼굴(8절)만 빼고 만들었다.
+- 모두 만들었다.
 
 ## 1. 넥슨 API
 
@@ -81,8 +81,8 @@ static DateTimeOffset KoreanTime(DateTimeOffset time) =>
 **새로 쓰는 것**
 
 - `Components/SchedulerPage.razor`
-- `wwwroot/scheduler.js`. 얼굴을 넣기로 하면 `wwwroot/faces.js`
-- `web/MapleDock.Web.Tests/SchedulerTests.cs`, `web/MapleDock.Web.Tests/scheduler.test.mjs`
+- `wwwroot/scheduler.js`, `wwwroot/faces.js`
+- `web/MapleDock.Web.Tests/` 의 `SchedulerTests.cs`, `scheduler.test.mjs`, `faces.test.mjs`
 - `wwwroot/app.css` 의 "일정" 토막
 
 ## 4. SchedulerPage.razor
@@ -110,7 +110,7 @@ static DateTimeOffset KoreanTime(DateTimeOffset time) =>
 | 보스 묶음 | `data-done`, `data-total`: 서버가 준 주간 횟수. null 이면 빠진다 |
 | 거르는 버튼 | `data-filter` |
 | "보스컷" | `data-show` |
-| 얼굴 | `data-boss`: 받은 그대로의 이름. 얼굴을 넣을 때 더한다 |
+| 얼굴의 첫 글자 | `data-boss`: 받은 그대로의 이름. `faces.js` 가 이 안의 글자를 얼굴로 바꾼다 |
 
 - 참·거짓 속성은 Razor 가 거짓이면 뺀다. 스크립트와 CSS 는 속성이 있는지만 본다.
 - `data-remaining` 은 `RemainingBosses()` 에 든 것이다. 난이도를 합치는 규칙과 주간 열둘 제한이 여기 있으므로 브라우저에 다시 적지 않는다. `data-worth` 는 그 가운데 `Cell(entry).IsWorthTrying` 인 것이다.
@@ -225,9 +225,9 @@ export function dueResponses(times, triedAt, now, { isOpening }) {
 
 ## 8. 보스 얼굴
 
-쓸지는 아직 정하지 않았다([README.md](README.md) "사용자가 정할 것"). 정할 때까지 이름의 첫 글자만 두고, `faces.js` 와 그 시험, `Shared/BossArt.cs` 연결, CSP 변경을 뺀다.
+사용자가 2026-12-25 에 쓰기로 정했다([plan.md](../plan.md)). `wwwroot/faces.js` 가 한다.
 
-주소와 자리는 `Shared/BossArt.cs` 의 표를 `faces.js` 에 옮기고, 시험이 두 표를 견준다. 스물두 보스가 든 공지 그림은 876×30807 이라 통째로 풀면 100MB 를 넘는다. Mac 의 Chrome 에서 셋을 견주었다.
+주소와 자리는 `Shared/BossArt.cs` 의 표를 `faces.js` 에 옮긴 것이고, `faces.test.mjs` 가 두 표를 견준다. 스물두 보스가 든 공지 그림은 876×30807 이라 통째로 풀면 100MB 를 넘는다. Mac 의 Chrome 에서 셋을 견주었다.
 
 | 방법 | 화면 프로세스의 메모리 |
 |---|---|
@@ -237,170 +237,12 @@ export function dueResponses(times, triedAt, now, { isOpening }) {
 
 - 공지 그림은 셋째 방법으로, 저마다의 그림 일곱은 `createImageBitmap` 으로 자른다. 일곱은 커야 1199×1273 이라 통째로 풀어도 된다.
 - 공지 그림은 앞의 42%(1.8MB)만 있으면 되고 거기서 연결을 끊는다. 빠른 회선에서는 끊기 전에 더 온다(2.0~3.9MB). 일곱의 합은 2.6MB 다. 그래서 얼굴이 화면에 들어올 때만 받는다.
-- 결과는 `<canvas>` 로 보인다. CSP 의 `img-src` 에 `blob:`·`data:` 가 없다. 자른 것은 그 창의 메모리에만 두고, 조각이 바뀌어도 다시 받지 않는다.
+- 결과는 보일 크기의 `<canvas>` 에 그린다. 큰 그림을 CSS 로 줄이면 거칠다. CSP 의 `img-src` 에 `blob:`·`data:` 가 없다. 자른 것은 그 창의 메모리에만 두고, 조각이 바뀌어도 다시 받지 않는다.
 - 받기 전, 그림이 없는 보스, 받지 못함, 형식이 바뀜은 모두 이름의 첫 글자다. 자리 44×44 는 처음부터 있어 밀리지 않고, 알림은 띄우지 않는다.
 - 서버에서 잘라 주지 않는다. 서버가 켜질 때마다 4MB 를 받아야 하고, 그림을 기기에서 받는 데스크톱과도 달라진다.
 
-돌려 본 코드다. `FACES` 는 `{ 이름: [주소, x, y, 한 변] }`, `BOARD` 는 공지 그림의 주소, `ICONS` 는 거기서 얼굴이 모인 자리 `{ x: 319, y: 9702, width: 230, height: 150 }`, `HOMEPAGE` 는 `https://lwi.nexon.com/maplestory/` 다.
-
-```js
-/** 얼굴이 화면에 들어올 때 받는다. 그 전과 받지 못했을 때는 서버가 그려 둔 이름의 첫 글자가 보인다. */
-export function watchFaces(content) {
-    const watcher = new IntersectionObserver(seen => {
-        for (const { isIntersecting, target } of seen) {
-            if (!isIntersecting) continue;
-            watcher.unobserve(target);
-            showFace(target);
-        }
-    });
-    for (const portrait of content.querySelectorAll("[data-boss]")) {
-        if (Object.hasOwn(FACES, portrait.dataset.boss)) watcher.observe(portrait);
-    }
-}
-
-async function showFace(portrait) {
-    const [address, x, y, side] = FACES[portrait.dataset.boss];
-    const picture = await load(address);
-    if (!picture) return;
-    const face = document.createElement("canvas");
-    face.width = face.height = side;
-    face.getContext("2d").drawImage(picture.bitmap, picture.x - x, picture.y - y);
-    portrait.replaceChildren(face);
-}
-
-const loading = new Map();
-
-/** 자른 그림과 그것의 왼쪽 위 자리. 이 창에만 둔다. 받지 못한 것은 다음에 다시 받고, 받았는데 자를 수 없으면 다시 받지 않는다. */
-function load(address) {
-    if (!loading.has(address)) {
-        loading.set(address, cut(address).catch(error => {
-            if (error instanceof TypeError || error.name === "TimeoutError") loading.delete(address);
-        }));
-    }
-    return loading.get(address);
-}
-
-async function cut(address) {
-    const enough = new AbortController();
-    setTimeout(() => enough.abort(new DOMException("", "TimeoutError")), 60_000);
-    const response = await fetch(HOMEPAGE + address, { redirect: "error", signal: enough.signal });
-    if (!response.ok) throw new TypeError(`HTTP ${response.status}`);
-    if (address === BOARD) {
-        const pixels = await cutPng(response.body, ICONS);
-        enough.abort();
-        return { bitmap: await createImageBitmap(new ImageData(pixels, ICONS.width)), ...ICONS };
-    }
-    const [, x, y, side] = Object.values(FACES).find(face => face[0] === address);
-    const whole = await createImageBitmap(await response.blob());
-    // 그림 밖을 자르면 오류 없이 투명한 그림이 온다. 그림이 바뀌었으면 자를 자리가 없을 수 있다.
-    if (x + side > whole.width || y + side > whole.height) throw new Error("자를 자리가 없음");
-    const bitmap = await createImageBitmap(whole, x, y, side, side);
-    whole.close();
-    return { bitmap, x, y };
-}
-
-/** PNG 를 받는 대로 한 줄씩 풀어 필요한 자리의 RGBA 만 남기고, 그 아래는 읽지 않는다. 뜻밖의 형식이면 오류를 던진다. */
-export async function cutPng(body, { x, y, width, height }) {
-    const { header, packed } = await openPng(body);
-    const [fullWidth, fullHeight] = [header.getUint32(0), header.getUint32(4)];
-    // 8비트 RGBA 이고 줄을 건너뛰어 담지 않은 것만 푼다. 그림이 바뀌었으면 자를 자리가 없을 수 있다.
-    if (header.getUint8(8) !== 8 || header.getUint8(9) !== 6 || header.getUint8(12) !== 0) throw new Error("다른 형식");
-    if (x + width > fullWidth || y + height > fullHeight) throw new Error("자를 자리가 없음");
-
-    const pixels = new Uint8ClampedArray(width * height * 4);
-    let row = new Uint8Array(1 + fullWidth * 4), above = new Uint8Array(row.length);
-    let filled = 0, at = 0;
-    // Safari 는 스트림을 for await 로 읽지 못한다.
-    const rows = packed.pipeThrough(new DecompressionStream("deflate")).getReader();
-    for (;;) {
-        const { value: bytes, done } = await rows.read();
-        if (done) throw new Error("끝까지 오지 않음");
-        for (let from = 0; from < bytes.length;) {
-            const part = bytes.subarray(from, from + row.length - filled);
-            row.set(part, filled);
-            from += part.length;
-            filled += part.length;
-            if (filled < row.length) break;
-            restore(row, above);
-            if (at >= y) pixels.set(row.subarray(1 + x * 4, 1 + (x + width) * 4), (at - y) * width * 4);
-            if (++at === y + height) {
-                rows.cancel().catch(() => {});
-                return pixels;
-            }
-            [row, above, filled] = [above, row, 0];
-        }
-    }
-}
-
-/** 첫 칸의 번호대로 왼쪽(a), 위(b), 왼쪽 위(c)의 값을 더해 원래 값으로 되돌린다. 한 점은 네 칸이다. */
-function restore(row, above) {
-    const filter = row[0];
-    if (filter === 0) return;
-    for (let i = 1; i < row.length; i++) {
-        const a = i > 4 ? row[i - 4] : 0, b = above[i], c = i > 4 ? above[i - 4] : 0;
-        if (filter === 1) row[i] += a;
-        else if (filter === 2) row[i] += b;
-        else if (filter === 3) row[i] += (a + b) >> 1;
-        else {
-            const [toA, toB, toC] = [Math.abs(b - c), Math.abs(a - c), Math.abs(a + b - 2 * c)];
-            row[i] += toA <= toB && toA <= toC ? a : toB <= toC ? b : c;
-        }
-    }
-}
-
-/** 머리(IHDR)와, 이어지는 IDAT 의 내용만 흘려 주는 스트림. */
-async function openPng(body) {
-    const reader = body.getReader();
-    let rest = new Uint8Array();
-    const some = async most => {
-        while (rest.length === 0) {
-            const { value, done } = await reader.read();
-            if (done) throw new Error("끝까지 오지 않음");
-            rest = value;
-        }
-        const part = rest.subarray(0, most);
-        rest = rest.subarray(part.length);
-        return part;
-    };
-    const take = async count => {
-        const all = new Uint8Array(count);
-        for (let at = 0; at < count;) {
-            const part = await some(count - at);
-            all.set(part, at);
-            at += part.length;
-        }
-        return new DataView(all.buffer);
-    };
-    const chunk = async () => {
-        const head = await take(8);
-        return { length: head.getUint32(0), isPixels: head.getUint32(4) === 0x49444154 };
-    };
-
-    // PNG 가 아니면 뒤의 길이가 엉뚱한 큰 수라, 읽기 전에 멈춘다.
-    const [signature, first] = [await take(8), await chunk()];
-    if (signature.getUint32(0) !== 0x89504e47 || first.length !== 13) throw new Error("다른 형식");
-    const header = await take(first.length);
-    await take(4);
-    let { length, isPixels } = await chunk();
-    while (!isPixels) {
-        await take(length + 4);
-        ({ length, isPixels } = await chunk());
-    }
-    const packed = new ReadableStream({
-        async pull(controller) {
-            while (length === 0) {
-                await take(4);
-                ({ length, isPixels } = await chunk());
-                if (!isPixels) return controller.close();
-            }
-            const part = await some(length);
-            length -= part.length;
-            controller.enqueue(part);
-        },
-    });
-    return { header, packed };
-}
-```
+- 모듈은 일정을 처음 그릴 때 `character.js` 가 받는다. 첫 화면과 다른 탭은 받지 않는다. 모듈을 받지 못해도 첫 글자가 남고 알리지 않는다.
+- 받지 못한 것(끊김, 60초 넘음, HTTP 오류)은 조각을 다시 그릴 때 다시 받는다. 받았는데 자를 수 없는 것은 창을 새로 열 때까지 다시 받지 않는다.
 
 ## 9. 화면
 
@@ -440,7 +282,7 @@ async function openPng(body) {
 
 ## 10. 다른 탭과 함께 만지는 파일
 
-표의 것은 보스 얼굴에 드는 것(CSP, `faces.js`, `Shared/BossArt.cs`)만 빼고 넣었다.
+표의 것은 모두 넣었다.
 
 받기, 일부 실패, 안내 문구, 개요 다시 그리기, 탭 줄은 [common.md](common.md)에 있다. 이 탭이 더하는 것만 적는다.
 
@@ -458,7 +300,7 @@ async function openPng(body) {
 - 탭을 고를 때와, 일정 탭을 보던 창으로 돌아올 때는 `isBehind` 대신 `dueResponses` 가 준 이름만 받는다. 이름은 차례(`turn`)가 와서 정말 부를 때 고르고, 받아 둔 `basic` 이 없으면 더한다. 준 것이 없어도 `drawn` 과 다르면(개요에서 스탯을 새로 받음) 조각만 다시 받는다.
 - 오늘 받은 일정이 있어 일정 한 건만 저절로 다시 받았는데 조각에 `.schedule` 이 없고 보이던 화면에는 있으면, 새 응답과 조각을 버린다.
 - 개요에는 오늘 받은 일정만 보낸다. 날이 바뀐 뒤 개요를 열면 뒤에서 다시 그린다.
-- `show` 가 조각을 붙이기 전에 `watchSchedule` 을 부른다(넣었다). 고른 것이 화면에 있어 캐릭터를 닫을 때 알릴 것은 없다.
+- `show` 가 조각을 붙이기 전에 `watchSchedule` 을 부른다(넣었다). 고른 것이 화면에 있어 캐릭터를 닫을 때 알릴 것은 없다. 같은 자리에서 `faces.js` 를 받아 `watchFaces` 를 부른다.
 
 | 파일 | 고칠 것 |
 |---|---|
@@ -470,7 +312,6 @@ async function openPng(body) {
 | `wwwroot/app.css` | 색 다섯, 일정 토막 |
 | `MapleDock.Web.csproj` | `Menu/scheduler.png` |
 | `.github/workflows/web.yml` | paths 두 곳에 `Shared/BossArt.cs` |
-| `web/MapleDock.Web.Tests/MapleDock.Web.Tests.csproj` | `Shared/BossArt.cs` 를 시험 자료로 복사 |
 | `web/MapleDock.Web.Tests/WebTests.cs` | `그림과_서체와_스타일을_지문이_붙은_주소로_준다` 의 이름에 `"scheduler"` |
 | `web/README.md`, `docs/design.md`, `docs/status.md` | 탭 목록, 데스크톱과 다른 곳, 웹이 쓰는 앱의 파일 |
 
@@ -490,13 +331,15 @@ async function openPng(body) {
 8. 이름·난이도·주기에 든 HTML 과 따옴표가 글자로 나온다. `조각에_스타일과_스크립트를_적지_않는다` 에도 더한다
 9. 개요에 일정을 보내면 점검과 요약에 결정석이 든다. 고지에 "CC BY-NC-SA 3.0"이 있다
 10. 항목 500개는 200, 501개는 413
-11. `BossArt.cs` 를 글로 읽어 이름, 주소, 자리가 `faces.js` 와 같다. 앱이 보스를 더하면 여기서 깨진다
-
 `scheduler.test.mjs`
 
-12. `arrange`: 필터 일곱, 등록과 함께, 서버의 수가 둘 다 / 하나만 / 없을 때
-13. `koreanDay`: UTC 14:59 와 15:00
-14. `dueResponses`: 15분 안과 뒤, 자정을 넘김, 불러 본 지 15분 안(오늘 것이 있을 때, 없을 때, 탭을 열 때와 창으로 돌아올 때)
+11. `arrange`: 필터 일곱, 등록과 함께, 서버의 수가 둘 다 / 하나만 / 없을 때
+12. `koreanDay`: UTC 14:59 와 15:00
+13. `dueResponses`: 15분 안과 뒤, 자정을 넘김, 불러 본 지 15분 안(오늘 것이 있을 때, 없을 때, 탭을 열 때와 창으로 돌아올 때)
+
+`faces.test.mjs`
+
+14. `BossArt.cs` 를 글로 읽어 이름, 주소, 자리가 `faces.js` 와 같다. 앱이 보스를 더하면 여기서 깨진다
 15. `cutPng`: 지어낸 PNG(필터 0~4, IDAT 여럿, 조각난 바이트)에서 자른 값. 다른 색 형식, 자를 자리가 없음, 끊긴 자료, HTML 이면 오류
 
 브라우저로 볼 것: 1장의 건수, 오늘 것이 있을 때 저절로 받은 빈 일정이 보이던 것을 지우지 않음, 어제 것은 빈 일정으로 바뀜, 다른 탭을 볼 때 창으로 돌아와도 부르지 않음, 조작할 때 서버 호출 0건, 새로고침 뒤 고른 것이 남음, 얼굴 요청에 키 헤더가 없음, 그림 호스트를 막았을 때 첫 글자, 콘텐츠가 많아도 문서에 스크롤이 생기지 않음, 1200·768·360 의 화면.
@@ -516,10 +359,11 @@ async function openPng(body) {
 **돌려 본 것**
 
 - 2장의 처리와 4장의 칸은 새 `main` 의 Core 에 붙여 빌드하고, 지어낸 응답으로 조각을 받아 보았다. 빌드 경고는 없었다.
-- 5장과 `cutPng` 는 Node 로 돌렸다.
+- 5장과 얼굴의 `cutPng` 는 Node 로 돌렸다.
 - 2절부터 7절까지와 9절은 만든 뒤 `SchedulerTests.cs`, `scheduler.test.mjs` 로 시험했다. 창 없는 Chrome 에서 `ScreenCaptures.cs` 와 같은 자료로 1200×800, 768, 360 을 보았고, 1200 에서 칸의 자리가 데스크톱 그림과 3px 안으로 맞았다.
 - 가짜 넥슨을 두고 `character.js` 에 일정의 주소와 `stat-fetched-at` 만 임시로 넣어 써 보았다. 개요 뒤에 열면 일정 1건이고, 거르기는 호출 0건, 새로고침 뒤에 고른 것과 스크롤이 남으며, 스탯이 `{}` 로 오면 "해볼 만"에서 전체로 돌아가고, 문서에 스크롤이 생기지 않았다.
 - 얼굴 받기, 메모리, 칸 높이, 320·360px 에서 가로로 넘치지 않는 것은 손으로 적은 같은 모양의 HTML 을 창 없는 Chrome(Mac)에 띄워 쟀다. 막대는 그때 `<progress>` 였다. "남은 보스" 버튼을 넣기 전이라 버튼 줄은 다시 본다.
+- 얼굴은 2026-12-25 에 실제 그림 여덟으로 보았다. 폭 1200 과 360 에서 스물아홉 보스가 모두 제 얼굴로 잘렸다. 받은 것은 5.6~6.1MB(공지 3.0~3.5, 나머지 2.6)이고, 화면 프로세스는 탭을 여는 것까지 더해 150MB 쯤에서 많아야 205MB 였다(창 없는 Chrome, Mac). 가짜 그림으로 자르는 자리와, 받지 못하면 첫 글자가 남는 것은 `e2e.mjs` 가 본다.
 
 **확인하지 못한 것**
 

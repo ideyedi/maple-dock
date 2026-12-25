@@ -410,7 +410,11 @@ function show(content) {
     if (gear) watchGear(gear);
     if (page === "expiration") watchKinds(content);
     const schedule = content.querySelector(".schedule");
-    if (schedule) watchSchedule(schedule, panel(page).querySelector(".schedule"));
+    if (schedule) {
+        watchSchedule(schedule, panel(page).querySelector(".schedule"));
+        // 일정을 열 때 받는다. 받지 못해도 이름의 첫 글자가 남아 알리지 않는다.
+        import("./faces.js").then(({ watchFaces }) => watchFaces(schedule), () => {});
+    }
     if (page === "growth") loaded.growth.watchGrowth(content, panel(page).firstElementChild, { ocid: view.ocid, basic: view.responses.basic.body, onRejectedKey: view.onRejectedKey, ...growthHandlers });
     if (page === "history") loaded.history.watchHistory(content, panel(page).firstElementChild);
     if (page in MODULES) loaded.day?.forgetDates();

@@ -109,7 +109,8 @@
                                 data-remaining="@remaining.Contains(entry)" data-worth="@(remaining.Contains(entry) && cell is { IsWorthTrying: true })">
                                 <div class="boss-top">
                                     <div class="portrait">
-                                        <span class="secondary" aria-hidden="true">@(entry.Name.Length > 0 ? entry.Name[..1] : "")</span>
+                                        @* 그림을 받으면 faces.js 가 글자 대신 얼굴을 넣는다. *@
+                                        <span class="secondary" aria-hidden="true" data-boss="@entry.Name">@(entry.Name.Length > 0 ? entry.Name[..1] : "")</span>
                                         @if (entry.IsComplete)
                                         {
                                             <LineIcon Name="CheckIcon" />

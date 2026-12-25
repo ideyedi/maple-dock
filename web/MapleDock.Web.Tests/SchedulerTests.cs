@@ -55,6 +55,7 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
         // 되풀이되는 말머리만 뗀다. 온 이름은 title 에 있다.
         Assert.Equal(["가", "나", "[주간] 다", "라", "마"], Names(text));
         Assert.Equal(["[일일 퀘스트] 가", "[일일 퀘스트] 나", "[주간] 다", "라", "마"], Values(text, "class=\"entry-name\" title=\"([^\"]*)\""));
+        Assert.Equal(["라", "마"], Values(text, "data-boss=\"([^\"]*)\""));
         Assert.Equal(["2 / 7", "1 / 1", "1 / 3"], Values(text, "class=\"entry-count number\">([^<]*)<"));
         Assert.Equal([" data-registered", " data-done", " data-registered"], Values(text, "<li class=\"entry\"([^>]*)>"));
         Assert.Contains("주간 보스 결정석 1 / 12", text);

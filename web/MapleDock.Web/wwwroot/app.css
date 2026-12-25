@@ -457,6 +457,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .boss-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .portrait { position: relative; display: grid; place-items: center; height: 44px; border-radius: 10px; background: var(--raised); font-size: 18px; font-weight: 600; }
 .boss[data-done] .portrait > .secondary { opacity: .45; }
+.portrait canvas { display: block; width: 44px; height: 44px; border-radius: 10px; }
 .portrait .line-icon { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; padding: 3px; border-radius: 9px; background: var(--maple); color: var(--on-maple); }
 .boss-text { display: grid; gap: 4px; }
 .boss-text .entry-name { font-weight: 600; }
