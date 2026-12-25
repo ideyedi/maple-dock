@@ -842,8 +842,8 @@ a.news-row:focus-visible { outline-offset: -2px; }
     footer { order: 2; }
     footer a { display: inline-flex; align-items: center; }
     .scroll, #key-setup { overflow: visible; }
-    /* 문서를 밀어도 탭과 새로고침, 그 알림은 위에 남는다. 초점과 scrollIntoView 는 그 아래로 온다. */
-    html { scroll-padding-top: 48px; }
+    /* 문서를 밀어도 탭과 새로고침, 그 알림은 위에, 경험치 바는 아래에 남는다. 초점과 scrollIntoView 는 그 사이로 온다. */
+    html { scroll-padding: 48px 0 40px; }
     .bar, #notice { position: sticky; z-index: 1; }
     .bar { top: 0; margin: 0; padding: 0 12px; background: var(--background); }
     #notice { top: 48px; background: linear-gradient(var(--maple-soft) 0 0) var(--background); }
@@ -851,7 +851,7 @@ a.news-row:focus-visible { outline-offset: -2px; }
     .gear { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; }
     .gear > .scroll, .preset { display: contents; }
     .statistics { order: 1; }
-    .detail header, .comparison { scroll-margin-bottom: 52px; }
+    .detail header, .comparison { scroll-margin-bottom: 12px; }
     /* 한 칸짜리 카드 옆이 비지 않게 폭을 채운다. 도구 설명을 볼 수 없으니 이름은 줄을 바꿔 다 보인다. */
     .tile-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); }
     .tile { width: auto; }
@@ -882,13 +882,13 @@ a.news-row:focus-visible { outline-offset: -2px; }
     /* 설명은 화면 아래에 붙여 두어 칸을 누를 때마다 보인다. 목록의 끝에서는 제자리에 놓인다. 처음에도 첫 줄이 보이는 높이다. */
     .skill-detail { position: sticky; bottom: 36px; max-height: 30svh; overflow-y: auto; background: var(--background); }
     .skill-panes > .skill-detail { padding: 0 0 8px; }
-    .skill { scroll-margin-bottom: calc(30svh + 44px); }
+    .skill { scroll-margin-bottom: calc(30svh + 4px); }
 }
 /* 가로로 들어 옆에 둘 자리가 있으면 설명을 목록 옆에 붙여 둔다. 아래에 붙이면 목록을 거의 가린다. */
 @media (max-height: 500px) {
     @container (width >= 728px) {
         .skill-panes { display: grid; grid-template-rows: auto; }
         .skill-panes > .skill-detail { top: 48px; bottom: auto; align-self: start; max-height: calc(100vh - 48px - 36px); padding: 4px 0 8px; }
-        .skill { scroll-margin-bottom: 44px; }
+        .skill { scroll-margin-bottom: 4px; }
     }
 }
