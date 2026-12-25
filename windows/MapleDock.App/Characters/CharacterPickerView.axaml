@@ -40,14 +40,21 @@
           <StackPanel>
             <Panel Height="120" ClipToBounds="True">
               <!-- 원본 300×300 에서 발바닥이 200번째 줄이다(CharacterSprite.Feet). 모두 같은 바닥에 세운다. -->
-              <Canvas Width="0" HorizontalAlignment="Center" IsVisible="{Binding HasImage}">
-                <shared:RemoteImage Address="{Binding Image}" Width="300" Height="300" Canvas.Left="-150" Canvas.Top="-88"
+              <Canvas Width="0" HorizontalAlignment="Center">
+                <shared:RemoteImage x:Name="Look" Address="{Binding Image}" Width="300" Height="300" Canvas.Left="-150" Canvas.Top="-88"
                                     RenderOptions.BitmapInterpolationMode="None" />
               </Canvas>
-              <shared:RemoteImage Address="{Binding Item.JobCard}" Width="112" Opacity="0.55" VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                                  IsVisible="{Binding !HasImage}" RenderOptions.BitmapInterpolationMode="HighQuality" />
-              <TextBlock Classes="muted" FontSize="12" Text="그림 없음" IsVisible="{Binding HasNothing}"
-                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <!-- 주소가 있어도 그림이 오지 않을 수 있어, 실제로 받았는지를 본다. -->
+              <shared:RemoteImage x:Name="Job" Address="{Binding Item.JobCard}" Width="112" Opacity="0.55" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                                  IsVisible="{Binding #Look.Source, Converter={x:Static ObjectConverters.IsNull}}" RenderOptions.BitmapInterpolationMode="HighQuality" />
+              <TextBlock Classes="muted" FontSize="12" Text="그림 없음" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock.IsVisible>
+                  <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="#Look.IsMissing" />
+                    <Binding Path="#Job.IsMissing" />
+                  </MultiBinding>
+                </TextBlock.IsVisible>
+              </TextBlock>
             </Panel>
             <StackPanel Margin="12,4,12,10" Spacing="2">
               <TextBlock x:Name="CardName" Text="{Binding Item.Character.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />

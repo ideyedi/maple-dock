@@ -2,12 +2,14 @@ using System.Diagnostics.CodeAnalysis;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 
 namespace MapleDock.App.Hexa;
 
+/// <summary>설정에 번호로 저장되므로 순서를 바꾸지 않고, 새것은 끝에 더한다.</summary>
 public enum BossFilter
 {
     All,
@@ -86,14 +88,34 @@ internal sealed record SchedulerSectionModel(
 
 internal sealed partial class SchedulerModel : ObservableObject
 {
+    private static readonly (BossFilter Filter, string Title)[] AllFilters =
+    [
+        (BossFilter.All, "전체"), (BossFilter.Remaining, "남은 보스"), (BossFilter.WorthTrying, "해볼 만"), (BossFilter.Completed, "완료"),
+        (BossFilter.Weekly, "주간"), (BossFilter.Monthly, "월간"), (BossFilter.Daily, "일간"),
+    ];
+
+    private readonly AppSettings settings;
     private CharacterScheduler scheduler;
     private BossCutModel? cut;
 
-    [ObservableProperty]
-    public partial bool RegisteredOnly { get; set; }
+    public bool RegisteredOnly
+    {
+        get => settings.RegisteredOnly;
+        set
+        {
+            if (value == settings.RegisteredOnly) return;
+            settings.RegisteredOnly = value;
+            settings.Save();
+            OnPropertyChanged();
+            Rebuild();
+        }
+    }
 
-    [ObservableProperty]
-    public partial BossFilter BossFilter { get; private set; } = BossFilter.All;
+    /// <summary>스탯이 없으면 "해볼 만"을 가릴 수 없다.</summary>
+    private IEnumerable<(BossFilter Filter, string Title)> Filters => AllFilters.Where(item => item.Filter != BossFilter.WorthTrying || cut is not null);
+
+    /// <summary>지금 거르는 것. 저장한 필터를 이 캐릭터에서 쓸 수 없으면 전체로 보이고, 저장한 값은 그대로 둔다.</summary>
+    public BossFilter BossFilter => Filters.Any(item => item.Filter == settings.BossFilter) ? settings.BossFilter : BossFilter.All;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasCrystalSummary))]
@@ -106,12 +128,14 @@ internal sealed partial class SchedulerModel : ObservableObject
     public partial bool IsEmpty { get; private set; }
 
     /// <param name="cut">보스컷에 쓰는 스탯. 스탯을 받지 않았으면 null 이고 보스컷을 보이지 않는다.</param>
-    public SchedulerModel(CharacterScheduler scheduler, BossCutModel? cut = null)
+    /// <param name="settings">고른 필터를 두는 곳. 캐릭터를 옮기거나 앱을 다시 켜도 이어진다.</param>
+    public SchedulerModel(CharacterScheduler scheduler, BossCutModel? cut, AppSettings settings)
     {
+        this.settings = settings;
         Update(scheduler, cut);
     }
 
-    /// <summary>일정이나 스탯을 새로 받았을 때. 고른 필터는 그대로 둔다.</summary>
+    /// <summary>일정이나 스탯을 새로 받았을 때.</summary>
     [MemberNotNull(nameof(scheduler))]
     public void Update(CharacterScheduler scheduler, BossCutModel? cut)
     {
@@ -121,8 +145,6 @@ internal sealed partial class SchedulerModel : ObservableObject
         CrystalSummary = scheduler.WeeklyBossClearCount is { } cleared && scheduler.WeeklyBossClearLimitCount is { } limit and > 0
             ? $"주간 보스 결정석 {cleared} / {limit}"
             : null;
-        // 스탯이 없으면 "해볼 만" 버튼이 없으므로 전체로 돌아간다.
-        if (BossFilter == BossFilter.WorthTrying && cut is null) BossFilter = BossFilter.All;
         Rebuild();
     }
 
@@ -130,12 +152,11 @@ internal sealed partial class SchedulerModel : ObservableObject
 
     public bool HasBossCut => cut is not null && scheduler.Boss.Count > 0;
 
-    partial void OnRegisteredOnlyChanged(bool value) => Rebuild();
-
     [RelayCommand]
     private void SelectBossFilter(BossFilter filter)
     {
-        BossFilter = filter;
+        settings.BossFilter = filter;
+        settings.Save();
         Rebuild();
     }
 
@@ -181,16 +202,7 @@ internal sealed partial class SchedulerModel : ObservableObject
         var total = totalOverride ?? entries.Count;
         var summaryBrush = done == total ? ThemeBrushes.Maple : ThemeBrushes.Secondary;
         IReadOnlyList<BossFilterTab> filterTabs = showsBossFilters
-            ?
-            [
-                new BossFilterTab(BossFilter.All, "전체", BossFilter == BossFilter.All),
-                new BossFilterTab(BossFilter.Remaining, "남은 보스", BossFilter == BossFilter.Remaining),
-                .. cut is not null ? [new BossFilterTab(BossFilter.WorthTrying, "해볼 만", BossFilter == BossFilter.WorthTrying)] : (BossFilterTab[])[],
-                new BossFilterTab(BossFilter.Completed, "완료", BossFilter == BossFilter.Completed),
-                new BossFilterTab(BossFilter.Weekly, "주간", BossFilter == BossFilter.Weekly),
-                new BossFilterTab(BossFilter.Monthly, "월간", BossFilter == BossFilter.Monthly),
-                new BossFilterTab(BossFilter.Daily, "일간", BossFilter == BossFilter.Daily),
-            ]
+            ? [.. Filters.Select(item => new BossFilterTab(item.Filter, item.Title, item.Filter == BossFilter))]
             : [];
         return new SchedulerSectionModel(
             title,

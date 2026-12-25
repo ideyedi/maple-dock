@@ -1,5 +1,6 @@
 using MapleDock.App.Characters;
 using MapleDock.App.Equipment;
+using MapleDock.App.Hexa;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
@@ -159,7 +160,7 @@ public class MainModelTests : StoreTests
         var picker = Assert.IsType<CharacterPickerModel>(app.Main.Detail);
         Assert.Equal(["시험둘", "시험셋"], picker.Cards.Select(card => card.Item.Character.Name));
         // 열어 본 적 없는 캐릭터의 그림은 기본 정보 한 건씩만 받는다. 다시 열면 받지 않는다.
-        await Until(() => picker.Cards.All(card => card.HasImage));
+        await Until(() => picker.Cards.All(card => card.Image is not null));
         Assert.Equal(["basic", "basic"], server.Requests.Skip(calls).Select(request => request.Address.Resource()));
 
         app.Main.PickCharacterCommand.Execute("ocid-2");
@@ -169,7 +170,7 @@ public class MainModelTests : StoreTests
         app.Main.ShowPickerCommand.Execute(null);
         Assert.Equal("스카니아", Assert.IsType<WorldItem>(app.Main.Selected).Name);
         Assert.Equal(["시험둘"], picker.Cards.Where(card => card.IsActive).Select(card => card.Item.Character.Name));
-        Assert.All(picker.Cards, card => Assert.True(card.HasImage));
+        Assert.All(picker.Cards, card => Assert.NotNull(card.Image));
         Assert.Equal(calls, server.Requests.Count);
 
         // 다른 월드를 펼쳐 두었어도 위의 캐릭터를 누르면 그 캐릭터의 월드로 간다.
@@ -188,8 +189,8 @@ public class MainModelTests : StoreTests
         await Until(() => app.Main.Detail is CharacterModel { IsRefreshing: false });
         app.Main.Selected = app.Main.Worlds.Single(world => world.Name == "스카니아");
         var picker = Assert.IsType<CharacterPickerModel>(app.Main.Detail);
-        await Until(() => picker.Cards.Any(card => card.HasImage));
-        Assert.Equal(["시험둘"], picker.Cards.Where(card => !card.HasImage).Select(card => card.Item.Character.Name));
+        await Until(() => picker.Cards.Any(card => card.Image is not null));
+        Assert.Equal(["시험둘"], picker.Cards.Where(card => card.Image is null).Select(card => card.Item.Character.Name));
         var calls = server.Requests.Count;
         app.Main.Selected = app.PageRow(Destination.Settings);
         app.Main.Selected = app.Main.Worlds.Single(world => world.Name == "스카니아");
@@ -207,8 +208,11 @@ public class MainModelTests : StoreTests
         await app.Main.AddCommand.ExecuteAsync(null);
         Assert.Equal("시험캐릭터", Assert.IsType<CharacterItem>(app.Main.Selected).Character.Name);
         Assert.Null(app.Main.NewName);
+        Assert.True(Assert.IsType<CharacterModel>(app.Main.Detail).IsManual);
         await app.Main.ToggleListedCommand.ExecuteAsync(app.Row("시험캐릭터"));
         Assert.DoesNotContain("시험캐릭터", app.Names);
+        app.Main.Selected = app.Row("시험하나");
+        Assert.False(Assert.IsType<CharacterModel>(app.Main.Detail).IsManual);
     }
 
     [Fact]
@@ -325,6 +329,35 @@ public class MainModelTests : StoreTests
         await store.SaveLatestAsync(Stub.Utf8(Stub.FixtureText("item-equipment")), Core.Models.CharacterResource.ItemEquipment, model.Ocid, DateTimeOffset.UtcNow.AddMinutes(1));
         await model.ReloadAsync();
         Assert.NotSame(page, Assert.IsType<EquipmentModel>(model.PageContent));
+    }
+
+    [Fact]
+    public async Task 일정에서_고른_필터는_캐릭터를_옮기거나_다시_켜도_남는다()
+    {
+        const string bosses = """{"boss_contents":[{"content_name":"진 힐라","content_difficulty":"hard","is_registered":true}]}""";
+        var server = new StubTransport(address => address.Resource() == "character-state" ? (200, bosses) : Server.Answer(address));
+        var path = File + ".json";
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server, AppSettings.Load(path));
+        await app.Main.OpenAsync();
+        var first = await Schedule(app, "시험하나");
+        first.RegisteredOnly = true;
+        first.SelectBossFilterCommand.Execute(BossFilter.WorthTrying);
+        Assert.Equal((true, BossFilter.WorthTrying), Picked(await Schedule(app, "시험둘")));
+
+        app = new TestApp(Open(), new MemoryKeyStore("dummy"), server, AppSettings.Load(path));
+        await app.Main.OpenAsync();
+        Assert.Equal((true, BossFilter.WorthTrying), Picked(await Schedule(app, "시험하나")));
+
+        static (bool, BossFilter) Picked(SchedulerModel schedule) => (schedule.RegisteredOnly, schedule.BossFilter);
+
+        static async Task<SchedulerModel> Schedule(TestApp app, string name)
+        {
+            app.Main.Selected = app.Row(name);
+            var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+            await Until(() => model.Overview is OverviewModel && !model.IsRefreshing);
+            await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+            return Assert.IsType<SchedulerModel>(model.PageContent);
+        }
     }
 
     [Fact]

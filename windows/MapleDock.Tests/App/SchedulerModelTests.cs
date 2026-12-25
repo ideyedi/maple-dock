@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App.Hexa;
+using MapleDock.App.Settings;
 using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 
@@ -45,7 +46,7 @@ public class SchedulerModelTests
     [Fact]
     public void 등록한_것만_보아도_이름이_바뀌지_않는다()
     {
-        var model = new SchedulerModel(new CharacterScheduler(
+        var model = New(new CharacterScheduler(
             [Entry("[일일 퀘스트] 첫째", isRegistered: true), Entry("[일일 퀘스트] 둘째", isRegistered: false)], [], [], null, null));
         model.RegisteredOnly = true;
         Assert.Equal(["첫째"], Names(model));
@@ -72,7 +73,7 @@ public class SchedulerModelTests
     [InlineData(12, true)]
     public void 주간_보스의_전체가_0이면_횟수와_진행_막대를_숨긴다(int limit, bool isShown)
     {
-        var model = new SchedulerModel(new CharacterScheduler([], [], [Entry("시험 보스", isRegistered: true)], 0, limit));
+        var model = New(new CharacterScheduler([], [], [Entry("시험 보스", isRegistered: true)], 0, limit));
         var window = new Window { Width = 500, Height = 600, Content = new SchedulerView { DataContext = model } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -89,7 +90,7 @@ public class SchedulerModelTests
     [Fact]
     public void 필요한_전투력과_견준_결과가_칸에_보인다()
     {
-        var model = new SchedulerModel(Bosses, Cut(State));
+        var model = New(Bosses, Cut(State));
         Assert.Equal(["노도핑 갈림", "흙도핑 갈림"], Lines(model, "진 힐라"));
         Assert.All(Row(model, "진 힐라").Cut!.Rows, row => Assert.Matches("^[0-9.,]+[만억]~[0-9.,]+[만억]$", row.Range));
         Assert.Contains("풀도핑 ", Row(model, "진 힐라").Cut!.Tip);
@@ -114,7 +115,7 @@ public class SchedulerModelTests
             Entry("매그너스", "easy", "bossDaily", true), Entry("매그너스", "normal", "bossDaily", false), Entry("매그너스", "hard", "bossWeekly", false),
             Entry("자쿰", "easy", "bossDaily", false), Entry("시즌 보스 힐데", "normal", "bossWeekly", false),
         ];
-        var model = new SchedulerModel(new CharacterScheduler([], [], bosses, 1, 12), Cut(State with { Power = 900_000_000 }));
+        var model = New(new CharacterScheduler([], [], bosses, 1, 12), Cut(State with { Power = 900_000_000 }));
         Assert.Equal(["전체", "남은 보스", "해볼 만", "완료", "주간", "월간", "일간"], model.Sections.Single().BossFilters.Select(tab => tab.Title));
 
         model.SelectBossFilterCommand.Execute(BossFilter.Remaining);
@@ -141,20 +142,20 @@ public class SchedulerModelTests
         var boss = BossTable.Current.Find("진 힐라", "hard")!;
         var power = Enumerable.Range(1000, 6000).Select(power => power * 10_000L).First(power =>
             BossCut.Make(boss, State with { Power = power }, DopingKind.Cheap, 20)!.Verdict == BossVerdict.Varies);
-        Assert.Equal(["노도핑 빠듯함", "흙도핑 갈림"], Lines(new SchedulerModel(Bosses, Cut(State with { Power = power })), "진 힐라"));
+        Assert.Equal(["노도핑 빠듯함", "흙도핑 갈림"], Lines(New(Bosses, Cut(State with { Power = power })), "진 힐라"));
     }
 
     [Fact]
     public void 식이_맞지_않는_보스는_아주_크게_남거나_모자랄_때만_결과를_말한다()
     {
-        var cell = Row(new SchedulerModel(Bosses, Cut(State)), "루시드").Cut!;
+        var cell = Row(New(Bosses, Cut(State)), "루시드").Cut!;
         Assert.Empty(cell.Rows);
         Assert.Equal("어림 못 함", cell.Lines.Single().Text);
         Assert.False(cell.IsWorthTrying);
         Assert.Contains("45초", cell.Tip);
         Assert.DoesNotContain("혼자 잡은 기록", cell.Tip);
-        Assert.Equal(["부족"], Lines(new SchedulerModel(Bosses, Cut(State with { Power = 5_000_000 })), "루시드"));
-        Assert.Equal(["넉넉함"], Lines(new SchedulerModel(Bosses, Cut(State with { Power = 900_000_000 })), "루시드"));
+        Assert.Equal(["부족"], Lines(New(Bosses, Cut(State with { Power = 5_000_000 })), "루시드"));
+        Assert.Equal(["넉넉함"], Lines(New(Bosses, Cut(State with { Power = 900_000_000 })), "루시드"));
 
         // 흙도핑으로만 크게 남을 때도 말하지 않는다. 노도핑이 "갈림"이라고 하면 셈한 값을 믿는 것이 된다.
         var easy = BossTable.Current.Find("루시드", "easy")!;
@@ -170,11 +171,11 @@ public class SchedulerModelTests
     [Fact]
     public void 포스가_모자라거나_방어율_무시가_모자라면_그렇게_적고_컷을_셈하지_않는다()
     {
-        var model = new SchedulerModel(Bosses, Cut(new(265, 80, 400, 200, 50_000_000)));
+        var model = New(Bosses, Cut(new(265, 80, 400, 200, 50_000_000)));
         Assert.Equal(("하드", "주간 · 포스 -500"), (Row(model, "진 힐라").Difficulty, Row(model, "진 힐라").Detail));
         Assert.Equal(["방무 부족"], Lines(model, "선택받은 세렌"));
         Assert.Empty(Row(model, "선택받은 세렌").Cut!.Rows);
-        Assert.Equal(["포스 부족"], Lines(new SchedulerModel(Bosses, Cut(State with { Arcane = 200 })), "진 힐라"));
+        Assert.Equal(["포스 부족"], Lines(New(Bosses, Cut(State with { Arcane = 200 })), "진 힐라"));
     }
 
     [Fact]
@@ -198,9 +199,10 @@ public class SchedulerModelTests
     }
 
     [Fact]
-    public void 새로_받아도_필터가_남고_스탯이_없어지면_전체로_돌아간다()
+    public void 새로_받아도_필터가_남고_스탯이_없는_동안에는_전체로_보인다()
     {
-        var model = new SchedulerModel(Bosses, Cut(State)) { RegisteredOnly = true };
+        var model = New(Bosses, Cut(State));
+        model.RegisteredOnly = true;
         model.SelectBossFilterCommand.Execute(BossFilter.WorthTrying);
         model.Update(Bosses, Cut(State with { Power = 900_000_000 }));
         Assert.True(model.RegisteredOnly);
@@ -208,6 +210,9 @@ public class SchedulerModelTests
         Assert.Contains("선택받은 세렌", model.Sections.Single().Entries.Select(row => row.FullName));
         model.Update(Bosses, null);
         Assert.Equal(BossFilter.All, model.BossFilter);
+        Assert.Equal(["전체"], model.Sections.Single().BossFilters.Where(tab => tab.IsSelected).Select(tab => tab.Title));
+        model.Update(Bosses, Cut(State));
+        Assert.Equal(BossFilter.WorthTrying, model.BossFilter);
     }
 
     [Theory]
@@ -216,14 +221,55 @@ public class SchedulerModelTests
         Assert.Equal(expected, new BossCutModel(BossTable.Current, State with { Power = power }, job, default).Warning is not null);
 
     [Theory]
-    [InlineData(35_064_700, 2, "3,500만"), InlineData(99_600_000, 2, "1억"), InlineData(142_160_000, 2, "1.4억"), InlineData(1_240_000_000, 2, "12억")]
-    [InlineData(123_460_000, 4, "1.235억"), InlineData(30_019_527, 4, "3,002만"), InlineData(4_310_000, 2, "430만"), InlineData(12_000, 2, "1만")]
-    public void 전투력은_어림한_만큼만_보인다(long power, int digits, string expected) => Assert.Equal(expected, BossCutModel.PowerLabel(power, digits));
+    [InlineData(35_064_700, "3,600만"), InlineData(35_000_000, "3,500만"), InlineData(99_600_000, "1억"), InlineData(142_160_000, "1.5억")]
+    [InlineData(1_240_000_000, "13억"), InlineData(4_310_000, "440만"), InlineData(12_000, "2만")]
+    public void 필요_전투력은_두_자리로_올려_보인다(long power, string expected) =>
+        Assert.Equal(expected, BossCutModel.PowerLabel(power, 2, MidpointRounding.ToPositiveInfinity));
+
+    [Theory]
+    [InlineData(123_460_000, "1.234억"), InlineData(30_019_527, "3,001만"), InlineData(37_999_999, "3,799만"), InlineData(38_000_000, "3,800만")]
+    public void 내_전투력은_네_자리로_내려_보인다(long power, string expected) =>
+        Assert.Equal($"내 전투력 {expected}", Cut(State with { Power = power }).PowerText);
+
+    [Theory]
+    [InlineData(38_100_000, 47_200_000, "3,900만~4,800만"), InlineData(99_600_000, 124_000_000, "1억~1.3억")]
+    // 어림하고 나면 같아질 수 있다.
+    [InlineData(38_100_000, 38_900_000, "3,900만"), InlineData(10_100, 12_400, "2만")]
+    public void 앞값과_뒷값이_같아지면_하나만_적는다(long low, long high, string expected) =>
+        Assert.Equal(expected, BossCutModel.Range(new BossCut(low, high, BossVerdict.Varies)));
+
+    /// <summary>보이는 숫자끼리 견주어 앞값을 넘겼는데 "빠듯함"이라고 적으면 틀린 것으로 보인다.</summary>
+    [Fact]
+    public void 보이는_내_전투력이_보이는_앞값_이상이면_어느_보스도_빠듯함이나_부족이_아니다()
+    {
+        var checkedRows = 0;
+        foreach (var boss in BossTable.Current.Bosses)
+        {
+            var entry = new SchedulerEntry(boss.Name, null, boss.Difficulty, "bossWeekly", null, true, null, null, null, false);
+            for (var ignore = 90; ignore <= 98; ignore++)
+            {
+                var state = new CombatState(295, ignore, 1500, 800, 1);
+                foreach (var row in Cut(state).Cell(entry)!.Rows)
+                {
+                    var low = Number(row.Range.Split('~')[0]);
+                    Assert.True(At(low).Verdict is BossVerdict.Ample or BossVerdict.Varies, $"{boss.Name} {boss.Difficulty} {row.Range}");
+                    // 앞값에 1 이라도 모자라면 내 전투력도 앞값보다 작게 보여야 한다.
+                    Assert.True(Number(Cut(state with { Power = low - 1 }).PowerText["내 전투력 ".Length..]) < low, row.Range);
+                    checkedRows++;
+
+                    BossCutRow At(long power) => Cut(state with { Power = power }).Cell(entry)!.Rows.Single(same => same.Doping == row.Doping);
+                }
+            }
+        }
+        Assert.True(checkedRows > 500);
+
+        static long Number(string text) => (long)(decimal.Parse(text[..^1], System.Globalization.CultureInfo.InvariantCulture) * (text[^1] == '억' ? 100_000_000 : 10_000));
+    }
 
     [Fact]
     public void 스탯이_없으면_보스컷을_보이지_않는다()
     {
-        var section = new SchedulerModel(Bosses).Sections.Single();
+        var section = New(Bosses).Sections.Single();
         Assert.Null(section.Cut);
         Assert.All(section.Entries, row => Assert.Null(row.Cut));
     }
@@ -232,7 +278,7 @@ public class SchedulerModelTests
     [InlineData(460), InlineData(1000)]
     public void 보스컷이_폭을_벗어나지_않는다(int width)
     {
-        var window = new Window { Width = width, Height = 700, Content = new SchedulerView { DataContext = new SchedulerModel(Bosses, Cut(State)) } };
+        var window = new Window { Width = width, Height = 700, Content = new SchedulerView { DataContext = New(Bosses, Cut(State)) } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var shown = window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible && control is Button or TextBlock).ToList();
@@ -245,7 +291,7 @@ public class SchedulerModelTests
     public void 보스컷_버튼을_누르면_보스로_내려간다()
     {
         var scheduler = Bosses with { Daily = [.. Enumerable.Range(0, 60).Select(index => Entry($"시험 {index}", isRegistered: true))] };
-        var window = new Window { Width = 600, Height = 500, Content = new SchedulerView { DataContext = new SchedulerModel(scheduler, Cut(State)) } };
+        var window = new Window { Width = 600, Height = 500, Content = new SchedulerView { DataContext = New(scheduler, Cut(State)) } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var title = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "보스" && text.Classes.Contains("section"));
@@ -261,6 +307,8 @@ public class SchedulerModelTests
 
     private static SchedulerEntry Boss(string name) => new(name, null, "hard", "bossWeekly", null, true, null, null, null, false);
 
+    private static SchedulerModel New(CharacterScheduler scheduler, BossCutModel? cut = null) => new(scheduler, cut, new AppSettings());
+
     private static BossCutModel Cut(CombatState state) => new(BossTable.Current, state, "비숍", default);
 
     private static SchedulerEntryRow Row(SchedulerModel model, string name) => model.Sections.Single().Entries.Single(row => row.FullName == name);
@@ -269,7 +317,7 @@ public class SchedulerModelTests
         ? [.. cut.Rows.Select(row => $"{row.Doping} {row.Text}"), .. cut.Lines.Select(line => line.Text)] : (string[])[];
 
     private static SchedulerModel Model(IEnumerable<string> daily) =>
-        new(new CharacterScheduler([.. daily.Select(name => Entry(name, isRegistered: true))], [], [], null, null));
+        New(new CharacterScheduler([.. daily.Select(name => Entry(name, isRegistered: true))], [], [], null, null));
 
     private static SchedulerEntry Entry(string name, bool isRegistered) =>
         new(name, "quest", null, null, null, isRegistered, 0, 1, "1", false);
