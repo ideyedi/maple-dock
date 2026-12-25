@@ -18,18 +18,21 @@ public sealed partial class SnapshotStore
     /// <remarks>
     /// 목록에 보이는 캐릭터는 매일 들어간다. 숨기거나 목록에서 뺀 캐릭터, 이전 계정의 캐릭터는
     /// 받은 지 <see cref="UnlistedRefreshDays"/>일이 넘었을 때만 들어간다. 한 번도 조회하지 않은 것은 들어가지 않는다.
+    /// 일정은 주간 보스 화면에서 한꺼번에 수십 명을 받기도 해, 열어 본(스탯이 있는) 캐릭터의 것만 매일 넣는다.
     /// </remarks>
     internal Task<List<OutdatedLatest>> OutdatedLatestAsync(GameDate today) => Run(() => database.Rows(
         """
         SELECT ocid, resource FROM latest
         WHERE (fetched_at < $start OR fetched_at >= $end) AND failed IS NOT $today
           AND (fetched_at < $overdue OR fetched_at >= $end
-               OR ocid IN (SELECT ocid FROM character WHERE ocid NOT IN (SELECT ocid FROM hidden_character)))
+               OR ocid IN (SELECT ocid FROM character WHERE ocid NOT IN (SELECT ocid FROM hidden_character))
+                  AND (resource <> $scheduler OR ocid IN (SELECT ocid FROM latest WHERE resource = $stat)))
         ORDER BY fetched_at, ocid, resource
         """,
         row => new OutdatedLatest(row.GetString(0), row.GetString(1)),
         ("$start", today.Start.ToUnixTimeSeconds()), ("$end", today.AddDays(1).Start.ToUnixTimeSeconds()),
-        ("$overdue", today.AddDays(1 - UnlistedRefreshDays).Start.ToUnixTimeSeconds()), ("$today", today.ToString())));
+        ("$overdue", today.AddDays(1 - UnlistedRefreshDays).Start.ToUnixTimeSeconds()), ("$today", today.ToString()),
+        ("$scheduler", CharacterResource.Scheduler.Name), ("$stat", CharacterResource.Stat.Name)));
 
     /// <summary>오늘 받지 못했다고 적어, 같은 날 다시 켜도 부르지 않게 한다.</summary>
     internal Task MarkRefreshFailedAsync(OutdatedLatest item, GameDate today) => Run(() => database.Execute(
