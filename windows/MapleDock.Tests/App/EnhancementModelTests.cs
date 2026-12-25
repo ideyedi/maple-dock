@@ -1,6 +1,7 @@
 using MapleDock.App.Characters;
 using MapleDock.App.Enhancement;
 using MapleDock.App.Settings;
+using MapleDock.App.Shared;
 using MapleDock.Core.Models;
 
 namespace MapleDock.Tests.App;
@@ -45,6 +46,41 @@ public class EnhancementModelTests : StoreTests
         Assert.Empty(model.CharacterRows);
         Assert.Empty(model.Tiles);
         Assert.Empty(model.DayBars);
+    }
+
+    [Fact]
+    public async Task 장비가_많으면_끊어_보이고_기간을_바꾸면_처음부터_보인다()
+    {
+        var store = Open();
+        var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
+        var seed = new StubTransport(address =>
+        {
+            var (kind, date) = (address.Resource(), address.Query("date"));
+            var items = kind == "cube" && date == last.ToString()
+                ? string.Join(",", Enumerable.Range(0, 200).Select(n =>
+                    $$"""{"id":"{{n}}","cube_type":"큐브","target_item":"장비 {{n}}","upgrade_guarantee_count":{{n}},"character_name":"가","date_create":"{{date}}T12:00:00.000+09:00","after_additional_potential_option":[{"value":"a","grade":"에픽"}]}"""))
+                : "";
+            return (200, $$"""{"count":0,"next_cursor":null,"{{kind}}_history":[{{items}}]}""");
+        });
+        var account = AccountId.Parse("account")!;
+        await Loader(seed, store).LoadEnhancementsAsync(await store.EnhancementPlanAsync(account, last, last), cancellation: Cancellation);
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures(), new AppSettings { Account = "account" });
+        await app.Access.LoadAsync();
+        var model = new EnhancementModel(app.Access, store);
+        var loading = model.LoadAsync();
+        Assert.Equal("강화 이력을 불러오는 중", model.EmptyGuide?.Title);
+        await loading;
+        Assert.Null(model.EmptyGuide);
+        Assert.Equal(EnhancementModel.GearPageSize, model.GearRows.Count);
+        Assert.Equal(new GearStatRow("장비 1", "가 · 에디셔널", "에픽", 1, 1, last.ShortText()), model.GearRows[1]);
+        Assert.Equal("장비 더 보기 (140개 남음)", model.MoreGearText);
+        model.ShowMoreGearCommand.Execute(null);
+        Assert.Equal((180, "장비 더 보기 (20개 남음)"), (model.GearRows.Count, model.MoreGearText));
+        model.ShowMoreGearCommand.Execute(null);
+        Assert.Equal((200, null), (model.GearRows.Count, model.MoreGearText));
+
+        await model.SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Month);
+        Assert.Equal(EnhancementModel.GearPageSize, model.GearRows.Count);
     }
 
     [Fact]
