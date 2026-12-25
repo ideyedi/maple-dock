@@ -6,6 +6,7 @@ import { callNexon, fetchedText, isRecent, koreanDay, messageOf, receiveEach } f
 const NAMES = ["notice-event", "notice-update", "notice"];
 
 const element = id => document.getElementById(id);
+const screen = element("news");
 const cards = element("news-cards");
 const notice = element("news-notice");
 const fetchedTime = element("news-time");
@@ -42,9 +43,16 @@ refreshButton.addEventListener("click", () => {
     if (!refreshButton.ariaDisabled) load(notice.dataset.stillRecent);
 });
 
-/** 받은 지 15분이 지난 것만 다시 받는다. 부를 것이 없으면 still 을 알리고, 날이 바뀌었거나 그리지 못한 것이 있을 때만 다시 그린다. */
-async function load(still) {
-    const wanted = NAMES.filter(name => !isRecent(answers[name]?.time));
+/** 창으로 돌아왔을 때 날이 바뀌었으면 받아 둔 것으로 남은 날만 다시 센다. 게임 창에서 오면 focus 만, 휴대폰에서는 visibilitychange 만 올 수 있어 둘 다 듣는다. */
+function recount() {
+    if (document.hidden || screen.hidden || fetching || drawnOn === koreanDay(new Date())) return;
+    if (Object.keys(answers).length > 0) load("", []);
+}
+window.addEventListener("focus", recount);
+document.addEventListener("visibilitychange", recount);
+
+/** 받은 지 15분이 지난 것만(wanted) 다시 받는다. 부를 것이 없으면 still 을 알리고, 날이 바뀌었거나 그리지 못한 것이 있을 때만 다시 그린다. */
+async function load(still, wanted = NAMES.filter(name => !isRecent(answers[name]?.time))) {
     tell(wanted.length === 0 ? still : "");
     if (wanted.length === 0 && drawnOn === koreanDay(new Date())) return;
     const mine = fetching = new AbortController();
@@ -96,7 +104,10 @@ async function draw(received, signal) {
     if (signal.aborted) return false;
     const times = Object.values(answers).map(({ time }) => time);
     fetchedTime.textContent = times.length > 0 ? fetchedText(new Date(Math.min(...times))) : "";
+    // 읽던 줄에 초점이 있었으면 같은 글의 줄로 돌려준다.
+    const focused = cards.contains(document.activeElement) ? document.activeElement.href : undefined;
     cards.replaceChildren(content);
+    if (focused) [...cards.querySelectorAll("a")].find(({ href }) => href === focused)?.focus({ preventScroll: true });
     drawnOn = koreanDay(new Date());
     return unreadable.length > 0;
 }
