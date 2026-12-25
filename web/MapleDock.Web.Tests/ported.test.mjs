@@ -44,7 +44,7 @@ const PORTED = [
     ["windows/MapleDock.App/Hexa/SchedulerView.axaml", "51dbca8ab7d24229", "Components/SchedulerPage.razor, wwwroot/app.css: 일정의 화면"],
     ["windows/MapleDock.App/Hexa/SymbolsView.axaml", "e0fcd455dd972256", "Components/SymbolsPage.razor, wwwroot/app.css: 심볼의 화면"],
     ["windows/MapleDock.App/Hexa/UnionView.axaml", "5c4bc52831d8c391", "Components/UnionSection.razor, Components/UnionPresetCards.razor, wwwroot/app.css: 유니온의 화면"],
-    ["windows/MapleDock.App/History/HistoryModel.cs", "a64c9f18de62e8fb", "HistoryModel.cs, wwwroot/history.js: 기록의 거르기와 줄 수"],
+    ["windows/MapleDock.App/History/HistoryModel.cs", "f9b176c27501f867", "HistoryModel.cs, wwwroot/history.js: 기록의 거르기와 줄 수"],
     ["windows/MapleDock.App/History/HistoryView.axaml", "34b67dc68db0e41e", "Components/HistoryPage.razor, wwwroot/app.css: 기록의 화면"],
     ["windows/MapleDock.App/History/HistoryView.axaml.cs", "99042fed6af4e30b", "wwwroot/app.css: 바뀐 것의 이름을 아랫줄로 내리는 폭"],
     ["windows/MapleDock.App/MainModel.cs", "f04ea2b86b13202f", "wwwroot/choices.js: 월드와 캐릭터의 순서"],

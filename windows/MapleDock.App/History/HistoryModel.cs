@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia.Collections;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MapleDock.App.Growth;
@@ -21,14 +22,17 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     private IReadOnlyList<DayLog> logs = [];
     private HashSet<GameDate> missing = [];
     private IReadOnlyList<DayRowModel> all = [];
+    /// <summary>골라 보는 조건에 맞는 날. 이 가운데 앞의 <see cref="shown"/> 개를 보인다.</summary>
+    private IReadOnlyList<DayRowModel> matching = [];
     private int shown = PageSize;
     // 마지막으로 읽었을 때의 기록과 날짜. 없는 날로 적은 것을 믿는 기간이 있어 날짜가 바뀌어도 다시 읽는다.
     private (int Revision, GameDate Today)? loaded;
 
     public PresetChoice Presets { get; }
 
+    /// <summary>더 보일 때는 뒤에 잇기만 한다. 새 목록으로 바꾸면 보이던 줄까지 다시 그린다.</summary>
     [ObservableProperty]
-    public partial IReadOnlyList<DayRowModel>? Rows { get; private set; }
+    public partial AvaloniaList<DayRowModel>? Rows { get; private set; }
 
     /// <summary>달라진 것이 없는 날은 접어 둔다.</summary>
     [ObservableProperty]
@@ -136,7 +140,8 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     private void ShowMore()
     {
         shown += PageSize * 2;
-        ApplyFilter();
+        Rows?.AddRange(matching.Skip(Rows.Count).Take(PageSize * 2));
+        UpdateMore();
     }
 
     private void ApplyPreset()
@@ -151,13 +156,18 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
 
     private void ApplyFilter()
     {
-        IReadOnlyList<DayRowModel> matching = ChangedOnly ? [.. all.Where(row => row.HasChange)] : all;
-        Rows = matching.Count > shown ? [.. matching.Take(shown)] : matching;
-        HasMore = matching.Count > shown;
-        MoreText = HasMore ? $"이전 기록 더 보기 ({matching.Count - shown}일 남음)" : "";
+        matching = ChangedOnly ? [.. all.Where(row => row.HasChange)] : all;
+        Rows = [.. matching.Take(shown)];
+        UpdateMore();
         IsFilteredEmpty = all.Count > 0 && Rows.Count == 0;
         var changed = all.Count(row => row.HasChange);
         CountText = $"기록 {all.Count}일 중 달라진 날 {changed}일";
+    }
+
+    private void UpdateMore()
+    {
+        HasMore = matching.Count > shown;
+        MoreText = HasMore ? $"이전 기록 더 보기 ({matching.Count - shown}일 남음)" : "";
     }
 
     private async void OnRunnerChanged(object? sender, PropertyChangedEventArgs change)

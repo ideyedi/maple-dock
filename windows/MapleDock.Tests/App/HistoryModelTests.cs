@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
@@ -389,6 +390,39 @@ public class HistoryModelTests : StoreTests
         model.ShowMoreCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(1, Shown());
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task 더_보면_보이던_줄은_그대로_두고_뒤에_잇는다()
+    {
+        var store = Open();
+        for (var day = 0; day < HistoryModel.PageSize * 3 + 5; day++) await SaveStats(store, day, 1, 1000 + day, Stat("STR", $"{day}"));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync();
+        var window = new Window { Width = 1000, Height = 900, Content = new HistoryView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        List<Button> Buttons() => [.. window.GetVisualDescendants().OfType<Button>().Where(button => button.Tag is GameDate)];
+        var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().First();
+        var before = Buttons();
+        before[30].Focus();
+        scroller.Offset = new Vector(0, 2000);
+        Dispatcher.UIThread.RunJobs();
+
+        foreach (var count in new[] { HistoryModel.PageSize * 3, HistoryModel.PageSize * 3 + 5 })
+        {
+            model.ShowMoreCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            var after = Buttons();
+            Assert.Equal(before, after.Take(before.Count));
+            // 화면의 줄이 최근 날부터 빠짐없이 이어진다.
+            Assert.Equal(Enumerable.Range(0, count).Select(at => First.AddDays(HistoryModel.PageSize * 3 + 4 - at)), after.Select(button => (GameDate)button.Tag!));
+            Assert.True(before[30].IsFocused);
+            Assert.Equal(2000, scroller.Offset.Y);
+        }
+        Assert.False(model.HasMore);
         window.Close();
     }
 
