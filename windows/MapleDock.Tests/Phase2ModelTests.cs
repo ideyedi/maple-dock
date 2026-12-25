@@ -129,6 +129,27 @@ public class Phase2ModelTests
     }
 
     [Theory]
+    [InlineData("\"2027-01-10T17:28+09:00\"", "\"2026-12-25T17:00+09:00\"", "칭호 옵션 2026년 12월 25일 17:00, 칭호 2027년 1월 10일 17:28")]
+    [InlineData("null", "\"expired\"", "칭호 옵션 기간 만료")]
+    [InlineData("\"expired\"", "null", "칭호 기간 만료")]
+    [InlineData("null", "null", ""), InlineData("\"\"", "\"\"", "")]
+    public void 적용_중인_칭호와_옵션의_만료일을_모은다(string expiry, string optionExpiry, string expected)
+    {
+        var gear = Endpoint.Character(CharacterResource.ItemEquipment, "test").Decode(Encoding.UTF8.GetBytes($$"""
+            { "item_equipment": [], "title": { "title_name": "시험 칭호", "date_expire": {{expiry}}, "date_option_expire": {{optionExpiry}},
+              "title_preset_2": { "title_name": "쓰지 않는 칭호", "date_expire": "expired" } } }
+            """));
+        var items = ExpirationItem.Collect(gear, null, null);
+        Assert.All(items, item => Assert.Equal(("시험 칭호", "장비"), (item.Name, item.CategoryLabel)));
+        Assert.Equal(expected, string.Join(", ", items.Select(item => $"{item.Slot} {item.Expiry.DateText}")));
+    }
+
+    [Theory]
+    [InlineData("null"), InlineData("""{ "title_name": null, "date_expire": "expired", "date_option_expire": "expired" }""")]
+    public void 칭호를_달지_않았으면_만료일도_없다(string title) =>
+        Assert.Empty(ExpirationItem.Collect(Endpoint.Character(CharacterResource.ItemEquipment, "test").Decode(Encoding.UTF8.GetBytes($$"""{ "item_equipment": [], "title": {{title}} }""")), null, null));
+
+    [Theory]
     // 한국 시각 12월 24일 00:30 이고, 세계 표준시로는 아직 23일이다.
     [InlineData("2026-12-23T23:59+09:00", "만료됨", ExpirationUrgency.Expired, "2026년 12월 23일 23:59")]
     [InlineData("2026-12-24T23:59+09:00", "오늘 만료", ExpirationUrgency.Soon, "2026년 12월 24일 23:59")]

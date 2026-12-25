@@ -77,6 +77,20 @@ public sealed class ExpirationTests(WebApplicationFactory<Program> factory) : Fr
         Assert.Equal(["전체 (2)", "장비 (0)", "펫 (0)", "캐시 (2)"], Kinds(text));
     }
 
+    [Fact]
+    public async Task 칭호는_장비에_넣고_배지와_점검에도_센다()
+    {
+        var gear = ("item-equipment", $$"""{"item_equipment":[],"title":{"title_name":"가","date_expire":"{{Day(5)}}","date_option_expire":"expired"} }""");
+        var text = await Expiration(gear);
+        Assert.Equal(["장비 · 칭호 옵션", "장비 · 칭호"], Values(text, "class=\"secondary\">([^<]* · [^<]*)<"));
+        Assert.Equal(["전체 (2)", "장비 (2)", "펫 (0)", "캐시 (0)"], Kinds(text));
+        Assert.Equal("2", Urgent(text));
+        text = (await Post("overview", Responses(("stat", Fixture("stat")), gear))).Text;
+        Assert.Contains("만료된 아이템 1개", text);
+        Assert.Contains("7일 이내 만료 예정 1개", text);
+        Assert.Equal("2", Urgent(text));
+    }
+
     /// <summary>받지 못한 채로 없다고 적지 않는다. 장비를 못 받은 것은 알림 띠가 말한다.</summary>
     [Fact]
     public async Task 항목이_없으면_받았는지에_따라_안내가_다르다()

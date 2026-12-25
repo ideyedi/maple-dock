@@ -18,10 +18,10 @@ public sealed record PetEquipment(IReadOnlyList<EquippedPet> Pets)
                 Name: name,
                 Nickname: json.OptionalText($"pet_{index}_nickname"),
                 Icon: json.OptionalNonEmptyUri($"pet_{index}_icon"),
-                Expiry: json.OptionalText($"pet_{index}_date_expire") is { } exp ? ItemExpiry.Parse(exp) : null,
+                Expiry: ItemExpiry.Read(json, $"pet_{index}_date_expire"),
                 EquipmentName: gear is { } g1 ? g1.OptionalText("item_name") : null,
                 EquipmentIcon: gear is { } g2 ? g2.OptionalNonEmptyUri("item_icon") : null,
-                EquipmentExpiry: gear is { } g3 && g3.OptionalText("item_date_expire") is { } eqExp ? ItemExpiry.Parse(eqExp) : null));
+                EquipmentExpiry: gear is { } g3 ? ItemExpiry.Read(g3, "item_date_expire") : null));
         }
         return new PetEquipment(pets);
     }
@@ -66,8 +66,8 @@ public sealed record CashItem(
             Slot: json.OptionalText("cash_item_equipment_slot") ?? part,
             Name: json.OptionalText("cash_item_name") ?? "",
             Icon: json.OptionalNonEmptyUri("cash_item_icon"),
-            Expiry: json.OptionalText("date_expire") is { } exp ? ItemExpiry.Parse(exp) : null,
-            OptionExpiry: json.OptionalText("date_option_expire") is { } optExp ? ItemExpiry.Parse(optExp) : null,
+            Expiry: ItemExpiry.Read(json, "date_expire"),
+            OptionExpiry: ItemExpiry.Read(json, "date_option_expire"),
             Label: json.OptionalText("cash_item_label"));
     }
 }
@@ -146,6 +146,11 @@ public sealed record ExpirationItem(
             {
                 if (item.Expiry is not { } expiry) continue;
                 items.Add(new ExpirationItem($"eq:{item.Slot}:{item.Name}", ExpirationCategory.Equipment, item.Slot, item.Name, item.Icon, expiry));
+            }
+            if (equipment.Title is { } title)
+            {
+                if (title.Expiry is { } expiry) items.Add(new ExpirationItem("title", ExpirationCategory.Equipment, "칭호", title.Name, title.Icon, expiry));
+                if (title.OptionExpiry is { } optionExpiry) items.Add(new ExpirationItem("title-opt", ExpirationCategory.Equipment, "칭호 옵션", title.Name, title.Icon, optionExpiry));
             }
         }
 
