@@ -147,6 +147,9 @@ public class NewsModelTests : StoreTests
 
         await app.Main.RefreshIfDayChangedAsync(now.AddDays(1));
         Assert.True(Shows("끝남"));
+        // 창으로 돌아올 때도 지금에 맞춰 다시 센다.
+        await app.Main.RefreshOldScheduleAsync();
+        Assert.True(Shows("오늘 끝남"));
         Assert.Equal(3, Called(server).Count);
         window.Close();
 
