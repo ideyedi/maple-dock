@@ -463,7 +463,9 @@ internal sealed partial class MainModel : ObservableObject
         var worlds = visible.GroupBy(character => character.World, StringComparer.Ordinal)
             .Select(group => new WorldItem(group.Key, group.Count()))
             .OrderByDescending(item => item.Count).ThenBy(item => item.Name, StringComparer.Ordinal).ToList();
-        Worlds = worlds.Count > 0 && Library.Characters.All(character => character.World == worlds[0].Name) || Library.Characters.Count == 0 ? worlds : [new WorldItem("", visible.Count), .. worlds];
+        IReadOnlyList<WorldItem> listed = worlds.Count > 0 && Library.Characters.All(character => character.World == worlds[0].Name) || Library.Characters.Count == 0 ? worlds : [new WorldItem("", visible.Count), .. worlds];
+        // 월드를 고를 때마다 온다. 그대로인데 새로 놓으면 줄에 있던 초점을 잃어 화살표로 이어 갈 수 없다.
+        if (!listed.SequenceEqual(Worlds)) Worlds = listed;
         var world = World?.Name ?? "";
         bool InWorld(SavedCharacter character) => world.Length == 0 || character.World == world;
         // 숨긴 캐릭터만 남은 월드는 줄이 없다. 그 캐릭터는 전체에서 다시 보일 수 있다.

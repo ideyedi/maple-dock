@@ -27,6 +27,23 @@ public class FocusTests : StoreTests
     private static readonly GameDate Last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
 
     [AvaloniaFact]
+    public async Task 월드_목록을_화살표로_끝까지_옮긴다()
+    {
+        var (app, window) = await OpenWindow();
+        var list = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "List");
+        list.SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+        list.ContainerFromIndex(0)!.Focus();
+        foreach (var world in new[] { "스카니아", "크로아" })
+        {
+            Press(window, PhysicalKey.ArrowDown);
+            Assert.Equal(world, Assert.IsType<WorldItem>(app.Main.Selected).Name);
+            Assert.Equal(app.Main.Selected, Assert.IsType<ListBoxItem>(Focused(window)).DataContext);
+        }
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task 캐릭터_화면의_버튼을_키보드로_눌러도_초점이_그_자리에_남는다()
     {
         var (app, window) = await OpenWindow(new StubTransport(address => address.Resource() switch

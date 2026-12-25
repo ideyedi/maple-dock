@@ -47,7 +47,7 @@ const PORTED = [
     ["windows/MapleDock.App/History/HistoryModel.cs", "f9b176c27501f867", "HistoryModel.cs, wwwroot/history.js: 기록의 거르기와 줄 수"],
     ["windows/MapleDock.App/History/HistoryView.axaml", "34b67dc68db0e41e", "Components/HistoryPage.razor, wwwroot/app.css: 기록의 화면"],
     ["windows/MapleDock.App/History/HistoryView.axaml.cs", "99042fed6af4e30b", "wwwroot/app.css: 바뀐 것의 이름을 아랫줄로 내리는 폭"],
-    ["windows/MapleDock.App/MainModel.cs", "d78a79c32b0292ce", "wwwroot/choices.js: 월드와 캐릭터의 순서"],
+    ["windows/MapleDock.App/MainModel.cs", "17abba4b8567c701", "wwwroot/choices.js: 월드와 캐릭터의 순서"],
     ["windows/MapleDock.App/News/NewsModel.cs", "b6d92124077eaca1", "wwwroot/news.js: 소식을 다시 받는 때와 알림"],
     ["windows/MapleDock.App/News/NewsView.axaml", "085678b9229d6d19", "Components/NewsPage.razor, wwwroot/app.css: 소식의 화면"],
     ["windows/MapleDock.App/News/NewsView.axaml.cs", "44789bc26a87287e", "wwwroot/app.css: 업데이트와 공지를 위아래로 쌓는 폭"],

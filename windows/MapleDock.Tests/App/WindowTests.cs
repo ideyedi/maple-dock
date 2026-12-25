@@ -29,7 +29,13 @@ public class WindowTests : StoreTests
     {
         var name = new string('W', 12);
         var list = $$"""{"account_list":[{"character_list":[{"ocid":"a","character_name":"{{name}}","world_name":"스카니아","character_class":"비숍","character_level":299}]}]}""";
-        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(address => address.AbsolutePath.EndsWith("character/list", StringComparison.Ordinal) ? (200, list) : Server.Answer(address)));
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(address => address.AbsolutePath.Split("v1/")[1] switch
+        {
+            "character/list" => (200, list),
+            // 카드가 놓이면 뒤에서 기본 정보를 받아 이름을 맞춘다.
+            "character/basic" => (200, Stub.FixtureText("basic").Replace("시험캐릭터", name)),
+            _ => Server.Answer(address),
+        }));
         var window = new MainWindow { DataContext = app.Main };
         window.Show();
         await Until(() => app.Names.Any() && !app.Library.IsLoading);
