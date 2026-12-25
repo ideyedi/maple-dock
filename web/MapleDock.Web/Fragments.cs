@@ -115,11 +115,17 @@ internal static class Fragments
             var ability = DecodeReadable(CharacterResource.Ability, responses.Ability, "ability", unreadable);
             var effect = DecodeReadable(CharacterResource.SetEffect, responses.SetEffect, "set-effect", unreadable);
             var rows = (hyper?.Presets.Sum(preset => preset.Stats.Count) ?? 0) + (ability?.Presets.Sum(preset => preset.Lines.Count) ?? 0) + (effect?.Sets.Sum(set => 1 + set.Active.Count) ?? 0);
-            if (rows > MaxRows || responses.UnionRaider is { } raider && JsonMarshal.GetRawUtf8Value(raider).Count((byte)'"') > MaxRaiderQuotes) return RefuseTooLarge();
+            // 공격대의 줄이 너무 많으면 그것만 풀지 못한 것으로 치고 나머지를 그린다.
+            var isRaiderTooLong = responses.UnionRaider is { } raider && JsonMarshal.GetRawUtf8Value(raider).Count((byte)'"') > MaxRaiderQuotes;
             var union = new UnionCheck(
-                Part(CharacterResource.Union, responses.Union, "union"), Part(CharacterResource.UnionRaider, responses.UnionRaider, "union-raider"),
+                Part(CharacterResource.Union, responses.Union, "union"), Part(CharacterResource.UnionRaider, isRaiderTooLong ? null : responses.UnionRaider, "union-raider"),
                 Part(CharacterResource.UnionArtifact, responses.UnionArtifact, "union-artifact"), Part(CharacterResource.UnionChampion, responses.UnionChampion, "union-champion"));
-            if (RowsOf(union) > MaxUnionRows) return RefuseTooLarge();
+            if (isRaiderTooLong || union.Raider is not null && RowsOf(union) > MaxUnionRows)
+            {
+                union = union with { Raider = null };
+                unreadable.Add("union-raider");
+            }
+            if (rows > MaxRows || RowsOf(union) > MaxUnionRows) return RefuseTooLarge();
             return new RazorComponentResult<LoadoutPage>(new
             {
                 Basic = Decode(CharacterResource.Basic, responses.Basic),

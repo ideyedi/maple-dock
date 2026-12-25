@@ -580,6 +580,8 @@ nexon.answers = { "union-artifact": refuse("OPENAPI00009") }; calledNames = awai
 for (const [name, answer, expected, missing] of [
     ["union-raider", refuse("OPENAPI00009"), "준비", "유니온 공격대"], ["union-raider", { body: "{}" }, "해석하지 못", "유니온 공격대"], ["union-champion", { body: `{"champion_badge_total_info":3}` }, "해석하지 못", "유니온 챔피언"],
     ["union-champion", { status: 0 }, "네트워크", "유니온 챔피언"], ["union-champion", refuse("OPENAPI00007", 429), "호출량", "유니온 챔피언"],
+    // 줄이 너무 많아 서버가 그리지 않는 공격대.
+    ["union-raider", { body: JSON.stringify({ union_state_stat: [], union_raider_stat: [], union_state_stat_preset: Array.from({ length: 10 }, (_, n) => ({ preset_no: n + 1, union_state_stat: Array.from({ length: 21 }, (_, x) => `효과${n}가${x}`) })) }) }, "해석하지 못", "유니온 공격대"],
 ]) {
     // 키를 지우지 않고 유니온을 잊게 하려고 새로 연다.
     await visit(); await until(at("overview", "시험30")); await idle(); await open("loadout"); nexon.answers = { [name]: answer }; await pressUnion(); const got = await unionParts();

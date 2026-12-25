@@ -108,14 +108,25 @@ public sealed class UnionTests(WebApplicationFactory<Program> factory) : Fragmen
         Assert.Equal(HttpStatusCode.BadRequest, (await Post("loadout", Timed(("union", Level, "9999-12-31T23:59:00Z")))).Response.StatusCode);
     }
 
-    /// <summary>수치를 떼지 못해 프리셋마다 줄이 모두 다르면 줄 수가 둘의 곱이 된다.</summary>
+    /// <summary>수치를 떼지 못해 프리셋마다 줄이 모두 다르면 줄 수가 둘의 곱이 된다. 넘으면 공격대만 빼고 나머지를 그린다.</summary>
     [Theory]
-    [InlineData(10, 16, HttpStatusCode.OK), InlineData(10, 20, HttpStatusCode.OK), InlineData(10, 21, HttpStatusCode.RequestEntityTooLarge), InlineData(4000, 1, HttpStatusCode.RequestEntityTooLarge)]
-    public async Task 유니온의_줄_수를_제한한다(int presets, int effects, HttpStatusCode expected)
+    [InlineData(10, 16, false), InlineData(10, 19, false), InlineData(10, 21, true), InlineData(4000, 1, true)]
+    public async Task 공격대의_줄이_너무_많으면_공격대만_뺀다(int presets, int effects, bool isDropped)
     {
         var stats = Enumerable.Range(1, presets).Select(n => $$"""{"preset_no":{{n}},"union_state_stat":[{{string.Join(',', Enumerable.Range(0, effects).Select(effect => $"\"효과{n}가{effect}\""))}}]}""");
         var raider = $$"""{"use_preset_no":null,"union_state_stat":[],"union_raider_stat":[],"union_state_stat_preset":[{{string.Join(',', stats)}}]}""";
-        Assert.Equal(expected, (await Post("loadout", Received(("union-raider", raider)))).Response.StatusCode);
+        var text = await Draw(Received([.. All.Select(entry => entry.Name == "union-raider" ? (entry.Name, raider) : entry)]));
+        Assert.Equal(isDropped ? ["union-raider"] : [], Values(text, "data-unreadable=\"([^\"]*)\""));
+        Assert.Equal(isDropped, text.Contains("받지 못한 자료: 유니온 공격대<", StringComparison.Ordinal));
+        Assert.Contains("레벨 8,500", text);
+        Assert.Contains("아티팩트 AP 3 남음", text);
+    }
+
+    [Fact]
+    public async Task 공격대가_아닌_유니온의_줄이_너무_많으면_그리지_않는다()
+    {
+        var badges = string.Join(',', Enumerable.Repeat("""{"stat":"가"}""", 2001));
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await Post("loadout", Received(("union-champion", $$"""{"champion_badge_total_info":[{{badges}}]}""")))).Response.StatusCode);
     }
 
     [Fact]
