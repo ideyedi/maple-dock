@@ -11,7 +11,7 @@ const PORTED = [
     ["windows/MapleDock.App/Characters/BannerModel.cs", "64ed0a3bc8acdebb", "Components/CharacterBanner.razor: 배너에 적는 글"],
     ["windows/MapleDock.App/Characters/CharacterBanner.axaml", "1a0901a6daa844d0", "Components/CharacterBanner.razor, wwwroot/app.css: 배너의 화면"],
     ["windows/MapleDock.App/Characters/CharacterBanner.axaml.cs", "087556927a8ce785", "wwwroot/banner.js, wwwroot/app.css: 배너의 배경과 흰 막"],
-    ["windows/MapleDock.App/Characters/CharacterModel.cs", "c12db9cec8ca845e", "wwwroot/scheduler.js: 일정을 다시 받는 때, wwwroot/character.js 와 wwwroot/day.js: 이날 보기"],
+    ["windows/MapleDock.App/Characters/CharacterModel.cs", "29fe193574d92b89", "wwwroot/scheduler.js: 일정을 다시 받는 때, wwwroot/character.js 와 wwwroot/day.js: 이날 보기"],
     ["windows/MapleDock.App/Characters/CharacterPickerModel.cs", "b63ea2f1a4cc9246", "wwwroot/looks.js: 카드의 그림을 받는 규칙"],
     ["windows/MapleDock.App/Characters/CharacterPickerView.axaml", "aeae379392025da1", "Components/CharacterPicker.razor, wwwroot/app.css: 고르기의 화면"],
     ["windows/MapleDock.App/Characters/CharacterPickerView.axaml.cs", "4e5840bfc442882e", "wwwroot/app.css: 한 줄에 놓는 카드의 수"],
@@ -37,7 +37,7 @@ const PORTED = [
     ["windows/MapleDock.App/Hexa/ExpirationView.axaml", "f9b967fcc515e5fd", "Components/ExpirationPage.razor, wwwroot/app.css: 만료의 화면"],
     ["windows/MapleDock.App/Hexa/HexaModel.cs", "853b06f3e278f07b", "Components/HexaPage.razor: HEXA 의 구역"],
     ["windows/MapleDock.App/Hexa/HexaView.axaml", "dcfb8a3384e73d50", "Components/HexaPage.razor, wwwroot/app.css: HEXA 의 화면"],
-    ["windows/MapleDock.App/Hexa/LoadoutView.axaml", "4fbd72a9c575583d", "Components/LoadoutPage.razor, wwwroot/app.css: 세팅의 화면"],
+    ["windows/MapleDock.App/Hexa/LoadoutView.axaml", "72f5b3133b77d7c6", "Components/LoadoutPage.razor, wwwroot/app.css: 세팅의 화면"],
     ["windows/MapleDock.App/Hexa/LoadoutView.axaml.cs", "7fe183c1c42950b9", "wwwroot/app.css: 상승량을 이름 아래로 내리는 폭"],
     ["windows/MapleDock.App/Hexa/SchedulerModel.cs", "07c5ac080b7cd4f8", "wwwroot/scheduler.js, Components/SchedulerPage.razor: 거르기와 끝낸 수"],
     ["windows/MapleDock.App/Hexa/SchedulerView.axaml", "51dbca8ab7d24229", "Components/SchedulerPage.razor, wwwroot/app.css: 일정의 화면"],
@@ -45,7 +45,7 @@ const PORTED = [
     ["windows/MapleDock.App/History/HistoryModel.cs", "a64c9f18de62e8fb", "HistoryModel.cs, wwwroot/history.js: 기록의 거르기와 줄 수"],
     ["windows/MapleDock.App/History/HistoryView.axaml", "34b67dc68db0e41e", "Components/HistoryPage.razor, wwwroot/app.css: 기록의 화면"],
     ["windows/MapleDock.App/History/HistoryView.axaml.cs", "99042fed6af4e30b", "wwwroot/app.css: 바뀐 것의 이름을 아랫줄로 내리는 폭"],
-    ["windows/MapleDock.App/MainModel.cs", "6869924453e40639", "wwwroot/choices.js: 월드와 캐릭터의 순서"],
+    ["windows/MapleDock.App/MainModel.cs", "f04ea2b86b13202f", "wwwroot/choices.js: 월드와 캐릭터의 순서"],
     ["windows/MapleDock.App/News/NewsModel.cs", "b6d92124077eaca1", "wwwroot/news.js: 소식을 다시 받는 때와 알림"],
     ["windows/MapleDock.App/News/NewsView.axaml", "085678b9229d6d19", "Components/NewsPage.razor, wwwroot/app.css: 소식의 화면"],
     ["windows/MapleDock.App/News/NewsView.axaml.cs", "44789bc26a87287e", "wwwroot/app.css: 업데이트와 공지를 위아래로 쌓는 폭"],
@@ -75,7 +75,7 @@ const PORTED = [
     ["windows/MapleDock.Core/Storage/Enhancement.cs", "090798416a23cb62", "wwwroot/enhancement-history.js: 강화 이력을 세는 규칙"],
     ["windows/MapleDock.Core/Storage/GearItem.cs", "0ce6b857a043b935", "wwwroot/records.js: 기록에 남기는 장비의 필드(KEPT)"],
     ["windows/MapleDock.Core/Storage/SavedCharacter.cs", "bb6a076cdcc28063", "Components/CharacterPicker.razor: 캐릭터의 순서"],
-    ["windows/MapleDock.Core/Sync/SnapshotLoader.cs", "474776810920212f", "wwwroot/records.js: 하루를 채우는 규칙, wwwroot/enhancement-history.js: 이력을 받는 규칙"],
+    ["windows/MapleDock.Core/Sync/SnapshotLoader.cs", "fb47d6557daa6d06", "wwwroot/records.js: 하루를 채우는 규칙, wwwroot/enhancement-history.js: 이력을 받는 규칙"],
 ];
 
 const read = path => fs.readFileSync(new URL(path, ROOT), "utf8");

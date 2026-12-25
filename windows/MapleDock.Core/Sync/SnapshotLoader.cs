@@ -63,6 +63,13 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
         () => RefreshIfStaleAsync(CharacterResource.Ability, ocid, now, cancellation),
         () => RefreshIfStaleAsync(CharacterResource.SetEffect, ocid, now, cancellation));
 
+    /// <summary>유니온은 버튼을 누를 때만 받는다.</summary>
+    public Task<bool> RefreshStaleUnionAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) => RefreshEachAsync(
+        () => RefreshIfStaleAsync(CharacterResource.Union, ocid, now, cancellation),
+        () => RefreshIfStaleAsync(CharacterResource.UnionRaider, ocid, now, cancellation),
+        () => RefreshIfStaleAsync(CharacterResource.UnionArtifact, ocid, now, cancellation),
+        () => RefreshIfStaleAsync(CharacterResource.UnionChampion, ocid, now, cancellation));
+
     public Task<bool> RefreshStaleExpirationAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) => RefreshEachAsync(
         () => RefreshIfStaleAsync(CharacterResource.ItemEquipment, ocid, now, cancellation),
         () => RefreshIfStaleAsync(CharacterResource.PetEquipment, ocid, now, cancellation),

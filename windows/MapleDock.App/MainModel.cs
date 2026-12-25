@@ -421,7 +421,11 @@ internal sealed partial class MainModel : ObservableObject
     private async void OnAccessChanged(object? sender, PropertyChangedEventArgs change)
     {
         NotifyCommands();
-        (Detail as CharacterModel)?.RefreshCommand.NotifyCanExecuteChanged();
+        if (Detail is CharacterModel character)
+        {
+            character.RefreshCommand.NotifyCanExecuteChanged();
+            character.FetchUnionCommand.NotifyCanExecuteChanged();
+        }
         // 설정에서 키를 지웠는데 볼 캐릭터도 없으면 키를 넣는 첫 화면으로 간다. 켜는 중에 연 설정은 닫지 않는다.
         if (isOpened && change.PropertyName == nameof(ApiAccess.KeyState) && NeedsKey && Detail is SettingsModel)
         {

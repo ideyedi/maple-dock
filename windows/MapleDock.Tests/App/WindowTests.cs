@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 using MapleDock.App;
 using MapleDock.App.Characters;
 using MapleDock.App.Enhancement;
@@ -380,12 +381,41 @@ public class WindowTests : StoreTests
     }
 
     [AvaloniaTheory]
+    [InlineData(1000), InlineData(400)]
+    public void 유니온은_좁아도_글이_잘리지_않고_적용_중인_프리셋을_가린다(double width)
+    {
+        const string longName = "이름이 아주 길어서 카드 한 줄에 다 들어가지 않는 시험 효과가 늘어납니다";
+        var at = DateTimeOffset.UnixEpoch;
+        UnionPreset Preset(int number, bool isActive) => new(number, isActive, [new UnionEffect(longName, "12.50%"), new UnionEffect("시험 효과", isActive ? "150 · Lv.10" : "-")]);
+        var union = new UnionCheck(
+            new(new Union(8500, "시험 그랜드 마스터 유니온"), at),
+            new(new UnionRaider(new UnionPresets([Preset(1, false), Preset(2, true)], "비어 온 프리셋: 3번"), [longName]), at),
+            new(new UnionArtifact(new UnionPresets([], null), 3), at), null);
+        var view = new LoadoutView { DataContext = new LoadoutModel(new Loadout(null, null, null), union, new RelayCommand(() => { })) };
+        var window = new Window { Width = width, Height = 700, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var texts = view.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).ToList();
+        Assert.All(texts, text => Assert.True(text.TranslatePoint(new(text.Bounds.Width, 0), view)!.Value.X <= width - 16, text.Text));
+        string[] expected =
+        [
+            "아직 불러온 세팅이 없습니다", "레벨 8,500 · 시험 그랜드 마스터 유니온", "받지 못한 자료: 유니온 챔피언", "비어 온 프리셋: 3번",
+            "프리셋 2 적용 중", "아티팩트 AP 3 남음", "응답에 아티팩트 효과가 없습니다", longName, "150 · Lv.10",
+        ];
+        Assert.All(expected, text => Assert.Contains(text, texts.Select(shown => shown.Text)));
+        Assert.DoesNotContain("챔피언 휘장 효과 합계", texts.Select(text => text.Text));
+        Assert.Equal([false, true], view.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("union")).Select(border => border.Classes.Contains("active")));
+        window.Close();
+    }
+
+    [AvaloniaTheory]
     [InlineData(1000, 2, 0)]
     [InlineData(400, 0, 1)]
     public void 세팅의_상승량은_좁으면_스탯_이름_아래에_쓴다(double width, int column, int row)
     {
         var stats = new HyperStatPreset(1, true, [new HyperStatLevel("보스 몬스터 데미지", 10, "보스 몬스터 데미지 35% 증가")], 5);
-        var view = new LoadoutView { DataContext = new Loadout(new HyperStat(1, [stats]), null, null) };
+        var view = new LoadoutView { DataContext = new LoadoutModel(new Loadout(new HyperStat(1, [stats]), null, null), new UnionCheck(null, null, null, null), new RelayCommand(() => { })) };
         var window = new Window { Width = width, Height = 700, Content = view };
         window.Show();
         Dispatcher.UIThread.RunJobs();

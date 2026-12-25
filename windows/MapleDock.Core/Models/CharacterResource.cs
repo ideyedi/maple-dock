@@ -38,6 +38,13 @@ public static class CharacterResource
     public static CharacterResource<PetEquipment> PetEquipment { get; } = new("pet-equipment", Models.PetEquipment.Read, pets => pets.Pets.Count == 0);
     public static CharacterResource<CashItemEquipment> CashItemEquipment { get; } = new("cashitem-equipment", Models.CashItemEquipment.Read, cash => cash.Base.Count == 0 && cash.Presets.All(items => items.Count == 0) && cash.Extra.Count == 0);
     public static CharacterResource<CharacterScheduler> Scheduler { get; } = new("scheduler", CharacterScheduler.Read, scheduler => scheduler.IsEmpty, "scheduler/character-state");
+    public static CharacterResource<Union> Union { get; } = new("union", Models.Union.Read, union => union.IsEmpty, "user/union");
+    public static CharacterResource<UnionRaider> UnionRaider { get; } = new("union-raider", Models.UnionRaider.Read, raider => raider.IsEmpty, "user/union-raider");
+    public static CharacterResource<UnionArtifact> UnionArtifact { get; } = new("union-artifact", Models.UnionArtifact.Read, artifact => artifact.IsEmpty, "user/union-artifact");
+    public static CharacterResource<UnionChampion> UnionChampion { get; } = new("union-champion", Models.UnionChampion.Read, champion => champion.IsEmpty, "user/union-champion");
+
+    /// <summary>버튼을 눌러야만 받는 것. 하루 한 번 갱신에서 뺀다.</summary>
+    internal static IReadOnlyList<string> OnRequest { get; } = [Union.Name, UnionRaider.Name, UnionArtifact.Name, UnionChampion.Name];
 
     /// <param name="grade">전직 차수(0~6).</param>
     public static CharacterResource<CharacterSkills> Skills(int grade) => Skills($"{grade}");

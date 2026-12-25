@@ -59,6 +59,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     // 받기는 한 번에 하나씩 한다. 차례를 기다리는 것과 받는 중인 것을 자료별로 하나씩만 둔다.
     private readonly SemaphoreSlim turn = new(1, 1);
     private readonly HashSet<CharacterPage> fetching = [];
+    /// <summary>세팅 탭의 버튼으로 유니온을 기다리거나 받는 중이다. 탭이 여는 자료와 따로 센다.</summary>
+    private bool isFetchingUnion;
     private List<GameDate> recordedDays = [];
     private Dictionary<GameDate, DayValues> readyDays = [];
     private bool hasAllSkills;
@@ -139,6 +141,22 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     public partial LatestSnapshot<SetEffect>? SetEffect { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageContent))]
+    public partial LatestSnapshot<Union>? Union { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageContent))]
+    public partial LatestSnapshot<UnionRaider>? UnionRaider { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageContent))]
+    public partial LatestSnapshot<UnionArtifact>? UnionArtifact { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageContent))]
+    public partial LatestSnapshot<UnionChampion>? UnionChampion { get; private set; }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner))]
     public partial LatestSnapshot<PetEquipment>? Pets { get; private set; }
 
@@ -168,7 +186,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner), nameof(RefreshText))]
-    [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCommand), nameof(FetchUnionCommand))]
     public partial bool IsRefreshing { get; private set; }
 
     /// <summary>오류나 알림. 없으면 null.</summary>
@@ -233,6 +251,10 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     private Loadout Loadout => new(HyperStat?.Value, Ability?.Value, SetEffect?.Value);
 
+    private UnionCheck UnionCheck => new(Part(Union), Part(UnionRaider), Part(UnionArtifact), Part(UnionChampion));
+
+    private static UnionPart<T>? Part<T>(LatestSnapshot<T>? saved) => saved is null ? null : new(saved.Value, saved.FetchedAt);
+
     /// <summary>지금 탭의 화면. 보이는 값이 그대로면 같은 것을 돌려줘, 새로고침하거나 다른 탭에 다녀와도 고른 칸·검색어가 남는다.</summary>
     public object PageContent
     {
@@ -256,7 +278,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Skills => (object?)skillsFetchedAt.Newest ?? ActivePage,
         CharacterPage.Symbols => (object?)Symbols?.FetchedAt ?? ActivePage,
         CharacterPage.Hexa => (HexaMatrix?.FetchedAt, HexaStat?.FetchedAt),
-        CharacterPage.Loadout => (HyperStat?.FetchedAt, Ability?.FetchedAt, SetEffect?.FetchedAt),
+        CharacterPage.Loadout => (HyperStat?.FetchedAt, Ability?.FetchedAt, SetEffect?.FetchedAt, Union?.FetchedAt, UnionRaider?.FetchedAt, UnionArtifact?.FetchedAt, UnionChampion?.FetchedAt, isFetchingUnion),
         CharacterPage.Expiration => ExpirationKey,
         CharacterPage.Scheduler => (ShownScheduler?.FetchedAt, Basic?.FetchedAt, Stat?.FetchedAt, Ability?.FetchedAt),
         _ => ActivePage,
@@ -286,11 +308,9 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             : IsRefreshing
                 ? new Guide("HEXA 정보를 불러오는 중")
                 : HexaMatrix is null || HexaStat is null ? Missing("아직 불러온 HEXA 정보가 없습니다") : new Guide("활성화된 HEXA 코어가 없습니다"),
-        CharacterPage.Loadout => Loadout is { HasContent: true } loadout
-            ? loadout
-            : IsRefreshing
-                ? new Guide(Loadout.LoadingText)
-                : Loadout.IsComplete ? new Guide(Loadout.EmptyText) : Missing(Loadout.NotLoadedText),
+        CharacterPage.Loadout => Loadout.HasContent || Loadout.IsComplete || UnionCheck.HasContent
+            ? ShowLoadout()
+            : IsRefreshing ? new Guide(Loadout.LoadingText) : Missing(Loadout.NotLoadedText),
         // 장비만 있어도 목록은 만들어진다. 펫과 캐시를 받기 전에는 비었다고 말하지 않는다.
         CharacterPage.Expiration => ExpirationItems is { Count: > 0 } items
             ? new ExpirationModel(items)
@@ -313,6 +333,14 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     {
         if (!pages.TryGetValue(CharacterPage.Skills, out var kept) || kept.Content is not SkillsModel shown) return new SkillsModel(groups);
         shown.Update(groups);
+        return shown;
+    }
+
+    /// <summary>유니온은 맨 아래에 있어, 받은 뒤에도 보던 자리가 남게 보이던 화면의 내용만 바꾼다.</summary>
+    private LoadoutModel ShowLoadout()
+    {
+        var shown = pages.TryGetValue(CharacterPage.Loadout, out var kept) && kept.Content is LoadoutModel model ? model : new LoadoutModel(Loadout, UnionCheck, FetchUnionCommand);
+        shown.Update(Loadout, UnionCheck, isFetchingUnion);
         return shown;
     }
 
@@ -445,6 +473,25 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     private Task RefreshAsync() => FetchAsync(ActivePage, DataOf(ActivePage));
 
+    private bool CanFetchUnion => !IsRefreshing && access.Client is not null;
+
+    /// <summary>세팅 탭의 버튼. 새로고침이나 하루 한 번 갱신은 유니온을 부르지 않는다.</summary>
+    [RelayCommand(CanExecute = nameof(CanFetchUnion))]
+    private async Task FetchUnionAsync()
+    {
+        isFetchingUnion = true;
+        try
+        {
+            await FetchAsync(new PageData(() => ReadTogether(UnionReads), () => true, loader => loader.RefreshStaleUnionAsync(ocid, cancellation: closed)));
+        }
+        finally
+        {
+            isFetchingUnion = false;
+            IsRefreshing = fetching.Count > 0;
+            OnPropertyChanged(nameof(PageContent));
+        }
+    }
+
     /// <summary>탭 하나가 쓰는 자료를 읽고, 모자란지 보고, 받는 방법.</summary>
     private sealed record PageData(Func<Task> Read, Func<bool> IsMissing, Func<SnapshotLoader, Task<bool>> Refresh);
 
@@ -488,6 +535,13 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     {
         // 같은 자료를 기다리거나 받는 중이면 그것이 끝나며 보여 준다.
         if (access.Client is null || !fetching.Add(page)) return;
+        await FetchAsync(data, isWanted);
+        fetching.Remove(page);
+        IsRefreshing = fetching.Count > 0 || isFetchingUnion;
+    }
+
+    private async Task FetchAsync(PageData data, Func<bool>? isWanted = null)
+    {
         IsRefreshing = true;
         await Capture(async () =>
         {
@@ -512,8 +566,6 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 turn.Release();
             }
         });
-        fetching.Remove(page);
-        IsRefreshing = fetching.Count > 0;
     }
 
     [RelayCommand]
@@ -602,10 +654,15 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private SavedRead[] SavedReads => [BasicRead, StatRead, EquipmentRead];
     private SavedRead[] HexaReads => [Read(CharacterResource.HexaMatrix, value => HexaMatrix = value), Read(CharacterResource.HexaMatrixStat, value => HexaStat = value)];
     private SavedRead[] LoadoutReads => [Read(CharacterResource.HyperStat, value => HyperStat = value), AbilityRead, Read(CharacterResource.SetEffect, value => SetEffect = value)];
+    private SavedRead[] UnionReads =>
+    [
+        Read(CharacterResource.Union, value => Union = value), Read(CharacterResource.UnionRaider, value => UnionRaider = value),
+        Read(CharacterResource.UnionArtifact, value => UnionArtifact = value), Read(CharacterResource.UnionChampion, value => UnionChampion = value),
+    ];
     private SavedRead[] ExpirationReads => [EquipmentRead, Read(CharacterResource.PetEquipment, value => Pets = value), Read(CharacterResource.CashItemEquipment, value => Cash = value)];
 
     /// <summary>개요에 곁들이는 자료와 나머지 탭의 자료.</summary>
-    private SavedRead[] RestReads => [SymbolsRead, .. HexaReads, .. LoadoutReads, SchedulerRead, .. ExpirationReads];
+    private SavedRead[] RestReads => [SymbolsRead, .. HexaReads, .. LoadoutReads, .. UnionReads, SchedulerRead, .. ExpirationReads];
 
     /// <summary>저장된 값 하나를 읽고, 그것을 보이는 일을 돌려준다. 읽기는 화면 밖 스레드에서, 보이기는 화면 스레드에서 한다.</summary>
     private delegate Action SavedRead(SnapshotStore.LatestReader saved);

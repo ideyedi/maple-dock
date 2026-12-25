@@ -1,0 +1,111 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:hexa="using:MapleDock.App.Hexa"
+             xmlns:models="using:MapleDock.Core.Models"
+             xmlns:shared="using:MapleDock.App.Shared"
+             x:Class="MapleDock.App.Hexa.UnionView"
+             x:DataType="hexa:LoadoutModel">
+  <UserControl.Styles>
+    <!-- 적용 중인 프리셋은 어빌리티처럼 주황 테두리를 두른다. -->
+    <Style Selector="Border.union">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Padding" Value="15" />
+    </Style>
+    <Style Selector="Border.union.active"><Setter Property="BorderBrush" Value="{StaticResource MapleBrush}" /></Style>
+    <Style Selector="TextBlock.remaining"><Setter Property="Foreground" Value="{StaticResource MapleBrush}" /></Style>
+  </UserControl.Styles>
+  <UserControl.DataTemplates>
+    <!-- 모든 프리셋이 같은 이름을 같은 차례로 두어 옆 카드와 줄이 맞는다. -->
+    <DataTemplate DataType="models:UnionPresets">
+      <StackPanel Spacing="8">
+        <ItemsControl ItemsSource="{Binding Shown}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel ItemSpacing="12" LineSpacing="12" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="models:UnionPreset">
+              <Border Classes="panel union" Classes.active="{Binding IsActive}" Width="280">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="section number" Text="{Binding Title}" />
+                  <Border Height="1" Background="{StaticResource LineBrush}" />
+                  <ItemsControl ItemsSource="{Binding Effects}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="models:UnionEffect">
+                        <shared:BaselineGrid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                          <TextBlock FontSize="13" Classes.secondary="{Binding IsMissing}" Text="{Binding Name}" TextWrapping="Wrap" />
+                          <TextBlock Grid.Column="1" Classes="number" Classes.secondary="{Binding IsMissing}" FontSize="13" Text="{Binding Value}" />
+                        </shared:BaselineGrid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="secondary number" FontSize="12" Text="{Binding EmptyText}" TextWrapping="Wrap"
+                   IsVisible="{Binding EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <UserControl.Resources>
+    <ItemsPanelTemplate x:Key="TextsPanel"><WrapPanel ItemSpacing="16" LineSpacing="6" /></ItemsPanelTemplate>
+    <DataTemplate x:Key="EffectText" x:DataType="x:String">
+      <TextBlock Width="248" FontSize="13" Text="{Binding}" TextWrapping="Wrap" />
+    </DataTemplate>
+  </UserControl.Resources>
+  <StackPanel Spacing="16">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <WrapPanel ItemSpacing="12" VerticalAlignment="Center">
+        <TextBlock Classes="section" Text="{x:Static models:UnionText.Title}" />
+        <TextBlock Classes="number" Text="{Binding Union.Level.Value.Text, FallbackValue={x:Null}}" TextWrapping="Wrap"
+                   IsVisible="{Binding Union.Level, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="secondary number" Text="{Binding Union.FetchedText}"
+                   IsVisible="{Binding Union.FetchedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </WrapPanel>
+      <Button x:Name="FetchButton" Grid.Column="1" Classes="number" Content="{Binding FetchUnionText}" Command="{Binding FetchUnionCommand}" VerticalAlignment="Top" />
+    </Grid>
+    <TextBlock Classes="secondary" Text="{x:Static models:UnionText.NotLoaded}" TextWrapping="Wrap" IsVisible="{Binding !Union.HasContent}" />
+    <TextBlock Classes="secondary" Text="{Binding Union.MissingText}" TextWrapping="Wrap"
+               IsVisible="{Binding Union.MissingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <TextBlock Classes="secondary number" Text="{Binding Union.OlderText}" TextWrapping="Wrap"
+               IsVisible="{Binding Union.OlderText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+    <StackPanel Spacing="16" DataContext="{Binding Union.Raider}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="section" FontSize="13" Text="{x:Static models:UnionText.Stats}" />
+        <TextBlock Classes="secondary" Text="{x:Static models:UnionText.NoStats}" IsVisible="{Binding !Value.Stats.Shown.Count}" />
+        <ContentControl Content="{Binding Value.Stats}" />
+      </StackPanel>
+      <StackPanel Spacing="8">
+        <TextBlock Classes="section" FontSize="13" Text="{x:Static models:UnionText.Members}" />
+        <TextBlock Classes="secondary" Text="{x:Static models:UnionText.NoMembers}" IsVisible="{Binding !Value.Members.Count}" />
+        <Border Classes="panel" IsVisible="{Binding !!Value.Members.Count}">
+          <ItemsControl ItemsSource="{Binding Value.Members}" ItemsPanel="{StaticResource TextsPanel}" ItemTemplate="{StaticResource EffectText}" />
+        </Border>
+      </StackPanel>
+    </StackPanel>
+
+    <StackPanel Spacing="8" DataContext="{Binding Union.Artifact}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
+      <WrapPanel ItemSpacing="12">
+        <TextBlock Classes="section" FontSize="13" Text="{x:Static models:UnionText.Artifact}" />
+        <TextBlock Classes="secondary number" Classes.remaining="{Binding Value.HasRemaining}" FontSize="13" Text="{Binding Value.RemainingText}"
+                   IsVisible="{Binding Value.RemainingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </WrapPanel>
+      <TextBlock Classes="secondary" Text="{x:Static models:UnionText.NoArtifact}" IsVisible="{Binding !Value.Effects.Shown.Count}" />
+      <ContentControl Content="{Binding Value.Effects}" />
+    </StackPanel>
+
+    <StackPanel Spacing="8" DataContext="{Binding Union.Champion}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock Classes="section" FontSize="13" Text="{x:Static models:UnionText.Badges}" />
+      <TextBlock Classes="secondary" Text="{x:Static models:UnionText.NoBadges}" IsVisible="{Binding !Value.Badges.Count}" />
+      <Border Classes="panel" IsVisible="{Binding !!Value.Badges.Count}">
+        <ItemsControl ItemsSource="{Binding Value.Badges}" ItemsPanel="{StaticResource TextsPanel}" ItemTemplate="{StaticResource EffectText}" />
+      </Border>
+    </StackPanel>
+  </StackPanel>
+</UserControl>
