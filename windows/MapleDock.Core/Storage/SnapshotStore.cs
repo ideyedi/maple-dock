@@ -45,6 +45,8 @@ public sealed partial class SnapshotStore : IDisposable
         AddAbsentCheckDate();
         database.Execute(DailyTable);
         database.Execute(EnhancementTables);
+        // 소울 잠재능력에서 뜻을 모르는 결과. 앞서 받은 이력에는 없어 다시 뽑지 않는다.
+        AddColumnIfMissing("potential_try", "result", "TEXT");
         database.Execute(PendingTable);
         ResetOldSummaries();
         CountOldTriesAgain();

@@ -74,7 +74,9 @@ function gearOf(index) {
     const all = value => Object.fromEntries(["str", "dex", "int", "luk", "all_stat", "max_hp", "max_mp", "max_hp_rate", "max_mp_rate", "attack_power", "magic_power", "armor", "speed", "jump", "boss_damage", "ignore_monster_armor", "damage"].map(name => [name, String(/rate|all_stat|damage|ignore/.test(name) ? 100 : value)]));
     const one = body.item_equipment_preset_1, weapon = one.find(item => item.item_equipment_slot === "무기");
     Object.assign(weapon, { item_name: LONG_NAME, starforce: "30", date_expire: "expired", item_total_option: all(9999), item_base_option: all(5000), item_add_option: all(1175), item_etc_option: all(1105), item_starforce_option: all(1255),
-        soul_name: "아주 긴 이름을 가진 위대한 시험용 소울 적용", soul_option: "공격 시 100% 확률로 시험용 스킬 발동, 보스 몬스터 공격 시 데미지 +7%" });
+        soul_name: "아주 긴 이름을 가진 위대한 시험용 소울 적용", soul_option: "공격 시 100% 확률로 시험용 스킬 발동, 보스 몬스터 공격 시 데미지 +7%",
+        potential_option_flag: "true", soul_potential_grade: "유니크", soul_potential_amplified_grade: 2, soul_potential_option_1: "공격력 +9%", soul_potential_option_2: "보스 몬스터 데미지 +20%",
+        item_exceptional_option: { str: "15", dex: "15", int: "15", luk: "15", max_hp: "750", max_mp: "750", attack_power: "10", magic_power: "10", exceptional_upgrade: 1 } });
     one.find(item => item.item_equipment_slot === "모자").item_name = HTML_NAME;
     const two = structuredClone(one).filter(item => item.item_equipment_slot !== "망토"), hat = two.find(item => item.item_equipment_slot === "모자");
     hat.item_add_option.str = "77"; hat.item_total_option.str = "77";
@@ -376,6 +378,8 @@ ok("옵션 표가 표로 읽힘", nodes.some(node => node.role?.value === "colum
 await gear.preset(3); await refresh(); await until(`document.querySelector("#refresh").textContent.trim() === "새로고침"`); ok("새로 받으면 데스크톱처럼 처음부터", await gear.detail() === "시험용 무기 1");
 await click("#switcher"); await gear.open(3);
 ok("만료, 별 30개, 소울", await ev(`(() => { const d = document.querySelector(".detail:not([hidden])"); return d.querySelector(".expiry").textContent === "기간 만료" && d.querySelectorAll(".stars > .star").length === 6 && d.querySelectorAll(".options tbody tr").length === 17 && d.querySelector(".soul h4").textContent.startsWith("아주 긴"); })()`));
+const extras = () => ev(`(() => { const d = document.querySelector(".detail:not([hidden])"); return [...d.querySelectorAll("h4.grade"), d.querySelector(".exceptional")].map(x => x?.textContent).join("|"); })()`);
+ok("봉인, 소울 잠재능력, 익셉셔널", /^잠재능력 유니크 · 봉인\|에디셔널 잠재능력 에픽\|소울 잠재능력 유니크 · 증폭 2단계\|익셉셔널 강화 1회: STR \+15.* 표에 익셉셔널 칸이 없어 총합이 나머지 칸의 합과 다를 수 있습니다\.$/.test(await extras()), await extras());
 await gear.pick("모자"); ok("HTML 이름은 글자", await gear.detail() === HTML_NAME && await ev(`!document.querySelector("#panel-equipment b")`));
 await gear.preset(2); ok("이름이 같아도 옵션이 다르면 다른 상세", await ev(`document.querySelector(".detail:not([hidden]) .options tbody tr").textContent`) === "STR+77" + "77" || await ev(`document.querySelector(".detail:not([hidden]) .options tbody tr").textContent`));
 ok("달라진 자리만 점", await ev(`[...document.querySelectorAll(".preset:not([hidden]) .slot:has(.differs)")].map(x => x.ariaLabel.split(":")[0]).join()`) === "장갑,망토,새로 생긴 자리");
@@ -1080,6 +1084,18 @@ for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 6
 await size(1200, 520); ok("문서는 밀리지 않음(강화 통계)", await ev("document.documentElement.scrollHeight <= innerHeight")); await ev(`document.querySelector("#enhancement .tool-body").scrollTop = 9999`); await shot("enhancement-1200-down"); await size(1200, 800);
 const owners = await history.rows("characters"); cost = await spent(() => history.pick("시험둘")); ok("캐릭터를 고르면 그 캐릭터의 수, 캐릭터별은 전체", cost === "0 0" && await history.totals() === "9 성공 5회 · 55.6%|0 시도의 0.0%|7 등급 상승 1회 · 14.3%|2 7일 중" && owners === "시험하나 38 1 18|시험둘 9 0 7" && await history.rows("characters") === owners, `${await history.totals()} ${owners}`); ok("장비별은 고른 캐릭터의 것만", await history.rows("gear") === gearOfTwo, await history.rows("gear"));
 
+// 소울 잠재능력은 켠 때만 받고, 끄면 부르지 않되 받은 것은 남는다.
+const soulChoice = () => ev(`(() => { const box = document.querySelector("#enhancement [data-part=soul]"); return [box.checked, box.ariaDisabled, JSON.parse(localStorage.choices ?? "{}").includesSoul === true].join(); })()`);
+await history.pick("모든 캐릭터"); ok("소울 잠재능력은 처음에 꺼져 있음", await soulChoice() === "false,false,false" && await ev(`document.querySelector("#enhancement [data-part=soul]").checkVisibility()`), await soulChoice());
+cost = await spent(() => history.press("soul")); ok("켜면 받은 날에는 그것만 더 듦", cost === "0 0" && await history.status() === "호출 7건 이상" && await soulChoice() === "true,false,true", `${cost} ${await history.status()} ${await soulChoice()}`);
+const soulFrom = nexon.calls.length; nexon.answers = { "soul-potential": { wait: 300 } }; await history.fetch(); await history.press("soul"); ok("받는 동안에는 바뀌지 않고 초점은 남음", await soulChoice() === "true,true,true" && await focused("[data-part=soul]"), await soulChoice()); await history.done(15000); nexon.answers = {};
+const souls = nexon.calls.slice(soulFrom); ok("소울 잠재능력 7건을 최근 날부터", souls.length === 7 && souls.every((call, n) => call.name === "soul-potential" && Date.parse(nexon.lastDay) - Date.parse(call.date) === n * DAY), JSON.stringify(souls.map(call => [call.name, call.date])));
+ok("성공이고 등급도 오른 것만 셈", await history.rows("potential") === "블랙 큐브 18 1 5.6%|화이트 에디셔널 큐브 7 1 14.3%|소울 잠재능력 재설정 4 1 25.0%" && (await history.rows("gear")).includes("시험 무기시험하나 · 소울 유니크"), `${await history.rows("potential")} / ${await history.rows("gear")}`);
+ok("모르는 결과는 온 글 그대로", (await text("#enhancement [data-part=unknown]")).endsWith(" 받은 글: 모르는 결과 2회"), await text("#enhancement [data-part=unknown]"));
+for (const w of [1200, 360, 320]) { await size(w, 800); ok(`소울 잠재능력까지 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`enhancement-soul-${w}`, w < 700); if (w < 700) { const tiny = await smallTargets(); ok(`고르는 칸 ${w} 누르는 곳 32px`, tiny === "", tiny); } } await size(1200, 800);
+await ev(`(() => { const other = window.open("/notices"), saved = JSON.parse(localStorage.choices); other.localStorage.setItem("choices", JSON.stringify({ ...saved, includesSoul: false })); other.close(); })()`); ok("다른 창에서 끈 것을 따라감", await until(`!document.querySelector("#enhancement [data-part=soul]").checked`));
+await history.press("soul"); await history.press("soul"); ok("꺼도 받은 것은 남음", await soulChoice() === "false,false,false" && await history.status() === "이 기간의 이력이 모두 있습니다." && (await history.rows("potential")).endsWith("소울 잠재능력 재설정 4 1 25.0%") && nexon.calls.length === soulFrom + 7, `${await soulChoice()} ${await history.status()}`);
+
 // 30일을 받다가 다른 화면에 다녀오고, 멈췄다가 이어 받는다.
 await history.pick("모든 캐릭터"); cost = await spent(() => click("#enhancement [data-days='30']")); ok("30일은 69건 더", cost === "0 0" && await history.status() === "호출 69건 이상", await history.status());
 const month = nexon.calls.length, monthly = () => nexon.calls.slice(month).filter(call => call.date).length; await history.fetch(); await history.received(3);
@@ -1094,13 +1110,20 @@ await click("#enhancement [data-days='90']"); ok("90일은 180건 더", await hi
 // 잠깐의 오류는 넘기고, 풀리지 않는 오류와 거절된 키에는 멈춘다.
 nexon.answers = { cube: refuse("OPENAPI00001", 500) }; await history.fetch(); await sleep(1000); nexon.answers = {}; ok("잠깐의 오류는 다시 불러 넘김", await history.received(3) && await history.notice() === "");
 nexon.answers = { potential: refuse("OPENAPI00010") }; await history.done(); ok("점검이면 멈추고 받은 날을 남김", await history.notice() === "넥슨 점검 중입니다. 받은 날까지는 남아 있습니다." && (await history.totals()).startsWith("48 "), await history.notice()); nexon.answers = {};
-await history.fetch(); await history.received(1); await forget(); const forgotten = nexon.calls.length; await sleep(800); ok("받는 중에 키를 지우면 멎고 이력도 비움", nexon.calls.length === forgotten && await ev(`${screen} === "key-setup" && !document.querySelector("#enhancement tr[class], .day-bars li, #enhancement tbody tr") && document.querySelector("#enhancement select").options.length === 1`));
-await submit(KEY); await until(`${screen} === "character"`); await idle(); await showEnhancement(); ok("다음 키에서 앞의 이력이 보이지 않음", await guide() === "받아 둔 강화 이력이 없습니다" && await history.notice() === "");
+await history.press("soul"); await history.fetch(); await history.received(1); await forget(); const forgotten = nexon.calls.length; await sleep(800); ok("받는 중에 키를 지우면 멎고 이력도 비움", nexon.calls.length === forgotten && await ev(`${screen} === "key-setup" && !document.querySelector("#enhancement tr[class], .day-bars li, #enhancement tbody tr") && document.querySelector("#enhancement select").options.length === 1`));
+await submit(KEY); await until(`${screen} === "character"`); await idle(); await showEnhancement(); ok("다음 키에서 앞의 이력과 고른 것이 보이지 않음", await guide() === "받아 둔 강화 이력이 없습니다" && await history.notice() === "" && await soulChoice() === "false,false,false", await soulChoice());
 // 하루 횟수는 키마다 센다.
 const otherKey = async key => { await forget(); await submit(key); await until(`${screen} === "character"`); await idle(); await showEnhancement(); return history.status(); };
 await setCalls(970); await showEnhancement(); ok("몫을 다 썼으면 누르기 전에 적음", await history.status() === "호출 21건 이상 · 오늘 몫은 다 썼습니다", await history.status()); for (const w of [1200, 360]) { await size(w, 800); ok(`몫을 적어도 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`enhancement-limit-${w}`); } await size(1200, 800);
 let status = await otherKey("another-fake-key"); ok("다른 키는 처음부터 셈", status === "호출 21건 이상", status); status = await otherKey(KEY); ok("같은 키를 다시 넣으면 이어서 셈", status === "호출 21건 이상 · 오늘 몫은 다 썼습니다", status);
 const storedCalls = await ev("localStorage.calls"); ok("횟수에는 되돌릴 수 없는 이름표만", /^\{"date":"[\d-]+","counts":\{("[0-9a-f]{64}":\d+,?){2}\}\}$/.test(storedCalls), storedCalls); await setCalls(0); await showEnhancement();
+// 다른 이력은 몫 안에 다 들고 소울 잠재능력에서 넘치면 그것이 며칠까지 되는지 적고, 적은 만큼 받는다.
+const leftCalls = () => ev(`(async () => { const { leftToday } = await import(${MODULES} + "nexon.js"); return leftToday(); })()`);
+await setCalls(940); await showEnhancement(); await history.press("soul"); const soulDays = await leftCalls() - 21; ok("소울 잠재능력이 며칠까지 되는지 적음", soulDays > 0 && soulDays < 7 && await history.status() === `호출 28건 이상 · 오늘 소울 잠재능력은 약 ${soulDays}일까지`, `${soulDays} ${await history.status()}`);
+for (const w of [1200, 360, 320]) { await size(w, 800); ok(`소울 잠재능력의 몫을 적어도 ${w} 가로 스크롤 없음`, await noScroll()); if (w > 320) await shot(`enhancement-soul-limit-${w}`); } await size(1200, 800);
+const limitedFrom = nexon.calls.length; await history.fetch(); await history.done(20000); const limited = nexon.calls.slice(limitedFrom).filter(call => call.date).map(call => call.name); ok("적은 만큼 받고 멈춤", limited.length === 21 + soulDays && limited.slice(21).every(name => name === "soul-potential") && await history.status() === `호출 ${7 - soulDays}건 이상 · 오늘 몫은 다 썼습니다`, `${limited.length} ${await history.status()} ${await history.notice()}`);
+await setCalls(0); await showEnhancement(); await ev(`(async () => { const { labelOfKey } = await import(${MODULES} + "nexon.js"), calls = JSON.parse(localStorage.calls); calls.counts[await labelOfKey()] = 949; localStorage.setItem("calls", JSON.stringify(calls)); })()`); await history.press("soul"); await history.press("soul"); ok("소울 잠재능력의 몫이 남지 않으면 받지 못한다고 적음", await history.status() === "호출 28건 이상 · 오늘 소울 잠재능력은 받지 못합니다", await history.status());
+await setCalls(0); await showEnhancement(); await history.press("soul");
 // 창의 타이머가 늦어도(가린 창) 차례는 Worker 가 알린다. CSP 가 Worker 를 막아도 여기서 드러난다.
 await ev(`{ const real = window.unhurried = window.setTimeout; window.setTimeout = (act, ms, ...values) => real(act, Math.max(ms, 3000), ...values); }`); await click("#enhancement [data-days='7']"); await history.fetch(); ok("창의 타이머가 늦어도 제때 받음", await history.done(10000) && await history.status() === "이 기간의 이력이 모두 있습니다.", await history.status());
 await forget(); await submit(KEY); await until(`${screen} === "character"`); await idle(); await showEnhancement(); await ev("void (window.setTimeout = window.unhurried)");

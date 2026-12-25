@@ -31,6 +31,9 @@ internal sealed partial class AppSettings
     /// <summary>주간 보스에서 고른 캐릭터의 ocid. 키를 지우면 함께 지운다.</summary>
     public HashSet<string> WeeklyBossPicks { get; set; } = [];
 
+    /// <summary>강화 통계에서 소울 잠재능력의 이력도 받는지. 키를 지우면 함께 끈다.</summary>
+    public bool IncludesSoulPotential { get; set; }
+
     /// <summary>키를 발급받은 계정의 식별자. 아직 모르면 null.</summary>
     public string? Account { get; set; }
 

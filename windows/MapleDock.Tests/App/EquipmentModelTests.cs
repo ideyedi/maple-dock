@@ -119,6 +119,32 @@ public class EquipmentModelTests
         Assert.Equal(expected, ItemDetail.From(Read($$"""{"item_equipment":[{{item}}]}""").Equipped[0]).Summary);
     }
 
+    /// <summary>실제 응답에서 비어 온 모양과, 명세에만 있는 모양. 값이 없으면 칸이 늘지 않는다.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("\"potential_option_flag\":\"false\",\"additional_potential_option_flag\":\"false\",\"soul_potential_grade\":null,\"soul_potential_amplified_grade\":null,\"item_exceptional_option\":{\"str\":\"0\",\"attack_power\":\"0\",\"exceptional_upgrade\":0}")]
+    [InlineData("\"potential_option_flag\":null,\"soul_potential_grade\":\"\",\"soul_potential_amplified_grade\":0,\"item_exceptional_option\":null")]
+    [InlineData("\"potential_option_flag\":\"모름\",\"soul_potential_amplified_grade\":\"모름\",\"item_exceptional_option\":{\"exceptional_upgrade\":\"\"}")]
+    [InlineData("\"potential_option_flag\":\"true\"", "잠재능력 레전드리 · 봉인/레전드리/공격력 +12%")]
+    [InlineData("\"additional_potential_option_flag\":\"true\"", "잠재능력 레전드리/레전드리/공격력 +12%", "에디셔널 잠재능력 · 봉인//")]
+    [InlineData("\"soul_potential_grade\":\"유니크\",\"soul_potential_option_1\":\"공격력 +9%\",\"soul_potential_option_2\":\"STR +6%\",\"soul_potential_option_3\":null",
+        "잠재능력 레전드리/레전드리/공격력 +12%", "소울 잠재능력 유니크/유니크/공격력 +9%,STR +6%")]
+    [InlineData("\"soul_potential_grade\":\"에픽\",\"soul_potential_amplified_grade\":3", "잠재능력 레전드리/레전드리/공격력 +12%", "소울 잠재능력 에픽 · 증폭 3단계/에픽/")]
+    public void 봉인과_소울_잠재능력은_있을_때만_적는다(string fields, params string[] expected)
+    {
+        var detail = ItemDetail.From(Read($$"""{"item_equipment":[{ {{Weapon}}{{(fields.Length > 0 ? "," : "")}}{{fields}} }]}""").Equipped[0]);
+        Assert.Equal(expected.Length > 0 ? expected : ["잠재능력 레전드리/레전드리/공격력 +12%"], detail.Potentials.Select(part => $"{part.Title}/{part.Grade}/{string.Join(',', part.Lines)}"));
+        Assert.False(detail.HasExceptional);
+    }
+
+    [Theory]
+    [InlineData("\"str\":\"15\",\"max_hp\":\"750\",\"attack_power\":\"10\",\"exceptional_upgrade\":1",
+        "익셉셔널 강화 1회: STR +15, 최대 HP +750, 공격력 +10. 표에 익셉셔널 칸이 없어 총합이 나머지 칸의 합과 다를 수 있습니다.")]
+    [InlineData("\"str\":\"15\"", "익셉셔널 강화: STR +15. 표에 익셉셔널 칸이 없어 총합이 나머지 칸의 합과 다를 수 있습니다.")]
+    [InlineData("\"str\":\"0\",\"exceptional_upgrade\":\"2\"", "익셉셔널 강화 2회")]
+    public void 익셉셔널은_표에_칸이_없는_까닭과_함께_적는다(string fields, string expected) => Assert.Equal(
+        expected, ItemDetail.From(Read($$"""{"item_equipment":[{ {{Weapon}},"item_exceptional_option":{ {{fields}} } }]}""").Equipped[0]).ExceptionalText);
+
     private static ItemEquipment Read(string json) => Endpoint.Character(CharacterResource.ItemEquipment, "x").Decode(Stub.Utf8(json));
 
     private static IEnumerable<string?> Differing(EquipmentModel model) => model.Slots.Where(cell => cell.Differs).Select(cell => cell.Slot);

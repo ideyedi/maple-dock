@@ -48,6 +48,9 @@
                     IsVisible="{Binding ShowsFetchButton}"
                     IsEnabled="{Binding CanFetch}" />
           </StackPanel>
+
+          <CheckBox x:Name="SoulChoice" Content="{x:Static storage:EnhancementStatistics.SoulChoice}" IsChecked="{Binding IncludesSoulPotential}"
+                    IsVisible="{Binding ShowsSoulChoice}" IsEnabled="{Binding !IsFetching}" />
         </WrapPanel>
 
         <TextBlock Classes="secondary" Text="{Binding Notice}" TextWrapping="Wrap"
@@ -186,6 +189,8 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <TextBlock Classes="secondary" FontSize="12" Text="{Binding UnknownNotice}" TextWrapping="Wrap"
+                         IsVisible="{Binding UnknownNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
             </StackPanel>
           </Border>
         </Grid>

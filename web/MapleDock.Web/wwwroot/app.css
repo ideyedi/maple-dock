@@ -373,7 +373,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .stars { display: flex; flex-wrap: wrap; gap: 0 6px; font-size: 13px; }
 .stars .number { margin-left: 2px; }
 .detail h3 { font-size: 21px; }
-.expiry { font-size: 12px; }
+.expiry, .exceptional { font-size: 12px; }
 /* 데스크톱의 칸 나눔(96, 1.5*, * 넷)이고, 좁으면 이름 칸부터 줄인다. */
 .options { display: grid; grid-template-columns: minmax(max-content, 96px) minmax(max-content, 1.5fr) repeat(4, minmax(max-content, 1fr)); column-gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
 .options :is(thead, tbody, tr) { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
@@ -477,6 +477,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .schedule-top button { grid-column: -2; }
 .check { justify-self: start; display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
 .check input { appearance: none; display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--secondary); border-radius: 8px; cursor: pointer; }
+.check:has([aria-disabled=true]), .check [aria-disabled=true] { color: var(--disabled); cursor: default; }
 .check input:checked { border-color: var(--maple); background: var(--maple); }
 .check input:checked::after { content: ""; width: 5px; height: 10px; margin-top: -3px; border: solid var(--on-maple); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .schedule-empty, .no-change { margin: 40px 0; text-align: center; }
@@ -673,7 +674,7 @@ progress::-moz-progress-bar { background: var(--maple); }
 
 /* 도구의 화면 */
 #news, #weekly-boss, #enhancement { display: flex; flex-direction: column; container-type: inline-size; }
-#enhancement [data-part]:empty:not([role=status]) { display: none; }
+#enhancement [data-part]:empty:not([role=status], input) { display: none; }
 #enhancement .guide { margin: 24px auto; }
 .tool-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 16px 16px 0; }
 .tool-head h2 { font-size: 22px; }

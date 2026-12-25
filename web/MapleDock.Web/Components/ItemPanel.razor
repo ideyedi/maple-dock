@@ -37,6 +37,10 @@
             </tbody>
         </table>
     }
+    @if (Item.HasExceptional)
+    {
+        <p class="exceptional secondary">@Item.ExceptionalText</p>
+    }
     @if (Item.HasPotentials)
     {
         <div class="potentials">

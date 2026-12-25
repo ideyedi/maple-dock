@@ -77,6 +77,7 @@ const SAMPLES = {
 
 const star = (before, result, character) => ({ item_upgrade_result: result, before_starforce_count: before, after_starforce_count: result === "성공" ? before + 1 : result === "파괴" ? 12 : before, upgrade_item: "", character_name: character });
 const cube = (name, before, after, character, item, stack, side = "") => ({ cube_type: name, target_item: item, upgrade_guarantee_count: stack, character_name: character, [`before_${side}potential_option`]: [{ value: "a", grade: before }], [`after_${side}potential_option`]: [{ value: "b", grade: after }] });
+const soul = (result, before, after, stack) => ({ item_upgrade_result: result, target_item: "시험 무기", upgrade_guarantee_count: stack, character_name: "시험하나", before_soul_potential_option: [{ value: "a", grade: before }], after_soul_potential_option: [{ value: "b", grade: after }] });
 /** 강화 이력. 이름 뒤의 수는 마지막 날에서 며칠 앞인지다. 데스크톱 그림과 견주려고 ScreenCaptures.cs 의 SeedEnhancements 와 같게 두고, 30일부터 보이는 하루만 더했다. */
 const HISTORY = {
     "starforce 0": [...each(14, n => star(17, n % 3 === 0 ? "성공" : "실패", "시험하나")), star(18, "성공", "시험하나"), star(18, "파괴", "시험하나")],
@@ -85,11 +86,12 @@ const HISTORY = {
     "starforce 20": [star(10, "성공", "시험셋"), { ...star(0, "성공", "시험셋"), after_starforce_count: 17, upgrade_item: "17성 강화권" }],
     "cube 1": each(18, n => cube("블랙 큐브", "유니크", n === 17 ? "레전드리" : "유니크", "시험하나", n < 12 ? "시험 모자" : "이름이 조금 긴 시험 장갑", n < 12 ? 12 - n : 0)),
     "cube 3": each(7, n => cube("화이트 에디셔널 큐브", "에픽", n === 3 ? "유니크" : "에픽", "시험둘", "시험 무기", 7 - n, "additional_")),
+    "soul-potential 1": [soul("성공", "에픽", "유니크", 0), soul("실패", "에픽", "에픽", 2), ...each(2, () => soul("모르는 결과", "에픽", "에픽", 1))],
 };
 /** date 의 이력 한 장. */
 export function historyOf(kind, date, daysAgo) {
     const items = (HISTORY[`${kind} ${daysAgo}`] ?? []).map((item, n) => ({ id: `${date} ${n}`, date_create: `${date}T01:00:00.000+09:00`, ...item }));
-    return { count: items.length, next_cursor: null, [`${kind}_history`]: items };
+    return { count: items.length, next_cursor: null, [`${kind.replace("-", "_")}_history`]: items };
 }
 
 const RECORDED = 30;

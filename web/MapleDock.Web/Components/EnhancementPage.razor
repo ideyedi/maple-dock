@@ -24,6 +24,7 @@
                 <span class="secondary number" data-part="status" role="status"></span>
                 <button type="button" data-part="fetch">이력 받기</button>
             </div>
+            <label class="check"><input type="checkbox" data-part="soul">@EnhancementStatistics.SoulChoice</label>
         </div>
         <p class="secondary" data-part="notice" role="alert"></p>
         <Guide Id="enhancement-missing" Title="받아 둔 강화 이력이 없습니다" Text="위의 이력 받기를 누르면 어제까지의 이력을 받아 옵니다." Image="@Assets["empty/history.webp"]" />
@@ -68,6 +69,7 @@
                         <tbody class="number" data-rows="potential"></tbody>
                     </table>
                     <template data-row="potential"><tr><th scope="row" data-text></th><td data-text></td><td data-text></td><td><span data-text></span><span class="rate-bar"><span></span></span></td></tr></template>
+                    <p class="enhancement-note secondary" data-part="unknown" hidden>@EnhancementStatistics.UnknownNote <span data-part="unknown-results"></span></p>
                 </section>
             </div>
             <section class="panel" data-part="characters" hidden>

@@ -67,7 +67,8 @@
     private static object Shown(EquippedItem item)
     {
         var detail = ItemDetail.From(item);
-        return (detail.Name, detail.Icon, detail.Starforce, detail.Summary, detail.ExpiryText, item.Potential, item.AdditionalPotential,
+        return (detail.Name, detail.Icon, detail.Starforce, detail.Summary, detail.ExpiryText, detail.ExceptionalText,
+            string.Join('/', detail.Potentials.Select(part => $"{part.Title}: {string.Join(',', part.Lines)}")),
             detail.SoulName, detail.SoulOption, string.Join('/', detail.Options));
     }
 }

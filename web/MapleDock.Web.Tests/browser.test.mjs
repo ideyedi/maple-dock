@@ -6,7 +6,7 @@ import { arrange, labelOf, readChoices, saveChoices } from "../MapleDock.Web/www
 import { neighbor, watchGear } from "../MapleDock.Web/wwwroot/equipment.js";
 import { fit } from "../MapleDock.Web/wwwroot/tabs.js";
 
-const choices = change => ({ world: "", main: "", hidden: new Set(), weeklyBoss: new Set(), ...change });
+const choices = change => ({ world: "", main: "", hidden: new Set(), weeklyBoss: new Set(), includesSoul: false, ...change });
 const character = (label, world) => ({ label, world });
 const summary = ({ worlds, chosen, shown, hidden }) => [
     worlds.map(({ name, count }) => `${name || "전체"}${count}`).join(" "), chosen.name, shown.map(({ label }) => label).join(""), hidden.map(({ label }) => label).join("")];
@@ -39,7 +39,7 @@ test("숨긴 캐릭터는 수에서 빠지고 고른 월드의 것만 아래에 
 
 test("저장소가 없거나 깨졌거나 막혀도 처음 상태로 돈다", () => {
     const stub = getItem => globalThis.localStorage = { getItem, setItem() { throw new Error("막힘"); } };
-    for (const saved of [null, "", "{", "null", "[]", "3", '{"world":1,"main":{},"hidden":"a","weeklyBoss":3}']) {
+    for (const saved of [null, "", "{", "null", "[]", "3", '{"world":1,"main":{},"hidden":"a","weeklyBoss":3,"includesSoul":"true"}']) {
         stub(() => saved);
         assert.deepEqual(readChoices(), choices(), `${saved}`);
     }
@@ -51,7 +51,7 @@ test("저장소가 없거나 깨졌거나 막혀도 처음 상태로 돈다", ()
 test("골라 둔 것이 그대로 돌아온다", () => {
     let stored = null;
     globalThis.localStorage = { getItem: () => stored, setItem: (_, value) => stored = value };
-    const saved = choices({ world: "루나", main: "a", hidden: new Set("bc"), weeklyBoss: new Set("ac") });
+    const saved = choices({ world: "루나", main: "a", hidden: new Set("bc"), weeklyBoss: new Set("ac"), includesSoul: true });
     saveChoices(saved);
     assert.deepEqual(readChoices(), saved);
 });

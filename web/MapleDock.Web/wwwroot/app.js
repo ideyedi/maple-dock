@@ -196,7 +196,7 @@ function withoutIdentifiers(response) {
     return { numbered, ocids };
 }
 
-/** 대표와 숨긴 캐릭터, 주간 보스에서 고른 캐릭터, 날짜별 기록은 남긴다. */
+/** 대표와 숨긴 캐릭터, 주간 보스와 강화 통계에서 고른 것, 날짜별 기록은 남긴다. */
 function forgetKey(reason = "") {
     syncing?.abort();
     syncing = undefined;
@@ -214,10 +214,10 @@ function forgetKey(reason = "") {
     input.focus();
 }
 
-/** 키를 지우라고 했을 때. 주간 보스에서 고른 캐릭터와 날짜별 기록도 지운다. 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않으므로, 다른 창에서 지웠어도 창마다 한 번 더 지운다. */
+/** 키를 지우라고 했을 때. 주간 보스와 강화 통계에서 고른 것, 날짜별 기록도 지운다. 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않으므로, 다른 창에서 지웠어도 창마다 한 번 더 지운다. */
 async function forgetAll(reason) {
     forgetKey(reason);
-    picker.forgetWeeklyBoss();
+    picker.forgetToolChoices();
     try {
         await (await import("./days.js")).clearDays();
     } catch {
