@@ -6,7 +6,9 @@ using System.Text.RegularExpressions;
 using MapleDock.App.Shared;
 using MapleDock.Core.Models;
 using MapleDock.Core.Storage;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MapleDock.Web.Tests;
 
@@ -318,6 +320,64 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         string Objects(int count) => $"[{string.Join(',', Enumerable.Repeat("{}", count))}]";
         Assert.Equal((HttpStatusCode.OK, HttpStatusCode.RequestEntityTooLarge), (await Status("history", Objects(Fragments.MaxObjects)), await Status("history", Objects(Fragments.MaxRecordsObjects))));
         Assert.Equal((HttpStatusCode.OK, HttpStatusCode.RequestEntityTooLarge), (await Status("history", $"\"{new string('+', Fragments.MaxEscapes)}\""), await Status("history", $"\"{new string('+', Fragments.MaxRecordsEscapes + 1)}\"")));
+    }
+
+    [Fact]
+    public async Task 앞의_것을_다_그린_뒤에_풀고_보내는_동안은_막지_않는다()
+    {
+        using var gate = new SemaphoreSlim(1);
+        var isRead = false;
+        var context = new DefaultHttpContext { RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider() };
+        context.Request.ContentType = "application/json";
+        context.Request.Body = new MemoryStream("{}"u8.ToArray());
+        var sent = context.Response.Body = new MemoryStream();
+
+        await gate.WaitAsync(Cancellation);
+        var drawing = Fragments.RenderAsync(context.Request, _ =>
+        {
+            isRead = true;
+            return Results.Text("<p>기록</p>", "text/html", statusCode: 413);
+        }, gate: gate);
+        Assert.False(isRead);
+        gate.Release();
+        var result = await drawing;
+        // 다 그렸지만 아직 보내지 않았고, 다음 사람이 그릴 수 있다.
+        Assert.Equal((true, 0, 1), (isRead, sent.Length, gate.CurrentCount));
+
+        await result.ExecuteAsync(context);
+        Assert.Equal("<p>기록</p>", Encoding.UTF8.GetString(((MemoryStream)sent).ToArray()));
+        Assert.Equal((413, "text/html"), (context.Response.StatusCode, context.Response.ContentType));
+    }
+
+    [Fact]
+    public async Task 그리다_실패해도_다음_사람을_막지_않는다()
+    {
+        using var gate = new SemaphoreSlim(1);
+        var context = new DefaultHttpContext { RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider() };
+        context.Request.ContentType = "application/json";
+        var sent = context.Response.Body;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Fragments.RenderAsync(context.Request, _ => throw new InvalidOperationException(), gate: gate));
+        Assert.Equal(1, gate.CurrentCount);
+        Assert.Same(sent, context.Response.Body);
+    }
+
+    [Fact]
+    public async Task 기록은_하나씩_그린다()
+    {
+        await Fragments.RecordsGate.WaitAsync(Cancellation);
+        var drawing = Post("history", Responses(("records", Pack([Day(0)]))));
+        try
+        {
+            // 다른 조각은 기다리지 않는다.
+            Assert.Equal(HttpStatusCode.OK, (await Post("growth", Responses(("days", "[]")))).Response.StatusCode);
+            await Task.Delay(200, Cancellation);
+            Assert.False(drawing.IsCompleted);
+        }
+        finally
+        {
+            Fragments.RecordsGate.Release();
+        }
+        Assert.Equal(HttpStatusCode.OK, (await drawing).Response.StatusCode);
     }
 
     [Fact]
