@@ -513,7 +513,8 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .skill-head > :last-child { display: grid; gap: 4px; min-width: 0; }
 .skill-head h3 { font-size: 19px; }
 .skill-frame { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border: 1px solid var(--line); border-radius: 8px; background: var(--background); }
-.skill-effect, .skill-summary { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); white-space: pre-wrap; }
+.skill-effect, .skill-next, .skill-summary { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); white-space: pre-wrap; }
+.skill-next h4 { margin-bottom: 4px; color: var(--secondary); font-weight: 400; }
 
 /* 만료 */
 #panel-expiration .thin { margin-bottom: 12px; }

@@ -272,7 +272,7 @@ public class ScreenCaptures : StoreTests
         string Day(int days) => DateTimeOffset.Now.AddDays(days).ToString("yyyy-MM-ddT23:59+09:00");
         string Each(int count, Func<int, string> item) => string.Join(",", Enumerable.Range(0, count).Select(item));
         string Skill(string name, int level) =>
-            $$"""{"skill_name":"{{name}}","skill_level":{{level}},"skill_icon":"{{icon}}","skill_description":"[마스터 레벨 : 30]\n앞에 있는 적을 여러 번 공격한다.","skill_effect":"MP 120 소비, 최대 8명의 적을 450%의 데미지로 6번 공격"}""";
+            $$"""{"skill_name":"{{name}}","skill_level":{{level}},"skill_icon":"{{icon}}","skill_description":"[마스터 레벨 : 30]\n앞에 있는 적을 여러 번 공격한다.","skill_effect":"MP 120 소비, 최대 8명의 적을 450%의 데미지로 6번 공격","skill_effect_next":{{(level < 30 ? "\"MP 125 소비, 최대 8명의 적을 465%의 데미지로 6번 공격\"" : "null")}}}""";
         string Boss(int index, string name, string difficulty, string cycle, bool clear) =>
             $$"""{"content_name":"{{name}}","difficulty":"{{difficulty}}","cycle":"{{cycle}}","list_order_no":{{index}},"registration_flag":"true","complete_flag":"{{(clear ? "true" : "false")}}"}""";
         string Content(string name, int now, int max) => $$"""{"content_name":"{{name}}","type":"contents","registration_flag":"true","now_count":{{now}},"max_count":{{max}} }""";

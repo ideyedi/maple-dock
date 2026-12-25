@@ -90,6 +90,16 @@ public class Phase2ModelTests
     }
 
     [Fact]
+    public void 스킬과_링크의_다음_레벨_효과를_해석한다()
+    {
+        const string skill = """{ "skill_name": "가", "skill_level": 1, "skill_effect": "지금", "skill_effect_next": "다음" }""", last = """{ "skill_name": "나", "skill_level": 30, "skill_effect_next": null }""";
+        var skills = Endpoint.Character(CharacterResource.Skills("6"), "test").Decode(Encoding.UTF8.GetBytes($$"""{ "character_skill": [{{skill}}, {{last}}] }"""));
+        Assert.Equal(["다음", null], skills.Skills.Select(item => item.NextEffect));
+        var links = Endpoint.Character(CharacterResource.LinkSkills, "test").Decode(Encoding.UTF8.GetBytes($$"""{ "character_link_skill": [{{skill}}], "character_owned_link_skill": {{last}} }"""));
+        Assert.Equal(("다음", null), (links.Received[0].NextEffect, links.Own?.NextEffect));
+    }
+
+    [Fact]
     public void 만료일_보드는_만료된_항목을_앞에_두고_펫장비도_포함한다()
     {
         var petJson = Encoding.UTF8.GetBytes("""

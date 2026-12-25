@@ -134,6 +134,7 @@
                     <div><h3>@skill.Name</h3><p class="secondary number">Lv. @skill.Level</p></div>
                 </div>
                 @if (skill.Effect is { Length: > 0 }) { <p class="skill-effect">@skill.Effect</p> }
+                @if (skill.NextEffect is { Length: > 0 }) { <div class="skill-next"><h4>다음 레벨</h4><p>@skill.NextEffect</p></div> }
                 @if (skill.Summary is { Length: > 0 }) { <p class="skill-summary">@skill.Summary</p> }
             </template>
         </li>
@@ -141,9 +142,9 @@
 </section>
 ```
 
-- 효과(지금 레벨)가 위, 설명이 아래다.
+- 효과(지금 레벨), 다음 레벨의 효과, 설명의 차례다. 다음 레벨은 `skill_effect_next` 이고 더 올릴 수 없으면 비어 온다.
 - 설명을 `<template>` 에 두면 고르기 전에는 그림을 받지도 자리를 셈하지도 않는다.
-- 효과와 설명의 `<p>` 안에서 글자 앞뒤에 줄바꿈을 두지 않는다. `white-space: pre-wrap` 이라 빈 줄로 보인다.
+- 효과, 다음 레벨, 설명의 `<p>` 안에서 글자 앞뒤에 줄바꿈을 두지 않는다. `white-space: pre-wrap` 이라 빈 줄로 보인다.
 
 ### skills.js
 
@@ -314,7 +315,8 @@ export function openSkills(page) {
 .skill-head > :last-child { display: grid; gap: 4px; min-width: 0; }
 .skill-head h3 { font-size: 19px; }
 .skill-frame { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border: 1px solid var(--line); border-radius: 8px; background: var(--background); }
-.skill-effect, .skill-summary { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); white-space: pre-wrap; }
+.skill-effect, .skill-next, .skill-summary { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); white-space: pre-wrap; }
+.skill-next h4 { margin-bottom: 4px; color: var(--secondary); font-weight: 400; }
 
 @container (max-width: 727.98px) {
     .skill-panes { grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr); gap: 0; }
@@ -374,7 +376,7 @@ export function openSkills(page) {
 2. 묶음: 이름, 짧은 이름, 수, 칸의 순서와 레벨, 효과가 설명보다 앞.
 3. 레벨 0 인 차수 스킬은 빠지고 링크는 남는다. 링크는 내 것이 먼저, 내 것이 비어 오면(`skill_name: null`) 받은 것만.
 4. `{}`, `{"character_skill":null}`, 전부 레벨 0 → 200 에 빈 자리.
-5. 효과나 설명이 없으면 그 문단이 없다.
+5. 효과, 다음 레벨, 설명이 없으면 그 문단이 없다.
 6. 모두 합쳐 600개는 200, 601개는 413. `null`, `[]`, 깨진 JSON, 모르는 이름 → 400. 풀리지 않는 묶음은 그 자리만 빠진다.
 7. 그림은 넥슨 주소만. 이름·효과·설명에 든 HTML 은 글자로(칸, `title`, `aria-label`, `template` 모두).
 8. 인라인 스타일과 스크립트가 없다.
@@ -406,7 +408,7 @@ export function openSkills(page) {
 
 ## 확인하지 못한 것
 
-- 스킬 API 의 응답 시간과 실제 스킬 수·글 길이. 실제로 부르지 않았다. 지어낸 글로 40개를 채운 한 차수는 본문 100KB, 돌아온 HTML 80KB(압축 전)로 상한 1MiB 에 한참 못 미쳤다.
+- 스킬 API 의 응답 시간. 스킬 수와 글 길이는 받아 둔 응답으로 봤다. 가장 많은 캐릭터가 스킬 131개, 열둘을 합쳐 본문 100KB, 바꿔 적을 글자 700개쯤이다(2026-12-25). 브라우저는 응답을 줄이지 않고 그대로 보내므로 `skill_effect_next` 도 처음부터 이 크기에 들어 있었다. 지어낸 글로 40개를 채운 한 차수는 본문 100KB, 돌아온 HTML 80KB(압축 전)로 상한 1MiB 에 한참 못 미쳤다.
 - 상한 300 을 채운 묶음의 크기는 재지 않았다. 위의 40개로 셈하면 600KB 쯤이다(추측).
 - 키를 헤더에 실어 주소마다 CORS 사전 요청이 한 번 더 간다. 넥슨이 이것도 한도에 세는지 모른다.
 - 데스크톱과 같은 키로 동시에 받으면 초당 한도를 나눠 쓴다. 호출량 초과로 한 번 다시 부르는 것으로 모자라면 받은 데까지 보이고, 새로고침으로 이어 받는다.

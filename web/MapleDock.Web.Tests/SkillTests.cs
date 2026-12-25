@@ -9,8 +9,8 @@ public sealed class SkillTests(WebApplicationFactory<Program> factory) : Fragmen
 {
     private const string Attack = "<img src=x onerror=alert(1)>";
 
-    private static object Skill(string? name, int level = 1, string? effect = "효과", string? summary = "설명", string icon = "https://open.api.nexon.com/static/maplestory/skill/icon/A") =>
-        new { skill_name = name, skill_level = level, skill_effect = effect, skill_description = summary, skill_icon = icon };
+    private static object Skill(string? name, int level = 1, string? effect = "효과", string? summary = "설명", string icon = "https://open.api.nexon.com/static/maplestory/skill/icon/A", string? next = null) =>
+        new { skill_name = name, skill_level = level, skill_effect = effect, skill_effect_next = next, skill_description = summary, skill_icon = icon };
 
     private static string Skills(params object[] skills) => JsonSerializer.Serialize(new { character_skill = skills });
 
@@ -57,13 +57,14 @@ public sealed class SkillTests(WebApplicationFactory<Program> factory) : Fragmen
     }
 
     [Fact]
-    public async Task 효과가_설명보다_위이고_없으면_문단도_없다()
+    public async Task 효과_다음_레벨_설명의_차례이고_없으면_문단도_없다()
     {
         // 줄바꿈까지 그대로 보이므로 앞뒤에 다른 글자가 없어야 한다.
-        var text = await DrawGroup("skill-6", Skills(Skill("가", effect: "첫 줄\n둘째 줄", summary: "풀이")));
-        Assert.Matches("(?s)<p class=\"skill-effect\">첫 줄\n둘째 줄</p>.*<p class=\"skill-summary\">풀이</p>", text);
-        text = await DrawGroup("skill-6", Skills(Skill("가", effect: null, summary: "")));
+        var text = await DrawGroup("skill-6", Skills(Skill("가", effect: "첫 줄\n둘째 줄", summary: "풀이", next: "다음\n효과")));
+        Assert.Matches("(?s)<p class=\"skill-effect\">첫 줄\n둘째 줄</p>.*<div class=\"skill-next\"><h4>다음 레벨</h4><p>다음\n효과</p></div>.*<p class=\"skill-summary\">풀이</p>", text);
+        text = await DrawGroup("skill-6", Skills(Skill("가", effect: null, summary: "", next: "")));
         Assert.DoesNotContain("<p class=\"skill-effect\"", text);
+        Assert.DoesNotContain("다음 레벨", text);
         Assert.DoesNotContain("<p class=\"skill-summary\"", text);
     }
 
@@ -113,10 +114,10 @@ public sealed class SkillTests(WebApplicationFactory<Program> factory) : Fragmen
     [Fact]
     public async Task 스킬에_든_HTML_은_글자로_보인다()
     {
-        var body = new StringContent(Groups(("skill-6", Skills(Skill(Attack + "\"", effect: Attack, summary: Attack)))), System.Text.Encoding.UTF8, "application/json");
+        var body = new StringContent(Groups(("skill-6", Skills(Skill(Attack + "\"", effect: Attack, summary: Attack, next: Attack)))), System.Text.Encoding.UTF8, "application/json");
         var html = await (await client.PostAsync("/fragments/skill-groups", body, Cancellation)).Content.ReadAsStringAsync(Cancellation);
-        // aria-label, title, 칸, 설명 칸의 이름, 효과, 설명.
-        Assert.Equal(6, Regex.Count(html, "&lt;img src=x onerror=alert\\(1\\)&gt;"));
+        // aria-label, title, 칸, 설명 칸의 이름, 효과, 다음 레벨, 설명.
+        Assert.Equal(7, Regex.Count(html, "&lt;img src=x onerror=alert\\(1\\)&gt;"));
         Assert.DoesNotContain("<img src=x", html);
         Assert.DoesNotContain("&gt;\"\"", html);
     }
