@@ -1,0 +1,45 @@
+@* 글은 Core 의 것이다. 수가 드는 글은 0 으로 적어 두고 weekly-boss.js 가 바꾼다. *@
+<section id="weekly-boss" aria-labelledby="weekly-boss-title" hidden
+         data-still-recent="@NoticeList.StillRecent" data-stopped="@WeeklyBossText.Stopped" data-daily-limit="@WeeklyBossText.DailyLimit"
+         data-stopped-by-error="@WeeklyBossText.StoppedByError" data-partly-failed-count="@WeeklyBossText.PartlyFailed(0)"
+         data-picked="@WeeklyBossText.Picked(0)" data-fetch="@WeeklyBossText.Fetch(0)" data-progress="@WeeklyBossText.Progress(0, 0)"
+         data-pick-open="@WeeklyBossText.PickOpen" data-pick-close="@WeeklyBossText.PickClose">
+    <header class="tool-head">
+        <h2 id="weekly-boss-title" tabindex="-1">@WeeklyBossText.Title</h2>
+        <p class="muted">@WeeklyBossText.Subtitle</p>
+        <div class="weekly-fetch">
+            <button type="button" class="primary number" data-part="fetch" disabled></button>
+            <div class="weekly-fetch" data-part="fetching" hidden>
+                <progress aria-label="일정 받기"></progress>
+                <span class="number" data-part="progress-text"></span>
+                <button type="button" data-part="stop">@WeeklyBossText.Stop</button>
+            </div>
+        </div>
+    </header>
+    <p id="weekly-boss-notice" role="alert" hidden></p>
+    <div class="tool-body scroll">
+        <section class="panel weekly-picks" aria-labelledby="weekly-boss-picked">
+            <div class="tile-line">
+                <h3 id="weekly-boss-picked" class="number"></h3>
+                <button type="button" data-part="toggle" aria-controls="weekly-boss-picking"></button>
+            </div>
+            <div id="weekly-boss-picking" class="weekly-picking" hidden>
+                <p class="secondary">@WeeklyBossText.PickGuide</p>
+                <div class="weekly-tools">
+                    <div class="choices" role="group" aria-label="월드" data-part="worlds"></div>
+                    <div>
+                        <button type="button" data-part="pick-all">@WeeklyBossText.PickAll</button>
+                        <button type="button" data-part="pick-none">@WeeklyBossText.PickNone</button>
+                    </div>
+                </div>
+                <ul class="weekly-choices" data-part="choices"></ul>
+            </div>
+        </section>
+        <ul class="panel weekly-rows" data-part="rows" hidden></ul>
+        <p class="secondary weekly-caution">@WeeklyBossText.Caution</p>
+    </div>
+    <template data-sample="world"><button type="button" class="choice" aria-pressed="false"><span></span><span class="number"></span></button></template>
+    <template data-sample="choice"><li><label class="check"><input type="checkbox"><span class="choice-name"></span><span class="secondary number"></span></label></li></template>
+    @* 받은 적이 없는 줄은 서버를 부르지 않고 이것을 베낀다. *@
+    <template data-sample="row"><WeeklyBossRow Status="WeeklyBossStatus.From(null, default, default)" /></template>
+</section>

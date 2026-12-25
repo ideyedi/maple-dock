@@ -1,0 +1,13 @@
+<ul>
+    @foreach (var row in Rows)
+    {
+        <WeeklyBossRow Status="row.Status" IsEmpty="row.IsEmpty" IsUnreadable="row.IsUnreadable" />
+    }
+</ul>
+
+@code {
+    public sealed record Row(WeeklyBossStatus Status, bool IsEmpty, bool IsUnreadable);
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<Row> Rows { get; set; }
+}

@@ -436,10 +436,11 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     public async Task 키_입력칸은_폼으로_나가지_않는다()
     {
         var html = await client.GetStringAsync("/", Cancellation);
-        var input = Assert.Single(Regex.Matches(html, "<input[^>]*>")).Value;
+        var inputs = Values(html, "(<input[^>]*>)");
+        Assert.All(inputs, input => Assert.DoesNotMatch(@"\sname\s*=", input));
+        var input = Assert.Single(inputs, input => input.Contains("id=\"key\""));
         Assert.Contains("type=\"password\"", input);
         Assert.Contains("autocomplete=\"off\"", input);
-        Assert.DoesNotMatch(@"\sname\s*=", input);
         Assert.DoesNotMatch(InlineCode, html);
     }
 
@@ -462,7 +463,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     {
         var html = await client.GetStringAsync("/", Cancellation) + (await Post("overview", Responses(("stat", Fixture("stat"))))).Text;
         var addresses = Values(html, "(?:src|href|data-font)=\"([^\":]+[.](?:webp|png|ttf|css|svg|ico))\"");
-        Assert.Equal(["app", "character", "enhancement", "equipment", "expiration", "growth", "hexa", "history", "icon", "loadout", "maplestory-bold", "news", "offline", "overview", "scheduler", "skills", "symbols", "thief", "touch-icon"],
+        Assert.Equal(["app", "character", "enhancement", "equipment", "expiration", "growth", "hexa", "history", "icon", "loadout", "maplestory-bold", "news", "offline", "overview", "scheduler", "skills", "symbols", "thief", "touch-icon", "weekly-boss"],
             addresses.Select(address => Path.GetFileName(address).Split('.')[0]).Distinct().Order(StringComparer.Ordinal));
         foreach (var address in addresses)
         {

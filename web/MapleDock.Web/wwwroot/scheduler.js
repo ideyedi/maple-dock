@@ -21,13 +21,21 @@ export function arrange(entries, { filter, registeredOnly }, fixed = {}) {
 /** 받은 적이 없으면(undefined) 거짓이다. */
 export const isToday = (time, now = new Date()) => time !== undefined && koreanDay(time) === koreanDay(now);
 
+/** 주간 보스의 같은 한 주인가. 목요일 0시(한국 시각)에 새로 시작하고, 1970년 1월 1일이 목요일이다. */
+export function isSameBossWeek(time, now = new Date()) {
+    const weekOf = at => Math.floor((at.getTime() + 9 * 3_600_000) / (7 * 86_400_000));
+    return weekOf(time) === weekOf(now);
+}
+
 /** 저절로 받을 응답의 이름. times 는 응답마다 받은 시각, triedAt 은 저절로든 새로고침이든 일정을 마지막으로 부른 시각이다. isOpening 은 창으로 돌아온 것이 아니라 탭을 연 것인가다. */
 export function dueResponses(times, triedAt, now, { isOpening }) {
     const hasToday = isToday(times.scheduler, now);
-    if (hasToday && isRecent(times.scheduler, now)) return [];
+    // 일정을 주간 보스에서 받았으면 보스컷에 쓰는 것이 아직 없다.
+    const missing = isOpening && triedAt === undefined ? ["basic", "stat"].filter(name => times[name] === undefined) : [];
+    if (hasToday && isRecent(times.scheduler, now)) return missing;
     // 실패해도 15분은 다시 부르지 않는다. 오늘 받은 것이 없으면 탭을 열 때마다 불러 본다.
     if ((hasToday || !isOpening) && isRecent(triedAt, now) && isToday(triedAt, now)) return [];
-    return hasToday ? ["scheduler"] : ["scheduler", ...["basic", "stat"].filter(name => !isRecent(times[name], now))];
+    return hasToday ? ["scheduler", ...missing] : ["scheduler", ...["basic", "stat"].filter(name => !isRecent(times[name], now))];
 }
 
 /** 고른 것은 화면에만 있어, 새로 받은 화면으로 바뀔 때 앞의 것(previous)에서 옮긴다. */

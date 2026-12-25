@@ -152,6 +152,16 @@ internal static class Fragments
             return new RazorComponentResult<NewsPage>(new { Cards = cards, Unreadable = Join(unreadable) });
         }));
 
+        // 캐릭터마다 일정과 그것을 받은 시각만 온다. 이름은 브라우저가 채우고, 줄은 온 차례대로 돌려준다.
+        app.MapPost("/fragments/weekly-boss", (HttpRequest request) => RenderAsync(request, body =>
+        {
+            var received = JsonSerializer.Deserialize<WeeklyBossResponses>(body);
+            if (received is not { Schedules: { } schedules }) throw new JsonException();
+            if (schedules.Count > MaxRows) return RefuseTooLarge();
+            var now = KoreanTime(received.Now);
+            return new RazorComponentResult<WeeklyBossRows>(new { Rows = schedules.Select(schedule => Row(schedule, now)).ToList() });
+        }));
+
         app.MapPost("/fragments/scheduler", (HttpRequest request) => RenderAsync(request, body =>
         {
             var responses = CharacterResponses.Read(body);
@@ -225,9 +235,19 @@ internal static class Fragments
 
     private static IResult Refuse(int status, string reason) => Results.Text(reason, statusCode: status);
 
-    /// <summary>보스컷은 넘긴 시간대 그대로 적는다. 9999년 끝은 시간대를 옮기면 넘친다.</summary>
+    private static WeeklyBossRows.Row Row(WeeklyBossResponses.Schedule? schedule, DateTimeOffset now)
+    {
+        if (schedule is null) throw new JsonException();
+        List<string> unreadable = [];
+        var scheduler = DecodeReadable(CharacterResource.Scheduler, schedule.Scheduler, "scheduler", unreadable);
+        var fetchedAt = scheduler is null ? default : KoreanTime(schedule.FetchedAt ?? throw new JsonException());
+        var isUnreadable = unreadable.Count > 0;
+        return new(WeeklyBossStatus.From(scheduler, fetchedAt, now, isUnreadable ? WeeklyBossAttempt.Failed : schedule.Attempt), scheduler is { IsEmpty: true }, isUnreadable);
+    }
+
+    /// <summary>보스컷은 넘긴 시간대 그대로 적는다. 달력의 양 끝은 시간대나 주의 시작으로 옮기면 넘친다.</summary>
     private static DateTimeOffset KoreanTime(DateTimeOffset time) =>
-        time.Year < 9999 ? time.ToOffset(TimeSpan.FromHours(9)) : throw new JsonException();
+        time.Year is > 1 and < 9999 ? time.ToOffset(TimeSpan.FromHours(9)) : throw new JsonException();
 
     internal static T Decode<T>(CharacterResource<T> resource, JsonElement? response) where T : class =>
         DecodeOptional(Of(resource), response) ?? throw new JsonException();
@@ -261,6 +281,30 @@ internal static class Fragments
     private static RazorComponentResult<EmptyDayPage> EmptyDay(string page, CharacterBasic? basic) => new(new { Page = page, Basic = basic });
 
     private static string? Join(List<string> unreadable) => unreadable.Count > 0 ? string.Join(' ', unreadable) : null;
+
+    /// <summary>주간 보스에서 보는 캐릭터들의 일정.</summary>
+    private sealed class WeeklyBossResponses
+    {
+        /// <summary>브라우저의 지금. 받은 시각과 같은 시계로 견준다.</summary>
+        [JsonPropertyName("now")]
+        public required DateTimeOffset Now { get; init; }
+
+        [JsonPropertyName("schedules")]
+        public IReadOnlyList<Schedule?>? Schedules { get; init; }
+
+        internal sealed class Schedule
+        {
+            /// <summary>넥슨의 응답. 받은 적이 없으면 없다.</summary>
+            [JsonPropertyName("scheduler")]
+            public JsonElement? Scheduler { get; init; }
+
+            [JsonPropertyName("fetched-at")]
+            public DateTimeOffset? FetchedAt { get; init; }
+
+            [JsonPropertyName("attempt"), JsonConverter(typeof(JsonStringEnumConverter<WeeklyBossAttempt>))]
+            public WeeklyBossAttempt Attempt { get; init; }
+        }
+    }
 
     /// <summary>브라우저가 지금까지 받은 넥슨 응답. 이름은 넥슨의 주소와 같다.</summary>
     internal sealed class CharacterResponses
