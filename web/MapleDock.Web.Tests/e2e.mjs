@@ -1170,7 +1170,18 @@ const gearCount = () => ev(`document.querySelectorAll("#enhancement [data-rows=g
 ok("장비는 60줄부터 보이고 이름의 HTML 도 글자", await gearCount() === 60 && await moreGear() === "장비 더 보기 (10개 남음)" && (await history.rows("gear")).startsWith(HTML_NAME), `${await gearCount()} ${await moreGear()}`);
 for (const w of [1200, 360, 320]) { await size(w, 800); ok(`장비 이름이 길어도 ${w} 가로 스크롤 없음`, await noScroll()); await ev(`document.querySelector("#enhancement [data-part=gear]").scrollIntoView()`); await shot(`enhancement-gear-${w}`); if (w < 700) { const tiny = await smallTargets(); ok(`장비 더 보기 ${w} 누르는 곳 32px`, tiny === "", tiny); } }
 await size(1200, 800); await history.press("more-gear"); ok("더 보기를 누르면 새로 보인 첫 줄로 초점", await gearCount() === 70 && await moreGear() === "" && await focused("[data-rows=gear] tr:nth-child(61)"));
+// 켜 둔 채 날이 바뀐다. 02:00 부터 새 날의 것을 받을 수 있다.
+const axisEnd = () => text("#enhancement [data-part=last-day]"), endBefore = await axisEnd();
+cost = await spent(returnToWindow); ok("같은 날에 돌아오면 강화 통계를 그대로 둠", cost === "0 0" && await history.notice() !== "" && await axisEnd() === endBefore, `${cost} ${await history.notice()}`);
+await later(24 * 60); cost = await spent(async () => { await returnToWindow(); await returnToWindow(); }); const endAfter = await axisEnd();
+ok("날이 바뀐 뒤 돌아오면 부르지 않고 새 날까지 다시 셈", cost === "0 0" && endBefore === usedOn(0) && endAfter === usedOn(-1) && await history.notice() === "", `${cost} ${endBefore} ${endAfter} ${await history.notice()}`);
+ok("펼친 장비와 초점은 그대로", await gearCount() === 70 && await focused("[data-rows=gear] tr:nth-child(61)"), await gearCount());
+nexon.answers = { starforce: { wait: 1500 }, cube: { wait: 1500 }, potential: { wait: 1500 } }; await history.fetch(); await later(24 * 60); await returnToWindow(); ok("받는 중에는 날이 바뀌어도 다시 세지 않음", await axisEnd() === endAfter && await focused("[data-part=stop]"), await axisEnd()); await history.press("stop"); await history.done(); nexon.answers = {};
+await click("#enhancement [data-days='7']"); await history.fetch(); await history.done(15000); const allReceived = await history.status(); await later(24 * 60); cost = await spent(returnToWindow);
+ok("다 받아 둔 채 날이 바뀌면 받기 버튼이 돌아옴", allReceived === "이 기간의 이력이 모두 있습니다." && cost === "0 0" && await history.status() === "호출 3건 이상" && await ev(`document.querySelector("#enhancement [data-part=fetch]").checkVisibility()`), `${allReceived} ${cost} ${await history.status()}`);
 await click("#enhancement [data-days='90']"); ok("기간을 바꾸면 처음부터", await gearCount() === 60); await click("#enhancement [data-days='30']");
+const historyClock = await ev("window.name"); await ev(`(() => { const row = document.querySelector("#enhancement [data-rows=gear] tr"); row.tabIndex = -1; row.focus(); })()`); const wasOnGear = await focused("[data-rows=gear] tr"); await later(40 * 24 * 60); await returnToWindow();
+ok("받은 날이 모두 기간에서 빠지면 초점은 제목으로", wasOnGear && await guide() === "받아 둔 강화 이력이 없습니다" && await focused("h2"), `${wasOnGear} ${await guide()}`); await ev(`void (window.name = "${historyClock}")`); await click("#enhancement [data-days='30']");
 for (const w of [1200, 360, 320]) {
     await size(w, 800); const [width, inset] = await ev(`(() => { const [list, arrow] = [...document.querySelector("#enhancement .select").children].map(x => x.getBoundingClientRect()); return [list.width, list.right - arrow.right]; })()`);
     ok(`이름이 길어도 화살표가 고르는 칸 안에 ${w}`, width === 240 && inset === 8, `${width} ${inset}`);
@@ -1209,6 +1220,7 @@ for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [352, 7
 }
 await size(1200, 520); ok("문서는 밀리지 않음(소식)", await ev("document.documentElement.scrollHeight <= innerHeight")); await ev(`document.querySelector("#news-cards").scrollTop = 9999`); await shot("news-1200-down"); await size(1200, 800);
 cost = await spent(news.refresh); ok("15분 안의 새로고침은 부르지 않고 알림", cost === "0 0" && await news.notice() === "받은 지 15분이 안 돼 다시 부르지 않았습니다.", `${cost} ${await news.notice()}`);
+cost = await spent(async () => { await returnToWindow(); await sleep(300); }); ok("같은 날에 돌아오면 소식을 그대로 둠", cost === "0 0" && await news.notice() !== "", `${cost} ${await news.notice()}`);
 await click("#switcher"); cost = await spent(news.open); ok("15분 안에 다시 열면 그대로", cost === "0 0" && await news.notice() === "" && await news.cards() === "6|10|4", cost);
 await later(); nexon.answers = { "notice-event": refuse("OPENAPI00009") }; cost = await spent(news.refresh); ok("하나를 받지 못해도 앞서 받은 것이 남음", cost === "3 1" && await news.notice() === NEWS_FAILED && await news.cards() === "6|10|4", `${cost} ${await news.notice()} ${await news.cards()}`);
 nexon.answers = { "notice-event": { body: '{"events":[]}' } }; cost = await spent(news.refresh); ok("형식이 다르면 앞서 받은 것으로 되돌림", cost === "1 2" && await news.notice() === NEWS_FAILED && await news.cards() === "6|10|4", `${cost} ${await news.cards()}`);
@@ -1222,6 +1234,15 @@ await cdp("Page.reload"); ok("소식에서 F5", await until(`${screen} === "news
 await click("#switcher"); ok("뒤로 가면 소식", await move("back", `${screen} === "news"`), cost); await click("#switcher");
 await later(); await ev(`document.querySelector("#open-news").click(); document.querySelector("#refresh-news").click(); document.querySelector("#open-news").click()`); nexon.calls.length = 0; await news.done(); ok("받는 동안 또 눌러도 한 번만", nexon.calls.length <= 3, nexon.calls.length);
 const newsClock = await ev("window.name"); await later(await ev("(23 * 60 + 55) - ((Date.now() + 9 * 3600000) % 86400000) / 60000")); await news.refresh(); await click("#switcher"); await later(10); cost = await spent(news.open); ok("날이 바뀐 뒤에 열면 부르지 않고 다시 그림", cost === "0 1", cost);
+const newsLink = await ev(`(() => { const link = window.oldLink = document.querySelectorAll("#news-cards a")[3]; link.focus(); return link.href; })()`); await later(24 * 60);
+await ev(`Object.defineProperty(document, "hidden", { configurable: true, value: true })`); cost = await spent(async () => { await returnToWindow(); await sleep(300); }); ok("가려진 동안에는 다시 그리지 않음", cost === "0 0", cost); await ev("delete document.hidden");
+cost = await spent(async () => { await returnToWindow(); await ev(`document.dispatchEvent(new Event("visibilitychange"))`); await until("!window.oldLink.isConnected"); await news.done(); await returnToWindow(); await sleep(300); });
+ok("날이 바뀐 뒤 돌아오면 15분이 지났어도 넥슨 없이 한 번만 다시 그리고 초점은 그 글에 남음", cost === "0 1" && await ev(`document.activeElement.href`) === newsLink && await news.notice() === "", `${cost} ${await ev("document.activeElement.outerHTML.slice(0, 80)")}`);
+await later(24 * 60); await hold("fragments/news"); nexon.calls.length = 0; await returnToWindow(); for (let i = 0; i < 100 && held.length === 0; i++) await sleep(50); const wasRedrawing = held.length === 1 && nexon.calls.length === 0; await click("#refresh-news"); const isAsking = await text("#refresh-news") === "불러오는 중"; for (let i = 0; i < 100 && held.length < 2; i++) await sleep(50);
+held.length = 0; await unblock(); await news.done(); ok("날이 바뀌어 다시 그리는 동안에도 새로고침은 받음", wasRedrawing && isAsking && nexon.calls.length === 3 && await news.notice() === "" && await news.cards() === "6|10|4", `${wasRedrawing} ${isAsking} ${nexon.calls.length} ${await news.notice()}`);
+const failDrawing = async responseCode => { await later(); await block("fragments/news", ["Fetch.fulfillRequest", { responseCode }]); await news.refresh(); await unblock(); const told = await news.notice(); return [told, await spent(async () => { await returnToWindow(); await sleep(500); }), await news.notice()].join("|"); };
+let redrawn = await failDrawing(400); ok("풀리지 않는 응답이면 같은 날에 돌아와도 까닭이 남음", redrawn === "응답을 해석하지 못했습니다.|0 0|응답을 해석하지 못했습니다.", redrawn);
+redrawn = await failDrawing(503); ok("받아 두고 그리지 못한 것은 돌아오면 그림", redrawn === "화면을 그리지 못했습니다. 잠시 뒤 다시 시도해 주세요.|0 1|", redrawn);
 await later(); nexon.answers = { notice: { wait: 500 } }; await ev(`document.querySelector("#refresh-news").focus()`); nexon.calls.length = 0; await enter(); await enter(); const isNewsKept = await isHolding("refresh-news"); await news.done();
 ok("소식의 새로고침을 키보드로 눌러도 초점이 남고 한 번만 부름", isNewsKept === true && nexon.calls.length === 3 && await ev("document.activeElement.id") === "refresh-news", `${isNewsKept} ${nexon.calls.length}`); nexon.answers = {};
 // 받는 동안 키를 지운다. 늦게 온 것이 화면에 남지 않는다.

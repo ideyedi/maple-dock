@@ -57,20 +57,20 @@ internal sealed partial class ExpirationModel : ObservableObject
     [ObservableProperty]
     public partial bool HasRows { get; private set; }
 
-    public ExpirationModel(IReadOnlyList<ExpirationItem> items)
+    public ExpirationModel(IReadOnlyList<ExpirationItem> items, DateTimeOffset now)
     {
         source = items;
-        Rebuild();
+        Rebuild(now);
     }
 
     [RelayCommand]
     private void SelectCategory(ExpirationCategory? category)
     {
         Category = category;
-        Rebuild();
+        Rebuild(DateTimeOffset.UtcNow);
     }
 
-    private void Rebuild()
+    private void Rebuild(DateTimeOffset now)
     {
         FilterTabs =
         [
@@ -80,7 +80,6 @@ internal sealed partial class ExpirationModel : ObservableObject
             new ExpirationFilterTab(ExpirationCategory.Cash, $"캐시 ({source.Count(item => item.Category == ExpirationCategory.Cash)})", Category == ExpirationCategory.Cash),
         ];
 
-        var now = DateTimeOffset.UtcNow;
         var summary = ExpirationSummary.From(source, now);
         var badges = new List<UrgencyBadge>();
         if (summary.Expired > 0) badges.Add(new($"만료 {summary.Expired}", ThemeBrushes.Loss));
