@@ -184,6 +184,21 @@ public class Phase2ModelTests
     public void 보스_난이도는_한글로_바꾸고_모르는_값은_그대로_둔다(string difficulty, string expected) =>
         Assert.Equal(expected, JsonReading.Parse(Stub.Utf8($$"""{"content_name":"시험 보스","difficulty":"{{difficulty}}"}"""), SchedulerEntry.Read).DifficultyLabel);
 
+    /// <summary>공용 코어는 제 레벨이 0 이고 이벤트 레벨만 있을 수 있다.</summary>
+    [Theory]
+    [InlineData(0, 30, "이벤트 Lv. 30", 1, true), InlineData(12, 30, "Lv. 12 · 이벤트 Lv. 30", 1, true), InlineData(20, 15, "Lv. 20 · 이벤트 Lv. 15", 20 / 30.0, false)]
+    [InlineData(15, 0, "Lv. 15", 0.5, false), InlineData(0, 0, "Lv. 0", 0, false), InlineData(31, 0, "Lv. 31", 1, true)]
+    public void HEXA_코어의_이벤트_레벨은_더하지_않고_따로_적는다(int level, int eventLevel, string text, double progress, bool isMaxed)
+    {
+        var matrix = Endpoint.Character(CharacterResource.HexaMatrix, "test").Decode(Encoding.UTF8.GetBytes(
+            $$"""{"character_hexa_core_equipment":[{"hexa_core_name":"시험 코어","hexa_core_level":{{level}},"hexa_core_event_level":{{eventLevel}},"hexa_core_type":"공용 코어"}]}"""));
+        var core = Assert.Single(matrix.Cores);
+        Assert.Equal((text, progress, isMaxed), (core.LevelText, core.Progress, core.IsMaxed));
+        var card = Assert.Single(Assert.Single(new MapleDock.App.Hexa.HexaModel(matrix, null).CoreGroups).Cores);
+        Assert.Equal((text, progress), (card.LevelText, card.Progress));
+        Assert.Equal($"HEXA 코어 {(isMaxed ? 1 : 0)} / 1 만렙", Assert.Single(DiagnosticItem.Evaluate(null, null, null, matrix, null, null, [])).Title);
+    }
+
     [Fact]
     public void 진단과_요약_텍스트를_만든다()
     {
@@ -206,12 +221,59 @@ public class Phase2ModelTests
           ]
         }
         """));
-        var items = DiagnosticItem.Evaluate(basic, null, null, null, null, null, isComplete: false);
-        Assert.NotEmpty(items);
+        var item = Assert.Single(DiagnosticItem.Evaluate(basic, null, null, null, null, null, DiagnosticItem.Missing(null, null, null, null, null, null)));
+        Assert.Equal(("받은 자료에서는 특이 사항 없음", "아직 받지 않은 자료: 장비, 펫, 캐시, 심볼, HEXA, 오늘 일정"), (item.Title, item.Detail));
         var text = CharacterSummaryText.Make(basic, stat, null, null, null);
         Assert.Contains("시험캐릭", text);
         Assert.Contains("1234만 5678", text);
         Assert.Contains("보공 300.00%", text);
+    }
+
+    [Fact]
+    public void 성장치를_다_채운_심볼은_지금_올릴_수_있다고_적는다()
+    {
+        var symbols = Grown((99, 100), (100, 100), (250, 100), (0, 0), (30, 0));
+        var cards = Assert.Single(new MapleDock.App.Hexa.SymbolsModel(symbols).Sections).Items;
+        Assert.Equal(["99%", "지금 올릴 수 있음", "지금 올릴 수 있음", "", ""], cards.Select(card => card.StateText));
+        Assert.Equal(["성장 99 / 100", "성장 100 / 100", "성장 250 / 100", "최대 레벨", "최대 레벨"], cards.Select(card => card.ProgressText));
+        Assert.Equal("성장 중인 심볼 3개 · 지금 올릴 수 있음 2개", Diagnose(symbols).Title);
+        Assert.Equal("성장 중인 심볼 1개", Diagnose(Grown((99, 100), (0, 0))).Title);
+
+        static SymbolEquipment Grown(params (int Count, int Required)[] symbols) => Endpoint.Character(CharacterResource.SymbolEquipment, "test").Decode(Encoding.UTF8.GetBytes(
+            $$"""{"symbol":[{{string.Join(",", symbols.Select(symbol => $$"""{"symbol_name":"아케인심볼 : 가","symbol_growth_count":{{symbol.Count}},"symbol_require_growth_count":{{symbol.Required}}}"""))}}]}"""));
+    }
+
+    [Theory]
+    [InlineData(10, "\"성장 레벨 11 이상: 시험 효과 +20%\"", true, false), InlineData(11, "\"성장 레벨 11 이상: 시험 효과 +20%\"", true, true)]
+    [InlineData(11, "\"시험 효과 +20%\"", true, false), InlineData(11, "\"\"", false, false), InlineData(11, "null", false, false)]
+    public void 심볼의_부가_효과는_글에_적힌_레벨에_닿았는지_가린다(int level, string effect, bool isShown, bool isOn)
+    {
+        var symbol = JsonReading.Parse(Encoding.UTF8.GetBytes($$"""{"symbol_level":{{level}},"symbol_other_effect_description":{{effect}}}"""), EquippedSymbol.Read);
+        var card = MapleDock.App.Hexa.SymbolCardModel.From(symbol);
+        Assert.Equal((isShown, isOn), (card.ShowsOtherEffect, card.HasOtherEffect));
+    }
+
+    /// <summary>만료 경고가 없는 것이 만료가 없어서인지 받지 않아서인지 알 수 있어야 한다.</summary>
+    [Fact]
+    public void 점검에_걸린_것이_있어도_받지_않은_자료를_끝에_적는다()
+    {
+        var symbols = Symbols(("아케인심볼 : 가", "10"));
+        Assert.Equal(
+            [("모든 심볼 최대 레벨", "아케인포스 +10"), ("아직 받지 않은 자료", "펫, 캐시")],
+            DiagnosticItem.Evaluate(null, null, symbols, null, null, null, ["펫", "캐시"]).Select(item => (item.Title, item.Detail)));
+        Assert.Equal("symbols", Assert.Single(DiagnosticItem.Evaluate(null, null, symbols, null, null, null, [])).Id);
+    }
+
+    /// <summary>한벌옷은 상의 자리로만 온다.</summary>
+    [Theory]
+    [InlineData("한벌옷", null), InlineData("상의", "하의")]
+    public void 한벌옷을_입으면_하의가_비었다고_하지_않는다(string part, string? expected)
+    {
+        var worn = new[] { "무기", "보조무기", "엠블렘", "모자", "상의", "신발", "장갑", "망토", "어깨장식" }.Select(slot =>
+            $$"""{"item_equipment_slot":"{{slot}}","item_equipment_part":"{{(slot == "상의" ? part : slot)}}","item_name":"시험 {{slot}}"}""");
+        var gear = Endpoint.Character(CharacterResource.ItemEquipment, "test").Decode(Encoding.UTF8.GetBytes($$"""{"item_equipment":[{{string.Join(",", worn)}}]}"""));
+        var items = DiagnosticItem.Evaluate(null, gear, null, null, null, null, []);
+        Assert.Equal(expected, items.SingleOrDefault(item => item.Id == "missing-slots")?.Detail);
     }
 
     private static SymbolEquipment Symbols(params (string Name, string Force)[] symbols) => Endpoint.Character(CharacterResource.SymbolEquipment, "test").Decode(
@@ -236,7 +298,7 @@ public class Phase2ModelTests
     }
 
     private static DiagnosticItem Diagnose(SymbolEquipment symbols) =>
-        DiagnosticItem.Evaluate(null, null, symbols, null, null, null, isComplete: false).Single(item => item.Id == "symbols");
+        DiagnosticItem.Evaluate(null, null, symbols, null, null, null, []).Single(item => item.Id == "symbols");
 
     private static string Summarize(SymbolEquipment symbols) =>
         CharacterSummaryText.Make(Endpoint.Character(CharacterResource.Basic, "test").Decode(Stub.Fixture("basic")), new CharacterStat([]), null, symbols, null);

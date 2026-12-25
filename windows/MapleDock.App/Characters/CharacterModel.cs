@@ -188,17 +188,15 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             basic,
             stat,
             Day is null ? FetchedText(Oldest(Basic?.FetchedAt, Stat?.FetchedAt)) : "",
-            Day is null ? DiagnosticItem.Evaluate(Basic?.Value, Equipment?.Value, Symbols?.Value, HexaMatrix?.Value, ExpirationItems, TodayScheduler?.Value, HasAllDiagnosed) : null,
+            Day is null ? DiagnosticItem.Evaluate(
+                Basic?.Value, Equipment?.Value, Symbols?.Value, HexaMatrix?.Value, ExpirationItems, TodayScheduler?.Value,
+                DiagnosticItem.Missing(Equipment?.Value, Pets?.Value, Cash?.Value, Symbols?.Value, HexaMatrix?.Value, TodayScheduler?.Value)) : null,
             Day is null ? CharacterSummaryText.Make(basic, stat, Equipment?.Value, Symbols?.Value, TodayScheduler?.Value) : null)
         : EmptyGuide;
 
     /// <summary>오늘 받은 일정. 일정은 날마다 새로 시작해, 지난 것으로는 남은 횟수를 말할 수 없다.</summary>
     private LatestSnapshot<CharacterScheduler>? TodayScheduler =>
         Scheduler is { } scheduler && GameDate.Containing(scheduler.FetchedAt) == GameDate.Containing(DateTimeOffset.UtcNow) ? scheduler : null;
-
-    /// <summary>점검에 쓰는 자료를 모두 받았는가. 만료 목록은 장비만 있어도 만들어져 그것으로는 알 수 없다.</summary>
-    private bool HasAllDiagnosed =>
-        Equipment is not null && Pets is not null && Cash is not null && Symbols is not null && HexaMatrix is not null && TodayScheduler is not null;
 
     /// <summary>지금 탭의 화면. 보이는 값이 그대로면 같은 것을 돌려줘, 새로고침하거나 다른 탭에 다녀와도 고른 칸·검색어가 남는다.</summary>
     public object PageContent

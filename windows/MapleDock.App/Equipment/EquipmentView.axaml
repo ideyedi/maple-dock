@@ -45,7 +45,7 @@
                     <shared:RemoteImage Address="{Binding Icon}" Width="40" Height="40"
                                         IsVisible="{Binding HasItem}"
                                         RenderOptions.BitmapInterpolationMode="None" />
-                    <TextBlock Classes="secondary" FontSize="11" Text="{Binding Slot}"
+                    <TextBlock Classes="secondary" FontSize="11" Text="{Binding Placeholder}"
                                TextAlignment="Center" TextWrapping="Wrap" Margin="2" VerticalAlignment="Center"
                                IsVisible="{Binding ShowsPlaceholder}" />
                     <Border Background="{StaticResource BackgroundBrush}" CornerRadius="4" Padding="3,1" Margin="2"

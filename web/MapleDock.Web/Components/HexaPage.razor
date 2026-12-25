@@ -13,13 +13,12 @@
                         <ul class="tile-list">
                             @foreach (var core in group.Cores)
                             {
-                                var isMaxed = core.Level >= MaxLevel;
                                 <li class="panel tile">
                                     <div class="tile-line tile-head">
                                         <span class="tile-name" title="@core.Name">@core.Name</span>
-                                        <span class="tile-level number @(isMaxed ? "maxed" : null)">Lv. @core.Level</span>
+                                        <span class="tile-level number @(core.IsMaxed ? "maxed" : null)">@core.LevelText</span>
                                     </div>
-                                    <Gauge Value="@((double)core.Level / MaxLevel)" IsMaxed="isMaxed" />
+                                    <Gauge Value="core.Progress" IsMaxed="core.IsMaxed" />
                                 </li>
                             }
                         </ul>
@@ -37,8 +36,6 @@
 </div>
 
 @code {
-    private const int MaxLevel = 30;
-
     private static readonly string[] Types = ["스킬 코어", "마스터리 코어", "강화 코어", "공용 코어"];
 
     [Parameter, EditorRequired]

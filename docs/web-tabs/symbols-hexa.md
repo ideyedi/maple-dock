@@ -77,7 +77,8 @@ return new RazorComponentResult<HexaPage>(new
 ### 심볼
 
 - 구역은 어센틱심볼, 아케인심볼 차례이고 없는 쪽은 구역째 뺀다. 개요의 요약은 아케인포스가 먼저라 차례가 반대다. 데스크톱도 그렇다.
-- 필요한 성장치가 0 이면 막대가 가득 차고 `최대 레벨` 만 적는다.
+- 필요한 성장치가 0 이면 막대가 가득 차고 `최대 레벨` 만 적는다. 성장치를 다 채웠으면 퍼센트 대신 `지금 올릴 수 있음` 을 `--gain` 색으로 적는다.
+- 부가 효과는 글에 적힌 레벨에 닿았으면 본문 색, 아니면 `secondary` 다. 가리는 규칙은 Core 의 `EquippedSymbol.HasOtherEffect` 에 있다.
 - 그림을 못 받거나 넥슨 주소가 아니면 빈 칸이 남는다.
 - 막대 아래의 `성장 …` 은 axaml 에 `muted` 라고 적혀 있지만 카드 안에서는 `secondary` 색이다.
 
@@ -91,9 +92,13 @@ return new RazorComponentResult<HexaPage>(new
     {
         <p class="symbol-stats secondary number">@symbol.StatText</p>
     }
+    @if (symbol.ShowsOtherEffect)
+    {
+        <p class="symbol-effect @(symbol.HasOtherEffect ? null : "secondary")">@symbol.OtherEffect</p>
+    }
     <div class="tile-growth secondary number">
         <Gauge Value="symbol.Progress" />
-        <div class="tile-line"><span>@symbol.ProgressText</span><span>@symbol.PercentText</span></div>
+        <div class="tile-line"><span>@symbol.ProgressText</span><span class="@(symbol.CanLevelUp ? "ready" : null)">@symbol.StateText</span></div>
     </div>
 </li>
 ```
@@ -104,7 +109,7 @@ return new RazorComponentResult<HexaPage>(new
 
 - 차례는 적용 중인 HEXA 스탯, 코어 구역들, 프리셋 HEXA 스탯이다. 비어 있는 구역은 없다.
 - 코어 구역의 차례는 정해져 있고 모르는 종류는 맨 뒤 `기타` 에 모은다. 구역 안은 응답 차례다.
-- 30 이상이면 레벨 글자와 막대가 `--star`, 아니면 `--maple` 이다. 막대는 30 에서 가득 찬다.
+- 30 이상이면 레벨 글자와 막대가 `--star`, 아니면 `--maple` 이다. 막대는 30 에서 가득 찬다. 이벤트 레벨(`hexa_core_event_level`)은 제 레벨과 더하지 않고 따로 적으며, 막대와 만렙은 높은 쪽을 본다. 이 규칙과 글은 Core 의 `HexaCore` 에 있다.
 - 슬롯 번호는 응답 값 그대로라 0부터다. 등급이 0 이면 적지 않고, 이름이 빈 부가 스탯은 줄을 두지 않는다.
 - 연결된 스킬(`linked_skill`)은 데스크톱이 보이지 않으므로 두지 않는다.
 
@@ -124,13 +129,12 @@ return new RazorComponentResult<HexaPage>(new
                         <ul class="tile-list">
                             @foreach (var core in group.Cores)
                             {
-                                var isMaxed = core.Level >= MaxLevel;
                                 <li class="panel tile">
                                     <div class="tile-line tile-head">
                                         <span class="tile-name" title="@core.Name">@core.Name</span>
-                                        <span class="tile-level number @(isMaxed ? "maxed" : null)">Lv. @core.Level</span>
+                                        <span class="tile-level number @(core.IsMaxed ? "maxed" : null)">@core.LevelText</span>
                                     </div>
-                                    <Gauge Value="@((double)core.Level / MaxLevel)" IsMaxed="isMaxed" />
+                                    <Gauge Value="core.Progress" IsMaxed="core.IsMaxed" />
                                 </li>
                             }
                         </ul>
@@ -148,8 +152,6 @@ return new RazorComponentResult<HexaPage>(new
 </div>
 
 @code {
-    private const int MaxLevel = 30;
-
     private static readonly string[] Types = ["스킬 코어", "마스터리 코어", "강화 코어", "공용 코어"];
 
     [Parameter, EditorRequired]
@@ -232,8 +234,9 @@ return new RazorComponentResult<HexaPage>(new
 .symbol-icon { display: grid; place-items: center; height: 52px; border: 1px solid var(--line); border-radius: 8px; background: var(--background); }
 .symbol-icon img { object-fit: contain; image-rendering: pixelated; }
 .symbol-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
-.symbol-text .number, .symbol-stats, .stat-grade { font-size: 12px; }
+.symbol-text .number, .symbol-stats, .symbol-effect, .stat-grade { font-size: 12px; }
 .tile-growth { display: grid; gap: 4px; font-size: 11px; }
+.tile-growth .ready { color: var(--gain); }
 .tile-head { gap: 8px; font-weight: 500; }
 .tile-level { color: var(--maple); font-weight: 400; }
 .tile-level.maxed { color: var(--star); }
@@ -343,4 +346,4 @@ return new RazorComponentResult<HexaPage>(new
 ## 10. 확인하지 못한 것
 
 - 실제 응답으로는 보지 않았다. 필드 이름은 Core 가 읽는 것과 공개 명세가 같다. 레벨이 모자란 캐릭터에 빈 목록이 오는지 오류가 오는지 모른다(추측: 빈 목록).
-- 공개 명세에는 "프라임 어센틱 심볼"의 `symbol_authentic_spectrum` 과 코어의 `hexa_core_event_level` 이 있는데 Core 는 읽지 않는다. 또 Core 는 이름의 `어센틱심볼`·`그랜드` 로 어센틱을 가리므로, 실제 이름이 `어센틱 심볼` 처럼 띄어 있으면 아케인 구역으로 간다. 고친다면 Core 에서 고쳐 두 화면이 함께 바뀌게 한다.
+- 공개 명세에는 "프라임 어센틱 심볼"의 `symbol_authentic_spectrum` 이 있는데 Core 는 읽지 않는다. 또 Core 는 이름의 `어센틱심볼`·`그랜드` 로 어센틱을 가리므로, 실제 이름이 `어센틱 심볼` 처럼 띄어 있으면 아케인 구역으로 간다. 고친다면 Core 에서 고쳐 두 화면이 함께 바뀌게 한다.

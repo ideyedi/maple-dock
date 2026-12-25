@@ -290,11 +290,9 @@ public class CharacterModelTests : StoreTests
     }
 
     [AvaloniaTheory]
-    [InlineData("", "특이 사항 없음")]
-    [InlineData("pet-equipment", "받은 자료에서는 특이 사항 없음"), InlineData("cashitem-equipment", "받은 자료에서는 특이 사항 없음")]
-    [InlineData("symbol-equipment", "받은 자료에서는 특이 사항 없음"), InlineData("hexamatrix", "받은 자료에서는 특이 사항 없음")]
-    [InlineData("scheduler", "받은 자료에서는 특이 사항 없음")]
-    public async Task 받지_않은_자료가_있으면_이상이_없다고_단정하지_않는다(string missing, string expected)
+    [InlineData("", "")]
+    [InlineData("pet-equipment", "펫"), InlineData("cashitem-equipment", "캐시"), InlineData("symbol-equipment", "심볼"), InlineData("hexamatrix", "HEXA"), InlineData("scheduler", "오늘 일정")]
+    public async Task 받지_않은_자료가_있으면_이상이_없다고_단정하지_않는다(string missing, string name)
     {
         var store = Open();
         await Save(CharacterResource.PetEquipment);
@@ -306,7 +304,10 @@ public class CharacterModelTests : StoreTests
         await model.OpenAsync();
         // 다 살펴보지 못했으면 이상이 없다는 초록 표시도 하지 않는다.
         var row = Assert.Single(Assert.IsType<OverviewModel>(model.Overview).Diagnostics);
-        Assert.Equal((expected, missing.Length == 0, false), (row.Title, row.IsOk, row.IsWarning));
+        Assert.Equal(
+            missing.Length == 0 ? ("특이 사항 없음", "장비·펫·캐시·심볼·HEXA·일정을 모두 살펴봤습니다.") : ("받은 자료에서는 특이 사항 없음", $"아직 받지 않은 자료: {name}"),
+            (row.Title, row.Detail));
+        Assert.Equal((missing.Length == 0, false), (row.IsOk, row.IsWarning));
 
         async Task Save<T>(CharacterResource<T> resource)
         {

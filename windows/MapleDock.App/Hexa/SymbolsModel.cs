@@ -10,9 +10,14 @@ internal sealed class SymbolCardModel
     public required string? StatText { get; init; }
     public required double Progress { get; init; }
     public required string ProgressText { get; init; }
-    public required string PercentText { get; init; }
+    /// <summary>몇 퍼센트 찼는지. 다 찼으면 올릴 수 있다는 말이고, 최대 레벨이면 빈칸이다.</summary>
+    public required string StateText { get; init; }
+    public required bool CanLevelUp { get; init; }
+    public required string? OtherEffect { get; init; }
+    public required bool HasOtherEffect { get; init; }
 
     public bool HasStats => StatText is not null;
+    public bool ShowsOtherEffect => !string.IsNullOrEmpty(OtherEffect);
 
     public static SymbolCardModel From(EquippedSymbol symbol)
     {
@@ -34,7 +39,10 @@ internal sealed class SymbolCardModel
             StatText = parts.Count > 0 ? string.Join(" · ", parts) : null,
             Progress = symbol.Progress,
             ProgressText = symbol.RequireGrowthCount > 0 ? $"성장 {symbol.GrowthCount} / {symbol.RequireGrowthCount}" : "최대 레벨",
-            PercentText = symbol.RequireGrowthCount > 0 ? $"{(int)Math.Round(symbol.Progress * 100)}%" : "",
+            StateText = symbol.CanLevelUp ? "지금 올릴 수 있음" : symbol.RequireGrowthCount > 0 ? $"{(int)Math.Round(symbol.Progress * 100)}%" : "",
+            CanLevelUp = symbol.CanLevelUp,
+            OtherEffect = symbol.OtherEffect,
+            HasOtherEffect = symbol.HasOtherEffect,
         };
     }
 }

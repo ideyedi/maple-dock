@@ -113,7 +113,12 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         ];
         async Task<string> Overview(IEnumerable<(string, string)> some) => (await Post("overview", Responses([("stat", Fixture("stat")), .. some]))).Text;
         Assert.Contains("모두 살펴봤습니다", await Overview(received));
-        foreach (var missing in received) Assert.Contains("받은 자료에서는 특이 사항 없음", await Overview(received.Where(item => item != missing)));
+        foreach (var (missing, name) in received.Zip(["장비", "펫", "캐시", "심볼", "HEXA", "오늘 일정"]))
+        {
+            var text = await Overview(received.Where(item => item != missing));
+            Assert.Contains("받은 자료에서는 특이 사항 없음", text);
+            Assert.Contains($"아직 받지 않은 자료: {name}<", text);
+        }
     }
 
     /// <summary>풀리지 않는 것은 받지 않은 것으로 친다. 그 때문에 개요까지 잃지 않는다.</summary>
@@ -148,6 +153,15 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.Contains("프리셋 1과 같습니다.", text);
         Assert.Contains("프리셋 1과 다른 자리 1곳을 점으로 표시했습니다.", text);
         Assert.Single(Values(text, "(class=\"differs\")"));
+    }
+
+    [Fact]
+    public async Task 한벌옷을_입으면_하의_자리가_비었다고_하지_않는다()
+    {
+        var text = await Equipment(Gear(1, [("상의", "가", "")], [("상의", "나", "")]).Replace("\"부위\",\"item_name\":\"가\"", "\"한벌옷\",\"item_name\":\"가\""));
+        Assert.Equal(["하의: 한벌옷", "하의", "하의"], Values(text, "aria-label=\"(하의[^\"]*)\""));
+        Assert.Equal(["한벌옷이 하의 자리까지 차지합니다.", "하의 자리가 비어 있습니다.", "하의 자리가 비어 있습니다."], Values(text, "data-empty=\"([^\"]*하의[^\"]*)\""));
+        Assert.Single(Values(text, "<span>(한벌옷)</span>"));
     }
 
     [Fact]

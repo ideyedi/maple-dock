@@ -28,15 +28,25 @@ public sealed record ItemEquipment(
         return differing == 0 ? $"프리셋 {active}과 같습니다." : $"프리셋 {active}과 다른 자리 {differing}곳을 점으로 표시했습니다.";
     }
 
+    /// <summary>장비가 오지 않은 자리를 덮은 것. 한벌옷은 상의 자리로만 오고 하의 자리까지 차지한다. 그저 비었으면 null.</summary>
+    public static string? Cover(IReadOnlyList<EquippedItem> items, string? slot) =>
+        slot == "하의" && items.Any(item => item.Part == Overall) ? Overall : null;
+
+    private const string Overall = "한벌옷";
+
+    public static string EmptyText(IReadOnlyList<EquippedItem> items, string slot) =>
+        Cover(items, slot) is { } cover ? $"{cover}이 {slot} 자리까지 차지합니다." : $"{slot} 자리가 비어 있습니다.";
+
     /// <summary>한 자리의 장비를 프리셋 셋에서 나란히 견준다.</summary>
     public IReadOnlyList<PresetComparison> ComparePresets(string? slot) =>
     [
         .. Enumerable.Range(1, 3).Select(number =>
         {
-            var item = Preset(number).FirstOrDefault(candidate => candidate.Slot == slot);
+            var items = Preset(number);
+            var item = items.FirstOrDefault(candidate => candidate.Slot == slot);
             return new PresetComparison(
                 number == ActivePreset ? $"{number} 적용 중" : $"{number}",
-                item?.Name ?? "비어 있음",
+                item?.Name ?? Cover(items, slot) ?? "비어 있음",
                 item?.StarforceText ?? "",
                 item?.Potential?.Grade ?? "");
         }),
