@@ -77,7 +77,8 @@ return new RazorComponentResult<HexaPage>(new
 ### 심볼
 
 - 구역은 어센틱심볼, 아케인심볼 차례이고 없는 쪽은 구역째 뺀다. 개요의 요약은 아케인포스가 먼저라 차례가 반대다. 데스크톱도 그렇다.
-- 필요한 성장치가 0 이면 막대가 가득 차고 `최대 레벨` 만 적는다.
+- 필요한 성장치가 0 이면 막대가 가득 차고 `최대 레벨` 만 적는다. 성장치를 다 채웠으면 퍼센트 대신 `지금 올릴 수 있음` 을 `--gain` 색으로 적는다.
+- 부가 효과는 글에 적힌 레벨에 닿았으면 본문 색, 아니면 `secondary` 다. 가리는 규칙은 Core 의 `EquippedSymbol.HasOtherEffect` 에 있다.
 - 그림을 못 받거나 넥슨 주소가 아니면 빈 칸이 남는다.
 - 막대 아래의 `성장 …` 은 axaml 에 `muted` 라고 적혀 있지만 카드 안에서는 `secondary` 색이다.
 
@@ -91,9 +92,13 @@ return new RazorComponentResult<HexaPage>(new
     {
         <p class="symbol-stats secondary number">@symbol.StatText</p>
     }
+    @if (symbol.ShowsOtherEffect)
+    {
+        <p class="symbol-effect @(symbol.HasOtherEffect ? null : "secondary")">@symbol.OtherEffect</p>
+    }
     <div class="tile-growth secondary number">
         <Gauge Value="symbol.Progress" />
-        <div class="tile-line"><span>@symbol.ProgressText</span><span>@symbol.PercentText</span></div>
+        <div class="tile-line"><span>@symbol.ProgressText</span><span class="@(symbol.CanLevelUp ? "ready" : null)">@symbol.StateText</span></div>
     </div>
 </li>
 ```
@@ -229,8 +234,9 @@ return new RazorComponentResult<HexaPage>(new
 .symbol-icon { display: grid; place-items: center; height: 52px; border: 1px solid var(--line); border-radius: 8px; background: var(--background); }
 .symbol-icon img { object-fit: contain; image-rendering: pixelated; }
 .symbol-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
-.symbol-text .number, .symbol-stats, .stat-grade { font-size: 12px; }
+.symbol-text .number, .symbol-stats, .symbol-effect, .stat-grade { font-size: 12px; }
 .tile-growth { display: grid; gap: 4px; font-size: 11px; }
+.tile-growth .ready { color: var(--gain); }
 .tile-head { gap: 8px; font-weight: 500; }
 .tile-level { color: var(--maple); font-weight: 400; }
 .tile-level.maxed { color: var(--star); }

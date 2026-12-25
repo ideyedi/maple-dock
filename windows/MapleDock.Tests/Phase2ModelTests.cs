@@ -229,6 +229,30 @@ public class Phase2ModelTests
         Assert.Contains("보공 300.00%", text);
     }
 
+    [Fact]
+    public void 성장치를_다_채운_심볼은_지금_올릴_수_있다고_적는다()
+    {
+        var symbols = Grown((99, 100), (100, 100), (250, 100), (0, 0), (30, 0));
+        var cards = Assert.Single(new MapleDock.App.Hexa.SymbolsModel(symbols).Sections).Items;
+        Assert.Equal(["99%", "지금 올릴 수 있음", "지금 올릴 수 있음", "", ""], cards.Select(card => card.StateText));
+        Assert.Equal(["성장 99 / 100", "성장 100 / 100", "성장 250 / 100", "최대 레벨", "최대 레벨"], cards.Select(card => card.ProgressText));
+        Assert.Equal("성장 중인 심볼 3개 · 지금 올릴 수 있음 2개", Diagnose(symbols).Title);
+        Assert.Equal("성장 중인 심볼 1개", Diagnose(Grown((99, 100), (0, 0))).Title);
+
+        static SymbolEquipment Grown(params (int Count, int Required)[] symbols) => Endpoint.Character(CharacterResource.SymbolEquipment, "test").Decode(Encoding.UTF8.GetBytes(
+            $$"""{"symbol":[{{string.Join(",", symbols.Select(symbol => $$"""{"symbol_name":"아케인심볼 : 가","symbol_growth_count":{{symbol.Count}},"symbol_require_growth_count":{{symbol.Required}}}"""))}}]}"""));
+    }
+
+    [Theory]
+    [InlineData(10, "\"성장 레벨 11 이상: 시험 효과 +20%\"", true, false), InlineData(11, "\"성장 레벨 11 이상: 시험 효과 +20%\"", true, true)]
+    [InlineData(11, "\"시험 효과 +20%\"", true, false), InlineData(11, "\"\"", false, false), InlineData(11, "null", false, false)]
+    public void 심볼의_부가_효과는_글에_적힌_레벨에_닿았는지_가린다(int level, string effect, bool isShown, bool isOn)
+    {
+        var symbol = JsonReading.Parse(Encoding.UTF8.GetBytes($$"""{"symbol_level":{{level}},"symbol_other_effect_description":{{effect}}}"""), EquippedSymbol.Read);
+        var card = MapleDock.App.Hexa.SymbolCardModel.From(symbol);
+        Assert.Equal((isShown, isOn), (card.ShowsOtherEffect, card.HasOtherEffect));
+    }
+
     /// <summary>만료 경고가 없는 것이 만료가 없어서인지 받지 않아서인지 알 수 있어야 한다.</summary>
     [Fact]
     public void 점검에_걸린_것이_있어도_받지_않은_자료를_끝에_적는다()

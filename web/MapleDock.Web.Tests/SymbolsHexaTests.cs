@@ -83,6 +83,21 @@ public sealed class SymbolsHexaTests(WebApplicationFactory<Program> factory) : F
     }
 
     [Fact]
+    public async Task 올릴_수_있는_심볼과_레벨이_닿은_부가_효과를_또렷하게_적는다()
+    {
+        const string effect = "성장 레벨 11 이상: 시험 효과";
+        var symbols = Symbols(
+            new { symbol_name = "가", symbol_level = 10, symbol_growth_count = 250, symbol_require_growth_count = 100, symbol_other_effect_description = effect },
+            new { symbol_name = "나", symbol_level = 11, symbol_growth_count = 0, symbol_require_growth_count = 0, symbol_other_effect_description = effect },
+            new { symbol_name = "다", symbol_level = 11, symbol_growth_count = 1, symbol_require_growth_count = 2, symbol_other_effect_description = (string?)null });
+        var text = await SymbolsPage(symbols);
+        Assert.Contains("<span>성장 250 / 100</span><span class=\"ready\">지금 올릴 수 있음</span>", text);
+        Assert.Single(Values(text, "class=\"(ready)\""));
+        Assert.Equal(["symbol-effect secondary", "symbol-effect "], Values(text, "<p class=\"(symbol-effect[^\"]*)\">성장 레벨"));
+        Assert.Contains("성장 중인 심볼 2개 · 지금 올릴 수 있음 1개", (await Post("overview", Responses(("stat", Fixture("stat")), ("symbol-equipment", symbols)))).Text);
+    }
+
+    [Fact]
     public async Task 심볼_그림은_넥슨_주소만_그린다()
     {
         const string nexon = "https://open.api.nexon.com/static/maplestory/item/icon/A";

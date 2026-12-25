@@ -75,8 +75,9 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
         if (symbols is { Symbols.Count: > 0 })
         {
             var growing = symbols.Symbols.Count(symbol => symbol.RequireGrowthCount > 0);
+            var ready = symbols.Symbols.Count(symbol => symbol.CanLevelUp);
             results.Add(new DiagnosticItem("symbols", growing == 0 ? DiagnosticSeverity.Ok : DiagnosticSeverity.Info,
-                growing == 0 ? "모든 심볼 최대 레벨" : $"성장 중인 심볼 {growing}개", string.Join(" · ", symbols.ForceTexts)));
+                growing == 0 ? "모든 심볼 최대 레벨" : $"성장 중인 심볼 {growing}개{(ready > 0 ? $" · 지금 올릴 수 있음 {ready}개" : "")}", string.Join(" · ", symbols.ForceTexts)));
         }
 
         if (hexaMatrix is { Cores.Count: > 0 })
