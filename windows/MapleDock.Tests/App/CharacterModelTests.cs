@@ -484,6 +484,26 @@ public class CharacterModelTests : StoreTests
         BossCutCell Cell() => content.Sections.Single().Entries.Single().Cut!;
     }
 
+    [AvaloniaFact]
+    public async Task 사냥_어빌리티를_받아_두었으면_보스컷에_한_줄_적고_새로_부르지_않는다()
+    {
+        var store = Open();
+        var server = Replying(name => name == "character-state" ? (200, Boss) : null);
+        var model = await Model(server, store);
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        Assert.Null(HuntingText());
+        Assert.DoesNotContain("ability", Calls(server));
+
+        await store.SaveLatestAsync(Stub.Utf8(Ability("메소 획득량")), CharacterResource.Ability, "a", DateTimeOffset.UtcNow);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        Assert.Equal("어빌리티에 메소 획득량이 있어 사냥 세팅일 수 있습니다", HuntingText());
+        Assert.DoesNotContain("ability", Calls(server));
+
+        string? HuntingText() => Assert.IsType<SchedulerModel>(model.PageContent).Sections.Single().HuntingText;
+    }
+
     [AvaloniaTheory]
     [InlineData(1, true), InlineData(0, false)]
     public async Task 어제_받은_일정은_쓰지_않고_탭을_열면_다시_받는다(int daysAgo, bool isOld)

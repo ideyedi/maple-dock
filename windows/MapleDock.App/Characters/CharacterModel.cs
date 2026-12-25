@@ -248,7 +248,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Hexa => (HexaMatrix?.FetchedAt, HexaStat?.FetchedAt),
         CharacterPage.Loadout => (HyperStat?.FetchedAt, Ability?.FetchedAt, SetEffect?.FetchedAt),
         CharacterPage.Expiration => ExpirationKey,
-        CharacterPage.Scheduler => (Scheduler?.FetchedAt, Basic?.FetchedAt, Stat?.FetchedAt),
+        CharacterPage.Scheduler => (Scheduler?.FetchedAt, Basic?.FetchedAt, Stat?.FetchedAt, Ability?.FetchedAt),
         _ => ActivePage,
     };
 
@@ -583,16 +583,18 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>전에 받아 둔 것이 있어도 보이지 않는다.</summary>
     private async Task ReadScheduler() => Scheduler = IsManual ? null : await store.LatestAsync(CharacterResource.Scheduler, ocid);
 
+    /// <summary>어빌리티는 보스컷에 한 줄 적는 데만 쓰므로 받아 둔 것만 읽는다.</summary>
     private Task ReadSchedulerPage() => ReadEach(
         ReadScheduler,
+        ReadAbility,
         async () => Basic = await store.LatestAsync(CharacterResource.Basic, ocid),
         async () => Stat = await store.LatestAsync(CharacterResource.Stat, ocid));
 
     /// <summary>일정이나 스탯을 새로 받아도 보던 자리가 남게, 보이던 화면이 있으면 내용만 바꾼다.</summary>
     private SchedulerModel ShowScheduler(CharacterScheduler scheduler)
     {
-        if (!pages.TryGetValue(CharacterPage.Scheduler, out var kept) || kept.Content is not SchedulerModel shown) return new SchedulerModel(scheduler, BossCut(), Settings);
-        shown.Update(scheduler, BossCut());
+        if (!pages.TryGetValue(CharacterPage.Scheduler, out var kept) || kept.Content is not SchedulerModel shown) return new SchedulerModel(scheduler, BossCut(), Settings, Ability?.Value.HuntingText);
+        shown.Update(scheduler, BossCut(), Ability?.Value.HuntingText);
         return shown;
     }
 
