@@ -525,11 +525,11 @@ const titles = () => ev(`[...document.querySelectorAll(".skill-group:not([hidden
 const picked = () => ev(`[...document.querySelectorAll(".skill[aria-pressed=true]")].map(x => x.title).join("|") + " / " + document.querySelector(".skill-detail h3")?.textContent`);
 const type = value => ev(`(() => { const input = document.querySelector(".skill-search input"); input.value = ${JSON.stringify(value)}; input.dispatchEvent(new Event("input", { bubbles: true })); })()`);
 const FIRST_TWO = "6차 스킬6개|5차 스킬14개", groupsShown = count => `document.querySelectorAll(".skill-group").length === ${count}`;
-await show(13); nexon.answers = { "skill-hyperactive": { wait: 3000 } }; const firstCall = nexon.calls.length; await click("#tab-skills");
+await show(13); nexon.answers = { "skill-hyperactive": { wait: 3000 } }; const firstCall = nexon.calls.length, firstDraw = ours.length; await click("#tab-skills");
 ok("온 묶음부터 보임", await until(groupsShown(2)) && await titles() === FIRST_TWO && await text("#panel-skills .fetched") === "불러오는 중" && await picked() === "6차 시험 스킬 1 / 6차 시험 스킬 1", `${await titles()} ${await picked()}`);
 await click(".skill-list [data-resource=skill-5] li:nth-child(3) .skill"); await type("시험"); await sleep(1200); ok("뒤의 것이 먼저 와도 기다림", await titles() === FIRST_TWO, await titles());
 ok("다 옴", await until(groupsShown(10), 9000) && await idle()); ok("고른 것과 검색이 남음", (await picked()).startsWith("5차 시험 스킬 3 ") && await ev(`document.querySelector(".skill-search input").value`) === "시험", await picked());
-ok("모아서 그림", ours.filter(request => request.url.endsWith("/skill-groups")).length <= 6); ok("열둘을 한 번씩", nexon.calls.slice(firstCall).map(call => call.name).sort().join() === SKILLS);
+const draws = ours.slice(firstDraw).filter(request => request.url.endsWith("/skill-groups")).length; ok("모아서 그림", draws <= 6, draws); ok("열둘을 한 번씩", nexon.calls.slice(firstCall).map(call => call.name).sort().join() === SKILLS);
 await click("[data-action=clear-query]"); ok("검색 지우기", await ev(`document.activeElement === document.querySelector(".skill-search input") && document.querySelector("[data-action=clear-query]").hidden`));
 await type("없는 말"); ok("맞는 것이 없음", await ev(`document.querySelector(".skills-empty").checkVisibility() && document.querySelector(".skill-panes").hidden`)); await type("");
 await ev(`document.querySelectorAll(".skill")[3].click(); document.querySelector(".skill-search input").focus()`); const keptSkill = await picked();
