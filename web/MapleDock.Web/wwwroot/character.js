@@ -449,10 +449,11 @@ function show(content) {
     if (page in MODULES) loaded.day?.forgetDates();
     // 장비 조각에는 없다. 장비만 센 수로 줄어들지 않게 한다.
     if ("urgent" in content.dataset) view.urgent = Number(content.dataset.urgent);
-    const scrolled = panel(page).querySelector(".scroll")?.scrollTop;
-    const isPressing = document.activeElement === element("fetch-union");
+    const scroll = panel(page).querySelector(".scroll"), scrolled = scroll?.scrollTop;
+    // 받는 동안 키보드로 읽던 곳이나 누른 버튼에 초점을 남긴다.
+    const focused = document.activeElement === element("fetch-union") ? "#fetch-union" : document.activeElement === scroll ? ".scroll" : undefined;
     panel(page).replaceChildren(content);
-    if (isPressing) element("fetch-union")?.focus({ preventScroll: true });
+    if (focused) panel(page).querySelector(focused)?.focus({ preventScroll: true });
     if (scrolled) panel(page).querySelector(".scroll")?.scrollTo(0, scrolled);
     watchBanner(content.querySelector(".banner"));
 }
