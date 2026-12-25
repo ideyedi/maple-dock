@@ -207,27 +207,8 @@ export function openSkills(page) {
     /** isFetching 은 새로고침 버튼이 꺼져 있는 동안이다. 다른 탭의 받기를 기다릴 때도 들어간다. */
     function update(isFetching) { /* 아래 "update 가 하는 일" */ }
 
-    /**
-     * 받은 지 오래된 것만 받아 차례로 그린다. call 은 넥슨 응답을, draw 는 그 묶음의 HTML 을 준다.
-     * 하나도 부르지 않았으면 false. 끝난 뒤의 update 는 부른 쪽이 한다.
-     */
-    async function receive(call, draw, onChange) {
-        // 이미 다 있으면 끝난 뒤에 한 번만 바꾼다.
-        const isRefresh = resources.every(name => times.has(name));
-        const wanted = resources.filter(name => !isRecent(times.get(name)));
-        const held = [];
-        const { failure } = await receiveEach(wanted, call, async (name, body) => {
-            const content = await draw(name, body);
-            if (isRefresh) held.push([name, content]);
-            else put(name, content);
-            times.set(name, Date.now());
-            onChange();
-        });
-        // 도중에 멈춰도 그때까지 받은 것은 보인다.
-        for (const [name, content] of held) put(name, content);
-        if (failure) throw failure;
-        return wanted.length > 0;
-    }
+    /** 받은 지 오래된 것만 받아 모아서 그린다. 지금 코드는 wwwroot/skills.js 의 receive 다. */
+    async function receive(call, draw, onChange) { /* … */ }
 
     return {
         receive,
@@ -239,7 +220,7 @@ export function openSkills(page) {
 }
 ```
 
-`receive` 의 반복문은 돌려 본 뒤에 공용의 `receiveEach` 로 바꿔 적었다. `call` 은 이름과 `stopping` 을 받는다. 조각의 400·413 도 `isLimited` 라 같은 길로 간다.
+`call` 은 이름과 `stopping` 을 받는다. 조각의 400·413 과 답에서 빠진 자리는 그 묶음만의 실패(`isLimited`)로 친다.
 
 `update(isFetching)` 가 하는 일. `character.js` 의 `update()` 가 부르고, 아래 이벤트에서는 마지막에 받은 값을 그대로 쓴다.
 
