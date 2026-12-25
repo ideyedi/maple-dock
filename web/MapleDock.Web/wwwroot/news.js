@@ -18,6 +18,8 @@ let answers = {};
 let drawnOn;
 /** 받는 중이면 그것을 끊을 AbortController. */
 let fetching;
+/** 받아 둔 것으로 다시 그리는 중이면 그것을 끊을 AbortController. 받기를 막지 않게 따로 둔다. */
+let redrawing;
 let handlers;
 
 /** onRejectedKey 는 넥슨이 키를 거절했을 때 부른다. */
@@ -30,7 +32,8 @@ export function open(given) {
 /** 키를 지웠을 때. 받던 것도 끊는다. */
 export function clear() {
     fetching?.abort();
-    fetching = undefined;
+    redrawing?.abort();
+    fetching = redrawing = undefined;
     answers = {};
     drawnOn = undefined;
     cards.replaceChildren();
@@ -43,18 +46,32 @@ refreshButton.addEventListener("click", () => {
     if (!refreshButton.ariaDisabled) load(notice.dataset.stillRecent);
 });
 
-/** 창으로 돌아왔을 때 날이 바뀌었으면 받아 둔 것으로 남은 날만 다시 센다. 게임 창에서 오면 focus 만, 휴대폰에서는 visibilitychange 만 올 수 있어 둘 다 듣는다. */
-function recount() {
-    if (document.hidden || screen.hidden || fetching || drawnOn === koreanDay(new Date())) return;
-    if (Object.keys(answers).length > 0) load("", []);
+/** 창으로 돌아왔을 때 날이 바뀌었거나 그리지 못한 것이 있으면 받아 둔 것으로 다시 그린다. 게임 창에서 오면 focus 만, 휴대폰에서는 visibilitychange 만 올 수 있어 둘 다 듣는다. */
+async function recount() {
+    if (document.hidden || screen.hidden || fetching || redrawing || drawnOn === koreanDay(new Date()) || Object.keys(answers).length === 0) return;
+    const mine = redrawing = new AbortController();
+    tell("");
+    try {
+        if (await draw({}, mine.signal)) tell(notice.dataset.partlyFailed);
+    } catch (error) {
+        if (redrawing === mine) tell(messageOf(error));
+    } finally {
+        if (redrawing === mine) {
+            redrawing = undefined;
+            update();
+        }
+    }
 }
 window.addEventListener("focus", recount);
 document.addEventListener("visibilitychange", recount);
 
-/** 받은 지 15분이 지난 것만(wanted) 다시 받는다. 부를 것이 없으면 still 을 알리고, 날이 바뀌었거나 그리지 못한 것이 있을 때만 다시 그린다. */
-async function load(still, wanted = NAMES.filter(name => !isRecent(answers[name]?.time))) {
+/** 받은 지 15분이 지난 것만 다시 받는다. 부를 것이 없으면 still 을 알리고, 날이 바뀌었거나 그리지 못한 것이 있을 때만 다시 그린다. */
+async function load(still) {
+    const wanted = NAMES.filter(name => !isRecent(answers[name]?.time));
     tell(wanted.length === 0 ? still : "");
     if (wanted.length === 0 && drawnOn === koreanDay(new Date())) return;
+    redrawing?.abort();
+    redrawing = undefined;
     const mine = fetching = new AbortController();
     update();
     try {
@@ -81,7 +98,7 @@ async function load(still, wanted = NAMES.filter(name => !isRecent(answers[name]
 
 /** 새로 받은 것을 더해 그린다. 풀리지 않는 것이 있으면 참이고, 그것은 앞서 받은 것으로 되돌린다. */
 async function draw(received, signal) {
-    const before = answers;
+    const [before, drawnBefore] = [answers, drawnOn];
     const time = Date.now();
     drawnOn = undefined;
     answers = { ...before };
@@ -91,7 +108,7 @@ async function draw(received, signal) {
         content = await render("news", bodies(), signal);
     } catch (error) {
         // 받은 자료 탓이면 두어도 또 그리지 못한다.
-        if (error.isLimited && !signal.aborted) answers = before;
+        if (error.isLimited && !signal.aborted) [answers, drawnOn] = [before, drawnBefore];
         throw error;
     }
     const unreadable = content.firstElementChild.dataset.unreadable?.split(" ") ?? [];
