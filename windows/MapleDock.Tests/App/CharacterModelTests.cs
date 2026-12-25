@@ -254,6 +254,21 @@ public class CharacterModelTests : StoreTests
         Assert.NotNull(model.Notice);
     }
 
+    /// <summary>저장된 값이 하나라도 있으면 연결 실패 그림을 보이지 않는다.</summary>
+    [AvaloniaTheory]
+    [InlineData("hyper-stat"), InlineData("ability"), InlineData("set-effect")]
+    public async Task 세팅만_받아_두었어도_연결_실패_그림은_보이지_않는다(string saved)
+    {
+        var isOnline = true;
+        var server = new StubTransport(address => !isOnline ? throw new HttpRequestException()
+            : address.Resource() == saved && LoadoutReply(saved) is { } reply ? reply : (400, Stub.Error("OPENAPI00009")));
+        var model = await Model(server, Open());
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Loadout);
+        isOnline = false;
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Skills);
+        Assert.Equal(GuideArt.None, Assert.IsType<Guide>(model.PageContent).Art);
+    }
+
     [AvaloniaTheory]
     [InlineData(false, "하이퍼스탯, 어빌리티, 세트 효과가 비어 있습니다"), InlineData(true, "아직 불러온 세팅이 없습니다")]
     public async Task 세팅에_보일_것이_없으면_안내를_보인다(bool fails, string expected)
