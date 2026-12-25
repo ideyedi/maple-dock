@@ -11,7 +11,7 @@ const PORTED = [
     ["windows/MapleDock.App/Characters/BannerModel.cs", "64ed0a3bc8acdebb", "Components/CharacterBanner.razor: 배너에 적는 글"],
     ["windows/MapleDock.App/Characters/CharacterBanner.axaml", "1a0901a6daa844d0", "Components/CharacterBanner.razor, wwwroot/app.css: 배너의 화면"],
     ["windows/MapleDock.App/Characters/CharacterBanner.axaml.cs", "087556927a8ce785", "wwwroot/banner.js, wwwroot/app.css: 배너의 배경과 흰 막"],
-    ["windows/MapleDock.App/Characters/CharacterModel.cs", "c19d14cee4cf1e6c", "wwwroot/scheduler.js: 일정을 다시 받는 때, wwwroot/character.js 와 wwwroot/day.js: 이날 보기"],
+    ["windows/MapleDock.App/Characters/CharacterModel.cs", "2f5d725df0f2e6f7", "wwwroot/scheduler.js: 일정을 다시 받는 때, wwwroot/character.js 와 wwwroot/day.js: 이날 보기"],
     ["windows/MapleDock.App/Characters/CharacterPickerModel.cs", "b63ea2f1a4cc9246", "wwwroot/looks.js: 카드의 그림을 받는 규칙"],
     ["windows/MapleDock.App/Characters/CharacterPickerView.axaml", "aeae379392025da1", "Components/CharacterPicker.razor, wwwroot/app.css: 고르기의 화면"],
     ["windows/MapleDock.App/Characters/CharacterPickerView.axaml.cs", "4e5840bfc442882e", "wwwroot/app.css: 한 줄에 놓는 카드의 수"],
@@ -61,9 +61,9 @@ const PORTED = [
     ["windows/MapleDock.App/Skills/SkillsModel.cs", "8b833c9918b56ee6", "wwwroot/skills.js: 스킬 고르기와 검색, SkillFragments.cs: 묶음의 이름"],
     ["windows/MapleDock.App/Skills/SkillsView.axaml", "c71e68c3f9f4e734", "Components/SkillsPage.razor, wwwroot/app.css: 스킬의 화면"],
     ["windows/MapleDock.App/Skills/SkillsView.axaml.cs", "340cbc5a2b44a623", "wwwroot/app.css: 설명을 아래로 내리는 폭"],
-    ["windows/MapleDock.App/WeeklyBoss/WeeklyBossModel.cs", "65b46bc7e9547a13", "wwwroot/weekly-boss.js: 일정을 받는 규칙과 줄의 차례"],
-    ["windows/MapleDock.App/WeeklyBoss/WeeklyBossView.axaml", "e4acf2ac874b884c", "Components/WeeklyBossPage.razor, Components/WeeklyBossRow.razor, wwwroot/app.css: 주간 보스의 화면"],
-    ["windows/MapleDock.App/WeeklyBoss/WeeklyBossView.axaml.cs", "404aba4b4ddc9deb", "wwwroot/app.css: 남은 보스를 아랫줄로 내리는 폭"],
+    ["windows/MapleDock.App/WeeklyBoss/WeeklyBossModel.cs", "085b46c6a35b1263", "wwwroot/weekly-boss.js: 일정을 받는 규칙과 줄의 차례"],
+    ["windows/MapleDock.App/WeeklyBoss/WeeklyBossView.axaml", "4ae0071beee8dc95", "Components/WeeklyBossPage.razor, Components/WeeklyBossRow.razor, wwwroot/app.css: 주간 보스의 화면"],
+    ["windows/MapleDock.App/WeeklyBoss/WeeklyBossView.axaml.cs", "437f3275cd7c6fcf", "wwwroot/app.css: 남은 보스를 아랫줄로 내리는 폭"],
     ["windows/MapleDock.Core/Models/EnhancementPage.cs", "40d0f2623cc29cad", "wwwroot/enhancement-history.js: 강화 이력을 읽는 규칙"],
     ["windows/MapleDock.Core/Models/GameDate.cs", "8d9d2d024688fefd", "wwwroot/scheduler.js: 주간 보스의 한 주(isSameBossWeek)"],
     ["windows/MapleDock.Core/OpenApi/CallLimiter.cs", "6f3ecc3400276527", "wwwroot/nexon.js: 호출의 간격과 하루의 몫"],
@@ -75,7 +75,7 @@ const PORTED = [
     ["windows/MapleDock.Core/Storage/Enhancement.cs", "090798416a23cb62", "wwwroot/enhancement-history.js: 강화 이력을 세는 규칙"],
     ["windows/MapleDock.Core/Storage/GearItem.cs", "0ce6b857a043b935", "wwwroot/records.js: 기록에 남기는 장비의 필드(KEPT)"],
     ["windows/MapleDock.Core/Storage/SavedCharacter.cs", "bb6a076cdcc28063", "Components/CharacterPicker.razor: 캐릭터의 순서"],
-    ["windows/MapleDock.Core/Sync/SnapshotLoader.cs", "835e1531bbd6329c", "wwwroot/records.js: 하루를 채우는 규칙, wwwroot/enhancement-history.js: 이력을 받는 규칙"],
+    ["windows/MapleDock.Core/Sync/SnapshotLoader.cs", "474776810920212f", "wwwroot/records.js: 하루를 채우는 규칙, wwwroot/enhancement-history.js: 이력을 받는 규칙"],
 ];
 
 const read = path => fs.readFileSync(new URL(path, ROOT), "utf8");
