@@ -78,6 +78,7 @@ const PORTED = [
     ["windows/MapleDock.Core/Storage/GearItem.cs", "dbf3277f1c523469", "wwwroot/records.js: 기록에 남기는 장비의 필드(KEPT)"],
     ["windows/MapleDock.Core/Storage/SavedCharacter.cs", "bb6a076cdcc28063", "Components/CharacterPicker.razor: 캐릭터의 순서"],
     ["windows/MapleDock.Core/Sync/SnapshotLoader.cs", "fb47d6557daa6d06", "wwwroot/records.js: 하루를 채우는 규칙, wwwroot/enhancement-history.js: 이력을 받는 규칙"],
+    ["windows/MapleDock.Core/Bosses/Potion.cs", "3198d165f4878de7", "wwwroot/scheduler.js: 물약을 켜고 끄는 규칙"],
 ];
 
 const read = path => fs.readFileSync(new URL(path, ROOT), "utf8");
