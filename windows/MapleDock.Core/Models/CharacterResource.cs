@@ -32,6 +32,9 @@ public static class CharacterResource
     public static CharacterResource<SymbolEquipment> SymbolEquipment { get; } = new("symbol-equipment", Models.SymbolEquipment.Read, symbols => symbols.Symbols.Count == 0);
     public static CharacterResource<HexaMatrix> HexaMatrix { get; } = new("hexamatrix", Models.HexaMatrix.Read, matrix => matrix.Cores.Count == 0);
     public static CharacterResource<HexaMatrixStat> HexaMatrixStat { get; } = new("hexamatrix-stat", Models.HexaMatrixStat.Read, stat => stat.ActiveCores.Count == 0 && stat.PresetCores.Count == 0);
+    public static CharacterResource<HyperStat> HyperStat { get; } = new("hyper-stat", Models.HyperStat.Read, stat => stat.IsEmpty);
+    public static CharacterResource<Ability> Ability { get; } = new("ability", Models.Ability.Read, ability => ability.IsEmpty);
+    public static CharacterResource<SetEffect> SetEffect { get; } = new("set-effect", Models.SetEffect.Read, effect => effect.IsEmpty);
     public static CharacterResource<PetEquipment> PetEquipment { get; } = new("pet-equipment", Models.PetEquipment.Read, pets => pets.Pets.Count == 0);
     public static CharacterResource<CashItemEquipment> CashItemEquipment { get; } = new("cashitem-equipment", Models.CashItemEquipment.Read, cash => cash.Base.Count == 0 && cash.Presets.All(items => items.Count == 0) && cash.Extra.Count == 0);
     public static CharacterResource<CharacterScheduler> Scheduler { get; } = new("scheduler", CharacterScheduler.Read, scheduler => scheduler.IsEmpty, "scheduler/character-state");

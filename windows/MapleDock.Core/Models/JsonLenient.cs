@@ -45,6 +45,21 @@ internal static class JsonLenient
         return fallback;
     }
 
+    /// <summary>글자로도 숫자로도 오는 값을 온 그대로. 없으면 빈칸.</summary>
+    public static string FlexibleText(this JsonElement json, string name) => json.OptionalObject(name) switch
+    {
+        null => "",
+        { ValueKind: JsonValueKind.String } value => value.GetString()!,
+        { ValueKind: JsonValueKind.Number } value => value.GetRawText(),
+        _ => throw new JsonException($"{name}: 글자가 아닌 값"),
+    };
+
+    /// <summary>항목의 이름. null 이면 빈칸이고, 이름이 아예 없으면 형식이 다른 것이다.</summary>
+    public static string PresentText(this JsonElement json, string name) => json.Present(name) is null ? "" : json.FlexibleText(name);
+
+    /// <summary>적용 중인 프리셋 번호(1~3). 다른 값이면 모르는 것으로 본다.</summary>
+    public static int? PresetNumber(this JsonElement json, string name) => json.LenientInt(name) is >= 1 and <= 3 and var number ? number : null;
+
     public static bool? Flag(this JsonElement json, string name)
     {
         if (!json.TryGetProperty(name, out var value) || value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return null;

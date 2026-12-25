@@ -65,12 +65,13 @@ public class BannerTests
     [Fact]
     public void 탭_줄은_버튼_탭_여백_차례로_줄어든다()
     {
-        double[] tabs = [24, 24, 24, 24, 34, 24, 24, 24, 24];
+        double[] tabs = [24, 24, 24, 24, 34, 24, 24, 24, 24, 24];
         double[] actions = [23, 64];
         var steps = Enumerable.Range(360, 700).Select(width => TabBar.Fit(width, tabs, 1, actions)).ToList();
 
         Assert.Equal([TabBarFit.Tight, TabBarFit.TabIcons, TabBarFit.ActionIcons, TabBarFit.Full], steps.Distinct());
-        // 가장 작은 창과, 그 창에서 옥션을 나란히 열었을 때.
+        // 처음 켠 창, 가장 작은 창과, 그 창에서 옥션을 나란히 열었을 때.
+        Assert.Equal(TabBarFit.Full, TabBar.Fit(960, tabs, 1, actions));
         Assert.Equal(TabBarFit.ActionIcons, TabBar.Fit(800, tabs, 1, actions));
         Assert.Equal(TabBarFit.Tight, TabBar.Fit(400, tabs, 1, actions));
     }

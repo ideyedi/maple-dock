@@ -58,6 +58,11 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
         () => RefreshIfStaleAsync(CharacterResource.HexaMatrix, ocid, now, cancellation),
         () => RefreshIfStaleAsync(CharacterResource.HexaMatrixStat, ocid, now, cancellation));
 
+    public Task<bool> RefreshStaleLoadoutAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) => RefreshEachAsync(
+        () => RefreshIfStaleAsync(CharacterResource.HyperStat, ocid, now, cancellation),
+        () => RefreshIfStaleAsync(CharacterResource.Ability, ocid, now, cancellation),
+        () => RefreshIfStaleAsync(CharacterResource.SetEffect, ocid, now, cancellation));
+
     public Task<bool> RefreshStaleExpirationAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) => RefreshEachAsync(
         () => RefreshIfStaleAsync(CharacterResource.ItemEquipment, ocid, now, cancellation),
         () => RefreshIfStaleAsync(CharacterResource.PetEquipment, ocid, now, cancellation),

@@ -26,6 +26,7 @@
   - 불러 본 시각을 적어 두고, 실패해도 같은 날 15분 안에는 다시 부르지 않는다. 다만 오늘 받은 것이 없으면 탭을 열 때마다 부른다.
 - 새로고침은 `basic` → 일정 → `stat` 차례로 부른다(데스크톱은 일정이 먼저다). 모두 받은 뒤 한 번에 그리므로 화면은 같다.
 - 레벨(`basic`)과 스탯은 보스컷이 쓴다. 탭의 필수 자료는 일정과 `basic` 이고, 스탯은 없어도 그린다.
+- 이 창에서 세팅 탭이 받아 둔 어빌리티가 있으면 조각에 함께 보낸다(`ability`). 적용 중인 것에 사냥 옵션이 있으면 보스컷에 한 줄(`Ability.HuntingText`)을 적고 판정은 바꾸지 않는다. 이 탭에서 새로 부르지는 않는다.
 - 개요는 일정을 부르지 않는다. 이 탭에서 오늘 받아 둔 것이 있을 때만 점검과 요약에 쓴다.
 - 일정은 키를 발급받은 계정의 캐릭터만 온다. 그날 접속하지 않은 캐릭터는 비어 올 수 있다. 응답에 `ocid` 나 계정 식별자는 없다.
 - 보스 얼굴은 Open API 가 아니라 홈페이지 그림(`lwi.nexon.com`)이다. 키를 싣지 않는다.
@@ -35,10 +36,10 @@
 `POST /fragments/scheduler`. 돌려주는 것은 `<div class="page-content" data-page="scheduler">` 다.
 
 ```json
-{ "basic": {}, "scheduler": {}, "stat": {}, "stat-fetched-at": "2026-12-24T08:30:00.000Z" }
+{ "basic": {}, "scheduler": {}, "stat": {}, "stat-fetched-at": "2026-12-24T08:30:00.000Z", "ability": {} }
 ```
 
-앞의 셋은 넥슨 응답 원문이고, 마지막은 브라우저가 스탯을 받은 시각이다.
+`stat-fetched-at` 은 브라우저가 스탯을 받은 시각이고, 나머지는 넥슨 응답 원문이다.
 
 | 받은 것 | 하는 일 |
 |---|---|
@@ -47,6 +48,7 @@
 | `scheduler` 가 비어 있음(`IsEmpty`) | "등록된 스케줄러 항목이 없습니다" |
 | `stat` 이 없거나 풀리지 않음, `CombatState.From` 이 null | 보스컷 없이 일정만 그린다 |
 | `stat` 은 있는데 시각이 없거나 읽을 수 없음 | 400 |
+| `ability` 가 없거나 풀리지 않음 | 사냥 세팅 글 없이 그린다 |
 
 - `stat` 의 `{}` 는 Core 에서 `JsonException` 이다. 조각 전체를 400 으로 돌리면 접속하지 않은 캐릭터의 일정을 볼 수 없으므로 스탯만 버린다. 공용의 `DecodeReadable` 을 쓰고 이름을 `data-unreadable` 에 적는다.
 - `BossCutModel` 은 넘긴 시각을 시간대 그대로 적는다(`Basis`). **한국 시각으로 바꿔 넘긴다.** `ToOffset` 은 9999년 끝에서 오류를 던지므로 그런 값은 400 으로 막는다.
@@ -290,7 +292,7 @@ export function dueResponses(times, triedAt, now, { isOpening }) {
 
 ```js
     // 조회 시각은 일정을 받은 시각이다. 셋 가운데 가장 오래된 것이 아니다.
-    scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], dated: ["scheduler"] },
+    scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], extras: ["ability"], dated: ["scheduler"] },
 ```
 
 - `update` 는 조회 시각을 `dated` 에서, 없으면 `calls` 에서 센다.
