@@ -3,7 +3,7 @@ import { recentDays } from "./enhancement-history.js";
 import { watchGear } from "./equipment.js";
 import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
-import { callNexon, isRecent, messageOf, notLoaded, receiveEach, unreadable } from "./nexon.js";
+import { callNexon, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable } from "./nexon.js";
 import { dueResponses, isToday, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
 
@@ -11,11 +11,11 @@ const EXPIRING = ["item-equipment", "pet-equipment", "cashitem-equipment"];
 const HEXA = ["hexamatrix", "hexamatrix-stat"];
 /**
  * 탭마다 쓰는 넥슨 응답. calls 는 그 탭이 받는 것(부르는 차례), optional 은 그 가운데 없어도 그리는 것,
- * extras 는 다른 탭에서 받아 두었으면 함께 보내는 것, dated 는 조회 시각을 셀 것(없으면 calls), past 는 지난 하루를 볼 때 받는 그날의 것이다.
+ * extras 는 다른 탭에서 받아 두었으면 함께 보내는 것, dated 는 조회 시각을 셀 것(없으면 calls), past 는 지난 하루를 볼 때 받는 그날의 것, countsDays 는 만료까지 남은 날을 세는가다.
  * days 와 records 는 넥슨이 아니라 이 브라우저에 둔 날짜별 기록이다. 탭마다 줄이는 것이 달라 따로 둔다.
  */
 const PAGES = {
-    overview: { calls: ["basic", "stat"], extras: [...EXPIRING, "symbol-equipment", "hexamatrix", "scheduler"], past: ["basic", "stat"] },
+    overview: { calls: ["basic", "stat"], optional: ["stat"], extras: [...EXPIRING, "symbol-equipment", "hexamatrix", "scheduler"], past: ["basic", "stat"], countsDays: true },
     equipment: { calls: ["item-equipment"], past: ["basic", "item-equipment"] },
     // 껍데기에 드는 것이다. 스킬은 receiveSkills 가 받는다.
     skills: { calls: ["basic"] },
@@ -23,7 +23,7 @@ const PAGES = {
     hexa: { calls: HEXA, optional: HEXA },
     growth: { calls: ["basic", "days"], dated: [] },
     history: { calls: ["basic", "records"], dated: [] },
-    expiration: { calls: EXPIRING, optional: EXPIRING },
+    expiration: { calls: EXPIRING, optional: EXPIRING, countsDays: true },
     scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], dated: ["scheduler"] },
 };
 /** 날짜별 기록을 쓰는 탭의 모듈. 첫 화면을 늦추지 않게 처음 열 때 받는다. */
@@ -67,6 +67,7 @@ export function open({ ocid, name, level }, { page, day, onPage, onBasic, onReje
             closing: new AbortController(),
             fetching: new Set(),
             importing: new Set(),
+            redrawing: {},
             turn: Promise.resolve(),
             error: undefined,
             brief: undefined,
@@ -209,16 +210,19 @@ function wantedOf({ responses, scheduleTriedAt }, page, { isRefresh = false, isR
 
 /** 조각에 보내는 응답. 개요에는 오늘 받은 일정만 보낸다. 지난 것으로는 남은 횟수를 말할 수 없다. */
 function inputsOf(page, responses) {
-    const { calls, extras = [] } = PAGES[page];
+    const { calls, extras = [], countsDays } = PAGES[page];
     const has = name => name in responses && (name !== "scheduler" || page !== "overview" || isToday(responses.scheduler.time));
-    return Object.fromEntries(["basic", ...calls, ...extras].filter(has).map(name => [name, responses[name]]));
+    const inputs = Object.fromEntries(["basic", ...calls, ...extras].filter(has).map(name => [name, responses[name]]));
+    // 남은 날은 서버가 그린 날에 센 것이다. 그날을 함께 적어 두어, 날이 바뀌면 달라진 것으로 친다.
+    if (countsDays && EXPIRING.some(name => name in inputs)) inputs.today = koreanDay(new Date());
+    return inputs;
 }
 
 /** 그린 뒤에 그 탭이 쓰는 응답이 달라졌는가. 기본 정보만 바뀐 탭은 matchBasic 이 맞춘다. */
 function isChanged({ drawn, redrawing }, page, responses) {
     const { calls, extras = [] } = PAGES[page];
-    const [inputs, before] = [inputsOf(page, responses), page === "overview" && redrawing || drawn[page]];
-    return [...calls, ...extras].some(name => inputs[name] !== before?.[name]);
+    const [inputs, before] = [inputsOf(page, responses), redrawing[page] ?? drawn[page]];
+    return [...calls, ...extras, "today"].some(name => inputs[name] !== before?.[name]);
 }
 
 /** 넥슨에서 받을 것이 있거나, 다른 탭에서 새로 받았거나, 받아 두고 그리지 못했다. */
@@ -320,9 +324,10 @@ function dropDays(ocid, names = STORED) {
 }
 
 const growthHandlers = {
-    /** 채우는 동안 기록을 열면 그때까지 받은 날을 보인다. */
+    /** 채우는 동안 기록이나 성장을 열면 그때까지 받은 날을 보인다. */
     onProgress: ocid => {
-        dropDays(ocid, ["records"]);
+        // 성장도 다른 데 다녀오면 다시 읽는다. 보고 있는 동안에는 막대만 바꾼다.
+        dropDays(ocid, view?.ocid === ocid && view.page === "growth" ? ["records"] : STORED);
         if (view?.page === "growth") update();
     },
     /** 막대와 멈추기는 바로 숨기고, 다시 그리는 것은 받던 탭이 끝난 뒤에 한다. 그 캐릭터를 보고 있지 않으면 다음에 열 때 그린다. */
@@ -373,34 +378,35 @@ async function redraw(mine, page, responses, keepsSchedule) {
     mine.drawn[page] = inputsOf(page, responses);
     show(content);
     if (isNewBasic) matchBasic(mine, page);
-    if (page === "overview") mine.redrawing = undefined;
-    else if (mine.drawn.overview && isChanged(mine, "overview", responses)) redrawOverview(mine);
+    delete mine.redrawing[page];
+    if (page !== "overview" && mine.drawn.overview && isChanged(mine, "overview", responses)) redrawBehind(mine, "overview");
     if (broken.length > 0) throw unreadable();
 }
 
 /** 넥슨이 준 원문을 그대로 이어 보낸다. 날짜별 기록은 records.js 가 줄여 둔 것이다. */
 async function draw(mine, page, responses) {
-    const parts = Object.entries(inputsOf(page, responses)).map(([name, { body }]) => `"${name}":${body}`);
+    const { today, ...inputs } = inputsOf(page, responses);
+    const parts = Object.entries(inputs).map(([name, { body }]) => `"${name}":${body}`);
     // 보스컷에 스탯을 언제 받았는지 적는다.
     if (page === "scheduler" && "stat" in responses) parts.push(`"stat-fetched-at":"${responses.stat.time.toISOString()}"`);
     return (await render(page, `{${parts}}`, mine.closing.signal)).querySelector("[data-page]");
 }
 
-/** 점검과 요약은 다른 탭에서 받은 자료로도 달라진다. 차례(turn)에 세우지 않아 다음 탭의 받기를 늦추지 않는다. */
-async function redrawOverview(mine) {
-    // 그사이 더 새 자료로 그린 개요가 있으면 버린다.
-    const { responses } = mine;
-    const inputs = mine.redrawing = inputsOf("overview", responses);
+/** 받아 둔 것으로 뒤에서 다시 그린다. 개요의 점검과 요약은 다른 탭에서 받은 자료로도, 남은 날과 배지는 날이 바뀌어도 달라진다. 차례(turn)에 세우지 않아 다음 탭의 받기를 늦추지 않는다. */
+async function redrawBehind(mine, page) {
+    // 그사이 더 새 자료로 그린 것이 있으면 버린다.
+    const { responses, redrawing } = mine;
+    const inputs = redrawing[page] = inputsOf(page, responses);
     try {
-        const content = await draw(mine, "overview", responses);
-        if (mine !== view || mine.redrawing !== inputs) return;
-        mine.drawn.overview = inputs;
+        const content = await draw(mine, page, responses);
+        if (mine !== view || redrawing[page] !== inputs) return;
+        mine.drawn[page] = inputs;
         show(content);
         update();
     } catch {
-        // 있던 개요를 둔다. 개요를 열면 다시 그린다.
+        // 있던 화면을 둔다. 그 탭을 열면 다시 그린다.
     } finally {
-        if (mine.redrawing === inputs) mine.redrawing = undefined;
+        if (redrawing[page] === inputs) delete redrawing[page];
     }
 }
 
@@ -472,19 +478,31 @@ function update() {
     panel("day").hidden = !past || !isDrawn;
     showUrgent(urgent);
     skills?.update(isFetching);
+    const { loading, empty } = tabs.find(tab => tab.dataset.page === page).dataset;
+    const time = isDrawn && !past ? fetchedAt(view, page) : undefined;
+    const fetched = time ? fetchedText(time) : "", state = isFetching ? "불러오는 중" : fetched;
     if (isDrawn && !past) {
-        const time = fetchedAt(view, page);
-        write(panel(page).querySelector(".fetched"), isFetching ? "불러오는 중" : time ? fetchedText(time) : "");
+        // 개요의 시각은 배너가 아니라 스탯 아래에 있어, 보이는 값의 것을 받는 동안에도 둔다.
+        const slot = panel(page).querySelector(".fetched");
+        write(slot, slot.closest(".note") ? state : fetched);
+        // 비어 있는 화면은 받는 동안 데스크톱처럼 불러오는 중이라고 적는다. 스킬의 안내(id 가 있다)는 skills.js 가 맡는다.
+        const title = panel(page).querySelector(".page-content > .guide:not([id]) h2");
+        if (title) {
+            title.dataset.title ??= title.textContent;
+            write(title, isFetching ? loading : title.dataset.title);
+        }
         if (page === "growth") loaded.growth.updateGrowth(panel(page).firstElementChild, view.ocid, drawn.growth.days !== responses.days);
     }
 
     refresh.disabled = isFetching;
     refresh.querySelector("span").textContent = isFetching ? "불러오는 중" : "새로고침";
+    refresh.title = `최신 값 다시 받기\n${state}`.trim();
     notice.hidden = !error && !brief;
     notice.textContent = error ? messageOf(error) : brief?.text ?? "";
     const hasNothing = Object.keys(responses).length === 0;
-    const guide = isDrawn ? undefined : isFetching ? "page-loading" : error?.isOffline && (past || hasNothing) ? "page-offline" : "page-empty";
-    const { loading, empty } = tabs.find(tab => tab.dataset.page === page).dataset;
+    // 기본 정보는 왔는데 날짜별 기록을 읽거나 그리지 못했다. 없는 것이 아니므로 오류만 보인다.
+    const isUnread = error && page in MODULES && "basic" in responses;
+    const guide = isDrawn ? undefined : isFetching ? "page-loading" : error?.isOffline && (past || hasNothing) ? "page-offline" : isUnread ? undefined : "page-empty";
     write(element("page-loading").querySelector("h2"), loading);
     write(element("page-empty").querySelector("h2"), empty);
     for (const item of guides) item.hidden = item.id !== guide;
@@ -524,15 +542,21 @@ tabList.addEventListener("keydown", event => {
     tabs.at(next % tabs.length).focus();
 });
 
-/** 일정은 게임을 하는 동안 바뀐다. 일정을 보던 창으로 돌아오면 오래된 것만 다시 받는다. 게임 창에서 오면 focus 만, 휴대폰에서는 visibilitychange 만 올 수 있어 둘 다 듣는다. */
-function refreshOldSchedule() {
-    const how = { isReturning: true };
-    if (document.hidden || screen.hidden || view?.page !== "scheduler" || !isBehind(view, "scheduler", how)) return;
-    fetchPage("scheduler", how);
-    update();
+/** 일정은 게임을 하는 동안 바뀐다. 일정을 보던 창으로 돌아오면 오래된 것만 다시 받는다. 그사이 자정을 넘겼으면 남은 날과 만료 탭의 배지도 다시 센다. 게임 창에서 오면 focus 만, 휴대폰에서는 visibilitychange 만 올 수 있어 둘 다 듣는다. */
+function refreshOld() {
+    if (document.hidden || screen.hidden || !view) return;
+    if (view.page === "scheduler") {
+        const how = { isReturning: true };
+        if (!isBehind(view, "scheduler", how)) return;
+        fetchPage("scheduler", how);
+        update();
+        return;
+    }
+    const page = view.page === "expiration" ? "expiration" : "overview";
+    if (page in view.drawn && isChanged(view, page, view.responses)) redrawBehind(view, page);
 }
-window.addEventListener("focus", refreshOldSchedule);
-document.addEventListener("visibilitychange", refreshOldSchedule);
+window.addEventListener("focus", refreshOld);
+document.addEventListener("visibilitychange", refreshOld);
 
 async function copySummary(button) {
     try {

@@ -14,6 +14,7 @@
     {
         <link rel="modulepreload" href="@(ModuleFolder + module)">
     }
+    <script src="@Assets["stored-key.js"]"></script>
     <script defer src="@Assets["load-failure.js"]"></script>
     <script type="module" src="@(ModuleFolder)app.js"></script>
 </head>
@@ -91,7 +92,7 @@
                 <div role="tablist" aria-label="캐릭터 정보">
                     @foreach (var (name, title, loading, empty) in Pages)
                     {
-                        <button type="button" role="tab" id="tab-@name" data-page="@name" aria-controls="panel-@name" aria-selected="false" tabindex="-1" title="@title" data-loading="@loading" data-empty="@empty">
+                        <button type="button" role="tab" id="tab-@name" data-page="@name" aria-controls="panel-@name" aria-selected="false" tabindex="-1" data-loading="@loading" data-empty="@empty">
                             <img src="@Assets[$"menu/{name}.png"]" alt="" width="22" height="22" loading="lazy"><span class="tab-name">@title</span>
                             @if (name == "expiration")
                             {
@@ -100,7 +101,7 @@
                         </button>
                     }
                 </div>
-                <button type="button" id="refresh" class="ghost" title="최신 값 다시 받기"><LineIcon Name="RefreshIcon" /><span>새로고침</span></button>
+                <button type="button" id="refresh" class="ghost"><LineIcon Name="RefreshIcon" /><span>새로고침</span></button>
             </div>
             <p id="notice" role="alert" hidden></p>
             @* 기록에서 이날 보기를 누르면 개요와 장비 대신 그날의 것을 보인다. 날짜는 character.js 가, 갈 날은 day.js 가 적는다. *@

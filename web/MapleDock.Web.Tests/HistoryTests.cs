@@ -349,7 +349,9 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
             Assert.Contains($">{empty}<", blank);
             Assert.DoesNotContain("banner", blank);
         }
-        // 최신 값이면 풀리지 않는 것으로 알린다.
-        Assert.Equal(HttpStatusCode.BadRequest, (await Post(fragment, Responses((name, body)))).Response.StatusCode);
+        // 최신 값이면 풀리지 않는 것으로 알린다. 개요는 스탯이 없어도 그린다.
+        var (latest, unread) = await Post(fragment, Responses((name, body)));
+        Assert.Equal(fragment == "overview" ? HttpStatusCode.OK : HttpStatusCode.BadRequest, latest.StatusCode);
+        Assert.Equal(fragment == "overview", unread.Contains("data-unreadable=\"stat\""));
     }
 }

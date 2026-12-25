@@ -38,6 +38,8 @@ export function watchHistory(content, previous) {
     });
     content.addEventListener("click", ({ target }) => {
         if ("preset" in target.dataset) {
+            // 이미 고른 것이면 펼쳐 둔 줄을 접지 않는다.
+            if (target.dataset.preset === preset) return;
             ({ preset } = target.dataset);
             shown = PAGE;
             update();

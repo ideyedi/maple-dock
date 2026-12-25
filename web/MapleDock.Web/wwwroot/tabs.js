@@ -34,7 +34,9 @@ export function fitTabs() {
     const names = [...bar.querySelectorAll(".tab-name")];
     const badges = bar.querySelectorAll(".badge:not([hidden])").length;
     // 받는 동안 버튼의 글자가 길어져도 줄이 바뀌지 않게 긴 쪽으로 센다.
-    bar.dataset.fit = fit(width, names.map(name => textWidth(name, name.textContent)), badges, textWidth(bar.querySelector("#refresh"), "불러오는 중"));
+    const steps = bar.dataset.fit = fit(width, names.map(name => textWidth(name, name.textContent)), badges, textWidth(bar.querySelector("#refresh"), "불러오는 중"));
+    // 이름이 보이는 탭에는 같은 글의 툴팁을 띄우지 않는다.
+    for (const name of names) name.parentElement.title = steps.includes("tab-icons") ? name.textContent : "";
 }
 
 function textWidth(line, text) {

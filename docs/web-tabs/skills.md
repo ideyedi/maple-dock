@@ -228,7 +228,7 @@ export function openSkills(page) {
 2. 묶음이 하나라도 있으면 `.skills` 만 보인다. 없으면 `.skills` 를 숨기고, 받는 중이면 `skills-loading`, 다 받았으면 `skills-none`, 그 밖에는 `skills-missing` 을 보인다.
 3. 버튼의 `aria-pressed`, 묶음과 `li` 의 `hidden` 을 맞춘다. 묶음의 수는 걸러진 수로 고친다(`${n}개`).
 4. 보일 스킬의 칸에 `aria-pressed` 를 준다. 보일 스킬이 바뀌었을 때만 `.panel` 에 `text.cloneNode(true)` 를 넣고 설명 칸의 `scrollTop` 을 0 으로 한다.
-5. 보일 스킬이 없으면 `.skill-panes` 를 숨기고 `.skills-empty` 를 보인다. "지우기"는 `input.value` 가 비지 않았을 때(공백만 있어도) 보인다.
+5. 보일 스킬이 없으면 `.skill-panes` 를 숨기고 `.skills-empty` 를 보인다. 한글을 조합하는 중이면 3~5를 하지 않고 보던 목록을 둔다. "지우기"는 `input.value` 가 비지 않았을 때(공백만 있어도) 보인다.
 
 이벤트는 `page` 에 건다. 껍데기와 함께 사라진다.
 
