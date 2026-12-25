@@ -28,9 +28,12 @@ internal static class StatText
     private const decimal Limit = 1_000_000_000_000_000;
 
     /// <summary>견줄 스탯이 하나도 오지 않았으면 null.</summary>
-    public static string? Read(JsonElement json)
+    public static string? Read(JsonElement json) => Read(json, "final_stat");
+
+    /// <param name="field">스탯의 목록이 든 이름. 웹은 줄인 것을 다른 이름으로 저장한다.</param>
+    public static string? Read(JsonElement json, string field)
     {
-        var stats = json.OptionalItems("final_stat", stat => (Name: stat.OptionalText("stat_name"), Value: stat.OptionalText("stat_value"))) ?? [];
+        var stats = json.OptionalItems(field, stat => (Name: stat.OptionalText("stat_name"), Value: stat.OptionalText("stat_value"))) ?? [];
         List<string> lines =
         [
             .. Kept.SelectMany(kept => stats.Where(stat => stat.Name == kept.Name).Take(1))
@@ -41,11 +44,12 @@ internal static class StatText
         return lines.Count == 0 ? null : string.Join('\n', lines);
     }
 
-    /// <summary>한쪽이라도 모르면 null. 한쪽에만 온 스탯은 견주지 않는다.</summary>
+    /// <summary>한쪽에만 온 스탯은 견주지 않는다. 견줄 것이 하나도 없으면 null 이고, 모두 그대로면 비어 있다.</summary>
     public static IReadOnlyList<StatChange>? Between(string? before, string? after)
     {
         if (before is null || after is null) return null;
         var (old, current) = (Parse(before), Parse(after));
+        if (!old.Keys.Any(current.ContainsKey)) return null;
         return
         [
             .. Kept.Where(kept => old.ContainsKey(kept.Name) && current.ContainsKey(kept.Name) && old[kept.Name] != current[kept.Name])

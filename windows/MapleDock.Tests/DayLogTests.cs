@@ -266,6 +266,10 @@ public class DayLogTests : StoreTests
             (1, Stats(1100, ("STR", "40500"), ("MP", "2"), ("LUK", "500"), ("방어율 무시", "89.5"), ("보스 몬스터 데미지", "300"), ("HP", "7"), ("INT", "4"))),
             // 스탯이 오지 않은 날과는 견주지 않는다.
             (1, Stats(1200)),
+            // 함께 온 스탯이 없는 두 날도 그대로인 것이 아니라 모르는 것이다.
+            (1, Stats(1300, ("STR", "1"))),
+            (1, Stats(1400, ("DEX", "1"))),
+            (1, Stats(1500, ("DEX", "1"))),
         ];
         var store = Open();
         foreach (var (index, day) in days.Index())
@@ -277,7 +281,8 @@ public class DayLogTests : StoreTests
         logs.Reverse();
         Assert.Null(logs[1].Gain);
         Assert.Equal([new StatChange("STR", "", 40000, 40500), new StatChange("방어율 무시", "%", 90, 89.5m)], logs[2].Gain!.Stats);
-        Assert.Null(logs[3].Gain!.Stats);
+        Assert.All(logs[3..6], log => Assert.Null(log.Gain!.Stats));
+        Assert.Empty(logs[6].Gain!.Stats!);
         // 스탯만 달라진 것은 까닭으로 세지 않는다.
         Assert.Equal(PowerCause.Other, logs[2].Gain!.Cause);
     }
