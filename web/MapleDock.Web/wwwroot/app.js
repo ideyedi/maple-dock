@@ -117,7 +117,9 @@ async function sync() {
     const mine = syncing = new AbortController();
     const isFirst = picker.isEmpty();
     tools.hidden = false;
-    syncButton.disabled = true;
+    syncButton.disabled = false;
+    // disabled 로 끄면 키보드로 누른 자리를 잃는다.
+    syncButton.ariaDisabled = "true";
     libraryError.textContent = "";
     if (isFirst) showEmpty("loading");
     removals ??= openRemovals();
@@ -151,7 +153,7 @@ async function sync() {
             showEmpty(error.isOffline ? "offline" : "list-failed");
         }
     } finally {
-        if (syncing === mine) syncButton.disabled = false;
+        if (syncing === mine) syncButton.ariaDisabled = null;
     }
 }
 
@@ -269,7 +271,9 @@ element("picker").addEventListener("click", event => {
     // 숨긴 캐릭터를 펼치거나 다시 보이면 놓인 카드가 바뀐다.
     else looks.show(picker);
 });
-for (const button of [syncButton, ...document.querySelectorAll("[data-action=sync]")]) button.addEventListener("click", sync);
+for (const button of [syncButton, ...document.querySelectorAll("[data-action=sync]")]) button.addEventListener("click", () => {
+    if (!syncButton.ariaDisabled) sync();
+});
 
 document.addEventListener("visibilitychange", () => {
     if (document.hidden) {

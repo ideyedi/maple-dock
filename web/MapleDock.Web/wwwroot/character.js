@@ -494,7 +494,8 @@ function update() {
         if (page === "growth") loaded.growth.updateGrowth(panel(page).firstElementChild, view.ocid, drawn.growth.days !== responses.days);
     }
 
-    refresh.disabled = isFetching;
+    // disabled 로 끄면 키보드로 누른 자리를 잃는다.
+    refresh.ariaDisabled = isFetching ? "true" : null;
     refresh.querySelector("span").textContent = isFetching ? "불러오는 중" : "새로고침";
     refresh.title = `최신 값 다시 받기\n${state}`.trim();
     notice.hidden = !error && !brief;
@@ -526,6 +527,7 @@ screen.addEventListener("click", event => {
         // 누른 버튼이 사라졌다. 앞뒤 버튼은 남고, 더 갈 날이 없으면 day.js 가 초점을 옮긴다.
         if (!button.checkVisibility()) focusTab();
     } else if (button === refresh || button.dataset.action === "refresh") {
+        if (refresh.ariaDisabled) return;
         // 지난 하루는 달라지지 않으므로 받지 못했을 때만 다시 받는다. 받았으면 데스크톱처럼 최신 값을 받아 둔다.
         if (isPast(view) && !view.past.isDrawn) select(view.page);
         else fetchPage(view.page, { isRefresh: true });

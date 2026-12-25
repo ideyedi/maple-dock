@@ -115,12 +115,12 @@ button, .button {
 }
 button:hover, .button:hover { border-color: var(--strong-line); background: var(--button-background-pointer-over); color: var(--button-foreground-pointer-over); }
 button:active, .button:active { border-color: var(--line); background: var(--button-background-pressed); }
-button:disabled { border-color: transparent; background: var(--surface); color: var(--disabled); cursor: default; }
+button:disabled, button[aria-disabled=true] { border-color: transparent; background: var(--surface); color: var(--disabled); cursor: default; }
 .primary { border-color: transparent; background: var(--maple); color: var(--on-maple); font-weight: 600; }
 .primary:hover { border-color: transparent; background: var(--maple-hover); color: var(--on-maple); }
 .primary:active { background: var(--maple-pressed); }
 .primary:disabled { border-color: transparent; background: var(--raised); color: var(--disabled); }
-.ghost, .ghost:disabled { border-color: transparent; background: transparent; }
+.ghost, .ghost:disabled, .ghost[aria-disabled=true] { border-color: transparent; background: transparent; }
 .ghost:hover { border-color: transparent; background: var(--hover); }
 .ghost:active { background: var(--pressed); }
 .icon { flex: none; width: 32px; height: 32px; padding: 0; }
