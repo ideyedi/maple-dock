@@ -315,6 +315,7 @@ for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 6
         await click(`${card(i)} .pick`); await until(`!document.querySelector("#panel-overview").hidden`); await loaded(); await sleep(150);
         ok(`개요 ${w} #${i} 가로 스크롤 없음`, await noScroll()); ok(`개요 ${w} #${i} 글자를 가리지 않음`, await overlaps());
         if (w > 320) await shot(`overview-${i}-${w}`, w === 360);
+        if (i === 3) ok(`전투 보조 ${w} 이름이 잘리지 않음`, await ev(`(() => { const x = [...document.querySelectorAll("#panel-overview .stats section")].find(x => x.querySelector("h3").textContent === "전투 보조"); return x.checkVisibility() && x.querySelectorAll("dt").length === 6 && [...x.querySelectorAll("dt")].every(x => x.scrollWidth <= x.clientWidth); })()`));
         if (i === 1) { if (w < 700) { const tiny = await smallTargets(); ok(`개요 ${w} 누르는 곳 32px`, tiny === "", tiny); } await click("#tab-equipment"); await until(`!document.querySelector("#panel-equipment").hidden`); await loaded(); await sleep(150); ok(`장비 ${w} 가로 스크롤 없음`, await noScroll()); if (w > 320) await shot(`equipment-${w}`); }
         await click("#switcher");
     }
@@ -350,6 +351,8 @@ const gear = {
 // 장비가 보인 뒤에 개요를 뒤에서 다시 그리는 요청이 하나 더 나간다.
 await gear.open(1); await settled(); const posts = ours.length, nexonCalls = nexon.calls.length;
 ok("처음에는 적용 중인 프리셋의 무기", await gear.detail() === "시험용 무기 1" && await gear.chosen() === "무기" && await text(".choice[aria-pressed=true]") === "프리셋 1 적용 중");
+const summary = () => text(".detail:not([hidden]) header p.secondary:not(.stars, .expiry)"); ok("가위 횟수", await summary() === "아대 · 주문서 5회, 남은 횟수 1 · 가위 3회 남음", await summary());
+await gear.pick("반지1"); ok("특수 반지 레벨", await summary() === "반지 · 주문서 0회, 남은 횟수 2 · 특수 반지 레벨 4", await summary()); await gear.pick("무기");
 ok("칸에 이름이 뜸", await ev(`${gear.slot("모자")}.title`) === "모자: 시험용 모자 1");
 ok("비교 세 줄", await gear.rows() === "1 적용 중,시험용 무기 1,★8,유니크|2,시험용 무기 2,★13,레어|3,시험용 무기 3,★4,에픽" || await gear.rows());
 await loaded(); ok("숨은 프리셋의 그림은 아직 받지 않음", await ev(`[...document.querySelectorAll(".preset[hidden] img")].length > 40 && [...document.querySelectorAll(".preset[hidden] img")].every(x => !x.complete)`));

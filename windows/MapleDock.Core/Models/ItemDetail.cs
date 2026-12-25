@@ -46,6 +46,8 @@ public sealed class ItemDetail
         {
             summaryParts.Add($"주문서 {item.ScrollUpgrades}회, 남은 횟수 {item.ScrollUpgradesLeft}");
         }
+        if (item.SpecialRingLevel > 0) summaryParts.Add($"특수 반지 레벨 {item.SpecialRingLevel}");
+        if (item.ScissorsLeft is { } scissors) summaryParts.Add($"가위 {scissors}회 남음");
 
         var stars = Math.Min(Math.Max(item.Starforce, 0), 30);
         var starGroups = new List<string>();
