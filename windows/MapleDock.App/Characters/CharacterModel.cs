@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.ExceptionServices;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -69,6 +70,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private readonly Dictionary<CharacterPage, (object Key, object Content)> pages = [];
     private GrowthModel? growthModel;
     private HistoryModel? historyModel;
+    private List<string?>? heldChanges;
 
     public CharacterModel(string ocid, ApiAccess access, SnapshotStore store, BackfillRunner? backfill = null)
     {
@@ -358,8 +360,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     public async Task OpenAsync()
     {
-        await Capture(ReadSaved);
-        await ReadRestLeniently();
+        await Capture(() => ReadTogether([.. SavedReads, .. RestReads.Select(Leniently)]));
         // 이름과 성장 기록의 시작일은 어느 탭에서나 쓰므로 그사이 다른 탭으로 옮겨 갔어도 받는다.
         var data = DataOf(CharacterPage.Overview);
         if (data.IsMissing()) await FetchAsync(CharacterPage.Overview, data, isWanted: () => true);
@@ -370,13 +371,12 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     {
         try
         {
-            await ReadEach(ReadSaved, ReadSkills);
+            await ReadEach(() => ReadTogether([.. SavedReads, .. RestReads]), ReadSkills);
         }
         catch (Exception)
         {
-            // 보이던 값을 그대로 둔다.
+            // 읽지 못한 것은 보이던 값을 그대로 둔다.
         }
-        await ReadRestLeniently();
     }
 
     [RelayCommand]
@@ -572,41 +572,102 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             await store.RecordIfCompleteAsync(CharacterResource.ItemEquipment, ocid, date));
     }
 
-    private Task ReadSaved() => ReadEach(ReadBasic, ReadStat, ReadEquipment);
+    private Task ReadSaved() => ReadTogether(SavedReads);
 
-    private async Task ReadBasic() => Basic = await store.LatestAsync(CharacterResource.Basic, ocid);
+    private Task ReadSymbols() => ReadTogether(SymbolsRead);
 
-    private async Task ReadStat() => Stat = await store.LatestAsync(CharacterResource.Stat, ocid);
+    private Task ReadHexa() => ReadTogether(HexaReads);
 
-    private async Task ReadEquipment() => Equipment = await store.LatestAsync(CharacterResource.ItemEquipment, ocid);
+    private Task ReadLoadout() => ReadTogether(LoadoutReads);
 
-    private async Task ReadSymbols() => Symbols = await store.LatestAsync(CharacterResource.SymbolEquipment, ocid);
-
-    private Task ReadHexa() => ReadEach(
-        async () => HexaMatrix = await store.LatestAsync(CharacterResource.HexaMatrix, ocid),
-        async () => HexaStat = await store.LatestAsync(CharacterResource.HexaMatrixStat, ocid));
-
-    private Task ReadLoadout() => ReadEach(
-        async () => HyperStat = await store.LatestAsync(CharacterResource.HyperStat, ocid),
-        ReadAbility,
-        async () => SetEffect = await store.LatestAsync(CharacterResource.SetEffect, ocid));
-
-    private async Task ReadAbility() => Ability = await store.LatestAsync(CharacterResource.Ability, ocid);
-
-    private Task ReadExpiration() => ReadEach(
-        ReadEquipment,
-        async () => Pets = await store.LatestAsync(CharacterResource.PetEquipment, ocid),
-        async () => Cash = await store.LatestAsync(CharacterResource.CashItemEquipment, ocid));
-
-    /// <summary>전에 받아 둔 것이 있어도 보이지 않는다.</summary>
-    private async Task ReadScheduler() => Scheduler = IsManual ? null : await store.LatestAsync(CharacterResource.Scheduler, ocid);
+    private Task ReadExpiration() => ReadTogether(ExpirationReads);
 
     /// <summary>어빌리티는 보스컷에 한 줄 적는 데만 쓰므로 받아 둔 것만 읽는다.</summary>
-    private Task ReadSchedulerPage() => ReadEach(
-        ReadScheduler,
-        ReadAbility,
-        async () => Basic = await store.LatestAsync(CharacterResource.Basic, ocid),
-        async () => Stat = await store.LatestAsync(CharacterResource.Stat, ocid));
+    private Task ReadSchedulerPage() => ReadTogether(SchedulerRead, AbilityRead, BasicRead, StatRead);
+
+    private SavedRead BasicRead => Read(CharacterResource.Basic, value => Basic = value);
+    private SavedRead StatRead => Read(CharacterResource.Stat, value => Stat = value);
+    private SavedRead EquipmentRead => Read(CharacterResource.ItemEquipment, value => Equipment = value);
+    private SavedRead SymbolsRead => Read(CharacterResource.SymbolEquipment, value => Symbols = value);
+    private SavedRead AbilityRead => Read(CharacterResource.Ability, value => Ability = value);
+    /// <summary>닉네임으로 추가한 캐릭터는 전에 받아 둔 것이 있어도 보이지 않는다. 읽는 사이에 계정의 캐릭터로 밝혀지기도 하므로 보일 때 가린다.</summary>
+    private SavedRead SchedulerRead
+    {
+        get
+        {
+            var read = Read(CharacterResource.Scheduler, value => Scheduler = IsManual ? null : value);
+            return IsManual ? Leniently(read) : read;
+        }
+    }
+    private SavedRead[] SavedReads => [BasicRead, StatRead, EquipmentRead];
+    private SavedRead[] HexaReads => [Read(CharacterResource.HexaMatrix, value => HexaMatrix = value), Read(CharacterResource.HexaMatrixStat, value => HexaStat = value)];
+    private SavedRead[] LoadoutReads => [Read(CharacterResource.HyperStat, value => HyperStat = value), AbilityRead, Read(CharacterResource.SetEffect, value => SetEffect = value)];
+    private SavedRead[] ExpirationReads => [EquipmentRead, Read(CharacterResource.PetEquipment, value => Pets = value), Read(CharacterResource.CashItemEquipment, value => Cash = value)];
+
+    /// <summary>개요에 곁들이는 자료와 나머지 탭의 자료.</summary>
+    private SavedRead[] RestReads => [SymbolsRead, .. HexaReads, .. LoadoutReads, SchedulerRead, .. ExpirationReads];
+
+    /// <summary>저장된 값 하나를 읽고, 그것을 보이는 일을 돌려준다. 읽기는 화면 밖 스레드에서, 보이기는 화면 스레드에서 한다.</summary>
+    private delegate Action SavedRead(SnapshotStore.LatestReader saved);
+
+    private static SavedRead Read<T>(CharacterResource<T> resource, Action<LatestSnapshot<T>?> show) => saved =>
+    {
+        var value = saved.Latest(resource);
+        return () => show(value);
+    };
+
+    /// <summary>읽지 못해도 알리지 않는다.</summary>
+    private static SavedRead Leniently(SavedRead read) => saved =>
+    {
+        try
+        {
+            return read(saved);
+        }
+        catch (Exception)
+        {
+            return () => { };
+        }
+    };
+
+    /// <summary>여럿을 읽은 뒤 한 번에 보인다. 하나씩 보이면 그때마다 보던 화면을 새로 만든다. 하나를 읽지 못해도 나머지는 보이고, 끝에 그 오류를 던진다.</summary>
+    private async Task ReadTogether(params IReadOnlyList<SavedRead> reads)
+    {
+        ExceptionDispatchInfo? failure = null;
+        var shows = await store.ReadLatestAsync(ocid, saved =>
+        {
+            var shows = new List<Action>();
+            foreach (var read in reads)
+            {
+                try
+                {
+                    shows.Add(read(saved));
+                }
+                catch (Exception error)
+                {
+                    failure ??= ExceptionDispatchInfo.Capture(error);
+                }
+            }
+            return shows;
+        });
+        List<string?> changes = heldChanges = [];
+        try
+        {
+            foreach (var show in shows) show();
+        }
+        finally
+        {
+            heldChanges = null;
+        }
+        foreach (var name in changes.Distinct()) OnPropertyChanged(name);
+        failure?.Throw();
+    }
+
+    /// <summary>여러 값을 바꾸는 동안에는 달라진 이름을 모아 두었다가 다 바꾼 뒤에 하나씩만 알린다.</summary>
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        if (heldChanges is null) base.OnPropertyChanged(e);
+        else heldChanges.Add(e.PropertyName);
+    }
 
     /// <summary>일정이나 스탯을 새로 받아도 보던 자리가 남게, 보이던 화면이 있으면 내용만 바꾼다.</summary>
     private SchedulerModel ShowScheduler(CharacterScheduler scheduler)
@@ -619,19 +680,6 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>지난 날짜를 골랐어도 일정은 오늘 것이라 최신 스탯으로 견준다.</summary>
     private BossCutModel? BossCut() =>
         CombatState.From(Basic?.Value, Stat?.Value) is { } state ? new BossCutModel(BossTable.Current, state, Basic!.Value.Job, Stat!.FetchedAt.ToLocalTime()) : null;
-
-    /// <summary>개요에 곁들이는 자료와 나머지 탭의 자료. 읽지 못해도 알리지 않는다.</summary>
-    private async Task ReadRestLeniently()
-    {
-        try
-        {
-            await ReadEach(ReadSymbols, ReadHexa, ReadLoadout, ReadScheduler, ReadExpiration);
-        }
-        catch (Exception)
-        {
-            // 읽은 것만 보인다.
-        }
-    }
 
     private async Task ReadSkills()
     {

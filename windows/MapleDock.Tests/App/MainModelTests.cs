@@ -4,6 +4,7 @@ using MapleDock.App.Hexa;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
+using MapleDock.Core.Models;
 
 namespace MapleDock.Tests.App;
 
@@ -213,6 +214,29 @@ public class MainModelTests : StoreTests
         Assert.DoesNotContain("시험캐릭터", app.Names);
         app.Main.Selected = app.Row("시험하나");
         Assert.False(Assert.IsType<CharacterModel>(app.Main.Detail).IsManual);
+    }
+
+    [Fact]
+    public async Task 저장된_것을_읽는_사이_다른_캐릭터를_고르면_그_캐릭터만_보인다()
+    {
+        var store = Open();
+        foreach (var (ocid, level) in new[] { ("ocid-1", 271), ("ocid-2", 272) })
+        {
+            await store.SaveLatestAsync(Stub.Utf8($$"""{"character_name":"시험","world_name":"스카니아","character_class":"아란","character_level":{{level}}}"""), CharacterResource.Basic, ocid, DateTimeOffset.UtcNow);
+            await store.SaveLatestAsync(Stub.Fixture("stat"), CharacterResource.Stat, ocid, DateTimeOffset.UtcNow);
+            await store.SaveLatestAsync(Stub.Utf8("""{"item_equipment":[]}"""), CharacterResource.ItemEquipment, ocid, DateTimeOffset.UtcNow);
+        }
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        await app.Main.OpenAsync();
+        await Until(() => app.Names.Any());
+        app.Main.Selected = app.Row("시험하나");
+        app.Main.Selected = app.Row("시험둘");
+        await Until(() => app.Main.Detail is CharacterModel { Basic: not null });
+        await Task.Delay(100, Cancellation);
+        Assert.Equal(272, Assert.IsType<CharacterModel>(app.Main.Detail).Basic!.Value.Level);
+        app.Main.Selected = app.Row("시험하나");
+        await Until(() => app.Main.Detail is CharacterModel { Basic: not null });
+        Assert.Equal(271, Assert.IsType<CharacterModel>(app.Main.Detail).Basic!.Value.Level);
     }
 
     [Fact]
