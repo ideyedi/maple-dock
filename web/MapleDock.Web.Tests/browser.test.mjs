@@ -128,12 +128,12 @@ test("비었다는 말은 고른 프리셋의 칸을 따른다", () => {
 });
 
 test("탭 줄은 버튼, 탭, 여백 차례로 줄어든다", () => {
-    // TabBarFit.cs 의 시험(BannerTests.cs)과 같은 탭 아홉과 배지 하나. 웹에는 옥션 버튼이 없어 그만큼 좁은 폭에서 바뀌고, 데스크톱에 없는 폭이 한 단계 더 있다.
-    const tabs = [24, 24, 24, 24, 34, 24, 24, 24, 24];
+    // TabBarFit.cs 의 시험(BannerTests.cs)과 같은 탭 열과 배지 하나. 웹에는 옥션 버튼이 없어 그만큼 좁은 폭에서 바뀌고, 데스크톱에 없는 폭이 한 단계 더 있다.
+    const tabs = [24, 24, 24, 24, 34, 24, 24, 24, 24, 24];
     const steps = ["action-icons tab-icons tight edge", "action-icons tab-icons tight", "action-icons tab-icons", "action-icons", ""];
     const at = width => fit(width, tabs, 1, 64);
     assert.deepEqual([...new Set(Array.from({ length: 740 }, (_, index) => at(320 + index)))], steps);
     // 바뀌는 폭. 앞은 그 1px 아래다.
-    for (const [index, width] of [352, 388, 707, 781].entries()) assert.deepEqual([at(width - 1), at(width)], [steps[index], steps[index + 1]]);
+    for (const [index, width] of [384, 424, 735, 809].entries()) assert.deepEqual([at(width - 1), at(width)], [steps[index], steps[index + 1]]);
     assert.equal(fit(360, [24, 24], 0, 64), "", "탭 둘은 휴대폰에서도 줄이지 않는다");
 });
