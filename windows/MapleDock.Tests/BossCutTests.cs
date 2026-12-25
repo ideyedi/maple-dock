@@ -170,6 +170,6 @@ public class BossCutTests
     private static double Landed(string name, string difficulty, int phase, CombatState state)
     {
         var boss = Table.Find(name, difficulty)!;
-        return BossCut.Landed(boss.Force, boss.Phases[phase], state);
+        return BossCut.Rate(boss.Force, boss.Phases[phase], state).Total;
     }
 }

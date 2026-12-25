@@ -178,6 +178,26 @@ public class SchedulerModelTests
     }
 
     [Fact]
+    public void 배율과_그_내역을_칸에_적는다()
+    {
+        // 레벨은 5 이상 높고, 방어율은 1 - 3 × 0.05, 아케인포스는 요구치(900)의 110% 다.
+        var state = new CombatState(280, 95, 990, 190, 45_000_000);
+        Assert.Equal(("1.12배", "레벨 1.2 × 방어율 0.85 × 포스 1.1"), RateOf("진 힐라", "hard"));
+        // 포스를 보지 않는 보스에는 포스를 적지 않는다.
+        Assert.Equal(("1.02배", "레벨 1.2 × 방어율 0.85"), RateOf("스우", "hard"));
+        // 페이즈마다 다르면 범위만 적고 내역은 툴팁에 둔다.
+        Assert.Equal(("0.87~1.17배", null), RateOf("선택받은 세렌", "hard"));
+        Assert.Contains("1페이즈 배율 1.17배 (레벨 1.2 × 방어율 0.81 × 포스 1.2)\n2페이즈 배율 0.87배", CellOf("선택받은 세렌", "hard").Tip.Replace("\r", ""));
+        // 셈하지 않는 보스에도 왜 모자란지 보이게 배율은 적고, 들어갈 수 없는 보스에는 적지 않는다.
+        Assert.StartsWith("0.", Cut(state with { Arcane = 200 }).Cell(EntryOf("진 힐라", "hard"))!.Rate);
+        Assert.Null(CellOf("유피테르", "normal").Rate);
+
+        (string?, string?) RateOf(string name, string difficulty) => (CellOf(name, difficulty).Rate, CellOf(name, difficulty).RateParts);
+        BossCutCell CellOf(string name, string difficulty) => Cut(state).Cell(EntryOf(name, difficulty))!;
+        SchedulerEntry EntryOf(string name, string difficulty) => new(name, null, difficulty, "bossWeekly", null, true, null, null, null, false);
+    }
+
+    [Fact]
     public void 새로_받아도_필터가_남고_스탯이_없어지면_전체로_돌아간다()
     {
         var model = new SchedulerModel(Bosses, Cut(State)) { RegisteredOnly = true };

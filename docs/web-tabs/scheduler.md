@@ -131,9 +131,9 @@ var cell = cut?.Cell(entry);
     {
         <div class="verdicts">@foreach (var line in cell.Lines) { <span class="@Color(line.Verdict)">@line.Text</span> }</div>
     }
-    @if (cell is { HasRows: true })
+    @if (cell is { Rate: not null })
     {
-        <div class="cuts">@foreach (var row in cell.Rows) { <div><span class="muted">@row.Doping</span><span class="number">@row.Range</span><strong class="@Color(row.Verdict)">@row.Text</strong></div> }</div>
+        <div class="cuts"><div><span class="secondary">배율</span><span class="number">@cell.Rate</span><span class="muted">@cell.RateParts</span></div>@foreach (var row in cell.Rows) { <div><span class="muted">@row.Doping</span><span class="number">@row.Range</span><strong class="@Color(row.Verdict)">@row.Text</strong></div> }</div>
     }
     @if (cell is not null)
     {
@@ -323,7 +323,7 @@ export function dueResponses(times, triedAt, now, { isOpening }) {
 
 1. 세 묶음과 순서, 결정석, 줄인 이름과 `title` 의 온 이름, 완료·등록 속성
 2. 남은 보스: 한 난이도를 끝내면 다른 난이도도 빠진다. 일간과 주간은 따로 센다. 주간 열둘을 채우면 주간 보스는 시즌 보스만 남는다. `data-worth` 는 `data-remaining` 이 있는 칸에만 있다
-3. 보스컷: 필요 전투력 두 줄, 결과만 있는 칸, "입장 N", "포스 -N", 표에 없는 보스, 결과의 색 클래스, `BossCutText` 의 문구가 모두 있음
+3. 보스컷: 배율과 내역, 필요 전투력 두 줄, 결과만 있는 칸, "입장 N", "포스 -N", 표에 없는 보스, 결과의 색 클래스, `BossCutText` 의 문구가 모두 있음
 4. 조회 시각이 한국 시각이다: `2026-12-24T15:30:00Z` 는 "12월 25일 00:30". 시각이 없거나 `9999-12-31T23:59:59Z` 이면 400
 5. `stat` 이 없음(시각도 없음), `{}`, 방어율 무시가 빠짐: 200 이고 보스컷과 "해볼 만"이 없다. `{}` 만 `data-unreadable="stat"`
 6. `scheduler` 가 `{}`, 없음, 풀리지 않음: 2장의 안내

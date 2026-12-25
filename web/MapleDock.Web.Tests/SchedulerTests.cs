@@ -101,7 +101,7 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
         Assert.Contains("<strong class=\"star\">갈림<", cells[0]);
         Assert.Contains("<strong class=\"secondary\">부족<", cells[1]);
         Assert.Contains("<strong class=\"warning\">빠듯함<", cells[1]);
-        Assert.Equal("루 루시드 하드 주간 부족", Words(cells[2]));
+        Assert.Equal("루 루시드 하드 주간 부족 배율 1.26배 레벨 1.2 × 방어율 0.7 × 포스 1.5", Words(cells[2]));
         Assert.Equal("검 검은 마법사 하드 월간 입장 255", Words(cells[3]));
         // 표에 없는 보스에는 결과도 설명도 없다.
         Assert.Equal("모 모르는 보스 이지 일간", Words(cells[4]));
@@ -110,7 +110,7 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
         // 셈의 한계와 출처를 빠뜨리지 않는다.
         Assert.All(
             [
-                "내 전투력 1,235만", BossCutText.Explanation, BossCutText.Doping, BossCutText.Ample, BossCutText.Varies, BossCutText.Tight, BossCutText.Short,
+                "내 전투력 1,235만", BossCutText.Explanation, BossCutText.Doping, BossCutText.Rate, BossCutText.Ample, BossCutText.Varies, BossCutText.Tight, BossCutText.Short,
                 BossCutText.Unknown, BossCutText.Limit, BossCutText.Source, "이 전투력대에서 혼자 잡은 기록이 적어",
             ],
             expected => Assert.Contains(expected, text));

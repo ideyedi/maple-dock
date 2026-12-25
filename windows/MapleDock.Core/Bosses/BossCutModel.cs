@@ -15,8 +15,11 @@ public sealed record BossCutRow(string Doping, string Range, string Text, BossVe
 /// <summary>보스 한 칸에 보일 보스컷.</summary>
 /// <param name="Rows">노도핑과 흙도핑. 필요 전투력을 보이지 않는 보스면 비운다.</param>
 /// <param name="Lines">필요 전투력 없이 결과나 까닭만 말할 때. Rows 가 있으면 비운다. 노도핑과 흙도핑이 같으면 하나만 둔다.</param>
+/// <param name="Rate">"1.25배"처럼 데미지가 들어가는 배율. 페이즈마다 다르면 "0.81~0.88배". 들어갈 수 없는 보스면 null.</param>
+/// <param name="RateParts">"레벨 1.2 × 방어율 0.85 × 포스 1.1"처럼 배율의 내역. 페이즈마다 다르면 null 이고 Tip 에만 있다.</param>
 /// <param name="Shortage">"포스 -180"처럼 짧게. 모자라지 않으면 null.</param>
-public sealed record BossCutCell(IReadOnlyList<BossCutRow> Rows, IReadOnlyList<BossCutLine> Lines, string Tip, string? Shortage, bool IsWorthTrying)
+public sealed record BossCutCell(IReadOnlyList<BossCutRow> Rows, IReadOnlyList<BossCutLine> Lines, string Tip, string? Shortage, bool IsWorthTrying,
+    string? Rate = null, string? RateParts = null)
 {
     public bool HasRows => Rows.Count > 0;
 }
@@ -44,12 +47,21 @@ public sealed class BossCutModel(BossTable table, CombatState state, string job,
         if (table.Find(entry.Name, entry.Difficulty) is not { } boss) return null;
         if (state.Level < boss.EntryLevel) return Blocked($"입장 {boss.EntryLevel}", $"레벨 {boss.EntryLevel}부터 들어갈 수 있습니다", null);
 
+        var rates = boss.Phases.Select(phase => BossCut.Rate(boss.Force, phase, state)).ToList();
+        var parts = rates.Select(rate => Parts(boss.Force, rate)).ToList();
+        var isSame = parts.Distinct().Count() == 1;
+        var (least, most) = (Times(rates.Min(rate => rate.Total)), Times(rates.Max(rate => rate.Total)));
+        return Judge(boss) with { Rate = least == most ? $"{least}배" : $"{least}~{most}배", RateParts = isSame ? parts[0] : null };
+    }
+
+    private BossCutCell Judge(Boss boss)
+    {
         var required = boss.Phases.Max(phase => phase.Force);
         var owned = boss.Force == BossForce.Arcane ? state.Arcane : state.Authentic;
         var shortage = boss.Force != BossForce.None && owned < required ? $"포스 -{required - owned}" : null;
         List<string> facts =
         [
-            $"데미지가 {string.Join(" → ", boss.Phases.Select(phase => $"{BossCut.Landed(boss.Force, phase, state) * 100:0}%").Distinct())} 들어갑니다(레벨 보너스까지 넣은 값)",
+            .. RateFacts(boss),
             .. boss.Note is { } note ? [note] : (string[])[],
             .. boss.Force != BossForce.None ? [$"{(boss.Force == BossForce.Arcane ? "아케인포스" : "어센틱포스")} {owned} / {required}"] : (string[])[],
             $"HP 약 {HpText(boss.Hp)} · {table.Minutes}분 · 최대 {boss.Party}명",
@@ -86,6 +98,18 @@ public sealed class BossCutModel(BossTable table, CombatState state, string job,
             hasCut ? [] : none.Verdict == cheap.Verdict ? [Line("", none)] : [Line("노도핑 ", none), Line("흙도핑 ", cheap)],
             string.Join('\n', tips), shortage, cheap.Verdict is BossVerdict.Ample or BossVerdict.Varies);
     }
+
+    /// <summary>페이즈마다 다르면 한 줄씩.</summary>
+    private IEnumerable<string> RateFacts(Boss boss)
+    {
+        var lines = boss.Phases.Select(phase => BossCut.Rate(boss.Force, phase, state)).Select(rate => $"{Times(rate.Total)}배 ({Parts(boss.Force, rate)})").ToList();
+        return lines.Distinct().Count() == 1 ? [$"배율 {lines[0]}"] : lines.Select((line, index) => $"{index + 1}페이즈 배율 {line}");
+    }
+
+    private static string Parts(BossForce force, BossRate rate) =>
+        $"레벨 {Times(rate.Level)} × 방어율 {Times(rate.Defence)}{(force == BossForce.None ? "" : $" × 포스 {Times(rate.Force)}")}";
+
+    private static string Times(double rate) => Math.Round(rate, 2, MidpointRounding.AwayFromZero).ToString("0.##", CultureInfo.InvariantCulture);
 
     private static BossCutCell Blocked(string text, string tip, string? shortage) => new([], [new BossCutLine(text, null)], tip, shortage, false);
 
