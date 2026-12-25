@@ -234,9 +234,9 @@ public class ScreenCaptures : StoreTests
         (string Name, string? Body, DateTimeOffset At)[] samples =
         [
             ("시험다끝냄", Json(12, Boss("스우", "hard", clear: true)), now), ("시험많이남음", many, now), ("시험안받음", null, now),
-            ("WWWWWWWWWWWW", Json(3, Boss("루시드", "hard")), GameDate.Containing(now).BossWeekStart().Start), ("시험지난주", many, now.AddDays(-7)),
+            ("WWWWWWWWWWWW", Json(3, Boss("루시드", "hard")), GameDate.Containing(now).BossWeekStart().Start), ("시험지난해", many, now.AddDays(-400)),
             ("시험월간만", Json(5, Boss("스우", "hard", clear: true), Boss("검은 마법사", "hard", "bossMonthly")), now), ("시험빈응답", "{}", now),
-            ("시험등록없음", Json(0, Boss("스우", "hard", registered: false)), now),
+            ("시험등록없음", Json(0, Boss("스우", "hard", registered: false)), now), ("시험지난주", many, now.AddDays(-7)),
         ];
         var store = Open();
         foreach (var (index, sample) in samples.Index())

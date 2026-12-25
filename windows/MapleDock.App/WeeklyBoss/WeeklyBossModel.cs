@@ -17,7 +17,7 @@ internal sealed record WeeklyBossRow(SavedCharacter Character, WeeklyBossStatus 
     public string Affiliation => $"{Character.World} · Lv.{Character.Level}";
     public string AccessibleName => string.Join(", ", new[]
     {
-        Character.Name, Character.World, $"레벨 {Character.Level}", Status.CountText, Status.RemainingText, Status.Note, Status.MonthlyText, Status.AttemptText, Status.FetchedText,
+        Character.Name, Character.World, $"레벨 {Character.Level}", Status.CountText is { } count ? $"{WeeklyBossText.CountName} {count}" : null, Status.RemainingText, Status.Note, Status.MonthlyText, Status.AttemptText, Status.FetchedText,
     }.Where(text => !string.IsNullOrEmpty(text)));
 }
 
@@ -54,6 +54,12 @@ internal sealed partial class WeeklyBossModel : ObservableObject
     /// <summary>골라 둔 월드의 이름. 비어 있으면 전체.</summary>
     private string world = "";
     private CancellationTokenSource? cancellation;
+
+    /// <summary>줄을 눌러 연 캐릭터. 돌아온 화면이 그 줄로 가고 지운다.</summary>
+    internal string? Opened { get; set; }
+
+    /// <summary>저장된 일정을 읽는 일. 끝나면 줄이 다 놓여 있다.</summary>
+    internal Task Loading { get; private set; } = Task.CompletedTask;
 
     public WeeklyBossModel(ApiAccess access, SnapshotStore store, AppSettings settings)
     {
@@ -134,21 +140,25 @@ internal sealed partial class WeeklyBossModel : ObservableObject
     }
 
     /// <summary>화면을 열 때와 창으로 돌아왔을 때 부른다. 넥슨은 부르지 않고 저장된 일정만 읽는다.</summary>
-    public async Task LoadAsync()
+    public Task LoadAsync() => Loading = ReadAllAsync();
+
+    private async Task ReadAllAsync()
     {
-        foreach (var character in characters.Where(CanPick).ToList())
-        {
-            try
-            {
-                if (await store.LatestAsync(CharacterResource.Scheduler, character.Ocid) is { } saved) Keep(character.Ocid, saved);
-            }
-            catch (Exception)
-            {
-                // 읽지 못한 것은 받지 않은 것으로 보인다. 받으면 덮어쓴다.
-            }
-        }
+        foreach (var character in characters.Where(CanPick).ToList()) await ReadAsync(character.Ocid);
         if (!Picked.Any() && !IsPicking) TogglePicking();
         Show();
+    }
+
+    private async Task ReadAsync(string ocid)
+    {
+        try
+        {
+            if (await store.LatestAsync(CharacterResource.Scheduler, ocid) is { } saved) Keep(ocid, saved);
+        }
+        catch (Exception)
+        {
+            // 읽지 못한 것은 받지 않은 것으로 보인다. 받으면 덮어쓴다.
+        }
     }
 
     [RelayCommand]
@@ -202,7 +212,9 @@ internal sealed partial class WeeklyBossModel : ObservableObject
             var failed = 0;
             foreach (var ocid in due)
             {
-                if (!await FetchAsync(loader, ocid, current.Token)) failed++;
+                // 그사이 일정 탭이나 하루 한 번 갱신이 받았으면 또 부르지 않는다.
+                await ReadAsync(ocid);
+                if (IsDue(ocid, DateTimeOffset.UtcNow) && !await FetchAsync(loader, ocid, current.Token)) failed++;
                 Finished++;
                 ProgressText = WeeklyBossText.Progress(Finished, Total);
                 ShowOne(ocid);
@@ -246,8 +258,8 @@ internal sealed partial class WeeklyBossModel : ObservableObject
                 attempts[ocid] = (WeeklyBossAttempt.Empty, at);
                 return true;
             }
-            Keep(ocid, saved);
             attempts.Remove(ocid);
+            Keep(ocid, saved);
             return true;
         }
         catch (Exception error) when (SnapshotLoader.IsLimitedToCharacter(error))
@@ -257,23 +269,29 @@ internal sealed partial class WeeklyBossModel : ObservableObject
         }
     }
 
-    /// <summary>받아야 하는 캐릭터. 일정은 자정에 새로 시작하므로 날이 바뀌었으면 15분이 안 됐어도 받는다.</summary>
-    private List<string> Due(DateTimeOffset now)
+    private List<string> Due(DateTimeOffset now) => [.. Picked.Select(character => character.Ocid).Where(ocid => IsDue(ocid, now))];
+
+    /// <summary>받아야 하는지. 일정은 자정에 새로 시작하므로 날이 바뀌었으면 15분이 안 됐어도 받는다.</summary>
+    private bool IsDue(string ocid, DateTimeOffset now)
     {
-        return
-        [
-            .. Picked.Select(character => character.Ocid).Where(ocid =>
-                !(schedules.TryGetValue(ocid, out var saved) && IsRecent(saved.FetchedAt))
-                && !(attempts.TryGetValue(ocid, out var attempt) && attempt.Result == WeeklyBossAttempt.Empty && IsRecent(attempt.At))),
-        ];
+        return !(schedules.TryGetValue(ocid, out var saved) && IsRecent(saved.FetchedAt))
+            && !(attempts.TryGetValue(ocid, out var attempt) && attempt.Result == WeeklyBossAttempt.Empty && IsRecent(attempt.At));
 
         bool IsRecent(DateTimeOffset at) => now - at < SnapshotLoader.UpdateInterval && GameDate.Containing(at) == GameDate.Containing(now);
     }
 
-    /// <summary>일정 탭이나 하루 한 번 갱신이 더 새것을 받았을 수 있어, 새것만 들고 있는다.</summary>
+    /// <summary>일정 탭이나 하루 한 번 갱신이 더 새것을 받았을 수 있어, 새것만 들고 있는다. 일정 탭에서 새로고침한 것이 비었어도 이번 주에 받아 둔 것은 지우지 않는다.</summary>
     private void Keep(string ocid, LatestSnapshot<CharacterScheduler> saved)
     {
-        if (!schedules.TryGetValue(ocid, out var known) || known.FetchedAt < saved.FetchedAt) schedules[ocid] = saved;
+        if (schedules.TryGetValue(ocid, out var known) && known.FetchedAt >= saved.FetchedAt) return;
+        if (known is { Value.IsEmpty: false } && saved.Value.IsEmpty && WeeklyBossStatus.IsThisWeek(known.FetchedAt, saved.FetchedAt))
+        {
+            if (attempts.GetValueOrDefault(ocid).At < saved.FetchedAt) attempts[ocid] = (WeeklyBossAttempt.Empty, saved.FetchedAt);
+        }
+        else
+        {
+            schedules[ocid] = saved;
+        }
     }
 
     private void OnPicked(WeeklyBossChoice choice)
@@ -319,10 +337,16 @@ internal sealed partial class WeeklyBossModel : ObservableObject
         }
     }
 
-    private void Show()
+    /// <summary>줄과 버튼의 호출 수를 지금에 맞춘다. 저장소도 읽지 않아 보고 있는 동안 가끔 불러도 된다. 받는 동안에는 자리를 바꾸지 않고, 그사이 더 고른 것은 뒤에 붙인다.</summary>
+    internal void Show()
     {
         var now = DateTimeOffset.UtcNow;
-        List<WeeklyBossRow> rows = [.. Picked.Select(character => Row(character, now)).OrderBy(row => row.Status.State)];
+        var places = Rows.Index().ToDictionary(row => row.Item.Character.Ocid, row => row.Index);
+        List<WeeklyBossRow> rows =
+        [
+            .. Picked.Select(character => Row(character, now))
+                .OrderBy(row => IsFetching ? places.GetValueOrDefault(row.Character.Ocid, places.Count) : (int)row.Status.State),
+        ];
         // 그대로면 바꾸지 않아 보던 자리가 남는다.
         if (!rows.SequenceEqual(Rows))
         {

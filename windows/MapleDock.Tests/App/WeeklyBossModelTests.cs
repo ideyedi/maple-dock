@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -9,6 +11,7 @@ using MapleDock.App.Shared;
 using MapleDock.App.WeeklyBoss;
 using MapleDock.Core.Models;
 using MapleDock.Core.Storage;
+using MapleDock.Core.Sync;
 
 namespace MapleDock.Tests.App;
 
@@ -116,6 +119,74 @@ public class WeeklyBossModelTests : StoreTests
     }
 
     [AvaloniaFact]
+    public async Task 받는_사이_다른_데서_받은_캐릭터는_또_부르지_않는다()
+    {
+        var store = Open();
+        var (_, model) = await OpenPage(store);
+        model.PickAllCommand.Execute(true);
+        Task? saving = null;
+        model.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(model.Finished) && model.Finished == 1) saving = store.SaveLatestAsync(Stub.Utf8(Done), CharacterResource.Scheduler, "ocid-3", DateTimeOffset.UtcNow);
+        };
+        await model.FetchCommand.ExecuteAsync(null);
+        await saving!;
+        Assert.Equal(["ocid-1", "ocid-2"], Called);
+        Assert.Equal((3, null, "2 / 12"), (model.Finished, model.Notice, model.Rows.Single(row => row.Character.Ocid == "ocid-3").Status.CountText));
+    }
+
+    [AvaloniaFact]
+    public async Task 받는_동안에는_창으로_돌아와도_줄의_차례를_바꾸지_않는다()
+    {
+        var (_, model) = await OpenPage(Open());
+        model.PickAllCommand.Execute(true);
+        List<string> during = [];
+        model.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName != nameof(model.ProgressText) || model.Finished != 2) return;
+            // 창으로 돌아오면 저장된 것을 읽고 줄을 다시 놓는다.
+            model.Show();
+            during = [.. model.Rows.Select(row => row.Character.Name)];
+        };
+        await model.FetchCommand.ExecuteAsync(null);
+        Assert.Equal(["시험하나", "시험둘", "시험셋"], during);
+        Assert.Equal(["시험둘", "시험셋", "시험하나"], model.Rows.Select(row => row.Character.Name));
+    }
+
+    [AvaloniaFact]
+    public async Task 보고_있는_동안_15분이_지나면_버튼의_호출_수가_는다()
+    {
+        var store = Open();
+        settings.WeeklyBossPicks = ["ocid-1"];
+        var savedAt = DateTimeOffset.UtcNow - SnapshotLoader.UpdateInterval + TimeSpan.FromSeconds(4);
+        Assert.SkipWhen(GameDate.Containing(savedAt) != GameDate.Containing(DateTimeOffset.UtcNow.AddMinutes(1)), "자정 앞뒤");
+        await store.SaveLatestAsync(Stub.Utf8(Two), CharacterResource.Scheduler, "ocid-1", savedAt);
+        var (_, model) = await OpenPage(store);
+        Assert.Equal("받기 · 호출 0건", model.FetchText);
+        await Until(() =>
+        {
+            model.Show();
+            return model.FetchText == "받기 · 호출 1건";
+        }, 800);
+    }
+
+    [AvaloniaFact]
+    public async Task 일정_탭에서_새로고침한_것이_비었어도_이번_주에_받은_것을_보인다()
+    {
+        var store = Open();
+        var now = DateTimeOffset.UtcNow;
+        var thisWeek = GameDate.Containing(now).BossWeekStart().Start;
+        Assert.SkipWhen(now - thisWeek < TimeSpan.FromMinutes(16), "주간 초기화 직후");
+        await store.SaveLatestAsync(Stub.Utf8(Two), CharacterResource.Scheduler, "ocid-1", thisWeek);
+        settings.WeeklyBossPicks = ["ocid-1"];
+        answers["ocid-1"] = (200, "{}");
+        var (_, model) = await OpenPage(store);
+        await store.SaveLatestAsync(Stub.Utf8("{}"), CharacterResource.Scheduler, "ocid-1", now);
+        await model.LoadAsync();
+        Assert.Equal(("1 / 12", "다시 받은 것이 비어 있어 전에 받은 것을 보입니다", "받기 · 호출 0건"), (model.Rows[0].Status.CountText, model.Rows[0].Status.AttemptText, model.FetchText));
+    }
+
+    [AvaloniaFact]
     public async Task 빈_응답은_이번_주에_받아_둔_것을_지우지_않고_지난주의_것은_바꾼다()
     {
         var store = Open();
@@ -206,6 +277,49 @@ public class WeeklyBossModelTests : StoreTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task 받는_동안_초점은_보이는_버튼에_있고_돌아오면_눌렀던_줄로_간다()
+    {
+        var list = string.Join(",", Enumerable.Range(0, 40).Select(n =>
+            $$"""{"ocid":"many-{{n}}","character_name":"시험{{n}}","world_name":"스카니아","character_class":"비숍","character_level":{{290 - n}}}"""));
+        using var release = new ManualResetEventSlim();
+        var many = new StubTransport(address =>
+        {
+            if (address.Resource() == "list") return (200, $$"""{"account_list":[{"account_id":"account","character_list":[{{list}}]}]}""");
+            if (address.Resource() != "character-state") return Server.Answer(address);
+            release.Wait(TimeSpan.FromSeconds(20));
+            return (200, Two);
+        });
+        settings.WeeklyBossPicks = [.. Enumerable.Range(0, 40).Select(n => $"many-{n}")];
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), many, settings);
+        var window = new MainWindow { DataContext = app.Main, Width = 1040, Height = 700 };
+        window.Show();
+        await Until(() => app.Library.Characters.Count == 40 && app.Main.Selected is not null);
+        app.Main.Selected = app.PageRow(Destination.WeeklyBoss);
+        await Until(() => Find("FetchButton") is not null);
+        var model = (WeeklyBossModel)app.Main.Detail!;
+        await model.Loading;
+
+        Find("FetchButton")!.Focus();
+        window.KeyPress(Avalonia.Input.Key.Enter, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Enter, null);
+        await Until(() => Focused() is Button { Name: "StopButton" });
+        release.Set();
+        await Until(() => !model.IsFetching && Focused() is Button { Name: "FetchButton" }, 2000);
+
+        var row = window.GetVisualDescendants().OfType<Button>().Single(button => button.DataContext is WeeklyBossRow { Character.Name: "시험32" });
+        row.Focus();
+        row.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await Until(() => app.Main.Detail is CharacterModel { IsRefreshing: false });
+        app.Main.Selected = app.PageRow(Destination.WeeklyBoss);
+        await Until(() => Focused() is Button { DataContext: WeeklyBossRow { Character.Name: "시험32" } });
+        var button = (Button)Focused()!;
+        await Until(() => button.TranslatePoint(default, window) is { Y: > 0 and < 700 });
+        window.Close();
+
+        Button? Find(string name) => window.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == name);
+        object? Focused() => window.FocusManager?.GetFocusedElement();
+    }
+
     /// <summary>계정의 캐릭터를 불러온 뒤 주간 보스를 연다.</summary>
     private async Task<(TestApp App, WeeklyBossModel Model)> OpenPage(SnapshotStore store)
     {
@@ -218,9 +332,9 @@ public class WeeklyBossModelTests : StoreTests
         return (app, model);
     }
 
-    private static async Task Until(Func<bool> condition)
+    private static async Task Until(Func<bool> condition, int tries = 300)
     {
-        for (var i = 0; i < 300 && !condition(); i++)
+        for (var i = 0; i < tries && !condition(); i++)
         {
             await Task.Delay(10);
             Dispatcher.UIThread.RunJobs();

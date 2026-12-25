@@ -31,6 +31,14 @@
       <Setter Property="Grid.Row" Value="1" />
       <Setter Property="Margin" Value="0,6,0,0" />
     </Style>
+    <!-- 받은 때는 해가 바뀌면 길어진다. 좁으면 끝낸 수 옆의 남은 폭을 다 쓰고 모자라면 줄을 바꾼다. -->
+    <Style Selector="TextBlock.time"><Setter Property="Grid.Column" Value="3" /></Style>
+    <Style Selector="weekly|WeeklyBossView.narrow TextBlock.time">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="TextAlignment" Value="Right" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
     <Style Selector="StackPanel.name"><Setter Property="Width" Value="170" /></Style>
     <Style Selector="weekly|WeeklyBossView.narrow StackPanel.name"><Setter Property="Width" Value="140" /></Style>
     <Style Selector="StackPanel.progress ProgressBar"><Setter Property="Width" Value="160" /></Style>
@@ -48,7 +56,7 @@
         <ProgressBar Minimum="0" Maximum="{Binding Total}" Value="{Binding Finished}" MinWidth="0" Height="8"
                      Foreground="{StaticResource MapleBrush}" Background="{StaticResource LineBrush}" VerticalAlignment="Center" />
         <TextBlock Classes="number" Text="{Binding ProgressText}" VerticalAlignment="Center" />
-        <Button Content="{x:Static models:WeeklyBossText.Stop}" Command="{Binding StopCommand}" />
+        <Button x:Name="StopButton" Content="{x:Static models:WeeklyBossText.Stop}" Command="{Binding StopCommand}" />
       </StackPanel>
     </Grid>
     <Border DockPanel.Dock="Top" Classes="banner" CornerRadius="8" Margin="16,8,16,0"
@@ -130,7 +138,7 @@
                         <TextBlock Classes="failed" FontSize="12" Text="{Binding Status.AttemptText}" TextWrapping="Wrap"
                                    IsVisible="{Binding Status.AttemptText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                       </StackPanel>
-                      <TextBlock Grid.Column="3" Classes="secondary number" FontSize="12" Text="{Binding Status.FetchedText}" VerticalAlignment="Center" />
+                      <TextBlock Classes="time secondary number" FontSize="12" Text="{Binding Status.FetchedText}" VerticalAlignment="Center" />
                     </Grid>
                   </Button>
                 </DataTemplate>
