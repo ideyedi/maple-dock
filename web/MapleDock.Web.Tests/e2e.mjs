@@ -1177,6 +1177,8 @@ nexon.answers = { starforce: { wait: 1500 }, cube: { wait: 1500 }, potential: { 
 await click("#enhancement [data-days='7']"); await history.fetch(); await history.done(15000); const allReceived = await history.status(); await later(24 * 60); cost = await spent(returnToWindow);
 ok("다 받아 둔 채 날이 바뀌면 받기 버튼이 돌아옴", allReceived === "이 기간의 이력이 모두 있습니다." && cost === "0 0" && await history.status() === "호출 3건 이상" && await ev(`document.querySelector("#enhancement [data-part=fetch]").checkVisibility()`), `${allReceived} ${cost} ${await history.status()}`);
 await click("#enhancement [data-days='90']"); ok("기간을 바꾸면 처음부터", await gearCount() === 60); await click("#enhancement [data-days='30']");
+const historyClock = await ev("window.name"); await ev(`(() => { const row = document.querySelector("#enhancement [data-rows=gear] tr"); row.tabIndex = -1; row.focus(); })()`); const wasOnGear = await focused("[data-rows=gear] tr"); await later(40 * 24 * 60); await returnToWindow();
+ok("받은 날이 모두 기간에서 빠지면 초점은 제목으로", wasOnGear && await guide() === "받아 둔 강화 이력이 없습니다" && await focused("h2"), `${wasOnGear} ${await guide()}`); await ev(`void (window.name = "${historyClock}")`); await click("#enhancement [data-days='30']");
 for (const w of [1200, 360, 320]) {
     await size(w, 800); const [width, inset] = await ev(`(() => { const [list, arrow] = [...document.querySelector("#enhancement .select").children].map(x => x.getBoundingClientRect()); return [list.width, list.right - arrow.right]; })()`);
     ok(`이름이 길어도 화살표가 고르는 칸 안에 ${w}`, width === 240 && inset === 8, `${width} ${inset}`);

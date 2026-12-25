@@ -199,9 +199,10 @@ function showGear(gear) {
     moreGear.textContent = gear.length > shownGear ? `장비 더 보기 (${gear.length - shownGear}개 남음)` : "";
 }
 
-/** 장비별 표의 줄로 초점을 옮긴다. 그 줄이 없으면 제목이다. */
+/** 장비별 표의 줄로 초점을 옮긴다. 그 줄이 없거나 표가 숨었으면 제목이다. */
 function focusGear(index) {
-    const row = screen.querySelector("[data-rows=gear]").children[index] ?? screen.querySelector("h2");
+    let row = screen.querySelector("[data-rows=gear]").children[index];
+    if (!row?.checkVisibility()) row = screen.querySelector("h2");
     row.tabIndex = -1;
     row.focus({ preventScroll: true });
 }
@@ -209,11 +210,13 @@ function focusGear(index) {
 /** 창으로 돌아왔을 때 받을 수 있는 가장 최근 날이 바뀌었으면 다시 센다. 넥슨은 부르지 않는다. 게임 창에서 오면 focus 만, 휴대폰에서는 visibilitychange 만 올 수 있어 둘 다 듣는다. */
 function recount() {
     if (document.hidden || screen.hidden || fetching || lastDay === recentDays(1)[0]) return;
-    const gearRow = [...screen.querySelector("[data-rows=gear]").children].indexOf(document.activeElement);
+    const focused = document.activeElement;
+    const gearRow = [...screen.querySelector("[data-rows=gear]").children].indexOf(focused);
+    const hadFocus = screen.contains(focused);
     notice = "";
     update();
-    // 줄은 새로 놓인다.
-    if (gearRow >= 0) focusGear(gearRow);
+    // 줄은 새로 놓이고, 기간에서 빠진 것이 있으면 더 보기 버튼이나 통계가 숨는다.
+    if (hadFocus && !focused.checkVisibility()) focusGear(gearRow);
 }
 window.addEventListener("focus", recount);
 document.addEventListener("visibilitychange", recount);
