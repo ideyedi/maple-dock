@@ -96,7 +96,7 @@ function stacked(width, text, face, body) {
 }
 
 /** 넥슨은 그림을 주지 못하면 오류 대신 크기가 다른 빈 그림을 준다. 그것은 없는 것으로 친다. */
-export const isLook = image => image.naturalWidth === LOOK_SIZE && image.naturalHeight === LOOK_SIZE;
+const isLook = image => image.naturalWidth === LOOK_SIZE && image.naturalHeight === LOOK_SIZE;
 
 const resized = globalThis.ResizeObserver && new ResizeObserver(entries => entries.forEach(entry => arrange(entry.target)));
 

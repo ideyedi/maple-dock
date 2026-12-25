@@ -194,6 +194,7 @@ main > *, .page, .page-content { min-width: 0; min-height: 0; }
 
 .world-bar { flex: none; display: flex; align-items: center; gap: 8px; height: 48px; margin: 0 16px; }
 .world-bar h2 { font-size: 18px; }
+.fill-looks { flex: none; height: 32px; margin-left: auto; padding: 0 12px; font-size: 13px; }
 /* 창 폭에 맞춰 한 줄의 카드 수를 정한다. 카드가 몇 장 없어도 크기는 같다. */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(148px, 50% - 6px), 1fr)); gap: 12px; }
 .card { position: relative; min-width: 0; }

@@ -1,4 +1,4 @@
-import { arrange as arrangeBanner, isLook, watchBanner } from "./banner.js";
+import { arrange as arrangeBanner, watchBanner } from "./banner.js";
 import { recentDays } from "./enhancement-history.js";
 import { watchGear } from "./equipment.js";
 import { showUrgent, watchKinds } from "./expiration.js";
@@ -54,7 +54,7 @@ const loaded = {};
 const seen = new Map();
 
 /** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. day 가 있으면 개요와 장비는 그날의 것을 보인다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
-export function open({ ocid, name, level }, { page, day, onPage, onBasic, onLook, onRejectedKey }) {
+export function open({ ocid, name, level }, { page, day, onPage, onBasic, onRejectedKey }) {
     if (view?.ocid !== ocid || !matches(view, name, level)) {
         leave();
         const last = seen.get(ocid);
@@ -63,7 +63,7 @@ export function open({ ocid, name, level }, { page, day, onPage, onBasic, onLook
         if (seen.size === MAX_SEEN) seen.delete(seen.keys().next().value);
         view = {
             ...kept,
-            ocid, onPage, onBasic, onLook, onRejectedKey,
+            ocid, onPage, onBasic, onRejectedKey,
             closing: new AbortController(),
             fetching: new Set(),
             importing: new Set(),
@@ -416,11 +416,6 @@ function show(content) {
     if (page in MODULES) loaded.day?.forgetDates();
     // 장비 조각에는 없다. 장비만 센 수로 줄어들지 않게 한다.
     if ("urgent" in content.dataset) view.urgent = Number(content.dataset.urgent);
-    const look = content.querySelector(".look");
-    const { onLook } = view;
-    look?.addEventListener("load", () => {
-        if (isLook(look)) onLook(look);
-    });
     const scrolled = panel(page).querySelector(".scroll")?.scrollTop;
     panel(page).replaceChildren(content);
     if (scrolled) panel(page).querySelector(".scroll")?.scrollTo(0, scrolled);
@@ -429,8 +424,7 @@ function show(content) {
 
 /** 새로 받은 이름과 레벨을 카드, 사이드바, 이미 그린 다른 탭에 맞춘다. 그 탭들을 다시 그리지 않아 고른 것이 그대로 남는다. */
 function matchBasic(mine, page) {
-    const { character_name: name, character_level: level } = JSON.parse(mine.responses.basic.body);
-    mine.onBasic(name, level);
+    mine.onBasic(JSON.parse(mine.responses.basic.body));
     for (const other of Object.keys(mine.drawn).filter(other => other !== page)) {
         for (const part of ["h2", ".affiliation-text", ".experience"]) {
             panel(other).querySelector(part).replaceWith(panel(page).querySelector(part).cloneNode(true));
