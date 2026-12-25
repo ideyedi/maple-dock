@@ -159,7 +159,7 @@ public class MainModelTests : StoreTests
         var picker = Assert.IsType<CharacterPickerModel>(app.Main.Detail);
         Assert.Equal(["시험둘", "시험셋"], picker.Cards.Select(card => card.Item.Character.Name));
         // 열어 본 적 없는 캐릭터의 그림은 기본 정보 한 건씩만 받는다. 다시 열면 받지 않는다.
-        await Until(() => picker.Cards.All(card => card.HasImage));
+        await Until(() => picker.Cards.All(card => card.Image is not null));
         Assert.Equal(["basic", "basic"], server.Requests.Skip(calls).Select(request => request.Address.Resource()));
 
         app.Main.PickCharacterCommand.Execute("ocid-2");
@@ -169,7 +169,7 @@ public class MainModelTests : StoreTests
         app.Main.ShowPickerCommand.Execute(null);
         Assert.Equal("스카니아", Assert.IsType<WorldItem>(app.Main.Selected).Name);
         Assert.Equal(["시험둘"], picker.Cards.Where(card => card.IsActive).Select(card => card.Item.Character.Name));
-        Assert.All(picker.Cards, card => Assert.True(card.HasImage));
+        Assert.All(picker.Cards, card => Assert.NotNull(card.Image));
         Assert.Equal(calls, server.Requests.Count);
 
         // 다른 월드를 펼쳐 두었어도 위의 캐릭터를 누르면 그 캐릭터의 월드로 간다.
@@ -188,8 +188,8 @@ public class MainModelTests : StoreTests
         await Until(() => app.Main.Detail is CharacterModel { IsRefreshing: false });
         app.Main.Selected = app.Main.Worlds.Single(world => world.Name == "스카니아");
         var picker = Assert.IsType<CharacterPickerModel>(app.Main.Detail);
-        await Until(() => picker.Cards.Any(card => card.HasImage));
-        Assert.Equal(["시험둘"], picker.Cards.Where(card => !card.HasImage).Select(card => card.Item.Character.Name));
+        await Until(() => picker.Cards.Any(card => card.Image is not null));
+        Assert.Equal(["시험둘"], picker.Cards.Where(card => card.Image is null).Select(card => card.Item.Character.Name));
         var calls = server.Requests.Count;
         app.Main.Selected = app.PageRow(Destination.Settings);
         app.Main.Selected = app.Main.Worlds.Single(world => world.Name == "스카니아");

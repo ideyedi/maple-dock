@@ -9,6 +9,9 @@ public sealed class RemoteImage : Image
 {
     public static readonly StyledProperty<Uri?> AddressProperty = AvaloniaProperty.Register<RemoteImage, Uri?>(nameof(Address));
 
+    public static readonly DirectProperty<RemoteImage, bool> IsMissingProperty =
+        AvaloniaProperty.RegisterDirect<RemoteImage, bool>(nameof(IsMissing), image => image.IsMissing);
+
     private const int MaxBody = 5 * 1024 * 1024;
     private const int MaxCached = 200;
 
@@ -27,6 +30,13 @@ public sealed class RemoteImage : Image
         set => SetValue(AddressProperty, value);
     }
 
+    /// <summary>주소가 없거나 그림을 받지 못했다. 받는 동안에는 false.</summary>
+    public bool IsMissing
+    {
+        get;
+        private set => SetAndRaise(IsMissingProperty, ref field, value);
+    } = true;
+
     // Image 의 스타일을 그대로 쓴다.
     protected override Type StyleKeyOverride => typeof(Image);
 
@@ -35,10 +45,13 @@ public sealed class RemoteImage : Image
         base.OnPropertyChanged(change);
         if (change.Property != AddressProperty) return;
         Source = null;
+        IsMissing = Address is null;
         if (Address is not { } address) return;
         var bitmap = await Load(address);
         // 받는 사이에 다른 주소로 바뀌었으면 버린다.
-        if (Address == address) Source = bitmap;
+        if (Address != address) return;
+        Source = bitmap;
+        IsMissing = bitmap is null;
     }
 
     private static async Task<Bitmap?> Load(Uri address)
