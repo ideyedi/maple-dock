@@ -681,11 +681,18 @@ a.news-row:focus-visible { outline-offset: -2px; }
 .owner-table th:nth-child(2) { width: 86px; }
 .owner-table th:nth-child(3) { width: 48px; }
 .owner-table th:nth-child(4) { width: 74px; }
-.potential-table tbody th, .owner-table tbody th { font-family: var(--body-font); font-variant-numeric: normal; }
+.gear-table th:nth-child(2) { width: 48px; }
+.gear-table th:nth-child(n + 3) { width: 74px; }
+.potential-table tbody th, .owner-table tbody th, .gear-table tbody th { font-family: var(--body-font); font-variant-numeric: normal; }
 .owner-table tbody th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rate-bar, .rate-bar span { display: block; height: 3px; border-radius: 1.5px; }
 .rate-bar { width: 56px; margin: 3px 0 0 auto; background: var(--line); }
 .rate-bar span { background: var(--maple); }
+.gear-table tbody th { overflow-wrap: anywhere; }
+/* 숫자 칸의 아래까지 한 줄로 쓴다. 화면과 카드의 안쪽 여백을 뺀 폭이다. */
+.gear-owner { display: block; width: calc(100cqw - 64px); margin-top: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.gear-owner .grade { margin-left: 4px; }
+.more-gear { display: block; margin: 14px auto 0; }
 .enhancement-note { margin-top: 14px; font-size: 12px; }
 /* 표 둘을 나란히 둘 폭이 있을 때(EnhancementView.axaml.cs) */
 @container (width >= 820px) {

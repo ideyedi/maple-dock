@@ -113,6 +113,95 @@ public class EnhancementTests : StoreTests
         Assert.Equal([new PotentialCount("큐브", 1, 0)], all.Potential);
     }
 
+    /// <summary>장비별 표의 자료. 응답처럼 나중에 쓴 것부터 적는다. 웹의 enhancement.test.mjs 와 같다.</summary>
+    private static string Gear(
+        string id, string item, int? stack, string time, string name = "큐브", string grade = "에픽", string character = "나",
+        string side = "", string type = "", string date = "2026-12-21") =>
+        $$"""{"id":"{{id}}","cube_type":"{{name}}","potential_type":"{{type}}","target_item":"{{item}}","item_upgrade_result":"실패","upgrade_guarantee_count":{{stack?.ToString() ?? "null"}},"character_name":"{{character}}","date_create":"{{date}}T{{time}}+09:00","before_{{side}}potential_option":[{"value":"a","grade":"{{grade}}"}],"after_{{side}}potential_option":[{"value":"b","grade":"노멀"},{"value":"c","grade":"{{grade}}"}]}""";
+
+    private static StubTransport GearServer() => new(address => (200, (address.Resource(), address.Query("date")) switch
+    {
+        ("cube", "2026-12-21") => Page("cube",
+        [
+            Gear("1", "반지", 0, "10:00:00.000", "이벤트 큐브", "유니크"),
+            // 3회 재설정. 세 줄의 시각이 같고 먼저 적힌 줄이 나중이다.
+            Gear("4", "모자", 6, "09:00:00.991", grade: "유니크", side: "additional_"),
+            Gear("3", "모자", 5, "09:00:00.991", side: "additional_"),
+            Gear("2", "모자", 4, "09:00:00.991", side: "additional_"),
+            Gear("5", "모자", 3, "09:00:00.99", side: "additional_"),
+            Gear("6", "모자", 0, "08:00:00.000", "이벤트 큐브", "레전드리"),
+            Gear("7", "반지", 9, "07:00:00.000"),
+            Gear("8", "", 1, "06:00:00.000"),
+            Gear("9", "모자", null, "05:00:00.000", character: "가"),
+        ]),
+        ("potential", "2026-12-21") => Page("potential", [Gear("1", "모자", 7, "11:00:00.000", "", side: "additional_", type: "에디셔널 잠재능력"), Gear("2", "망토", 1, "04:00:00.000", "", "노멀", type: "잠재능력")]),
+        ("cube", "2026-12-20") => Page("cube", [Gear("10", "망토", 2, "23:00:00.000", date: "2026-12-20"), Gear("11", "신발", 8, "22:00:00.000", date: "2026-12-20")]),
+        var (kind, _) => Page(kind, []),
+    }));
+
+    [Fact]
+    public async Task 장비마다_마지막_이력의_스택과_횟수를_낸다()
+    {
+        var store = Open();
+        await Load(GearServer(), store, days: 2);
+        GearEnhancement[] today =
+        [
+            new("모자", "나", true, "에픽", 7, 5, Day),
+            // 스택이 없는 큐브를 마지막에 썼으면 앞의 스택을 이어 적지 않는다.
+            new("반지", "나", false, "유니크", null, 2, Day),
+            new("모자", "나", false, "레전드리", null, 1, Day),
+            new("모자", "가", false, "에픽", null, 1, Day),
+            new("망토", "나", false, "", 1, 1, Day),
+        ];
+        Assert.Equal(today, await store.GearEnhancementsAsync(Mine, Day, Day));
+        Assert.Equal([today[3]], await store.GearEnhancementsAsync(Mine, Day, Day, "가"));
+        Assert.Equal(
+            [.. today[..4], today[4] with { Tries = 2 }, new("신발", "나", false, "에픽", 8, 1, Day.AddDays(-1))],
+            await store.GearEnhancementsAsync(Mine, Day.AddDays(-1), Day));
+        Assert.Empty(await store.GearEnhancementsAsync(Other, Day, Day));
+    }
+
+    /// <summary>세 줄이 다음 장으로 갈려도, 원본에서 다시 뽑아도 차례가 같다.</summary>
+    [Fact]
+    public async Task 시각이_같은_세_줄은_응답에_먼저_적힌_것이_마지막이다()
+    {
+        var store = Open();
+        await Load(Server((kind, cursor) => (kind, cursor) switch
+        {
+            ("cube", null) => Page(kind, [Gear("1", "모자", 0, "09:00:00.000", grade: "유니크"), Gear("6", "반지", 6, "09:00:00.000")], "c1"),
+            ("cube", _) => Page(kind, [Gear("3", "모자", 41, "09:00:00.000"), Gear("2", "모자", 40, "09:00:00.000"), Gear("5", "반지", 5, "09:00:00.000"), Gear("4", "반지", 4, "09:00:00.000")]),
+            _ => Page(kind, []),
+        }), store);
+        GearEnhancement[] expected = [new("모자", "나", false, "유니크", null, 3, Day), new("반지", "나", false, "에픽", 6, 3, Day)];
+        Assert.Equal(expected, await store.GearEnhancementsAsync(Mine, Day, Day));
+        ForgetGear();
+        Assert.Equal(expected, await Open().GearEnhancementsAsync(Mine, Day, Day));
+    }
+
+    /// <summary>장비를 적지 않던 때의 표로 되돌린다.</summary>
+    private void ForgetGear()
+    {
+        using var old = new SqliteDatabase(File);
+        foreach (var column in new[] { "time", "item", "additional", "grade", "stack" }) old.Execute($"ALTER TABLE potential_try DROP COLUMN {column}");
+    }
+
+    [Fact]
+    public async Task 장비를_적지_않던_때의_이력도_원본에서_다시_뽑는다()
+    {
+        var store = Open();
+        await Load(GearServer(), store, days: 2);
+        var expected = await store.GearEnhancementsAsync(Mine, Day.AddDays(-1), Day);
+        ForgetGear();
+        using (var old = new SqliteDatabase(File))
+        {
+            old.Execute("INSERT INTO daily (ocid, date, level) VALUES ('ocid', '2026-12-21', 200)");
+        }
+        var reopened = Open();
+        Assert.Equal(expected, await reopened.GearEnhancementsAsync(Mine, Day.AddDays(-1), Day));
+        // 날짜별 요약까지 다시 만들지는 않는다.
+        Assert.Equal(200, Assert.Single(await reopened.HistoryAsync("ocid", Day)).Level);
+    }
+
     [Fact]
     public async Task 날짜가_맞지_않으면_0건으로_저장하지_않는다()
     {
