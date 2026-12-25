@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace MapleDock.Core.Models;
 
 /// <param name="Effect">지금 레벨의 효과.</param>
-/// <param name="NextEffect">다음 레벨의 효과. 더 올릴 수 없으면 비어 온다.</param>
+/// <param name="NextEffect">다음 레벨의 효과. 더 올릴 수 없는 스킬과 내 링크 스킬은 비어 온다.</param>
 public sealed record Skill(string Name, int Level, string? Summary, string? Effect, string? NextEffect, Uri? Icon)
 {
     internal static Skill Read(JsonElement json) => new(
