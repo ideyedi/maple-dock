@@ -83,7 +83,7 @@ function gearOf(index) {
     return { ...body, item_equipment_preset_2: two, item_equipment_preset_3: structuredClone(one) };
 }
 
-/** 가짜 넥슨의 상태. refused 는 캐릭터마다 기본 정보 대신 줄 오류 코드다. lastDay 는 브라우저의 시계로 이력과 날짜별 기록이 있는 마지막 날이다. answers 는 자료 하나(이름이 "*" 면 목록과 기본 정보 말고 모두)의 응답을 바꾼다. status 가 0 이면 끊고, wait 는 늦추는 시간이다. */
+/** 가짜 넥슨의 상태. refused 는 캐릭터마다 기본 정보 대신 줄 오류 코드다. lastDay 는 브라우저의 시계로 이력과 날짜별 기록이 있는 마지막 날이다. answers 는 자료 하나(이름이 "*" 면 목록과 기본 정보 말고 모두)의 응답을 바꾼다. 이름 뒤에 번호를 붙이면(`scheduler 3`) 그 캐릭터의 것만이다. status 가 0 이면 끊고, wait 는 늦추는 시간이다. */
 const nexon = { mode: "ok", answers: {}, refused: {}, failing: undefined, calls: [], delays: {}, cors: true, corsLook: true, list: characters, looks: [], cdn: new Map(), noImage: undefined, lastDay: undefined };
 const [keyFile, certFile] = ["key.pem", "cert.pem"].map(name => join(TEMP, name));
 execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=open.api.nexon.com", "-keyout", keyFile, "-out", certFile], { stdio: "pipe" });
@@ -113,7 +113,7 @@ const server = https.createServer({ key: fs.readFileSync(keyFile), cert: fs.read
     if (nexon.mode !== "ok") return send(400, JSON.stringify({ error: { name: nexon.mode, message: "m" } }));
     if (name === "list") return send(200, JSON.stringify({ account_list: [{ account_id: "SECRET-ACCOUNT", character_list: nexon.list }] }));
     if (name === "basic" && !date && nexon.refused[ocid]) return send(400, JSON.stringify({ error: { name: nexon.refused[ocid] } }));
-    const answer = nexon.answers[name] ?? (name === "basic" ? undefined : nexon.answers["*"]);
+    const answer = nexon.answers[`${name} ${ocid?.split("-").pop()}`] ?? nexon.answers[name] ?? (name === "basic" ? undefined : nexon.answers["*"]);
     if (answer?.status === 0) return request.socket.destroy();
     if (answer?.body) return send(answer.status ?? 200, answer.body);
     if (newsOf(name)) return send(200, JSON.stringify(newsOf(name)));
@@ -223,7 +223,7 @@ await size(1200, 800); await load(); await sleep(500);
 const first = [...urls.values()].map(url => url.slice(BASE.length)); const fonts = first.filter(url => url.includes(".ttf"));
 const fontBytes = await ev("performance.getEntriesByType('resource').filter(x => x.name.includes('.ttf')).reduce((n, x) => n + x.transferSize, 0)");
 console.log(`     첫 화면 ${first.length}건, 서체 빼고 ${Math.round((transferred - fontBytes) / 102.4) / 10}KB, 서체 ${Math.round(fontBytes / 1024)}KB`);
-ok("첫 화면은 서체 빼고 45KB 아래", transferred - fontBytes < 45 * 1024); ok("쓰지 않는 모듈은 받지 않음", !first.some(url => /character|looks|banner|faces|news|enhancement|growth|history|records|days?\b/.test(url)), first.join(" "));
+ok("첫 화면은 서체 빼고 45KB 아래", transferred - fontBytes < 45 * 1024); ok("쓰지 않는 모듈은 받지 않음", !first.some(url => /character|looks|banner|faces|news|weekly|enhancement|growth|history|records|days?\b/.test(url)), first.join(" "));
 ok("같은 파일을 두 번 받지 않음", new Set(first).size === first.length, first.join(" "));
 ok("서체 한 번", fonts.length === 1, fonts.join());
 const cached = await ev(`(async () => { const { src } = document.querySelector("script[type=module]"), read = async url => (await fetch(url, { cache: "no-store" })).headers.get("cache-control"); return JSON.stringify([await read(src), await read(src.replace(/\\/m\\/[^/]+/, "/m/0123456789abcdef"))]); })()`);
@@ -1122,6 +1122,122 @@ await later(); nexon.answers = { notice: { wait: 800 } }; await click("#refresh-
 await submit(KEY); await until(`${screen} === "character"`); await idle(); nexon.answers = { "notice-event": refuse("OPENAPI00005") }; await click("#open-news"); ok("소식을 받다 키가 거절되면 입력으로", await until(`${screen} === "key-setup" && document.querySelector("#key-error").textContent.includes("올바르지")`)); nexon.answers = {};
 await submit(KEY); await until(`${screen} === "character"`); await idle(); await click("#switcher"); await click('#worlds [data-world=""]');
 
+// 주간 보스. 캐릭터 목록은 쓰지만 받기를 누르기 전에는 부르지 않는다. 고른 것은 F5 에도 남고, 받은 일정은 이 창에만 있다.
+const weekly = {
+    part: name => `#weekly-boss [data-part=${name}]`,
+    press: name => ev(`(() => { const button = document.querySelector("${weekly.part(name)}"); button.focus(); button.click(); })()`),
+    notice: () => ev(`document.querySelector("#weekly-boss-notice").checkVisibility() ? document.querySelector("#weekly-boss-notice").textContent : ""`),
+    button: () => ev(`(x => x.checkVisibility() ? x.textContent + (x.disabled ? " 꺼짐" : "") : "")(document.querySelector("${weekly.part("fetch")}"))`),
+    isFocused: selector => ev(`document.activeElement === document.querySelector("${selector}")`),
+    open: async () => { await click("#open-weekly-boss"); await until(`${screen} === "weekly-boss" && document.querySelector("#weekly-boss").contains(document.activeElement)`); await weekly.drawn(); },
+    /** 우리 서버가 그려 줄 것까지 끝났다. */
+    drawn: async () => { for (let before = -1; before !== ours.length; await sleep(150)) before = ours.length; },
+    done: async ms => { await until(`document.querySelector("${weekly.part("fetching")}").hidden`, ms); await weekly.drawn(); },
+    fetch: async () => { await weekly.press("fetch"); await weekly.done(20000); },
+    world: async name => click(`#weekly-boss [data-world="${name}"]`),
+    /** 이름으로 고르거나 뺀다. */
+    pick: async (...indexes) => { for (const i of indexes) await ev(`[...document.querySelectorAll(".weekly-choices label")].find(x => x.querySelector(".choice-name").textContent === ${JSON.stringify(characters[i].character_name)}).click()`); await weekly.drawn(); },
+    row: i => `[...document.querySelectorAll(".weekly-row")].find(x => x.querySelector("strong").textContent === ${JSON.stringify(characters[i].character_name)})`,
+    names: () => ev(`[...document.querySelectorAll(".weekly-row strong")].map(x => x.textContent).join("|")`),
+    /** 줄 하나의 끝낸 수와 글, 흐린가. 받은 때는 뺀다. */
+    line: i => ev(`(row => row ? [row.querySelector(".weekly-count").textContent, ...[...row.querySelector(".weekly-left").children].map(x => x.textContent), ...row.classList.contains("old") ? ["흐림"] : []].join("|") : "없음")(${weekly.row(i)})`),
+    time: i => ev(`${weekly.row(i)}.querySelector(".weekly-time").textContent`),
+};
+const KEPT_LINE = "1 / 12|윌 노멀|월간 검은 마법사 하드", NOT_YET = "|아직 받지 않았습니다", STILL_RECENT = "받은 지 15분이 안 돼 다시 부르지 않았습니다.";
+const weeklyClock = await ev("window.name");
+// 1분마다 다시 세는 것은 시험이 부를 때만 돈다.
+await ev("void (window.setInterval = act => { window.tick = act; })");
+cost = await spent(weekly.open); ok("주간 보스를 여는 것만으로는 부르지 않음", cost === "0 0" && await weekly.isFocused("#weekly-boss h2") && await weekly.button() === "받기 · 호출 0건 꺼짐", `${cost} ${await weekly.button()}`);
+ok("주간 보스 줄만 골라짐", await ev(`[...document.querySelectorAll("aside [aria-current]")].map(x => x.id).join()`) === "open-weekly-boss");
+// 시험27 은 위에서 숨겨 두었다.
+ok("처음에는 아무도 고르지 않고 고르는 칸을 펼침", await text("#weekly-boss-picked") === "고른 캐릭터 0명" && await ev(`document.querySelector("#weekly-boss-picking").checkVisibility() && document.querySelectorAll(".weekly-choices input").length === 44 && !document.querySelector(".weekly-choices :checked") && document.querySelector("${weekly.part("toggle")}").ariaExpanded === "true" && document.querySelector("${weekly.part("rows")}").hidden`));
+ok("월드의 차례가 고르기와 같음", await ev(`[...document.querySelectorAll("#weekly-boss [data-world]")].map(x => x.textContent + (x.ariaPressed === "true" ? "*" : "")).join(" ")`) === "전체44* 스카니아25 루나11 크로아5 엘리시움3");
+ok("HTML 이름은 글자(주간 보스)", await ev(`!document.querySelector("#weekly-boss b, #weekly-boss li img") && [...document.querySelectorAll(".choice-name")].some(x => x.textContent === ${JSON.stringify(HTML_NAME)})`));
+await loaded(); await shot("weekly-boss-picking-1200");
+await ev(`document.querySelector('#weekly-boss [data-world="엘리시움"]').focus()`); await weekly.world("엘리시움"); ok("월드를 고르면 그 월드만, 초점은 그대로", await ev(`document.querySelectorAll(".weekly-choices input").length === 3 && document.activeElement.dataset.world === "엘리시움"`));
+cost = await spent(async () => { await weekly.press("pick-all"); await weekly.drawn(); }); ok("월드의 캐릭터를 모두 골라도 부르지 않음", cost === "0 0" && await text("#weekly-boss-picked") === "고른 캐릭터 3명" && await weekly.names() === "시험42|시험43|시험44" && await weekly.line(42) === NOT_YET && await weekly.button() === "받기 · 호출 3건", `${cost} ${await weekly.names()} ${await weekly.line(42)}`);
+await weekly.world(""); ok("월드를 옮겨도 고른 것이 남음", await ev(`document.querySelectorAll(".weekly-choices :checked").length`) === 3); await weekly.press("pick-none"); ok("모두 빼기", await text("#weekly-boss-picked") === "고른 캐릭터 0명" && await ev(`document.querySelector("${weekly.part("rows")}").hidden`));
+
+// 여덟을 받는다. 둘은 그 캐릭터만의 오류다.
+const bossOf = (name, cycle, isComplete, isRegistered = true) => ({ content_name: name, difficulty: "hard", cycle, registration_flag: String(isRegistered), complete_flag: String(isComplete) });
+const scheduleOf = (cleared, ...bosses) => ({ body: JSON.stringify({ boss_contents: bosses, weekly_boss_clear_count: cleared, weekly_boss_clear_limit_count: 12 }) });
+const EMPTY_SCHEDULE = { body: '{"daily_contents":[],"weekly_contents":[],"boss_contents":[]}' };
+nexon.answers = {
+    "scheduler 2": scheduleOf(12, bossOf("시험 보스", "bossWeekly", false)), "scheduler 5": scheduleOf(3, bossOf("시험 보스", "bossWeekly", true), bossOf("시험 월간", "bossMonthly", false)),
+    "scheduler 6": scheduleOf(2, bossOf("시험 보스", "bossWeekly", true, false)), "scheduler 7": refuse("OPENAPI00004"), "scheduler 8": refuse("OPENAPI00003"),
+};
+await weekly.pick(0, 1, 2, 3, 5, 6, 7, 8); nexon.calls.length = 0; const weeklyPosts = posted().length;
+await weekly.press("fetch"); ok("받는 동안 멈추기로 초점, 고르는 칸은 접힘", await weekly.isFocused(weekly.part("stop")) && await ev(`!document.querySelector("#weekly-boss-picking").checkVisibility() && document.querySelector("#weekly-boss progress").max === 8`) && /^\d \/ 8건$/.test(await text(weekly.part("progress-text"))) && await weekly.button() === "");
+await until(`document.querySelector("#weekly-boss progress").value >= 4`); ok("받는 동안에는 차례가 그대로", await weekly.names() === [0, 1, 2, 3, 5, 6, 7, 8].map(i => characters[i].character_name).join("|"), await weekly.names()); await shot("weekly-boss-fetching-1200"); await weekly.done(20000);
+ok("고른 캐릭터마다 일정 한 건", nexon.calls.map(call => `${call.name} ${call.ocid.split("-").pop()}`).sort().join() === [0, 1, 2, 3, 5, 6, 7, 8].map(i => `scheduler ${i}`).join(), nexon.calls.map(call => call.ocid).join());
+ok("1150ms 에 다섯 건까지(주간 보스)", nexon.calls.every((call, i) => !nexon.calls[i + 5] || nexon.calls[i + 5].at - call.at > 1000));
+ok("셋씩 모아 그림", posted().length - weeklyPosts === 3, posted().length - weeklyPosts); ok("다 받으면 받기로 초점", await weekly.isFocused(weekly.part("fetch")));
+ok("하나가 실패해도 나머지를 받고 알림", await weekly.notice() === "2명은 받지 못했습니다. 잠시 뒤 다시 눌러 주세요." && await weekly.button() === "받기 · 호출 2건", `${await weekly.notice()} ${await weekly.button()}`);
+const lines = await Promise.all([0, 1, 2, 5, 6, 7, 8].map(weekly.line)); ok("상태마다 다른 글", JSON.stringify(lines) === JSON.stringify(["|빈 응답이 왔습니다. 그날 접속하지 않은 캐릭터는 비어 올 수 있습니다.", KEPT_LINE, "12 / 12|남은 보스가 없습니다", "3 / 12|남은 주간 보스가 없습니다|월간 시험 월간 하드", "2 / 12|등록한 보스가 없습니다", "|받지 못했습니다", "|받지 못했습니다"]), JSON.stringify(lines));
+ok("남은 것이 있는 줄이 앞", await weekly.names() === ["시험1", LONG_NAME, "시험5", "시험0", "시험7", "시험8", "시험6", "시험2"].join("|"), await weekly.names());
+ok("오늘 받은 때", /^오늘 \d\d:\d\d 조회$/.test(await weekly.time(1)) && await weekly.time(7) === "", await weekly.time(1));
+const bossPosts = posted().filter(request => request.url.endsWith("/weekly-boss")).map(request => request.postData); ok("우리 서버에 키, 이름, 식별자를 보내지 않음", bossPosts.length === 3 && !bossPosts.some(body => /SECRET|시험1|[0-9a-f]{64}/.test(body) || body.includes(KEY)));
+for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 640]]) {
+    await size(w, h); await ev(`document.querySelector("#weekly-boss .scroll").scrollTop = 0; scrollTo(0, 0)`); ok(`주간 보스 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`weekly-boss-${w}`, w < 700);
+    ok(`주간 보스 ${w} 글이 잘리지 않음`, await ev(`[...document.querySelectorAll(".weekly-row span")].every(x => x.matches(".affiliation-text, .visually-hidden") || x.scrollWidth <= x.clientWidth || getComputedStyle(x).display === "inline")`));
+    ok(`주간 보스 ${w} 줄이 모두 보임`, await ev(`(list => list.scrollHeight <= list.clientHeight)(document.querySelector("${weekly.part("rows")}"))`));
+    ok(`주간 보스 ${w} 남은 보스의 자리`, await ev(`(row => row.querySelector(".weekly-left").getBoundingClientRect().top >= row.querySelector(".weekly-name").getBoundingClientRect().bottom)(${weekly.row(1)})`) === (w < 1000));
+    await click(weekly.part("toggle")); ok(`고르는 칸 ${w} 가로 스크롤 없음`, await noScroll()); if (w < 1200) await shot(`weekly-boss-picking-${w}`, w < 700); if (w < 700) { const tiny = await smallTargets(); ok(`주간 보스 ${w} 누르는 곳 32px`, tiny === "", tiny); } await click(weekly.part("toggle"));
+}
+await size(1200, 520); ok("문서는 밀리지 않음(주간 보스)", await ev("document.documentElement.scrollHeight <= innerHeight")); await size(1200, 800);
+
+// 다시 받기
+nexon.answers = {}; nexon.calls.length = 0; await weekly.fetch(); ok("다시 누르면 받지 못한 캐릭터만", nexon.calls.map(call => call.ocid.split("-").pop()).sort().join() === "7,8" && await weekly.notice() === "" && await weekly.line(7) === KEPT_LINE, `${nexon.calls.map(call => call.ocid).join()} ${await weekly.line(7)}`);
+cost = await spent(weekly.fetch); ok("15분 안에는 부르지 않고 알림(주간 보스)", cost === "0 0" && await weekly.notice() === STILL_RECENT && await weekly.button() === "받기 · 호출 0건", `${cost} ${await weekly.notice()}`);
+await later(); await ev("void window.tick()"); ok("켜 둔 채 15분이 지나면 버튼의 수가 늘고 부르지는 않음", await weekly.button() === "받기 · 호출 8건" && nexon.calls.length === 2, `${await weekly.button()} ${nexon.calls.length}`);
+nexon.answers = { "scheduler 1": EMPTY_SCHEDULE, "scheduler 7": { body: '{"boss_contents":7}' }, "scheduler 8": EMPTY_SCHEDULE, "scheduler 0": scheduleOf(1, bossOf("시험 보스", "bossWeekly", false)) }; await weekly.fetch();
+ok("비어 와도 이번 주에 받아 둔 것이 남음", await weekly.line(1) === `${KEPT_LINE}|다시 받은 것이 비어 있어 전에 받은 것을 보입니다`, await weekly.line(1));
+ok("풀리지 않으면 받아 둔 것을 두고 알림", await weekly.line(7) === `${KEPT_LINE}|받지 못했습니다` && await weekly.notice() === "1명은 받지 못했습니다. 잠시 뒤 다시 눌러 주세요.", `${await weekly.line(7)} ${await weekly.notice()}`);
+ok("비었던 것은 새로 받은 것으로", await weekly.line(0) === "1 / 12|시험 보스 하드", await weekly.line(0)); ok("비어 온 캐릭터는 15분 동안 호출에서 뺌", await weekly.button() === "받기 · 호출 1건", await weekly.button()); await shot("weekly-boss-kept-1200"); nexon.answers = {}; await weekly.fetch();
+
+// 줄을 누르면 일정 탭. 받아 둔 일정은 또 부르지 않고 보스컷에 쓰는 둘만 받는다.
+nexon.calls.length = 0; await ev(`${weekly.row(2)}.click()`); ok("줄을 누르면 그 캐릭터의 일정", await until(at("scheduler", "시험2")) && (await idle(), nexon.calls.map(call => call.name).sort().join() === "basic,stat") && await ev(`document.querySelector("#panel-scheduler").textContent.includes("윌")`), nexon.calls.map(call => call.name).join());
+ok("뒤로 가면 주간 보스의 그 줄", await move("back", `${screen} === "weekly-boss" && document.activeElement === ${weekly.row(2)}`), cost); ok("앞으로 가면 일정", await move("forward", at("scheduler", "시험2")), cost);
+await click("#switcher"); await click(`${card(9)} .pick`); await until(at("overview", "시험9")); await idle(); await open("scheduler"); await settled(); await weekly.open(); await click(weekly.part("toggle")); nexon.calls.length = 0; await weekly.pick(9);
+ok("일정 탭에서 받은 것은 부르지 않고 보임", nexon.calls.length === 0 && await weekly.line(9) === KEPT_LINE, `${nexon.calls.length} ${await weekly.line(9)}`); await click(weekly.part("toggle"));
+await click("#switcher"); await click(`${card(9)} [data-action=hide]`); await weekly.open(); ok("숨긴 캐릭터는 나오지 않음", await weekly.line(9) === "없음"); await click("#switcher"); await click(".hidden-toggle"); await click(`${card(9)} [data-action=hide]`); await weekly.open(); ok("다시 보이면 나옴", await weekly.line(9) === KEPT_LINE);
+await ev(`(() => { const other = window.open("/notices"), saved = JSON.parse(localStorage.choices); other.localStorage.setItem("choices", JSON.stringify({ ...saved, weeklyBoss: saved.weeklyBoss.slice(0, 1) })); other.close(); window.before = JSON.stringify(saved); })()`); ok("다른 창에서 바꾼 것을 따라감", await until(`document.querySelector("#weekly-boss-picked").textContent === "고른 캐릭터 1명" && document.querySelectorAll(".weekly-row").length === 1`));
+await ev(`(() => { const other = window.open("/notices"); other.localStorage.setItem("choices", window.before); other.close(); })()`); await until(`document.querySelector("#weekly-boss-picked").textContent === "고른 캐릭터 9명"`);
+
+// 우리 서버가 그리지 못했다. 받은 것은 두었다가 다시 열 때 그린다.
+await later(); await click("#switcher"); await hold("fragments/weekly-boss"); answering = ["Fetch.fulfillRequest", { responseCode: 500 }]; await weekly.open(); await weekly.fetch(); ok("그리지 못하면 있던 줄을 두고 알림", (await weekly.notice()).startsWith("화면을 그리지 못했습니다.") && await weekly.line(5) !== "없음", await weekly.notice());
+await unblock(); await click("#switcher"); cost = await spent(weekly.open); ok("다시 열면 그리기만 함(비어 온 줄은 앞의 것으로 한 번 더)", cost === "0 2" && await weekly.line(5) === KEPT_LINE, `${cost} ${await weekly.line(5)}`);
+
+// 멈추기와 멈추는 오류. 다른 화면으로 가도 이어진다.
+await later(); nexon.answers = { scheduler: { wait: 300 } }; nexon.calls.length = 0; await weekly.press("fetch"); await until(`document.querySelector("#weekly-boss progress").value >= 3`); await weekly.press("stop"); await weekly.done(); const stoppedAt = nexon.calls.length;
+ok("멈추면 남은 캐릭터부터 이어짐", stoppedAt < 9 && await weekly.notice() === "멈췄습니다. 다시 누르면 남은 캐릭터부터 이어집니다." && await weekly.isFocused(weekly.part("fetch")), `${stoppedAt} ${await weekly.notice()}`); await sleep(500); ok("멈춘 뒤에는 부르지 않음(주간 보스)", nexon.calls.length === stoppedAt);
+const leftOver = Number((await weekly.button()).match(/\d+/)[0]); nexon.calls.length = 0; await weekly.press("fetch"); await click("#switcher"); await until(`document.querySelector("${weekly.part("fetching")}").hidden`, 20000); ok("다른 화면으로 가도 이어서 받음", nexon.calls.length === leftOver && leftOver < 9 && await ev(`${screen} === "picker"`), `${nexon.calls.length} ${leftOver}`); nexon.answers = {}; await weekly.open(); ok("돌아오면 다 받아져 있음", await weekly.button() === "받기 · 호출 0건", await weekly.button());
+await later(); nexon.answers = { "scheduler 2": refuse("OPENAPI00010") }; nexon.calls.length = 0; await weekly.fetch(); ok("점검이면 나머지를 받지 않음", nexon.calls.length <= 3 && await weekly.notice() === "넥슨 점검 중입니다. 나머지는 받지 않았습니다." && await weekly.line(5) === KEPT_LINE, `${nexon.calls.length} ${await weekly.notice()}`); nexon.answers = {}; await weekly.fetch();
+await later(); nexon.answers = { "scheduler 2": scheduleOf(4, bossOf("새로 남은 보스", "bossWeekly", false)) }; await weekly.fetch(); nexon.answers = {}; nexon.calls.length = 0; await ev(`${weekly.row(2)}.click()`);
+ok("전에 그린 일정도 새로 받은 것으로 바뀜", await until(`${at("scheduler", "시험2")} && document.querySelector("#panel-scheduler").textContent.includes("새로 남은 보스")`) && nexon.calls.length === 0, nexon.calls.map(call => call.name).join()); await weekly.open();
+await later(); nexon.answers = { "scheduler 3": scheduleOf(5, bossOf("탭에서 받은 보스", "bossWeekly", false)) }; await ev(`${weekly.row(3)}.click()`); await until(`${at("scheduler", "시험3")} && document.querySelector("#panel-scheduler").textContent.includes("탭에서 받은 보스")`); nexon.answers = {};
+for (const i of [10, 11, 12, 13, 14, 15]) { await click("#switcher"); await click(`${card(i)} .pick`); await until(at("overview", `시험${i}`)); await idle(); }
+await weekly.open(); ok("일정 탭에서 새로 받은 것은 다른 캐릭터 여섯을 보고 와도 남음", await weekly.line(3) === "5 / 12|탭에서 받은 보스 하드" && await weekly.button() === "받기 · 호출 8건", `${await weekly.line(3)} ${await weekly.button()}`);
+
+// 날과 주가 바뀜. 목요일에 받고 금요일과 다음 목요일에 본다. 달이 바뀌면 월간의 글은 달라진다.
+await later(await ev("(() => { const day = 86400000, now = Date.now() + 9 * 3600000, days = Math.floor(now / day); return ((days + (7 - days % 7)) * day + 6 * 3600000 - now) / 60000; })()")); await weekly.fetch(); await click("#switcher"); await later(24 * 60); await weekly.open();
+ok("어제 받은 것은 흐리고 날을 적음", (await weekly.line(1)).startsWith("1 / 12|윌 노멀|") && (await weekly.line(1)).endsWith("흐림") && /^(\d+년 )?\d+월 \d+일 06:0\d 조회$/.test(await weekly.time(1)) && await weekly.button() === "받기 · 호출 9건", `${await weekly.line(1)} ${await weekly.time(1)}`); await shot("weekly-boss-old-1200");
+nexon.answers = { "scheduler 5": EMPTY_SCHEDULE }; await ev(`${weekly.row(5)}.click()`); await until(`${at("scheduler", "시험5")} && document.querySelector("#panel-scheduler").textContent.includes("등록된 스케줄러 항목이 없습니다")`); await idle(); nexon.answers = {}; await weekly.open();
+ok("일정 탭에서 비어 와도 이번 주에 받아 둔 것이 남음", (await weekly.line(5)).startsWith("1 / 12|윌 노멀|") && (await weekly.line(5)).endsWith("|다시 받은 것이 비어 있어 전에 받은 것을 보입니다|흐림") && await weekly.button() === "받기 · 호출 8건", `${await weekly.line(5)} ${await weekly.button()}`);
+await later(6 * 24 * 60); await ev(`window.dispatchEvent(new Event("focus"))`); await weekly.drawn(); ok("창으로 돌아왔을 때 지난주 것이면 세지 않음", await weekly.line(1) === "|이번 주가 시작되기 전에 받은 것입니다. 다시 받아 주세요.|흐림", await weekly.line(1));
+nexon.answers = { "scheduler 1": EMPTY_SCHEDULE }; await weekly.fetch(); ok("지난주 것은 빈 응답으로 바뀜", (await weekly.line(1)).startsWith("|빈 응답이 왔습니다."), await weekly.line(1)); nexon.answers = {}; await ev(`void (window.name = "${weeklyClock}")`);
+
+// F5, 목록을 받지 못했을 때, 키를 지웠을 때
+nexon.calls.length = 0; await cdp("Page.reload"); ok("주간 보스에서 F5", await until(`${screen} === "weekly-boss" && document.querySelectorAll(".weekly-row").length === 9 && !document.querySelector("#sync").ariaDisabled`) && nexon.calls.map(call => call.name).join() === "list" && await weekly.line(1) === NOT_YET && await weekly.isFocused("#weekly-boss h2"), `${nexon.calls.map(call => call.name).join()} ${await weekly.line(1)}`);
+await click("#sync"); await until(`!document.querySelector("#sync").ariaDisabled`); ok("불러오기를 눌러도 화면 그대로(주간 보스)", await ev(`${screen} === "weekly-boss" && document.querySelectorAll(".weekly-row").length === 9`));
+nexon.list = []; await click("#sync"); ok("목록이 비면 그렇다고 함", await until(`${screen} === "no-characters"`)); nexon.list = characters; await click("#sync"); ok("목록이 오면 주간 보스로 돌아옴", await until(`${screen} === "weekly-boss" && document.querySelectorAll(".weekly-row").length === 9`));
+nexon.mode = "500"; await cdp("Page.reload"); ok("목록을 받지 못하면 그 화면", await until(`${screen} === "list-failed"`)); await click("#open-weekly-boss"); ok("다시 눌러도 까닭이 남음", await ev(`${screen} === "list-failed" && document.querySelector("#list-failed").checkVisibility()`)); nexon.mode = "ok"; await click("#sync"); ok("받으면 주간 보스", await until(`${screen} === "weekly-boss" && document.querySelectorAll(".weekly-row").length === 9`));
+await weekly.fetch(); await later(); nexon.answers = { scheduler: { wait: 600 } }; await weekly.press("fetch"); await sleep(100); await forget(); await sleep(900); nexon.answers = {};
+ok("받는 동안 키를 지우면 버리고 고른 것도 지움", await ev(`${screen} === "key-setup" && !document.querySelector(".weekly-row") && JSON.parse(localStorage.choices).weeklyBoss.length === 0 && JSON.parse(localStorage.choices).main !== ""`));
+nexon.list = characters.slice(20, 24).map(character => ({ ...character, ocid: character.ocid.replace("SECRET", "SECRET-OTHER") })); await submit("another-key-for-e2e"); await until(`${screen} === "picker"`); await weekly.open(); ok("다른 계정의 키로 바꾸면 처음 상태", await text("#weekly-boss-picked") === "고른 캐릭터 0명" && await ev(`document.querySelectorAll(".weekly-choices input").length === 4`));
+await weekly.press("pick-all"); nexon.answers = { scheduler: refuse("OPENAPI00005") }; await weekly.press("fetch"); ok("받다가 키가 거절되면 입력으로(주간 보스)", await until(`${screen} === "key-setup" && document.querySelector("#key-error").textContent.includes("올바르지")`)); nexon.answers = {}; nexon.list = characters;
+await submit(KEY); await until(`${screen} === "character"`); await idle(); await click("#switcher"); await click('#worlds [data-world=""]');
+
 // 첫 목록을 받지 못했을 때
 for (const [mode, expected] of [["OPENAPI00010", "넥슨 점검 중입니다."], ["OPENAPI00007", "넥슨 API 호출량을 넘었습니다. 잠시 뒤 다시 시도해 주세요."], ["500", "넥슨 서버 오류입니다(HTTP 500)."]]) {
     nexon.mode = mode; await visit(); await sleep(100); ok(`첫 목록 ${mode}`, await until(`${screen} === "list-failed" && document.querySelector("#list-failed p").textContent === "${expected}" && document.querySelector("#library-error").textContent === ""`), await ev(screen));
@@ -1193,6 +1309,7 @@ await block("character.js"); await visit(); ok("캐릭터의 모듈이 없으면
 await ev("history.forward()"); await until(`${screen} === "enhancement"`); await cdp("Page.reload"); ok("캐릭터의 모듈이 없어도 강화 통계는 쓰고 까닭을 알림", await until(`document.querySelector("#library-error").textContent.startsWith("화면을 불러오지") && !document.querySelector("#sync").ariaDisabled`) && await ev(`${screen} === "enhancement"`)); await ev("history.back()"); await loadFailed(); ok("새로고침하면 열림", await recover(`${screen} === "character"`)); await idle();
 await block("enhancement.js"); await click("#open-enhancement"); ok("강화 통계의 모듈이 없으면 알림", await loadFailed()); ok("새로고침하면 누른 화면", await recover(`${screen} === "enhancement" && document.activeElement === document.querySelector("#enhancement h2")`));
 await block("news.js"); await click("#open-news"); ok("소식의 모듈이 없으면 알림", await loadFailed()); ok("새로고침하면 소식", await recover(`${screen} === "news" && document.activeElement === document.querySelector("#news h2")`));
+await block("weekly-boss.js"); await click("#open-weekly-boss"); ok("주간 보스의 모듈이 없으면 알림", await loadFailed()); ok("새로고침하면 주간 보스", await recover(`${screen} === "weekly-boss" && document.activeElement === document.querySelector("#weekly-boss h2")`));
 const NOT_LOADED = "화면을 불러오지 못했습니다. 네트워크를 확인하고 새로고침해 주세요.";
 for (const file of ["growth.js", "records.js", "days.js"]) {
     await block(file); await visit(); await until(at("overview", "시험30")); await idle(); await open("growth"); ok(`${file} 가 없으면 성장에만 알림`, await notice() === NOT_LOADED && await ev(`${screen} === "character"`), await notice());

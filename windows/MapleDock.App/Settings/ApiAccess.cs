@@ -75,6 +75,8 @@ internal sealed partial class ApiAccess : ObservableObject
     public async Task DeleteKeyAsync()
     {
         await keyStore.DeleteAsync();
+        settings.WeeklyBossPicks.Clear();
+        settings.Save();
         Use(null);
     }
 

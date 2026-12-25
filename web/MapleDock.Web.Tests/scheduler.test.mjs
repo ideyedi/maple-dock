@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { koreanDay } from "../MapleDock.Web/wwwroot/nexon.js";
-import { arrange, dueResponses } from "../MapleDock.Web/wwwroot/scheduler.js";
+import { arrange, dueResponses, isSameBossWeek } from "../MapleDock.Web/wwwroot/scheduler.js";
 
 const entry = (name, change) => ({ name, cycle: "bossWeekly", isRegistered: true, isDone: false, isRemaining: true, isWorth: false, ...change });
 const entries = [
@@ -64,4 +64,19 @@ test("오늘 받은 것이 없으면 탭을 열 때마다 부르고, 창으로 �
     assert.deepEqual(dueResponses({}, at("05:00"), now, { isOpening: true }), ["scheduler", "basic", "stat"]);
     assert.deepEqual(dueResponses({}, at("05:00"), now, { isOpening: false }), []);
     assert.deepEqual(dueResponses({}, at("04:55"), now, { isOpening: false }), ["scheduler", "basic", "stat"]);
+});
+
+test("일정을 주간 보스에서 받았으면 탭을 열 때 보스컷에 쓰는 것만 받는다", () => {
+    const due = (times, now, isOpening = true) => dueResponses({ scheduler: at("05:00"), ...times }, undefined, at(now), { isOpening });
+    assert.deepEqual(due({}, "05:10"), ["basic", "stat"]);
+    assert.deepEqual(due({ basic: at("01:00") }, "05:10"), ["stat"]);
+    assert.deepEqual(due({}, "05:20"), ["scheduler", "basic", "stat"]);
+    assert.deepEqual(due({}, "05:10", false), []);
+});
+
+test("주간 보스의 한 주는 한국 시각 목요일 0시에 바뀐다", () => {
+    // 날짜는 데스크톱의 WeeklyBossTests 와 같다. 2026-12-24 가 목요일이다.
+    const weekOf = day => ["2026-12-17", "2026-12-24", "2026-12-31"].filter(first => isSameBossWeek(new Date(`${day}T00:00+09:00`), new Date(`${first}T00:00+09:00`))).join();
+    assert.deepEqual(["2026-12-23", "2026-12-24", "2026-12-30", "2026-12-31", "2027-01-03"].map(weekOf), ["2026-12-17", "2026-12-24", "2026-12-24", "2026-12-31", "2026-12-31"]);
+    assert.equal(isSameBossWeek(new Date("2026-12-23T23:59:59.999+09:00"), new Date("2026-12-24T00:00+09:00")), false);
 });

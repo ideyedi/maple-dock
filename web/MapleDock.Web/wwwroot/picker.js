@@ -85,6 +85,22 @@ export function placed() {
     return { shown, hidden: showsHidden ? hidden : [] };
 }
 
+/** 월드의 목록과 그 월드에 보이는 캐릭터. 이름이 비면 전체다. 고르기 화면의 월드는 바꾸지 않는다. */
+export const arrangedIn = world => arrange(characters, { ...choices, world });
+
+export const isWeeklyBossPicked = ({ label }) => choices.weeklyBoss.has(label);
+
+/** 주간 보스에서 볼 캐릭터를 고르거나 뺀다. */
+export function pickWeeklyBoss(targets, isPicked) {
+    for (const { label } of targets) choices.weeklyBoss[isPicked ? "add" : "delete"](label);
+    saveChoices(choices);
+}
+
+export function forgetWeeklyBoss() {
+    choices.weeklyBoss.clear();
+    saveChoices(choices);
+}
+
 /** 카드에 보이는 캐릭터 그림의 주소. 직업 그림이면 없다. */
 export const lookOf = ({ label }) => looks.get(label);
 

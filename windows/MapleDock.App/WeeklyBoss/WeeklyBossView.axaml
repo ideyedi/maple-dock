@@ -1,0 +1,154 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="using:MapleDock.Core.Models"
+             xmlns:shared="using:MapleDock.App.Shared"
+             xmlns:weekly="using:MapleDock.App.WeeklyBoss"
+             x:Class="MapleDock.App.WeeklyBoss.WeeklyBossView"
+             x:DataType="weekly:WeeklyBossModel">
+  <UserControl.Styles>
+    <Style Selector="Button.row">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="16,10" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="Button.row /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+    </Style>
+    <Style Selector="Button.row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+    </Style>
+    <!-- 오늘 받은 것이 아니면 흐리게 보인다. 투명도로 낮추면 작은 글자의 대비가 모자라 색만 바꾼다. -->
+    <Style Selector="Grid.old TextBlock.value"><Setter Property="Foreground" Value="{StaticResource SecondaryBrush}" /></Style>
+    <Style Selector="TextBlock.failed"><Setter Property="Foreground" Value="{StaticResource ErrorBrush}" /></Style>
+    <!-- 남은 보스는 넓으면 끝낸 수와 받은 때 사이에, 좁으면(narrow 는 코드에서 폭을 보고 단다) 아랫줄에 쓴다. -->
+    <Style Selector="StackPanel.bosses"><Setter Property="Grid.Column" Value="2" /></Style>
+    <Style Selector="weekly|WeeklyBossView.narrow StackPanel.bosses">
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="4" />
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Margin" Value="0,6,0,0" />
+    </Style>
+    <!-- 받은 때는 해가 바뀌면 길어진다. 좁으면 끝낸 수 옆의 남은 폭을 다 쓰고 모자라면 줄을 바꾼다. -->
+    <Style Selector="TextBlock.time"><Setter Property="Grid.Column" Value="3" /></Style>
+    <Style Selector="weekly|WeeklyBossView.narrow TextBlock.time">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="TextAlignment" Value="Right" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="StackPanel.name"><Setter Property="Width" Value="170" /></Style>
+    <Style Selector="weekly|WeeklyBossView.narrow StackPanel.name"><Setter Property="Width" Value="140" /></Style>
+    <Style Selector="StackPanel.progress ProgressBar"><Setter Property="Width" Value="160" /></Style>
+    <Style Selector="weekly|WeeklyBossView.narrow StackPanel.progress ProgressBar"><Setter Property="IsVisible" Value="False" /></Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,16,16,0" MinHeight="32">
+      <WrapPanel ItemSpacing="12" VerticalAlignment="Center">
+        <TextBlock Classes="title" Text="{x:Static models:WeeklyBossText.Title}" VerticalAlignment="Center" />
+        <TextBlock Classes="muted" Text="{x:Static models:WeeklyBossText.Subtitle}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </WrapPanel>
+      <Button x:Name="FetchButton" Grid.Column="1" Classes="primary number" Content="{Binding FetchText}" Command="{Binding FetchCommand}"
+              IsVisible="{Binding !IsFetching}" VerticalAlignment="Center" />
+      <StackPanel Grid.Column="1" Classes="progress" Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsFetching}" VerticalAlignment="Center">
+        <ProgressBar Minimum="0" Maximum="{Binding Total}" Value="{Binding Finished}" MinWidth="0" Height="8"
+                     Foreground="{StaticResource MapleBrush}" Background="{StaticResource LineBrush}" VerticalAlignment="Center" />
+        <TextBlock Classes="number" Text="{Binding ProgressText}" VerticalAlignment="Center" />
+        <Button x:Name="StopButton" Content="{x:Static models:WeeklyBossText.Stop}" Command="{Binding StopCommand}" />
+      </StackPanel>
+    </Grid>
+    <Border DockPanel.Dock="Top" Classes="banner" CornerRadius="8" Margin="16,8,16,0"
+            IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock FontSize="13" Text="{Binding Notice}" TextWrapping="Wrap" />
+    </Border>
+    <Panel>
+      <ContentControl Content="{Binding EmptyGuide}" />
+      <ScrollViewer IsVisible="{Binding EmptyGuide, Converter={x:Static ObjectConverters.IsNull}}">
+        <StackPanel Margin="16" Spacing="12">
+          <Border Classes="panel" Padding="16,12">
+            <StackPanel Spacing="12">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Classes="section number" Text="{Binding PickedText}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" x:Name="PickToggle" Content="{Binding PickToggleText}" Command="{Binding TogglePickingCommand}" />
+              </Grid>
+              <StackPanel Spacing="12" IsVisible="{Binding IsPicking}">
+                <TextBlock Classes="secondary" FontSize="12" Text="{x:Static models:WeeklyBossText.PickGuide}" TextWrapping="Wrap" />
+                <WrapPanel ItemSpacing="12" LineSpacing="8">
+                  <ItemsControl ItemsSource="{Binding Worlds}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><WrapPanel ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="weekly:WeeklyBossWorldTab">
+                        <Button Classes="choice number" Classes.selected="{Binding IsSelected}" Tag="{Binding World.Name}" Click="OnSelectWorld"
+                                AutomationProperties.Name="{Binding World.AccessibleName}">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="{Binding World.Title}" />
+                            <TextBlock Classes="number" Text="{Binding World.Count}" />
+                          </StackPanel>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="PickAllButton" Content="{x:Static models:WeeklyBossText.PickAll}" Command="{Binding PickAllCommand}"><Button.CommandParameter><x:Boolean>True</x:Boolean></Button.CommandParameter></Button>
+                    <Button x:Name="PickNoneButton" Content="{x:Static models:WeeklyBossText.PickNone}" Command="{Binding PickAllCommand}"><Button.CommandParameter><x:Boolean>False</x:Boolean></Button.CommandParameter></Button>
+                  </StackPanel>
+                </WrapPanel>
+                <ItemsControl x:Name="ChoiceList" ItemsSource="{Binding Choices}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel ItemSpacing="12" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="weekly:WeeklyBossChoice">
+                      <CheckBox Width="162" IsChecked="{Binding IsPicked}" IsEnabled="{Binding CanPick}" HorizontalContentAlignment="Stretch">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                          <TextBlock Text="{Binding Character.Name}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="1" Classes="secondary number" FontSize="12" Text="{Binding LevelText}" VerticalAlignment="Center" />
+                        </Grid>
+                      </CheckBox>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="secondary" FontSize="12" Text="{x:Static models:WeeklyBossText.ManualReason}" TextWrapping="Wrap" IsVisible="{Binding HasManual}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="panel" Padding="0" ClipToBounds="True" IsVisible="{Binding Rows.Count}">
+            <ItemsControl x:Name="RowList" ItemsSource="{Binding Rows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="weekly:WeeklyBossRow">
+                  <Button Classes="row" Click="OnOpen" AutomationProperties.Name="{Binding AccessibleName}">
+                    <Grid Classes.old="{Binding Status.IsOld}" ColumnDefinitions="Auto,46,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+                      <StackPanel Classes="name" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Classes="value" Text="{Binding Character.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="secondary number" FontSize="12" Text="{Binding Affiliation}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Classes="value number" FontWeight="SemiBold" Text="{Binding Status.CountText}" VerticalAlignment="Center" />
+                      <StackPanel Classes="bosses" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Classes="value" Text="{Binding Status.RemainingText}" TextWrapping="Wrap"
+                                   IsVisible="{Binding Status.RemainingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Classes="secondary" Text="{Binding Status.Note}" TextWrapping="Wrap"
+                                   IsVisible="{Binding Status.Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Classes="value" FontSize="13" Text="{Binding Status.MonthlyText}" TextWrapping="Wrap"
+                                   IsVisible="{Binding Status.MonthlyText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Classes="failed" FontSize="12" Text="{Binding Status.AttemptText}" TextWrapping="Wrap"
+                                   IsVisible="{Binding Status.AttemptText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      </StackPanel>
+                      <TextBlock Classes="time secondary number" FontSize="12" Text="{Binding Status.FetchedText}" VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+
+          <TextBlock Classes="secondary" FontSize="12" Text="{x:Static models:WeeklyBossText.Caution}" TextWrapping="Wrap" />
+        </StackPanel>
+      </ScrollViewer>
+    </Panel>
+  </DockPanel>
+</UserControl>

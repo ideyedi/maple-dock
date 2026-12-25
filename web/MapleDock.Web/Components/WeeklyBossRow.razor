@@ -1,0 +1,43 @@
+@* 이름, 월드, 레벨은 weekly-boss.js 가 채운다. *@
+<li data-state="@((int)Status.State)" data-empty="@IsEmpty" data-unreadable="@IsUnreadable">
+    <button type="button" class="weekly-row @(Status.IsOld ? "old" : null)" data-action="open">
+        <span class="weekly-name"><strong></strong> <span class="affiliation-text secondary number"></span></span>
+        @if (Status.CountText is not null)
+        {
+            <span class="visually-hidden">@WeeklyBossText.CountName</span>
+        }
+        <span class="weekly-count number">@Status.CountText</span>
+        <span class="weekly-left">
+            @if (Status.RemainingText is not null)
+            {
+                <span>@Status.RemainingText</span>
+            }
+            @if (Status.Note is not null)
+            {
+                <span class="secondary">@Status.Note</span>
+            }
+            @if (Status.MonthlyText is not null)
+            {
+                <span class="weekly-monthly">@Status.MonthlyText</span>
+            }
+            @if (Status.AttemptText is not null)
+            {
+                <span class="error">@Status.AttemptText</span>
+            }
+        </span>
+        <span class="weekly-time secondary number">@Status.FetchedText</span>
+    </button>
+</li>
+
+@code {
+    [Parameter, EditorRequired]
+    public required WeeklyBossStatus Status { get; set; }
+
+    /// <summary>빈 응답이다. 이번 주에 받아 둔 것이 있으면 브라우저가 그것으로 되돌린다.</summary>
+    [Parameter]
+    public bool IsEmpty { get; set; }
+
+    /// <summary>풀리지 않았다. 브라우저가 앞서 받은 것으로 되돌린다.</summary>
+    [Parameter]
+    public bool IsUnreadable { get; set; }
+}

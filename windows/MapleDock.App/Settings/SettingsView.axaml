@@ -16,7 +16,7 @@
           </Grid>
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding IsConfirmingDelete}">
             <TextBlock Classes="secondary" TextWrapping="Wrap" VerticalAlignment="Center"
-                       Text="저장된 API 키를 삭제할까요? 받아 둔 캐릭터 기록은 남습니다." />
+                       Text="저장된 API 키를 삭제할까요? 주간 보스에서 고른 캐릭터도 지워지고, 받아 둔 캐릭터 기록은 남습니다." />
             <Button Grid.Column="1" Content="취소" Command="{Binding CancelDeleteCommand}" />
             <Button Grid.Column="2" Content="키 삭제" Command="{Binding DeleteCommand}" />
           </Grid>

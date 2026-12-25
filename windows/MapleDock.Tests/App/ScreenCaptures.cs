@@ -11,6 +11,7 @@ using MapleDock.App.History;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
+using MapleDock.App.WeeklyBoss;
 using MapleDock.Core.Models;
 using MapleDock.Core.Storage;
 
@@ -217,6 +218,78 @@ public class ScreenCaptures : StoreTests
             Save(window, folder, $"empty-{name}");
             window.Close();
         }
+    }
+
+    /// <summary>주간 보스에 상태마다 한 줄씩 놓고 그린다. 고르는 칸, 받는 중, 멈춘 뒤와 옥션을 옆에 연 폭도 본다.</summary>
+    [AvaloniaTheory]
+    [InlineData(1200, 800)]
+    [InlineData(1040, 680)]
+    public async Task 주간_보스_캡처(int width, int height)
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is not { Length: > 0 } root) return;
+        var folder = Path.Combine(root, $"{width}x{height}");
+        Directory.CreateDirectory(folder);
+        var now = DateTimeOffset.UtcNow;
+        var many = Json(7, Boss("스우", "hard"), Boss("가디언 엔젤 슬라임", "chaos"), Boss("루시드", "hard"), Boss("진 힐라", "normal"), Boss("윌", "normal"), Boss("이름이 긴 시험 보스 다", "extreme"), Boss("카링", "easy"), Boss("검은 마법사", "hard", "bossMonthly"));
+        (string Name, string? Body, DateTimeOffset At)[] samples =
+        [
+            ("시험다끝냄", Json(12, Boss("스우", "hard", clear: true)), now), ("시험많이남음", many, now), ("시험안받음", null, now),
+            ("WWWWWWWWWWWW", Json(3, Boss("루시드", "hard")), GameDate.Containing(now).BossWeekStart().Start), ("시험지난해", many, now.AddDays(-400)),
+            ("시험월간만", Json(5, Boss("스우", "hard", clear: true), Boss("검은 마법사", "hard", "bossMonthly")), now), ("시험빈응답", "{}", now),
+            ("시험등록없음", Json(0, Boss("스우", "hard", registered: false)), now), ("시험지난주", many, now.AddDays(-7)),
+        ];
+        var store = Open();
+        foreach (var (index, sample) in samples.Index())
+        {
+            if (sample.Body is { } body) await store.SaveLatestAsync(Stub.Utf8(body), CharacterResource.Scheduler, $"boss-{index}", sample.At);
+        }
+        var list = string.Join(",", Enumerable.Range(0, 30).Select(n =>
+            $$"""{"ocid":"boss-{{n}}","character_name":"{{(n < samples.Length ? samples[n].Name : $"시험{n}")}}","world_name":"{{(n % 5 == 4 ? "크로아" : "스카니아")}}","character_class":"비숍","character_level":{{290 - n}}}"""));
+        await store.SaveCharacterAsync(new SavedCharacter("manual", "닉네임추가", "스카니아", "비숍", 260, CharacterOrigin.Manual));
+        // 셋째 캐릭터는 실패하고, 넷째에서 잠깐 기다렸다가 점검이 된다.
+        var isBusy = true;
+        var server = new StubTransport(address => address.Resource() switch
+        {
+            "list" => (200, $$"""{"account_list":[{"account_id":"account","character_list":[{{list}}]}]}"""),
+            "character-state" when address.Query("ocid") == "boss-2" => (400, Stub.Error("OPENAPI00004")),
+            "character-state" when isBusy => (429, Stub.Error("OPENAPI00007")),
+            "character-state" => (400, Stub.Error("OPENAPI00010")),
+            _ => Server.Answer(address),
+        });
+        var settings = new AppSettings();
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), server, settings);
+        var window = new MainWindow { DataContext = app.Main, Width = width, Height = height };
+        window.Show();
+        await Settle();
+        await app.Library.SyncAccountAsync();
+        app.Main.Selected = app.PageRow(Destination.WeeklyBoss);
+        await SaveBoth("4-weekly-boss-picking");
+        settings.WeeklyBossPicks = [.. samples.Index().Select(sample => $"boss-{sample.Index}")];
+        var model = (WeeklyBossModel)app.Main.Detail!;
+        await model.LoadAsync();
+        if (model.IsPicking) model.TogglePickingCommand.Execute(null);
+        await SaveBoth("4-weekly-boss");
+        var fetching = model.FetchCommand.ExecuteAsync(null);
+        await SaveBoth("4-weekly-boss-fetching");
+        isBusy = false;
+        await fetching;
+        await SaveBoth("4-weekly-boss-stopped");
+        window.Close();
+
+        async Task SaveBoth(string name)
+        {
+            await Settle();
+            Save(window, folder, name);
+            app.Main.ToggleAuctionSplitCommand.Execute(null);
+            await Settle();
+            Save(window, folder, name + "-split");
+            app.Main.ToggleAuctionSplitCommand.Execute(null);
+        }
+
+        static string Json(int cleared, params string[] bosses) => $$"""{"boss_contents":[{{string.Join(",", bosses)}}],"weekly_boss_clear_count":{{cleared}},"weekly_boss_clear_limit_count":12}""";
+
+        static string Boss(string name, string difficulty, string cycle = "bossWeekly", bool clear = false, bool registered = true) =>
+            $$"""{"content_name":"{{name}}","difficulty":"{{difficulty}}","cycle":"{{cycle}}","registration_flag":"{{(registered ? "true" : "false")}}","complete_flag":"{{(clear ? "true" : "false")}}"}""";
     }
 
     /// <summary>계열마다 배너를 폭을 바꿔 가며 그린다. 글자와 그림이 겹치지 않는지, 글자가 배경에서 잘 읽히는지 본다.</summary>

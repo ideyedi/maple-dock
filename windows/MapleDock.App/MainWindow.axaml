@@ -14,6 +14,7 @@
         xmlns:settings="using:MapleDock.App.Settings"
         xmlns:shared="using:MapleDock.App.Shared"
         xmlns:skills="using:MapleDock.App.Skills"
+        xmlns:weekly="using:MapleDock.App.WeeklyBoss"
         x:Class="MapleDock.App.MainWindow"
         x:DataType="x:Object"
         Title="MapleDock" Icon="/MapleDock.ico" Width="1200" Height="800" MinWidth="1040" MinHeight="680"
@@ -33,6 +34,7 @@
     <DataTemplate DataType="growth:GrowthModel"><growth:GrowthView /></DataTemplate>
     <DataTemplate DataType="history:HistoryModel"><history:HistoryView /></DataTemplate>
     <DataTemplate DataType="news:NewsModel"><news:NewsView /></DataTemplate>
+    <DataTemplate DataType="weekly:WeeklyBossModel"><weekly:WeeklyBossView /></DataTemplate>
     <DataTemplate DataType="enhancement:EnhancementModel"><enhancement:EnhancementView /></DataTemplate>
     <DataTemplate DataType="settings:KeyForm"><settings:KeySetupView /></DataTemplate>
     <DataTemplate DataType="settings:SettingsModel"><settings:SettingsView /></DataTemplate>

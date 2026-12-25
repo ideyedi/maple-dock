@@ -32,6 +32,9 @@ public readonly record struct GameDate : IComparable<GameDate>
 
     public GameDate AddDays(int days) => new(date.AddDays(days));
 
+    /// <summary>이 날이 든 주간 보스의 한 주가 시작한 날. 목요일 0시에 새로 시작한다.</summary>
+    public GameDate BossWeekStart() => AddDays(-(((int)date.DayOfWeek - (int)DayOfWeek.Thursday + 7) % 7));
+
     public int CompareTo(GameDate other) => date.CompareTo(other.date);
 
     public static bool operator <(GameDate left, GameDate right) => left.CompareTo(right) < 0;

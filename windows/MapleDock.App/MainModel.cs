@@ -9,6 +9,7 @@ using MapleDock.App.News;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Update;
+using MapleDock.App.WeeklyBoss;
 using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
@@ -26,6 +27,7 @@ internal sealed partial class MainModel : ObservableObject
     private readonly BackfillRunner backfill;
     private readonly EnhancementModel enhancement;
     private readonly NewsModel news;
+    private readonly WeeklyBossModel weeklyBoss;
     private readonly CharacterPickerModel picker;
     private SidebarItem? selected;
     private bool showsHidden;
@@ -61,6 +63,7 @@ internal sealed partial class MainModel : ObservableObject
         this.backfill = backfill ?? new BackfillRunner(access, store);
         this.enhancement = enhancement ?? new EnhancementModel(access, store);
         news = new NewsModel(access);
+        weeklyBoss = new WeeklyBossModel(access, store, settings);
         Library = library;
         picker = new CharacterPickerModel(access, store, library);
         Update = update;
@@ -103,6 +106,7 @@ internal sealed partial class MainModel : ObservableObject
     public IReadOnlyList<PageItem> Pages { get; } =
     [
         new(Destination.News, "소식"),
+        new(Destination.WeeklyBoss, WeeklyBossText.Title),
         new(Destination.Enhancement, "강화 통계"),
         new(Destination.Auction, "웹 옥션"),
         new(Destination.Settings, "설정"),
@@ -228,6 +232,8 @@ internal sealed partial class MainModel : ObservableObject
     /// <summary>켜 둔 채 날짜가 바뀌었거나 오늘 갱신을 끝내지 못했으면 다시 한다. 창이 가끔 부른다.</summary>
     public async Task RefreshIfDayChangedAsync(DateTimeOffset? at = null)
     {
+        // 날이 바뀌면 부르지 않고도 오늘 것인지, 이번 주 것인지를 다시 본다.
+        if (Detail == weeklyBoss) _ = weeklyBoss.LoadAsync();
         var now = at ?? DateTimeOffset.UtcNow;
         var today = GameDate.Containing(now);
         // 아직 켜는 중이면 켜는 쪽이 한다.
@@ -251,9 +257,13 @@ internal sealed partial class MainModel : ObservableObject
         return true;
     }
 
-    /// <summary>창으로 돌아왔을 때 부른다. 일정 탭을 보고 있었으면 게임에서 달라진 것을 받는다.</summary>
-    public Task RefreshOldScheduleAsync() =>
-        !IsAuctionOpen && Detail is CharacterModel model ? model.RefreshOldScheduleAsync() : Task.CompletedTask;
+    /// <summary>창으로 돌아왔을 때 부른다. 일정 탭을 보고 있었으면 게임에서 달라진 것을 받는다. 주간 보스는 받지 않고 받아 둔 것만 다시 읽는다.</summary>
+    public Task RefreshOldScheduleAsync() => IsAuctionOpen ? Task.CompletedTask : Detail switch
+    {
+        CharacterModel model => model.RefreshOldScheduleAsync(),
+        WeeklyBossModel => weeklyBoss.LoadAsync(),
+        _ => Task.CompletedTask,
+    };
 
     /// <summary>저장된 최신 값을 하루에 한 번 뒤에서 다시 받는다. 사용자가 부른 일이 아니라 실패해도 알리지 않는다.</summary>
     private async Task RefreshOutdatedAsync(DateTimeOffset? at = null)
@@ -344,6 +354,14 @@ internal sealed partial class MainModel : ObservableObject
     {
         if (RowFor(ocid) is { } row) Selected = row;
         else Show(ocid);
+    }
+
+    /// <summary>주간 보스에서 줄을 누르면 그 캐릭터의 일정 탭을 연다.</summary>
+    [RelayCommand]
+    private void ShowSchedule(string ocid)
+    {
+        PickCharacter(ocid);
+        if (Detail is CharacterModel model) _ = model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
     }
 
     [RelayCommand]
@@ -451,11 +469,13 @@ internal sealed partial class MainModel : ObservableObject
         List<CharacterItem> hiddenShown = showsHidden ? [.. hidden.Select(Row)] : [];
         Items = [.. shown, .. hiddenShown];
         picker.Update(World, shown, hiddenShown, hidden.Count, showsHidden, ActiveCharacter?.Ocid);
+        weeklyBoss.Update(Worlds, visible);
         KeepSelection();
         // 닉네임으로 추가한 캐릭터가 계정의 캐릭터로 밝혀지면 일정을 볼 수 있다.
         if (Detail is CharacterModel model) model.IsManual = IsManual(model.Ocid);
         isRebuilding = false;
         if (Detail == picker) _ = picker.LoadImagesAsync();
+        if (Detail == weeklyBoss) _ = weeklyBoss.LoadAsync();
         OnPropertyChanged(nameof(Selected));
         NotifySwitcher();
     }
@@ -498,6 +518,11 @@ internal sealed partial class MainModel : ObservableObject
         {
             Detail = news;
             _ = news.LoadAsync();
+        }
+        else if (item is PageItem { Destination: Destination.WeeklyBoss })
+        {
+            Detail = weeklyBoss;
+            _ = weeklyBoss.LoadAsync();
         }
         else if (item is PageItem { Destination: Destination.Enhancement })
         {

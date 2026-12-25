@@ -10,15 +10,16 @@ const keyError = element("key-error");
 const syncButton = element("sync");
 const tools = element("tools");
 const libraryError = element("library-error");
-const screens = ["key-setup", "load-failed", "loading", "offline", "list-failed", "no-characters", "picker", "character", "news", "enhancement"].map(element);
+const screens = ["key-setup", "load-failed", "loading", "offline", "list-failed", "no-characters", "picker", "character", "news", "weekly-boss", "enhancement"].map(element);
 
 /** 서버는 한동안 부르지 않으면 꺼진다. 이보다 오래 다른 탭에 있다 돌아오면 미리 깨운다. */
 const AWAY = 5 * 60 * 1000;
 
-/** 캐릭터 목록이 없어도 쓰는 도구의 화면. 모듈은 처음 열 때 받아 module 에 둔다. */
+/** 도구의 화면. 모듈은 처음 열 때 받아 module 에 둔다. needsList 는 캐릭터 목록이 있어야 쓰는가다. */
 const toolScreens = {
-    news: { button: element("open-news"), load: () => import("./news.js") },
-    enhancement: { button: element("open-enhancement"), load: () => import("./enhancement.js") },
+    news: { button: element("open-news"), load: () => import("./news.js"), needsList: false },
+    "weekly-boss": { button: element("open-weekly-boss"), load: () => import("./weekly-boss.js"), needsList: true },
+    enhancement: { button: element("open-enhancement"), load: () => import("./enhancement.js"), needsList: false },
 };
 
 /** 첫 화면에는 쓰지 않는 모듈. 키가 있을 때 받는다. */
@@ -34,7 +35,8 @@ let leftAt;
 // 서체는 주소의 지문을 서버만 알아 CSS 대신 여기서 알린다. 그 글자가 화면에 나올 때 받는다.
 document.fonts.add(new FontFace("Maplestory", `url("${document.body.dataset.font}")`, { weight: "700", display: "swap" }));
 
-const isAtTool = () => document.body.dataset.screen in toolScreens;
+/** 캐릭터 목록이 없어도 쓰는 도구를 보고 있는가. */
+const isAtTool = () => toolScreens[document.body.dataset.screen]?.needsList === false;
 
 function show(id) {
     for (const screen of screens) screen.hidden = screen.id !== id;
@@ -94,12 +96,17 @@ function openPicker(world) {
 
 async function openTool(name) {
     const tool = toolScreens[name];
+    remember({ screen: name });
+    // 목록이 오면 적어 둔 자리로 간다.
+    if (tool.needsList && picker.isEmpty()) {
+        show(emptyScreen);
+        return;
+    }
     show(name);
     picker.update();
-    remember({ screen: name });
     tool.module ??= await load(tool.load());
     if (document.body.dataset.screen !== name) return;
-    if (tool.module) tool.module.open({ onRejectedKey: forgetKey });
+    if (tool.module) tool.module.open({ onRejectedKey: forgetKey, onOpen: chosen => openCharacter(chosen, "scheduler") });
     else show("load-failed");
 }
 
@@ -108,6 +115,7 @@ function openCharacter(chosen, page, day) {
     picker.setActive(chosen);
     character.open(chosen, {
         page, day,
+        schedule: toolScreens["weekly-boss"].module?.scheduleOf(chosen),
         onPage: (page, day) => remember({ screen: "character", label: chosen.label, page, day }),
         onBasic: basic => {
             picker.setBasic(chosen, basic);
@@ -147,6 +155,7 @@ async function sync() {
             showEmpty("no-characters");
         } else if (isFirst ? !isAtTool() : document.body.dataset.screen === "character" && !picker.openedCharacter()) goTo(history.state);
         else if (document.body.dataset.screen === "picker") looks.show(picker);
+        else if (document.body.dataset.screen === "weekly-boss") toolScreens["weekly-boss"].module?.show();
     } catch (error) {
         if (syncing !== mine) return;
         if (error.isKeyRejected) {
@@ -187,7 +196,7 @@ function withoutIdentifiers(response) {
     return { numbered, ocids };
 }
 
-/** 대표와 숨긴 캐릭터, 날짜별 기록은 남긴다. */
+/** 대표와 숨긴 캐릭터, 주간 보스에서 고른 캐릭터, 날짜별 기록은 남긴다. */
 function forgetKey(reason = "") {
     syncing?.abort();
     syncing = undefined;
@@ -205,9 +214,10 @@ function forgetKey(reason = "") {
     input.focus();
 }
 
-/** 키를 지우라고 했을 때. 날짜별 기록도 지운다. 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않으므로, 다른 창에서 지웠어도 창마다 한 번 더 지운다. */
+/** 키를 지우라고 했을 때. 주간 보스에서 고른 캐릭터와 날짜별 기록도 지운다. 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않으므로, 다른 창에서 지웠어도 창마다 한 번 더 지운다. */
 async function forgetAll(reason) {
     forgetKey(reason);
+    picker.forgetWeeklyBoss();
     try {
         await (await import("./days.js")).clearDays();
     } catch {
@@ -311,8 +321,8 @@ allowSaving();
 // 저장소가 막혔으면 지울 것도 없다. 남은 것이 있어도 읽을 때 한 번 더 거른다.
 dropOldDays().catch(() => {});
 if (hasKey()) {
-    if (history.state?.screen in toolScreens) openTool(history.state.screen);
     sync();
+    if (history.state?.screen in toolScreens) openTool(history.state.screen);
 } else if (document.body.dataset.screen === "load-failed") {
     // 확장 프로그램처럼 남의 스크립트가 낸 오류였다.
     show("key-setup");

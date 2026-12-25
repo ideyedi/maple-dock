@@ -75,8 +75,8 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
         RefreshIfStaleAsync(CharacterResource.Scheduler, ocid, now, cancellation, resetsDaily: true, keepsContent);
 
     /// <summary>일정과, 그 화면의 보스컷이 쓰는 레벨·스탯.</summary>
-    public Task<bool> RefreshStaleBossCutAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default) => RefreshEachAsync(
-        () => RefreshStaleSchedulerAsync(ocid, now, cancellation),
+    public Task<bool> RefreshStaleBossCutAsync(string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default, bool keepsContent = false) => RefreshEachAsync(
+        () => RefreshStaleSchedulerAsync(ocid, now, cancellation, keepsContent),
         () => RefreshIfStaleAsync(CharacterResource.Basic, ocid, now, cancellation),
         () => RefreshIfStaleAsync(CharacterResource.Stat, ocid, now, cancellation));
 

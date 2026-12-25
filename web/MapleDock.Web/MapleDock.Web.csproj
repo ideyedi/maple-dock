@@ -49,6 +49,7 @@
     <DesktopAsset Include="$(DesktopAssets)Menu/expiration.png" RelativePath="menu/expiration.png" />
     <DesktopAsset Include="$(DesktopAssets)Menu/scheduler.png" RelativePath="menu/scheduler.png" />
     <DesktopAsset Include="$(DesktopAssets)Menu/news.png" RelativePath="menu/news.png" />
+    <DesktopAsset Include="$(DesktopAssets)Menu/weekly-boss.png" RelativePath="menu/weekly-boss.png" />
     <DesktopAsset Include="$(DesktopAssets)Menu/enhancement.png" RelativePath="menu/enhancement.png" />
     <DesktopAsset Include="$(DesktopAssets)Fonts/Maplestory Bold.ttf" RelativePath="maplestory-bold.ttf" />
   </ItemGroup>

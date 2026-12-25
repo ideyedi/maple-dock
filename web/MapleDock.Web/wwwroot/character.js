@@ -54,9 +54,11 @@ let view;
 const loaded = {};
 /** 앞서 본 캐릭터가 받아 둔 것과 떼어 낸 화면. ocid 로 찾고, 본 지 오래된 것이 앞이다. 이 창의 메모리에만 있다. */
 const seen = new Map();
+/** 다른 캐릭터로 옮겨 갈 때 받아 두었던 일정. ocid 로 찾는다. 주간 보스가 쓰므로 seen 에서 밀려나도 남긴다. */
+const schedules = new Map();
 
-/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. day 가 있으면 개요와 장비는 그날의 것을 보인다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
-export function open({ ocid, name, level }, { page, day, onPage, onBasic, onRejectedKey }) {
+/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. day 가 있으면 개요와 장비는 그날의 것을 보인다. schedule 은 주간 보스에서 받은 일정이고, 더 새것이면 쓴다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
+export function open({ ocid, name, level }, { page, day, schedule, onPage, onBasic, onRejectedKey }) {
     if (view?.ocid !== ocid || !matches(view, name, level)) {
         leave();
         const last = seen.get(ocid);
@@ -77,6 +79,7 @@ export function open({ ocid, name, level }, { page, day, onPage, onBasic, onReje
         // 배너의 자리는 다시 붙은 것을 banner.js 의 ResizeObserver 가 보고 정한다.
         for (const [name, content] of Object.entries(panels)) panel(name).append(content);
     }
+    if (schedule && !(view.responses.scheduler?.time >= schedule.time)) view.responses = { ...view.responses, scheduler: schedule };
     view.day = day;
     select(page in PAGES ? page : view.page);
     focusTab();
@@ -96,20 +99,27 @@ export function close() {
     loaded.growth?.forget();
     drop();
     seen.clear();
+    schedules.clear();
 }
 
 /** 목록에서 사라진 캐릭터를 버린다. */
 export function keepOnly(ocids) {
-    for (const ocid of seen.keys()) {
-        if (!ocids.includes(ocid)) seen.delete(ocid);
+    for (const kept of [seen, schedules]) {
+        for (const ocid of kept.keys()) {
+            if (!ocids.includes(ocid)) kept.delete(ocid);
+        }
     }
     if (view && !ocids.includes(view.ocid)) drop();
 }
+
+/** 일정 탭에서 받아 둔 일정 { body, time }. 받지 않았으면 없다. */
+export const scheduleOf = ocid => (view?.ocid === ocid ? view.responses.scheduler : undefined) ?? schedules.get(ocid);
 
 /** 다른 캐릭터로 옮겨 간다. 하나라도 그렸으면 화면을 떼어 남겨 둔다. */
 function leave() {
     if (!view) return;
     const { ocid, page, responses, drawn, skills, fetching, urgent, scrolled } = view;
+    if (responses.scheduler) schedules.set(ocid, responses.scheduler);
     // 우리가 끊은 일정은 불러 본 것으로 치지 않는다. 그러지 않으면 돌아와도 15분 동안 옛 일정이 남는다.
     const scheduleTriedAt = fetching.has("scheduler") ? undefined : view.scheduleTriedAt;
     if (Object.keys(drawn).length > 0) {
@@ -347,7 +357,7 @@ const growthHandlers = {
     },
 };
 
-function addressOf(name, ocid) {
+export function addressOf(name, ocid) {
     const query = new URLSearchParams({ ocid });
     if (name === "scheduler") return `scheduler/character-state?${query}`;
     if (!name.startsWith("skill-")) return `character/${name}?${query}`;

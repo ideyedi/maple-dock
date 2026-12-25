@@ -197,6 +197,8 @@ public class DailyRefreshTests : StoreTests
         await Check(CharacterResource.SetEffect);
         await Check(CharacterResource.PetEquipment);
         await Check(CharacterResource.CashItemEquipment);
+        // 일정은 열어 본(스탯이 있는) 캐릭터의 것만 날마다 받는다.
+        await store.SaveLatestAsync(Stub.Utf8(Filled), CharacterResource.Stat, CharacterResource.Scheduler.Name, DateTimeOffset.UtcNow);
         await Check(CharacterResource.Scheduler);
 
         async Task Check<T>(CharacterResource<T> resource)
@@ -211,6 +213,18 @@ public class DailyRefreshTests : StoreTests
             Assert.Single(server.Requests);
             Assert.Contains(new OutdatedLatest(ocid, resource.Name), await store.OutdatedLatestAsync(Today.AddDays(1)));
         }
+    }
+
+    [Fact]
+    public async Task 주간_보스에서_일정만_받은_캐릭터는_날마다_부르지_않는다()
+    {
+        var store = Open();
+        await Save(store, CharacterResource.Scheduler, "a", 1);
+        await Save(store, CharacterResource.Scheduler, "b", 1);
+        await Save(store, CharacterResource.Stat, "b", 0);
+        // 오래된 값은 다른 것처럼 한 번 새로 받는다.
+        await Save(store, CharacterResource.Scheduler, "c", 40);
+        Assert.Equal([new OutdatedLatest("c", "scheduler"), new OutdatedLatest("b", "scheduler")], await store.OutdatedLatestAsync(Today));
     }
 
     [Theory]

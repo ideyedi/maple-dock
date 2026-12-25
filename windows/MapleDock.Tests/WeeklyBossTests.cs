@@ -1,0 +1,87 @@
+using MapleDock.Core.Models;
+
+namespace MapleDock.Tests;
+
+public class WeeklyBossTests
+{
+    // 2026-12-25 는 금요일이다. 주간 보스의 이번 주는 12월 24일 0시에 시작했다.
+    private static readonly DateTimeOffset Now = At("2026-12-25T15:00");
+
+    [Theory]
+    [InlineData("2026-12-23", "2026-12-17"), InlineData("2026-12-24", "2026-12-24"), InlineData("2026-12-30", "2026-12-24"), InlineData("2026-12-31", "2026-12-31"), InlineData("2027-01-03", "2026-12-31")]
+    public void 주간_보스의_한_주는_목요일에_시작한다(string day, string first) => Assert.Equal(Stub.Day(first), Stub.Day(day).BossWeekStart());
+
+    [Fact]
+    public void 등록한_주간_보스의_남은_것과_월간을_따로_적는다()
+    {
+        var status = WeeklyBossStatus.From(
+            Scheduler(7, 12, Boss("[주간] 가", "hard"), Boss("[주간] 나", "chaos", clear: true), Boss("[주간] 나", "normal"), Boss("[주간] 다", "easy", registered: false),
+                Boss("라", null), Boss("마", "extreme", "bossMonthly"), Boss("바", "easy", "bossDaily")),
+            At("2026-12-25T09:05"), Now);
+        // 한 난이도를 잡은 "나"는 다른 난이도도 뺀다. 되풀이되는 말머리는 일정 탭처럼 뗀다.
+        Assert.Equal(new WeeklyBossStatus(WeeklyBossState.Remaining, "7 / 12", "가 하드 · 라", "월간 마 익스트림", null, null, "오늘 09:05 조회", false), status);
+    }
+
+    [Fact]
+    public void 등록한_보스가_없는_것과_다_끝낸_것과_빈_응답을_가른다()
+    {
+        Check(WeeklyBossState.NotRegistered, "등록한 보스가 없습니다", "3 / 12", Scheduler(3, 12, Boss("가", registered: false), Boss("나", registered: false, clear: true)));
+        Check(WeeklyBossState.NotRegistered, "응답에 주간·월간 보스가 없습니다", null, Scheduler(0, 0, Boss("가", cycle: "bossDaily")));
+        Check(WeeklyBossState.Cleared, "남은 보스가 없습니다", "2 / 12", Scheduler(2, 12, Boss("가", clear: true), Boss("나", cycle: "bossMonthly", clear: true), Boss("다", registered: false)));
+        // 열둘을 채우면 등록한 것이 남아도 그 주에는 더 잡을 수 없다.
+        Check(WeeklyBossState.Cleared, "남은 보스가 없습니다", "12 / 12", Scheduler(12, 12, Boss("가")));
+        Check(WeeklyBossState.MonthlyRemaining, "남은 주간 보스가 없습니다", "1 / 12", Scheduler(1, 12, Boss("가", clear: true), Boss("나", cycle: "bossMonthly")));
+        Check(WeeklyBossState.MonthlyRemaining, "등록한 주간 보스가 없습니다", null, Scheduler(null, 12, Boss("나", cycle: "bossMonthly")));
+        Check(WeeklyBossState.Unknown, "빈 응답이 왔습니다. 그날 접속하지 않은 캐릭터는 비어 올 수 있습니다.", null, Scheduler(0, 12));
+        Check(WeeklyBossState.Unknown, "아직 받지 않았습니다", null, null);
+
+        static void Check(WeeklyBossState state, string note, string? count, CharacterScheduler? scheduler)
+        {
+            var status = WeeklyBossStatus.From(scheduler, Now, Now);
+            Assert.Equal((state, note, count, null), (status.State, status.Note, status.CountText, status.RemainingText));
+        }
+    }
+
+    [Fact]
+    public void 오늘_받은_것이_아니면_흐리고_이번_주가_시작되기_전의_것은_세지_않는다()
+    {
+        var scheduler = Scheduler(7, 12, Boss("가"));
+        var old = WeeklyBossStatus.From(scheduler, At("2026-12-24T00:00"), Now);
+        Assert.Equal((WeeklyBossState.Remaining, "7 / 12", true, "12월 24일 00:00 조회"), (old.State, old.CountText, old.IsOld, old.FetchedText));
+
+        // UTC 로는 같은 날이지만 한국에서는 목요일이 되기 전이다.
+        var before = WeeklyBossStatus.From(scheduler, new DateTimeOffset(2026, 12, 23, 14, 59, 0, TimeSpan.Zero), Now);
+        Assert.Equal(
+            new WeeklyBossStatus(WeeklyBossState.Unknown, null, null, null, "이번 주가 시작되기 전에 받은 것입니다. 다시 받아 주세요.", null, "12월 23일 23:59 조회", true), before);
+    }
+
+    [Fact]
+    public void 달이_바뀌기_전에_받은_월간_보스는_남았다고도_끝냈다고도_하지_않는다()
+    {
+        // 12월 31일(목)과 1월 1일은 같은 주다.
+        var (fetched, now) = (At("2026-12-31T20:00"), At("2027-01-01T10:00"));
+        var status = WeeklyBossStatus.From(Scheduler(1, 12, Boss("가"), Boss("나", cycle: "bossMonthly", clear: true)), fetched, now);
+        Assert.Equal((WeeklyBossState.Remaining, "가", "월간 보스는 달이 바뀌어 다시 받아야 압니다"), (status.State, status.RemainingText, status.MonthlyText));
+        status = WeeklyBossStatus.From(Scheduler(1, 12, Boss("가", clear: true), Boss("나", cycle: "bossMonthly")), fetched, now);
+        Assert.Equal((WeeklyBossState.Unknown, "남은 주간 보스가 없습니다"), (status.State, status.Note));
+        // 등록한 월간 보스가 없으면 달이 바뀌어도 상관없다.
+        status = WeeklyBossStatus.From(Scheduler(1, 12, Boss("가", clear: true)), fetched, now);
+        Assert.Equal((WeeklyBossState.Cleared, null), (status.State, status.MonthlyText));
+    }
+
+    [Fact]
+    public void 이번에_받지_못했으면_받아_둔_것_곁에_적는다()
+    {
+        var kept = WeeklyBossStatus.From(Scheduler(7, 12, Boss("가")), At("2026-12-24T10:00"), Now, WeeklyBossAttempt.Empty);
+        Assert.Equal(("가", "다시 받은 것이 비어 있어 전에 받은 것을 보입니다"), (kept.RemainingText, kept.AttemptText));
+        var failed = WeeklyBossStatus.From(null, default, Now, WeeklyBossAttempt.Failed);
+        Assert.Equal((WeeklyBossState.Unknown, null, "받지 못했습니다", ""), (failed.State, failed.Note, failed.AttemptText, failed.FetchedText));
+    }
+
+    private static DateTimeOffset At(string korean) => DateTimeOffset.Parse(korean + ":00+09:00");
+
+    private static SchedulerEntry Boss(string name, string? difficulty = null, string cycle = "bossWeekly", bool registered = true, bool clear = false) =>
+        new(name, null, difficulty, cycle, null, registered, null, null, null, clear);
+
+    private static CharacterScheduler Scheduler(int? cleared, int? limit, params SchedulerEntry[] bosses) => new([], [], bosses, cleared, limit);
+}

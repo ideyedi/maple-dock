@@ -1,4 +1,4 @@
-// 대표와 숨긴 캐릭터, 고른 월드. 이 브라우저에만 두고 서버로 보내지 않는다.
+// 대표와 숨긴 캐릭터, 고른 월드, 주간 보스에서 고른 캐릭터. 이 브라우저에만 두고 서버로 보내지 않는다.
 
 const STORED = "choices";
 
@@ -11,13 +11,14 @@ export function readChoices() {
         // 저장소가 막혔거나 값이 깨졌다.
     }
     const text = value => typeof value === "string" ? value : "";
-    return { world: text(saved?.world), main: text(saved?.main), hidden: new Set(Array.isArray(saved?.hidden) ? saved.hidden : []) };
+    const labels = value => new Set(Array.isArray(value) ? value : []);
+    return { world: text(saved?.world), main: text(saved?.main), hidden: labels(saved?.hidden), weeklyBoss: labels(saved?.weeklyBoss) };
 }
 
 /** 쓰지 못해도 화면은 계속 돈다. 바뀐 값은 창을 닫을 때까지 남는다. */
-export function saveChoices({ world, main, hidden }) {
+export function saveChoices({ world, main, hidden, weeklyBoss }) {
     try {
-        localStorage.setItem(STORED, JSON.stringify({ world, main, hidden: [...hidden] }));
+        localStorage.setItem(STORED, JSON.stringify({ world, main, hidden: [...hidden], weeklyBoss: [...weeklyBoss] }));
     } catch {
         // 저장소가 막혔거나 가득 찼다.
     }

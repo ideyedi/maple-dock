@@ -684,7 +684,7 @@ test("다른 창에 알리는 이름표에 키가 드러나지 않는다", async
 
 test("localStorage 에 키와 ocid 가 남지 않는다", async () => {
     const label = await labelOf(OCID);
-    saveChoices({ world: "루나", main: label, hidden: new Set([label]) });
+    saveChoices({ world: "루나", main: label, hidden: new Set([label]), weeklyBoss: new Set([label]) });
     const called = call();
     await pass(500);
     await called;

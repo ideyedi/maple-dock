@@ -596,6 +596,30 @@ public class CharacterModelTests : StoreTests
         Assert.Same(content, model.PageContent);
     }
 
+    [AvaloniaTheory]
+    [InlineData(true), InlineData(false)]
+    public async Task 날이_바뀐_뒤_비어_온_일정은_탭에_빈_것으로_보이고_이번_주의_것만_저장소에_남긴다(bool isThisWeek)
+    {
+        var store = Open();
+        var now = DateTimeOffset.UtcNow;
+        var week = GameDate.Containing(now).BossWeekStart();
+        Assert.SkipWhen(isThisWeek && week == GameDate.Containing(now), "이번 주의 첫날에는 앞날이 없다");
+        await store.SaveLatestAsync(Stub.Utf8(Boss), CharacterResource.Scheduler, "a", isThisWeek ? week.Start : week.Start.AddMinutes(-1));
+        var server = Replying(name => name == "character-state" ? (200, "{}") : null);
+        var model = await Model(server, store);
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        Assert.Equal("등록된 스케줄러 항목이 없습니다", Assert.IsType<Guide>(model.PageContent).Title);
+        Assert.StartsWith($"{now.ToLocalTime():M월 d일}", model.Subtitle);
+        Assert.Equal(!isThisWeek, (await store.LatestAsync(CharacterResource.Scheduler, "a"))!.Value.IsEmpty);
+        // 창으로 돌아와도 15분 안에는 부르지 않는다.
+        await model.RefreshOldScheduleAsync();
+        Assert.Single(Calls(server), "character-state");
+        // 새로고침을 누르면 서버 값을 따른다.
+        await model.RefreshCommand.ExecuteAsync(null);
+        Assert.True((await store.LatestAsync(CharacterResource.Scheduler, "a"))!.Value.IsEmpty);
+    }
+
     [AvaloniaFact]
     public async Task 차례를_기다리다_탭을_떠났으면_다시_열_때_일정을_받는다()
     {
