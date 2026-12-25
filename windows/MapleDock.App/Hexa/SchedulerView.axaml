@@ -63,7 +63,49 @@
                   <TextBlock FontSize="12" Foreground="{x:Static shared:ThemeBrushes.Star}" TextWrapping="Wrap" Text="{Binding HuntingText}"
                              IsVisible="{Binding HuntingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
-                             Text="{x:Static bosses:BossCutText.Doping}" />
+                             Text="{Binding DopingText}" />
+                  <Border Background="{StaticResource BackgroundBrush}" CornerRadius="8" Padding="12,8" Margin="0,4" IsVisible="{Binding HasPotions}">
+                    <StackPanel Spacing="4">
+                      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                        <TextBlock Classes="number" FontSize="12" FontWeight="SemiBold" Text="{Binding PotionText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="choice" Content="흙도핑" Click="OnPickCheap" ToolTip.Tip="세이람의 영약, 익스트림 레드·블루, 반짝이는 빨간별만 켭니다" />
+                        <Button Grid.Column="2" Classes="choice" Content="모두 끄기" Click="OnPickNone" />
+                      </Grid>
+                      <TextBlock Classes="secondary" FontSize="11" Text="따로 쓰는 것" />
+                      <ItemsControl ItemsSource="{Binding FreePotions}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel ItemSpacing="14" LineSpacing="2" /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="hexa:PotionCheck">
+                          <CheckBox IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Name}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <TextBlock FontSize="12" Text="{Binding Name}" VerticalAlignment="Center" />
+                              <TextBlock Classes="muted" FontSize="11" Text="{Binding Effect}" VerticalAlignment="Center" />
+                            </StackPanel>
+                          </CheckBox>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                      <TextBlock Classes="secondary" FontSize="11" Text="별 물약 · 비약 · 무기 제련 (합쳐서 둘까지)" Margin="0,4,0,0" />
+                      <ItemsControl ItemsSource="{Binding SlotPotions}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel ItemSpacing="14" LineSpacing="2" /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="hexa:PotionCheck">
+                          <CheckBox IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Name}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <TextBlock FontSize="12" Text="{Binding Name}" VerticalAlignment="Center" />
+                              <TextBlock Classes="muted" FontSize="11" Text="{Binding Effect}" VerticalAlignment="Center" />
+                            </StackPanel>
+                          </CheckBox>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                      <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{x:Static bosses:BossCutText.PotionRules}" ToolTip.Tip="{x:Static bosses:BossCutText.PotionSource}" />
+                    </StackPanel>
+                  </Border>
                   <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
                              Text="{x:Static bosses:BossCutText.Rate}" />
                   <WrapPanel ItemSpacing="10" LineSpacing="2">

@@ -87,6 +87,7 @@ public class SchedulerModelTests
     }
 
     private static readonly CombatState State = new(275, 95.8, 1350, 300, 45_000_000);
+    private static readonly CombatState Dosed = State with { Damage = new(4500, 360, 80) };
 
     [Fact]
     public void 필요한_전투력과_견준_결과가_칸에_보인다()
@@ -286,6 +287,81 @@ public class SchedulerModelTests
         Assert.Contains(shown.OfType<TextBlock>(), text => text.Text == "흙도핑");
         Assert.Empty(shown.Where(control => control.TranslatePoint(new(control.Bounds.Width, 0), window)!.Value.X > width).Select(control => $"{control.GetType().Name} {(control as TextBlock)?.Text}"));
         window.Close();
+    }
+
+    [Fact]
+    public void 물약을_켜고_끄면_보스컷만_바뀌고_저장된다()
+    {
+        var settings = new AppSettings();
+        var model = new SchedulerModel(Bosses, Cut(Dosed), settings);
+        var section = model.Sections.Single();
+        var before = Row(model, "진 힐라").Cut!.Rows;
+        Assert.Equal(["세이람의 영약", "익스트림 레드·블루", "반짝이는 빨간별"], On());
+        Assert.Null(settings.Potions);
+
+        section.Potions.Single(potion => potion.Name == "명예의 영약").IsOn = true;
+        Assert.Equal(["seiram", "extreme", "red-star", "honor"], settings.Potions);
+        Assert.Same(section, model.Sections.Single());
+        var after = Row(model, "진 힐라").Cut!.Rows;
+        Assert.Equal(before[0], after[0]);
+        Assert.Contains("명예의 영약", Row(model, "진 힐라").Cut!.Tip);
+
+        // 하나를 켜서 다른 것이 꺼지면 그 체크도 풀린다.
+        section.Potions.Single(potion => potion.Name == "반짝이는 파란별").IsOn = true;
+        Assert.Equal(["세이람의 영약", "익스트림 레드·블루", "명예의 영약", "반짝이는 파란별"], On());
+
+        model.PickNoneCommand.Execute(null);
+        Assert.Empty(On());
+        Assert.Equal(["노도핑"], Row(model, "진 힐라").Cut!.Rows.Select(row => row.Doping));
+        // 다른 캐릭터를 열어도 고른 그대로다.
+        Assert.DoesNotContain(new SchedulerModel(Bosses, Cut(Dosed), settings).Sections.Single().Potions, potion => potion.IsOn);
+
+        model.PickCheapCommand.Execute(null);
+        Assert.Equal(before, Row(model, "진 힐라").Cut!.Rows);
+
+        IEnumerable<string> On() => section.Potions.Where(potion => potion.IsOn).Select(potion => potion.Name);
+    }
+
+    [Fact]
+    public void 해볼_만은_고른_물약으로_가린다()
+    {
+        var boss = BossTable.Current.Find("진 힐라", "hard")!;
+        // 노도핑으로는 모자라고 흙도핑이면 되는 전투력.
+        var state = Dosed with { Power = Enumerable.Range(1000, 9000).Select(power => power * 10_000L).First(power => BossCut.Make(boss, Dosed with { Power = power }, DopingKind.Cheap, 20)!.Verdict == BossVerdict.Varies) };
+        var model = new SchedulerModel(Bosses, Cut(state), new AppSettings());
+        model.SelectBossFilterCommand.Execute(BossFilter.WorthTrying);
+        Assert.Contains("진 힐라", Shown());
+        model.PickNoneCommand.Execute(null);
+        Assert.DoesNotContain("진 힐라", Shown());
+
+        IEnumerable<string> Shown() => model.Sections.Single().Entries.Select(row => row.FullName);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(460), InlineData(1000)]
+    public void 물약의_체크_상자를_누르면_칸의_글이_바뀌고_폭을_벗어나지_않는다(int width)
+    {
+        var window = new Window { Width = width, Height = 900, Content = new SchedulerView { DataContext = new SchedulerModel(Bosses, Cut(Dosed), new AppSettings()) } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var checks = window.GetVisualDescendants().OfType<CheckBox>().Where(check => check.DataContext is PotionCheck).ToList();
+        Assert.Equal(Potion.All.Count, checks.Count);
+        Assert.Contains("내 도핑", Texts());
+        var red = checks.Single(check => check.DataContext is PotionCheck { Name: "반짝이는 빨간별" });
+        var blue = checks.Single(check => check.DataContext is PotionCheck { Name: "반짝이는 파란별" });
+        Assert.True(red.IsChecked);
+        blue.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((false, true), (red.IsChecked, blue.IsChecked));
+        // 끈 것을 다시 눌러도 이어진다.
+        red.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((true, false), (red.IsChecked, blue.IsChecked));
+        Assert.Empty(window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible && control is Button or TextBlock)
+            .Where(control => control.TranslatePoint(new(control.Bounds.Width, 0), window)!.Value.X > width).Select(control => $"{control.GetType().Name} {(control as TextBlock)?.Text}"));
+        window.Close();
+
+        IEnumerable<string?> Texts() => window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text);
     }
 
     [AvaloniaFact]

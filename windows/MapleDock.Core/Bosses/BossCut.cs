@@ -18,11 +18,20 @@ public enum DopingKind
 /// <param name="Power">전투력. 조회한 순간의 버프에 흔들리지 않는다.</param>
 public sealed record CombatState(int Level, double IgnoreDefence, int Arcane, int Authentic, long Power)
 {
+    /// <summary>물약을 하나씩 셈할 때만 쓴다. 읽지 못했으면 null 이고 물약을 고를 수 없다.</summary>
+    public DamageStats? Damage { get; init; }
+
     /// <summary>하나라도 읽지 못하면 null. 모르는 스탯을 0 으로 보고 계산하지 않는다.</summary>
     public static CombatState? From(CharacterBasic? basic, CharacterStat? stat) =>
         basic is not null && stat is { CombatPower: > 0 and var power }
         && Number(stat["방어율 무시"]) is { } ignore && Number(stat["아케인포스"]) is { } arcane && Number(stat["어센틱포스"]) is { } authentic
-            ? new CombatState(basic.Level, ignore, (int)arcane, (int)authentic, power)
+            ? new CombatState(basic.Level, ignore, (int)arcane, (int)authentic, power) { Damage = DamageOf(stat) }
+            : null;
+
+    private static DamageStats? DamageOf(CharacterStat stat) =>
+        Number(stat["공격력"]) is { } attack && Number(stat["마력"]) is { } magic && Math.Max(attack, magic) is > 0 and var used
+        && Number(stat["데미지"]) is { } damage && Number(stat["보스 몬스터 데미지"]) is { } boss && Number(stat["크리티컬 데미지"]) is { } critical
+            ? new DamageStats(used, damage + boss, critical)
             : null;
 
     private static double? Number(string? text) =>
@@ -80,15 +89,27 @@ public sealed record BossCut(long Low, long High, BossVerdict Verdict)
         [(1000, 1.19, 1.57), (3000, 1.15, 1.41), (6000, 1.13, 1.34), (15000, 1.11, 1.29), (30000, 1.11, 1.28)];
 
     /// <summary>방어율이나 포스가 크게 모자라면 null.</summary>
-    public static BossCut? Make(Boss boss, CombatState state, DopingKind doping, int limit)
+    public static BossCut? Make(Boss boss, CombatState state, DopingKind doping, int limit) =>
+        Make(boss, state, state.IgnoreDefence, power => Gain(doping, power), limit);
+
+    /// <summary>고른 물약으로 셈한다. 방어율이나 포스가 크게 모자란지는 물약 없이 본다.</summary>
+    /// <param name="state"><see cref="CombatState.Damage"/> 가 있어야 한다.</param>
+    public static BossCut? Make(Boss boss, CombatState state, IReadOnlyCollection<Potion> potions, int limit)
+    {
+        var share = Share(potions, state.Damage!, limit);
+        return Make(boss, state, Potion.IgnoreWith(potions, state.IgnoreDefence), power => Gain(share, power), limit);
+    }
+
+    private static BossCut? Make(Boss boss, CombatState state, double ignoreDefence, Func<double, double> gain, int limit)
     {
         if (Lacking(boss, state) is not null) return null;
+        state = state with { IgnoreDefence = ignoreDefence };
         var load = boss.Pace * boss.Phases.Sum(phase => phase.Hp / Rate(boss.Force, phase, state).Total);
-        var minutes = Minutes(load, state.Power / 10_000d, doping, Clears);
+        var minutes = Minutes(load, state.Power / 10_000d, gain, Clears);
         var ample = boss.Caution == BossCaution.None ? AmpleMinutes : limit / 6d;
         return new BossCut(
-            Required(load, limit, doping, Clears),
-            Required(load, limit, doping, WithFailures),
+            Required(load, limit, gain, Clears),
+            Required(load, limit, gain, WithFailures),
             minutes <= ample ? BossVerdict.Ample : minutes <= limit ? BossVerdict.Varies : minutes <= ShortMinutes ? BossVerdict.Tight : BossVerdict.Short);
     }
 
@@ -104,16 +125,27 @@ public sealed record BossCut(long Low, long High, BossVerdict Verdict)
         return null;
     }
 
-    private static double Minutes(double load, double power, DopingKind doping, (double Scale, double Growth) fit) =>
-        Math.Exp(fit.Scale) * load / 6000 / Gain(doping, power) / Math.Pow(power / 6000, fit.Growth);
+    private static double Minutes(double load, double power, Func<double, double> gain, (double Scale, double Growth) fit) =>
+        Math.Exp(fit.Scale) * load / 6000 / gain(power) / Math.Pow(power / 6000, fit.Growth);
 
     /// <summary>도핑의 효과가 전투력에 따라 조금씩 달라 되풀이해 맞춘다. 돌려준 값이면 제한 시간 안이 되게 올린다.</summary>
-    private static long Required(double load, int limit, DopingKind doping, (double Scale, double Growth) fit)
+    private static long Required(double load, int limit, Func<double, double> gain, (double Scale, double Growth) fit)
     {
         var power = 6000d;
-        for (var round = 0; round < 30; round++) power = 6000 * Math.Pow(Math.Exp(fit.Scale) * load / 6000 / Gain(doping, power) / limit, 1 / fit.Growth);
+        for (var round = 0; round < 30; round++) power = 6000 * Math.Pow(Math.Exp(fit.Scale) * load / 6000 / gain(power) / limit, 1 / fit.Growth);
         return (long)Math.Ceiling(power * 10_000);
     }
+
+    /// <summary>
+    /// 고른 물약의 효과가 흙도핑의 몇 배인가(로그). 흙도핑 값에 맞춰, 흙도핑만 켜면 흙도핑과 똑같이 나온다.
+    /// 전투력이 오를수록 효과가 주는 것도 흙도핑을 따른다.
+    /// </summary>
+    internal static double Share(IReadOnlyCollection<Potion> potions, DamageStats stats, int limit) =>
+        Math.Log(Potion.Gain(potions, stats, limit)) / Math.Log(Potion.Gain(Potion.Of(Potion.Cheap), stats, limit));
+
+    /// <summary>방어율 무시를 뺀 물약의 효과.</summary>
+    /// <param name="power">전투력(만).</param>
+    internal static double Gain(double share, double power) => Math.Pow(Gain(DopingKind.Cheap, power), share);
 
     /// <param name="power">전투력(만).</param>
     internal static double Gain(DopingKind doping, double power)

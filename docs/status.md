@@ -27,6 +27,7 @@
 웹을 맡은 쪽에 (2026-12-24):
 
 - **일정 탭이 바뀌었다:** 보스 칸이 얼굴 그림이 있는 프로필 모양이 되고(`Shared/BossArt.cs`, `SchedulerView.axaml`), "남은 보스" 필터가 생겼다.
+- **보스컷의 물약을 하나씩 고른다(2026-12-26):** 데스크톱의 일정 탭에만 넣었다. 셈(`Potion`)과 문구(`BossCutText.PotionRules`, `PotionSource`)는 Core 에 있고, 웹은 `BossCutModel.With` 를 부르기 전까지 흙도핑 그대로다.
 - **보스컷, 만료일, 일정 이름, 장비 규칙을 Core 로 옮겼다:** 이제 웹에서 써도 된다. 데스크톱의 화면은 그대로다.
   - 보스컷: `BossCutModel`(칸에 적을 말과 결과), `BossCutText`(설명과 출처), 남은 보스는 `CharacterScheduler.RemainingBosses()`. 색은 `BossVerdict` 를 보고 웹에서 정한다. 보스컷을 보이는 화면에는 `BossCutText` 의 설명과 출처를 모두 둔다. `BossCutModel` 에 넘기는 조회 시각은 적힌 시간대 그대로 보이므로, 서버에서는 한국 시각으로 바꿔 넘긴다.
   - 만료: `ItemExpiry` 의 `BadgeText`, `DateText`, `DaysLeft` 와 `ExpirationItem.Urgency`. 서버의 시간대와 관계없이 한국 시각이다.

@@ -19,7 +19,7 @@ public enum BossFilter
     Daily,
     /// <summary>아직 잡지 않은 보스.</summary>
     Remaining,
-    /// <summary>아직 잡지 않은 보스 가운데 흙도핑이면 필요 전투력이 되는 것.</summary>
+    /// <summary>아직 잡지 않은 보스 가운데 고른 물약이면 필요 전투력이 되는 것.</summary>
     WorthTrying,
 }
 
@@ -71,10 +71,34 @@ internal sealed record SchedulerEntryRow(
 internal sealed partial class SchedulerCell(SchedulerEntry entry, SchedulerEntryRow row) : ObservableObject
 {
     public SchedulerEntry Entry => entry;
-    public SchedulerEntryRow Row => row;
+
+    /// <summary>물약을 바꾸면 보스컷만 다른 줄로 바뀐다.</summary>
+    [ObservableProperty]
+    public partial SchedulerEntryRow Row { get; set; } = row;
 
     [ObservableProperty]
     public partial bool IsShown { get; set; }
+}
+
+/// <summary>물약 하나의 체크 상자. 하나를 켜면 다른 것이 꺼지기도 하므로 켜졌는지는 모델이 정한다.</summary>
+internal sealed class PotionCheck(Potion potion, Action<string> toggle) : ObservableObject
+{
+    private bool isOn;
+
+    public string Name => potion.Name;
+    public string Effect => potion.Effect;
+    public bool TakesSlot => potion.TakesSlot;
+
+    public bool IsOn
+    {
+        get => isOn;
+        set
+        {
+            if (value != isOn) toggle(potion.Id);
+        }
+    }
+
+    public void Show(IReadOnlyList<string> picked) => SetProperty(ref isOn, picked.Contains(potion.Id), nameof(IsOn));
 }
 
 internal sealed partial class SchedulerSectionModel : ObservableObject
@@ -85,6 +109,15 @@ internal sealed partial class SchedulerSectionModel : ObservableObject
     public bool ShowsBossFilters { get; init; }
     public BossCutModel? Cut { get; init; }
     public string? HuntingText { get; init; }
+    /// <summary>고를 수 있는 물약. 스탯을 읽지 못했으면 비어 있고 흙도핑으로 보인다.</summary>
+    public IReadOnlyList<PotionCheck> Potions { get; init; } = [];
+    public IEnumerable<PotionCheck> FreePotions => Potions.Where(potion => !potion.TakesSlot);
+    public IEnumerable<PotionCheck> SlotPotions => Potions.Where(potion => potion.TakesSlot);
+    public bool HasPotions => Potions.Count > 0;
+    public string DopingText => HasPotions ? BossCutText.PickedDoping : BossCutText.Doping;
+
+    [ObservableProperty]
+    public partial string? PotionText { get; set; }
 
     [ObservableProperty]
     public partial IReadOnlyList<BossFilterTab> BossFilters { get; set; } = [];
@@ -129,6 +162,7 @@ internal sealed partial class SchedulerModel : ObservableObject
     ];
 
     private readonly AppSettings settings;
+    private readonly IReadOnlyList<PotionCheck> potions;
     private CharacterScheduler scheduler;
     private BossCutModel? cut;
     /// <summary>거르기 전의 묶음.</summary>
@@ -169,6 +203,7 @@ internal sealed partial class SchedulerModel : ObservableObject
     public SchedulerModel(CharacterScheduler scheduler, BossCutModel? cut, AppSettings settings, string? huntingText = null)
     {
         this.settings = settings;
+        potions = [.. Potion.All.Select(potion => new PotionCheck(potion, id => Pick(Potion.Toggle(Picked, id))))];
         Update(scheduler, cut, huntingText);
     }
 
@@ -177,7 +212,9 @@ internal sealed partial class SchedulerModel : ObservableObject
     public void Update(CharacterScheduler scheduler, BossCutModel? cut, string? huntingText = null)
     {
         this.scheduler = scheduler;
+        cut = cut?.With(Potion.Of(Picked));
         this.cut = cut;
+        foreach (var potion in potions) potion.Show(Picked);
         OnPropertyChanged(nameof(HasBossCut));
         CrystalSummary = scheduler.WeeklyBossClearCount is { } cleared && scheduler.WeeklyBossClearLimitCount is { } limit and > 0
             ? $"주간 보스 결정석 {cleared} / {limit}"
@@ -186,8 +223,34 @@ internal sealed partial class SchedulerModel : ObservableObject
         [
             Section("일일 콘텐츠", scheduler.Daily),
             Section("주간 콘텐츠", scheduler.Weekly),
-            new SchedulerSectionModel { Title = "보스", Cells = Cells(scheduler.Boss, cut), ShowsBossFilters = true, Cut = cut, HuntingText = huntingText },
+            new SchedulerSectionModel
+            {
+                Title = "보스", Cells = Cells(scheduler.Boss, cut), ShowsBossFilters = true, Cut = cut, HuntingText = huntingText,
+                Potions = cut is { CanPickPotions: true } ? potions : [], PotionText = cut?.PotionText,
+            },
         ];
+        Filter();
+    }
+
+    /// <summary>켠 물약. 모든 캐릭터가 함께 쓴다.</summary>
+    private IReadOnlyList<string> Picked => settings.Potions ?? Potion.Cheap;
+
+    [RelayCommand]
+    private void PickCheap() => Pick(Potion.Cheap);
+
+    [RelayCommand]
+    private void PickNone() => Pick([]);
+
+    private void Pick(IReadOnlyList<string> ids)
+    {
+        settings.Potions = [.. ids];
+        settings.Save();
+        cut = cut?.With(Potion.Of(ids));
+        foreach (var potion in potions) potion.Show(ids);
+        var boss = sections.Single(section => section.ShowsBossFilters);
+        boss.PotionText = cut?.PotionText;
+        var names = SchedulerNames.Shorten(boss.Cells.Select(cell => cell.Entry.Name));
+        foreach (var cell in boss.Cells) cell.Row = SchedulerEntryRow.From(cell.Entry, names, cut?.Cell(cell.Entry));
         Filter();
     }
 
