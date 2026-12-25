@@ -39,6 +39,9 @@ internal static class Fragments
     /// 본문이 4MiB 면 한꺼번에 넷을 그리다 메모리(512MB)가 모자랐다.</summary>
     public const int MaxRecordsBody = 2 * MaxBody, MaxRecordsObjects = 20_000, MaxRecordsEscapes = 60_000;
 
+    /// <summary>날짜별 기록은 풀고 그리는 동안 본문의 수십 배를 잠깐 쓴다. 넷이 겹치면 메모리(512MB)가 모자라 하나씩 한다. CPU 가 하나라 나눠 해도 빨라지지 않는다.</summary>
+    internal static readonly SemaphoreSlim RecordsGate = new(1);
+
     public static void MapFragments(this IEndpointRouteBuilder app)
     {
         app.MapPost("/fragments/characters", (HttpRequest request) => RenderAsync(request, body =>
@@ -219,12 +222,13 @@ internal static class Fragments
             var basic = Decode(CharacterResource.Basic, CharacterResponses.Read(body).Basic);
             if (HistoryModel.Read(body, GameDate.LatestRecorded(DateTimeOffset.UtcNow)) is not { } model) return RefuseTooLarge();
             return new RazorComponentResult<HistoryPage>(new { Basic = basic, Model = model });
-        }, MaxRecordsBody, MaxRecordsObjects, MaxRecordsEscapes));
+        }, MaxRecordsBody, MaxRecordsObjects, MaxRecordsEscapes, RecordsGate));
 
         app.MapSkillFragments();
     }
 
-    internal static async Task<IResult> RenderAsync(HttpRequest request, Func<byte[], IResult> render, int maxBody = MaxBody, int maxObjects = MaxObjects, int maxEscapes = MaxEscapes)
+    /// <param name="gate">있으면 풀고 그리는 것을 하나씩 한다.</param>
+    internal static async Task<IResult> RenderAsync(HttpRequest request, Func<byte[], IResult> render, int maxBody = MaxBody, int maxObjects = MaxObjects, int maxEscapes = MaxEscapes, SemaphoreSlim? gate = null)
     {
         request.HttpContext.Response.Headers.CacheControl = "no-store";
         // 다른 사이트가 폼으로 보낼 수 없는 형식만 받는다.
@@ -233,13 +237,33 @@ internal static class Fragments
         try
         {
             if (await ReadBodyAsync(request, maxBody) is not { } body || body.AsSpan().Count((byte)'{') > maxObjects || body.AsSpan().CountAny("+&<>'\\"u8) > maxEscapes) return RefuseTooLarge();
-            return render(body);
+            return gate is null ? render(body) : await DrawAsync(gate, request.HttpContext, () => render(body));
         }
         // 압축이 깨졌으면 InvalidDataException 이다.
         catch (Exception error) when (error is JsonException or InvalidDataException)
         {
             return Refuse(StatusCodes.Status400BadRequest, "응답을 해석하지 못했습니다.");
         }
+    }
+
+    /// <summary>차례를 기다려 메모리에 그려 둔다. 보내는 동안은 막지 않아, 받는 것이 느린 사람을 다른 사람이 기다리지 않는다.</summary>
+    private static async Task<IResult> DrawAsync(SemaphoreSlim gate, HttpContext context, Func<IResult> render)
+    {
+        var response = context.Response;
+        var body = response.Body;
+        var html = new MemoryStream();
+        await gate.WaitAsync(context.RequestAborted);
+        try
+        {
+            response.Body = html;
+            await render().ExecuteAsync(context);
+        }
+        finally
+        {
+            response.Body = body;
+            gate.Release();
+        }
+        return Results.Bytes(html.GetBuffer().AsMemory(0, (int)html.Length), response.ContentType);
     }
 
     /// <summary>압축해 보내면 푼 것을 센다. 푸는 만큼만 읽어, 작게 압축한 큰 본문도 한도에서 멈춘다. 너무 크면 null.</summary>
