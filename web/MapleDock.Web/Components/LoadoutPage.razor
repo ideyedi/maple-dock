@@ -59,7 +59,7 @@
                                                 <th scope="row">@row.Name</th>
                                                 @foreach (var cell in row.Cells)
                                                 {
-                                                    <td class="number @(cell.IsActive ? "active" : null) @(cell.IsZero ? "zero" : null)">@cell.Level</td>
+                                                    <td class="number @(cell.IsActive ? "active" : null) @(cell.IsZero ? "secondary" : null)">@cell.Level</td>
                                                 }
                                                 <td class="secondary">@row.Increase</td>
                                             </tr>

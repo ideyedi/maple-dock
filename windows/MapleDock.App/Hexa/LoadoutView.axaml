@@ -16,7 +16,6 @@
     <Style Selector="TextBlock.remaining"><Setter Property="Foreground" Value="{StaticResource MapleBrush}" /></Style>
     <Style Selector="Border.level"><Setter Property="Width" Value="48" /></Style>
     <Style Selector="Border.level.active"><Setter Property="Background" Value="{StaticResource RaisedBrush}" /></Style>
-    <Style Selector="TextBlock.zero"><Setter Property="Foreground" Value="{StaticResource MutedBrush}" /></Style>
     <Style Selector="Border.ability">
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="BorderBrush" Value="Transparent" />
@@ -95,7 +94,7 @@
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="models:HyperStatCell">
                             <Border Classes="level" Classes.active="{Binding IsActive}">
-                              <TextBlock Classes="number" Classes.zero="{Binding IsZero}" Text="{Binding Level}"
+                              <TextBlock Classes="number" Classes.secondary="{Binding IsZero}" Text="{Binding Level}"
                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                           </DataTemplate>

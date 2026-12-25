@@ -37,7 +37,7 @@ const PORTED = [
     ["windows/MapleDock.App/Hexa/ExpirationView.axaml", "f9b967fcc515e5fd", "Components/ExpirationPage.razor, wwwroot/app.css: 만료의 화면"],
     ["windows/MapleDock.App/Hexa/HexaModel.cs", "853b06f3e278f07b", "Components/HexaPage.razor: HEXA 의 구역"],
     ["windows/MapleDock.App/Hexa/HexaView.axaml", "dcfb8a3384e73d50", "Components/HexaPage.razor, wwwroot/app.css: HEXA 의 화면"],
-    ["windows/MapleDock.App/Hexa/LoadoutView.axaml", "9323df850dcc2791", "Components/LoadoutPage.razor, wwwroot/app.css: 세팅의 화면"],
+    ["windows/MapleDock.App/Hexa/LoadoutView.axaml", "4fbd72a9c575583d", "Components/LoadoutPage.razor, wwwroot/app.css: 세팅의 화면"],
     ["windows/MapleDock.App/Hexa/LoadoutView.axaml.cs", "7fe183c1c42950b9", "wwwroot/app.css: 상승량을 이름 아래로 내리는 폭"],
     ["windows/MapleDock.App/Hexa/SchedulerModel.cs", "af2a6b179623371f", "wwwroot/scheduler.js, Components/SchedulerPage.razor: 거르기와 끝낸 수"],
     ["windows/MapleDock.App/Hexa/SchedulerView.axaml", "e4634ccd6aae23dd", "Components/SchedulerPage.razor, wwwroot/app.css: 일정의 화면"],

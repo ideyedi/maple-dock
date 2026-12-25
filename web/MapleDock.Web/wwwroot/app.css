@@ -436,7 +436,6 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .hyper thead > tr > * { border-bottom: 1px solid var(--line); color: var(--secondary); font-size: 12px; }
 .hyper .active { background: var(--raised); }
 .hyper thead .active { border-radius: 8px 8px 0 0; }
-.hyper .zero { color: var(--muted); }
 .loadout-card { width: 280px; }
 .loadout-card.active { box-shadow: inset 0 0 0 1px var(--maple); }
 .loadout-card > .tile-line { gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }

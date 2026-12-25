@@ -65,7 +65,7 @@ public sealed class LoadoutTests(WebApplicationFactory<Program> factory) : Fragm
         Assert.Equal(["프리셋 1 남은 포인트 1,234", "프리셋 2 적용 중 남은 포인트 0", "프리셋 3"], Values(text, "<li class=\"number [^>]*>((?s:.*?))</li>").Select(Words));
         Assert.Equal(["남은 포인트 1,234"], Values(text, "<p class=\"warning\">([^<]*)<"));
         // 적용 중인 칸과 올리지 않은 칸.
-        Assert.Equal(["zero", "active", "zero", "", "active zero", "zero"], Values(text, "<td class=\"number ([^\"]*)\">\\d").Select(kind => kind.Trim()));
+        Assert.Equal(["secondary", "active", "secondary", "", "active secondary", "secondary"], Values(text, "<td class=\"number ([^\"]*)\">\\d").Select(kind => kind.Trim()));
     }
 
     [Fact]
