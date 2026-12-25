@@ -1,5 +1,6 @@
 using MapleDock.App.Characters;
 using MapleDock.App.Equipment;
+using MapleDock.App.Hexa;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
@@ -325,6 +326,35 @@ public class MainModelTests : StoreTests
         await store.SaveLatestAsync(Stub.Utf8(Stub.FixtureText("item-equipment")), Core.Models.CharacterResource.ItemEquipment, model.Ocid, DateTimeOffset.UtcNow.AddMinutes(1));
         await model.ReloadAsync();
         Assert.NotSame(page, Assert.IsType<EquipmentModel>(model.PageContent));
+    }
+
+    [Fact]
+    public async Task 일정에서_고른_필터는_캐릭터를_옮기거나_다시_켜도_남는다()
+    {
+        const string bosses = """{"boss_contents":[{"content_name":"진 힐라","content_difficulty":"hard","is_registered":true}]}""";
+        var server = new StubTransport(address => address.Resource() == "character-state" ? (200, bosses) : Server.Answer(address));
+        var path = File + ".json";
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server, AppSettings.Load(path));
+        await app.Main.OpenAsync();
+        var first = await Schedule(app, "시험하나");
+        first.RegisteredOnly = true;
+        first.SelectBossFilterCommand.Execute(BossFilter.WorthTrying);
+        Assert.Equal((true, BossFilter.WorthTrying), Picked(await Schedule(app, "시험둘")));
+
+        app = new TestApp(Open(), new MemoryKeyStore("dummy"), server, AppSettings.Load(path));
+        await app.Main.OpenAsync();
+        Assert.Equal((true, BossFilter.WorthTrying), Picked(await Schedule(app, "시험하나")));
+
+        static (bool, BossFilter) Picked(SchedulerModel schedule) => (schedule.RegisteredOnly, schedule.BossFilter);
+
+        static async Task<SchedulerModel> Schedule(TestApp app, string name)
+        {
+            app.Main.Selected = app.Row(name);
+            var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+            await Until(() => model.Overview is OverviewModel && !model.IsRefreshing);
+            await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+            return Assert.IsType<SchedulerModel>(model.PageContent);
+        }
     }
 
     [Fact]

@@ -84,6 +84,9 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     public bool HasAuction => AuctionCommand is not null;
 
+    /// <summary>일정 탭에서 고른 필터를 두는 곳.</summary>
+    public AppSettings Settings { get; init; } = new();
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle), nameof(ActiveBasic), nameof(Overview), nameof(PageContent), nameof(Banner))]
     public partial LatestSnapshot<CharacterBasic>? Basic { get; private set; }
@@ -546,10 +549,10 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         async () => Basic = await store.LatestAsync(CharacterResource.Basic, ocid),
         async () => Stat = await store.LatestAsync(CharacterResource.Stat, ocid));
 
-    /// <summary>스탯을 새로 받아도 고른 필터가 남게, 보이던 화면이 있으면 내용만 바꾼다.</summary>
+    /// <summary>일정이나 스탯을 새로 받아도 보던 자리가 남게, 보이던 화면이 있으면 내용만 바꾼다.</summary>
     private SchedulerModel ShowScheduler(CharacterScheduler scheduler)
     {
-        if (!pages.TryGetValue(CharacterPage.Scheduler, out var kept) || kept.Content is not SchedulerModel shown) return new SchedulerModel(scheduler, BossCut());
+        if (!pages.TryGetValue(CharacterPage.Scheduler, out var kept) || kept.Content is not SchedulerModel shown) return new SchedulerModel(scheduler, BossCut(), Settings);
         shown.Update(scheduler, BossCut());
         return shown;
     }

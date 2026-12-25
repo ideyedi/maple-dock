@@ -480,7 +480,7 @@ internal sealed partial class MainModel : ObservableObject
     {
         Close();
         lastOcid = ocid;
-        var model = new CharacterModel(ocid, access, store, backfill) { AuctionCommand = ToggleAuctionSplitCommand };
+        var model = new CharacterModel(ocid, access, store, backfill) { AuctionCommand = ToggleAuctionSplitCommand, Settings = settings };
         // 기본 정보를 새로 받으면 사이드바의 레벨·이름도 따라간다.
         model.PropertyChanged += (_, change) =>
         {
