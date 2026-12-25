@@ -10,14 +10,17 @@ const DAILY = ["basic", "stat", "item-equipment"];
 const DETAILS = ["symbol-equipment", "hexamatrix", "hexamatrix-stat"];
 const numbered = (name, count) => Array.from({ length: count }, (_, index) => `${name}_${index + 1}`);
 const each = (fields, items) => Object.fromEntries(fields.map(field => [field, items]));
-const GEAR = ["item_equipment_slot", "item_name", "starforce", ...["potential_option", "additional_potential_option"].flatMap(name => [`${name}_grade`, ...numbered(name, 3)])];
+const GEAR = ["item_equipment_slot", "item_name", "starforce", "item_add_option", "special_ring_level", ...["potential_option", "additional_potential_option"].flatMap(name => [`${name}_grade`, ...numbered(name, 3)])];
 const HEXA_STAT = ["main_stat_name", "main_stat_level", "sub_stat_name_1", "sub_stat_level_1", "sub_stat_name_2", "sub_stat_level_2"];
-/** 응답마다 남기는 필드. 목록이면 그 항목에서 남기는 필드도 적는다. 바꾸면 days.js 의 VERSION 을 올린다. */
+const POWER = "전투력";
+/** 견줄 스탯. Core 의 StatText.Kept 와 같다. */
+const STATS = ["STR", "DEX", "INT", "LUK", "HP", "공격력", "마력", "데미지", "보스 몬스터 데미지", "최종 데미지", "크리티컬 데미지", "방어율 무시", "크리티컬 확률", "속성 내성 무시", "상태이상 추가 데미지", "재사용 대기시간 감소 (초)", "재사용 대기시간 감소 (%)"];
+/** 응답마다 남기는 필드. 목록이면 그 항목에서 남기는 필드도 적는다. */
 const KEPT = {
     "basic": each(["character_level", "character_exp_rate"]),
     "stat": { final_stat: ["stat_name", "stat_value"] },
     "item-equipment": { ...each(["preset_no"]), ...each(numbered("item_equipment_preset", 3), GEAR) },
-    "symbol-equipment": { symbol: ["symbol_name", "symbol_level"] },
+    "symbol-equipment": { symbol: ["symbol_name", "symbol_level", "symbol_authentic_spectrum"] },
     "hexamatrix": { character_hexa_core_equipment: ["hexa_core_name", "hexa_core_level"] },
     "hexamatrix-stat": each(["character_hexa_stat_core", ...[2, 3, 4].map(number => `character_hexa_stat_core_${number}`)], HEXA_STAT),
 };
@@ -25,19 +28,30 @@ const KEPT = {
 /** 응답에서 기록에 남길 것만 뽑는다. 이름은 Core 가 그대로 읽게 넥슨의 것을 쓴다. 없는 값도 null 로 적어, 이름이 있으면 받은 것이다. */
 export function shrink(name, body) {
     const response = JSON.parse(body);
-    return Object.fromEntries(Object.entries(KEPT[name]).map(([field, parts]) => [field, parts ? pick(response[field], parts) : response[field] ?? null]));
+    const kept = Object.fromEntries(Object.entries(KEPT[name]).map(([field, parts]) => [field, parts ? pick(response[field], parts) : response[field] ?? null]));
+    if (name !== "stat") return kept;
+    // 견줄 스탯은 stats 에 따로 둔다. 이것을 모르는 옛 코드는 final_stat 을 통째로 성장 조각에 보내, 함께 두면 300일쯤에서 한도를 넘는다.
+    const only = names => kept.final_stat?.filter(stat => names.includes(stat.stat_name)) ?? null;
+    return { final_stat: only([POWER]), stats: only(STATS) };
 }
 
 function pick(items, fields) {
     if (!Array.isArray(items) || items.some(item => typeof item !== "object")) return null;
-    // 스탯은 전투력만 쓴다. 모두 두면 우리 서버로 보내는 본문이 몇 배가 된다.
-    return items.filter(item => item && (!("stat_name" in item) || item.stat_name === "전투력"))
-        .map(item => Object.fromEntries(fields.map(field => [field, item[field] ?? null])));
+    return items.filter(Boolean).map(item => Object.fromEntries(fields.map(field => [field, field === "item_add_option" ? withoutZeros(item[field]) : item[field] ?? null])));
 }
 
-const hasReceived = (day, name) => Object.keys(KEPT[name])[0] in day;
+/** 추가옵션은 거의 모두 0 이라 붙은 것만 남긴다. Core 는 없는 것을 0 으로 읽는다. 빈 묶음은 붙은 것이 없다는 뜻이고, 받지 않은 것은 null 이다. */
+const withoutZeros = options => options ? Object.fromEntries(Object.entries(options).filter(([, value]) => Number(value) !== 0)) : null;
 
-/** 성장 조각에 보내는 기록. 장비는 싣지 않고 이름표도 뺀다. 받은 심볼·HEXA 는 이름만 적는다. */
+/** 스탯과 추가옵션을 남기기 전에 받은 줄인가. 둘은 늘 함께 받으므로 스탯만 본다. 없는 날은 다시 받지 않는다. */
+const isOutdated = day => !day.absent && !("stats" in day);
+
+const hasReceived = (day, name) => (DAILY.includes(name) ? "stats" : Object.keys(KEPT[name])[0]) in day;
+
+/** 다시 받은 것이 비어 오면 뺀다. 앞서 받은 값을 지우지 않는다. */
+const withoutBlanks = (parts, day) => Object.fromEntries(Object.entries(parts).filter(([name, value]) => !(name in day) || (value !== null && value.length !== 0)));
+
+/** 성장 조각에 보내는 기록. 장비와 견줄 스탯은 싣지 않고 이름표도 뺀다. 받은 심볼·HEXA 는 이름만 적는다. */
 export const growthOf = days => JSON.stringify(days.map(day => ({
     date: day.date,
     character_level: day.character_level,
@@ -46,12 +60,13 @@ export const growthOf = days => JSON.stringify(days.map(day => ({
     preset_no: day.preset_no,
     details: DETAILS.filter(name => hasReceived(day, name)),
     absent: day.absent,
+    outdated: isOutdated(day) || undefined,
 })));
 
 export const readGrowth = async ocid => growthOf(await readDays(await labelOf(ocid)));
 
 /** 기록 조각의 한도. 서버(Fragments.cs 의 MaxRecords…)의 것에서 기본 정보의 몫을 남겼다. 차례로 바이트, "{", HTML 에서 바꿔 적는 글자의 수다. */
-const LIMITS = [2 * 1024 * 1024 - 64 * 1024, 10_000 - 100, 60_000 - 1000];
+const LIMITS = [2 * 1024 * 1024 - 64 * 1024, 20_000 - 100, 60_000 - 1000];
 const encoder = new TextEncoder();
 const sizeOf = text => [encoder.encode(text).length + 1, text.split("{").length - 1, text.match(/[+&<>'\\]/g)?.length ?? 0];
 
@@ -61,7 +76,7 @@ export function pack(days, limits = LIMITS) {
     const left = [...limits];
     for (const { label, received, ...day } of [...days].reverse()) {
         const added = [];
-        const row = JSON.stringify(day, (name, value) => Array.isArray(value) ? value.map(item => {
+        const row = JSON.stringify({ ...day, outdated: isOutdated(day) || undefined }, (name, value) => Array.isArray(value) ? value.map(item => {
             const text = JSON.stringify(item);
             if (!numbers.has(text)) numbers.set(text, items.length + added.push(text) - 1);
             return numbers.get(text);
@@ -89,7 +104,7 @@ export function planOf(content, range) {
     return { days: listOf(days).slice(0, dayCount), details: listOf(details).slice(0, detailCount).map(line => line.split(" ")) };
 }
 
-/** 채우는 중인 것 { ocid, stopping, isDetail, finished, total }. */
+/** 채우는 중인 것 { ocid, stopping, title, finished, total }. title 은 빈 날을 다 채운 뒤에 더 받는 것의 이름이고, 그 전에는 비어 있다. */
 let filling;
 /** 마지막으로 끝난 채우기의 결과 { ocid, text }. */
 let notice;
@@ -105,9 +120,11 @@ export function forget() {
     filling = notice = undefined;
 }
 
+const titleOf = details => details.some(([, ...names]) => names.includes("stat")) ? "스탯·추가옵션" : "심볼·HEXA";
+
 /** plan 은 planOf 가 준 것이다. onProgress 는 하루가 끝날 때마다, onEnd 는 끝나거나 멈춘 뒤에 ocid 로 부른다. */
 export async function fill({ ocid, basic, range, plan }, { onProgress, onEnd, onRejectedKey }) {
-    const mine = filling = { ocid, stopping: new AbortController(), isDetail: plan.days.length === 0, finished: 0, total: plan.days.length || plan.details.length };
+    const mine = filling = { ocid, stopping: new AbortController(), title: plan.days.length === 0 ? titleOf(plan.details) : "", finished: 0, total: plan.days.length || plan.details.length };
     notice = undefined;
     onProgress(ocid);
     let text;
@@ -133,7 +150,7 @@ export async function fill({ ocid, basic, range, plan }, { onProgress, onEnd, on
 }
 
 /**
- * 빈 날을 최근 날부터 채우고, 전투력이 달라진 날의 심볼·HEXA 를 받는다. 서버에 기록이 없던 날의 수를 돌려준다.
+ * 빈 날을 최근 날부터 채우고, 전투력이 달라진 날의 심볼·HEXA 와 앞서 남기지 않은 스탯·추가옵션을 받는다. 서버에 기록이 없던 날의 수를 돌려준다.
  * plan 은 조각을 그린 때의 것이라 그 뒤에 이 창이나 다른 창이 받은 날이 들어 있을 수 있다. 부르기 직전에 저장된 것을 보고 건너뛴다.
  */
 async function fillDays(mine, { ocid, basic, range, plan }, onProgress) {
@@ -169,13 +186,16 @@ async function fillDays(mine, { ocid, basic, range, plan }, onProgress) {
     const drawn = await render("growth", `{"basic":${basic},"days":${growthOf(await readDays(label))}}`, signal);
     const { details } = planOf(drawn.querySelector("[data-page]"), range);
     if (details.length > 0) {
-        Object.assign(mine, { isDetail: true, finished: 0, total: details.length });
+        Object.assign(mine, { title: titleOf(details), finished: 0, total: details.length });
         onProgress(ocid);
     }
     for (const [date, ...names] of details) {
         const day = await readDay(label, date);
         const missing = day ? names.filter(name => !hasReceived(day, name)) : [];
-        if (missing.length > 0) await putDay({ ...day, ...(await receiveDay(date, missing)).parts });
+        if (missing.length > 0) {
+            const { parts } = await receiveDay(date, missing);
+            await putDay({ label, date, ...withoutBlanks(parts, day) }, day);
+        }
         finishDay();
     }
     return skipped;

@@ -624,7 +624,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .days { padding: 0; }
 .days > li { display: grid; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 /* 데스크톱은 바뀐 것이 없는 날에도 그 자리의 간격을 둔다. */
-.days > li:not(:has(.changes)) { padding-bottom: 24px; }
+.days > li:not(:has(.changes)) > :is(.preset-change, .day-top:not(:has(+ .preset-change))) { margin-bottom: 10px; }
 .day-top { display: flex; align-items: start; gap: 14px; }
 .day-top button { flex: none; }
 .day-line { flex: 1; min-height: 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
@@ -636,6 +636,15 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .change-text { display: grid; align-content: start; gap: 3px; }
 .change-power { grid-area: 1 / 3; }
 .change-preset { grid-area: 1 / 4; }
+/* 달라진 스탯. 접어 두고 누르면 펼친다. */
+.days summary { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 23px; border-radius: 8px; color: var(--secondary); font-size: 13px; list-style: none; cursor: pointer; }
+.days summary::-webkit-details-marker { display: none; }
+.days summary:hover { color: var(--primary); }
+.days summary::before { content: ""; width: 5px; height: 5px; margin: 0 5px 0 3px; border: solid currentColor; border-width: 1.2px 1.2px 0 0; rotate: 45deg; }
+.days [open] > summary::before { rotate: 135deg; }
+.days details ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 250px)); gap: 10px 24px; margin: 8px 0; }
+.days details .secondary { display: block; margin-bottom: 2px; font-size: 12px; }
+.days details .number + .number { margin-left: 4px; }
 .more-days { justify-self: center; }
 /* 좁으면 바뀐 것의 이름을 부위 아랫줄 전체에, 가장 크게 오른 날의 까닭을 증감 아랫줄에 쓴다(HistoryView.axaml.cs). */
 @container (width < 680px) {
@@ -762,7 +771,7 @@ a.news-row:focus-visible { outline-offset: -2px; }
 @media (max-width: 700px), (max-height: 500px) {
     body { display: flex; flex-direction: column; height: auto; min-height: 100vh; min-height: 100dvh; }
     aside { display: contents; }
-    button:not([data-summary], #switcher), .button, footer a { min-height: 32px; }
+    button:not([data-summary], #switcher), .button, footer a, .days summary { min-height: 32px; }
     .top { grid-template-columns: minmax(0, 1fr) auto; margin: 0; padding: 8px 12px; background: var(--sidebar); }
     #switcher[hidden] + #sync { grid-column: 1 / -1; }
     #worlds { flex: none; margin: 8px 12px 0; }

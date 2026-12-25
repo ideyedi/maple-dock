@@ -125,7 +125,7 @@ public class BackfillTests : StoreTests
         await Loader(new StubTransport(Body), store).BackfillAsync(await store.BackfillPlanAsync("a", Last, Last), "a", cancellation: Cancellation);
         using (var old = new SqliteDatabase(File))
         {
-            old.Execute("DROP TABLE daily");
+            old.Execute("DELETE FROM daily");
             old.Execute("PRAGMA user_version = 0");
         }
         Assert.Equal([Full], await Open().HistoryAsync("a", Last));

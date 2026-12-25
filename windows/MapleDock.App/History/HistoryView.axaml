@@ -30,6 +30,21 @@
       <Setter Property="Grid.ColumnSpan" Value="2" />
       <Setter Property="Grid.Row" Value="1" />
     </Style>
+    <!-- 누르면 아래를 펼치는 글자. 펼치면 화살표가 아래를 본다. -->
+    <Style Selector="ToggleButton.disclosure">
+      <Setter Property="Padding" Value="0,2" />
+    </Style>
+    <Style Selector="ToggleButton.disclosure /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource SecondaryBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.disclosure:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.disclosure:checked shared|LineIcon">
+      <Setter Property="RenderTransform" Value="rotate(90deg)" />
+    </Style>
   </UserControl.Styles>
   <Grid>
     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Spacing="8"
@@ -38,6 +53,7 @@
     </StackPanel>
 
     <ContentControl Content="{Binding EmptyGuide}" IsVisible="{Binding IsEmpty}" />
+    <ContentControl Content="{x:Static shared:Guide.Rebuilding}" IsVisible="{Binding IsRebuilding}" />
 
     <ScrollViewer IsVisible="{Binding HasRows}">
       <StackPanel Margin="16" Spacing="12">
@@ -174,6 +190,36 @@
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
+
+                    <!-- 여러 줄이라 접어 두고, 누르면 펼친다. -->
+                    <StackPanel Spacing="8" IsVisible="{Binding HasStats}">
+                      <ToggleButton x:Name="StatsToggle" Classes="disclosure" IsChecked="{Binding ShowsStats}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <shared:LineIcon Data="{StaticResource ChevronRightIcon}" Width="14" Height="14" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding StatsTitle}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </ToggleButton>
+                      <StackPanel Spacing="8" IsVisible="{Binding #StatsToggle.IsChecked}">
+                        <ItemsControl ItemsSource="{Binding Stats}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel ItemSpacing="24" LineSpacing="10" /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="history:StatLineModel">
+                              <StackPanel Width="250" Spacing="2">
+                                <TextBlock Classes="secondary" FontSize="12" Text="{Binding Label}" />
+                                <WrapPanel ItemSpacing="8">
+                                  <TextBlock Classes="number" Text="{Binding Text}" />
+                                  <TextBlock Classes="number" Text="{Binding ChangeText}" Foreground="{Binding Delta, Converter={x:Static shared:ThemeBrushes.Change}}" />
+                                </WrapPanel>
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Classes="muted" FontSize="12" Text="{x:Static history:DayRowModel.StatsNote}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </StackPanel>
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding NoStatsText}" TextWrapping="Wrap" IsVisible="{Binding HasNoStatsText}" />
                   </StackPanel>
                 </Border>
               </DataTemplate>

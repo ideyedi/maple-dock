@@ -22,9 +22,10 @@ public enum PowerCause
 /// <param name="Before">견준 앞 기록의 전투력.</param>
 /// <param name="Causes">그 사이에 바뀐 것 모두. 알 수 없으면 비어 있다.</param>
 /// <param name="Gear">그 사이에 이 프리셋에서 바뀐 장비. 다른 프리셋의 변화는 전투력에 들어가지 않아 뺀다.</param>
+/// <param name="Stats">그 사이에 달라진 스탯. 두 날에 함께 온 것이 없으면 null. 조회할 때의 버프가 섞일 수 있어 까닭으로는 세지 않는다.</param>
 public sealed record PowerGain(
     GameDate Date, int Preset, long Change, long Before, IReadOnlyList<PowerCause> Causes,
-    IReadOnlyList<GearChange> Gear, IReadOnlyList<LevelChange> Symbols, IReadOnlyList<LevelChange> Hexa)
+    IReadOnlyList<GearChange> Gear, IReadOnlyList<LevelChange> Symbols, IReadOnlyList<LevelChange> Hexa, IReadOnlyList<StatChange>? Stats)
 {
     public double Percent => Before == 0 ? 0 : 100.0 * Change / Before;
 
@@ -43,8 +44,9 @@ public sealed record PowerGain(
         before is { CombatPower: { } old, Preset: { } preset } && after.CombatPower is { } current && after.Preset == preset && old != current;
 
     /// <summary>견줄 수 없거나 그대로면 null.</summary>
-    internal static PowerGain? Between(DailyRecord before, DailyRecord after, DayChanges changes)
+    internal static PowerGain? Between(DayState old, DayState current, DayChanges changes)
     {
+        var (before, after) = (old.Record, current.Record);
         if (!IsComparable(before, after)) return null;
         var preset = after.Preset!.Value;
         List<GearChange> applied = [.. changes.Gear.Where(change => change.Presets.Contains(preset))];
@@ -53,8 +55,9 @@ public sealed record PowerGain(
         if (after.Level > before.Level) causes.Add(PowerCause.Level);
         if (changes.Symbols.Count > 0) causes.Add(PowerCause.Symbol);
         if (changes.Hexa.Count > 0) causes.Add(PowerCause.Hexa);
-        var old = before.CombatPower!.Value;
-        return new PowerGain(after.Date, preset, after.CombatPower!.Value - old, old, causes, applied, changes.Symbols, changes.Hexa);
+        var power = before.CombatPower!.Value;
+        return new PowerGain(
+            after.Date, preset, after.CombatPower!.Value - power, power, causes, applied, changes.Symbols, changes.Hexa, StatText.Between(old.Stats, current.Stats));
     }
 }
 

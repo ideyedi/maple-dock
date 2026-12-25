@@ -5,7 +5,20 @@ using MapleDock.Core.Models;
 namespace MapleDock.Core.Storage;
 
 /// <summary>한 자리에 낀 장비에서 변화를 찾는 데 쓰는 값.</summary>
-public sealed record GearState(string Name, int Starforce, Potential? Potential, Potential? AdditionalPotential);
+/// <param name="Additional">추가 옵션(<see cref="ItemDetail.OptionsText"/>). 붙지 않았으면 빈 글자, 받지 않았으면 null.</param>
+/// <param name="SpecialRingLevel">특수 반지가 아니거나 받지 않았으면 null.</param>
+public sealed record GearState(
+    string Name, int Starforce, Potential? Potential, Potential? AdditionalPotential, string? Additional = null, int? SpecialRingLevel = null)
+{
+    /// <summary>한쪽에서 받지 않은 값은 달라졌는지 알 수 없어 견주지 않는다.</summary>
+    internal bool IsSame(GearState other) => this == other || KnownTo(other) == other.KnownTo(this);
+
+    private GearState KnownTo(GearState other) => this with
+    {
+        Additional = other.Additional is null ? null : Additional,
+        SpecialRingLevel = other.SpecialRingLevel is null ? null : SpecialRingLevel,
+    };
+}
 
 /// <summary>하루치 장비. 여러 프리셋이 같은 장비를 쓰면 하나로 묶는다.</summary>
 internal sealed record GearItem(string Slot, GearState State, IReadOnlyList<int> Presets)
@@ -35,7 +48,9 @@ internal sealed record GearItem(string Slot, GearState State, IReadOnlyList<int>
             json.Text("item_name"),
             json.FlexibleInteger("starforce") ?? 0,
             Potential.Read(json, "potential_option"),
-            Potential.Read(json, "additional_potential_option")));
+            Potential.Read(json, "additional_potential_option"),
+            json.OptionalObject("item_add_option") is { } options ? ItemDetail.OptionsText(ItemOptions.Read(options)) : null,
+            json.FlexibleInteger("special_ring_level") is > 0 and var level ? level : null));
 }
 
 [JsonSerializable(typeof(List<GearItem>))]
@@ -65,8 +80,8 @@ public sealed record GearChange(string Slot, IReadOnlyList<int> Presets, GearSta
         // 처음 채우거나 통째로 비운 프리셋은 장비를 바꾼 것으로 보지 않는다.
         if (before.Count == 0 || after.Count == 0) return [];
         return before.Keys.Union(after.Keys)
-            .Select(slot => (slot, before.GetValueOrDefault(slot), after.GetValueOrDefault(slot), preset))
-            .Where(change => change.Item2 != change.Item3);
+            .Select(slot => (Slot: slot, Before: before.GetValueOrDefault(slot), After: after.GetValueOrDefault(slot), preset))
+            .Where(change => change.Before is null || change.After is null || !change.Before.IsSame(change.After));
     }
 
     private static Dictionary<string, GearState> States(List<GearItem> items, int preset)

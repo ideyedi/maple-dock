@@ -178,10 +178,11 @@ public class EnhancementTests : StoreTests
         Assert.Equal(expected, await Open().GearEnhancementsAsync(Mine, Day, Day));
     }
 
-    /// <summary>장비를 적지 않던 때의 표로 되돌린다.</summary>
+    /// <summary>장비를 적지 않던 때의 표로 되돌린다. 1.0.2 의 요약 번호는 4 다.</summary>
     private void ForgetGear()
     {
         using var old = new SqliteDatabase(File);
+        old.Execute("PRAGMA user_version = 4");
         foreach (var column in new[] { "time", "item", "additional", "grade", "stack" }) old.Execute($"ALTER TABLE potential_try DROP COLUMN {column}");
     }
 
@@ -192,14 +193,36 @@ public class EnhancementTests : StoreTests
         await Load(GearServer(), store, days: 2);
         var expected = await store.GearEnhancementsAsync(Mine, Day.AddDays(-1), Day);
         ForgetGear();
-        using (var old = new SqliteDatabase(File))
-        {
-            old.Execute("INSERT INTO daily (ocid, date, level) VALUES ('ocid', '2026-12-21', 200)");
-        }
-        var reopened = Open();
-        Assert.Equal(expected, await reopened.GearEnhancementsAsync(Mine, Day.AddDays(-1), Day));
-        // 날짜별 요약까지 다시 만들지는 않는다.
-        Assert.Equal(200, Assert.Single(await reopened.HistoryAsync("ocid", Day)).Level);
+        Assert.Equal(expected, await Open().GearEnhancementsAsync(Mine, Day.AddDays(-1), Day));
+    }
+
+    [Fact]
+    public async Task 옛_버전에서_이력만_받고_와도_그날부터_원본에서_다시_뽑는다()
+    {
+        // 1.0.2 는 이력만 받을 때 요약의 번호를 되돌리지 않고, 모르는 칸을 비워 적는다.
+        void Forget() => Sql($"UPDATE potential_try SET time = NULL, item = NULL, additional = NULL, grade = NULL, stack = NULL WHERE date = '{Day}'");
+        var store = Open();
+        await Load(GearServer(), store, days: 2);
+        var expected = await store.GearEnhancementsAsync(Mine, Day.AddDays(-1), Day);
+        Forget();
+        Assert.Equal(expected, await Open().GearEnhancementsAsync(Mine, Day.AddDays(-1), Day));
+
+        // 앞의 날은 다시 뽑지 않는다. 원본이 풀리지 않으면 장비를 모르는 채로 두고, 다음에 켤 때는 뽑지 않는다.
+        Forget();
+        Sql($"UPDATE potential_try SET source = '그대로' WHERE date < '{Day}'", $"UPDATE enhancement_page SET body = x'00' WHERE date = '{Day}'");
+        store = Open();
+        await store.RebuildSummariesAsync();
+        Assert.Equal(["그대로"], (await store.EnhancementStatisticsAsync(Mine, Day.AddDays(-1), Day.AddDays(-1))).Potential.Select(count => count.Source));
+        Assert.Equal(["망토", "신발"], (await store.GearEnhancementsAsync(Mine, Day.AddDays(-1), Day)).Select(gear => gear.Item));
+        Open();
+        using var database = new SqliteDatabase(File);
+        Assert.False(database.FirstRow("SELECT 1 FROM summary_pending", _ => true));
+    }
+
+    private void Sql(params string[] statements)
+    {
+        using var database = new SqliteDatabase(File);
+        foreach (var sql in statements) database.Execute(sql);
     }
 
     [Fact]

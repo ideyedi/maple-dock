@@ -40,6 +40,10 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool IsEmpty { get; private set; }
 
+    /// <summary>저장된 기록에서 보일 값을 다시 뽑는 중이다. 끝나면 줄이 나온다.</summary>
+    [ObservableProperty]
+    public partial bool IsRebuilding { get; private set; }
+
     public Guide EmptyGuide { get; } = new("저장된 과거 기록이 없습니다", "성장 화면에서 기록 채우기를 누르면 날짜별 변화가 나옵니다.", GuideArt.History);
 
     [ObservableProperty]
@@ -89,6 +93,7 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
         if (loaded == current) return;
         try
         {
+            IsRebuilding = await store.IsRebuildingAsync(ocid);
             var days = await store.DayLogsAsync(ocid);
             var details = await store.PowerDetailDaysAsync(ocid, current.Today);
             // 읽기가 겹쳐도 보이는 줄과 loaded 가 어긋나지 않게 기다린 뒤에 한꺼번에 바꾼다.
@@ -110,6 +115,10 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
             HasRows = false;
             Summary = null;
             IsFilteredEmpty = false;
+        }
+        finally
+        {
+            IsRebuilding = false;
         }
     }
 

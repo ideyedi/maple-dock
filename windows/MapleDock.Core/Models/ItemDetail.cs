@@ -92,5 +92,10 @@ public sealed class ItemDetail
         };
     }
 
+    /// <summary>"STR +30, 올스탯 +3%". 붙은 것이 없으면 빈 글자.</summary>
+    internal static string OptionsText(ItemOptions options) => string.Join(", ", OptionLabels
+        .Where(row => options[row.Key] != 0)
+        .Select(row => $"{row.Label} +{options[row.Key]}{row.Unit}"));
+
     private static string FormatPart(int value, string unit) => value == 0 ? "" : $"{value}{unit}";
 }

@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -67,13 +68,15 @@ public class ScreenCaptures : StoreTests
         Save(window, folder, $"3-split-{Destination.Enhancement}-tall");
         window.Close();
 
-        // 세트 효과와 보스는 맨 아래라 창을 늘려야 한 장에 들어온다.
+        // 세트 효과와 보스, 기록의 펼친 스탯은 아래에 있어 창을 늘려야 한 장에 들어온다.
         async Task SaveTall(string prefix)
         {
-            foreach (var page in new[] { CharacterPage.Loadout, CharacterPage.Scheduler })
+            foreach (var page in new[] { CharacterPage.Loadout, CharacterPage.Scheduler, CharacterPage.History })
             {
                 await model.SelectPageCommand.ExecuteAsync(page);
                 window.Height = 1500;
+                await Settle();
+                foreach (var toggle in window.GetVisualDescendants().OfType<ToggleButton>().Where(toggle => toggle.Classes.Contains("disclosure")).Take(3)) toggle.IsChecked = true;
                 await Settle();
                 Save(window, folder, $"{prefix}-{(int)page}-{page}-tall");
                 window.Height = height;
@@ -361,12 +364,14 @@ public class ScreenCaptures : StoreTests
         foreach (var (index, day) in days.Index())
         {
             var date = today.AddDays(index - days.Length);
+            // 마지막에서 둘째 날에는 추가옵션과 특수 반지만 바뀐다.
+            var (added, ring) = index >= 8 ? (45, 4) : (30, 3);
             string Item(string slot, string name, int star, string grade) =>
-                $$"""{"item_equipment_slot":"{{slot}}","item_name":"{{name}}","starforce":"{{star}}","potential_option_grade":"{{grade}}","potential_option_1":"INT +12%","potential_option_2":"INT +9%"}""";
-            var boss = $"[{Item("무기", "시험 지팡이", day.Star, day.Grade)},{Item("모자", day.Hat, 17, "유니크")}]";
+                $$"""{"item_equipment_slot":"{{slot}}","item_name":"{{name}}","starforce":"{{star}}","item_add_option":{"int":"{{added}}","magic_power":"5","all_stat":"3"},"special_ring_level":{{(slot == "반지1" ? ring : 0)}},"potential_option_grade":"{{grade}}","potential_option_1":"INT +12%","potential_option_2":"INT +9%"}""";
+            var boss = $"[{Item("무기", "시험 지팡이", day.Star, day.Grade)},{Item("모자", day.Hat, 17, "유니크")},{Item("반지1", "시험 특수 반지", 0, "유니크")}]";
             var hunt = $"[{Item("무기", "사냥 지팡이", 12, "에픽")}]";
             await store.SaveRecordAsync(Stub.Utf8($$"""{"character_level":{{day.Level}},"character_exp_rate":"{{40 + index}}.500"}"""), CharacterResource.Basic, "ocid-1", date);
-            await store.SaveRecordAsync(Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{day.Power}}"}]}"""), CharacterResource.Stat, "ocid-1", date);
+            await store.SaveRecordAsync(Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{day.Power}}"},{"stat_name":"INT","stat_value":"{{day.Power / 2500}}"},{"stat_name":"LUK","stat_value":"{{4000 + index * 12}}"},{"stat_name":"HP","stat_value":"{{1_050_000 + index * 2400}}"},{"stat_name":"마력","stat_value":"{{4200 + day.Star * 10}}"},{"stat_name":"보스 몬스터 데미지","stat_value":"{{300 + day.Star}}.00"},{"stat_name":"크리티컬 데미지","stat_value":"{{(index == 9 ? "82.50" : "85.00")}}"},{"stat_name":"방어율 무시","stat_value":"{{90 + day.Star / 10m}}"}]}"""), CharacterResource.Stat, "ocid-1", date);
             await store.SaveRecordAsync(Stub.Utf8($$"""{"preset_no":{{day.Preset}},"item_equipment_preset_1":{{boss}},"item_equipment_preset_2":{{hunt}}}"""), CharacterResource.ItemEquipment, "ocid-1", date);
             if (index is 7 or 8)
             {
