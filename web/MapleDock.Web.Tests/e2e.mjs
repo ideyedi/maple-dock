@@ -1167,6 +1167,15 @@ const gearCount = () => ev(`document.querySelectorAll("#enhancement [data-rows=g
 ok("장비는 60줄부터 보이고 이름의 HTML 도 글자", await gearCount() === 60 && await moreGear() === "장비 더 보기 (10개 남음)" && (await history.rows("gear")).startsWith(HTML_NAME), `${await gearCount()} ${await moreGear()}`);
 for (const w of [1200, 360, 320]) { await size(w, 800); ok(`장비 이름이 길어도 ${w} 가로 스크롤 없음`, await noScroll()); await ev(`document.querySelector("#enhancement [data-part=gear]").scrollIntoView()`); await shot(`enhancement-gear-${w}`); if (w < 700) { const tiny = await smallTargets(); ok(`장비 더 보기 ${w} 누르는 곳 32px`, tiny === "", tiny); } }
 await size(1200, 800); await history.press("more-gear"); ok("더 보기를 누르면 새로 보인 첫 줄로 초점", await gearCount() === 70 && await moreGear() === "" && await focused("[data-rows=gear] tr:nth-child(61)"));
+// 켜 둔 채 날이 바뀐다. 02:00 부터 새 날의 것을 받을 수 있다.
+const axisEnd = () => text("#enhancement [data-part=last-day]"), endBefore = await axisEnd();
+cost = await spent(returnToWindow); ok("같은 날에 돌아오면 강화 통계를 그대로 둠", cost === "0 0" && await history.notice() !== "" && await axisEnd() === endBefore, `${cost} ${await history.notice()}`);
+await later(24 * 60); cost = await spent(async () => { await returnToWindow(); await returnToWindow(); }); const endAfter = await axisEnd();
+ok("날이 바뀐 뒤 돌아오면 부르지 않고 새 날까지 다시 셈", cost === "0 0" && endBefore === usedOn(0) && endAfter === usedOn(-1) && await history.notice() === "", `${cost} ${endBefore} ${endAfter} ${await history.notice()}`);
+ok("펼친 장비와 초점은 그대로", await gearCount() === 70 && await focused("[data-rows=gear] tr:nth-child(61)"), await gearCount());
+nexon.answers = { starforce: { wait: 1500 }, cube: { wait: 1500 }, potential: { wait: 1500 } }; await history.fetch(); await later(24 * 60); await returnToWindow(); ok("받는 중에는 날이 바뀌어도 다시 세지 않음", await axisEnd() === endAfter && await focused("[data-part=stop]"), await axisEnd()); await history.press("stop"); await history.done(); nexon.answers = {};
+await click("#enhancement [data-days='7']"); await history.fetch(); await history.done(15000); const allReceived = await history.status(); await later(24 * 60); cost = await spent(returnToWindow);
+ok("다 받아 둔 채 날이 바뀌면 받기 버튼이 돌아옴", allReceived === "이 기간의 이력이 모두 있습니다." && cost === "0 0" && await history.status() === "호출 3건 이상" && await ev(`document.querySelector("#enhancement [data-part=fetch]").checkVisibility()`), `${allReceived} ${cost} ${await history.status()}`);
 await click("#enhancement [data-days='90']"); ok("기간을 바꾸면 처음부터", await gearCount() === 60); await click("#enhancement [data-days='30']");
 for (const w of [1200, 360, 320]) {
     await size(w, 800); const [width, inset] = await ev(`(() => { const [list, arrow] = [...document.querySelector("#enhancement .select").children].map(x => x.getBoundingClientRect()); return [list.width, list.right - arrow.right]; })()`);

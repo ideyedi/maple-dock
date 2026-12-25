@@ -249,6 +249,7 @@ internal sealed partial class MainModel : ObservableObject
     {
         if (Detail is CharacterModel model) model.Recount(now);
         else if (Detail == news) news.Recount(now);
+        else if (Detail == enhancement) _ = enhancement.RecountAsync(now);
     }
 
     /// <summary>보고 있는 캐릭터나 소식을 새로 받는다(F5). 받을 수 없는 화면이면 false.</summary>

@@ -116,6 +116,15 @@ public class FocusTests : StoreTests
         await Until(() => FocusedName(window) == "펫 (1)");
         Assert.DoesNotContain("selected", ((Button)Focused(window)!).Classes);
 
+        app.Main.Selected = app.PageRow(Destination.Enhancement);
+        var enhancement = Assert.IsType<EnhancementModel>(app.Main.Detail);
+        await Until(() => enhancement.CanFetch);
+        await PressAndKeep(window, "7일");
+        var plan = enhancement.Plan;
+        await app.Main.RefreshIfDayChangedAsync(now.AddDays(1));
+        await Until(() => enhancement.Plan != plan);
+        await Settle();
+        Assert.Equal("7일", FocusedName(window));
         window.Close();
 
         static bool IsTab(Button button) => button.Tag is CharacterPage.Expiration;

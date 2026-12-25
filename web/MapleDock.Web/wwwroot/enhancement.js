@@ -25,6 +25,8 @@ let period = 7;
 let character;
 let shownGear = GEAR_PAGE;
 let notice = "";
+/** 마지막으로 셀 때 이력을 받을 수 있던 가장 최근 날. */
+let lastDay;
 /** 받는 중이면 멈추는 데 쓰는 것. */
 let fetching;
 let onRejectedKey;
@@ -95,6 +97,7 @@ function update() {
     const names = namesIn(received);
     if (!names.includes(character)) character = undefined;
     const stats = count(received, days, character);
+    lastDay = days.at(-1);
 
     for (const button of periods) button.ariaPressed = Number(button.dataset.days) === period;
     picker.replaceChildren(new Option("모든 캐릭터"), ...names.map(name => new Option(name, name, false, name === character)));
@@ -196,6 +199,25 @@ function showGear(gear) {
     moreGear.textContent = gear.length > shownGear ? `장비 더 보기 (${gear.length - shownGear}개 남음)` : "";
 }
 
+/** 장비별 표의 줄로 초점을 옮긴다. 그 줄이 없으면 제목이다. */
+function focusGear(index) {
+    const row = screen.querySelector("[data-rows=gear]").children[index] ?? screen.querySelector("h2");
+    row.tabIndex = -1;
+    row.focus({ preventScroll: true });
+}
+
+/** 창으로 돌아왔을 때 받을 수 있는 가장 최근 날이 바뀌었으면 다시 센다. 넥슨은 부르지 않는다. 게임 창에서 오면 focus 만, 휴대폰에서는 visibilitychange 만 올 수 있어 둘 다 듣는다. */
+function recount() {
+    if (document.hidden || screen.hidden || fetching || lastDay === recentDays(1)[0]) return;
+    const gearRow = [...screen.querySelector("[data-rows=gear]").children].indexOf(document.activeElement);
+    notice = "";
+    update();
+    // 줄은 새로 놓인다.
+    if (gearRow >= 0) focusGear(gearRow);
+}
+window.addEventListener("focus", recount);
+document.addEventListener("visibilitychange", recount);
+
 /** 서버가 그려 둔 줄을 베껴 채운다. */
 function fill(name, items, show) {
     const list = screen.querySelector(`[data-rows=${name}]`);
@@ -219,9 +241,7 @@ screen.addEventListener("click", ({ target }) => {
         shownGear += GEAR_PAGE * 2;
         update();
         // 버튼이 없어지거나 저 아래로 밀리므로 새로 보인 첫 줄부터 이어 읽게 한다.
-        const row = screen.querySelector("[data-rows=gear]").children[first];
-        row.tabIndex = -1;
-        row.focus({ preventScroll: true });
+        focusGear(first);
     } else if (target.dataset.days) {
         period = Number(target.dataset.days);
         shownGear = GEAR_PAGE;

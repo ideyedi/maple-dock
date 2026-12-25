@@ -269,6 +269,72 @@ public class EnhancementModelTests : StoreTests
         }
     }
 
+    [Fact]
+    public async Task 켜_둔_채_날이_바뀌면_부르지_않고_새_날을_더해_다시_센다()
+    {
+        var server = new StubTransport(address => (200, address.Resource() is not "cube" and var kind
+            ? $$"""{"count":0,"{{kind}}_history":[]}"""
+            : $$"""{"count":70,"cube_history":[{{string.Join(",", Enumerable.Range(0, 70).Select(n => $$"""{"id":"{{address.Query("date")}} {{n}}","cube_type":"큐브","target_item":"장비 {{n}}","character_name":"가","date_create":"{{address.Query("date")}}T12:00:00.000+09:00"}"""))}}]}"""));
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server, new AppSettings { Account = "account" });
+        await app.Main.OpenAsync();
+        app.Main.Selected = app.PageRow(Destination.Enhancement);
+        var model = Assert.IsType<EnhancementModel>(app.Main.Detail);
+        await Until(() => model.CanFetch);
+        model.FetchCommand.Execute(null);
+        await Until(() => !model.IsFetching && model.Plan?.CallCount == 0);
+        model.ShowMoreGearCommand.Execute(null);
+        Assert.Equal(("이 기간의 이력이 모두 있습니다.", 70), (model.StatusText, model.GearRows.Count));
+
+        var (before, plan, choices) = (server.Requests.Count, model.Plan, model.CharacterChoices);
+        var newDay = GameDate.LatestRecorded(DateTimeOffset.UtcNow).AddDays(2).Start.AddHours(2);
+        // 전날 이력은 02:00 부터 받을 수 있다.
+        await model.RecountAsync(newDay.AddMinutes(-1));
+        Assert.Same(plan, model.Plan);
+        await model.RecountAsync(newDay);
+        Assert.Equal(("호출 3건 이상", true), (model.StatusText, model.ShowsFetchButton));
+        // 펼쳐 둔 장비와 고르는 칸은 그대로다.
+        Assert.Equal(70, model.GearRows.Count);
+        Assert.Same(choices, model.CharacterChoices);
+
+        // 창으로 돌아올 때와 10분마다의 확인에서 부른다.
+        await app.Main.RefreshOldScheduleAsync();
+        await Until(() => model.StatusText == "이 기간의 이력이 모두 있습니다.");
+        await app.Main.RefreshIfDayChangedAsync(newDay);
+        await Until(() => model.StatusText == "호출 3건 이상");
+        Assert.All(server.Requests.Skip(before), request => Assert.DoesNotContain("history", request.Address.AbsolutePath, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task 받는_동안과_계정을_모를_때는_날이_바뀌어도_다시_세지_않는다()
+    {
+        using var asked = new ManualResetEventSlim();
+        using var answer = new ManualResetEventSlim();
+        var tomorrow = DateTimeOffset.UtcNow.AddDays(1);
+        var model = await Model(new StubTransport(address =>
+        {
+            asked.Set();
+            Assert.True(answer.Wait(TimeSpan.FromSeconds(5), Cancellation));
+            return Server.Answer(address);
+        }));
+        var plan = model.Plan;
+        model.FetchCommand.Execute(null);
+        Assert.True(asked.Wait(TimeSpan.FromSeconds(5), Cancellation));
+        await model.RecountAsync(tomorrow);
+        Assert.Same(plan, model.Plan);
+        model.StopCommand.Execute(null);
+        answer.Set();
+        await Until(() => model is { ShowsFetchButton: true, Notice: not null });
+        // 다 센 뒤에는 어제의 안내를 거둔다.
+        await model.RecountAsync(tomorrow);
+        Assert.Null(model.Notice);
+
+        var server = Server.Fixtures();
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server);
+        await app.Access.LoadAsync();
+        await new EnhancementModel(app.Access, Open(), new AppSettings()).RecountAsync(tomorrow);
+        Assert.Empty(server.Requests);
+    }
+
     /// <summary>계정은 이미 알고, 이력을 받기 전의 화면.</summary>
     private async Task<EnhancementModel> Model(StubTransport server)
     {
