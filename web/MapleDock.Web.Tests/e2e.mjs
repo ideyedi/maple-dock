@@ -427,7 +427,8 @@ await forget(); await submit(KEY); await until(`${screen} === "character"`); awa
 
 // 캐릭터 그림. 앞 캐릭터의 그림이 늦게 와 섞이지 않게 다 받고 센다.
 await until(`document.querySelector("#panel-overview .look").naturalWidth === 300`); nexon.looks.length = 0; await go(23); await until(`document.querySelector("#panel-overview .look").naturalWidth === 300`); await click("#switcher"); await loaded(); await sleep(200);
-ok("그림은 그냥 받은 뒤 CORS 로 받고, 카드는 다시 받지 않음", nexon.looks.join() === "23,23 CORS" && await ev(`(() => { const look = document.querySelector('${card(23)} .look'); return !look.hidden && look.naturalWidth === 300; })()`), nexon.looks.join());
+// 카드는 같은 주소를 그냥 부른다. 가짜 서버는 오래 두라고 하지 않아 다시 올 수 있다.
+ok("그림은 그냥 받은 뒤 CORS 로 받고, 카드도 보임", /^23,23 CORS(,23)?$/.test(nexon.looks.join()) && await ev(`(() => { const look = document.querySelector('${card(23)} .look'); return !look.hidden && look.naturalWidth === 300; })()`), nexon.looks.join());
 nexon.looks.length = 0; nexon.cdn.delete("24"); nexon.noImage = 24; await click(`${card(24)} .pick`); await until(`document.querySelector("#panel-overview h2")?.textContent === "시험24"`); await loaded(); await sleep(300); ok("빈 그림은 배너에 두지 않고 CORS 로 다시 부르지 않음", nexon.looks.join() === "24,24 A00.1" && await ev(`document.querySelector("#panel-overview .look").hidden`), nexon.looks.join()); await shot("no-image-1200");
 await click("#switcher"); ok("카드는 직업 그림 그대로", await ev(`document.querySelector('${card(24)} .look').hidden && !document.querySelector('${card(24)} .job').hidden`)); nexon.noImage = undefined;
 nexon.corsLook = false; await click(`${card(22)} .pick`); await loaded(); ok("CORS 로만 빈 그림이 와도 캐릭터가 섬", await until(`(() => { const look = document.querySelector("#panel-overview .look"); return look.naturalWidth === 300 && !look.hidden && !look.crossOrigin; })()`)); nexon.corsLook = true;
@@ -1013,7 +1014,7 @@ const inView = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll
 ok("보이는 카드부터 받음", basics().length >= 3 && basics().slice(0, 4).every(index => inView.includes(index)), `${basics()} / ${inView}`);
 await click(".fill-looks"); const halted = nexon.calls.length; await sleep(1200); ok("멈추기를 누르면 멈춤", nexon.calls.length <= halted + 1 && /^캐릭터 그림 채우기 · \d+명$/.test(await fillButton()), `${halted} ${nexon.calls.length} ${await fillButton()}`);
 await click(".fill-looks"); await sleep(500); await click('#worlds [data-world="스카니아"]'); const moved = nexon.calls.length; await sleep(1000); ok("다른 월드로 가면 멈추고 다시 눌러야 받음", nexon.calls.length <= moved + 1 && (await fillButton()).startsWith("캐릭터 그림 채우기"), await fillButton());
-await click(".fill-looks"); await sleep(500); await click(`${card(1)} .pick`); await until(at("overview", "시험1")); await idle(); await sleep(800); ok("캐릭터를 열어도 멈춤", nexon.calls.at(-1).at < Date.now() - 700); await click("#switcher"); await click(".fill-looks");
+await click(".fill-looks"); await sleep(500); await click(`${card(20)} .pick`); await until(at("overview", "시험20")); await idle(); await sleep(800); ok("캐릭터를 열어도 멈춤", nexon.calls.at(-1).at < Date.now() - 700); await click("#switcher"); await click(".fill-looks");
 // 24번은 앞에서 빈 그림을 남긴 캐릭터다.
 ok("이어서 채우고, 빈 그림뿐이면 직업 그림", await filledCards("24"), await lookless()); await until(`!document.querySelector(".fill-looks").checkVisibility()`); ok("두 번 부른 캐릭터 없음", new Set(basics()).size === basics().length, basics().join());
 await size(360, 740); await click('#worlds [data-world=""]'); await loaded(); ok("휴대폰 폭에서도 가로 스크롤 없음", await noScroll()); const smallFill = await smallTargets(); ok("360 채우기 버튼 32px", smallFill === "", smallFill); await shot("picker-looks-360"); await size(1200, 800);
