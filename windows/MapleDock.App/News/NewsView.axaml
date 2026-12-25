@@ -53,7 +53,7 @@
     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="16,16,16,0">
       <WrapPanel ItemSpacing="12">
         <TextBlock Classes="title" Text="소식" VerticalAlignment="Center" />
-        <TextBlock Classes="muted" Text="{x:Static models:NoticeList.Subtitle}" VerticalAlignment="Center" />
+        <TextBlock Classes="muted" Text="{x:Static models:NoticeList.Subtitle}" TextWrapping="Wrap" VerticalAlignment="Center" />
       </WrapPanel>
       <TextBlock Grid.Column="1" Classes="secondary number" FontSize="12" Text="{Binding FetchedText}" VerticalAlignment="Center" />
       <Button Grid.Column="2" Classes="ghost" Command="{Binding RefreshCommand}" AutomationProperties.Name="{Binding RefreshText}" ToolTip.Tip="소식 다시 받기 (F5)">

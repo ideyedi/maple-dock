@@ -34,7 +34,7 @@ public class NewsModelTests : StoreTests
 
         app.Main.Selected = app.PageRow(Destination.News);
         var model = Assert.IsType<NewsModel>(app.Main.Detail);
-        await Until(() => model is { IsRefreshing: false, Events: not null });
+        await Until(() => model.FetchedText.Length > 0);
         Assert.Equal(["notice-event", "notice-update", "notice"], Called(server));
         Assert.Equal(["시험 이벤트", "주소 없는 이벤트"], model.Events!.Rows.Select(row => row.Title));
         Assert.Equal((null, null), (model.Events.Text, model.EmptyGuide));
@@ -134,7 +134,7 @@ public class NewsModelTests : StoreTests
         await app.Main.OpenAsync();
         app.Main.Selected = app.PageRow(Destination.News);
         var model = Assert.IsType<NewsModel>(app.Main.Detail);
-        await Until(() => model is { IsRefreshing: false, Events: not null });
+        await Until(() => model.FetchedText.Length > 0);
 
         app.Main.Selected = app.PageRow(Destination.Settings);
         await app.Access.DeleteKeyAsync();
@@ -163,6 +163,11 @@ public class NewsModelTests : StoreTests
         window.Width = 600;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal((0, 1), (Grid.GetColumn(notices), Grid.GetRow(notices)));
+        // 가장 좁은 창에서 옥션을 옆에 열었을 때의 폭. 부제가 잘리지 않고 다음 줄로 넘어간다.
+        window.Width = 400;
+        Dispatcher.UIThread.RunJobs();
+        var subtitle = view.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == NoticeList.Subtitle);
+        Assert.InRange(subtitle.TextLayout.Width, 1, subtitle.Bounds.Width);
         window.Close();
     }
 
@@ -178,6 +183,7 @@ public class NewsModelTests : StoreTests
     private static List<string> Called(StubTransport server) =>
         [.. server.Requests.Select(request => request.Address.Resource()).Where(name => name.StartsWith("notice", StringComparison.Ordinal))];
 
+    /// <summary>화면 스레드가 없어 모델과 나란히 돈다. 다 받기를 기다릴 때는 모델이 맨 끝에 적는 조회 시각을 본다.</summary>
     private static async Task Until(Func<bool> condition)
     {
         for (var i = 0; i < 300 && !condition(); i++) await Task.Delay(10, Cancellation);
