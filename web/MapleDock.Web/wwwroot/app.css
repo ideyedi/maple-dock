@@ -706,7 +706,7 @@ a.news-row:focus-visible { outline-offset: -2px; }
 /* hidden 이면 격자가 목록을 남은 높이로 줄여, 넘치는 줄이 스크롤되지 않고 잘린다. */
 .weekly-rows { padding: 0; overflow: clip; }
 /* 남은 보스는 넓으면 끝낸 수와 받은 때 사이에, 좁으면 아랫줄에 쓴다(WeeklyBossView.axaml.cs). */
-.weekly-row { display: grid; grid-template-columns: 170px 46px minmax(0, 1fr) auto; gap: 0 12px; width: 100%; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; font-size: 14px; text-align: left; word-break: keep-all; }
+.weekly-row { position: relative; display: grid; grid-template-columns: 170px 46px minmax(0, 1fr) auto; gap: 0 12px; width: 100%; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; font-size: 14px; text-align: left; word-break: keep-all; }
 .weekly-row:hover { border-color: var(--line); background: var(--hover); color: inherit; }
 .weekly-row:active { background: var(--pressed); }
 .weekly-row:focus-visible { outline-offset: -2px; }

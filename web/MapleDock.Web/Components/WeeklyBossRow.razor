@@ -2,6 +2,10 @@
 <li data-state="@((int)Status.State)" data-empty="@IsEmpty" data-unreadable="@IsUnreadable">
     <button type="button" class="weekly-row @(Status.IsOld ? "old" : null)" data-action="open">
         <span class="weekly-name"><strong></strong> <span class="affiliation-text secondary number"></span></span>
+        @if (Status.CountText is not null)
+        {
+            <span class="visually-hidden">@WeeklyBossText.CountName</span>
+        }
         <span class="weekly-count number">@Status.CountText</span>
         <span class="weekly-left">
             @if (Status.RemainingText is not null)

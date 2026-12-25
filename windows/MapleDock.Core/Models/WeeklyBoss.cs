@@ -113,7 +113,9 @@ public static class WeeklyBossText
 {
     public const string Title = "주간 보스";
     public const string Subtitle = "고른 캐릭터에게 이번 주에 남은 보스";
-    public const string Caution = "게임의 스케줄러에 등록한 주간·월간 보스만 보입니다. 주간 보스는 목요일 0시에 새로 시작합니다. 서버 값은 평균 15분 뒤에 바뀝니다.";
+    /// <summary>끝낸 수의 이름. 일정 탭과 같다. 줄에는 수만 적고 화면 읽기에만 붙인다.</summary>
+    public const string CountName = "주간 보스 결정석";
+    public const string Caution = "이름 옆의 수는 이번 주에 끝낸 수와 상한입니다(일정 탭의 " + CountName + "). 게임의 스케줄러에 등록한 주간·월간 보스만 보입니다. 주간 보스는 목요일 0시에 새로 시작합니다. 서버 값은 평균 15분 뒤에 바뀝니다.";
 
     public const string PickOpen = "캐릭터 고르기";
     public const string PickClose = "접기";

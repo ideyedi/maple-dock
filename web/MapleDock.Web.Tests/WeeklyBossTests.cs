@@ -18,6 +18,8 @@ public class WeeklyBossTests(WebApplicationFactory<Program> factory) : FragmentT
             Schedule("2026-12-25T00:05:00Z", Remaining), Schedule("2026-12-23T15:00:00Z", Remaining, "Failed"), Schedule("2026-12-23T14:59:00Z", Remaining), """{"attempt":"Failed"}""", "{}"));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(["7 / 12", "7 / 12", "", "", ""], Values(html, "weekly-count number\">([^<]*)<"));
+        // 수가 있는 줄만 화면 읽기에 그 이름을 붙인다.
+        Assert.Equal(["주간 보스 결정석", "주간 보스 결정석"], Values(html, "visually-hidden\">([^<]*)<"));
         Assert.Equal(["오늘 09:05 조회", "12월 24일 00:00 조회", "12월 23일 23:59 조회", "", ""], Values(html, "weekly-time secondary number\">([^<]*)<"));
         Assert.Equal(["가 하드", "가 하드"], Values(html, "<span>([^<]*)<"));
         Assert.Equal(["월간 나 익스트림", "월간 나 익스트림"], Values(html, "weekly-monthly\">([^<]*)<"));
