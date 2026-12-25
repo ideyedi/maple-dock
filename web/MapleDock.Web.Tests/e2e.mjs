@@ -224,6 +224,7 @@ ok("같은 파일을 두 번 받지 않음", new Set(first).size === first.lengt
 ok("서체 한 번", fonts.length === 1, fonts.join());
 const cached = await ev(`(async () => { const { src } = document.querySelector("script[type=module]"), read = async url => (await fetch(url, { cache: "no-store" })).headers.get("cache-control"); return JSON.stringify([await read(src), await read(src.replace(/\\/m\\/[^/]+/, "/m/0123456789abcdef"))]); })()`);
 ok("모듈은 오래 두고, 옛 폴더로 부르면 두지 않음", cached === '["max-age=31536000, immutable","no-cache"]', cached);
+ok("창을 닫으면 키가 사라진다고 적음", (await text("#key-notice")).startsWith("키는 이 브라우저에만 두고, 창을 닫으면 키도 사라집니다."));
 ok("첫 화면은 키 입력", await ev(`${screen} === "key-setup" && document.querySelector("#save-key").disabled`));
 for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740]]) { await size(w, h); ok(`키 화면 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`key-${w}`, w === 360); }
 const small = await smallTargets(); ok("360 누르는 곳 32px", small === "", small);
