@@ -78,6 +78,16 @@ public sealed class ExpirationTests(WebApplicationFactory<Program> factory) : Fr
     }
 
     [Fact]
+    public async Task 켜_둔_월드_공유_펫과_다른_모습의_캐시도_그린다()
+    {
+        var text = await Expiration(
+            ("pet-equipment", $$"""{"pet_activate_flag":"1","world_share_pet_1_name":"가","world_share_pet_1_date_expire":"{{Day(5)}}"}"""),
+            ("cashitem-equipment", $$"""{"character_class":"제로","additional_cash_item_equipment_base":[{{CashItems([("모자", "나", "", Day(3))])}}]}"""));
+        Assert.Equal(["캐시 · 베타 모자 옵션", "펫 · 월드 공유 펫 1"], Values(text, "class=\"secondary\">([^<]* · [^<]*)<"));
+        Assert.Equal("2", Urgent(text));
+    }
+
+    [Fact]
     public async Task 칭호는_장비에_넣고_배지와_점검에도_센다()
     {
         var gear = ("item-equipment", $$"""{"item_equipment":[],"title":{"title_name":"가","date_expire":"{{Day(5)}}","date_option_expire":"expired"} }""");
