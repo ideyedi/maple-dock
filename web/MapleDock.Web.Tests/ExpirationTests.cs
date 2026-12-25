@@ -77,6 +77,30 @@ public sealed class ExpirationTests(WebApplicationFactory<Program> factory) : Fr
         Assert.Equal(["전체 (2)", "장비 (0)", "펫 (0)", "캐시 (2)"], Kinds(text));
     }
 
+    [Fact]
+    public async Task 켜_둔_월드_공유_펫과_다른_모습의_캐시도_그린다()
+    {
+        var text = await Expiration(
+            ("pet-equipment", $$"""{"pet_activate_flag":"1","world_share_pet_1_name":"가","world_share_pet_1_date_expire":"{{Day(5)}}"}"""),
+            ("cashitem-equipment", $$"""{"character_class":"제로","additional_cash_item_equipment_base":[{{CashItems([("모자", "나", "", Day(3))])}}]}"""));
+        Assert.Equal(["캐시 · 베타 모자 옵션", "펫 · 월드 공유 펫 1"], Values(text, "class=\"secondary\">([^<]* · [^<]*)<"));
+        Assert.Equal("2", Urgent(text));
+    }
+
+    [Fact]
+    public async Task 칭호는_장비에_넣고_배지와_점검에도_센다()
+    {
+        var gear = ("item-equipment", $$"""{"item_equipment":[],"title":{"title_name":"가","date_expire":"{{Day(5)}}","date_option_expire":"expired"} }""");
+        var text = await Expiration(gear);
+        Assert.Equal(["장비 · 칭호 옵션", "장비 · 칭호"], Values(text, "class=\"secondary\">([^<]* · [^<]*)<"));
+        Assert.Equal(["전체 (2)", "장비 (2)", "펫 (0)", "캐시 (0)"], Kinds(text));
+        Assert.Equal("2", Urgent(text));
+        text = (await Post("overview", Responses(("stat", Fixture("stat")), gear))).Text;
+        Assert.Contains("만료된 아이템 1개", text);
+        Assert.Contains("7일 이내 만료 예정 1개", text);
+        Assert.Equal("2", Urgent(text));
+    }
+
     /// <summary>받지 못한 채로 없다고 적지 않는다. 장비를 못 받은 것은 알림 띠가 말한다.</summary>
     [Fact]
     public async Task 항목이_없으면_받았는지에_따라_안내가_다르다()
@@ -127,6 +151,7 @@ public sealed class ExpirationTests(WebApplicationFactory<Program> factory) : Fr
         var text = await Overview(("pet-equipment", """{"pet_1_name":"가","pet_1_date_expire":"expired"}"""), ("cashitem-equipment", Cash(("모자", "나", Day(3), ""))));
         Assert.Contains("만료된 아이템 1개", text);
         Assert.Contains("7일 이내 만료 예정 1개", text);
+        Assert.Contains("<p class=\"secondary\">장비, 심볼, HEXA, 오늘 일정</p>", text);
         Assert.Equal("2", Urgent(text));
         // 아무것도 받지 않았으면 배지를 바꾸지 않는다.
         Assert.Null(Urgent(await Overview()));

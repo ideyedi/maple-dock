@@ -3,27 +3,39 @@ using System.Text.Json;
 namespace MapleDock.Core.Models;
 
 /// <summary>장착한 펫과 펫 장비 정보 (`character/pet-equipment`).</summary>
+/// <param name="Pets">캐릭터의 펫과, 켜 두었으면 월드 공유 펫이나 월드 링크 펫.</param>
 public sealed record PetEquipment(IReadOnlyList<EquippedPet> Pets)
 {
     internal static PetEquipment Read(JsonElement json)
     {
+        var pets = ReadPets(json, "pet", "펫");
+        switch (json.OptionalText("pet_activate_flag"))
+        {
+            case "1": pets.AddRange(ReadPets(json, "world_share_pet", "월드 공유 펫")); break;
+            case "2": pets.AddRange(ReadPets(json, "world_link_pet", "월드 링크 펫")); break;
+        }
+        return new PetEquipment(pets);
+    }
+
+    private static List<EquippedPet> ReadPets(JsonElement json, string prefix, string title)
+    {
         var pets = new List<EquippedPet>();
         for (var index = 1; index <= 3; index++)
         {
-            var name = json.OptionalText($"pet_{index}_name");
+            var name = json.OptionalText($"{prefix}_{index}_name");
             if (string.IsNullOrEmpty(name)) continue;
-            var gear = json.OptionalObject($"pet_{index}_equipment");
+            var gear = json.OptionalObject($"{prefix}_{index}_equipment");
             pets.Add(new EquippedPet(
-                Slot: $"펫 {index}",
+                Slot: $"{title} {index}",
                 Name: name,
-                Nickname: json.OptionalText($"pet_{index}_nickname"),
-                Icon: json.OptionalNonEmptyUri($"pet_{index}_icon"),
-                Expiry: json.OptionalText($"pet_{index}_date_expire") is { } exp ? ItemExpiry.Parse(exp) : null,
+                Nickname: json.OptionalText($"{prefix}_{index}_nickname"),
+                Icon: json.OptionalNonEmptyUri($"{prefix}_{index}_icon"),
+                Expiry: ItemExpiry.Read(json, $"{prefix}_{index}_date_expire"),
                 EquipmentName: gear is { } g1 ? g1.OptionalText("item_name") : null,
                 EquipmentIcon: gear is { } g2 ? g2.OptionalNonEmptyUri("item_icon") : null,
-                EquipmentExpiry: gear is { } g3 && g3.OptionalText("item_date_expire") is { } eqExp ? ItemExpiry.Parse(eqExp) : null));
+                EquipmentExpiry: gear is { } g3 ? ItemExpiry.Read(g3, "item_date_expire") : null));
         }
-        return new PetEquipment(pets);
+        return pets;
     }
 }
 
@@ -38,15 +50,28 @@ public sealed record EquippedPet(
     ItemExpiry? EquipmentExpiry);
 
 /// <summary>장착한 캐시 장비 정보 (`character/cashitem-equipment`).</summary>
+/// <param name="Extra">제로의 베타와 엔젤릭버스터의 드레스 업 모드에서 입은 것, 켜 둔 월드 공유 마스터라벨. 자리 앞에 어디의 것인지 붙인다.</param>
 public sealed record CashItemEquipment(
     int? ActivePreset,
     IReadOnlyList<CashItem> Base,
-    IReadOnlyList<IReadOnlyList<CashItem>> Presets)
+    IReadOnlyList<IReadOnlyList<CashItem>> Presets,
+    IReadOnlyList<CashItem> Extra)
 {
-    internal static CashItemEquipment Read(JsonElement json) => new(
-        json.OptionalInteger("preset_no"),
-        json.OptionalItems("cash_item_equipment_base", CashItem.Read) ?? [],
-        [.. Enumerable.Range(1, 3).Select(number => json.OptionalItems($"cash_item_equipment_preset_{number}", CashItem.Read) ?? [])]);
+    internal static CashItemEquipment Read(JsonElement json)
+    {
+        List<CashItem> Items(string name) => json.OptionalItems(name, CashItem.Read) ?? [];
+        IEnumerable<CashItem> Titled(string title, string name) => Items(name).Select(item => item with { Slot = $"{title} {item.Slot}" });
+
+        var look = json.OptionalText("character_class") == "제로" ? "베타" : "드레스 업";
+        return new(
+            json.OptionalInteger("preset_no"),
+            Items("cash_item_equipment_base"),
+            [.. Enumerable.Range(1, 3).Select(number => Items($"cash_item_equipment_preset_{number}"))],
+            [
+                .. new[] { "base", "preset_1", "preset_2", "preset_3" }.SelectMany(name => Titled(look, $"additional_cash_item_equipment_{name}")),
+                .. json.OptionalText("world_share_master_label_activate_flag") == "1" ? Titled("월드 공유", "world_share_master_label_base") : [],
+            ]);
+    }
 }
 
 public sealed record CashItem(
@@ -66,8 +91,8 @@ public sealed record CashItem(
             Slot: json.OptionalText("cash_item_equipment_slot") ?? part,
             Name: json.OptionalText("cash_item_name") ?? "",
             Icon: json.OptionalNonEmptyUri("cash_item_icon"),
-            Expiry: json.OptionalText("date_expire") is { } exp ? ItemExpiry.Parse(exp) : null,
-            OptionExpiry: json.OptionalText("date_option_expire") is { } optExp ? ItemExpiry.Parse(optExp) : null,
+            Expiry: ItemExpiry.Read(json, "date_expire"),
+            OptionExpiry: ItemExpiry.Read(json, "date_option_expire"),
             Label: json.OptionalText("cash_item_label"));
     }
 }
@@ -147,6 +172,11 @@ public sealed record ExpirationItem(
                 if (item.Expiry is not { } expiry) continue;
                 items.Add(new ExpirationItem($"eq:{item.Slot}:{item.Name}", ExpirationCategory.Equipment, item.Slot, item.Name, item.Icon, expiry));
             }
+            if (equipment.Title is { } title)
+            {
+                if (title.Expiry is { } expiry) items.Add(new ExpirationItem("title", ExpirationCategory.Equipment, "칭호", title.Name, title.Icon, expiry));
+                if (title.OptionExpiry is { } optionExpiry) items.Add(new ExpirationItem("title-opt", ExpirationCategory.Equipment, "칭호 옵션", title.Name, title.Icon, optionExpiry));
+            }
         }
 
         if (pets is not null)
@@ -168,7 +198,7 @@ public sealed record ExpirationItem(
         if (cash is not null)
         {
             var seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var item in cash.Base.Concat(cash.Presets.SelectMany(list => list)))
+            foreach (var item in cash.Base.Concat(cash.Presets.SelectMany(list => list)).Concat(cash.Extra))
             {
                 var key = $"{item.Slot}:{item.Name}";
                 if (!seen.Add(key)) continue;

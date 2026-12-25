@@ -38,6 +38,10 @@
                         {
                             <p class="skill-effect">@skill.Effect</p>
                         }
+                        @if (skill.NextEffect is { Length: > 0 })
+                        {
+                            <div class="skill-next"><h4>다음 레벨</h4><p>@skill.NextEffect</p></div>
+                        }
                         @if (skill.Summary is { Length: > 0 })
                         {
                             <p class="skill-summary">@skill.Summary</p>

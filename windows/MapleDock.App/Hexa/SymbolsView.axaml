@@ -4,6 +4,9 @@
              xmlns:shared="using:MapleDock.App.Shared"
              x:Class="MapleDock.App.Hexa.SymbolsView"
              x:DataType="hexa:SymbolsModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.ready"><Setter Property="Foreground" Value="{StaticResource GainBrush}" /></Style>
+  </UserControl.Styles>
   <ScrollViewer>
     <ItemsControl ItemsSource="{Binding Sections}" Margin="16">
       <ItemsControl.ItemsPanel>
@@ -38,13 +41,15 @@
                       </Grid>
                       <TextBlock Classes="secondary number" FontSize="12" Text="{Binding StatText}" TextWrapping="Wrap"
                                  IsVisible="{Binding HasStats}" />
+                      <TextBlock Classes.secondary="{Binding !HasOtherEffect}" FontSize="12" Text="{Binding OtherEffect}" TextWrapping="Wrap"
+                                 IsVisible="{Binding ShowsOtherEffect}" />
                       <StackPanel Spacing="4">
                         <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}"
                                      Height="6" MinHeight="6" Foreground="{StaticResource MapleBrush}"
                                      Background="{StaticResource LineBrush}" />
                         <Grid ColumnDefinitions="*,Auto">
                           <TextBlock Classes="muted number" FontSize="11" Text="{Binding ProgressText}" />
-                          <TextBlock Grid.Column="1" Classes="secondary number" FontSize="11" Text="{Binding PercentText}" />
+                          <TextBlock Grid.Column="1" Classes="secondary number" Classes.ready="{Binding CanLevelUp}" FontSize="11" Text="{Binding StateText}" />
                         </Grid>
                       </StackPanel>
                     </StackPanel>

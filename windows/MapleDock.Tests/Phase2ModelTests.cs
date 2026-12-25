@@ -90,6 +90,16 @@ public class Phase2ModelTests
     }
 
     [Fact]
+    public void 스킬과_링크의_다음_레벨_효과를_해석한다()
+    {
+        const string skill = """{ "skill_name": "가", "skill_level": 1, "skill_effect": "지금", "skill_effect_next": "다음" }""", last = """{ "skill_name": "나", "skill_level": 30, "skill_effect_next": null }""";
+        var skills = Endpoint.Character(CharacterResource.Skills("6"), "test").Decode(Encoding.UTF8.GetBytes($$"""{ "character_skill": [{{skill}}, {{last}}] }"""));
+        Assert.Equal(["다음", null], skills.Skills.Select(item => item.NextEffect));
+        var links = Endpoint.Character(CharacterResource.LinkSkills, "test").Decode(Encoding.UTF8.GetBytes($$"""{ "character_link_skill": [{{skill}}], "character_owned_link_skill": {{last}} }"""));
+        Assert.Equal(("다음", null), (links.Received[0].NextEffect, links.Own?.NextEffect));
+    }
+
+    [Fact]
     public void 만료일_보드는_만료된_항목을_앞에_두고_펫장비도_포함한다()
     {
         var petJson = Encoding.UTF8.GetBytes("""
@@ -119,6 +129,62 @@ public class Phase2ModelTests
     }
 
     [Theory]
+    [InlineData("제로", "베타"), InlineData("엔젤릭버스터", "드레스 업")]
+    public void 다른_모습의_캐시도_만료일을_모은다(string job, string look)
+    {
+        const string hat = """{ "cash_item_equipment_slot": "모자", "cash_item_name": "가", "date_expire": "2026-12-25T17:28+09:00" }""", cape = """{ "cash_item_equipment_slot": "망토", "cash_item_name": "나", "date_option_expire": "expired" }""";
+        // 이름과 때가 같은 것끼리는 순서가 없다.
+        Assert.Equivalent(new[] { $"{look} 망토 옵션", "모자", $"{look} 모자" }, CashSlots($$"""
+            { "character_class": "{{job}}", "cash_item_equipment_base": [{{hat}}],
+              "additional_cash_item_equipment_base": [{{hat}}], "additional_cash_item_equipment_preset_1": [{{hat}}], "additional_cash_item_equipment_preset_3": [{{cape}}] }
+            """), strict: true);
+    }
+
+    [Theory]
+    [InlineData("\"1\"", new[] { "월드 공유 망토" }), InlineData("\"0\"", new string[0]), InlineData("null", new string[0])]
+    public void 월드_공유_마스터라벨은_켜_두었을_때만_모은다(string flag, string[] slots) =>
+        Assert.Equal(slots, CashSlots($$"""{ "world_share_master_label_activate_flag": {{flag}}, "world_share_master_label_base": [{ "cash_item_equipment_slot": "망토", "cash_item_name": "가", "date_expire": "2026-12-25T17:28+09:00" }] }"""));
+
+    private static IEnumerable<string> CashSlots(string json) =>
+        ExpirationItem.Collect(null, null, Endpoint.Character(CharacterResource.CashItemEquipment, "test").Decode(Encoding.UTF8.GetBytes(json))).Select(item => item.Slot);
+
+    [Theory]
+    [InlineData("0", new[] { "펫 1" })]
+    [InlineData("1", new[] { "월드 공유 펫 2 장비", "월드 공유 펫 2", "펫 1" })]
+    [InlineData("2", new[] { "월드 링크 펫 1", "펫 1" })]
+    public void 월드_공유_펫과_월드_링크_펫은_켜_둔_것만_모은다(string flag, string[] slots)
+    {
+        var pets = Endpoint.Character(CharacterResource.PetEquipment, "test").Decode(Encoding.UTF8.GetBytes($$"""
+            { "pet_activate_flag": "{{flag}}", "pet_1_name": "가", "pet_1_date_expire": "2027-01-10T17:00+09:00",
+              "world_share_pet_1_name": null, "world_share_pet_2_name": "나", "world_share_pet_2_date_expire": "2026-12-28T17:00+09:00",
+              "world_share_pet_2_equipment": { "item_name": "다", "item_date_expire": "2026-12-25T17:00+09:00" },
+              "world_link_pet_1_name": "라", "world_link_pet_1_date_expire": "2026-12-28T17:00+09:00", "world_link_pet_1_equipment": { "item_name": null, "item_date_expire": "-1" } }
+            """));
+        Assert.Equal(slots, ExpirationItem.Collect(null, pets, null).Select(item => item.Slot));
+    }
+
+    [Theory]
+    [InlineData("\"2027-01-10T17:28+09:00\"", "\"2026-12-25T17:00+09:00\"", "칭호 옵션 2026년 12월 25일 17:00, 칭호 2027년 1월 10일 17:28")]
+    [InlineData("null", "\"expired\"", "칭호 옵션 기간 만료")]
+    [InlineData("\"expired\"", "null", "칭호 기간 만료")]
+    [InlineData("null", "null", ""), InlineData("\"\"", "\"\"", "")]
+    public void 적용_중인_칭호와_옵션의_만료일을_모은다(string expiry, string optionExpiry, string expected)
+    {
+        var gear = Endpoint.Character(CharacterResource.ItemEquipment, "test").Decode(Encoding.UTF8.GetBytes($$"""
+            { "item_equipment": [], "title": { "title_name": "시험 칭호", "date_expire": {{expiry}}, "date_option_expire": {{optionExpiry}},
+              "title_preset_2": { "title_name": "쓰지 않는 칭호", "date_expire": "expired" } } }
+            """));
+        var items = ExpirationItem.Collect(gear, null, null);
+        Assert.All(items, item => Assert.Equal(("시험 칭호", "장비"), (item.Name, item.CategoryLabel)));
+        Assert.Equal(expected, string.Join(", ", items.Select(item => $"{item.Slot} {item.Expiry.DateText}")));
+    }
+
+    [Theory]
+    [InlineData("null"), InlineData("""{ "title_name": null, "date_expire": "expired", "date_option_expire": "expired" }""")]
+    public void 칭호를_달지_않았으면_만료일도_없다(string title) =>
+        Assert.Empty(ExpirationItem.Collect(Endpoint.Character(CharacterResource.ItemEquipment, "test").Decode(Encoding.UTF8.GetBytes($$"""{ "item_equipment": [], "title": {{title}} }""")), null, null));
+
+    [Theory]
     // 한국 시각 12월 24일 00:30 이고, 세계 표준시로는 아직 23일이다.
     [InlineData("2026-12-23T23:59+09:00", "만료됨", ExpirationUrgency.Expired, "2026년 12월 23일 23:59")]
     [InlineData("2026-12-24T23:59+09:00", "오늘 만료", ExpirationUrgency.Soon, "2026년 12월 24일 23:59")]
@@ -141,7 +207,7 @@ public class Phase2ModelTests
     }
 
     [Theory]
-    [InlineData("0001-01-01"), InlineData("0001-01-01T00:00+09:00"), InlineData("0001-01-01T00:00:00+09:00"), InlineData("9999-12-31T23:59:59Z"), InlineData("언젠가")]
+    [InlineData("0001-01-01"), InlineData("0001-01-01T00:00+09:00"), InlineData("0001-01-01T00:00:00+09:00"), InlineData("9999-12-31T23:59:59Z"), InlineData("언젠가"), InlineData("-1")]
     public void 읽을_수_없는_만료일은_없는_것으로_본다(string text) => Assert.Null(ItemExpiry.Parse(text));
 
     [Fact]
@@ -184,6 +250,21 @@ public class Phase2ModelTests
     public void 보스_난이도는_한글로_바꾸고_모르는_값은_그대로_둔다(string difficulty, string expected) =>
         Assert.Equal(expected, JsonReading.Parse(Stub.Utf8($$"""{"content_name":"시험 보스","difficulty":"{{difficulty}}"}"""), SchedulerEntry.Read).DifficultyLabel);
 
+    /// <summary>공용 코어는 제 레벨이 0 이고 이벤트 레벨만 있을 수 있다.</summary>
+    [Theory]
+    [InlineData(0, 30, "이벤트 Lv. 30", 1, true), InlineData(12, 30, "Lv. 12 · 이벤트 Lv. 30", 1, true), InlineData(20, 15, "Lv. 20 · 이벤트 Lv. 15", 20 / 30.0, false)]
+    [InlineData(15, 0, "Lv. 15", 0.5, false), InlineData(0, 0, "Lv. 0", 0, false), InlineData(31, 0, "Lv. 31", 1, true)]
+    public void HEXA_코어의_이벤트_레벨은_더하지_않고_따로_적는다(int level, int eventLevel, string text, double progress, bool isMaxed)
+    {
+        var matrix = Endpoint.Character(CharacterResource.HexaMatrix, "test").Decode(Encoding.UTF8.GetBytes(
+            $$"""{"character_hexa_core_equipment":[{"hexa_core_name":"시험 코어","hexa_core_level":{{level}},"hexa_core_event_level":{{eventLevel}},"hexa_core_type":"공용 코어"}]}"""));
+        var core = Assert.Single(matrix.Cores);
+        Assert.Equal((text, progress, isMaxed), (core.LevelText, core.Progress, core.IsMaxed));
+        var card = Assert.Single(Assert.Single(new MapleDock.App.Hexa.HexaModel(matrix, null).CoreGroups).Cores);
+        Assert.Equal((text, progress), (card.LevelText, card.Progress));
+        Assert.Equal($"HEXA 코어 {(isMaxed ? 1 : 0)} / 1 만렙", Assert.Single(DiagnosticItem.Evaluate(null, null, null, matrix, null, null, [])).Title);
+    }
+
     [Fact]
     public void 진단과_요약_텍스트를_만든다()
     {
@@ -206,12 +287,59 @@ public class Phase2ModelTests
           ]
         }
         """));
-        var items = DiagnosticItem.Evaluate(basic, null, null, null, null, null, isComplete: false);
-        Assert.NotEmpty(items);
+        var item = Assert.Single(DiagnosticItem.Evaluate(basic, null, null, null, null, null, DiagnosticItem.Missing(null, null, null, null, null, null)));
+        Assert.Equal(("받은 자료에서는 특이 사항 없음", "아직 받지 않은 자료: 장비, 펫, 캐시, 심볼, HEXA, 오늘 일정"), (item.Title, item.Detail));
         var text = CharacterSummaryText.Make(basic, stat, null, null, null);
         Assert.Contains("시험캐릭", text);
         Assert.Contains("1234만 5678", text);
         Assert.Contains("보공 300.00%", text);
+    }
+
+    [Fact]
+    public void 성장치를_다_채운_심볼은_지금_올릴_수_있다고_적는다()
+    {
+        var symbols = Grown((99, 100), (100, 100), (250, 100), (0, 0), (30, 0));
+        var cards = Assert.Single(new MapleDock.App.Hexa.SymbolsModel(symbols).Sections).Items;
+        Assert.Equal(["99%", "지금 올릴 수 있음", "지금 올릴 수 있음", "", ""], cards.Select(card => card.StateText));
+        Assert.Equal(["성장 99 / 100", "성장 100 / 100", "성장 250 / 100", "최대 레벨", "최대 레벨"], cards.Select(card => card.ProgressText));
+        Assert.Equal("성장 중인 심볼 3개 · 지금 올릴 수 있음 2개", Diagnose(symbols).Title);
+        Assert.Equal("성장 중인 심볼 1개", Diagnose(Grown((99, 100), (0, 0))).Title);
+
+        static SymbolEquipment Grown(params (int Count, int Required)[] symbols) => Endpoint.Character(CharacterResource.SymbolEquipment, "test").Decode(Encoding.UTF8.GetBytes(
+            $$"""{"symbol":[{{string.Join(",", symbols.Select(symbol => $$"""{"symbol_name":"아케인심볼 : 가","symbol_growth_count":{{symbol.Count}},"symbol_require_growth_count":{{symbol.Required}}}"""))}}]}"""));
+    }
+
+    [Theory]
+    [InlineData(10, "\"성장 레벨 11 이상: 시험 효과 +20%\"", true, false), InlineData(11, "\"성장 레벨 11 이상: 시험 효과 +20%\"", true, true)]
+    [InlineData(11, "\"시험 효과 +20%\"", true, false), InlineData(11, "\"\"", false, false), InlineData(11, "null", false, false)]
+    public void 심볼의_부가_효과는_글에_적힌_레벨에_닿았는지_가린다(int level, string effect, bool isShown, bool isOn)
+    {
+        var symbol = JsonReading.Parse(Encoding.UTF8.GetBytes($$"""{"symbol_level":{{level}},"symbol_other_effect_description":{{effect}}}"""), EquippedSymbol.Read);
+        var card = MapleDock.App.Hexa.SymbolCardModel.From(symbol);
+        Assert.Equal((isShown, isOn), (card.ShowsOtherEffect, card.HasOtherEffect));
+    }
+
+    /// <summary>만료 경고가 없는 것이 만료가 없어서인지 받지 않아서인지 알 수 있어야 한다.</summary>
+    [Fact]
+    public void 점검에_걸린_것이_있어도_받지_않은_자료를_끝에_적는다()
+    {
+        var symbols = Symbols(("아케인심볼 : 가", "10"));
+        Assert.Equal(
+            [("모든 심볼 최대 레벨", "아케인포스 +10"), ("아직 받지 않은 자료", "펫, 캐시")],
+            DiagnosticItem.Evaluate(null, null, symbols, null, null, null, ["펫", "캐시"]).Select(item => (item.Title, item.Detail)));
+        Assert.Equal("symbols", Assert.Single(DiagnosticItem.Evaluate(null, null, symbols, null, null, null, [])).Id);
+    }
+
+    /// <summary>한벌옷은 상의 자리로만 온다.</summary>
+    [Theory]
+    [InlineData("한벌옷", null), InlineData("상의", "하의")]
+    public void 한벌옷을_입으면_하의가_비었다고_하지_않는다(string part, string? expected)
+    {
+        var worn = new[] { "무기", "보조무기", "엠블렘", "모자", "상의", "신발", "장갑", "망토", "어깨장식" }.Select(slot =>
+            $$"""{"item_equipment_slot":"{{slot}}","item_equipment_part":"{{(slot == "상의" ? part : slot)}}","item_name":"시험 {{slot}}"}""");
+        var gear = Endpoint.Character(CharacterResource.ItemEquipment, "test").Decode(Encoding.UTF8.GetBytes($$"""{"item_equipment":[{{string.Join(",", worn)}}]}"""));
+        var items = DiagnosticItem.Evaluate(null, gear, null, null, null, null, []);
+        Assert.Equal(expected, items.SingleOrDefault(item => item.Id == "missing-slots")?.Detail);
     }
 
     private static SymbolEquipment Symbols(params (string Name, string Force)[] symbols) => Endpoint.Character(CharacterResource.SymbolEquipment, "test").Decode(
@@ -236,7 +364,7 @@ public class Phase2ModelTests
     }
 
     private static DiagnosticItem Diagnose(SymbolEquipment symbols) =>
-        DiagnosticItem.Evaluate(null, null, symbols, null, null, null, isComplete: false).Single(item => item.Id == "symbols");
+        DiagnosticItem.Evaluate(null, null, symbols, null, null, null, []).Single(item => item.Id == "symbols");
 
     private static string Summarize(SymbolEquipment symbols) =>
         CharacterSummaryText.Make(Endpoint.Character(CharacterResource.Basic, "test").Decode(Stub.Fixture("basic")), new CharacterStat([]), null, symbols, null);

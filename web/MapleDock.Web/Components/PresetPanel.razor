@@ -17,10 +17,11 @@
                 continue;
             }
             var item = items.FirstOrDefault(candidate => candidate.Slot == slot);
-            <button type="button" role="radio" class="slot @GradeStyle.ClassOf(item?.Potential?.Grade)" data-slot="@Slots.IndexOf(slot)" data-item="@(item is null ? null : DetailNumbers[item])" aria-label="@(item is null ? slot : $"{slot}: {item.Name}")">
+            var cover = ItemEquipment.Cover(items, slot);
+            <button type="button" role="radio" class="slot @GradeStyle.ClassOf(item?.Potential?.Grade)" data-slot="@Slots.IndexOf(slot)" data-item="@(item is null ? null : DetailNumbers[item])" data-empty="@(item is null ? ItemEquipment.EmptyText(items, slot) : null)" aria-label="@((item?.Name ?? cover) is { } name ? $"{slot}: {name}" : slot)">
                 @if (item is null)
                 {
-                    <span class="secondary">@slot</span>
+                    <span class="secondary">@(cover ?? slot)</span>
                 }
                 else if (NexonImage.Address(item.Icon) is { } icon)
                 {

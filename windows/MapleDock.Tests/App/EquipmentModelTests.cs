@@ -43,6 +43,30 @@ public class EquipmentModelTests
         Assert.All(model.Comparisons, row => Assert.False(row.HasStarforce || row.HasGrade));
     }
 
+    /// <summary>한벌옷은 상의 자리로만 오고 하의 자리는 오지 않는다.</summary>
+    [Fact]
+    public void 한벌옷을_입으면_하의_자리가_비었다고_하지_않는다()
+    {
+        const string top = "\"item_equipment_slot\":\"상의\",\"item_name\":\"시험 옷\"";
+        var model = new EquipmentModel(Read($$"""
+            {"preset_no":1,"item_equipment":[],
+             "item_equipment_preset_1":[{ {{top}},"item_equipment_part":"한벌옷"}],
+             "item_equipment_preset_2":[{ {{top}},"item_equipment_part":"상의"}],
+             "item_equipment_preset_3":[{ {{top}},"item_equipment_part":"상의"},{"item_equipment_slot":"하의","item_equipment_part":"하의","item_name":"시험 바지"}]}
+            """));
+        model.SelectSlotCommand.Execute("하의");
+        Assert.Equal(("한벌옷", "하의: 한벌옷", "한벌옷이 하의 자리까지 차지합니다."), Shown());
+        Assert.Equal(["한벌옷", "비어 있음", "시험 바지"], model.Comparisons.Select(row => row.Name));
+        model.SelectPresetCommand.Execute(2);
+        Assert.Equal(("하의", "하의", "하의 자리가 비어 있습니다."), Shown());
+
+        (string?, string, string) Shown()
+        {
+            var cell = model.Slots.Single(cell => cell.Slot == "하의");
+            return (cell.Placeholder, cell.Tooltip, model.EmptyDetailText);
+        }
+    }
+
     [Fact]
     public void 적용_중인_프리셋을_모르면_견준_결과를_말하지_않는다()
     {

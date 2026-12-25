@@ -101,6 +101,13 @@
               <Border Height="1" Background="{StaticResource LineBrush}" />
               <SelectableTextBlock Text="{Binding Selected?.Effect}" TextWrapping="Wrap" />
             </StackPanel>
+            <StackPanel Spacing="12" IsVisible="{Binding HasNextEffect}">
+              <Border Height="1" Background="{StaticResource LineBrush}" />
+              <StackPanel Spacing="4">
+                <TextBlock Classes="secondary" Text="다음 레벨" />
+                <SelectableTextBlock Text="{Binding Selected?.NextEffect}" TextWrapping="Wrap" />
+              </StackPanel>
+            </StackPanel>
             <StackPanel Spacing="12" IsVisible="{Binding HasSummary}">
               <Border Height="1" Background="{StaticResource LineBrush}" />
               <SelectableTextBlock Classes="secondary" Text="{Binding Selected?.Summary}" TextWrapping="Wrap" />

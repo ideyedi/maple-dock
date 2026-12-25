@@ -34,6 +34,7 @@
   - 장비: `ItemEquipment` 의 `Preset`, `PresetTitle`, `DifferenceText`, `ComparePresets`, 칸의 점은 `EquippedItem.IsSameGear`, 상세와 옵션 표는 `ItemDetail.From`. 색은 등급 이름을 보고 웹에서 정한다. `Equipment/EquipmentSlots.cs` 와 `Overview/StatGroup.cs` 는 웹이 연결해 쓰므로 옮기지 않았다.
 - **성장과 기록의 전투력을 프리셋별로 나눴다:** 선, 요약, 고르는 칸의 규칙은 Core 의 `PresetPower` 와 `DayLog` 에 있고, 글은 `Growth/PresetPowerText.cs` 와 `History/HistoryText.cs` 를 연결해 쓴다. 정한 것에 없어 만들면서 고른 것은 [web-tabs/history.md](web-tabs/history.md#프리셋별로-나누기-2026-12-24-결정)에 적었다.
 - **보스 칸에 배율이 생겼다(2026-12-25):** 레벨, 방어율, 포스를 곱한 값과 내역이다. 웹에도 함께 넣었다(`BossCutCell.Rate`, `RateParts`).
+- **점검, HEXA, 심볼, 스킬, 만료가 달라졌다(2026-12-25):** 점검은 받지 않은 자료의 이름을 늘 적고 한벌옷의 하의를 비었다고 하지 않는다. HEXA 이벤트 레벨, 지금 올릴 수 있는 심볼, 스킬의 다음 레벨, 칭호의 만료를 보인다. 웹에도 함께 넣었다.
 - **보스컷의 출처 글이 터치에도 맞다:** "마우스를 올리거나 칸을 누르면"으로 고쳤다(`BossCutText.Source`).
 - **일정은 오래되면 다시 받는다:** 탭을 열거나 창으로 돌아올 때 15분이 지났으면 일정 한 건만 부른다. 웹도 같은 규칙이면 된다.
 
@@ -42,7 +43,7 @@
 - **웹이 `MapleDock.Core` 를 참조한다:** 모델과 `Endpoint.Decode` 의 공개 형식을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 여기에 적어 주면 웹 쪽에서 맞춘다.
 - **디자인은 Mac, 윈도우, 웹이 하나다(사용자 결정):** 데스크톱의 화면, 문구, 규칙이 기준이고 웹이 따라간다. 데스크톱은 네이티브로 두고 화면을 웹뷰로 바꾸지 않는다. 화면을 크게 고치면 여기에 적어 달라. 웹 쪽에서 맞춘다.
 - **웹이 `MapleDock.App` 의 파일을 그대로 쓴다:** `Overview/StatGroup.cs`, `Equipment/EquipmentSlots.cs`, `Hexa/SymbolsModel.cs`, `Growth/HistoryRange.cs`, `Growth/GrowthText.cs`, `Growth/PresetPowerText.cs`, `History/HistoryText.cs`, `Shared/GameDateText.cs`, `Shared/MapleImage.cs`, `Shared/Icons.axaml`, `THIRD-PARTY-NOTICES.txt`, `MapleDock.ico`, `Assets` 의 `Hero`·`Fonts`·`Empty`(character, history, offline)·`Menu`(overview, equipment, skills, symbols, hexa, growth, history, expiration, scheduler, enhancement). 색은 `Shared/Theme.axaml`, `Shared/ThemeBrushes.cs` 와, 보스 얼굴의 주소와 자리는 `Shared/BossArt.cs` 와 견준다. 디자인이나 이 파일들을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 적어 달라.
-- **옮겨 적은 규칙은 시험이 잡지 못한다:** `Characters/BannerLayout.cs`(배너의 자리), `Characters/TabBarFit.cs`(탭 줄이 줄어드는 차례), `Hexa/HexaModel.cs`(HEXA 의 구역과 만렙), `Hexa/SchedulerModel.cs`(거르기와 끝낸 수), `CharacterModel.RefreshOldScheduleAsync`(일정을 다시 받는 때), `CharacterModel.ShowDayAsync`(이날 보기), `GameDateText.LongText`(날짜 줄), `Hexa/ExpirationModel.cs`(만료의 종류와 급한 정도의 색), `MainModel.Rebuild`(월드와 캐릭터의 순서), `CharacterPickerModel.LoadImagesAsync`(카드의 그림을 받는 규칙. 웹은 버튼을 눌러야 받는다), `EnhancementPage.cs`·`SnapshotLoader.EnhancementPagesAsync`·`Storage/Enhancement.cs`(강화 이력을 읽고 세는 규칙), `EnhancementModel.cs`(강화 통계의 숫자가 든 문구), `Growth/GrowthModel.cs`(성장의 상태와 요약), `Growth/LineChart.cs`(차트의 눈금과 점 솎기), `BackfillRunner.cs`(기록 채우기의 차례와 알림), `History/HistoryModel.cs`(기록의 거르기와 줄 수)는 웹에 옮겨 적었다. `EnhancementView.axaml`, `HistoryModel.cs`, `HistoryView.axaml`, `CharacterModel.cs` 에 적힌 문구는 웹 시험이 견준다. 바꾸면 여기에 적어 달라.
+- **옮겨 적은 규칙은 시험이 잡지 못한다:** `Characters/BannerLayout.cs`(배너의 자리), `Characters/TabBarFit.cs`(탭 줄이 줄어드는 차례), `Hexa/HexaModel.cs`(HEXA 의 구역), `Hexa/SchedulerModel.cs`(거르기와 끝낸 수), `CharacterModel.RefreshOldScheduleAsync`(일정을 다시 받는 때), `CharacterModel.ShowDayAsync`(이날 보기), `GameDateText.LongText`(날짜 줄), `Hexa/ExpirationModel.cs`(만료의 종류와 급한 정도의 색), `MainModel.Rebuild`(월드와 캐릭터의 순서), `CharacterPickerModel.LoadImagesAsync`(카드의 그림을 받는 규칙. 웹은 버튼을 눌러야 받는다), `EnhancementPage.cs`·`SnapshotLoader.EnhancementPagesAsync`·`Storage/Enhancement.cs`(강화 이력을 읽고 세는 규칙), `EnhancementModel.cs`(강화 통계의 숫자가 든 문구), `Growth/GrowthModel.cs`(성장의 상태와 요약), `Growth/LineChart.cs`(차트의 눈금과 점 솎기), `BackfillRunner.cs`(기록 채우기의 차례와 알림), `History/HistoryModel.cs`(기록의 거르기와 줄 수)는 웹에 옮겨 적었다. `EnhancementView.axaml`, `HistoryModel.cs`, `HistoryView.axaml`, `CharacterModel.cs` 에 적힌 문구는 웹 시험이 견준다. 바꾸면 여기에 적어 달라.
 - **스킬 탭을 웹에 옮겨 적었다:** 고르기와 검색(`SkillsModel` 의 `Rebuild`, `Update`, `Matches`)은 시험이 잡지 못한다. 묶음 이름(`TitleForGradeKey`, `ShortTitleForTitle`)은 웹 시험이 `SkillsModel.cs` 를 읽어 견준다. 이 둘을 Core 로 옮겨 주면 가져다 쓴다(급하지 않다).
 - **스킬 설명의 `secondary` 가 화면에 듣지 않는 것으로 보인다:** `SkillsView.axaml` 은 설명에 `secondary` 를 달았지만 캡처에서는 효과와 같은 색이다. 웹은 보이는 대로 맞췄다.
 - **강화 통계의 안내가 바로 지워지는 것으로 보인다:** `EnhancementModel.RunFetchAsync` 가 멈춤이나 실패를 `Notice` 에 적은 뒤, `finally` 에서 부르는 `LoadAsync` 가 `Notice` 를 비운다. 코드로만 읽었고 화면에서 보지는 않았다.
@@ -67,9 +68,8 @@
 
 **데스크톱 (앱 쪽)**
 
-1. 캐릭터 점검이 받지 않은 자료를 늘 알리게 한다. 지금은 다른 결과가 하나라도 있으면 그 말이 빠진다. 한벌옷을 "하의 비어 있음"으로 잘못 알리는지도 실제 응답으로 본다
-2. 성장·기록에서 빠진 며칠을 자동으로 채운다. 이미 채운 적이 있는 캐릭터의 최근 일주일만
-3. 새 API 값(무기의 소울 잠재능력, 어센틱 스펙트럼)을 읽는다. 스펙트럼은 `DailyHistory.SummaryVersion` 을 올려야 해서, 기록을 다시 요약하는 동안(2명의 3년치로 약 8초) 비어 보이지 않게 안내를 먼저 넣는다
+1. 성장·기록에서 빠진 며칠을 자동으로 채운다. 이미 채운 적이 있는 캐릭터의 최근 일주일만
+2. 새 API 값(무기의 소울 잠재능력, 어센틱 스펙트럼)을 읽는다. 스펙트럼은 `DailyHistory.SummaryVersion` 을 올려야 해서, 기록을 다시 요약하는 동안(2명의 3년치로 약 8초) 비어 보이지 않게 안내를 먼저 넣는다
 
 **함께 쓰는 코드**
 

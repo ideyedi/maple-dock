@@ -413,8 +413,9 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .symbol-icon { display: grid; place-items: center; height: 52px; border: 1px solid var(--line); border-radius: 8px; background: var(--background); }
 .symbol-icon img { object-fit: contain; image-rendering: pixelated; }
 .symbol-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
-.symbol-text .number, .symbol-stats, .stat-grade { font-size: 12px; }
+.symbol-text .number, .symbol-stats, .symbol-effect, .stat-grade { font-size: 12px; }
 .tile-growth { display: grid; gap: 4px; font-size: 11px; }
+.tile-growth .ready { color: var(--gain); }
 .tile-head { gap: 8px; font-weight: 500; }
 .tile-level { color: var(--maple); font-weight: 400; }
 .tile-level.maxed { color: var(--star); }
@@ -513,7 +514,8 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .skill-head > :last-child { display: grid; gap: 4px; min-width: 0; }
 .skill-head h3 { font-size: 19px; }
 .skill-frame { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border: 1px solid var(--line); border-radius: 8px; background: var(--background); }
-.skill-effect, .skill-summary { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); white-space: pre-wrap; }
+.skill-effect, .skill-next, .skill-summary { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); white-space: pre-wrap; }
+.skill-next h4 { margin-bottom: 4px; color: var(--secondary); font-weight: 400; }
 
 /* 만료 */
 #panel-expiration .thin { margin-bottom: 12px; }

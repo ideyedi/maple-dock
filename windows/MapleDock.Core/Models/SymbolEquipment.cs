@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace MapleDock.Core.Models;
 
@@ -16,10 +18,11 @@ public sealed record SymbolEquipment(IReadOnlyList<EquippedSymbol> Symbols)
         select $"{(forces.Key ? "어센틱포스" : "아케인포스")} +{forces.Sum()}";
 }
 
-public sealed record EquippedSymbol(
+public sealed partial record EquippedSymbol(
     string Name,
     Uri? Icon,
     string? Description,
+    string? OtherEffect,
     int Force,
     int Level,
     int Str,
@@ -39,10 +42,21 @@ public sealed record EquippedSymbol(
         ? Math.Clamp((double)GrowthCount / RequireGrowthCount, 0, 1)
         : 1;
 
+    /// <summary>성장치를 다 채워 메소만 내면 레벨이 오른다. 최대 레벨이면 필요한 성장치가 0 이다.</summary>
+    public bool CanLevelUp => RequireGrowthCount > 0 && GrowthCount >= RequireGrowthCount;
+
+    /// <summary>부가 효과의 레벨에 닿았는가. 그 레벨은 "성장 레벨 11 이상: …"처럼 글에만 있어, 읽지 못하면 닿았다고 하지 않는다.</summary>
+    public bool HasOtherEffect =>
+        OtherEffectLevel().Match(OtherEffect ?? "") is { Success: true } match && Level >= int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+
+    [GeneratedRegex("성장 레벨 ([0-9]{1,3}) 이상")]
+    private static partial Regex OtherEffectLevel();
+
     internal static EquippedSymbol Read(JsonElement json) => new(
         Name: json.OptionalText("symbol_name") ?? "",
         Icon: json.OptionalNonEmptyUri("symbol_icon"),
         Description: json.OptionalText("symbol_description"),
+        OtherEffect: json.OptionalText("symbol_other_effect_description"),
         Force: json.LenientInt("symbol_force"),
         Level: json.LenientInt("symbol_level"),
         Str: json.LenientInt("symbol_str"),

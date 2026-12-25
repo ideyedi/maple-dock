@@ -1,8 +1,8 @@
 @using MapleDock.App.Overview
 @{
     var expirations = Gear is null && Pets is null && Cash is null ? null : ExpirationItem.Collect(Gear, Pets, Cash);
-    var isComplete = Gear is not null && Pets is not null && Cash is not null && Symbols is not null && HexaMatrix is not null && Scheduler is not null;
-    var diagnostics = IsPast ? [] : DiagnosticItem.Evaluate(Basic, Gear, Symbols, HexaMatrix, expirations, Scheduler, isComplete);
+    var diagnostics = IsPast ? [] : DiagnosticItem.Evaluate(Basic, Gear, Symbols, HexaMatrix, expirations, Scheduler,
+        DiagnosticItem.Missing(Gear, Pets, Cash, Symbols, HexaMatrix, Scheduler));
 }
 @* 만료 탭의 배지는 data-urgent 를 보고 character.js 가 바꾼다. *@
 <div class="page-content" data-page="overview" data-urgent="@(expirations is null ? null : ExpirationSummary.From(expirations).UrgentCount)" data-unreadable="@Unreadable">

@@ -5,15 +5,18 @@ namespace MapleDock.Core.Models;
 
 /// <param name="ActivePreset">적용 중인 프리셋 번호(1~3).</param>
 /// <param name="Presets">프리셋 1~3 의 장비. 순서가 번호와 같다.</param>
+/// <param name="Title">적용 중인 칭호. 없으면 null.</param>
 public sealed record ItemEquipment(
     int? ActivePreset,
     IReadOnlyList<EquippedItem> Equipped,
-    IReadOnlyList<IReadOnlyList<EquippedItem>> Presets)
+    IReadOnlyList<IReadOnlyList<EquippedItem>> Presets,
+    EquippedTitle? Title)
 {
     internal static ItemEquipment Read(JsonElement json) => new(
         json.OptionalInteger("preset_no"),
         Named(json.Items("item_equipment", EquippedItem.Read)),
-        [.. Enumerable.Range(1, 3).Select(number => Named(json.OptionalItems($"item_equipment_preset_{number}", EquippedItem.Read) ?? []))]);
+        [.. Enumerable.Range(1, 3).Select(number => Named(json.OptionalItems($"item_equipment_preset_{number}", EquippedItem.Read) ?? []))],
+        json.OptionalObject("title") is { } title ? EquippedTitle.Read(title) : null);
 
     /// <summary>프리셋 1~3 의 장비. 다른 번호면 비어 있다.</summary>
     public IReadOnlyList<EquippedItem> Preset(int number) => number >= 1 && number <= Presets.Count ? Presets[number - 1] : [];
@@ -28,15 +31,25 @@ public sealed record ItemEquipment(
         return differing == 0 ? $"프리셋 {active}과 같습니다." : $"프리셋 {active}과 다른 자리 {differing}곳을 점으로 표시했습니다.";
     }
 
+    /// <summary>장비가 오지 않은 자리를 덮은 것. 한벌옷은 상의 자리로만 오고 하의 자리까지 차지한다. 그저 비었으면 null.</summary>
+    public static string? Cover(IReadOnlyList<EquippedItem> items, string? slot) =>
+        slot == "하의" && items.Any(item => item.Part == Overall) ? Overall : null;
+
+    private const string Overall = "한벌옷";
+
+    public static string EmptyText(IReadOnlyList<EquippedItem> items, string slot) =>
+        Cover(items, slot) is { } cover ? $"{cover}이 {slot} 자리까지 차지합니다." : $"{slot} 자리가 비어 있습니다.";
+
     /// <summary>한 자리의 장비를 프리셋 셋에서 나란히 견준다.</summary>
     public IReadOnlyList<PresetComparison> ComparePresets(string? slot) =>
     [
         .. Enumerable.Range(1, 3).Select(number =>
         {
-            var item = Preset(number).FirstOrDefault(candidate => candidate.Slot == slot);
+            var items = Preset(number);
+            var item = items.FirstOrDefault(candidate => candidate.Slot == slot);
             return new PresetComparison(
                 number == ActivePreset ? $"{number} 적용 중" : $"{number}",
-                item?.Name ?? "비어 있음",
+                item?.Name ?? Cover(items, slot) ?? "비어 있음",
                 item?.StarforceText ?? "",
                 item?.Potential?.Grade ?? "");
         }),
@@ -50,6 +63,16 @@ public sealed record ItemEquipment(
 
     /// <summary>자리나 이름이 비어 온 장비는 놓을 곳이 없어 뺀다.</summary>
     private static List<EquippedItem> Named(List<EquippedItem> items) => [.. items.Where(item => item.Slot.Length > 0 && item.Name.Length > 0)];
+}
+
+/// <param name="Expiry">칭호가 끝나는 때. 기간이 없으면 null.</param>
+/// <param name="OptionExpiry">칭호에 붙은 옵션이 끝나는 때. 기간이 없으면 null.</param>
+public sealed record EquippedTitle(string Name, Uri? Icon, ItemExpiry? Expiry, ItemExpiry? OptionExpiry)
+{
+    /// <summary>칭호를 달지 않았으면 이름이 비어 온다.</summary>
+    internal static EquippedTitle? Read(JsonElement json) => json.OptionalText("title_name") is { Length: > 0 } name
+        ? new(name, json.OptionalNonEmptyUri("title_icon"), ItemExpiry.Read(json, "date_expire"), ItemExpiry.Read(json, "date_option_expire"))
+        : null;
 }
 
 /// <summary>한 자리의 장비를 프리셋끼리 견준 한 줄. 스타포스나 잠재능력이 없으면 빈칸이다.</summary>
@@ -76,6 +99,9 @@ public sealed record Potential(string Grade, IReadOnlyList<string> Lines)
 /// <param name="At">끝나는 때. 이미 끝났으면 null.</param>
 public sealed record ItemExpiry(DateTimeOffset? At)
 {
+    /// <summary>기간이 없으면 null.</summary>
+    internal static ItemExpiry? Read(JsonElement json, string name) => json.OptionalText(name) is { } text ? Parse(text) : null;
+
     internal static ItemExpiry? Parse(string text)
     {
         var trimmed = text.Trim();
@@ -159,6 +185,6 @@ public sealed class EquippedItem
         ScrollUpgradesLeft = json.FlexibleInteger("scroll_upgradeable_count") ?? 0,
         SoulName = json.OptionalText("soul_name"),
         SoulOption = json.OptionalText("soul_option"),
-        Expiry = json.OptionalText("date_expire") is { } text ? ItemExpiry.Parse(text) : null,
+        Expiry = ItemExpiry.Read(json, "date_expire"),
     };
 }

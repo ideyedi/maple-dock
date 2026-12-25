@@ -36,6 +36,8 @@ export function watchGear(gear) {
         for (const comparison of comparisons) {
             comparison.hidden = comparison.dataset.slot !== slot;
             comparison.firstElementChild.hidden = item !== undefined;
+            // 같은 자리도 프리셋에 따라 비었거나 한벌옷이 덮고 있다.
+            if (!comparison.hidden && chosen?.dataset.empty) comparison.firstElementChild.textContent = chosen.dataset.empty;
         }
     }
 

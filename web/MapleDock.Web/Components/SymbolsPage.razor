@@ -32,9 +32,13 @@
                                     {
                                         <p class="symbol-stats secondary number">@symbol.StatText</p>
                                     }
+                                    @if (symbol.ShowsOtherEffect)
+                                    {
+                                        <p class="symbol-effect @(symbol.HasOtherEffect ? null : "secondary")">@symbol.OtherEffect</p>
+                                    }
                                     <div class="tile-growth secondary number">
                                         <Gauge Value="symbol.Progress" />
-                                        <div class="tile-line"><span>@symbol.ProgressText</span><span>@symbol.PercentText</span></div>
+                                        <div class="tile-line"><span>@symbol.ProgressText</span><span class="@(symbol.CanLevelUp ? "ready" : null)">@symbol.StateText</span></div>
                                     </div>
                                 </li>
                             }

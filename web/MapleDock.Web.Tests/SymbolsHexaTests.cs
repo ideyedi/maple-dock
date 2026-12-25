@@ -83,6 +83,21 @@ public sealed class SymbolsHexaTests(WebApplicationFactory<Program> factory) : F
     }
 
     [Fact]
+    public async Task 올릴_수_있는_심볼과_레벨이_닿은_부가_효과를_또렷하게_적는다()
+    {
+        const string effect = "성장 레벨 11 이상: 시험 효과";
+        var symbols = Symbols(
+            new { symbol_name = "가", symbol_level = 10, symbol_growth_count = 250, symbol_require_growth_count = 100, symbol_other_effect_description = effect },
+            new { symbol_name = "나", symbol_level = 11, symbol_growth_count = 0, symbol_require_growth_count = 0, symbol_other_effect_description = effect },
+            new { symbol_name = "다", symbol_level = 11, symbol_growth_count = 1, symbol_require_growth_count = 2, symbol_other_effect_description = (string?)null });
+        var text = await SymbolsPage(symbols);
+        Assert.Contains("<span>성장 250 / 100</span><span class=\"ready\">지금 올릴 수 있음</span>", text);
+        Assert.Single(Values(text, "class=\"(ready)\""));
+        Assert.Equal(["symbol-effect secondary", "symbol-effect "], Values(text, "<p class=\"(symbol-effect[^\"]*)\">성장 레벨"));
+        Assert.Contains("성장 중인 심볼 2개 · 지금 올릴 수 있음 1개", (await Post("overview", Responses(("stat", Fixture("stat")), ("symbol-equipment", symbols)))).Text);
+    }
+
+    [Fact]
     public async Task 심볼_그림은_넥슨_주소만_그린다()
     {
         const string nexon = "https://open.api.nexon.com/static/maplestory/item/icon/A";
@@ -108,6 +123,19 @@ public sealed class SymbolsHexaTests(WebApplicationFactory<Program> factory) : F
         Assert.Equal(["96.67%", "100%", "100%"], Values(text, GaugeWidth));
         Assert.Equal(["", "maxed", "maxed"], Values(text, "class=\"gauge ([^\"]*)\""));
         Assert.Equal(["Lv. 30", "Lv. 31"], Values(text, "class=\"tile-level number maxed\">([^<]*)<"));
+    }
+
+    [Fact]
+    public async Task 코어의_이벤트_레벨은_더하지_않고_따로_적는다()
+    {
+        var matrix = JsonSerializer.Serialize(new
+        {
+            character_hexa_core_equipment = new[] { (0, 30), (12, 30), (15, 0) }.Select(core => new { hexa_core_level = core.Item1, hexa_core_event_level = core.Item2, hexa_core_type = "공용 코어" }),
+        });
+        var text = await HexaPage(("hexamatrix", matrix));
+        Assert.Equal(["이벤트 Lv. 30", "Lv. 12 · 이벤트 Lv. 30", "Lv. 15"], Values(text, "class=\"tile-level[^>]*>([^<]*)<"));
+        Assert.Equal(["100%", "100%", "50%"], Values(text, GaugeWidth));
+        Assert.Contains("HEXA 코어 2 / 3 만렙", (await Post("overview", Responses(("stat", Fixture("stat")), ("hexamatrix", matrix)))).Text);
     }
 
     [Fact]
