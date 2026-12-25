@@ -87,7 +87,7 @@ const [keyFile, certFile] = ["key.pem", "cert.pem"].map(name => join(TEMP, name)
 execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=open.api.nexon.com", "-keyout", keyFile, "-out", certFile], { stdio: "pipe" });
 const server = https.createServer({ key: fs.readFileSync(keyFile), cert: fs.readFileSync(certFile) }, (request, response) => {
     const url = new URL(request.url, "https://x");
-    if (HOMEPAGES.includes(request.headers.host)) return response.writeHead(200, { "content-type": "image/png" }).end(ITEM);
+    if (HOMEPAGES.includes(request.headers.host)) return response.writeHead(200, { "content-type": "image/png", "access-control-allow-origin": "*" }).end(ITEM);
     const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "x-nxopen-api-key" };
     if (request.method === "OPTIONS") return response.writeHead(204, cors).end();
     if (url.pathname.startsWith("/static/maplestory/item")) return response.writeHead(200, { "content-type": "image/png" }).end(ITEM);
@@ -150,14 +150,16 @@ const waiting = new Map(), ours = [], problems = [], urls = new Map();
 const held = [];
 /** 있으면 붙잡은 요청에 바로 이것으로 답한다. */
 let answering;
+/** 그렇게 답한 요청. */
+const answered = [];
 /** 압축해 보낸 본문은 풀어 둔다. */
 const unpacked = request => request.headers["Content-Encoding"] === "gzip" ? { ...request, postData: gunzipSync(Buffer.concat(request.postDataEntries.map(({ bytes }) => Buffer.from(bytes, "base64")))).toString() } : request;
 socket.onmessage = ({ data }) => {
-    const { id: answered, result, error, method, params } = JSON.parse(data);
-    if (answered) return waiting.get(answered)(result ?? error);
+    const { id: replied, result, error, method, params } = JSON.parse(data);
+    if (replied) return waiting.get(replied)(result ?? error);
     if (method === "Network.requestWillBeSent" && params.request.url.startsWith(BASE)) { ours.push(unpacked(params.request)); urls.set(params.requestId, params.request.url); }
     if (method === "Network.loadingFinished" && urls.has(params.requestId)) transferred += params.encodedDataLength;
-    if (method === "Fetch.requestPaused") { if (answering) cdp(answering[0], { requestId: params.requestId, ...answering[1] }); else held.push(params.requestId); }
+    if (method === "Fetch.requestPaused") { if (answering) { answered.push(params.request); cdp(answering[0], { requestId: params.requestId, ...answering[1] }); } else held.push(params.requestId); }
     if (method === "Runtime.exceptionThrown") problems.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
     if (method === "Log.entryAdded" && ["security", "javascript", "violation"].includes(params.entry.source)) problems.push(`${params.entry.source}: ${params.entry.text}`);
 };
@@ -215,7 +217,7 @@ await size(1200, 800); await load(); await sleep(500);
 const first = [...urls.values()].map(url => url.slice(BASE.length)); const fonts = first.filter(url => url.includes(".ttf"));
 const fontBytes = await ev("performance.getEntriesByType('resource').filter(x => x.name.includes('.ttf')).reduce((n, x) => n + x.transferSize, 0)");
 console.log(`     첫 화면 ${first.length}건, 서체 빼고 ${Math.round((transferred - fontBytes) / 102.4) / 10}KB, 서체 ${Math.round(fontBytes / 1024)}KB`);
-ok("첫 화면은 서체 빼고 45KB 아래", transferred - fontBytes < 45 * 1024); ok("쓰지 않는 모듈은 받지 않음", !first.some(url => /character|looks|banner|enhancement|growth|history|records|days?\b/.test(url)), first.join(" "));
+ok("첫 화면은 서체 빼고 45KB 아래", transferred - fontBytes < 45 * 1024); ok("쓰지 않는 모듈은 받지 않음", !first.some(url => /character|looks|banner|faces|enhancement|growth|history|records|days?\b/.test(url)), first.join(" "));
 ok("같은 파일을 두 번 받지 않음", new Set(first).size === first.length, first.join(" "));
 ok("서체 한 번", fonts.length === 1, fonts.join());
 ok("첫 화면은 키 입력", await ev(`${screen} === "key-setup" && document.querySelector("#save-key").disabled`));
@@ -394,6 +396,8 @@ ok("저장한 시각에 ocid 없음", await ev(`/^[\\[\\d,\\]]+$/.test(sessionSt
 
 // 본 캐릭터를 남겨 두기
 const go = async (i, name = `시험${i}`) => { await click("#switcher"); await click('#worlds [data-world=""]'); await click(`${card(i)} .pick`); return until(`[...document.querySelectorAll(".page:not([hidden]) h2")].some(x => x.checkVisibility() && x.textContent === "${name}")`); };
+const block = async (file, answer = ["Fetch.failRequest", { errorReason: "ConnectionFailed" }]) => { answering = answer; await cdp("Fetch.enable", { patterns: [{ urlPattern: `*/${file}` }] }); };
+const unblock = async () => { answering = undefined; await cdp("Fetch.disable"); };
 const posted = () => ours.filter(request => request.method === "POST");
 /** 넥슨과 우리 서버를 몇 번 불렀는지. */
 const spent = async action => { const [calls, posts] = [nexon.calls.length, posted().length]; await action(); return `${nexon.calls.length - calls} ${posted().length - posts}`; };
@@ -433,7 +437,7 @@ nexon.looks.length = 0; nexon.cdn.delete("24"); nexon.noImage = 24; await click(
 await click("#switcher"); ok("카드는 직업 그림 그대로", await ev(`document.querySelector('${card(24)} .look').hidden && !document.querySelector('${card(24)} .job').hidden`)); nexon.noImage = undefined;
 nexon.corsLook = false; await click(`${card(22)} .pick`); await loaded(); ok("CORS 로만 빈 그림이 와도 캐릭터가 섬", await until(`(() => { const look = document.querySelector("#panel-overview .look"); return look.naturalWidth === 300 && !look.hidden && !look.crossOrigin; })()`)); nexon.corsLook = true;
 await click("#switcher"); ok("그때도 카드에 캐릭터 그림", await until(`(() => { const look = document.querySelector('${card(22)} .look'); return !look.hidden && look.naturalWidth === 300; })()`));
-nexon.looks.length = 0; nexon.cdn.set("26", NO_IMAGE); await click('#worlds [data-world=""]'); await click(`${card(26)} .pick`); await until(`document.querySelector("#panel-overview h2")?.textContent === "시험26"`); ok("CDN 에 빈 그림이 남았으면 다음 프레임으로 받음", await until(`(() => { const look = document.querySelector("#panel-overview .look"); return look?.naturalWidth === 300 && !look.hidden; })()`) && nexon.looks.join() === "26,26 A00.1,26 A00.1 CORS", nexon.looks.join()); await click("#switcher"); await click('#worlds [data-world="스카니아"]');
+nexon.looks.length = 0; nexon.cdn.set("26", NO_IMAGE); await click('#worlds [data-world=""]'); await click(`${card(26)} .pick`); await until(`document.querySelector("#panel-overview h2")?.textContent === "시험26"`); ok("CDN 에 빈 그림이 남았으면 다음 프레임으로 받음", await until(`(() => { const look = document.querySelector("#panel-overview .look"); return look?.naturalWidth === 300 && !look.hidden; })()`) && nexon.looks.filter(look => look.startsWith("26")).join() === "26,26 A00.1,26 A00.1 CORS", nexon.looks.join()); await click("#switcher"); await click('#worlds [data-world="스카니아"]');
 
 // 오래 떠나 있다 돌아오면 서버를 깨운다
 await ev(`window.leaveFor = minutes => { const { now } = Date, turn = hidden => { Object.defineProperty(document, "hidden", { configurable: true, value: hidden }); document.dispatchEvent(new Event("visibilitychange")); }; turn(true); Date.now = () => now() + minutes * 60000; turn(false); Date.now = now; }`);
@@ -566,6 +570,22 @@ await show(5); await open("scheduler"); await later(); await open("overview"); n
 calledNames = await calledBy(async () => { await go(5); await idle(); }); ok("받다가 옮겨 가 끊긴 일정은 돌아오면 다시 받음", calledNames === "scheduler", calledNames);
 await later(); await open("overview"); await cdp("Fetch.enable", { patterns: [{ urlPattern: "*/fragments/scheduler" }] }); await click("#tab-scheduler"); for (let i = 0; i < 100 && held.length === 0; i++) await sleep(50); await go(6); held.length = 0; await cdp("Fetch.disable");
 calledNames = await calledBy(async () => { await go(5); await idle(); }); ok("그리다가 옮겨 가도 다시 받음", calledNames === "scheduler", calledNames);
+
+// 보스 얼굴. 홈페이지의 그림을 모두 이 그림으로 대신한다. 얼굴의 자리마다 색이 다르고 나머지는 비친다.
+const POSTER = png(876, 9862, [[359, 9702, 389, 9732, 0xff0000ff], [399, 9782, 429, 9812, 0x00ff00ff], [97, 140, 317, 360, 0x0000ffff]]);
+const shownFaces = `[...document.querySelectorAll(".bosses .portrait > [data-boss]")].map(x => { const face = x.querySelector("canvas"); return face ? [...new Set(new Uint32Array(face.getContext("2d").getImageData(0, 0, face.width, face.height).data.buffer))].map(color => (color & 0xffffff).toString(16)).join("+") : x.textContent; }).join()`;
+const faces = () => ev(shownFaces), facesAre = expected => until(`${shownFaces} === ${JSON.stringify(expected)}`);
+const poster = file => new URL(file.url).pathname.split("/").pop();
+await show(1); await visit(); await until(`!!document.querySelector("#panel-overview h2")`); await idle(); await size(1200, 640); answered.length = 0; await block("maplestory/2*");
+const plain = sampleOf("scheduler", 1); nexon.answers = { scheduler: { body: JSON.stringify({ ...plain, boss_contents: [plain.boss_contents[0], ...["윌", "림보", "카웅"].map(content_name => ({ ...plain.boss_contents[1], content_name }))] }) } };
+await open("scheduler"); await sleep(300); ok("얼굴은 화면에 들어올 때 받음", answered.length === 0 && await faces() === "자,윌,림,카", `${answered.length} ${await faces()}`);
+await click("[data-show=bosses]"); for (let i = 0; i < 100 && answered.length < 2; i++) await sleep(50); await sleep(300); ok("받지 못하면 이름의 첫 글자", answered.length === 2 && await faces() === "자,윌,림,카" && await notice() === "", `${answered.length} ${await faces()}`);
+await size(1200, 800); answering = ["Fetch.fulfillRequest", { responseCode: 200, responseHeaders: [{ name: "access-control-allow-origin", value: "*" }, { name: "content-type", value: "image/png" }], body: POSTER.toString("base64") }];
+answered.length = 0; await refresh(); await idle(); ok("다시 그리면 다시 받아 얼굴만 자름", await facesAre("ff,ff00,ff0000,카"), await faces());
+ok("한 그림은 한 번만 받고 키를 싣지 않음", answered.map(poster).sort().join() === "3780C16A9F9A95C7.png,card_2_9bffd781cf0838c0.png" && !answered.some(({ headers }) => Object.keys(headers).some(name => /nxopen/i.test(name))), answered.map(poster).join());
+await refresh(); await idle(); ok("받아 둔 얼굴은 다시 받지 않음", await facesAre("ff,ff00,ff0000,카") && answered.length === 2, `${answered.length} ${await faces()}`);
+ok("얼굴은 44 이고 끝낸 보스만 흐림", await ev(`[...document.querySelectorAll(".portrait canvas")].map(x => { const r = x.getBoundingClientRect(); return [r.width, r.height, getComputedStyle(x.parentElement).opacity].join(" "); }).join()`) === "44 44 0.45,44 44 1,44 44 1");
+await shot("faces-1200"); await unblock();
 
 // 길고 많은 자료로 폭마다. 휴대폰 폭에서는 문서를 밀어도 탭 줄이 남는다.
 await show(3); for (const page of ["equipment", "skills", "symbols", "hexa", "expiration", "scheduler"]) await open(page);
@@ -959,8 +979,6 @@ ok("다른 창에서 키를 지우면 채우기를 멈추고 기록을 남기지
 await ev("same.close()"); await submit(KEY); await until(`${screen} === "character"`); await idle();
 
 // 모듈을 받지 못했을 때
-const block = async (file, answer = ["Fetch.failRequest", { errorReason: "ConnectionFailed" }]) => { answering = answer; await cdp("Fetch.enable", { patterns: [{ urlPattern: `*/${file}` }] }); };
-const unblock = async () => { answering = undefined; await cdp("Fetch.disable"); };
 const recover = async expected => { await unblock(); await click("#load-failed button"); return until(expected); };
 const loadFailed = () => until(`${screen} === "load-failed" && document.querySelector("#load-failed").checkVisibility() && !document.querySelector("#key-setup").checkVisibility()`);
 await block("nexon.js"); await visit(); ok("처음부터 쓰는 모듈이 없으면 알림", await loadFailed()); await shot("load-failed-1200"); ok("새로고침하면 열림", await recover(`${screen} === "character"`)); await idle();

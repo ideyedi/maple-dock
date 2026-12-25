@@ -369,7 +369,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         var response = await client.GetAsync(path, Cancellation);
         Assert.Equal(expected, response.StatusCode);
         Assert.Equal(
-            "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https://open.api.nexon.com; "
+            "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https://open.api.nexon.com https://lwi.nexon.com; "
             + "img-src 'self' https://open.api.nexon.com https://ssl.nexon.com https://lwi.nexon.com; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
             Assert.Single(response.Headers.GetValues("Content-Security-Policy")));
         Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));

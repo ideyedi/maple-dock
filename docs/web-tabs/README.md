@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | 0 | 공용 변경 | [common.md](common.md) | | 만들었음 |
 | 1 | 심볼, HEXA | [symbols-hexa.md](symbols-hexa.md) | 1건, 2건 | 만들었음 |
-| 2 | 일정 | [scheduler.md](scheduler.md) | 1~3건 | 만들었음. 보스 얼굴만 먼저 정할 것 |
+| 2 | 일정 | [scheduler.md](scheduler.md) | 1~3건 | 만들었음 |
 | 3 | 스킬 | [skills.md](skills.md) | 12건 | 만들었음 |
 | 4 | 만료 | [expiration.md](expiration.md) | 2~3건 | 만들었음 |
 | 5 | 강화 통계 | [enhancement.md](enhancement.md) | 0건. 버튼을 누르면 7일 21건, 30일 90건, 90일 270건 이상 | 만들었음 |
