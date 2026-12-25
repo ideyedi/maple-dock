@@ -774,6 +774,11 @@ await click("#tab-symbols"); await ev("scrollTo(0, 400)"); await nextFrame(); aw
 await later(1); await ev("scrollTo(0, 400)"); await click("#refresh"); await nextFrame(); ok("내려 보는 중에도 알림이 보임", await ev(`(() => { const r = document.querySelector("#notice").getBoundingClientRect(); return r.top >= 47 && r.bottom < innerHeight; })()`)); await shot("notice-360");
 await size(1200, 800);
 
+// 윈도우의 고대비처럼 색을 정해 둔 화면. 바탕색이 지워져도 고른 것이 다르게 보인다.
+const forced = isOn => cdp("Emulation.setEmulatedMedia", { features: isOn ? [{ name: "forced-colors", value: "active" }] : [] });
+await click("#tab-skills"); await forced(true); const alike = await ev(`[["[role=tab][aria-selected=true]", "[role=tab][aria-selected=false]"], [".skill[aria-pressed=true]", ".skill[aria-pressed=false]"], [".skill-tools .choice[aria-pressed=true]", ".skill-tools .choice[aria-pressed=false]"]].filter(pair => { const [chosen, other] = pair.map(x => getComputedStyle(document.querySelector(x))); return chosen.forcedColorAdjust !== "none" || chosen.backgroundColor === other.backgroundColor; }).map(([chosen]) => chosen).join()`);
+ok("강제 색에서도 고른 탭, 묶음, 스킬이 다름", alike === "", alike); await loaded(); await shot("skills-forced-1200"); await forced(false);
+
 // 키 지우기는 한 번 더 묻는다
 await click("#forget-key"); ok("지울지 물음", await ev(`document.querySelector("#forget-confirm").checkVisibility() && !document.querySelector("#forget-key").checkVisibility() && document.activeElement.id === "keep-key" && sessionStorage.length === 3`)); await shot("forget-confirm-1200");
 await size(360, 740); ok("물을 때 360 누르는 곳 32px", await smallTargets() === "" && await noScroll(), await smallTargets()); await ev("scrollTo(0, 0)"); await shot("forget-confirm-360"); await size(1200, 800);
@@ -1107,6 +1112,7 @@ ok("표가 데스크톱 그림과 같음", await history.rows("starforce") === "
 const usedOn = daysAgo => new Date(Date.parse(nexon.lastDay) - daysAgo * DAY).toISOString().slice(2, 10).split("-").map(Number).join("."), gearOfOne = `시험 모자시험하나 · 잠재 유니크 12 12 ${usedOn(1)}|이름이 조금 긴 시험 장갑시험하나 · 잠재 유니크  6 ${usedOn(1)}`, gearOfTwo = `시험 무기시험둘 · 에디셔널 에픽 7 7 ${usedOn(3)}`;
 ok("장비별 표가 데스크톱 그림과 같음. 스택이 0 이면 비움", await history.rows("gear") === `${gearOfOne}|${gearOfTwo}` && await text("#enhancement [data-part=more-gear]") === "", await history.rows("gear"));
 ok("이름은 본문 서체, 숫자는 숫자 서체", await ev(`[".potential-table", ".owner-table"].every(x => { const [name, count] = [...document.querySelector(x + " tbody tr").children].map(y => getComputedStyle(y).fontFamily); return name === getComputedStyle(document.body).fontFamily && count !== name; })`));
+await forced(true); ok("강제 색에서도 막대와 색 표시가 제 색", await ev(`[...document.querySelectorAll(".day-bars i, .rate-bar, #enhancement progress")].every(x => getComputedStyle(x).forcedColorAdjust === "none") && getComputedStyle(document.querySelector(".legend span"), "::before").forcedColorAdjust === "none"`)); await shot("enhancement-forced-1200"); await forced(false);
 ok("날마다의 막대. 쉰 날은 0", await history.bars() === "0+0,0+56,0+0,18+0,0+23,46+0,0+41", await history.bars());
 for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 640]]) {
     await size(w, h); await ev(`document.querySelector("#enhancement .tool-body").scrollTop = 0; scrollTo(0, 0)`); ok(`강화 통계 ${w} 가로 스크롤 없음`, await noScroll()); if (w > 320) await shot(`enhancement-${w}`, w < 700);

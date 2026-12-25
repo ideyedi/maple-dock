@@ -892,3 +892,12 @@ a.news-row:focus-visible { outline-offset: -2px; }
         .skill { scroll-margin-bottom: 4px; }
     }
 }
+
+/* 윈도우의 고대비처럼 색을 정해 둔 화면. 바탕색이 지워져, 고른 것은 시스템의 강조색으로, 바탕색만으로 그린 막대는 제 색으로 보인다. */
+@media (forced-colors: active) {
+    [role=tab][aria-selected=true], .choice[aria-pressed=true], .row[aria-current], .skill[aria-pressed=true] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+    .row[aria-current] .count, .skill[aria-pressed=true] .skill-name { color: inherit; }
+    .skill-level { forced-color-adjust: auto; }
+    .card[aria-current] .pick { border-color: Highlight; }
+    .day-bars i, .rate-bar, .legend span::before, .power-lines i, progress { forced-color-adjust: none; }
+}
