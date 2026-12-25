@@ -142,6 +142,17 @@ function callsToday() {
     return { date, counts };
 }
 
+/** 뒤에서 하는 호출을 오늘 더 할 수 있는 수. */
+const leftToday = () => Math.max(0, BACKGROUND_PER_DAY - (callsToday().counts[labeled.label] ?? 0));
+
+/** days 일을 채우는 데 calls 건이 들 때, 오늘의 몫을 넘으면 상태 뒤에 붙일 글. 넘지 않으면 빈 글자다. */
+export function limitText(days, calls) {
+    const left = leftToday();
+    if (calls <= left) return "";
+    const reached = Math.floor(days * left / calls);
+    return reached > 0 ? ` · 오늘은 약 ${reached}일까지` : " · 오늘 몫은 다 썼습니다";
+}
+
 function markSent() {
     const now = performance.now();
     sent = [...sent, now].slice(-LIMIT);
@@ -174,7 +185,7 @@ function sendWaiting() {
     while (waiting.length > 0) {
         const [{ signals, isBackground, resolve, reject }] = waiting;
         const aborted = signals.find(signal => signal?.aborted);
-        const isSpent = isBackground && (callsToday().counts[labeled.label] ?? 0) >= BACKGROUND_PER_DAY;
+        const isSpent = isBackground && leftToday() === 0;
         const rest = nextCall() - performance.now();
         if (!aborted && !isSpent && rest > 0) {
             timer = setTimeout(sendWaiting, rest);

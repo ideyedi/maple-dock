@@ -228,7 +228,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 
 - **`callNexon(path, signal, { isBackground })`**: 뒤에서 여러 건을 받을 때다. 네트워크 오류, 호출량 초과, 까닭을 모르는 5xx 에 2초, 10초 뒤 두 번까지 다시 부른다(데스크톱의 `CallPriority.Background`). 이것을 가리려고 `Failure` 에 `isTransient` 를 둔다. `isBackground` 가 아닌 호출은 지금처럼 호출량 초과만 한 번 다시 부른다. 멈췄는지는 오류가 아니라 `signal.aborted` 로 본다. 보낸 것이 끊기면 네트워크 오류로 온다.
 - **수백 건을 받을 때의 간격**: 따로 할 것이 없다. 처음 다섯 건을 앞당겨 보낸 뒤에는 1150ms 안에 늘 다섯 건이 차 있어 저절로 230ms 씩이다. `receiveEach` 에 수백 건을 한꺼번에 넘기지 않고 하루치(3건)씩 부른다. 그래야 그동안 다른 탭을 열어도 많아야 3건 뒤에 끼어든다.
-- **하루 횟수**: `nexon.js` 가 모든 호출을 `localStorage` 의 `calls` 에 세고, `isBackground` 인 호출만 970건에서 막는다(`isDailyLimit`). 성장과 강화 통계가 함께 멈춘다([history.md](history.md)).
+- **하루 횟수**: `nexon.js` 가 모든 호출을 `localStorage` 의 `calls` 에 세고, `isBackground` 인 호출만 970건에서 막는다(`isDailyLimit`). 횟수는 키마다 세고, 넘칠 것은 누르기 전에 `limitText` 로 알린다. 성장과 강화 통계가 함께 멈춘다([history.md](history.md)).
 - **`<progress>` 의 모양**: 160×8, 바탕 `--line`, 채움 `--maple`. `app.css` 에 한 번만 적는다.
 - **`--preset2`**, 그림 `Empty/history.webp`(`empty/history.webp`)
 

@@ -7,7 +7,7 @@
             <div class="choices" role="group" aria-label="기간">
                 @foreach (var range in Model.Ranges)
                 {
-                    <button type="button" class="choice" data-range="@((int)range.Range)" data-day-count="@range.Days" data-detail-count="@range.DetailDays" data-status="@range.Status" aria-pressed="@(range.Range == Initial ? "true" : "false")">@range.Range.Title()</button>
+                    <button type="button" class="choice" data-range="@((int)range.Range)" data-day-count="@range.Days" data-detail-count="@range.DetailDays" data-call-count="@range.Calls" data-status="@range.Status" aria-pressed="@(range.Range == Initial ? "true" : "false")">@range.Range.Title()</button>
                 }
             </div>
             <div class="fill-state">

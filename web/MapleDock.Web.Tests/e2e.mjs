@@ -714,6 +714,11 @@ ok("성장을 여는 것만으로는 부르지 않음", cost === "0 1" && module
 nexon.lastDay = (await ev(`document.querySelector("#panel-growth [data-days]").dataset.days`)).split(",")[0];
 cost = await spent(() => growth.range(30)); ok("기간을 바꿔도 부르지 않음", cost === "0 0" && await growth.status() === "빈 날 30일, 호출 90건 이상", `${cost} ${await growth.status()}`);
 
+// 오늘의 몫을 넘으면 누르기 전에 알린다.
+await setCalls(870); await go(11); await open("growth"); ok("넘치는 기간에만 며칠까지 되는지 적음", /^빈 날 90일, 호출 270건 이상 · 오늘은 약 3[0-3]일까지$/.test(await growth.status()), await growth.status());
+for (const [w, h] of [[1200, 800], [768, 1024], [360, 740]]) { await size(w, h); ok(`며칠까지 되는지 적어도 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`growth-limit-${w}`); }
+await size(1200, 800); await growth.range(30); ok("들어가는 기간에는 적지 않음", await growth.status() === "빈 날 30일, 호출 90건 이상", await growth.status()); await setCalls(0); await go(11); await open("growth"); await growth.range(30);
+
 // 받다가 다른 탭과 다른 캐릭터에 다녀오고, 멈추고 새로 연 뒤에 이어 받는다.
 const filled = nexon.calls.length, datedCalls = () => nexon.calls.slice(filled).filter(call => call.date).map(call => `${call.date} ${call.name}`);
 await growth.press("fill"); ok("채우는 동안 멈추기로 초점", await growth.focused("[data-part=stop]") && (await text(growth.part("progress-text"))).endsWith(" / 30일") && await ev(`document.querySelector("${growth.part("fill")}").hidden`)); await growth.received(2); await shot("growth-filling-1200");
@@ -966,6 +971,11 @@ nexon.answers = { cube: refuse("OPENAPI00001", 500) }; await history.fetch(); aw
 nexon.answers = { potential: refuse("OPENAPI00010") }; await history.done(); ok("점검이면 멈추고 받은 날을 남김", await history.notice() === "넥슨 점검 중입니다. 받은 날까지는 남아 있습니다." && (await history.totals()).startsWith("48 "), await history.notice()); nexon.answers = {};
 await history.fetch(); await history.received(1); await forget(); const forgotten = nexon.calls.length; await sleep(800); ok("받는 중에 키를 지우면 멎고 이력도 비움", nexon.calls.length === forgotten && await ev(`${screen} === "key-setup" && !document.querySelector("#enhancement tr[class], .day-bars li, #enhancement tbody tr") && document.querySelector("#enhancement select").options.length === 1`));
 await submit(KEY); await until(`${screen} === "character"`); await idle(); await showEnhancement(); ok("다음 키에서 앞의 이력이 보이지 않음", await guide() === "받아 둔 강화 이력이 없습니다" && await history.notice() === "");
+// 하루 횟수는 키마다 센다.
+const otherKey = async key => { await forget(); await submit(key); await until(`${screen} === "character"`); await idle(); await showEnhancement(); return history.status(); };
+await setCalls(970); await showEnhancement(); ok("몫을 다 썼으면 누르기 전에 적음", await history.status() === "호출 21건 이상 · 오늘 몫은 다 썼습니다", await history.status()); for (const w of [1200, 360]) { await size(w, 800); ok(`몫을 적어도 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`enhancement-limit-${w}`); } await size(1200, 800);
+let status = await otherKey("another-fake-key"); ok("다른 키는 처음부터 셈", status === "호출 21건 이상", status); status = await otherKey(KEY); ok("같은 키를 다시 넣으면 이어서 셈", status === "호출 21건 이상 · 오늘 몫은 다 썼습니다", status);
+const storedCalls = await ev("localStorage.calls"); ok("횟수에는 되돌릴 수 없는 이름표만", /^\{"date":"[\d-]+","counts":\{("[0-9a-f]{64}":\d+,?){2}\}\}$/.test(storedCalls), storedCalls); await setCalls(0); await showEnhancement();
 nexon.answers = { starforce: { body: '{"count":0,"starforce_history":[]}' }, cube: { body: '{"count":0,"next_cursor":""}' } }; await click("#enhancement [data-days='7']"); await history.fetch(); await history.done(15000); ok("강화하지 않은 기간", await guide() === "이 기간에는 강화하지 않았습니다", await guide()); await shot("enhancement-idle-1200");
 nexon.answers = { cube: { body: "{}" } }; await click("#enhancement [data-days='30']"); await history.fetch(); await history.done(); ok("풀리지 않는 응답은 0건으로 세지 않음", (await history.notice()).startsWith("응답을 해석하지 못했습니다.") && await history.status() === "호출 67건 이상", `${await history.notice()} ${await history.status()}`);
 nexon.answers = { cube: { body: JSON.stringify({ count: 1, cube_history: [HTML_NAME, LONG_NAME].map((name, n) => ({ ...historyOf("cube", new Date(Date.parse(nexon.lastDay) - 7 * DAY).toISOString().slice(0, 10), 1).cube_history[n], cube_type: HTML_NAME, character_name: name })) }) } }; await history.fetch(); await history.done();

@@ -22,7 +22,7 @@ const storage = () => {
     };
 };
 
-const { callNexon, hasKey, isRecent, labelOfKey, messageOf, receiveEach, removeKey, saveKey } = await import("../MapleDock.Web/wwwroot/nexon.js");
+const { callNexon, hasKey, isRecent, labelOfKey, limitText, messageOf, receiveEach, removeKey, saveKey } = await import("../MapleDock.Web/wwwroot/nexon.js");
 const { render } = await import("../MapleDock.Web/wwwroot/fragments.js");
 const { labelOf, saveChoices } = await import("../MapleDock.Web/wwwroot/choices.js");
 
@@ -401,6 +401,20 @@ test("이름표 없이 저장된 옛 횟수는 지금 키의 것으로 본다", 
     await last;
     assert.deepEqual(dailyCounts(), { [await labelOfKey()]: 970 });
     await assert.rejects(call(undefined, { isBackground: true }), error => error.isDailyLimit);
+});
+
+test("채울 것이 오늘의 몫을 넘으면 며칠까지 되는지 알린다", async () => {
+    await useKey("limited-key");
+    await setDailyCount(0);
+    assert.equal(limitText(323, 969), "");
+    assert.equal(limitText(365, 1095), " · 오늘은 약 323일까지");
+    await setDailyCount(900);
+    assert.equal(limitText(23, 69), "");
+    // 이틀 치를 받아 둔 90일의 강화 이력.
+    assert.equal(limitText("88", "264"), " · 오늘은 약 23일까지");
+    await setDailyCount(999);
+    assert.equal(limitText(30, 90), " · 오늘 몫은 다 썼습니다");
+    assert.equal(limitText(0, 0), "");
 });
 
 test("한 건이 거절되면 다시 부르기를 기다리던 다른 건도 바로 끝난다", async () => {
