@@ -206,12 +206,23 @@ public class Phase2ModelTests
           ]
         }
         """));
-        var items = DiagnosticItem.Evaluate(basic, null, null, null, null, null, isComplete: false);
-        Assert.NotEmpty(items);
+        var item = Assert.Single(DiagnosticItem.Evaluate(basic, null, null, null, null, null, DiagnosticItem.Missing(null, null, null, null, null, null)));
+        Assert.Equal(("받은 자료에서는 특이 사항 없음", "아직 받지 않은 자료: 장비, 펫, 캐시, 심볼, HEXA, 오늘 일정"), (item.Title, item.Detail));
         var text = CharacterSummaryText.Make(basic, stat, null, null, null);
         Assert.Contains("시험캐릭", text);
         Assert.Contains("1234만 5678", text);
         Assert.Contains("보공 300.00%", text);
+    }
+
+    /// <summary>만료 경고가 없는 것이 만료가 없어서인지 받지 않아서인지 알 수 있어야 한다.</summary>
+    [Fact]
+    public void 점검에_걸린_것이_있어도_받지_않은_자료를_끝에_적는다()
+    {
+        var symbols = Symbols(("아케인심볼 : 가", "10"));
+        Assert.Equal(
+            [("모든 심볼 최대 레벨", "아케인포스 +10"), ("아직 받지 않은 자료", "펫, 캐시")],
+            DiagnosticItem.Evaluate(null, null, symbols, null, null, null, ["펫", "캐시"]).Select(item => (item.Title, item.Detail)));
+        Assert.Equal("symbols", Assert.Single(DiagnosticItem.Evaluate(null, null, symbols, null, null, null, [])).Id);
     }
 
     /// <summary>한벌옷은 상의 자리로만 온다.</summary>
@@ -222,7 +233,7 @@ public class Phase2ModelTests
         var worn = new[] { "무기", "보조무기", "엠블렘", "모자", "상의", "신발", "장갑", "망토", "어깨장식" }.Select(slot =>
             $$"""{"item_equipment_slot":"{{slot}}","item_equipment_part":"{{(slot == "상의" ? part : slot)}}","item_name":"시험 {{slot}}"}""");
         var gear = Endpoint.Character(CharacterResource.ItemEquipment, "test").Decode(Encoding.UTF8.GetBytes($$"""{"item_equipment":[{{string.Join(",", worn)}}]}"""));
-        var items = DiagnosticItem.Evaluate(null, gear, null, null, null, null, isComplete: false);
+        var items = DiagnosticItem.Evaluate(null, gear, null, null, null, null, []);
         Assert.Equal(expected, items.SingleOrDefault(item => item.Id == "missing-slots")?.Detail);
     }
 
@@ -248,7 +259,7 @@ public class Phase2ModelTests
     }
 
     private static DiagnosticItem Diagnose(SymbolEquipment symbols) =>
-        DiagnosticItem.Evaluate(null, null, symbols, null, null, null, isComplete: false).Single(item => item.Id == "symbols");
+        DiagnosticItem.Evaluate(null, null, symbols, null, null, null, []).Single(item => item.Id == "symbols");
 
     private static string Summarize(SymbolEquipment symbols) =>
         CharacterSummaryText.Make(Endpoint.Character(CharacterResource.Basic, "test").Decode(Stub.Fixture("basic")), new CharacterStat([]), null, symbols, null);

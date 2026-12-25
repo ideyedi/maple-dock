@@ -113,7 +113,12 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         ];
         async Task<string> Overview(IEnumerable<(string, string)> some) => (await Post("overview", Responses([("stat", Fixture("stat")), .. some]))).Text;
         Assert.Contains("모두 살펴봤습니다", await Overview(received));
-        foreach (var missing in received) Assert.Contains("받은 자료에서는 특이 사항 없음", await Overview(received.Where(item => item != missing)));
+        foreach (var (missing, name) in received.Zip(["장비", "펫", "캐시", "심볼", "HEXA", "오늘 일정"]))
+        {
+            var text = await Overview(received.Where(item => item != missing));
+            Assert.Contains("받은 자료에서는 특이 사항 없음", text);
+            Assert.Contains($"아직 받지 않은 자료: {name}<", text);
+        }
     }
 
     /// <summary>풀리지 않는 것은 받지 않은 것으로 친다. 그 때문에 개요까지 잃지 않는다.</summary>

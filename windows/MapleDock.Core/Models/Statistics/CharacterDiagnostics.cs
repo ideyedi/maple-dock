@@ -11,7 +11,16 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
 {
     private static readonly string[] CoreSlots = ["무기", "보조무기", "엠블렘", "모자", "상의", "하의", "신발", "장갑", "망토", "어깨장식"];
 
-    /// <param name="isComplete">살펴볼 자료를 모두 받았는가. 아니면 이상이 없다고 단정하지 않는다.</param>
+    /// <summary>점검에 쓰는 자료 가운데 받지 않은 것의 이름. 만료 목록은 장비만 있어도 만들어져 그것으로는 알 수 없다.</summary>
+    /// <param name="scheduler">오늘 받은 일정.</param>
+    public static List<string> Missing(
+        ItemEquipment? equipment, PetEquipment? pets, CashItemEquipment? cash, SymbolEquipment? symbols, HexaMatrix? hexaMatrix, CharacterScheduler? scheduler) =>
+    [
+        .. new (object? Value, string Name)[] { (equipment, "장비"), (pets, "펫"), (cash, "캐시"), (symbols, "심볼"), (hexaMatrix, "HEXA"), (scheduler, "오늘 일정") }
+            .Where(entry => entry.Value is null).Select(entry => entry.Name),
+    ];
+
+    /// <param name="missing">받지 않은 자료의 이름(<see cref="Missing"/>). 하나라도 있으면 이상이 없다고 단정하지 않고 끝에 적는다.</param>
     public static List<DiagnosticItem> Evaluate(
         CharacterBasic? basic,
         ItemEquipment? equipment,
@@ -19,7 +28,7 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
         HexaMatrix? hexaMatrix,
         IReadOnlyCollection<ExpirationItem>? expirationItems,
         CharacterScheduler? scheduler,
-        bool isComplete,
+        IReadOnlyCollection<string> missing,
         DateTimeOffset? now = null)
     {
         var results = new List<DiagnosticItem>();
@@ -42,11 +51,11 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
         if (equipment is not null)
         {
             var worn = equipment.Equipped.Select(item => item.Slot).ToHashSet(StringComparer.Ordinal);
-            var missing = CoreSlots.Where(slot => !worn.Contains(slot) && ItemEquipment.Cover(equipment.Equipped, slot) is null).ToList();
-            if (missing.Count > 0)
+            var empty = CoreSlots.Where(slot => !worn.Contains(slot) && ItemEquipment.Cover(equipment.Equipped, slot) is null).ToList();
+            if (empty.Count > 0)
             {
                 results.Add(new DiagnosticItem("missing-slots", DiagnosticSeverity.Warning,
-                    $"빈 핵심 장비 {missing.Count}곳", string.Join(", ", missing)));
+                    $"빈 핵심 장비 {empty.Count}곳", string.Join(", ", empty)));
             }
             var unpotential = equipment.Equipped.Where(item => CoreSlots.Contains(item.Slot) && item.Potential is null).ToList();
             if (unpotential.Count > 0)
@@ -77,11 +86,16 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
                 $"HEXA 코어 {maxed} / {hexaMatrix.Cores.Count} 만렙", $"활성 코어 {hexaMatrix.Cores.Count}개"));
         }
 
-        if (results.Count == 0 && basic is not null)
+        var unseen = string.Join(", ", missing);
+        if (results.Count > 0)
         {
-            results.Add(isComplete
+            if (missing.Count > 0) results.Add(new DiagnosticItem("missing", DiagnosticSeverity.Info, "아직 받지 않은 자료", unseen));
+        }
+        else if (basic is not null)
+        {
+            results.Add(missing.Count == 0
                 ? new DiagnosticItem("ready", DiagnosticSeverity.Ok, "특이 사항 없음", "장비·펫·캐시·심볼·HEXA·일정을 모두 살펴봤습니다.")
-                : new DiagnosticItem("ready", DiagnosticSeverity.Info, "받은 자료에서는 특이 사항 없음", "추가 탭을 열면 더 자세한 점검 항목이 표시됩니다."));
+                : new DiagnosticItem("ready", DiagnosticSeverity.Info, "받은 자료에서는 특이 사항 없음", $"아직 받지 않은 자료: {unseen}"));
         }
 
         return results;

@@ -127,6 +127,7 @@ public sealed class ExpirationTests(WebApplicationFactory<Program> factory) : Fr
         var text = await Overview(("pet-equipment", """{"pet_1_name":"가","pet_1_date_expire":"expired"}"""), ("cashitem-equipment", Cash(("모자", "나", Day(3), ""))));
         Assert.Contains("만료된 아이템 1개", text);
         Assert.Contains("7일 이내 만료 예정 1개", text);
+        Assert.Contains("<p class=\"secondary\">장비, 심볼, HEXA, 오늘 일정</p>", text);
         Assert.Equal("2", Urgent(text));
         // 아무것도 받지 않았으면 배지를 바꾸지 않는다.
         Assert.Null(Urgent(await Overview()));
