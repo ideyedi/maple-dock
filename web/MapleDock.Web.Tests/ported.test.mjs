@@ -32,7 +32,7 @@ const PORTED = [
     ["windows/MapleDock.App/Growth/BackfillRunner.cs", "e420566c2bedd538", "wwwroot/records.js: 기록 채우기의 차례와 알림"],
     ["windows/MapleDock.App/Growth/GrowthModel.cs", "abd4d47cdf5ef268", "GrowthModel.cs, wwwroot/growth.js: 성장의 상태와 요약"],
     ["windows/MapleDock.App/Growth/GrowthView.axaml", "ec8dc76df5af943c", "Components/GrowthPage.razor, wwwroot/app.css: 성장의 화면"],
-    ["windows/MapleDock.App/Growth/LineChart.cs", "b86097fa957d477b", "Trend.cs, Components/TrendChart.razor: 차트의 눈금과 점 솎기"],
+    ["windows/MapleDock.App/Growth/LineChart.cs", "02a5f6b6763650da", "Trend.cs, Components/TrendChart.razor: 차트의 눈금과 점 솎기"],
     ["windows/MapleDock.App/Hexa/ExpirationModel.cs", "eede1bbd62602287", "Components/ExpirationPage.razor, wwwroot/expiration.js: 만료의 종류와 색"],
     ["windows/MapleDock.App/Hexa/ExpirationView.axaml", "f9b967fcc515e5fd", "Components/ExpirationPage.razor, wwwroot/app.css: 만료의 화면"],
     ["windows/MapleDock.App/Hexa/HexaModel.cs", "853b06f3e278f07b", "Components/HexaPage.razor: HEXA 의 구역"],

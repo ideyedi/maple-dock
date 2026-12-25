@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using MapleDock.App.Shared;
 using MapleDock.Core.Models;
 
@@ -201,22 +203,14 @@ public sealed class GrowthChartCanvas : Canvas
         double X(GameDate d) => growth.Count == 1 ? left + w / 2 : left + (d.Date.DayNumber - first) / (double)spanX * w;
         double Y(double v) => top + h - Math.Max(v, 0) / maxVal * h;
 
-        foreach (var item in growth)
-        {
-            var barTop = Y(item.Levels);
-            var barH = Math.Max(top + h - barTop, 1);
-            var rect = new Rectangle
+        Children.Add(new ChartBars(
+        [
+            .. growth.Select(item =>
             {
-                Width = barW,
-                Height = barH,
-                Fill = new SolidColorBrush(Color.FromArgb(140, 246, 134, 0)),
-                RadiusX = 2,
-                RadiusY = 2,
-            };
-            SetLeft(rect, X(item.Date) - barW / 2);
-            SetTop(rect, barTop);
-            Children.Add(rect);
-        }
+                var barTop = Y(item.Levels);
+                return new Rect(X(item.Date) - barW / 2, barTop, barW, Math.Max(top + h - barTop, 1));
+            }),
+        ]));
 
         var avgPoints = growth.Where(g => g.WeeklyAverage is not null).ToList();
         if (avgPoints.Count >= 2)
@@ -244,5 +238,22 @@ public sealed class GrowthChartCanvas : Canvas
         SetLeft(endLabel, Math.Max(left + w - 60, left + 64));
         SetTop(endLabel, y);
         Children.Add(endLabel);
+    }
+}
+
+/// <summary>막대를 한꺼번에 그린다. 막대마다 도형을 두면 3년치가 천 개를 넘어 창의 폭을 바꿀 때마다 버벅인다.</summary>
+internal sealed class ChartBars(IReadOnlyList<Rect> bars) : Control
+{
+    private static readonly IBrush Fill = new ImmutableSolidColorBrush(Color.FromArgb(140, 246, 134, 0));
+
+    public override void Render(DrawingContext context)
+    {
+        // 도형을 놓을 때처럼 화면의 점에 맞춘다. 맞추지 않으면 가장자리가 번진다.
+        var scale = LayoutHelper.GetLayoutScale(this);
+        foreach (var bar in bars)
+        {
+            var place = new Rect(LayoutHelper.RoundLayoutPoint(bar.Position, scale), LayoutHelper.RoundLayoutSizeUp(bar.Size, scale));
+            context.DrawGeometry(Fill, null, new RectangleGeometry(place, 2, 2));
+        }
     }
 }
