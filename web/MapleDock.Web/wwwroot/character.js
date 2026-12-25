@@ -191,8 +191,8 @@ async function fetchDay() {
     const past = mine.past = { isFetching: true, isDrawn: false };
     const isShown = () => mine === view && past === mine.past;
     try {
-        loaded.day ??= await import("./day.js").catch(() => {
-            throw notLoaded();
+        loaded.day ??= await import("./day.js").catch(error => {
+            throw notLoaded(error);
         });
         if (!isShown()) return;
         await loaded.day.showDay(mine.ocid, day, page, PAGES[page].past);
@@ -329,9 +329,9 @@ async function loadModule(mine, page, how) {
     mine.error = mine.brief = undefined;
     try {
         loaded[page] = await MODULES[page]();
-    } catch {
+    } catch (error) {
         // 다른 탭으로 옮겨 갔으면 알리지 않는다. 돌아오면 다시 받는다.
-        if (mine.page === page) mine.error = notLoaded();
+        if (mine.page === page) mine.error = notLoaded(error);
     }
     mine.importing.delete(page);
     if (mine !== view) return;
@@ -562,6 +562,11 @@ screen.addEventListener("click", event => {
         if (!button.checkVisibility()) focusTab();
     } else if (button === refresh || button.dataset.action === "refresh") {
         if (refresh.ariaDisabled) return;
+        // 다시 받아도 이 창의 모듈은 옛것이다. 보던 탭은 history.state 로 다시 열린다.
+        if (view.error?.isOutdated) {
+            location.reload();
+            return;
+        }
         // 지난 하루는 달라지지 않으므로 받지 못했을 때만 다시 받는다. 받았으면 데스크톱처럼 최신 값을 받아 둔다.
         if (isPast(view) && !view.past.isDrawn) select(view.page);
         else fetchPage(view.page, { isRefresh: true });
