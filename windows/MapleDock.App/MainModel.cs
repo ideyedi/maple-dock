@@ -196,6 +196,8 @@ internal sealed partial class MainModel : ObservableObject
         _ = Update.CheckAutomaticallyAsync();
         await Library.LoadAsync();
         await access.LoadAsync();
+        // 키를 읽기 전에 열었으면 이제 보인다.
+        if (Detail == enhancement) _ = enhancement.LoadAsync();
         if (access.KeyState == KeyState.Ready && Library.Characters.Count == 0) await Library.SyncAccountAsync();
         if (selected is null)
         {
@@ -500,11 +502,9 @@ internal sealed partial class MainModel : ObservableObject
 
     private object EmptyGuide() => access.KeyState switch
     {
-        KeyState.Loading => new Guide("불러오는 중"),
         // 목록이나 키의 상태가 바뀌어도 쓰던 입력을 잃지 않게 보이던 것을 이어 쓴다.
         _ when NeedsKey => Detail as KeyForm ?? new KeyForm(access),
-        KeyState.Missing => new Guide("API 키를 넣어 주세요", "왼쪽 설정에서 NEXON Open API 키를 넣으면 계정의 캐릭터를 불러옵니다."),
-        KeyState.Unavailable => new Guide("저장된 키를 읽지 못했습니다", "설정에서 키를 다시 저장해 보세요."),
+        var state when Guide.ForKey(state) is { } guide => guide,
         _ when Library.Characters.Count > 0 => new Guide("캐릭터를 골라 주세요"),
         _ when Library.IsLoading => new Guide("캐릭터를 불러오는 중"),
         _ when Library.Failure == OpenApiFailure.Network => Guide.Offline(SyncCommand),
