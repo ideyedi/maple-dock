@@ -5,7 +5,8 @@ namespace MapleDock.Core.Storage;
 /// <summary>변화를 찾을 하루치 값.</summary>
 /// <param name="Gear">장비를 모르는 날이면 null. 마지막으로 안 장비를 이어 쓴다. 앞날과 같은 것을 알면 같은 목록을 넘긴다. 그러면 견주지 않는다.</param>
 /// <param name="Symbols">심볼, HEXA 코어, HEXA 스탯의 레벨(<see cref="LevelText"/>). 받지 않은 날이면 null.</param>
-internal sealed record DayState(DailyRecord Record, List<GearItem>? Gear, string? Symbols, string? Hexa, string? HexaStat);
+/// <param name="Stats">스탯의 값(<see cref="StatText"/>). 모르면 null.</param>
+internal sealed record DayState(DailyRecord Record, List<GearItem>? Gear, string? Symbols, string? Hexa, string? HexaStat, string? Stats = null);
 
 /// <summary>두 날 사이에 달라진 것.</summary>
 /// <param name="Symbols">레벨이 달라진 심볼. 두 날 모두 받아 둔 때만 안다.</param>
@@ -53,7 +54,7 @@ public sealed record DayLog(
             }
             logs.Add(new DayLog(
                 day.Record, previous?.Record, changes.Gear, changes.Symbols, changes.Hexa, since?.Record.Date,
-                since is null ? null : PowerGain.Between(since.Record, day.Record, ReferenceEquals(since, previous) ? changes : DayChanges.Between(since, day)),
+                since is null ? null : PowerGain.Between(since, day, ReferenceEquals(since, previous) ? changes : DayChanges.Between(since, day)),
                 since is not null && (PowerDetail.Missing(since.Record, saved) is not null || PowerDetail.Missing(day.Record, saved) is not null)));
             previous = day;
         }

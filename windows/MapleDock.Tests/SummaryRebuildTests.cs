@@ -19,7 +19,7 @@ public class SummaryRebuildTests : StoreTests
             {
                 await store.SaveRecordAsync(Stub.Utf8($$"""{"character_level":{{200 + day}}}"""), CharacterResource.Basic, ocid, First.AddDays(day));
                 await store.SaveRecordAsync(
-                    Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{1000 + day}}"}]}"""),
+                    Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{1000 + day}}"},{"stat_name":"STR","stat_value":"{{day}}"}]}"""),
                     CharacterResource.Stat, ocid, First.AddDays(day));
                 await store.SaveRecordAsync(Stub.Utf8("""{"preset_no":1}"""), CharacterResource.ItemEquipment, ocid, First.AddDays(day));
             }
@@ -49,6 +49,7 @@ public class SummaryRebuildTests : StoreTests
     {
         var logs = await store.DayLogsAsync(ocid);
         Assert.Equal(Enumerable.Range(200, Days).Reverse(), logs.Select(log => log.Record.Level!.Value));
+        Assert.Equal(Days - 1, logs.Count(log => log.Gain?.Stats is [{ Name: "STR", After: var after, Before: var before }] && after - before == 1));
         Assert.False(await store.IsRebuildingAsync(ocid));
     }
 

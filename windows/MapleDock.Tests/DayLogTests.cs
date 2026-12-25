@@ -233,6 +233,78 @@ public class DayLogTests : StoreTests
             PowerGainSummary.From(logs).Shares);
     }
 
+    [Fact]
+    public async Task 추가옵션과_특수_반지_레벨만_바뀌어도_장비가_바뀐_날이다()
+    {
+        static string Ring(string more) => $$"""{"item_equipment_slot":"반지1","item_name":"반지"{{more}}}""";
+        static string Added(int str, int all, int level = 3) =>
+            Ring($$""","item_add_option":{"str":"{{str}}","dex":"0","all_stat":"{{all}}","equipment_level_decrease":0},"special_ring_level":{{level}}""");
+        var store = Open();
+        string[] rings = [Added(0, 0), Added(30, 3), Added(30, 3, 4), Ring(""), Ring(""","item_add_option":null,"special_ring_level":null"""), Added(35, 3, 4)];
+        foreach (var (index, ring) in rings.Index()) await SaveDay(store, Day.AddDays(index), 260, 1000 + index, Body([[ring]]));
+
+        var logs = await store.DayLogsAsync("a");
+        logs.Reverse();
+        var (added, raised) = (Assert.Single(logs[1].Gain!.Gear), Assert.Single(logs[2].Gain!.Gear));
+        Assert.Equal(PowerCause.Gear, logs[1].Gain!.Cause);
+        Assert.Equal(("", "STR +30, 올스탯 +3%"), (added.Before!.Additional, added.After!.Additional));
+        Assert.Equal((3, 4), (raised.Before!.SpecialRingLevel, raised.After!.SpecialRingLevel));
+        // 받지 않은 날과는 견주지 않는다. 웹에 두었던 옛 기록에는 두 값이 없다.
+        Assert.All(logs[3..], log => Assert.Empty(log.Gear));
+    }
+
+    [Fact]
+    public async Task 전투력을_견준_기록과_달라진_스탯을_정한_차례로_낸다()
+    {
+        static string Stats(int power, params (string Name, string? Value)[] stats) =>
+            $$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{power}}"}{{string.Concat(stats.Select(stat => $$""",{"stat_name":"{{stat.Name}}","stat_value":{{(stat.Value is null ? "null" : $"\"{stat.Value}\"")}}}"""))}}]}""";
+        (int Preset, string Stat)[] days =
+        [
+            (1, Stats(1000, ("방어율 무시", "90.00"), ("보스 몬스터 데미지", "300.00"), ("STR", "40000"), ("MP", "1"), ("LUK", "500"), ("HP", null), ("INT", "많음"))),
+            // 다른 프리셋의 값은 섞이지 않는다.
+            (2, Stats(400, ("STR", "9"))),
+            (1, Stats(1100, ("STR", "40500"), ("MP", "2"), ("LUK", "500"), ("방어율 무시", "89.5"), ("보스 몬스터 데미지", "300"), ("HP", "7"), ("INT", "4"))),
+            // 스탯이 오지 않은 날과는 견주지 않는다.
+            (1, Stats(1200)),
+        ];
+        var store = Open();
+        foreach (var (index, day) in days.Index())
+        {
+            await SaveDay(store, Day.AddDays(index), 260, 0, Body([[Item("무기", "검")]], day.Preset));
+            await store.SaveRecordAsync(Stub.Utf8(day.Stat), CharacterResource.Stat, "a", Day.AddDays(index));
+        }
+        var logs = await store.DayLogsAsync("a");
+        logs.Reverse();
+        Assert.Null(logs[1].Gain);
+        Assert.Equal([new StatChange("STR", "", 40000, 40500), new StatChange("방어율 무시", "%", 90, 89.5m)], logs[2].Gain!.Stats);
+        Assert.Null(logs[3].Gain!.Stats);
+        // 스탯만 달라진 것은 까닭으로 세지 않는다.
+        Assert.Equal(PowerCause.Other, logs[2].Gain!.Cause);
+    }
+
+    /// <summary>명세의 이름으로 지어낸 값이다. 실제 응답은 보지 못했다.</summary>
+    [Fact]
+    public async Task 스펙트럼은_두_날_모두_있을_때만_견주고_모르는_모양이면_뺀다()
+    {
+        static string Symbol(string spectrum) => $$"""{"symbol":[{"symbol_name":"어센틱심볼 : 가","symbol_level":11{{spectrum}}}]}""";
+        static string Spectrum(string list) => Symbol($$""","symbol_authentic_spectrum":{{list}}""");
+        string[] days =
+        [
+            Symbol(""), Spectrum("null"), Spectrum("""[{"stat_name":"공격력","stat_level":2,"stat_value":"10"},{"stat_name":null,"stat_level":1},null]"""),
+            Spectrum("""[{"stat_name":"공격력","stat_level":3,"stat_value":"15"},{"stat_name":"보스 데미지","stat_level":null}]"""),
+            Spectrum("\"없음\""), Spectrum("""{"stat_name":"공격력"}"""),
+        ];
+        var store = Open();
+        foreach (var (index, body) in days.Index())
+        {
+            await SaveDay(store, Day.AddDays(index), 270, 1000, Body([[Item("무기", "검")]]));
+            await store.SaveRecordAsync(Stub.Utf8(body), CharacterResource.SymbolEquipment, "a", Day.AddDays(index));
+        }
+        var logs = await store.DayLogsAsync("a");
+        logs.Reverse();
+        Assert.Equal([new LevelChange("어센틱심볼 : 가 스펙트럼 공격력", 2, 3)], logs.SelectMany(log => log.Symbols));
+    }
+
     /// <summary>웹은 저장소 없이 응답에서 바로 만든다. 같은 응답이면 같은 변화가 나와야 한다.</summary>
     [Fact]
     public async Task 저장소_없이_응답에서_만들어도_같다()
@@ -240,8 +312,8 @@ public class DayLogTests : StoreTests
         string[] old = [Item("무기", "검", 17, "유니크"), Item("모자", "모자")], current = [Item("무기", "검", 18, "레전드리"), Item("모자", "모자")];
         (string Level, string Power, string Gear, string? Symbols, string? Cores, string? Stat)[] days =
         [
-            ("270", "1000", Body([old, old]), Symbols(("아케인심볼 : 가", 5)), Cores(("오리진", 1)), """{"character_hexa_stat_core_4":[{"slot_id":"0","main_stat_name":"보스 데미지","main_stat_level":3}]}"""),
-            ("271", "1200", Body([current, old]), Symbols(("아케인심볼 : 가", 6)), Cores(("오리진", 2)), """{"character_hexa_stat_core_4":[{"slot_id":"0","main_stat_name":"보스 데미지","main_stat_level":4}]}"""),
+            ("270", """1000"},{"stat_name":"STR","stat_value":"40000""", Body([old, old]), Symbols(("아케인심볼 : 가", 5)), Cores(("오리진", 1)), """{"character_hexa_stat_core_4":[{"slot_id":"0","main_stat_name":"보스 데미지","main_stat_level":3}]}"""),
+            ("271", """1200"},{"stat_name":"STR","stat_value":"40100""", Body([current, old]), Symbols(("아케인심볼 : 가", 6)), Cores(("오리진", 2)), """{"character_hexa_stat_core_4":[{"slot_id":"0","main_stat_name":"보스 데미지","main_stat_level":4}]}"""),
             // 비어 온 날, 심볼·HEXA 를 받지 않은 날, 풀리지 않는 장비가 온 날.
             ("null", "", """{"preset_no":null}""", null, null, null),
             ("271", "900", Body([current, old], preset: 2), null, null, null),
@@ -276,13 +348,15 @@ public class DayLogTests : StoreTests
                 new DailyRecord(date, level, rate, JsonReading.ParseOrDefault(stat, DaySummary.CombatPower), preset), gear,
                 JsonReading.ParseOrDefault(Stub.Utf8(day.Symbols ?? "{}"), LevelText.Symbols),
                 JsonReading.ParseOrDefault(Stub.Utf8(day.Cores ?? "{}"), LevelText.Cores),
-                JsonReading.ParseOrDefault(Stub.Utf8(day.Stat ?? "{}"), LevelText.Stats)));
+                JsonReading.ParseOrDefault(Stub.Utf8(day.Stat ?? "{}"), LevelText.Stats),
+                JsonReading.ParseOrDefault(stat, StatText.Read)));
         }
 
         var logs = await store.DayLogsAsync("a");
         Assert.Equal(JsonSerializer.Serialize(logs), JsonSerializer.Serialize(DayLog.From(states, received)));
         Assert.Equal([true, false, false, false, false, false], logs.Select(log => log.MissesDetail));
         Assert.Equal((1, 1, 2), (logs[4].Gear.Count, logs[4].Symbols.Count, logs[4].Hexa.Count));
+        Assert.Equal([new StatChange("STR", "", 40000, 40100)], logs[4].Gain!.Stats);
 
         // 더 받을 날도 저장소 없이 고를 수 있다. 이미 받은 것과 서버에 없는 날은 뺀다.
         List<DailyRecord> records = [.. states.Select(state => state.Record)];

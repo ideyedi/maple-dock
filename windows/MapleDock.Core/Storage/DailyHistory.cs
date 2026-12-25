@@ -11,13 +11,13 @@ namespace MapleDock.Core.Storage;
 /// </remarks>
 public sealed partial class SnapshotStore
 {
-    private const int SummaryVersion = 5;
+    private const int SummaryVersion = 6;
 
     private const string DailyTable = """
         CREATE TABLE IF NOT EXISTS daily (
             ocid TEXT NOT NULL, date TEXT NOT NULL,
             level INTEGER, experience_rate REAL, combat_power INTEGER, preset INTEGER, gear BLOB,
-            symbols TEXT, hexa TEXT, hexa_stat TEXT,
+            symbols TEXT, hexa TEXT, hexa_stat TEXT, stats TEXT,
             PRIMARY KEY (ocid, date)
         )
         """;
@@ -51,8 +51,8 @@ public sealed partial class SnapshotStore
             row => (Date: row.GetString(0), Gear: row.Blob(1)),
             ("$ocid", ocid)).ToDictionary(row => row.Date, row => row.Gear);
         var levels = database.Rows(
-            "SELECT date, symbols, hexa, hexa_stat FROM daily WHERE ocid = $ocid",
-            row => (Date: row.GetString(0), Symbols: Text(row, 1), Hexa: Text(row, 2), HexaStat: Text(row, 3)),
+            "SELECT date, symbols, hexa, hexa_stat, stats FROM daily WHERE ocid = $ocid",
+            row => (Date: row.GetString(0), Symbols: Text(row, 1), Hexa: Text(row, 2), HexaStat: Text(row, 3), Stats: Text(row, 4)),
             ("$ocid", ocid)).ToDictionary(row => row.Date);
         var days = new List<DayState>();
         (byte[] Stored, List<GearItem> Items)? last = null;
@@ -65,7 +65,7 @@ public sealed partial class SnapshotStore
                 last = (stored, JsonSerializer.Deserialize(stored, GearJson.Default.ListGearItem)!);
             }
             var level = levels[record.Date.ToString()];
-            days.Add(new DayState(record, stored is null ? null : last?.Items, level.Symbols, level.Hexa, level.HexaStat));
+            days.Add(new DayState(record, stored is null ? null : last?.Items, level.Symbols, level.Hexa, level.HexaStat, level.Stats));
         }
         return DayLog.From(days, SavedDetails(ocid));
 
@@ -176,7 +176,7 @@ public sealed partial class SnapshotStore
         }
         if (resource == CharacterResource.Stat.Name)
         {
-            return [("combat_power", JsonReading.ParseOrDefault(body, DaySummary.CombatPower))];
+            return [("combat_power", JsonReading.ParseOrDefault(body, DaySummary.CombatPower)), ("stats", JsonReading.ParseOrDefault(body, StatText.Read))];
         }
         if (resource == CharacterResource.ItemEquipment.Name)
         {

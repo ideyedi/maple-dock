@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -259,6 +260,52 @@ public class HistoryModelTests : StoreTests
         Assert.False(model.Presets.HasChoice);
     }
 
+    /// <summary>하루치 스탯과 장비 하나를 넣는다.</summary>
+    private static async Task SaveStats(SnapshotStore store, int day, int? preset, int power, string stats, string gear = "")
+    {
+        await store.SaveRecordAsync(Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{power}}"}{{stats}}]}"""), CharacterResource.Stat, "a", First.AddDays(day));
+        await store.SaveRecordAsync(
+            Stub.Utf8($$"""{"preset_no":{{preset?.ToString() ?? "null"}},"item_equipment_preset_1":[{"item_equipment_slot":"반지1","item_name":"반지"{{gear}}}]}"""),
+            CharacterResource.ItemEquipment, "a", First.AddDays(day));
+    }
+
+    private static string Stat(string name, string value) => $$""",{"stat_name":"{{name}}","stat_value":"{{value}}"}""";
+
+    [Fact]
+    public async Task 달라진_스탯과_추가옵션을_적고_견주지_못하면_까닭을_적는다()
+    {
+        var store = Open();
+        await SaveStats(store, 0, 1, 1000, Stat("STR", "40000") + Stat("HP", "1234567") + Stat("데미지", "50.00") + Stat("재사용 대기시간 감소 (초)", "1"),
+            ""","item_add_option":{"str":"0"},"special_ring_level":3""");
+        await SaveStats(store, 1, 1, 1100, Stat("데미지", "47.50") + Stat("재사용 대기시간 감소 (초)", "3") + Stat("HP", "1244567") + Stat("STR", "40500"),
+            ""","item_add_option":{"str":"30","all_stat":"3"},"special_ring_level":4""");
+        await SaveStats(store, 2, 2, 400, Stat("STR", "9"));
+        await SaveStats(store, 3, null, 500, Stat("STR", "9"));
+        // 돌아온 날. 전투력만 달라지고 견준 스탯은 그대로다.
+        await SaveStats(store, 4, 1, 1150, Stat("STR", "40500"));
+        await SaveStats(store, 5, 1, 1160, "");
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync();
+
+        var changed = model.Rows![4];
+        Assert.Equal("달라진 스탯 4개", changed.StatsTitle);
+        Assert.Equal(
+            [
+                new StatLineModel("STR", "40,000 → 40,500", "+500", 1), new StatLineModel("HP", "123만 4567 → 124만 4567", "+10,000", 1),
+                new StatLineModel("데미지", "50% → 47.5%", "-2.5%p", -1), new StatLineModel("재사용 대기시간 감소", "1초 → 3초", "+2초", 1),
+            ],
+            changed.Stats);
+        Assert.Equal(["추가옵션 없음 → STR +30, 올스탯 +3%", "특수 반지 레벨 3 → 4"], Assert.Single(changed.Changes).Details);
+        Assert.Equal(("반지", "전투력 +100"), (changed.Changes[0].Title, changed.Changes[0].PowerText));
+
+        Assert.Equal(
+            [null, "견준 스탯은 그대로입니다.", "프리셋을 몰라 스탯을 견주지 않았습니다.", "앞 기록과 프리셋이 달라 스탯을 견주지 않았습니다.", null, null],
+            model.Rows.Select(row => row.NoStatsText));
+        Assert.Equal("26.10.2 기록과 비교", model.Rows[1].GapText?.Replace("전투력과 스탯은 ", ""));
+        Assert.Equal([4], model.Rows.Index().Where(row => row.Item.HasStats).Select(row => row.Index));
+    }
+
     [Fact]
     public async Task 요약을_다시_만드는_동안_기록을_정리하는_중이라고_알린다()
     {
@@ -289,6 +336,29 @@ public class HistoryModelTests : StoreTests
         {
             if (change.PropertyName == nameof(HistoryModel.IsRebuilding)) shown.Add((screen, isRebuilding, isEmpty, hasContent));
         }
+    }
+
+    [AvaloniaFact]
+    public async Task 스탯은_접어_두고_누르면_펼치며_줄을_더_보여도_남는다()
+    {
+        var store = Open();
+        for (var day = 0; day < HistoryModel.PageSize + 5; day++) await SaveStats(store, day, 1, 1000 + day, Stat("STR", $"{day}"));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync();
+        var window = new Window { Width = 1000, Height = 900, Content = new HistoryView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        int Shown() => window.GetVisualDescendants().OfType<TextBlock>().Count(text => text.Text == DayRowModel.StatsNote && text.IsEffectivelyVisible);
+
+        Assert.Equal(0, Shown());
+        window.GetVisualDescendants().OfType<ToggleButton>().First(button => button.Classes.Contains("disclosure")).IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, Shown());
+        model.ShowMoreCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, Shown());
+        window.Close();
     }
 
     [Fact]

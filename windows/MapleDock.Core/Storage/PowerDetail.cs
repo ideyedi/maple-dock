@@ -11,8 +11,22 @@ public sealed record LevelChange(string Name, int? Before, int? After);
 /// <summary>하루치 심볼·HEXA 레벨을 "이름 탭 레벨" 줄로 적어 둔 글. 같은 상태면 늘 같은 글이 된다.</summary>
 internal static class LevelText
 {
+    private const string Spectrum = " 스펙트럼 ";
+
     /// <summary>하나도 오지 않았으면 null. 접속하지 않은 날의 빈 응답을 모두 없어진 것으로 보지 않게 한다.</summary>
-    public static string? Symbols(JsonElement json) => Write(SymbolEquipment.Read(json).Symbols.Select(symbol => (symbol.Name, symbol.Level)));
+    public static string? Symbols(JsonElement json) => Write(
+        [.. SymbolEquipment.Read(json).Symbols.Select(symbol => (symbol.Name, symbol.Level)), .. Spectrums(json)]);
+
+    /// <summary>어센틱 스펙트럼. 실제 값을 보지 못해, 명세와 다르면 심볼까지 버리지 않고 스펙트럼만 뺀다.</summary>
+    private static IEnumerable<(string Name, int Level)> Spectrums(JsonElement json) =>
+        from symbol in json.OptionalItems("symbol", symbol => symbol) ?? []
+        where symbol.TryGetProperty("symbol_authentic_spectrum", out var list) && list.ValueKind == JsonValueKind.Array
+        from stat in symbol.GetProperty("symbol_authentic_spectrum").EnumerateArray()
+        where stat.ValueKind == JsonValueKind.Object
+        let name = stat.StringOrInt("stat_name")
+        let level = stat.LenientInt("stat_level")
+        where name.Length > 0 && level > 0
+        select ($"{symbol.OptionalText("symbol_name")}{Spectrum}{name}", level);
 
     public static string? Cores(JsonElement json) => Write(HexaMatrix.Read(json).Cores.Select(core => (core.Name, core.Level)));
 
@@ -32,14 +46,15 @@ internal static class LevelText
         return lines.Count == 0 ? null : string.Join('\n', lines);
     }
 
-    /// <summary>한쪽이라도 모르면 견주지 않는다.</summary>
+    /// <summary>한쪽이라도 모르면 견주지 않는다. 한쪽에만 있는 스펙트럼은 새로 생긴 것인지 그 전에는 오지 않은 것인지 몰라 뺀다.</summary>
     public static IEnumerable<LevelChange> Between(string? before, string? after)
     {
         if (before is null || after is null || before == after) return [];
         var (old, current) = (Parse(before), Parse(after));
         return old.Keys.Union(current.Keys)
             .Select(name => new LevelChange(name, Level(old, name), Level(current, name)))
-            .Where(change => change.Before != change.After);
+            .Where(change => change.Before != change.After
+                && (change is { Before: not null, After: not null } || !change.Name.Contains(Spectrum, StringComparison.Ordinal)));
     }
 
     private static int? Level(Dictionary<string, int> levels, string name) => levels.TryGetValue(name, out var level) ? level : null;
