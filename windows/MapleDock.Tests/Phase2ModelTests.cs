@@ -90,6 +90,25 @@ public class Phase2ModelTests
     }
 
     [Fact]
+    public void HEXA_코어는_종류의_차례로_묶고_모르는_종류는_맨_뒤에_모은다()
+    {
+        var matrix = new HexaMatrix([.. new[] { ("가", "공용 코어"), ("나", "새 코어"), ("다", "스킬 코어"), ("라", "마스터리 코어"), ("마", ""), ("바", "스킬 코어") }
+            .Select(core => new HexaCore(core.Item1, 1, 0, core.Item2, []))]);
+        Assert.Equal(["스킬 코어:다바", "마스터리 코어:라", "공용 코어:가", "기타:나마"], matrix.GroupCores().Select(group => $"{group.Title}:{string.Concat(group.Cores.Select(core => core.Name))}"));
+        Assert.Empty(new HexaMatrix([]).GroupCores());
+    }
+
+    [Theory]
+    [InlineData("6", "6차 스킬", "6차"), InlineData("2.5", "2.5차 스킬", "2.5차"), InlineData("0", "0차 스킬", "0차")]
+    [InlineData("hyperactive", "하이퍼 액티브", "하이퍼A"), InlineData("hyperpassive", "하이퍼 패시브", "하이퍼P")]
+    public void 스킬_묶음의_이름과_짧은_이름(string gradeKey, string title, string shortTitle)
+    {
+        Assert.Equal(title, SkillTitles.Of(gradeKey));
+        Assert.Equal(shortTitle, SkillTitles.Short(title));
+        Assert.Equal("링크", SkillTitles.Short(SkillTitles.Link));
+    }
+
+    [Fact]
     public void 스킬과_링크의_다음_레벨_효과를_해석한다()
     {
         const string skill = """{ "skill_name": "가", "skill_level": 1, "skill_effect": "지금", "skill_effect_next": "다음" }""", last = """{ "skill_name": "나", "skill_level": 30, "skill_effect_next": null }""";

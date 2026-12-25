@@ -1,7 +1,7 @@
 @* 묶음 하나의 버튼과 목록. 보일 스킬이 없으면 둘 다 없다. *@
 @if (Skills.Count > 0)
 {
-    <button type="button" class="choice" data-group="@Title" aria-pressed="false">@SkillFragments.ShortTitle(Title)</button>
+    <button type="button" class="choice" data-group="@Title" aria-pressed="false">@SkillTitles.Short(Title)</button>
     <section class="skill-group">
         <h3>@Title<span class="skill-count muted number">@(Skills.Count)개</span></h3>
         <ul>

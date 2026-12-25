@@ -5,6 +5,18 @@ namespace MapleDock.Core.Models;
 /// <summary>HEXA 코어 정보 (`character/hexamatrix`).</summary>
 public sealed record HexaMatrix(IReadOnlyList<HexaCore> Cores)
 {
+    private static readonly string[] Types = ["스킬 코어", "마스터리 코어", "강화 코어", "공용 코어"];
+
+    /// <summary>종류별로 묶은 코어. 모르는 종류는 끝의 "기타"에 모으고, 빈 묶음은 없다.</summary>
+    public IReadOnlyList<(string Title, IReadOnlyList<HexaCore> Cores)> GroupCores() =>
+    [
+        .. from core in Cores
+           let known = Array.IndexOf(Types, core.Type)
+           group core by known < 0 ? Types.Length : known into cores
+           orderby cores.Key
+           select (cores.Key < Types.Length ? Types[cores.Key] : "기타", (IReadOnlyList<HexaCore>)[.. cores]),
+    ];
+
     internal static HexaMatrix Read(JsonElement json) => new(
         json.OptionalItems("character_hexa_core_equipment", HexaCore.Read) ?? []);
 }

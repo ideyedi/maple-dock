@@ -87,29 +87,6 @@ internal sealed partial class SkillsModel : ObservableObject
     public bool HasClearQuery => Query.Length > 0;
     public string SelectedLevelText => Selected is { } skill ? $"Lv. {skill.Level}" : "";
 
-    public static string TitleForGradeKey(string gradeKey) => gradeKey switch
-    {
-        "6" => "6차 스킬",
-        "5" => "5차 스킬",
-        "hyperactive" => "하이퍼 액티브",
-        "hyperpassive" => "하이퍼 패시브",
-        "4" => "4차 스킬",
-        "3" => "3차 스킬",
-        "2" => "2차 스킬",
-        "1" => "1차 스킬",
-        "0" => "0차 스킬",
-        _ => $"{gradeKey}차 스킬",
-    };
-
-    public static string ShortTitleForTitle(string title) => title switch
-    {
-        "하이퍼 액티브" => "하이퍼A",
-        "하이퍼 패시브" => "하이퍼P",
-        "링크 스킬" => "링크",
-        _ when title.EndsWith(" 스킬", StringComparison.Ordinal) => title[..^3],
-        _ => title,
-    };
-
     partial void OnQueryChanged(string value)
     {
         OnPropertyChanged(nameof(HasClearQuery));
@@ -151,7 +128,7 @@ internal sealed partial class SkillsModel : ObservableObject
         };
         foreach (var group in source)
         {
-            chips.Add(new SkillFilterChip(group.Title, ShortTitleForTitle(group.Title), SelectedGroup == group.Title));
+            chips.Add(new SkillFilterChip(group.Title, SkillTitles.Short(group.Title), SelectedGroup == group.Title));
         }
         FilterChips = chips;
 

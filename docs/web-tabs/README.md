@@ -64,7 +64,7 @@ node --test MapleDock.Web.Tests/*.test.mjs
 ASPNETCORE_ENVIRONMENT=Development dotnet run --no-build --project MapleDock.Web  # http://localhost:5000
 ```
 
-띄워 둔 웹을 창 없는 Chrome 으로 써 본다. 넥슨은 가짜 서버로 대신해 키가 필요 없다. 탭 문서의 "브라우저로 볼 것"은 이 파일에 더한다. Chrome 과 `openssl` 이 있어야 한다. CI 에서는 `web.yml` 이 만든 이미지를 띄워 돌린다.
+띄워 둔 웹을 창 없는 Chrome 으로 써 본다. 넥슨은 가짜 서버로 대신해 키가 필요 없다. 탭 문서의 "브라우저로 볼 것"은 이 파일에 더한다. Chrome 과 `openssl` 이 있어야 한다. CI 에서는 `web.yml` 이 만든 이미지를 띄워 돌린다. `느림` 으로 시작하는 줄은 기다린 것이 끝내 오지 않은 자리다. 실패로 치지는 않지만 엉뚱한 것을 기다리는지 본다.
 
 ```bash
 node web/MapleDock.Web.Tests/e2e.mjs http://localhost:5000 "$HOME/mapledock-web-shots"

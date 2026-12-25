@@ -19,8 +19,6 @@ internal sealed record HexaStatSectionModel(string Title, IReadOnlyList<HexaStat
 
 internal sealed class HexaModel
 {
-    private static readonly string[] TypeOrder = ["스킬 코어", "마스터리 코어", "강화 코어", "공용 코어"];
-
     public IReadOnlyList<HexaStatSectionModel> ActiveStatSections { get; }
     public IReadOnlyList<HexaCoreGroupModel> CoreGroups { get; }
     public IReadOnlyList<HexaStatSectionModel> PresetStatSections { get; }
@@ -34,21 +32,10 @@ internal sealed class HexaModel
             ? [new HexaStatSectionModel("프리셋 HEXA 스탯", [.. stat.PresetCores.Select(ToStatCard)])]
             : [];
 
-        var groups = new List<HexaCoreGroupModel>();
-        if (matrix is { Cores.Count: > 0 })
-        {
-            foreach (var type in TypeOrder)
-            {
-                var items = matrix.Cores.Where(core => core.Type == type).ToList();
-                if (items.Count > 0) groups.Add(ToCoreGroup(type, items));
-            }
-            var others = matrix.Cores.Where(core => !TypeOrder.Contains(core.Type)).ToList();
-            if (others.Count > 0) groups.Add(ToCoreGroup("기타", others));
-        }
-        CoreGroups = groups;
+        CoreGroups = matrix is null ? [] : [.. matrix.GroupCores().Select(group => ToCoreGroup(group.Title, group.Cores))];
     }
 
-    private static HexaCoreGroupModel ToCoreGroup(string title, List<HexaCore> cores) => new(
+    private static HexaCoreGroupModel ToCoreGroup(string title, IReadOnlyList<HexaCore> cores) => new(
         title,
         $"{cores.Count}개",
         [

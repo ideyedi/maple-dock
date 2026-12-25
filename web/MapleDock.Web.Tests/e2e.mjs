@@ -1,5 +1,5 @@
 // 창 없는 Chrome 으로 웹을 처음부터 끝까지 써 본다. 넥슨 Open API 는 이 파일의 가짜 서버로 돌린다.
-// 쓰는 법: node e2e.mjs [웹 주소] [스크린샷을 남길 폴더]
+// 쓰는 법: node e2e.mjs [웹 주소] [스크린샷을 남길 폴더]. 폴더를 주지 않으면 찍지 않는다.
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import fs from "node:fs";
@@ -16,7 +16,7 @@ const KEY = "fake-key-for-e2e";
 const LOOK_ADDRESS = "https://open.api.nexon.com/static/maplestory/character/look/";
 const TEMP = fs.mkdtempSync(join(tmpdir(), "maple-dock-e2e-"));
 const PROFILE = join(TEMP, "chrome");
-const SHOTS = process.argv[3] ?? join(TEMP, "shots");
+const SHOTS = process.argv[3];
 // 월드와 직업 그림이 있는 홈페이지. CI 에서는 부르지 않고 아무 그림이나 준다.
 const HOMEPAGES = process.env.CI ? ["ssl.nexon.com", "lwi.nexon.com"] : [];
 const fixture = name => fs.readFileSync(new URL(`${name}.json`, FIXTURES), "utf8");
@@ -33,7 +33,7 @@ process.on("exit", () => {
     fs.rmSync(TEMP, { recursive: true, force: true, maxRetries: 10 });
 });
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(1));
-fs.mkdirSync(SHOTS, { recursive: true });
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 await fetch(BASE).catch(() => { throw new Error(`${BASE} 에 웹이 떠 있지 않습니다.`); });
 
 /** 네모 [왼쪽, 위, 오른쪽, 아래, RGBA] 를 차례로 칠한 PNG. 나머지는 비친다. */
@@ -175,11 +175,13 @@ const ev = async expression => {
 };
 const until = async (expression, ms = 8000) => {
     for (const end = Date.now() + ms; Date.now() < end; await sleep(40)) if (await ev(expression) === true) return true;
+    // 결과를 보지 않는 곳이 많아, 알리지 않으면 엉뚱한 것을 기다려도 느려지기만 한다. 부른 곳은 안쪽부터 적는다.
+    console.log(`느림 ${ms}ms ${[...new Error().stack.matchAll(/e2e\.mjs:(\d+)/g)].slice(1).map(([, line]) => `${line}줄`).join(" < ")} ${expression}`);
     return false;
 };
 const ok = (name, passed, detail = "") => { checks++; if (passed !== true) failures++; console.log(`${passed === true ? "ok  " : "FAIL"} ${name}${passed === true ? "" : ` ${detail || JSON.stringify(passed)}`}`); };
 const size = async (width, height) => { await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 700 }); await sleep(150); };
-const shot = async (name, full = false) => fs.writeFileSync(join(SHOTS, `${name}.png`), Buffer.from((await cdp("Page.captureScreenshot", { captureBeyondViewport: full })).data, "base64"));
+const shot = async (name, full = false) => SHOTS && fs.writeFileSync(join(SHOTS, `${name}.png`), Buffer.from((await cdp("Page.captureScreenshot", { captureBeyondViewport: full })).data, "base64"));
 /** 처음 온 것처럼 연다. Chrome 은 같은 주소로 다시 가도 보던 자리를 기억한다. */
 const visit = async () => { await ev(`history.replaceState(null, "")`); await cdp("Page.navigate", { url: `${BASE}/` }); };
 const load = async () => { await visit(); await until("document.readyState === 'complete' && document.fonts.size === 1"); };
@@ -318,7 +320,7 @@ for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 6
     }
     if (w < 700) { const tiny = await smallTargets(); ok(`고르기 ${w} 누르는 곳 32px`, tiny === "", tiny); ok(`카드 두 칸 ${w}`, await ev(`getComputedStyle(document.querySelector(".cards")).gridTemplateColumns.split(" ").length >= 2`)); }
     for (const i of [1, 3, 4, 5]) {
-        await click(`${card(i)} .pick`); await until(`!document.querySelector("#panel-overview").hidden`); await loaded(); await sleep(150);
+        await click(`${card(i)} .pick`); await click("#tab-overview"); await until(`!document.querySelector("#panel-overview").hidden`); await loaded(); await sleep(150);
         ok(`개요 ${w} #${i} 가로 스크롤 없음`, await noScroll()); ok(`개요 ${w} #${i} 글자를 가리지 않음`, await overlaps());
         if (w > 320) await shot(`overview-${i}-${w}`, w === 360);
         if (i === 3) ok(`전투 보조 ${w} 이름이 잘리지 않음`, await ev(`(() => { const x = [...document.querySelectorAll("#panel-overview .stats section")].find(x => x.querySelector("h3").textContent === "전투 보조"); return x.checkVisibility() && x.querySelectorAll("dt").length === 6 && [...x.querySelectorAll("dt")].every(x => x.scrollWidth <= x.clientWidth); })()`));
@@ -418,7 +420,7 @@ ok("목록, 기본 정보, 스탯을 띄우지 않고 부름", nexon.calls.map(c
 ok("저장한 시각에 ocid 없음", await ev(`/^[\\[\\d,\\]]+$/.test(sessionStorage.sent) && Object.keys(sessionStorage).sort().join() === "api-key,looks,sent"`));
 
 // 본 캐릭터를 남겨 두기
-const go = async (i, name = `시험${i}`) => { await click("#switcher"); await click('#worlds [data-world=""]'); await click(`${card(i)} .pick`); return until(`[...document.querySelectorAll(".page:not([hidden]) h2")].some(x => x.checkVisibility() && x.textContent === "${name}")`); };
+const go = async (i, name = characters[i].character_name) => { await click("#switcher"); await click('#worlds [data-world=""]'); await click(`${card(i)} .pick`); return until(`[...document.querySelectorAll(".page:not([hidden]) h2")].some(x => x.checkVisibility() && x.textContent === "${name}")`); };
 /** 모듈은 오래 두고 쓰므로 비우지 않으면 부르지 않는다. */
 const hold = async file => { await cdp("Network.clearBrowserCache"); await cdp("Fetch.enable", { patterns: [{ urlPattern: `*/${file}` }] }); };
 const block = async (file, answer = ["Fetch.failRequest", { errorReason: "ConnectionFailed" }]) => { answering = answer; await hold(file); };
@@ -594,7 +596,7 @@ for (const [name, answer, expected, missing] of [
 }
 await show(0); await open("loadout"); await pressUnion(); ok("비어 와도 없다고 하지 않음", await says("하이퍼스탯, 어빌리티, 세트 효과가 비어 있습니다") && await says("응답에 유니온 레벨과 등급이 없습니다") && await says("응답에 유니온 스탯이 없습니다") && await says("남은 아티팩트 AP는 응답에 없습니다") && await says("응답에 챔피언 휘장 효과가 없습니다") && await notice() === "", await notice()); await loaded(); await shot("union-empty-1200");
 // 받는 도중 다른 탭과 다른 캐릭터에 다녀온다.
-await show(43); await open("loadout"); nexon.answers = { "union-raider": { wait: 600 } }; calledNames = await calledBy(async () => { await click("#fetch-union"); await sleep(100); await click("#tab-symbols"); await idle(); }); ok("받다가 다른 탭을 열어도 마저 받음", calledNames === [...UNION.split(","), "symbol-equipment"].sort().join() && await notice() === "", calledNames);
+await show(43); await open("loadout"); nexon.answers = { "union-raider": { wait: 600 } }; calledNames = await calledBy(async () => { await click("#fetch-union"); await sleep(100); await click("#tab-symbols"); await settled(); }); ok("받다가 다른 탭을 열어도 마저 받음", calledNames === [...UNION.split(","), "symbol-equipment"].sort().join() && await notice() === "", calledNames);
 cost = await spent(() => open("loadout")); ok("돌아오면 받은 것이 보임", cost === "0 0" && await unionParts() === PARTS && await unionButton() === READY, `${cost} ${await unionButton()}`);
 await show(44); await open("loadout"); nexon.answers = { "union-raider": { wait: 600 } }; await click("#fetch-union"); await sleep(100); await go(43); await sleep(800); nexon.answers = {}; await open("loadout"); ok("받다가 옮겨 가면 앞의 캐릭터 것이 붙지 않음", await unionParts() === PARTS && await notice() === "");
 calledNames = await calledBy(async () => { await go(44); await idle(); }); ok("돌아오면 저절로 이어 받지 않고 다시 누를 수 있음", calledNames === "" && await unionParts() === "" && await unionButton() === READY, `${calledNames} ${await unionButton()}`); calledNames = await calledBy(pressUnion); ok("다시 누르면 넷", calledNames === UNION && await unionParts() === PARTS, calledNames);
@@ -1002,7 +1004,9 @@ nexon.answers = { stat: { body: JSON.stringify({ final_stat: null }) } }; await 
 nexon.answers = { stat: { status: 500, body: "{}" } }; await open("history"); await day.open(21); ok("받지 못하면 알리고 최신 값을 대신 보이지 않음", await notice() !== "" && await day.pages() === "" && await day.bar() === await day.dateOf(21), `${await notice()} ${await day.pages()}`); nexon.answers = {}; calledNames = await calledBy(async () => { await refresh(); await idle(); }); ok("새로고침하면 빠진 것만 다시 받음", calledNames === "stat" && await notice() === "" && await day.shows().then(shown => shown.startsWith("overview,옛시험14,")), `${calledNames} ${await notice()} ${await day.shows()}`);
 await go(15); ok("다른 캐릭터에는 최신 값", await day.bar() === "" && await day.pages() !== "panel-day", await day.pages()); await go(14); ok("돌아온 캐릭터도 최신 값", await day.bar() === "" && await ev(`!document.querySelector("#panel-day > *")`) && await text("#switcher") === sidebar, await day.pages());
 const arrows = () => ev(`[...document.querySelectorAll("#day-bar .icon")].map(x => x.disabled).join()`);
-await go(33); await open("growth"); await growth.range(30); await growth.press("fill"); await growth.received(2); await open("history"); await day.open(await records.count()); const firstArrows = await arrows(); await sleep(1500); await growth.press("stop"); ok("지난 하루를 보는 동안 채운 날로도 옮김", firstArrows === "true,false" && await until(`!document.querySelector('#day-bar [title="앞 기록"]').disabled`), `${firstArrows} ${await arrows()}`); await growth.done(); await day.latest();
+await go(33); await open("growth"); await growth.range(30); await growth.press("fill"); await growth.received(2); await open("history"); await day.open(await records.count()); const firstArrows = await arrows(); await sleep(1500); await growth.press("stop"); ok("지난 하루를 보는 동안 채운 날로도 옮김", firstArrows === "true,false" && await until(`!document.querySelector('#day-bar [title="앞 기록"]').disabled`), `${firstArrows} ${await arrows()}`);
+// 성장의 멈추기 버튼은 성장 탭이 보일 때만 고쳐진다.
+await day.latest(); await open("growth"); await growth.done();
 
 // 하루 횟수, 거절된 키, 키 지우기, 30일
 await setCalls(970); await go(16); await open("growth"); await growth.press("fill"); await growth.done(); ok("970건이면 까닭을 알리고 멈춤", await growth.notice() === "새로고침에 쓸 몫을 남기고 오늘의 호출을 다 썼습니다. 내일 남은 날부터 이어서 채울 수 있습니다.", await growth.notice()); calledNames = await calledBy(() => open("symbols")); ok("그래도 다른 탭은 열림", calledNames === "symbol-equipment" && await ev(`!document.querySelector("#panel-symbols").hidden`), calledNames); await setCalls(0); await go(16); await open("growth");
@@ -1286,7 +1290,7 @@ const leftOver = Number((await weekly.button()).match(/\d+/)[0]); nexon.calls.le
 await later(); nexon.answers = { "scheduler 2": refuse("OPENAPI00010") }; nexon.calls.length = 0; await weekly.fetch(); ok("점검이면 나머지를 받지 않음", nexon.calls.length <= 3 && await weekly.notice() === "넥슨 점검 중입니다. 나머지는 받지 않았습니다." && await weekly.line(5) === KEPT_LINE, `${nexon.calls.length} ${await weekly.notice()}`); nexon.answers = {}; await weekly.fetch();
 await later(); nexon.answers = { "scheduler 2": scheduleOf(4, bossOf("새로 남은 보스", "bossWeekly", false)) }; await weekly.fetch(); nexon.answers = {}; nexon.calls.length = 0; await ev(`${weekly.row(2)}.click()`);
 ok("전에 그린 일정도 새로 받은 것으로 바뀜", await until(`${at("scheduler", "시험2")} && document.querySelector("#panel-scheduler").textContent.includes("새로 남은 보스")`) && nexon.calls.length === 0, nexon.calls.map(call => call.name).join()); await weekly.open();
-await later(); nexon.answers = { "scheduler 3": scheduleOf(5, bossOf("탭에서 받은 보스", "bossWeekly", false)) }; await ev(`${weekly.row(3)}.click()`); await until(`${at("scheduler", "시험3")} && document.querySelector("#panel-scheduler").textContent.includes("탭에서 받은 보스")`); nexon.answers = {};
+await later(); nexon.answers = { "scheduler 3": scheduleOf(5, bossOf("탭에서 받은 보스", "bossWeekly", false)) }; await ev(`${weekly.row(3)}.click()`); await until(`${at("scheduler", LONG_NAME)} && document.querySelector("#panel-scheduler").textContent.includes("탭에서 받은 보스")`); nexon.answers = {};
 for (const i of [10, 11, 12, 13, 14, 15]) { await click("#switcher"); await click(`${card(i)} .pick`); await until(at("overview", `시험${i}`)); await idle(); }
 await weekly.open(); ok("일정 탭에서 새로 받은 것은 다른 캐릭터 여섯을 보고 와도 남음", await weekly.line(3) === "5 / 12|탭에서 받은 보스 하드" && await weekly.button() === "받기 · 호출 8건", `${await weekly.line(3)} ${await weekly.button()}`);
 

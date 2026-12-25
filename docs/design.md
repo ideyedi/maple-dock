@@ -18,7 +18,7 @@
 - 호출: 모든 요청이 제한기 하나를 지난다. 입력한 초당·일일 한도를 넘지 않고, 429 를 받으면 그날 백필을 멈춘다
 - 키를 지우거나 바꾸면 이전 키의 클라이언트를 폐기한다(`OpenApiClient.Revoke`). 기다리던 요청은 보내지 않고 이미 보낸 요청의 응답은 버려, 백필과 강화 이력 받기가 다음 호출에서 멈춘다. 새 키를 저장하면 계정 캐릭터 목록을 다시 불러온다. 키는 UTF-8 512바이트까지(PR 28)
 - 응답은 한곳에서 거른다. 200 이어도 JSON 객체가 아니면 오류로 보고 저장하지 않는다. 압축을 푼 크기가 16MB 를 넘으면 받다가 끊는다(PR 31)
-- 켤 때 하루 한 번 갱신: 저장된 최신 값 중 받은 날이 오늘(한국 날짜)이 아닌 것을 오래된 것부터 뒤에서 다시 받는다. 고르기는 `SnapshotStore.OutdatedLatestAsync`, 받기는 `SnapshotLoader.RefreshOutdatedAsync`, 앱 쪽은 `DailyRefresher`. 세부 규칙은 아래 "호출"(PR 33)
+- 켤 때 하루 한 번 갱신: 저장된 최신 값 중 받은 날이 오늘(한국 날짜)이 아닌 것을 오래된 것부터 뒤에서 다시 받는다. 고르기는 `SnapshotStore.OutdatedLatestAsync`, 받기는 `SnapshotLoader.RefreshOutdatedAsync`, 앱 쪽은 `MainModel` 의 `RefreshOutdatedAsync`(켤 때)와 `RefreshIfDayChangedAsync`(켜 둔 채 날이 바뀔 때). 세부 규칙은 아래 "호출"(PR 33)
 - 호출과 해석은 나눈다. `OpenApiClient` 는 원본만 돌려주고 `Endpoint.Decode` 가 푼다. 저장된 것을 읽는 데(`SnapshotStore`)는 키가 필요 없고, 받아서 채우는 일(`SnapshotLoader`)만 키를 쓴다
 - 원본은 손실 없이 zlib 으로 압축해 저장한다. `basic`·`stat`·`item-equipment` 3년치가 캐릭터당 약 296MB → 20MB(받아 둔 응답 기준)
 - 초당 한도는 서버의 집계 방식이 문서에 없어 몰아 보내지 않고 고르게 띄운다. 윈도우·Mac 공용 앱은 여기에 1초당 0.15초의 여유를 더 둔다(초당 5건이면 0.23초 간격). 꼭 0.2초로 보내던 때는 스킬 탭(12건)이 캐릭터 7명 중 3명에서 429 로 끊겼다. 일일 사용량은 앱을 다시 켜도 이어지며, 초기화 시각이 문서에 없어 한국 자정으로 센다. 웹은 처음 몇 건을 몰아 보낸다(아래 "웹")
@@ -363,14 +363,14 @@
 - 앱을 LaunchServices(`open`)로 띄워 시험했고, 키체인 창 없이 0.1초 안팎에 끝났다. 소스를 바꿔 다시 빌드해 cdhash 가 달라진 뒤에도 창 없이 읽혔다
 - 저장은 `security -i` 에 표준 입력으로 명령을 보낸다. 실행 중 프로세스 인자를 훑어 `[/usr/bin/security] [-i]` 만 있는 것을 확인했다. 값은 `-X`(16진수)로 넘겨 따옴표·특수문자 문제를 없앴다
 - `security -i` 는 안에서 실행한 명령의 종료 코드를 그대로 돌려준다. 항목이 없으면 44
-- 구현은 앱 타깃의 `KeychainItem`(항목 하나를 쓰고 읽고 지운다). API 키는 `SecurityToolKeyStore`(타입은 패키지의 `APIKeyStore`), 옥션 쿠키는 `AuctionCookieStore` 가 쓴다
+- 구현은 앱 타깃의 `KeychainItem`(항목 하나를 쓰고 읽고 지운다). API 키는 `SecurityToolKeyStore`(타입은 Core 의 `IApiKeyStore`), 옥션 쿠키는 `AuctionCookieStore` 가 쓴다
 - `security -i` 는 한 줄을 4,096바이트까지만 읽는다. 긴 값은 나눠 담는다
 - API 키는 C# 의 `KeyStore/KeychainItem.cs` 가, 옥션 쿠키는 Swift 의 `KeyStore/KeychainItem.swift` 가 다룬다. 방식이 같고, 표준 입력, 제한 시간 10초, 종료 코드 44 의 뜻이 같다. 키체인 이름은 앱 ID 에서 정한다(`<앱 ID>.openapi`). 앱 ID 는 빌드할 때 `-p:AppId=` 로 주고, 주지 않은 개발 빌드는 `com.ideyedi.MapleDock.dev` 라 실제 키를 읽지 않는다
 - 같은 계정으로 도는 다른 프로그램은 키와 옥션 쿠키를 읽을 수 있다. 설정 화면에 적어 둔다
 
 ## 웹 옥션
 
-- 샌드박스 앱은 나가는 네트워크 권한(`ENABLE_OUTGOING_NETWORK_CONNECTIONS`)이 있어야 한다
+- 샌드박스 앱은 나가는 네트워크 권한(`com.apple.security.network.client`, `scripts/package-avalonia.sh` 가 넣는다)이 있어야 한다
 - 팝업은 웹킷이 준 configuration 으로 새 웹뷰를 만들어 별도 창에 띄운다. OTP 창이 `opener.postMessage` 로 결과를 돌려주고 `window.close` 로 닫힌다
 - `https`·`about`·`blob`·`data` 외의 주소로는 이동하지 않는다. 로그인이 여러 도메인을 거치므로 도메인은 막지 않는다
 - 옥션 위에 뒤로·앞으로·새로고침, 현재 호스트, "옥션 처음으로" 버튼을 둔다. 팝업 제목은 `didCommit` 에서 바꿔 이전 주소가 새 페이지 위에 남지 않게 한다
