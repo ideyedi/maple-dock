@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -432,7 +433,7 @@ public class ScreenCaptures : StoreTests
             "user/union-raider" => $$"""{"use_preset_no":2,"union_state_stat":{{UnionStats(2)}},"union_raider_stat":{{Texts("STR, DEX, LUK 310 증가", "INT 420 증가", "크리티컬 확률 5% 증가", "보스 몬스터 공격 시 데미지 6% 증가", "공격 시 20%의 확률로 데미지 20% 증가", "적 공격마다 70%의 확률로 순수 HP의 8% 회복")}},"union_state_stat_preset":[{{string.Join(",", Enumerable.Range(1, 10).Select(n => $$"""{"preset_no":{{n}},"union_state_stat":{{(n <= 5 ? UnionStats(n) : "[]")}}}"""))}}]}""",
             "user/union-artifact" => $$"""{"use_preset_no":1,"union_artifact_effect":{{Artifact(1)}},"union_artifact_remain_ap":3,"union_artifact_preset_1":{"union_artifact_effect":{{Artifact(1)}},"union_artifact_remain_ap":3},"union_artifact_preset_2":{"union_artifact_effect":{{Artifact(2)}},"union_artifact_remain_ap":0},"union_artifact_preset_3":{"union_artifact_effect":[],"union_artifact_remain_ap":null} }""",
             "user/union-champion" => """{"champion_badge_total_info":[{"stat":"올스탯 40, 최대 HP/MP 2000 증가"},{"stat":"공격력/마력 20 증가"},{"stat":"보스 몬스터 공격 시 데미지 10% 증가"}]}""",
-            "character/item-equipment" => Stub.FixtureText("item-equipment").Replace("\"date_option_expire\":null", $"\"date_option_expire\":\"{Day(3)}\""),
+            "character/item-equipment" => Gear().Replace("\"date_option_expire\":null", $"\"date_option_expire\":\"{Day(3)}\""),
             "character/pet-equipment" => $$"""{"pet_1_name":"시험 펫","pet_1_nickname":"별명","pet_1_icon":"{{icon}}","pet_1_date_expire":"{{Day(5)}}","pet_1_equipment":{"item_name":"시험 펫 장비","item_icon":"{{icon}}","item_date_expire":"{{Day(20)}}"} }""",
             "character/cashitem-equipment" => $$"""{"cash_item_equipment_base":[{"cash_item_equipment_part":"모자","cash_item_equipment_slot":"모자","cash_item_name":"시험 캐시 모자","cash_item_icon":"{{icon}}","date_expire":"expired"},{"cash_item_equipment_part":"망토","cash_item_equipment_slot":"망토","cash_item_name":"시험 캐시 망토","cash_item_icon":"{{icon}}","date_option_expire":"{{Day(2)}}"}]}""",
             "scheduler/character-state" => $$"""
@@ -443,6 +444,20 @@ public class ScreenCaptures : StoreTests
                 """,
             _ => null,
         };
+    }
+
+    /// <summary>처음 보이는 무기에 봉인, 소울 잠재능력, 익셉셔널을 더한다. 실제 응답에서 본 적이 없는 값이다.</summary>
+    private static string Gear()
+    {
+        var gear = JsonNode.Parse(Stub.FixtureText("item-equipment"))!;
+        var weapon = gear["item_equipment_preset_1"]!.AsArray().First(item => (string?)item!["item_equipment_slot"] == "무기")!;
+        weapon["additional_potential_option_flag"] = "true";
+        weapon["soul_potential_grade"] = "유니크";
+        weapon["soul_potential_amplified_grade"] = 2;
+        weapon["soul_potential_option_1"] = "공격력 +9%";
+        weapon["soul_potential_option_2"] = "보스 몬스터 데미지 +20%";
+        weapon["item_exceptional_option"] = JsonNode.Parse("""{"str":"15","dex":"15","int":"15","luk":"15","max_hp":"750","max_mp":"750","attack_power":"10","magic_power":"10","exceptional_upgrade":1}""");
+        return gear.ToJsonString(new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
     }
 
     /// <summary>시험하나(ocid-1)의 지난 열흘. 장비를 바꾼 날, 레벨이 오른 날, 둘 다인 날, 심볼을 올린 날, 프리셋을 바꾼 날을 섞는다.</summary>
@@ -477,7 +492,7 @@ public class ScreenCaptures : StoreTests
         }
     }
 
-    /// <summary>지난 엿새의 스타포스와 큐브 이력.</summary>
+    /// <summary>지난 엿새의 스타포스, 큐브, 소울 잠재능력 이력.</summary>
     private static async Task SeedEnhancements(SnapshotStore store)
     {
         var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
@@ -486,6 +501,8 @@ public class ScreenCaptures : StoreTests
             $$"""{"id":"s{{id++}}","item_upgrade_result":"{{result}}","before_starforce_count":{{before}},"after_starforce_count":{{(result == "성공" ? before + 1 : result == "파괴" ? 12 : before)}},"upgrade_item":"","character_name":"{{character}}","date_create":"{{date}}T17:28:31.000+09:00"}""";
         string Cube(string date, string name, string old, string current, string character, string item, int stack, string side = "") =>
             $$"""{"id":"c{{id++}}","cube_type":"{{name}}","target_item":"{{item}}","upgrade_guarantee_count":{{stack}},"character_name":"{{character}}","date_create":"{{date}}T01:00:00.000+09:00","before_{{side}}potential_option":[{"value":"a","grade":"{{old}}"}],"after_{{side}}potential_option":[{"value":"b","grade":"{{current}}"}]}""";
+        string Soul(string date, string result, string old, string current, int stack) =>
+            $$"""{"id":"p{{id++}}","item_upgrade_result":"{{result}}","target_item":"시험 무기","upgrade_guarantee_count":{{stack}},"character_name":"시험하나","date_create":"{{date}}T00:30:00.000+09:00","before_soul_potential_option":[{"value":"a","grade":"{{old}}"}],"after_soul_potential_option":[{"value":"b","grade":"{{current}}"}]}""";
         var server = new StubTransport(address =>
         {
             var date = address.Query("date")!;
@@ -497,12 +514,13 @@ public class ScreenCaptures : StoreTests
                 ("starforce", 5) => [.. Enumerable.Range(0, 22).Select(n => Star(date, 12 + n % 6, n % 4 != 0 ? "성공" : "실패", "시험하나"))],
                 ("cube", 1) => [.. Enumerable.Range(0, 18).Select(n => Cube(date, "블랙 큐브", "유니크", n == 17 ? "레전드리" : "유니크", "시험하나", n < 12 ? "시험 모자" : "이름이 조금 긴 시험 장갑", n < 12 ? 12 - n : 0))],
                 ("cube", 3) => [.. Enumerable.Range(0, 7).Select(n => Cube(date, "화이트 에디셔널 큐브", "에픽", n == 3 ? "유니크" : "에픽", "시험둘", "시험 무기", 7 - n, "additional_"))],
+                ("soul-potential", 1) => [Soul(date, "성공", "에픽", "유니크", 0), Soul(date, "실패", "에픽", "에픽", 2), .. Enumerable.Range(0, 2).Select(_ => Soul(date, "모르는 결과", "에픽", "에픽", 1))],
                 _ => [],
             };
-            return (200, $$"""{"count":{{items.Length}},"next_cursor":null,"{{address.Resource()}}_history":[{{string.Join(",", items)}}]}""");
+            return (200, $$"""{"count":{{items.Length}},"next_cursor":null,"{{address.Resource().Replace('-', '_')}}_history":[{{string.Join(",", items)}}]}""");
         });
         var account = AccountId.Parse("account")!;
-        await Loader(server, store, perDay: 1000).LoadEnhancementsAsync(await store.EnhancementPlanAsync(account, last.AddDays(-5), last));
+        await Loader(server, store, perDay: 1000).LoadEnhancementsAsync(await store.EnhancementPlanAsync(account, last.AddDays(-5), last, includesSoul: true));
     }
 
     private static void Save(TopLevel window, string folder, string name)

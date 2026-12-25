@@ -59,7 +59,7 @@ internal static class AppServices
                 new AuctionModel(platform.CreateBrowserSource(folder)),
                 update,
                 new BackfillRunner(access, store),
-                new EnhancementModel(access, store),
+                new EnhancementModel(access, store, settings),
                 new ErrorNotice(Errors));
         }
         catch (Exception error) when (error is SqliteException or IOException or UnauthorizedAccessException)

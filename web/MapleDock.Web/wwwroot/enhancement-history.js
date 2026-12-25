@@ -4,6 +4,8 @@
 import { unreadable } from "./nexon.js";
 
 const KINDS = ["starforce", "cube", "potential"];
+/** 소울 잠재능력. 고른 사람만 받는다. */
+export const SOUL = "soul-potential";
 const GRADES = ["레어", "에픽", "유니크", "레전드리"];
 /** 한 장이 1,000건이라 하루에 이만큼 쓸 수 없다. 넘으면 cursor 가 끝나지 않는 것이다. */
 const MAX_PAGES = 50;
@@ -17,9 +19,20 @@ export function recentDays(count, now = Date.now()) {
 
 export const keyOf = (kind, day) => `${kind} ${day}`;
 
-/** 아직 받지 않은 것. 최근 날부터, 하루 안에서는 스타포스, 큐브, 재설정 순서다. */
-export const missing = (received, days) =>
-    days.toReversed().flatMap(day => KINDS.map(kind => ({ kind, day }))).filter(({ kind, day }) => !received.has(keyOf(kind, day)));
+/**
+ * 아직 받지 않은 것. 최근 날부터, 하루 안에서는 스타포스, 큐브, 재설정 순서다.
+ * 소울 잠재능력은 본 적이 없는 응답이라, 거기서 멈춰도 나머지는 다 받도록 맨 뒤에 둔다.
+ */
+export const missing = (received, days, includesSoul = false) => [KINDS, includesSoul ? [SOUL] : []]
+    .flatMap(kinds => days.toReversed().flatMap(day => kinds.map(kind => ({ kind, day }))))
+    .filter(({ kind, day }) => !received.has(keyOf(kind, day)));
+
+/** 계획의 앞에서 함께 부를 하루치를 떼어 낸다. 소울 잠재능력은 같은 날이어도 나머지와 함께 부르지 않는다. */
+export function takeDay(plan) {
+    const [first] = plan;
+    const next = plan.findIndex(({ kind, day }) => day !== first.day || (kind === SOUL) !== (first.kind === SOUL));
+    return plan.splice(0, next < 0 ? plan.length : next);
+}
 
 /** 하루의 한 종류를 끝까지 받는다. call 은 주소를 받아 응답 글자를 돌려준다. */
 export async function receiveDay(kind, day, call) {
@@ -46,12 +59,12 @@ export async function receiveDay(kind, day, call) {
 function readPage(kind, text) {
     try {
         const page = JSON.parse(text);
-        const read = kind === "starforce" ? starforceTry : potentialTry;
+        const read = { starforce: starforceTry, [SOUL]: soulTry }[kind] ?? potentialTry;
         return {
             // 이력이 없는 날도 건수는 0 으로 온다. 없으면 강화 이력이 아닌 응답이다.
             count: integer(page.count),
             cursor: page.next_cursor,
-            tries: (page[`${kind}_history`] ?? []).filter(item => item !== null).map(read),
+            tries: (page[`${kind.replace("-", "_")}_history`] ?? []).filter(item => item !== null).map(read),
         };
     } catch {
         throw unreadable();
@@ -99,6 +112,26 @@ const potentialTry = item => {
     };
 };
 
+/** 실제 이력을 본 적이 없어, 결과가 "성공"이고 등급도 오른 것만 등급 상승으로 센다. */
+const soulTry = item => {
+    const result = item.item_upgrade_result || "빈 글";
+    const after = item.after_soul_potential_option;
+    const isGradeUp = result === "성공" && rose(item.before_soul_potential_option, after);
+    return {
+        ...common(item),
+        source: "소울 잠재능력 재설정",
+        isGradeUp,
+        // 뜻을 모르는 결과는 온 글을 남긴다.
+        unknownResult: isGradeUp || result === "실패" ? undefined : result,
+        time: item.date_create,
+        item: item.target_item ?? "",
+        isAdditional: false,
+        isSoul: true,
+        grade: GRADES[rank(after) - 1] ?? "",
+        stack: integer(item.upgrade_guarantee_count || 0),
+    };
+};
+
 const rose = (before, after) => rank(before) > 0 && rank(after) > rank(before);
 /** 가장 높은 등급의 순서. 등급이 없으면 0. */
 const rank = options => Math.max(0, ...(options ?? []).map(option => GRADES.indexOf(option?.grade) + 1));
@@ -108,10 +141,10 @@ export const namesIn = received => [...new Set([...received.values()].flat().map
 
 /** character 가 없으면 계정 전체. 캐릭터별 횟수(characters)는 캐릭터를 골라도 계정 전체다. */
 export function count(received, days, character) {
-    const stars = new Map(), sources = new Map(), characters = new Map(), perDay = new Map();
+    const stars = new Map(), sources = new Map(), characters = new Map(), perDay = new Map(), unknown = new Map();
     let scrollTries = 0;
     for (const day of days) {
-        for (const kind of KINDS) {
+        for (const kind of [...KINDS, SOUL]) {
             for (const item of received.get(keyOf(kind, day)) ?? []) {
                 const isStarforce = kind === "starforce";
                 const isChosen = character === undefined || item.character === character;
@@ -131,6 +164,7 @@ export function count(received, days, character) {
                 row.tries++;
                 if (item.isSuccess || item.isGradeUp) row.successes++;
                 if (item.isDestroyed) row.destroyed++;
+                if (item.unknownResult) entry(unknown, item.unknownResult, { result: item.unknownResult, tries: 0 }).tries++;
             }
         }
     }
@@ -141,19 +175,21 @@ export function count(received, days, character) {
         characters: [...characters.values()].sort((a, b) => total(b) - total(a) || inOrder(a.name, b.name)),
         perDay,
         scrollTries,
+        /** 소울 잠재능력에서 뜻을 몰라 등급 상승으로 세지 않은 결과. */
+        unknownResults: [...unknown.values()].sort((a, b) => b.tries - a.tries || inOrder(a.result, b.result)),
     };
 }
 
 /** 큐브나 재설정을 쓴 장비. 캐릭터, 장비 이름, 잠재능력의 종류마다 하나고, 마지막으로 쓴 것이 가까운 장비부터다. */
 export function gearIn(received, days, character) {
-    const tries = days.flatMap(day => ["cube", "potential"].flatMap(kind => received.get(keyOf(kind, day)) ?? []))
+    const tries = days.flatMap(day => ["cube", "potential", SOUL].flatMap(kind => received.get(keyOf(kind, day)) ?? []))
         .filter(({ item, character: owner }) => item && (character === undefined || owner === character))
         // 3회 재설정은 시각이 같은 세 줄로 오고, 응답에 먼저 적힌 줄이 나중에 쓴 것이다. 정렬해도 그 차례는 남는다.
         .sort((a, b) => inOrder(b.time, a.time));
     const gear = new Map();
-    for (const { item, character, isAdditional, grade, stack, day } of tries) {
+    for (const { item, character, isAdditional, isSoul = false, grade, stack, day } of tries) {
         // 스택이 0 이면 스택이 없는 큐브인지 비워진 것인지 가를 수 없어 비워 둔다.
-        entry(gear, JSON.stringify([item, character, isAdditional]), { item, character, isAdditional, grade, stack: stack || undefined, tries: 0, lastUsed: day }).tries++;
+        entry(gear, JSON.stringify([item, character, isAdditional, isSoul]), { item, character, isAdditional, isSoul, grade, stack: stack || undefined, tries: 0, lastUsed: day }).tries++;
     }
     return [...gear.values()];
 }

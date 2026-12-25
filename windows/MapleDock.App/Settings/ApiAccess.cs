@@ -76,6 +76,7 @@ internal sealed partial class ApiAccess : ObservableObject
     {
         await keyStore.DeleteAsync();
         settings.WeeklyBossPicks.Clear();
+        settings.IncludesSoulPotential = false;
         settings.Save();
         Use(null);
     }

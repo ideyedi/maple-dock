@@ -1,6 +1,7 @@
 // 강화 통계 화면. 받은 이력을 브라우저가 세어, 서버가 감춰 그려 둔 표를 채운다.
-import { count, gearIn, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay } from "./enhancement-history.js";
-import { callNexon, labelOfKey, limitText, messageOf, receiveEach } from "./nexon.js";
+import { count, gearIn, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay, SOUL, takeDay } from "./enhancement-history.js";
+import { callNexon, labelOfKey, leftToday, limitText, messageOf, receiveEach } from "./nexon.js";
+import { includesSoul, setIncludesSoul } from "./picker.js";
 
 const RATE_WIDTH = 56;
 const BAR_HEIGHT = 56;
@@ -15,6 +16,7 @@ const picker = part("character");
 const fetchButton = part("fetch");
 const stopButton = part("stop");
 const moreGear = part("more-gear");
+const soulChoice = part("soul");
 const progress = screen.querySelector("progress");
 
 /** 받은 하루하루의 시도. 이 창에만 두고, 새로고침하거나 키를 지우면 사라진다. */
@@ -51,17 +53,17 @@ export function clear() {
 async function receive() {
     const mine = fetching = new AbortController();
     const into = received;
-    const days = recentDays(period);
+    const plan = missing(into, recentDays(period), includesSoul());
     let finished = 0;
     notice = "";
-    progress.max = missing(into, days).length;
+    progress.max = plan.length;
     showProgress(finished);
     update();
     // 하루치(많아야 세 건)씩 부른다. 한꺼번에 부르면 그동안 연 다른 탭이 끝까지 기다린다.
-    for (const day of days.toReversed()) {
-        const kinds = missing(into, [day]).map(({ kind }) => kind);
+    while (plan.length > 0) {
+        const { day } = plan[0];
         const { failure } = await receiveEach(
-            kinds,
+            takeDay(plan).map(({ kind }) => kind),
             (kind, stopping) => receiveDay(kind, day, path => callNexon(path, mine.signal, { stopping, isBackground: true })),
             (kind, tries) => {
                 into.set(keyOf(kind, day), tries);
@@ -89,7 +91,7 @@ function showProgress(finished) {
 
 function update() {
     const days = recentDays(period);
-    const left = missing(received, days);
+    const left = missing(received, days, includesSoul());
     const names = namesIn(received);
     if (!names.includes(character)) character = undefined;
     const stats = count(received, days, character);
@@ -97,6 +99,7 @@ function update() {
     for (const button of periods) button.ariaPressed = Number(button.dataset.days) === period;
     picker.replaceChildren(new Option("모든 캐릭터"), ...names.map(name => new Option(name, name, false, name === character)));
     part("character-box").hidden = names.length < 2;
+    soulChoice.checked = includesSoul();
     updateFetch(left);
     part("notice").textContent = notice;
 
@@ -113,13 +116,24 @@ function updateFetch(left) {
     const hadFocus = [fetchButton, stopButton].includes(document.activeElement);
     part("fetching").hidden = !fetching;
     fetchButton.hidden = Boolean(fetching) || left.length === 0;
-    part("status").textContent = fetching ? "" : left.length === 0 ? "이 기간의 이력이 모두 있습니다."
-        : `호출 ${left.length}건 이상${limitText(new Set(left.map(({ day }) => day)).size, left.length)}`;
+    soulChoice.ariaDisabled = String(Boolean(fetching));
+    part("status").textContent = fetching ? "" : left.length === 0 ? "이 기간의 이력이 모두 있습니다." : `호출 ${left.length}건 이상${limitOf(left)}`;
     // 누른 버튼이 사라지면 초점을 잃는다.
     if (hadFocus) (fetching ? stopButton : fetchButton.hidden ? periods.find(button => button.ariaPressed === "true") : fetchButton).focus();
 }
 
-function showStatistics({ stars, sources, characters, perDay, scrollTries }, days) {
+/** 소울 잠재능력은 맨 뒤에 받는다. 다른 것이 남았으면 그것이 며칠까지 되는지 적고, 그것이 다 되면 소울 잠재능력이 며칠까지 되는지 적는다. */
+function limitOf(left) {
+    const souls = left.filter(({ kind }) => kind === SOUL).length;
+    const others = left.filter(({ kind }) => kind !== SOUL);
+    const leftForSouls = leftToday() - others.length;
+    if (others.length > 0 && leftForSouls >= 0 && leftForSouls < souls) {
+        return ` · 오늘 소울 잠재능력은 ${leftForSouls > 0 ? `약 ${leftForSouls}일까지` : "받지 못합니다"}`;
+    }
+    return others.length > 0 ? limitText(new Set(others.map(({ day }) => day)).size, others.length, souls) : limitText(souls, souls);
+}
+
+function showStatistics({ stars, sources, characters, perDay, scrollTries, unknownResults }, days) {
     const sum = (rows, name) => rows.reduce((total, row) => total + row[name], 0);
     const grouped = number => number.toLocaleString("en-US");
     const [tries, successes, destroyed] = ["tries", "successes", "destroyed"].map(name => sum(stars, name));
@@ -161,6 +175,9 @@ function showStatistics({ stars, sources, characters, perDay, scrollTries }, day
         showRate(row, successes, tries);
     });
 
+    part("unknown").hidden = unknownResults.length === 0;
+    part("unknown-results").textContent = unknownResults.map(({ result, tries }) => `${result} ${tries}회`).join(", ");
+
     part("characters").hidden = characters.length < 2;
     fill("characters", characters, (row, { name, starforce, destroyed, potential }) => {
         write(row, [name, starforce, destroyed, potential]);
@@ -171,8 +188,8 @@ function showStatistics({ stars, sources, characters, perDay, scrollTries }, day
 
 function showGear(gear) {
     part("gear").hidden = gear.length === 0;
-    fill("gear", gear.slice(0, shownGear), (row, { item, character, isAdditional, grade, stack, tries, lastUsed }) => {
-        write(row, [item, `${character} · ${isAdditional ? "에디셔널" : "잠재"}`, grade, stack, tries, shortDay(lastUsed)]);
+    fill("gear", gear.slice(0, shownGear), (row, { item, character, isAdditional, isSoul, grade, stack, tries, lastUsed }) => {
+        write(row, [item, `${character} · ${isSoul ? "소울" : isAdditional ? "에디셔널" : "잠재"}`, grade, stack, tries, shortDay(lastUsed)]);
         if (grade) row.querySelector(".grade").classList.add(GRADE_CLASSES[grade]);
     });
     moreGear.textContent = gear.length > shownGear ? `장비 더 보기 (${gear.length - shownGear}개 남음)` : "";
@@ -216,4 +233,17 @@ picker.addEventListener("change", () => {
     shownGear = GEAR_PAGE;
     notice = "";
     update();
+});
+// 받는 동안에는 바꾸지 않는다. disabled 로 끄면 초점을 잃는다.
+soulChoice.addEventListener("click", event => {
+    if (fetching) event.preventDefault();
+});
+soulChoice.addEventListener("change", () => {
+    setIncludesSoul(soulChoice.checked);
+    notice = "";
+    update();
+});
+// 다른 탭에서 바꾼 것을 따라간다. 바뀐 값은 picker.js 가 먼저 읽는다.
+window.addEventListener("storage", ({ key }) => {
+    if (key === "choices") update();
 });

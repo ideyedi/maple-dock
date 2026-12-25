@@ -1,7 +1,7 @@
 // 강화 이력을 세는 규칙. 자료와 기대값은 데스크톱의 EnhancementTests.cs 와 같다. 한쪽을 바꾸면 다른 쪽도 고친다.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { count, gearIn, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay } from "../MapleDock.Web/wwwroot/enhancement-history.js";
+import { count, gearIn, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay, SOUL, takeDay } from "../MapleDock.Web/wwwroot/enhancement-history.js";
 
 const DAY = "2026-12-21";
 
@@ -13,14 +13,14 @@ const cube = (id, name, before, after) => ({
     id, cube_type: name, character_name: "나", date_create: `${DAY}T01:00:00.000+09:00`,
     before_potential_option: [{ value: "a", grade: before }], after_potential_option: [{ value: "b", grade: after }],
 });
-const page = (kind, items, next = null) => JSON.stringify({ count: items.length, next_cursor: next, [`${kind}_history`]: items });
+const page = (kind, items, next = null) => JSON.stringify({ count: items.length, next_cursor: next, [`${kind.replace("-", "_")}_history`]: items });
 const cursorOf = path => new URLSearchParams(path.split("?")[1]).get("cursor");
 const stepOf = path => Number(cursorOf(path)?.slice(1) ?? 0);
 
 /** 하루를 모두 받는다. reply 는 종류와 cursor 로 응답을 만든다. */
-async function load(reply) {
+async function load(reply, includesSoul = false) {
     const received = new Map(), calls = [];
-    for (const { kind, day } of missing(received, [DAY])) {
+    for (const { kind, day } of missing(received, [DAY], includesSoul)) {
         received.set(keyOf(kind, day), await receiveDay(kind, day, async path => {
             calls.push(path);
             return reply(kind, cursorOf(path));
@@ -89,7 +89,7 @@ const gear = (id, item, stack, time, { name = "큐브", grade = "에픽", charac
     character_name: character, date_create: `${date}T${time}+09:00`,
     [`before_${side}potential_option`]: [{ value: "a", grade }], [`after_${side}potential_option`]: [{ value: "b", grade: "노멀" }, { value: "c", grade }],
 });
-const row = (item, character, isAdditional, grade, stack, tries, lastUsed = DAY) => ({ item, character, isAdditional, grade, stack, tries, lastUsed });
+const row = (item, character, isAdditional, grade, stack, tries, lastUsed = DAY, isSoul = false) => ({ item, character, isAdditional, isSoul, grade, stack, tries, lastUsed });
 
 test("장비마다 마지막 이력의 스택과 횟수를 낸다", async () => {
     const EVE = "2026-12-20", side = "additional_";
@@ -141,6 +141,64 @@ test("재설정은 잠재능력의 종류로 이름을 짓는다", async () => {
     const { cube_type, ...reset } = cube("1", "", "에픽", "에픽");
     const [named, unknown] = await receiveDay("potential", DAY, async () => page("potential", [{ ...reset, potential_type: "잠재능력" }, { ...reset, id: "2" }]));
     assert.deepEqual([named.source, unknown.source], ["잠재능력 재설정", "알 수 없음"]);
+});
+
+/** 소울 잠재능력. 명세만 보고 지어냈다. */
+const soul = (id, result, before, after, stack, time, character = "나") => ({
+    id, character_name: character, date_create: `${DAY}T${time}+09:00`, item_upgrade_result: result, miracle_time_flag: "미적용",
+    soul_potential_amplified_grade: 1, target_item: "시험 무기", soul_potential_grade: after, upgrade_guarantee: false, upgrade_guarantee_count: stack,
+    before_soul_potential_option: [{ value: "a", grade: before }], after_soul_potential_option: [{ value: "b", grade: after }],
+});
+
+test("소울 잠재능력은 고른 때만 맨 뒤에 받는다", async () => {
+    const EVE = "2026-12-20";
+    const { received, calls } = await load(kind => page(kind, []));
+    assert.equal(calls.length, 3);
+    // 이미 받은 날에 켜면 소울 잠재능력만, 새 날이 있으면 그날의 나머지를 먼저 받는다.
+    assert.deepEqual(missing(received, [EVE, DAY], true).map(({ kind, day }) => keyOf(kind, day)),
+        [`starforce ${EVE}`, `cube ${EVE}`, `potential ${EVE}`, `${SOUL} ${DAY}`, `${SOUL} ${EVE}`]);
+    received.set(keyOf(SOUL, DAY), await receiveDay(SOUL, DAY, async path => {
+        assert.equal(path, "history/soul-potential?count=1000&date=2026-12-21");
+        return page(SOUL, []);
+    }));
+    assert.equal(missing(received, [DAY], true).length, 0);
+});
+
+test("하루치씩 떼어 부르고, 소울 잠재능력은 같은 날의 나머지와 묶지 않는다", () => {
+    const EVE = "2026-12-20";
+    const parts = plan => {
+        const taken = [];
+        while (plan.length > 0) taken.push(takeDay(plan).map(({ kind, day }) => keyOf(kind, day)));
+        return taken;
+    };
+    const rest = day => ["starforce", "cube", "potential"].map(kind => keyOf(kind, day));
+    assert.deepEqual(parts(missing(new Map(), [EVE, DAY])), [rest(DAY), rest(EVE)]);
+    // 가장 최근 날만 남으면 그날의 나머지 바로 뒤에 그날의 소울 잠재능력이 온다.
+    assert.deepEqual(parts(missing(new Map(rest(EVE).map(key => [key, []])), [EVE, DAY], true)), [rest(DAY), [keyOf(SOUL, DAY)], [keyOf(SOUL, EVE)]]);
+});
+
+test("소울 잠재능력에서 모르는 결과는 세지 않고 온 글을 적는다", async () => {
+    const { received } = await load(kind => page(kind, {
+        [SOUL]: [
+            soul("1", "성공", "에픽", "유니크", 0, "12:00:00.000"),
+            soul("2", "실패", "에픽", "에픽", 4, "11:00:00.000"),
+            // 앞의 두 가지 말고는 등급이 올랐어도 세지 않고 온 글을 남긴다.
+            soul("3", "모르는 결과", "레어", "에픽", 3, "10:00:00.000"),
+            soul("4", "모르는 결과", "레어", "레어", 2, "09:00:00.000", "가"),
+            soul("5", "성공", "레어", "레어", 1, "08:00:00.000"),
+            soul("6", null, "레어", "레어", 1, "07:00:00.000"),
+        ],
+        cube: [gear("1", "시험 무기", 2, "13:00:00.000")],
+    }[kind] ?? []), true);
+    const all = count(received, [DAY]);
+    assert.deepEqual(all.sources, [{ source: "소울 잠재능력 재설정", tries: 6, successes: 1 }, { source: "큐브", tries: 1, successes: 0 }]);
+    assert.deepEqual(all.unknownResults, [{ result: "모르는 결과", tries: 2 }, { result: "빈 글", tries: 1 }, { result: "성공", tries: 1 }]);
+    assert.deepEqual(count(received, [DAY], "가").unknownResults, [{ result: "모르는 결과", tries: 1 }]);
+    assert.deepEqual(count(received, ["2026-12-20"]).unknownResults, []);
+    // 같은 무기의 잠재능력과 따로 묶는다.
+    assert.deepEqual(gearIn(received, [DAY]), [
+        row("시험 무기", "나", false, "에픽", 2, 1), row("시험 무기", "나", false, "유니크", undefined, 5, DAY, true), row("시험 무기", "가", false, "레어", 2, 1, DAY, true),
+    ]);
 });
 
 test("읽을 수 없는 응답은 0건으로 세지 않는다", async () => {

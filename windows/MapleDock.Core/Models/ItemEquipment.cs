@@ -91,9 +91,14 @@ public sealed record Potential(string Grade, IReadOnlyList<string> Lines)
 
     /// <param name="prefix">`potential_option` 또는 `additional_potential_option`.</param>
     internal static Potential? Read(JsonElement json, string prefix) =>
-        json.OptionalText($"{prefix}_grade") is { } grade
-            ? new Potential(grade, [.. Enumerable.Range(1, 3).Select(line => json.OptionalText($"{prefix}_{line}")).OfType<string>()])
-            : null;
+        json.OptionalText($"{prefix}_grade") is { } grade ? new Potential(grade, ReadLines(json, prefix)) : null;
+
+    /// <summary>등급의 이름이 다른 잠재능력과 달리 `soul_potential_option_grade` 가 아니다.</summary>
+    internal static Potential? ReadSoul(JsonElement json) =>
+        json.OptionalText("soul_potential_grade") is { Length: > 0 } grade ? new Potential(grade, ReadLines(json, "soul_potential_option")) : null;
+
+    private static IReadOnlyList<string> ReadLines(JsonElement json, string prefix) =>
+        [.. Enumerable.Range(1, 3).Select(line => json.OptionalText($"{prefix}_{line}")).OfType<string>()];
 }
 
 /// <param name="At">끝나는 때. 이미 끝났으면 null.</param>
@@ -145,8 +150,16 @@ public sealed class EquippedItem
     /// <summary>주문서 등으로 오른 옵션.</summary>
     public required ItemOptions Scroll { get; init; }
     public required ItemOptions StarforceBonus { get; init; }
+    /// <summary>익셉셔널 강화로 붙은 옵션.</summary>
+    public required ItemOptions Exceptional { get; init; }
+    public required int ExceptionalUpgrades { get; init; }
     public required Potential? Potential { get; init; }
     public required Potential? AdditionalPotential { get; init; }
+    public required bool IsPotentialSealed { get; init; }
+    public required bool IsAdditionalPotentialSealed { get; init; }
+    public required Potential? SoulPotential { get; init; }
+    /// <summary>소울 증폭 단계. 없으면 0.</summary>
+    public required int SoulAmplification { get; init; }
     /// <summary>주문서로 강화한 횟수.</summary>
     public required int ScrollUpgrades { get; init; }
     public required int ScrollUpgradesLeft { get; init; }
@@ -183,8 +196,14 @@ public sealed class EquippedItem
         Additional = ItemOptions.Read(json.OptionalObject("item_add_option")),
         Scroll = ItemOptions.Read(json.OptionalObject("item_etc_option")),
         StarforceBonus = ItemOptions.Read(json.OptionalObject("item_starforce_option")),
+        Exceptional = ItemOptions.Read(json.OptionalObject("item_exceptional_option")),
+        ExceptionalUpgrades = json.OptionalObject("item_exceptional_option")?.LenientInt("exceptional_upgrade") ?? 0,
         Potential = Models.Potential.Read(json, "potential_option"),
         AdditionalPotential = Models.Potential.Read(json, "additional_potential_option"),
+        IsPotentialSealed = json.Flag("potential_option_flag") == true,
+        IsAdditionalPotentialSealed = json.Flag("additional_potential_option_flag") == true,
+        SoulPotential = Models.Potential.ReadSoul(json),
+        SoulAmplification = json.LenientInt("soul_potential_amplified_grade"),
         ScrollUpgrades = json.FlexibleInteger("scroll_upgrade") ?? 0,
         ScrollUpgradesLeft = json.FlexibleInteger("scroll_upgradeable_count") ?? 0,
         SpecialRingLevel = json.FlexibleInteger("special_ring_level") ?? 0,

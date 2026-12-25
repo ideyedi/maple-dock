@@ -96,8 +96,18 @@ export function pickWeeklyBoss(targets, isPicked) {
     saveChoices(choices);
 }
 
-export function forgetWeeklyBoss() {
+export const includesSoul = () => choices.includesSoul;
+
+/** 강화 통계에서 소울 잠재능력의 이력도 받을지 고른다. */
+export function setIncludesSoul(isIncluded) {
+    choices.includesSoul = isIncluded;
+    saveChoices(choices);
+}
+
+/** 키와 함께 지우는 것. 대표와 숨긴 캐릭터는 남긴다. */
+export function forgetToolChoices() {
     choices.weeklyBoss.clear();
+    choices.includesSoul = false;
     saveChoices(choices);
 }
 
