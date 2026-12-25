@@ -1,3 +1,5 @@
+using MapleDock.App.Growth;
+using MapleDock.App.Shared;
 using MapleDock.Core.Models;
 using MapleDock.Core.Storage;
 
@@ -18,6 +20,26 @@ public class StatisticsTests
     public void 빈_날과_빈_값은_뺀다() => Assert.Equal(
         [First.AddDays(5)],
         DailyGrowth.From([Record(0, 248), Record(2, 249), Record(3, null), Record(4, 250), Record(5, 250.5)]).Select(day => day.Date));
+
+    [Fact]
+    public void 기간_합계에는_빠진_날의_몫도_들어간다()
+    {
+        List<DailyRecord> records = [Record(0, 265.125), Record(1, 265.25), Record(5, 266.5), Record(6, 266.75)];
+        Assert.Equal("Lv.265 12.5% → Lv.266 75.0%", GrowthText.Level(records));
+        Assert.Equal("하루 평균 +18.8%, 최고 +25.0% (기간 합계 +162.5%)", GrowthText.Daily(records, DailyGrowth.From(records)));
+        // 첫날의 성장량은 기간 밖의 전날부터 센 것이라 합계에도 넣는다.
+        Assert.Equal("하루 평균 +18.8%, 최고 +25.0% (기간 합계 +162.5%)", GrowthText.Daily(records[1..], DailyGrowth.From(records)));
+        Assert.Equal("", GrowthText.Daily(records[..1], []));
+    }
+
+    [Fact]
+    public void 경험치가_줄면_빼기로_적고_레벨이_오르기_전에는_100으로_적지_않는다()
+    {
+        List<DailyRecord> records = [Record(0, 259.5), Record(1, 259.375), Record(2, 259.375)];
+        Assert.Equal("하루 평균 -6.3%, 최고 +0.0% (기간 합계 -12.5%)", GrowthText.Daily(records, DailyGrowth.From(records)));
+        Assert.Equal("Lv.259 99.9% → Lv.259 99.9%", GrowthText.Level([new(First, 259, 99.96, null, null)]));
+        Assert.Equal(("100.0", "43.8", "0.0"), (GameDateText.ExperienceRate(100), GameDateText.ExperienceRate(43.75), GameDateText.ExperienceRate(0)));
+    }
 
     [Fact]
     public void 평균은_최근_7일만_본다()

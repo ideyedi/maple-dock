@@ -25,6 +25,7 @@
     <Compile Include="../../windows/MapleDock.App/Equipment/EquipmentSlots.cs" Link="Desktop/EquipmentSlots.cs" />
     <Compile Include="../../windows/MapleDock.App/Hexa/SymbolsModel.cs" Link="Desktop/SymbolsModel.cs" />
     <Compile Include="../../windows/MapleDock.App/Growth/HistoryRange.cs" Link="Desktop/HistoryRange.cs" />
+    <Compile Include="../../windows/MapleDock.App/Growth/GrowthText.cs" Link="Desktop/GrowthText.cs" />
     <Compile Include="../../windows/MapleDock.App/Growth/PresetPowerText.cs" Link="Desktop/PresetPowerText.cs" />
     <Compile Include="../../windows/MapleDock.App/History/HistoryText.cs" Link="Desktop/HistoryText.cs" />
     <Compile Include="../../windows/MapleDock.App/Shared/GameDateText.cs" Link="Desktop/GameDateText.cs" />

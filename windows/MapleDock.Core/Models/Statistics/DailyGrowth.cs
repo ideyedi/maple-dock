@@ -18,6 +18,19 @@ public sealed record DailyGrowth(GameDate Date, double Levels, double? WeeklyAve
         })];
     }
 
+    /// <summary>
+    /// 기간에 모두 오른 레벨. 빠진 날의 몫도 들어가도록 하루 성장량을 더하지 않고 처음과 끝을 견준다.
+    /// 첫날에도 성장량이 있으면(전날 기록이 기간 밖에 있으면) 그 전날부터 센다.
+    /// </summary>
+    /// <param name="records">기간의 기록. 날짜순.</param>
+    /// <param name="growth">같은 기간의 하루 성장량. 하루 이상.</param>
+    public static double Total(IReadOnlyList<DailyRecord> records, IReadOnlyList<DailyGrowth> growth)
+    {
+        var known = records.Where(record => Height(record) is not null).ToList();
+        var before = growth[0].Date == known[0].Date ? growth[0].Levels : 0;
+        return Height(known[^1])!.Value - Height(known[0])!.Value + before;
+    }
+
     /// <summary>레벨과 경험치 비율을 이은 값. 250 레벨 50% 는 250.5.</summary>
     public static double? Height(DailyRecord record) => record.Level + (record.ExperienceRate ?? 0) / 100;
 }

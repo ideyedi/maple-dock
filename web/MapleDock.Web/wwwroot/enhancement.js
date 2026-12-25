@@ -125,7 +125,7 @@ function showStatistics({ stars, sources, characters, perDay, scrollTries }, day
     fill("days", days, (bar, day) => {
         const { starforce, potential } = perDay.get(day) ?? { starforce: 0, potential: 0 };
         const isBusy = starforce + potential > 0;
-        const tip = `${shortDay(day)} · ${isBusy ? `스타포스 ${grouped(starforce)}회 · 큐브 ${grouped(potential)}회` : "강화 없음"}`;
+        const tip = `${shortDay(day)} · ${isBusy ? `스타포스 ${grouped(starforce)}회 · 큐브·재설정 ${grouped(potential)}회` : "강화 없음"}`;
         bar.title = tip;
         // 화면 읽기에는 강화한 날만 들려준다.
         if (isBusy) write(bar, [tip]);
@@ -142,7 +142,7 @@ function showStatistics({ stars, sources, characters, perDay, scrollTries }, day
         showRate(row, successes, tries);
         dimZero(row.lastElementChild, destroyed);
     });
-    part("scroll-notice").textContent = scrollTries > 0 ? `주문서나 특수 재화로 올린 ${scrollTries}회는 표에서 뺐습니다.` : "";
+    part("scroll-notice").textContent = scrollTries > 0 ? `주문서나 특수 재화를 쓴 ${scrollTries}회는 표에서 뺐습니다.` : "";
 
     part("potential-summary").textContent = `${cubes}회`;
     fill("potential", sources, (row, { source, tries, successes }) => {

@@ -82,12 +82,7 @@ public sealed record GrowthRange(HistoryRange Range, IReadOnlyList<DailyRecord> 
         : DetailDays > 0 ? $"심볼·HEXA 기록이 없는 날 {DetailDays}일, 호출 {DetailCalls}건"
         : "이 기간의 기록이 모두 있습니다.";
 
-    public string LevelSummary => Records.Where(record => DailyGrowth.Height(record) is not null).ToList() is { Count: > 0 } levels
-        ? $"{LevelText(levels[0])} → {LevelText(levels[^1])}"
-        : "기록 없음";
+    public string LevelSummary => GrowthText.Level(Records);
 
-    public string GrowthSummary =>
-        $"하루 평균 +{GameDateText.DecimalOne(Growth.Average(item => item.Levels) * 100)}% (기간 합계 +{GameDateText.DecimalOne(Growth.Sum(item => item.Levels) * 100)}%)";
-
-    private static string LevelText(DailyRecord record) => $"Lv.{record.Level} {GameDateText.DecimalOne(record.ExperienceRate ?? 0)}%";
+    public string GrowthSummary => GrowthText.Daily(Records, Growth);
 }

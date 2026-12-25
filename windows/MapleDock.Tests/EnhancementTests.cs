@@ -80,6 +80,39 @@ public class EnhancementTests : StoreTests
         Assert.Equal(["cube", "potential"], (await store.EnhancementStatisticsAsync(Mine, Day, Day)).Potential.Select(row => row.Source));
     }
 
+    /// <summary>3회 재설정은 앞의 옵션과 시각이 같은 세 줄로 온다. 실제 응답에서 오르지 않은 줄의 결과는 "실패"였다.</summary>
+    [Fact]
+    public async Task 결과_문구가_말하는_것을_먼저_따른다()
+    {
+        static string With(string item, string result) => $"{{\"item_upgrade_result\":\"{result}\",{item[1..]}";
+        var store = Open();
+        await Load(Server((kind, _) => kind switch
+        {
+            "starforce" => Page(kind, [Star("1", 17, 17, "실패(파괴 방지)"), Star("2", 17, 12, "실패(파괴)")]),
+            "cube" => Page(kind, [With(Cube("3", "큐브", "에픽", "유니크"), "성공"), With(Cube("4", "큐브", "에픽", "유니크"), "실패"), With(Cube("5", "큐브", "에픽", "유니크"), "실패"), Cube("6", "", "에픽", "유니크")]),
+            _ => Page(kind, []),
+        }), store);
+        var all = await store.EnhancementStatisticsAsync(Mine, Day, Day);
+        Assert.Equal([new StarforceCount(17, 2, 0, 1)], all.Starforce);
+        Assert.Equal([new PotentialCount("큐브", 3, 1), new PotentialCount("알 수 없음", 1, 1)], all.Potential);
+    }
+
+    [Fact]
+    public async Task 세는_규칙이_바뀌면_저장된_원본에서_다시_센다()
+    {
+        var store = Open();
+        await Load(Server((kind, _) => Page(kind, kind switch { "starforce" => [Star("1", 17, 18)], "cube" => [Cube("2", "큐브", "에픽", "에픽")], _ => [] })), store);
+        using (var old = new SqliteDatabase(File))
+        {
+            old.Execute("UPDATE starforce_try SET destroyed = 1");
+            old.Execute("UPDATE potential_try SET grade_up = 1, source = '옛 이름'");
+            old.Execute("PRAGMA user_version = 0");
+        }
+        var all = await Open().EnhancementStatisticsAsync(Mine, Day, Day);
+        Assert.Equal([new StarforceCount(17, 1, 1, 0)], all.Starforce);
+        Assert.Equal([new PotentialCount("큐브", 1, 0)], all.Potential);
+    }
+
     [Fact]
     public async Task 날짜가_맞지_않으면_0건으로_저장하지_않는다()
     {

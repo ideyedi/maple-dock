@@ -16,6 +16,21 @@ public class HistoryModelTests : StoreTests
     private static readonly GameDate First = GameDate.Parse("2026-10-01")!.Value;
 
     [Fact]
+    public async Task 레벨을_모르는_날은_달라진_날로_세지_않는다()
+    {
+        var store = Open();
+        foreach (var (day, level) in new[] { "260", "null", "260", "261" }.Index())
+        {
+            await store.SaveRecordAsync(Stub.Utf8($$"""{"character_level":{{level}},"character_exp_rate":null}"""), CharacterResource.Basic, "a", First.AddDays(day));
+        }
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync();
+        // 바로 앞의 레벨을 모르는 셋째 날도 달라졌다고 하지 않는다.
+        Assert.Equal([true, false, false, false], model.Rows!.Select(row => row.HasChange));
+    }
+
+    [Fact]
     public async Task 기록을_끊어_보이고_전투력_변화를_요약한다()
     {
         var store = Open();

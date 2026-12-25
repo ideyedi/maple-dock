@@ -107,7 +107,7 @@ public sealed class GrowthTests(WebApplicationFactory<Program> factory) : Fragme
         Assert.StartsWith(Last.AddDays(-30).ToString(), model.Details[1]);
         Assert.Equal(30, month.Growth.Count);
         Assert.Equal((Last.AddDays(-29), 1.0), (month.Growth[0].Date, month.Growth[0].Levels));
-        Assert.Equal("하루 평균 +3.3% (기간 합계 +100.0%)", month.GrowthSummary);
+        Assert.Equal("하루 평균 +3.3%, 최고 +100.0% (기간 합계 +100.0%)", month.GrowthSummary);
         Assert.Equal("Lv.271 12.5% → Lv.271 12.5%", month.LevelSummary);
     }
 

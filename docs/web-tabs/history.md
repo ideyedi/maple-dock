@@ -311,7 +311,7 @@
 | `Components/GrowthPage.razor`, `TrendChart.razor`, `HistoryPage.razor`, `PresetChoices.razor` | 화면. 마지막 것은 두 탭이 함께 쓰는 프리셋 칸이다 |
 | `SavedDays.cs`, `GrowthModel.cs`, `HistoryModel.cs`, `Trend.cs` | 저장한 줄을 읽어 화면에 그릴 것을 만든다 |
 
-연결하는 앱의 파일은 `Growth/HistoryRange.cs`, `Growth/PresetPowerText.cs`, `History/HistoryText.cs`, `Shared/GameDateText.cs` 다. `History/HistoryModel.cs`, `History/HistoryView.axaml`, `Characters/CharacterModel.cs` 는 옮겨 적은 문구가 같은지 시험이 읽는다.
+연결하는 앱의 파일은 `Growth/HistoryRange.cs`, `Growth/GrowthText.cs`, `Growth/PresetPowerText.cs`, `History/HistoryText.cs`, `Shared/GameDateText.cs` 다. `History/HistoryModel.cs`, `History/HistoryView.axaml`, `Characters/CharacterModel.cs` 는 옮겨 적은 문구가 같은지 시험이 읽는다.
 
 웹 서버의 시간대는 상관없다. `GameDate` 가 한국 날짜를 스스로 센다. `GameDateText` 의 `LocalTimeText` 만 서버 시간대를 쓰므로 부르지 않는다.
 
