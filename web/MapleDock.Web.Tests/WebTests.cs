@@ -66,6 +66,19 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
             expected => Assert.Contains(expected, text));
     }
 
+    /// <summary>오래 접속하지 않은 캐릭터는 스탯이 비어 온다. 이름과 레벨까지 잃지 않고, 받지 못한 것과 풀리지 않은 것을 가린다.</summary>
+    [Theory]
+    [InlineData(null), InlineData("{}"), InlineData("[]")]
+    public async Task 스탯이_없어도_개요에_이름과_레벨을_그린다(string? stat)
+    {
+        var (response, text) = await Post("overview", stat is null ? Responses() : Responses(("stat", stat)));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("class=\"banner thin\"", text);
+        Assert.All(["스카니아 · 나이트로드 · 시험길드 길드", "아직 불러온 정보가 없습니다", "Lv. 251", "45.678%"], expected => Assert.Contains(expected, text));
+        Assert.DoesNotContain("캐릭터 점검", text);
+        Assert.Equal(stat is null ? [] : ["stat"], Values(text, "data-unreadable=\"([^\"]*)\""));
+    }
+
     [Fact]
     public async Task 장비를_그린다()
     {
@@ -453,6 +466,17 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         var html = await client.GetStringAsync("/", Cancellation);
         Assert.Matches("<script defer src=\"load-failure[.][^\"]*\"></script>\\s*<script type=\"module\" src=\"m/[0-9a-f]{16}/app[.]js\"></script>", html);
         Assert.Matches("<section id=\"load-failed\"[^>]* hidden", html);
+    }
+
+    /// <summary>첫 그리기보다 먼저 돌아야 키 화면이 비치지 않는다. defer 나 모듈이면 늦다.</summary>
+    [Fact]
+    public async Task 키가_있는지는_화면을_그리기_전에_본다()
+    {
+        var head = Assert.Single(Values(await client.GetStringAsync("/", Cancellation), "<head>((?s:.*?))</head>"));
+        var script = Assert.Single(Values(head, "<script src=\"(stored-key[.][^\"]*)\"></script>"));
+        // 키를 두는 이름이 두 파일에 있다.
+        var name = Assert.Single(Values(await client.GetStringAsync("/nexon.js", Cancellation), "STORED_KEY = (\"[^\"]*\")"));
+        Assert.Contains($"getItem({name})", await client.GetStringAsync(script, Cancellation));
     }
 
     /// <summary>처음부터 쓰는 모듈이 늘면 미리 받을 목록에도 넣는다. 빠지면 앞의 것을 읽은 뒤에야 받는다. 열 때 받는 모듈(import())은 넣지 않는다.</summary>

@@ -76,6 +76,10 @@ export function openSkills(page) {
         const guide = isFetching ? "skills-loading" : isComplete() ? "skills-none" : "skills-missing";
         for (const item of guides) item.hidden = !content.hidden || item.id !== guide;
 
+        clear.hidden = input.value === "";
+        // 조합 중인 글자에 맞는 것이 없다고 보던 목록과 설명을 지우지 않는다. 글자가 정해지면 다시 거른다.
+        if (isComposing && !current) return;
+
         for (const chip of all(".choices .choice")) chip.ariaPressed = chip.dataset.group === chosen;
         for (const { title, section, skills } of sources) {
             const rest = shown.find(item => item.title === title)?.skills ?? [];
@@ -86,7 +90,6 @@ export function openSkills(page) {
                 skill.item.firstElementChild.ariaPressed = skill === current;
             }
         }
-        clear.hidden = input.value === "";
         empty.hidden = Boolean(current);
         panes.hidden = !current;
         if (!current || current === described) return;

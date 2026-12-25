@@ -187,6 +187,9 @@ main > *, .page, .page-content { min-width: 0; min-height: 0; }
 #key:focus, .skill-search input:focus { border-color: var(--maple); outline: none; }
 #key-error { margin-top: -4px; }
 #key-error:empty { display: none; }
+/* 키가 있으면(stored-key.js) 모듈이 와서 화면을 정할 때까지 불러오는 중으로 보인다. */
+.has-key [data-screen=key-setup]:not([data-ready]) #key-setup { display: none; }
+.has-key [data-screen=key-setup]:not([data-ready]) #loading { display: grid !important; }
 
 .guide { flex: 1; align-content: center; justify-items: center; display: grid; gap: 8px; width: min(420px, 100% - 32px); margin: 16px auto; text-align: center; }
 .guide img { margin-bottom: 8px; }
@@ -209,7 +212,8 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .card-text { display: grid; gap: 2px; padding: 4px 12px 10px; }
 .card-text > span { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 12px; }
 .card-text .number { flex: none; }
-.card > .world-icon { position: absolute; top: 12px; left: 12px; }
+/* 아이콘을 눌러도 아래의 카드가 눌린다. */
+.card > .world-icon { position: absolute; top: 12px; left: 12px; pointer-events: none; }
 .card .ghost { position: absolute; top: 3px; height: 32px; padding: 0; color: var(--muted); }
 .card .star { right: 3px; width: 32px; font-size: 15px; }
 .card .star.main { color: var(--star); }
@@ -289,7 +293,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .stats section { display: grid; gap: 12px; }
 .stats dl { display: grid; gap: 10px; }
 .stats dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.stats dd { font-weight: 500; }
+.stats dd { flex: none; font-weight: 500; }
 .scroll > .fetched { margin-top: 12px; }
 .diagnostics { display: grid; gap: 8px; margin-top: 20px; }
 .diagnostics .panel { padding: 12px 16px; display: grid; align-content: start; gap: 2px; }
@@ -357,7 +361,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .grades th:first-child { text-align: left; }
 .grades tr:last-child td, .grades tbody tr:last-child th { padding-bottom: 0; }
 .total { font-size: 13px; }
-.total dt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats dt, .total dt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .total dd { flex: none; display: flex; align-items: baseline; gap: 4px; }
 .total span { font-size: 12px; }
 .more { color: var(--maple); }
@@ -538,6 +542,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 .fill-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 30px; }
 .growth [data-part]:empty { display: none; }
 .growth .guide, .history .guide { margin: 24px auto; }
+.history:has(> .guide) { align-content: safe center; }
 .growth-panels, .growth .panel, .power-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .power-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .growth-summary { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -648,6 +653,7 @@ progress::-moz-progress-bar { background: var(--maple); }
 .owner-table th:nth-child(2) { width: 86px; }
 .owner-table th:nth-child(3) { width: 48px; }
 .owner-table th:nth-child(4) { width: 74px; }
+.potential-table tbody th, .owner-table tbody th { font-family: var(--body-font); font-variant-numeric: normal; }
 .owner-table tbody th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rate-bar, .rate-bar span { display: block; height: 3px; border-radius: 1.5px; }
 .rate-bar { width: 56px; margin: 3px 0 0 auto; background: var(--line); }

@@ -84,13 +84,13 @@ export async function receiveEach(names, call, take = (name, result) => result) 
 
 코드는 `wwwroot/character.js` 에 있다. 새 탭을 붙일 때 알아야 할 것만 적는다.
 
-- **`PAGES`**: 탭마다 `calls`(그 탭이 받는 것, 부르는 차례), `optional`(그 가운데 없어도 그리는 것), `extras`(다른 탭에서 받아 두었으면 함께 보내는 것), `dated`(조회 시각을 셀 것. 없으면 `calls`)를 둔다. 기본 정보는 배너와 경험치 바가 쓰므로 적지 않아도 받고 보낸다.
+- **`PAGES`**: 탭마다 `calls`(그 탭이 받는 것, 부르는 차례), `optional`(그 가운데 없어도 그리는 것), `extras`(다른 탭에서 받아 두었으면 함께 보내는 것), `dated`(조회 시각을 셀 것. 없으면 `calls`), `countsDays`(남은 날을 세어 날이 바뀌면 다시 그리는 것)를 둔다. 기본 정보는 배너와 경험치 바가 쓰므로 적지 않아도 받고 보낸다.
 - **`responses`, `drawn`**: 받은 것은 `responses[이름] = { body, time }`, 탭을 그릴 때 쓴 것은 `drawn[탭]` 이다. 같은 것인지로 견주므로 고치지 않고 새로 만들어 바꾼다.
 - **`wantedOf`**: 지금 넥슨에서 받을 이름이다. 새로고침이면 15분이 지난 것, 일정을 저절로 받을 때는 `dueResponses` 가 준 것, 나머지는 빠진 것이다.
 - **`isBehind`**: 받을 것이 있거나, 그릴 때 쓴 것과 달라졌으면 참이다. 부를 것이 없으면 넥슨은 0건이고 조각만 다시 받는다. 만료와 장비처럼 같은 응답을 쓰는 탭이 이렇게 맞춰진다. 기본 정보만 새로 왔으면 다시 그리지 않고 `matchBasic` 이 배너와 경험치 바를 맞춘다. 앞서 받은 것으로 그릴 때는 부르지 않는다. 그 뒤에 불러온 목록의 새 레벨을 되돌리기 때문이다.
 - **`receive`**: 받은 것까지 그린 뒤에 오류를 던져 알림 띠에 나오게 한다. 키가 거절됐으면 그리지 않는다.
 - **`redraw`**: `data-unreadable` 에 적힌 것은 앞서 받은 값으로 되돌려 다시 그리고, 없으면 받지 않은 것으로 친다. 우리 서버가 끊긴 것이면 받은 것을 둔다. 400·413 이면 두지 않는다.
-- **`redrawOverview`**: 개요를 뒤에서 다시 그린다. 차례(`turn`)에 세우지 않고, 그사이 더 새 자료로 그린 개요가 있으면 버린다. 실패하면 있던 개요를 두고 개요를 열 때 다시 그린다.
+- **`redrawBehind`**: 개요나 만료를 뒤에서 다시 그린다. 차례(`turn`)에 세우지 않고, 그사이 더 새 자료로 그린 것이 있으면 버린다. 실패하면 있던 화면을 두고 그 탭을 열 때 다시 그린다.
 - **`addressOf(이름, ocid)`**: 넥슨 주소를 만든다. 이름이 주소의 끝과 다른 것(일정, 스킬)은 여기에 적는다.
 - 스킬은 `receiveSkills` 가 따로 받는다. 껍데기만 `receive` 로 그린다. 우리 서버가 그리지 못한 응답은 `skills.js` 의 `undrawn` 에 두었다가 넥슨을 부르지 않고 그린다.
 
@@ -102,7 +102,7 @@ export async function receiveEach(names, call, take = (name, result) => result) 
 `update`
 
 - 패널은 고른 탭이고 내용이 있을 때 보인다. "보일 것이 있는가"와 "다시 받아야 하는가"(`isBehind`)를 나눈다.
-- 고른 패널의 `.fetched` 에 받는 중이면 "불러오는 중", 아니면 조회 시각을 적는다. 시각은 `drawn` 에서 그 탭의 `calls` 가운데 가장 오래된 것이다. 적을 것이 없으면 앞의 "·"까지 숨긴다(`.note`).
+- 고른 패널의 `.fetched` 에 받는 중이면 "불러오는 중", 아니면 조회 시각을 적는다. 개요의 것은 배너에 있지 않아 받는 중에도 시각을 둔다. 새로고침 버튼의 툴팁에는 어느 탭이든 받는 중이면 "불러오는 중", 아니면 조회 시각을 적는다. 시각은 `drawn` 에서 그 탭의 `calls` 가운데 가장 오래된 것이다. 적을 것이 없으면 앞의 "·"까지 숨긴다(`.note`).
 - `page-loading`, `page-empty` 의 제목을 고른 탭의 `data-loading`, `data-empty` 로 바꾼다. `role=status` 라, 글자가 같으면 다시 쓰지 않는다.
 - "연결하지 못했습니다"는 네트워크 오류이고 `view.responses` 가 비었을 때만 보인다(데스크톱의 `HasNothing`).
 - 알림 띠에는 오류가 없으면 `view.brief` 를 보인다. `tellNothingNew` 가 거기에 적고 5초 뒤 지운다. 탭을 고르면 둘 다 지운다.
@@ -111,7 +111,7 @@ export async function receiveEach(names, call, take = (name, result) => result) 
 
 - `MaxRows`(500)를 더하고, 다른 파일에서도 쓰게 `RenderAsync`, `Decode`, `DecodeReadable`, `RefuseTooLarge`, `CharacterResponses` 를 `internal` 로 한다.
 - `/fragments/equipment` 에서 `Stat` 을 빼고, `EquipmentPage.razor` 의 `Stat` 과 그 안의 `OverviewPage` 를 지운다.
-- `/fragments/overview` 는 `basic` 과 `stat` 만 꼭 있어야 한다. 나머지는 풀리지 않으면 없는 것으로 친다. 이름은 돌려주지 않는다. 그 응답을 받은 탭이 이미 알렸다.
+- `/fragments/overview` 는 `basic` 만 꼭 있어야 한다. `stat` 이 없으면 얇은 배너, 안내, 경험치 바를 그리고, 풀리지 않으면 `data-unreadable` 에 적는다. 나머지는 풀리지 않으면 없는 것으로 친다. 이름은 돌려주지 않는다. 그 응답을 받은 탭이 이미 알렸다.
 
 ```csharp
 /// <summary>풀리지 않으면 이름을 적고 없는 것으로 친다. 이름은 Core 안에서만 보여 따로 받는다.</summary>

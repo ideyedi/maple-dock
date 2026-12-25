@@ -23,6 +23,6 @@ export function showUrgent(count) {
     const badge = tab.querySelector(".badge");
     badge.hidden = count === 0;
     badge.textContent = count;
-    tab.ariaLabel = count === 0 ? null : `${tab.title}, 곧 만료 ${count}건`;
+    tab.ariaLabel = count === 0 ? null : `${tab.querySelector(".tab-name").textContent}, 곧 만료 ${count}건`;
     fitTabs();
 }

@@ -42,10 +42,12 @@ export function fill(content, ocids, labels) {
         clear();
         return;
     }
+    const scrolled = picker.querySelector(".scroll")?.scrollTop ?? 0;
     worldList.replaceChildren(content.querySelector("nav"));
     picker.replaceChildren(content.querySelector("section"));
     for (const character of characters) showLook(character);
     update();
+    picker.querySelector(".scroll").scrollTop = scrolled;
 }
 
 export function clear() {
@@ -167,6 +169,7 @@ export function update() {
     for (const { name, count } of worlds) {
         const row = rows.get(name);
         row.querySelector(".count").textContent = count;
+        row.ariaLabel = `${row.querySelector(".row-title").textContent}, 캐릭터 ${count}명`;
         markCurrent(row, name === chosen.name && !picker.hidden);
         row.parentElement.hidden = false;
         row.parentElement.parentElement.append(row.parentElement);
@@ -224,6 +227,16 @@ function showWorldIcon(image, source) {
     image.hidden = !icon;
     if (icon) image.src = icon.src;
 }
+
+// 월드 줄은 위아래 화살표로도 옮겨 다니고 Enter 나 Space 로 연다.
+worldList.addEventListener("keydown", event => {
+    const rows = [...worldList.querySelectorAll("li:not([hidden]) > .row")];
+    const at = rows.indexOf(document.activeElement);
+    const next = { ArrowUp: Math.max(at - 1, 0), ArrowDown: Math.min(at + 1, rows.length - 1), Home: 0, End: rows.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    rows[next].focus();
+});
 
 // 다른 탭에서 바꾼 대표와 숨김을 따라간다. 그러지 않으면 여기서 저장할 때 지워진다. 보고 있는 월드는 탭마다 다르다.
 window.addEventListener("storage", () => {

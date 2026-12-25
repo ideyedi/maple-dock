@@ -238,6 +238,10 @@ const rows = () => ev(`[...document.querySelectorAll("#worlds li:not([hidden]) .
 ok("월드 순서와 첫 월드", await rows() === "전체45* 스카니아25 루나12 크로아5 엘리시움3", await rows());
 ok("아직 연 캐릭터가 없으면 첫 캐릭터", await text("#switcher strong") === "시험0" && await isActive(0));
 ok("카드 45", await ev(`document.querySelectorAll(".shown .card").length === 45`));
+ok("월드 아이콘을 눌러도 카드가 눌림", await ev(`(({ left, top }) => document.elementFromPoint(left + 8, top + 8).closest(".pick") === document.querySelector('${card(0)} .pick'))(document.querySelector('${card(0)} > .world-icon').getBoundingClientRect())`));
+ok("월드 줄이 수까지 읽힘", await ev(`[...document.querySelectorAll("#worlds li:not([hidden]) .row")].slice(0, 2).map(x => x.ariaLabel).join("|")`) === "전체, 캐릭터 45명|스카니아, 캐릭터 25명");
+await ev(`document.querySelector("#worlds .row").focus()`); const steps = []; for (const key of ["ArrowUp", "ArrowDown", "ArrowDown", "End", "ArrowDown", "ArrowUp", "Home"]) { await press(key); steps.push(await ev("document.activeElement.dataset.world")); }
+ok("화살표로 월드 줄을 옮기고 열지는 않음", steps.join() === ",스카니아,루나,엘리시움,엘리시움,크로아," && await text("#world-title") === "전체", steps.join());
 ok("HTML 이름은 글자", await ev(`document.querySelector('${card(4)} strong').textContent === ${JSON.stringify(HTML_NAME)} && !document.querySelector("b")`));
 ok("모르는 직업은 그림 없음", (await text(`${card(5)} span.job`)) === "그림 없음");
 ok("그림을 안 불렀음", nexon.calls.length === 1);
@@ -317,6 +321,9 @@ for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 6
 await size(1200, 800);
 for (const w of [1500, 1300, 1100, 1000, 900, 820, 760, 720, 660, 560, 480, 420]) { await size(w, 800); await click(`${card(1)} .pick`); await click("#tab-overview"); await until(`!document.querySelector("#panel-overview").hidden`); await loaded(); await sleep(100); ok(`배너 ${w}`, await overlaps() === true && await noScroll() === true); ok(`배너 ${w} 에도 내 캐릭터가 섬`, await ev(`!document.querySelector("#panel-overview .look").hidden`)); await shot(`banner-${w}`); await click("#switcher"); }
 await size(1200, 800);
+await ev(`document.querySelector("#picker .scroll").scrollTop = 300`); const seenAt = await position(); await click("#sync"); await until(`!document.querySelector("#sync").disabled`); ok("불러오기를 눌러도 보던 자리", seenAt > 0 && await position() === seenAt, `${seenAt} ${await position()}`);
+const longStat = JSON.parse(fixture("stat")); longStat.final_stat.find(x => x.stat_name === "보스 몬스터 데미지").stat_value = "123456.00"; nexon.answers = { stat: { body: JSON.stringify(longStat) } };
+await size(860, 800); await click(`${card(0)} .pick`); await loaded(); await sleep(100); await shot("overview-860"); ok("스탯은 이름이 길어도 한 줄", await ev(`[...document.querySelectorAll("#panel-overview .stats dl > div")].every(x => x.offsetHeight < 24 && x.scrollWidth <= x.clientWidth)`) && await ev(`[...document.querySelectorAll("#panel-overview .stats dt")].some(x => x.scrollWidth > x.clientWidth)`)); nexon.answers = {}; await click("#switcher"); await size(1200, 800);
 
 // 터치 기기. 새로 열어 화면 밖 그림을 미리 받지 않는지도 본다.
 await cdp("Emulation.setEmulatedMedia", { features: [{ name: "hover", value: "none" }, { name: "pointer", value: "coarse" }] }); await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
@@ -464,7 +471,9 @@ const badge = () => ev(`(() => { const tab = document.querySelector("#tab-expira
 const BRIEF = "받은 지 15분이 안 돼 다시 부르지 않았습니다. 서버 값도 평균 15분마다 바뀝니다.";
 
 await show(1);
-ok("탭의 차례와 이름", await ev(`[...document.querySelectorAll("[role=tab]")].map(x => x.title).join()`) === "개요,장비,스킬,심볼,HEXA,성장,기록,만료,일정", await ev(`[...document.querySelectorAll("[role=tab]")].map(x => x.title).join()`));
+const tabTexts = read => ev(`[...document.querySelectorAll("[role=tab]")].map(x => ${read}).join()`), TABS = "개요,장비,스킬,심볼,HEXA,성장,기록,만료,일정";
+ok("탭의 차례와 이름", await tabTexts(`x.querySelector(".tab-name").textContent`) === TABS, await tabTexts(`x.querySelector(".tab-name").textContent`)); ok("이름이 보이는 탭에는 툴팁이 없음", await tabTexts("x.title") === ",".repeat(8), await tabTexts("x.title"));
+await size(500, 800); ok("그림만 남으면 툴팁", await tabTexts("x.title") === TABS, await tabTexts("x.title")); await size(1200, 800);
 for (const [page, expected] of [["symbols", "symbol-equipment"], ["hexa", "hexamatrix,hexamatrix-stat"], ["equipment", "item-equipment"], ["expiration", "cashitem-equipment,pet-equipment"], ["scheduler", "scheduler"], ["skills", SKILLS]]) {
     const names = await calledBy(() => open(page)); ok(`${page} 는 제 것만 받음`, names === expected && await ev(`!document.querySelector("#panel-${page}").hidden`), names);
     await loaded(); await shot(`${page}-tab-1200`);
@@ -478,6 +487,8 @@ for (const page of ["overview", "equipment", "skills", "symbols", "hexa", "expir
     await open(page); cost = await spent(async () => { await click("#refresh"); await idle(); }); ok(`${page} 15분 안의 새로고침은 알리기만`, cost === "0 0" && await notice() === BRIEF, `${cost} ${await notice()}`);
 }
 ok("알림은 잠시 뒤 사라짐", await until(`document.querySelector("#notice").hidden`, 6000));
+await open("overview"); const fetchedAt = await text("#panel-overview .fetched"), refreshTitle = () => ev(`document.querySelector("#refresh").title`); ok("새로고침의 툴팁에 조회 시각", await refreshTitle() === `최신 값 다시 받기\n${fetchedAt}`, await refreshTitle());
+nexon.answers = { stat: { wait: 600 } }; await refresh(); ok("받는 동안에도 개요의 조회 시각은 그대로", await text("#panel-overview .fetched") === fetchedAt && await refreshTitle() === "최신 값 다시 받기\n불러오는 중", `${await text("#panel-overview .fetched")} ${await refreshTitle()}`); await idle(); nexon.answers = {};
 await open("hexa"); let calledNames = await calledBy(async () => { await refresh(); await idle(); }); ok("15분 뒤에는 그 탭의 것을 다시 받음", calledNames === "hexamatrix,hexamatrix-stat", calledNames);
 
 // 보던 캐릭터에 머문 채 목록을 다시 불러옴
@@ -498,6 +509,14 @@ for (const [i, title, answer, expected] of [
     await show(i); nexon.answers = { "hexamatrix-stat": answer }; await open("hexa");
     ok(`HEXA 스탯만 ${title}`, await ev(CORES_LEFT) === 9 && (await notice()).includes(expected), `${await ev(CORES_LEFT)} ${await notice()}`);
     nexon.answers = {}; await open("overview"); calledNames = await calledBy(() => open("hexa")); ok(`HEXA 스탯만 ${title}: 다시 열면 그것만`, calledNames === "hexamatrix-stat" && await ev(CORES_LEFT) === 11 && await notice() === "", calledNames);
+}
+
+// 스탯만 없는 개요
+for (const [i, title, answer, expected] of [[38, "비어 옴", { body: "{}" }, "해석하지 못"], [39, "받지 못함", refuse("OPENAPI00009"), "준비"]]) {
+    await click("#switcher"); nexon.answers = { stat: answer }; calledNames = await calledBy(async () => { await go(i); await idle(); });
+    ok(`스탯만 ${title}: 이름, 레벨, 안내`, calledNames === "basic,stat" && await guide() === "아직 불러온 정보가 없습니다" && (await notice()).includes(expected) && await ev(`document.querySelector("#panel-overview .thin h2").checkVisibility()`) && await text("#panel-overview .experience strong") === `Lv. ${290 - i * 2}`, `${calledNames} ${await guide()} ${await notice()}`); await loaded(); await shot(`overview-no-stat-${i}-1200`);
+    await open("symbols"); calledNames = await calledBy(() => open("overview")); ok(`스탯만 ${title}: 다시 열면 스탯만`, calledNames === "stat", calledNames);
+    nexon.answers = {}; await open("symbols"); await open("overview"); ok(`스탯만 ${title}: 오면 다 그림`, await ev(`!!document.querySelector("#panel-overview .full")`) && await notice() === "", await notice());
 }
 
 // 우리 서버만 끊김
@@ -535,6 +554,7 @@ const draws = ours.slice(firstDraw).filter(request => request.url.endsWith("/ski
 await click("[data-action=clear-query]"); ok("검색 지우기", await ev(`document.activeElement === document.querySelector(".skill-search input") && document.querySelector("[data-action=clear-query]").hidden`));
 await type("없는 말"); ok("맞는 것이 없음", await ev(`document.querySelector(".skills-empty").checkVisibility() && document.querySelector(".skill-panes").hidden`)); await type("");
 await ev(`document.querySelectorAll(".skill")[3].click(); document.querySelector(".skill-search input").focus()`); const keptSkill = await picked();
+await cdp("Input.imeSetComposition", { text: "싷", selectionStart: 1, selectionEnd: 1 }); ok("조합 중인 글자에 맞는 것이 없어도 목록이 남음", await ev(`document.querySelector(".skill-panes").checkVisibility() && !document.querySelector(".skills-empty").checkVisibility() && document.querySelectorAll(".skill-group:not([hidden])").length === 10 && !document.querySelector("[data-action=clear-query]").hidden`));
 for (const typed of ["ㅅ", "시", "싷", "시허"]) await cdp("Input.imeSetComposition", { text: typed, selectionStart: typed.length, selectionEnd: typed.length }); await cdp("Input.insertText", { text: "시험" }); await sleep(50); ok("한글을 조합해도 고른 것이 남음", await picked() === keptSkill && await ev(`document.querySelector(".skill-search input").value`) === "시험", await picked()); await type("");
 nexon.answers = {}; await ev(`(() => { const skill = document.querySelectorAll(".skill")[2]; skill.click(); skill.focus(); window.swaps = 0; new MutationObserver(() => window.swaps++).observe(document.querySelector(".skill-list [data-resource=skill-6]"), { childList: true }); })()`);
 calledNames = await calledBy(async () => { const before = ours.length; await refresh(); await sleep(900); ok("새로고침은 다 온 뒤에 바뀜", await ev("window.swaps") === 0); await idle(); ok("새로고침은 한 번에 그림", ours.slice(before).filter(request => request.url.endsWith("/skill-groups")).length === 1); }); ok("새로고침 열둘에 한 번 바뀌고 초점과 고른 것이 남음", calledNames === SKILLS && await ev("window.swaps") === 1 && await ev("document.activeElement.title") === "6차 시험 스킬 3" && (await picked()).startsWith("6차 시험 스킬 3"), `${calledNames} ${await picked()}`);
@@ -574,8 +594,13 @@ await open("overview"); await later(); calledNames = await calledBy(async () => 
 const EMPTY = { scheduler: { body: JSON.stringify(sampleOf("scheduler", 0)) } }; nexon.answers = EMPTY; calledNames = await calledBy(() => open("scheduler")); ok("저절로 받은 빈 일정은 오늘 것을 지우지 않음", calledNames === "scheduler" && await entries() === shownEntries && await notice() === "", `${calledNames} ${await entries()}`);
 calledNames = await calledBy(async () => { await returnToWindow(); await open("overview"); await open("scheduler"); }); ok("불러 본 지 15분 안에는 거듭 부르지 않음", calledNames === "", calledNames);
 await later(24 * 60); calledNames = await calledBy(async () => { await returnToWindow(); await sleep(300); await idle(); }); ok("날이 바뀌면 빈 일정도 그대로", calledNames === "basic,scheduler,stat" && await guide() === "등록된 스케줄러 항목이 없습니다", `${calledNames} ${await guide()}`);
+nexon.answers = { scheduler: { ...EMPTY.scheduler, wait: 600 } }; await refresh(); ok("빈 일정을 새로 받는 동안의 안내", await guide() === "스케줄러 정보를 불러오는 중", await guide()); await idle(); ok("그대로 비었으면 앞의 안내로", await guide() === "등록된 스케줄러 항목이 없습니다", await guide());
 nexon.answers = {}; await refresh(); await idle(); ok("다시 받으면 일정이 보임", await entries() === 4, await entries()); await click("[data-filter=worth]"); nexon.answers = { stat: { body: "{}" } }; await refresh(); await idle(); ok("스탯이 풀리지 않으면 앞의 스탯으로", (await notice()).includes("해석하지 못") && await ev(`document.querySelector("[data-filter=worth]")?.ariaPressed`) === "true", await notice());
 nexon.answers = {}; await open("overview"); ok("오늘 일정은 개요에", await drawnOverview(["주간 보스 결정석 11개 남음"])); await later(24 * 60); await open("equipment"); await open("overview"); ok("어제 일정은 개요에 없음", await until(`!document.querySelector("#panel-overview .diagnostics").textContent.includes("결정석")`), await text("#panel-overview .diagnostics"));
+// 자정을 넘기면 만료의 남은 날과 배지를 다시 센다. 하루에 한 번씩이고 넥슨은 부르지 않는다.
+await show(40); await open("expiration"); await settled(); await later(24 * 60);
+cost = await spent(async () => { await returnToWindow(); await returnToWindow(); await settled(); }); ok("날이 바뀌어 창으로 돌아오면 만료를 다시 그림", cost === "0 1", cost);
+cost = await spent(async () => { await open("overview"); await settled(); }); ok("개요는 열 때 다시 그림", cost === "0 1", cost); cost = await spent(async () => { for (const page of ["expiration", "overview"]) { await open(page); await returnToWindow(); } await settled(); }); ok("같은 날에는 거듭 그리지 않음", cost === "0 0", cost);
 await show(5); await open("scheduler"); await later(); await open("overview"); nexon.answers = { scheduler: { wait: 600 } }; await click("#tab-scheduler"); await sleep(200); await go(6); nexon.answers = {};
 calledNames = await calledBy(async () => { await go(5); await idle(); }); ok("받다가 옮겨 가 끊긴 일정은 돌아오면 다시 받음", calledNames === "scheduler", calledNames);
 await later(); await open("overview"); await cdp("Fetch.enable", { patterns: [{ urlPattern: "*/fragments/scheduler" }] }); await click("#tab-scheduler"); for (let i = 0; i < 100 && held.length === 0; i++) await sleep(50); await go(6); held.length = 0; await cdp("Fetch.disable");
@@ -626,6 +651,7 @@ await size(1200, 800);
 await click("#forget-key"); ok("지울지 물음", await ev(`document.querySelector("#forget-confirm").checkVisibility() && !document.querySelector("#forget-key").checkVisibility() && document.activeElement.id === "keep-key" && sessionStorage.length === 3`)); await shot("forget-confirm-1200");
 await size(360, 740); ok("물을 때 360 누르는 곳 32px", await smallTargets() === "" && await noScroll(), await smallTargets()); await ev("scrollTo(0, 0)"); await shot("forget-confirm-360"); await size(1200, 800);
 await click("#keep-key"); ok("취소하면 그대로", await ev(`document.activeElement.id === "forget-key" && !document.querySelector("#forget-confirm").checkVisibility() && sessionStorage.length === 3 && ${screen} === "character"`));
+await click("#forget-key"); await click("#switcher"); ok("다른 화면으로 가면 묻던 것을 접음", await ev(`document.querySelector("#forget-key").checkVisibility() && !document.querySelector("#forget-confirm").checkVisibility()`));
 nexon.delays["SECRET-OCID-2"] = 400; await show(2); await click("#tab-hexa"); await sleep(100); await forget(); await sleep(900); ok("받는 중에 키를 지우면 멎음", await ev(`${screen} === "key-setup" && !document.querySelector(".banner") && document.querySelector("#forget-confirm").hidden`)); delete nexon.delays["SECRET-OCID-2"];
 await submit(KEY); await until(`${screen} === "character"`); await idle(); await click("#switcher"); await click('#worlds [data-world=""]');
 
@@ -667,7 +693,7 @@ cost = await spent(() => growth.range(30)); ok("기간을 바꿔도 부르지 �
 const filled = nexon.calls.length, datedCalls = () => nexon.calls.slice(filled).filter(call => call.date).map(call => `${call.date} ${call.name}`);
 await growth.press("fill"); ok("채우는 동안 멈추기로 초점", await growth.focused("[data-part=stop]") && (await text(growth.part("progress-text"))).endsWith(" / 30일") && await ev(`document.querySelector("${growth.part("fill")}").hidden`)); await growth.received(2); await shot("growth-filling-1200");
 const openedAt = Date.now(); await click("#tab-symbols"); ok("채우는 동안에도 다른 탭이 열림", await until(`!document.querySelector("#panel-symbols").hidden`, 3000), `${Date.now() - openedAt}ms`); await go(12); await open("growth"); ok("다른 캐릭터에는 채우는 중이라고 적음", await growth.status() === "다른 캐릭터의 기록을 채우는 중입니다." && await ev(`document.querySelector("${growth.part("fill")}").hidden && document.querySelector("${growth.part("stop")}").hidden`), await growth.status());
-const awayDays = datedCalls().length; await sleep(1500); ok("다른 캐릭터를 보는 동안에도 이어 받음", datedCalls().length > awayDays); await go(11); await open("growth"); await growth.press("stop"); await growth.done();
+const awayDays = datedCalls().length; await sleep(1500); ok("다른 캐릭터를 보는 동안에도 이어 받음", datedCalls().length > awayDays); await go(11); await open("growth"); ok("채우는 중에 돌아오면 그때까지 받은 날을 보임", await guide() === "" && (await growth.summaries()).includes(" → ") && await ev(`!document.querySelector("${growth.part("stop")}").hidden`), `${await guide()} ${await growth.summaries()}`); await growth.press("stop"); await growth.done();
 let days = await storedDays(); ok("멈추면 받은 날까지 그림", await growth.notice() === "멈췄습니다. 다시 누르면 남은 날부터 이어집니다." && days.length >= 4 && days.length < 30 && datedCalls().length - days.length * 3 <= 3 && (await growth.status()).startsWith(`빈 날 ${30 - days.length}일`) && await growth.pressed() === "30일" && await growth.focused("[data-part=fill]"), `${await growth.notice()} ${days.length} ${datedCalls().length} ${await growth.status()} ${await growth.pressed()}`); await shot("growth-stopped-1200");
 ok("최근 날부터 빠짐없이", days.map(day => day.date).join() === days.map((_, n) => new Date(Date.parse(nexon.lastDay) - (days.length - 1 - n) * DAY).toISOString().slice(0, 10)).join(), days.map(day => day.date).join());
 const storedText = JSON.stringify(days); ok("저장에 ocid·이름·키 없음", !/SECRET|시험11|fake-key/.test(storedText) && /^[0-9a-f]{64}$/.test(days[0].label) && days[0].item_equipment_preset_1[0].item_name === "시험 지팡이" && !("item_icon" in days[0].item_equipment_preset_1[0]), storedText.slice(0, 300));
@@ -698,7 +724,7 @@ await cutOff(); ok("다시 누르면 남은 날만", await fillsRest(19)); ok("�
 await growth.press("fill"); await growth.received(2); await offline(true); await growth.done(20000); ok("오프라인이 되어도 같음", await states() === `|${UNREACHABLE}|네트워크에 연결하지 못했습니다. 받은 기록은 저장했고, 남은 날부터 이어서 채울 수 있습니다.|true`, await states());
 await offline(false); ok("다시 연결되면 남은 날만", await fillsRest(19));
 await growth.press("fill"); await growth.received(1); await ev(`{ const { getAll } = IDBObjectStore.prototype; window.restore = () => IDBObjectStore.prototype.getAll = getAll; IDBObjectStore.prototype.getAll = () => { throw new Error("읽지 못함"); }; }`); await growth.press("stop"); await growth.done();
-ok("저장소를 읽지 못해도 멈추기가 남지 않음", await states() === `|처리하지 못했습니다.|${STOPPED}|true`, await states()); await ev("void window.restore()"); await open("symbols"); await open("growth"); ok("다시 읽히면 상태가 돌아옴", /^빈 날 \d+일/.test(await growth.status()), await growth.status());
+ok("저장소를 읽지 못해도 멈추기가 남지 않음", await states() === `|처리하지 못했습니다.|${STOPPED}|true`, await states()); await go(20); await open("history"); ok("기록을 읽지 못하면 없다고 하지 않고 오류만", await guide() === "" && await notice() === "처리하지 못했습니다.", `${await guide()} ${await notice()}`); await go(19); await idle(); await ev("void window.restore()"); await open("symbols"); await open("growth"); ok("다시 읽히면 상태가 돌아옴", /^빈 날 \d+일/.test(await growth.status()), await growth.status());
 
 // 다른 탭의 자료를 받는 중에 멈춘다.
 await go(18); await open("growth"); await growth.range(30); await growth.press("fill"); await growth.received(2); nexon.answers = { "skill-6": { wait: 4000 } }; await click("#tab-skills"); await click("#tab-growth"); await growth.watch(); await growth.press("stop");
@@ -766,7 +792,8 @@ await pile(23, 500, 2000); await go(23); await open("history"); const cutBody = 
 ok("다 보낼 수 없으면 최근 날만 보내고 알림", sentDays > 300 && sentDays < 500 && await notice() === "" && (await records.shown(".history > p")) === `기록이 많아 최근 ${sentDays}일만 보입니다.` && (await records.shown(".day-filter p")).startsWith(`기록 ${sentDays}일 중`) && !(await text("#panel-history .days")).includes("첫 기록"), `${sentDays} ${await notice()} ${await records.shown(".history > p")}`); await shot("history-cut-1200");
 
 // 채우는 동안과 채운 뒤
-await go(24); await open("history"); await loaded(); ok("받아 둔 것이 없으면 안내만", await guide() === "저장된 과거 기록이 없습니다" && await noScroll(), await guide()); await shot("history-none-1200"); await size(360, 740); await shot("history-none-360", true); await size(1200, 800);
+await go(24); await open("history"); await loaded(); ok("받아 둔 것이 없으면 안내만", await guide() === "저장된 과거 기록이 없습니다" && await noScroll(), await guide()); await shot("history-none-1200");
+const offCenter = await ev(`(([list, guide]) => (list.top + list.bottom - guide.top - guide.bottom) / 2)([".history", ".history .guide"].map(x => document.querySelector("#panel-history " + x).getBoundingClientRect()))`); ok("빈 기록의 안내는 가운데", Math.abs(offCenter) < 10, offCenter); await size(360, 740); await shot("history-none-360", true); await size(1200, 800);
 await open("growth"); await growth.range(30); await growth.press("fill"); await growth.received(2); await open("history"); const whileFilling = await records.count(), heldDay = await ev(`(button => (button.focus(), button.dataset.day))(document.querySelector("#panel-history .days > li:nth-child(2) button"))`); await until(`document.querySelector("#panel-history .day-filter p")?.textContent.startsWith("기록 30일")`, 40000); ok("채우는 동안 열면 받은 날까지, 다 채우면 저절로 모두", whileFilling >= 2 && whileFilling < 30 && await records.count() === 30 && !(await records.shown(".power-changes")).includes("원인에서 빠졌을 수"), `${whileFilling} ${await records.count()} ${await records.shown(".power-changes")}`);
 ok("저절로 다시 그려도 이날 보기에 둔 초점이 남음", await ev(`document.activeElement.checkVisibility() && document.activeElement.dataset.day`) === heldDay, heldDay);
 await cutOff("*/fragments/history"); await go(25); await open("history"); ok("서버에 닿지 못하면 알림", await notice() === UNREACHABLE, await notice()); await cutOff(); await open("symbols"); await open("history"); ok("다시 열면 열림", await notice() === "" && await guide() === "저장된 과거 기록이 없습니다", await notice());
@@ -888,6 +915,7 @@ ok("이력도 1150ms 에 다섯 건까지", week.every((call, i) => !week[i + 5]
 ok("다 받으면 고른 기간으로 초점", await history.status() === "이 기간의 이력이 모두 있습니다." && await focused("[data-days='7']") && await ev(`document.querySelector("#enhancement [data-part=fetch]").hidden`), await history.status());
 ok("숫자 넷이 데스크톱 그림과 같음", await history.totals() === "47 성공 27회 · 57.4%|1 시도의 2.1%|25 등급 상승 2회 · 8.0%|5 7일 중", await history.totals());
 ok("표가 데스크톱 그림과 같음", await history.rows("starforce") === "18 → 19성 2 1 50.0% 1|17 → 18성 20 10 50.0% 0|16 → 17성 6 2 33.3% 0|15 → 16성 7 6 85.7% 0|14 → 15성 4 2 50.0% 0|13 → 14성 4 4 100.0% 0|12 → 13성 4 2 50.0% 0" && await history.rows("potential") === "블랙 큐브 18 1 5.6%|화이트 에디셔널 큐브 7 1 14.3%", `${await history.rows("starforce")} / ${await history.rows("potential")}`);
+ok("이름은 본문 서체, 숫자는 숫자 서체", await ev(`[".potential-table", ".owner-table"].every(x => { const [name, count] = [...document.querySelector(x + " tbody tr").children].map(y => getComputedStyle(y).fontFamily); return name === getComputedStyle(document.body).fontFamily && count !== name; })`));
 ok("날마다의 막대. 쉰 날은 0", await history.bars() === "0+0,0+56,0+0,18+0,0+23,46+0,0+41", await history.bars());
 for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 640]]) {
     await size(w, h); await ev(`document.querySelector(".enhancement-body").scrollTop = 0; scrollTo(0, 0)`); ok(`강화 통계 ${w} 가로 스크롤 없음`, await noScroll()); if (w > 320) await shot(`enhancement-${w}`, w < 700);
@@ -990,7 +1018,7 @@ await ev("same.close()"); await submit(KEY); await until(`${screen} === "charact
 
 // 모듈을 받지 못했을 때
 const recover = async expected => { await unblock(); await click("#load-failed button"); return until(expected); };
-const loadFailed = () => until(`${screen} === "load-failed" && document.querySelector("#load-failed").checkVisibility() && !document.querySelector("#key-setup").checkVisibility()`);
+const loadFailed = () => until(`${screen} === "load-failed" && document.querySelector("#load-failed").checkVisibility() && !document.querySelector("#key-setup").checkVisibility() && !document.querySelector("#loading").checkVisibility()`);
 await block("nexon.js"); await visit(); ok("처음부터 쓰는 모듈이 없으면 알림", await loadFailed()); await shot("load-failed-1200"); ok("새로고침하면 열림", await recover(`${screen} === "character"`)); await idle();
 await block("fragments.js", ["Fetch.fulfillRequest", { responseCode: 200, responseHeaders: [{ name: "Content-Type", value: "text/javascript" }], body: "" }]); const known = problems.length; await visit(); ok("앞뒤가 다른 모듈이 섞여도 알림", await loadFailed()); problems.splice(known); ok("새로고침하면 열림", await recover(`${screen} === "character"`)); await idle();
 await block("character.js"); await visit(); ok("캐릭터의 모듈이 없으면 알림", await loadFailed()); await showEnhancement(); await ev("history.back()"); ok("다른 화면에 다녀와도 그 알림", await loadFailed());
@@ -1012,6 +1040,7 @@ await visit(); await until(at("overview", "시험30")); await idle(); await hold
 await open("symbols"); ok("성장의 모듈이 늦어도 다른 탭은 열리고 새로고침할 수 있음", await ev(at("symbols", "시험30"))); await refresh(); await idle(); ok("새로고침도 끝남", await notice() === "" && await ev(`!document.querySelector("#panel-symbols").hidden`), await notice());
 await click("#tab-growth"); await release(); await idle(); ok("모듈이 오면 성장이 열림", await until(at("growth", "시험30")) && await notice() === "", await notice());
 await visit(); await until(at("overview", "시험30")); await idle(); await hold("growth.js"); await click("#tab-growth"); await isHeld(); await open("symbols"); await answer503(); await sleep(200); ok("옮겨 간 뒤에 실패한 성장의 모듈은 알리지 않음", await ev(at("symbols", "시험30")) && await notice() === "", await notice()); await open("overview");
+await hold("app.js"); await visit(); await isHeld(); ok("모듈이 오기 전에도 키 화면이 비치지 않음", await until(`document.querySelector("#loading")?.checkVisibility()`) && await ev(`!document.querySelector("#key-setup").checkVisibility()`)); await release(); await until(`${screen} === "character"`); await idle();
 await hold("character.js"); await visit(); await isHeld(); await until("!document.querySelector('#tools').hidden"); await forget(); await answer503(); await sleep(200); ok("키를 지운 뒤에 실패해도 키 화면", await ev(`${screen} === "key-setup"`));
 // 확장 프로그램처럼 남의 스크립트가 낸 오류
 await hold("picker.js"); await visit(); await isHeld(); const own = problems.length; await until(`setTimeout(() => { throw new Error("남의 오류"); }), ${screen} === "load-failed"`);

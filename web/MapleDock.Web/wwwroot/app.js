@@ -35,6 +35,7 @@ function show(id) {
     for (const screen of screens) screen.hidden = screen.id !== id;
     document.body.dataset.screen = id;
     if (id !== "picker") looks?.stop();
+    askToForget(false);
     enhancementButton.ariaCurrent = isAtEnhancement() ? "true" : null;
     window.scrollTo(0, 0);
 }
@@ -189,7 +190,6 @@ function forgetKey(reason = "") {
     enhancement?.clear();
     history.replaceState(null, "");
     tools.hidden = true;
-    askToForget(false);
     syncButton.disabled = true;
     libraryError.textContent = "";
     keyError.textContent = reason;
@@ -216,7 +216,7 @@ function openRemovals() {
     return channel;
 }
 
-/** 데스크톱의 설정처럼 버튼 자리에서 한 번 더 묻는다. */
+/** 데스크톱의 설정처럼 버튼 자리에서 한 번 더 묻는다. 다른 화면으로 가면 접는다. */
 function askToForget(isAsking) {
     element("forget-key").hidden = isAsking;
     element("forget-confirm").hidden = !isAsking;

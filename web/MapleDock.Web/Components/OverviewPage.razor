@@ -5,56 +5,64 @@
     var diagnostics = IsPast ? [] : DiagnosticItem.Evaluate(Basic, Gear, Symbols, HexaMatrix, expirations, Scheduler, isComplete);
 }
 @* 만료 탭의 배지는 data-urgent 를 보고 character.js 가 바꾼다. *@
-<div class="page-content" data-page="overview" data-urgent="@(expirations is null ? null : ExpirationSummary.From(expirations).UrgentCount)">
-    <div class="scroll">
-        <CharacterBanner Basic="Basic" CombatPower="@(Stat.CombatPower?.ToKoreanGrouped() ?? "-")"
-                         Summary="@(IsPast ? null : CharacterSummaryText.Make(Basic, Stat, Gear, Symbols, Scheduler))" />
-        <div class="panels">
-            @foreach (var column in StatGroup.Columns(Stat))
+<div class="page-content" data-page="overview" data-urgent="@(expirations is null ? null : ExpirationSummary.From(expirations).UrgentCount)" data-unreadable="@Unreadable">
+    @if (Stat is null)
+    {
+        <CharacterBanner Basic="Basic" />
+        <Guide Title="아직 불러온 정보가 없습니다" />
+    }
+    else
+    {
+        <div class="scroll">
+            <CharacterBanner Basic="Basic" CombatPower="@(Stat.CombatPower?.ToKoreanGrouped() ?? "-")"
+                             Summary="@(IsPast ? null : CharacterSummaryText.Make(Basic, Stat, Gear, Symbols, Scheduler))" />
+            <div class="panels">
+                @foreach (var column in StatGroup.Columns(Stat))
+                {
+                    <div class="panel stats">
+                        @foreach (var group in column)
+                        {
+                            <section>
+                                <h3>@group.Title</h3>
+                                <dl>
+                                    @foreach (var line in group.Lines)
+                                    {
+                                        <div><dt class="secondary">@line.Label</dt><dd class="number">@line.Value</dd></div>
+                                    }
+                                </dl>
+                            </section>
+                        }
+                    </div>
+                }
+            </div>
+            @if (!IsPast)
             {
-                <div class="panel stats">
-                    @foreach (var group in column)
-                    {
-                        <section>
-                            <h3>@group.Title</h3>
-                            <dl>
-                                @foreach (var line in group.Lines)
-                                {
-                                    <div><dt class="secondary">@line.Label</dt><dd class="number">@line.Value</dd></div>
-                                }
-                            </dl>
-                        </section>
-                    }
-                </div>
+                <p class="fetched muted number"></p>
+                <section class="diagnostics">
+                    <h3>캐릭터 점검</h3>
+                    <div class="panels">
+                        @foreach (var item in diagnostics)
+                        {
+                            <div class="panel">
+                                <h4>
+                                    @if (item.Severity == DiagnosticSeverity.Warning)
+                                    {
+                                        <LineIcon Name="WarningIcon" Class="warning" />
+                                    }
+                                    else if (item.Severity == DiagnosticSeverity.Ok)
+                                    {
+                                        <LineIcon Name="CheckIcon" Class="ok" />
+                                    }
+                                    @item.Title
+                                </h4>
+                                <p class="secondary">@item.Detail</p>
+                            </div>
+                        }
+                    </div>
+                </section>
             }
         </div>
-        @if (!IsPast)
-        {
-            <p class="fetched muted number"></p>
-            <section class="diagnostics">
-                <h3>캐릭터 점검</h3>
-                <div class="panels">
-                    @foreach (var item in diagnostics)
-                    {
-                        <div class="panel">
-                            <h4>
-                                @if (item.Severity == DiagnosticSeverity.Warning)
-                                {
-                                    <LineIcon Name="WarningIcon" Class="warning" />
-                                }
-                                else if (item.Severity == DiagnosticSeverity.Ok)
-                                {
-                                    <LineIcon Name="CheckIcon" Class="ok" />
-                                }
-                                @item.Title
-                            </h4>
-                            <p class="secondary">@item.Detail</p>
-                        </div>
-                    }
-                </div>
-            </section>
-        }
-    </div>
+    }
     <ExperienceBar Basic="Basic" />
 </div>
 
@@ -62,8 +70,13 @@
     [Parameter, EditorRequired]
     public required CharacterBasic Basic { get; set; }
 
+    /// <summary>받지 못했거나 비어 왔으면 null.</summary>
     [Parameter, EditorRequired]
-    public required CharacterStat Stat { get; set; }
+    public required CharacterStat? Stat { get; set; }
+
+    /// <summary>풀리지 않은 응답의 이름. 없으면 null 이고 속성도 없다.</summary>
+    [Parameter]
+    public string? Unreadable { get; set; }
 
     /// <summary>지난 하루의 것. 조회 시각, 점검, 요약은 최신 값에만 둔다.</summary>
     [Parameter]

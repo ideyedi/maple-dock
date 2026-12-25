@@ -45,10 +45,12 @@ internal static class Fragments
                 var (past, record) = (DecodePast(CharacterResource.Basic, responses.Basic), DecodePast(CharacterResource.Stat, responses.Stat));
                 return past is null || record is null ? EmptyDay("overview", past) : new RazorComponentResult<OverviewPage>(new { Basic = past, Stat = record, IsPast = true });
             }
+            List<string> unreadable = [];
             return new RazorComponentResult<OverviewPage>(new
             {
                 Basic = Decode(CharacterResource.Basic, responses.Basic),
-                Stat = Decode(CharacterResource.Stat, responses.Stat),
+                // 접속하지 않은 캐릭터는 스탯이 비어 온다. 이름과 레벨은 그린다.
+                Stat = DecodeReadable(CharacterResource.Stat, responses.Stat, "stat", unreadable),
                 // 풀리지 않는다는 것은 그 응답을 받은 탭이 이미 알려, 이름은 돌려주지 않는다.
                 Gear = DecodeReadable(CharacterResource.ItemEquipment, responses.ItemEquipment, "item-equipment", []),
                 Symbols = DecodeReadable(CharacterResource.SymbolEquipment, responses.SymbolEquipment, "symbol-equipment", []),
@@ -56,6 +58,7 @@ internal static class Fragments
                 Scheduler = DecodeReadable(CharacterResource.Scheduler, responses.Scheduler, "scheduler", []),
                 Pets = DecodeReadable(CharacterResource.PetEquipment, responses.PetEquipment, "pet-equipment", []),
                 Cash = DecodeReadable(CharacterResource.CashItemEquipment, responses.CashItemEquipment, "cashitem-equipment", []),
+                Unreadable = Join(unreadable),
             });
         }));
 
