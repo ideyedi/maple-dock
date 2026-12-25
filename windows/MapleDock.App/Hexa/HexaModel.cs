@@ -54,9 +54,9 @@ internal sealed class HexaModel
         [
             .. cores.Select(core => new HexaCoreCardModel(
                 core.Name,
-                $"Lv. {core.Level}",
-                Math.Min(core.Level / 30.0, 1.0),
-                core.Level >= 30 ? ThemeBrushes.Star : ThemeBrushes.Maple)),
+                core.LevelText,
+                core.Progress,
+                core.IsMaxed ? ThemeBrushes.Star : ThemeBrushes.Maple)),
         ]);
 
     private static HexaStatCardModel ToStatCard(HexaStatCore core)

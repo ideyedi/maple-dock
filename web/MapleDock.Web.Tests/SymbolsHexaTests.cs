@@ -111,6 +111,19 @@ public sealed class SymbolsHexaTests(WebApplicationFactory<Program> factory) : F
     }
 
     [Fact]
+    public async Task 코어의_이벤트_레벨은_더하지_않고_따로_적는다()
+    {
+        var matrix = JsonSerializer.Serialize(new
+        {
+            character_hexa_core_equipment = new[] { (0, 30), (12, 30), (15, 0) }.Select(core => new { hexa_core_level = core.Item1, hexa_core_event_level = core.Item2, hexa_core_type = "공용 코어" }),
+        });
+        var text = await HexaPage(("hexamatrix", matrix));
+        Assert.Equal(["이벤트 Lv. 30", "Lv. 12 · 이벤트 Lv. 30", "Lv. 15"], Values(text, "class=\"tile-level[^>]*>([^<]*)<"));
+        Assert.Equal(["100%", "100%", "50%"], Values(text, GaugeWidth));
+        Assert.Contains("HEXA 코어 2 / 3 만렙", (await Post("overview", Responses(("stat", Fixture("stat")), ("hexamatrix", matrix)))).Text);
+    }
+
+    [Fact]
     public async Task HEXA_스탯은_없는_등급과_이름을_적지_않는다()
     {
         var text = await HexaPage(("hexamatrix-stat", Stat));

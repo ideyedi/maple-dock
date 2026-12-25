@@ -9,8 +9,26 @@ public sealed record HexaMatrix(IReadOnlyList<HexaCore> Cores)
         json.OptionalItems("character_hexa_core_equipment", HexaCore.Read) ?? []);
 }
 
-public sealed record HexaCore(string Name, int Level, string Type, IReadOnlyList<string> LinkedSkills)
+/// <param name="EventLevel">이벤트로 받은 레벨. 제 레벨이 0 이어도 온다. 없으면 0.</param>
+public sealed record HexaCore(string Name, int Level, int EventLevel, string Type, IReadOnlyList<string> LinkedSkills)
 {
+    private const int MaxLevel = 30;
+
+    /// <summary>제 레벨과 이벤트 레벨은 더하지 않고 높은 쪽을 본다.</summary>
+    private int HigherLevel => Math.Max(Level, EventLevel);
+
+    public bool IsMaxed => HigherLevel >= MaxLevel;
+
+    /// <summary>만렙까지 온 만큼. 0부터 1까지.</summary>
+    public double Progress => Math.Clamp((double)HigherLevel / MaxLevel, 0, 1);
+
+    public string LevelText => (Level, EventLevel) switch
+    {
+        (_, <= 0) => $"Lv. {Level}",
+        ( <= 0, _) => $"이벤트 Lv. {EventLevel}",
+        _ => $"Lv. {Level} · 이벤트 Lv. {EventLevel}",
+    };
+
     internal static HexaCore Read(JsonElement json)
     {
         var linked = new List<string>();
@@ -25,6 +43,7 @@ public sealed record HexaCore(string Name, int Level, string Type, IReadOnlyList
         return new HexaCore(
             json.OptionalText("hexa_core_name") ?? "",
             json.FlexibleInteger("hexa_core_level") ?? 0,
+            json.FlexibleInteger("hexa_core_event_level") ?? 0,
             json.OptionalText("hexa_core_type") ?? "",
             linked);
     }

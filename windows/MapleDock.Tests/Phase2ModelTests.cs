@@ -184,6 +184,21 @@ public class Phase2ModelTests
     public void 보스_난이도는_한글로_바꾸고_모르는_값은_그대로_둔다(string difficulty, string expected) =>
         Assert.Equal(expected, JsonReading.Parse(Stub.Utf8($$"""{"content_name":"시험 보스","difficulty":"{{difficulty}}"}"""), SchedulerEntry.Read).DifficultyLabel);
 
+    /// <summary>공용 코어는 제 레벨이 0 이고 이벤트 레벨만 있을 수 있다.</summary>
+    [Theory]
+    [InlineData(0, 30, "이벤트 Lv. 30", 1, true), InlineData(12, 30, "Lv. 12 · 이벤트 Lv. 30", 1, true), InlineData(20, 15, "Lv. 20 · 이벤트 Lv. 15", 20 / 30.0, false)]
+    [InlineData(15, 0, "Lv. 15", 0.5, false), InlineData(0, 0, "Lv. 0", 0, false), InlineData(31, 0, "Lv. 31", 1, true)]
+    public void HEXA_코어의_이벤트_레벨은_더하지_않고_따로_적는다(int level, int eventLevel, string text, double progress, bool isMaxed)
+    {
+        var matrix = Endpoint.Character(CharacterResource.HexaMatrix, "test").Decode(Encoding.UTF8.GetBytes(
+            $$"""{"character_hexa_core_equipment":[{"hexa_core_name":"시험 코어","hexa_core_level":{{level}},"hexa_core_event_level":{{eventLevel}},"hexa_core_type":"공용 코어"}]}"""));
+        var core = Assert.Single(matrix.Cores);
+        Assert.Equal((text, progress, isMaxed), (core.LevelText, core.Progress, core.IsMaxed));
+        var card = Assert.Single(Assert.Single(new MapleDock.App.Hexa.HexaModel(matrix, null).CoreGroups).Cores);
+        Assert.Equal((text, progress), (card.LevelText, card.Progress));
+        Assert.Equal($"HEXA 코어 {(isMaxed ? 1 : 0)} / 1 만렙", Assert.Single(DiagnosticItem.Evaluate(null, null, null, matrix, null, null, [])).Title);
+    }
+
     [Fact]
     public void 진단과_요약_텍스트를_만든다()
     {

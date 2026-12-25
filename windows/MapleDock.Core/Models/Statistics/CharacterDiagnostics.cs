@@ -81,7 +81,7 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
 
         if (hexaMatrix is { Cores.Count: > 0 })
         {
-            var maxed = hexaMatrix.Cores.Count(core => core.Level >= 30);
+            var maxed = hexaMatrix.Cores.Count(core => core.IsMaxed);
             results.Add(new DiagnosticItem("hexa", maxed == hexaMatrix.Cores.Count ? DiagnosticSeverity.Ok : DiagnosticSeverity.Info,
                 $"HEXA 코어 {maxed} / {hexaMatrix.Cores.Count} 만렙", $"활성 코어 {hexaMatrix.Cores.Count}개"));
         }
