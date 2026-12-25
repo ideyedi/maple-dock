@@ -572,8 +572,15 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private SavedRead EquipmentRead => Read(CharacterResource.ItemEquipment, value => Equipment = value);
     private SavedRead SymbolsRead => Read(CharacterResource.SymbolEquipment, value => Symbols = value);
     private SavedRead AbilityRead => Read(CharacterResource.Ability, value => Ability = value);
-    /// <summary>닉네임으로 추가한 캐릭터는 전에 받아 둔 것이 있어도 보이지 않는다.</summary>
-    private SavedRead SchedulerRead => IsManual ? _ => () => Scheduler = null : Read(CharacterResource.Scheduler, value => Scheduler = value);
+    /// <summary>닉네임으로 추가한 캐릭터는 전에 받아 둔 것이 있어도 보이지 않는다. 읽는 사이에 계정의 캐릭터로 밝혀지기도 하므로 보일 때 가린다.</summary>
+    private SavedRead SchedulerRead
+    {
+        get
+        {
+            var read = Read(CharacterResource.Scheduler, value => Scheduler = IsManual ? null : value);
+            return IsManual ? Leniently(read) : read;
+        }
+    }
     private SavedRead[] SavedReads => [BasicRead, StatRead, EquipmentRead];
     private SavedRead[] HexaReads => [Read(CharacterResource.HexaMatrix, value => HexaMatrix = value), Read(CharacterResource.HexaMatrixStat, value => HexaStat = value)];
     private SavedRead[] LoadoutReads => [Read(CharacterResource.HyperStat, value => HyperStat = value), AbilityRead, Read(CharacterResource.SetEffect, value => SetEffect = value)];

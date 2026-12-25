@@ -772,6 +772,25 @@ public class CharacterModelTests : StoreTests
         Assert.Null(model.Notice);
     }
 
+    [AvaloniaTheory]
+    [InlineData(true, false), InlineData(true, true), InlineData(false, false), InlineData(false, true)]
+    public async Task 읽는_사이_누구의_캐릭터인지_밝혀지면_일정은_그것을_따른다(bool isManual, bool isReloading)
+    {
+        var store = Open();
+        await SaveAll(store, DateTimeOffset.UtcNow);
+        var model = await Model(Replying(), store);
+        model.IsManual = !isManual;
+        if (isReloading) await model.OpenAsync();
+        using var release = new ManualResetEventSlim();
+        var busy = store.ReadLatestAsync("a", _ => release.Wait(TimeSpan.FromSeconds(5)));
+        var reading = isReloading ? model.ReloadAsync() : model.OpenAsync();
+        model.IsManual = isManual;
+        release.Set();
+        await reading;
+        Assert.True(await busy);
+        Assert.Equal(isManual, model.Scheduler is null);
+    }
+
     [AvaloniaFact]
     public async Task 받는_사이_저장된_것을_다시_읽어도_새로_받은_값이_남는다()
     {
