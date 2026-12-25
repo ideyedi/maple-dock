@@ -1,4 +1,5 @@
-using System.Text;
+using System.Buffers;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using MapleDock.App.History;
 using MapleDock.Core.Models;
@@ -73,7 +74,8 @@ internal sealed class PackedDays
     /// <summary>번호는 짧아 작은 본문이 크게 불어날 수 있다. 전체 기간의 장비가 날마다 바뀌어도 이보다 작다.</summary>
     private const int MaxUnpacked = 64 * 1024 * 1024;
 
-    private readonly string[] items;
+    private readonly byte[][] items;
+    private readonly ArrayBufferWriter<byte> body = new();
     private readonly Part<(int?, double?)> level;
     private readonly Part<long?> power;
     private readonly Part<(int?, List<GearItem>?)> gear;
@@ -83,7 +85,7 @@ internal sealed class PackedDays
     public PackedDays(JsonElement records)
     {
         if (records.OptionalObject("items") is not { ValueKind: JsonValueKind.Array } list || list.GetArrayLength() > Fragments.MaxRecordsObjects) throw new JsonException();
-        items = [.. list.EnumerateArray().Select(item => item.GetRawText())];
+        items = [.. list.EnumerateArray().Select(item => JsonMarshal.GetRawUtf8Value(item).ToArray())];
         level = new(this, DaySummary.Level, "character_level", "character_exp_rate");
         power = new(this, DaySummary.CombatPower, "final_stat");
         gear = new(this, DaySummary.Gear, "preset_no", "item_equipment_preset_1", "item_equipment_preset_2", "item_equipment_preset_3");
@@ -101,11 +103,31 @@ internal sealed class PackedDays
         return new DayState(new DailyRecord(date, number, rate, power.Read(day), preset), worn, symbols.Read(day), cores.Read(day), stats.Read(day));
     }
 
-    private string Unpack(JsonElement value)
+    /// <summary>바이트 그대로 이어 붙인다. 글자로 바꾸어 이으면 장비가 자주 바뀐 3년치에서 메모리를 두 배로 쓴다.</summary>
+    private byte[] Unpack(IEnumerable<(string Name, JsonElement Value)> fields)
     {
-        if (value.ValueKind != JsonValueKind.Array) return value.GetRawText();
-        if (value.GetArrayLength() > MaxList) throw new JsonException();
-        return $"[{string.Join(',', value.EnumerateArray().Select(number => number.TryGetInt32(out var at) && at >= 0 && at < items.Length ? items[at] : throw new JsonException()))}]";
+        body.ResetWrittenCount();
+        using var writer = new Utf8JsonWriter(body);
+        writer.WriteStartObject();
+        foreach (var (name, value) in fields)
+        {
+            writer.WritePropertyName(name);
+            if (value.ValueKind != JsonValueKind.Array)
+            {
+                value.WriteTo(writer);
+                continue;
+            }
+            if (value.GetArrayLength() > MaxList) throw new JsonException();
+            writer.WriteStartArray();
+            foreach (var number in value.EnumerateArray())
+            {
+                writer.WriteRawValue(number.TryGetInt32(out var at) && at >= 0 && at < items.Length ? items[at] : throw new JsonException(), skipInputValidation: true);
+            }
+            writer.WriteEndArray();
+        }
+        writer.WriteEndObject();
+        writer.Flush();
+        return body.WrittenSpan.ToArray();
     }
 
     /// <summary>응답 하나에서 온 필드들. 앞서 읽은 날과 번호가 같으면 다시 풀지 않는다. 그러면 장비도 같은 목록이라 <see cref="DayLog.From"/> 이 견주지 않는다.</summary>
@@ -120,7 +142,7 @@ internal sealed class PackedDays
             var numbers = string.Join('\n', fields.Select(field => $"{field.Name}{field.Value.GetRawText()}"));
             if (numbers == last || days.IsTooLarge) return value;
             last = numbers;
-            var body = Encoding.UTF8.GetBytes($"{{{string.Join(',', fields.Select(field => $"\"{field.Name}\":{days.Unpack(field.Value)}"))}}}");
+            var body = days.Unpack(fields);
             days.unpacked += body.Length;
             value = JsonReading.ParseOrDefault(body, read);
             return value;
