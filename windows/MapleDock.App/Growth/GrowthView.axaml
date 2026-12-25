@@ -7,7 +7,7 @@
   <ScrollViewer>
     <StackPanel Margin="16" Spacing="12">
       <!-- 좁으면 상태와 버튼이 아랫줄로 넘어간다. -->
-      <WrapPanel ItemSpacing="12" LineSpacing="8">
+      <WrapPanel ItemSpacing="12" LineSpacing="8" shared:FocusKeeper.IsGroup="True">
         <ItemsControl ItemsSource="{Binding RangeTabs}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
@@ -19,7 +19,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" shared:FocusKeeper.IsGroup="True">
           <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsBackfillingThis}">
             <ProgressBar Minimum="0" Maximum="{Binding ProgressMaximum}" Value="{Binding ProgressValue}"
                          Width="160" Height="8" Foreground="{StaticResource MapleBrush}"

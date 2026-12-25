@@ -1,3 +1,8 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MapleDock.App.Characters;
 using MapleDock.App.Enhancement;
 using MapleDock.App.Settings;
@@ -46,6 +51,53 @@ public class EnhancementModelTests : StoreTests
         Assert.Empty(model.CharacterRows);
         Assert.Empty(model.Tiles);
         Assert.Empty(model.DayBars);
+    }
+
+    [AvaloniaFact]
+    public async Task 앞_기간의_표가_늦게_와도_고른_기간의_것을_보인다()
+    {
+        using var answer = new ManualResetEventSlim();
+        var isFirst = true;
+        var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
+        var store = Open();
+        var seed = new StubTransport(address => (200, address.Resource() is not "starforce" and var kind
+            ? $$"""{"count":0,"{{kind}}_history":[]}"""
+            : $$"""{"count":1,"starforce_history":[{"id":"{{address.Query("date")}}","item_upgrade_result":"성공","before_starforce_count":10,"after_starforce_count":11,"character_name":"가","date_create":"{{address.Query("date")}}T12:00:00.000+09:00"}]}"""));
+        await Loader(seed, store).LoadEnhancementsAsync(await store.EnhancementPlanAsync(AccountId.Parse("account")!, last, last), cancellation: Cancellation);
+        // 계정을 모르면 먼저 묻는다. 앞 기간의 답만 붙잡아 두어 늦게 오게 한다.
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), new StubTransport(address =>
+        {
+            if (isFirst)
+            {
+                isFirst = false;
+                Assert.True(answer.Wait(TimeSpan.FromSeconds(5), Cancellation));
+            }
+            return Server.Answer(address);
+        }));
+        await app.Access.LoadAsync();
+        var model = new EnhancementModel(app.Access, store, new AppSettings());
+        var view = new EnhancementView { DataContext = model };
+        var window = new Window { Width = 1000, Height = 700, Content = view };
+        window.Show();
+        Pick("90일");
+        await Until(() => !isFirst);
+        Pick("30일");
+        await Until(() => model.DayBars.Count == 30);
+        answer.Set();
+        // 늦게 온 것이 화면에 닿을 만큼 기다린다.
+        for (var i = 0; i < 20; i++) await Task.Delay(10, Cancellation);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(("30일", 30), (Buttons().Single(button => button.Classes.Contains("selected")).Content, model.DayBars.Count));
+        Assert.Contains("30일 중", view.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
+        window.Close();
+
+        IEnumerable<Button> Buttons() => view.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("choice"));
+
+        void Pick(string title)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Buttons().Single(button => button.Content is string text && text == title).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
     }
 
     [Fact]

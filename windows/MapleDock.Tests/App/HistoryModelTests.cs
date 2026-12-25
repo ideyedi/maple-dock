@@ -279,6 +279,46 @@ public class HistoryModelTests : StoreTests
     }
 
     [Fact]
+    public async Task 성장의_기간을_잇달아_바꿔도_고른_기간의_계획을_보인다()
+    {
+        var store = Open();
+        await Save(store, 260, (1, 1000), (1, 1100));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new GrowthModel("a", null, store, new BackfillRunner(app.Access, store), app.Access);
+        await model.LoadAsync();
+        // 읽는 차례는 정할 수 없어 되풀이한다. 견주지 않으면 다섯 번에 한 번꼴로 앞 기간의 계획이 남았다.
+        for (var i = 0; i < 100; i++)
+        {
+            await Task.WhenAll(model.SelectRangeCommand.ExecuteAsync(HistoryRange.Year), model.SelectRangeCommand.ExecuteAsync(HistoryRange.Month));
+            Assert.Equal(HistoryRange.Month.FirstDay(model.Plan!.Last, GameDate.FirstRecorded), model.Plan.First);
+            await model.SelectRangeCommand.ExecuteAsync(HistoryRange.Quarter);
+        }
+    }
+
+    [Fact]
+    public async Task 다른_캐릭터를_채우는_동안에도_채우기를_누르라고_하지_않는다()
+    {
+        using var answer = new ManualResetEventSlim();
+        var store = Open();
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), new StubTransport(address =>
+        {
+            Assert.True(answer.Wait(TimeSpan.FromSeconds(5), Cancellation));
+            return Server.Answer(address);
+        }));
+        await app.Access.LoadAsync();
+        var runner = new BackfillRunner(app.Access, store);
+        using var model = new GrowthModel("a", null, store, runner, app.Access);
+        await model.LoadAsync();
+        Assert.True(model.IsEmpty);
+        runner.Start(model.Plan!, "b");
+        Assert.Equal((false, true), (model.IsEmpty, model.IsBackfillingOther));
+        runner.Stop();
+        answer.Set();
+        for (var i = 0; i < 300 && !model.IsEmpty; i++) await Task.Delay(10, Cancellation);
+        Assert.Equal((true, true), (model.IsEmpty, model.ShowsStartButton));
+    }
+
+    [Fact]
     public async Task 프리셋을_모르는_날은_견주지_않고_건너뛴다()
     {
         var store = Open();

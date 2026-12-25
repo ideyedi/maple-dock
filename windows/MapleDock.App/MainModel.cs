@@ -235,6 +235,7 @@ internal sealed partial class MainModel : ObservableObject
         // 날이 바뀌면 부르지 않고도 오늘 것인지, 이번 주 것인지를 다시 본다.
         if (Detail == weeklyBoss) _ = weeklyBoss.LoadAsync();
         var now = at ?? DateTimeOffset.UtcNow;
+        if (Detail == news) news.Recount(now);
         var today = GameDate.Containing(now);
         // 아직 켜는 중이면 켜는 쪽이 한다.
         if (!isOpened || refreshedOn == today) return;
@@ -257,13 +258,18 @@ internal sealed partial class MainModel : ObservableObject
         return true;
     }
 
-    /// <summary>창으로 돌아왔을 때 부른다. 일정 탭을 보고 있었으면 게임에서 달라진 것을 받는다. 주간 보스는 받지 않고 받아 둔 것만 다시 읽는다.</summary>
-    public Task RefreshOldScheduleAsync() => IsAuctionOpen ? Task.CompletedTask : Detail switch
+    /// <summary>창으로 돌아왔을 때 부른다. 일정 탭을 보고 있었으면 게임에서 달라진 것을 받는다. 주간 보스와 소식은 받지 않고 받아 둔 것만 다시 센다.</summary>
+    public Task RefreshOldScheduleAsync()
     {
-        CharacterModel model => model.RefreshOldScheduleAsync(),
-        WeeklyBossModel => weeklyBoss.LoadAsync(),
-        _ => Task.CompletedTask,
-    };
+        if (IsAuctionOpen) return Task.CompletedTask;
+        if (Detail == news) news.Recount(DateTimeOffset.UtcNow);
+        return Detail switch
+        {
+            CharacterModel model => model.RefreshOldScheduleAsync(),
+            WeeklyBossModel => weeklyBoss.LoadAsync(),
+            _ => Task.CompletedTask,
+        };
+    }
 
     /// <summary>저장된 최신 값을 하루에 한 번 뒤에서 다시 받는다. 사용자가 부른 일이 아니라 실패해도 알리지 않는다.</summary>
     private async Task RefreshOutdatedAsync(DateTimeOffset? at = null)
@@ -463,7 +469,9 @@ internal sealed partial class MainModel : ObservableObject
         var worlds = visible.GroupBy(character => character.World, StringComparer.Ordinal)
             .Select(group => new WorldItem(group.Key, group.Count()))
             .OrderByDescending(item => item.Count).ThenBy(item => item.Name, StringComparer.Ordinal).ToList();
-        Worlds = worlds.Count > 0 && Library.Characters.All(character => character.World == worlds[0].Name) || Library.Characters.Count == 0 ? worlds : [new WorldItem("", visible.Count), .. worlds];
+        IReadOnlyList<WorldItem> listed = worlds.Count > 0 && Library.Characters.All(character => character.World == worlds[0].Name) || Library.Characters.Count == 0 ? worlds : [new WorldItem("", visible.Count), .. worlds];
+        // 월드를 고를 때마다 온다. 그대로인데 새로 놓으면 줄에 있던 초점을 잃어 화살표로 이어 갈 수 없다.
+        if (!listed.SequenceEqual(Worlds)) Worlds = listed;
         var world = World?.Name ?? "";
         bool InWorld(SavedCharacter character) => world.Length == 0 || character.World == world;
         // 숨긴 캐릭터만 남은 월드는 줄이 없다. 그 캐릭터는 전체에서 다시 보일 수 있다.

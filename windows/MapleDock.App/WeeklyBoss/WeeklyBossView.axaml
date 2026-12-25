@@ -45,7 +45,7 @@
     <Style Selector="weekly|WeeklyBossView.narrow StackPanel.progress ProgressBar"><Setter Property="IsVisible" Value="False" /></Style>
   </UserControl.Styles>
   <DockPanel>
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,16,16,0" MinHeight="32">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,16,16,0" MinHeight="32" shared:FocusKeeper.IsGroup="True">
       <WrapPanel ItemSpacing="12" VerticalAlignment="Center">
         <TextBlock Classes="title" Text="{x:Static models:WeeklyBossText.Title}" VerticalAlignment="Center" />
         <TextBlock Classes="muted" Text="{x:Static models:WeeklyBossText.Subtitle}" TextWrapping="Wrap" VerticalAlignment="Center" />
@@ -103,7 +103,7 @@
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="weekly:WeeklyBossChoice">
-                      <CheckBox Width="162" IsChecked="{Binding IsPicked}" IsEnabled="{Binding CanPick}" HorizontalContentAlignment="Stretch">
+                      <CheckBox Width="162" Tag="{Binding Character.Ocid}" IsChecked="{Binding IsPicked}" IsEnabled="{Binding CanPick}" HorizontalContentAlignment="Stretch">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                           <TextBlock Text="{Binding Character.Name}" TextTrimming="CharacterEllipsis" />
                           <TextBlock Grid.Column="1" Classes="secondary number" FontSize="12" Text="{Binding LevelText}" VerticalAlignment="Center" />
@@ -121,7 +121,7 @@
             <ItemsControl x:Name="RowList" ItemsSource="{Binding Rows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="weekly:WeeklyBossRow">
-                  <Button Classes="row" Click="OnOpen" AutomationProperties.Name="{Binding AccessibleName}">
+                  <Button Classes="row" Tag="{Binding Character.Ocid}" Click="OnOpen" AutomationProperties.Name="{Binding AccessibleName}">
                     <Grid Classes.old="{Binding Status.IsOld}" ColumnDefinitions="Auto,46,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
                       <StackPanel Classes="name" Spacing="2" VerticalAlignment="Center">
                         <TextBlock Classes="value" Text="{Binding Character.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />

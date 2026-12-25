@@ -18,8 +18,6 @@ public sealed partial class WeeklyBossView : UserControl
     {
         InitializeComponent();
         recount.Tick += (_, _) => (DataContext as WeeklyBossModel)?.Show();
-        FetchButton.LostFocus += OnButtonLostFocus;
-        StopButton.LostFocus += OnButtonLostFocus;
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
@@ -44,13 +42,6 @@ public sealed partial class WeeklyBossView : UserControl
     {
         base.OnUnloaded(e);
         recount.Stop();
-    }
-
-    /// <summary>누른 버튼이 꺼지거나 숨어 초점을 잃었으면, 그 자리에 보이는 버튼으로 옮긴다.</summary>
-    private void OnButtonLostFocus(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Button { IsEffectivelyEnabled: true, IsEffectivelyVisible: true }) return;
-        Dispatcher.UIThread.Post(() => (StopButton.IsEffectivelyVisible ? StopButton : FetchButton).Focus());
     }
 
     private void OnSelectWorld(object? sender, RoutedEventArgs e)

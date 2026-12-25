@@ -36,7 +36,7 @@
             <MenuItem Header="{Binding Item.MenuText}" Click="OnToggleListed" />
           </ContextMenu>
         </Grid.ContextMenu>
-        <Button Classes="card" Classes.active="{Binding IsActive}" Click="OnPick" AutomationProperties.Name="{Binding Item.AccessibleName}">
+        <Button Classes="card" Classes.active="{Binding IsActive}" Tag="{Binding Item.Character.Ocid}" Click="OnPick" AutomationProperties.Name="{Binding Item.AccessibleName}">
           <StackPanel>
             <Panel Height="120" ClipToBounds="True">
               <!-- 원본 300×300 에서 발바닥이 200번째 줄이다(CharacterSprite.Feet). 모두 같은 바닥에 세운다. -->
@@ -69,7 +69,7 @@
                             HorizontalAlignment="Left" VerticalAlignment="Top" ToolTip.Tip="{Binding Item.Character.World}"
                             IsVisible="{Binding Item.WorldImage, Converter={x:Static ObjectConverters.IsNotNull}}"
                             RenderOptions.BitmapInterpolationMode="None" />
-        <Button Classes="ghost star" Classes.main="{Binding Item.IsMain}" Content="{Binding StarGlyph}" FontSize="15" Padding="7,4" Margin="4"
+        <Button Classes="ghost star" Classes.main="{Binding Item.IsMain}" Tag="{Binding Item.Character.Ocid}" Content="{Binding StarGlyph}" FontSize="15" Padding="7,4" Margin="4"
                 HorizontalAlignment="Right" VerticalAlignment="Top" Click="OnToggleMain"
                 AutomationProperties.Name="{Binding Item.MainMenuText}" ToolTip.Tip="{Binding Item.MainMenuText}" />
       </Grid>
