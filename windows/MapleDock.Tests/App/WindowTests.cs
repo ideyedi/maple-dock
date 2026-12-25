@@ -222,6 +222,58 @@ public class WindowTests : StoreTests
         Assert.Equal(15, server.Requests.Count);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false), InlineData(true)]
+    public async Task 켜_둔_채_날이_바뀌면_새로_받지_못해도_만료까지_남은_날을_다시_센다(bool hasKey)
+    {
+        var store = Open();
+        await store.SaveCharacterAsync(new SavedCharacter("ocid-1", "시험하나", "크로아", "비숍", 251, CharacterOrigin.Account));
+        var now = DateTimeOffset.UtcNow;
+        var today = GameDate.Containing(now);
+        await store.SaveLatestAsync(Stub.Fixture("basic"), CharacterResource.Basic, "ocid-1", now);
+        await store.SaveLatestAsync(Stub.Fixture("stat"), CharacterResource.Stat, "ocid-1", now);
+        await store.SaveLatestAsync(Stub.Utf8("""{"item_equipment":[]}"""), CharacterResource.ItemEquipment, "ocid-1", now);
+        await store.SaveLatestAsync(Stub.Utf8($$"""{"pet_1_name":"가","pet_1_date_expire":"{{today}}T23:59+09:00","pet_2_name":"나","pet_2_date_expire":"{{today.AddDays(8)}}T23:59+09:00"}"""), CharacterResource.PetEquipment, "ocid-1", now);
+        await store.SaveLatestAsync(Stub.Utf8("{}"), CharacterResource.CashItemEquipment, "ocid-1", now);
+        var server = new StubTransport(500, "");
+        var app = new TestApp(store, new MemoryKeyStore(hasKey ? "dummy" : null), server);
+        await app.Main.OpenAsync();
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => model.PageTabs.Any(tab => tab.HasBadge));
+
+        // 날이 그대로면 화면도 탭도 새로 놓지 않는다.
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Expiration);
+        Assert.Equal("오늘 만료, D-8 / 1", Badges());
+        var (page, tabs) = (model.PageContent, model.PageTabs);
+        await app.Main.RefreshIfDayChangedAsync(now);
+        await app.Main.RefreshOldScheduleAsync();
+        await model.ReloadAsync();
+        Assert.Same(page, model.PageContent);
+        Assert.Same(tabs, model.PageTabs);
+        Assert.Empty(server.Requests);
+
+        var names = new List<string?>();
+        model.PropertyChanged += (_, change) => names.Add(change.PropertyName);
+        await app.Main.RefreshIfDayChangedAsync(now.AddDays(1));
+        Assert.Equal("만료됨, D-7 / 2", Badges());
+        Assert.Contains(nameof(CharacterModel.PageContent), names);
+        // 창으로 돌아올 때와 다른 탭을 열 때도 지금에 맞춰 다시 센다.
+        await app.Main.RefreshOldScheduleAsync();
+        Assert.Equal("오늘 만료, D-8 / 1", Badges());
+
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        Assert.DoesNotContain("만료된 아이템 1개", Diagnostics());
+        await app.Main.RefreshIfDayChangedAsync(now.AddDays(1));
+        Assert.Contains("만료된 아이템 1개", Diagnostics());
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Expiration);
+        Assert.Equal("오늘 만료, D-8 / 1", Badges());
+        Assert.Equal(hasKey, server.Requests.Count > 0);
+
+        // 줄마다의 남은 날과 탭의 배지.
+        string Badges() => $"{string.Join(", ", Assert.IsType<ExpirationModel>(model.PageContent).Rows.Select(row => row.BadgeText))} / {model.PageTabs.Single(tab => tab.Page == CharacterPage.Expiration).Badge}";
+        IEnumerable<string> Diagnostics() => Assert.IsType<OverviewModel>(model.PageContent).Diagnostics.Select(item => item.Title);
+    }
+
     [AvaloniaFact]
     public async Task 키를_나중에_넣으면_다음_확인에서_받는다()
     {

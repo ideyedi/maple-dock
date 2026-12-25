@@ -235,13 +235,20 @@ internal sealed partial class MainModel : ObservableObject
         // 날이 바뀌면 부르지 않고도 오늘 것인지, 이번 주 것인지를 다시 본다.
         if (Detail == weeklyBoss) _ = weeklyBoss.LoadAsync();
         var now = at ?? DateTimeOffset.UtcNow;
-        if (Detail == news) news.Recount(now);
+        Recount(now);
         var today = GameDate.Containing(now);
         // 아직 켜는 중이면 켜는 쪽이 한다.
         if (!isOpened || refreshedOn == today) return;
         // 네트워크가 끊겼거나 점검 중이었으면 한 시간 뒤에, 하루 몇 번까지만 다시 해 본다.
         if (attemptedOn == today && (refreshAttempts >= MaxDailyRefreshAttempts || now - attemptedAt < RefreshRetryGap)) return;
         await RefreshOutdatedAsync(now);
+    }
+
+    /// <summary>날이 바뀌면 달라지는 숫자를 받아 둔 것으로 다시 센다. 넥슨은 부르지 않는다.</summary>
+    private void Recount(DateTimeOffset now)
+    {
+        if (Detail is CharacterModel model) model.Recount(now);
+        else if (Detail == news) news.Recount(now);
     }
 
     /// <summary>보고 있는 캐릭터나 소식을 새로 받는다(F5). 받을 수 없는 화면이면 false.</summary>
@@ -258,11 +265,11 @@ internal sealed partial class MainModel : ObservableObject
         return true;
     }
 
-    /// <summary>창으로 돌아왔을 때 부른다. 일정 탭을 보고 있었으면 게임에서 달라진 것을 받는다. 주간 보스와 소식은 받지 않고 받아 둔 것만 다시 센다.</summary>
+    /// <summary>창으로 돌아왔을 때 부른다. 일정 탭을 보고 있었으면 게임에서 달라진 것을 받는다. 나머지는 받지 않고 받아 둔 것만 다시 센다.</summary>
     public Task RefreshOldScheduleAsync()
     {
         if (IsAuctionOpen) return Task.CompletedTask;
-        if (Detail == news) news.Recount(DateTimeOffset.UtcNow);
+        Recount(DateTimeOffset.UtcNow);
         return Detail switch
         {
             CharacterModel model => model.RefreshOldScheduleAsync(),

@@ -83,6 +83,45 @@ public class FocusTests : StoreTests
         window.Close();
     }
 
+    /// <summary>날이 바뀌면 배지가 달라져 탭이 새로 놓이고, 만료 탭도 새로 만들어진다.</summary>
+    [AvaloniaFact]
+    public async Task 보고_있는_동안_날이_바뀌어도_초점을_잃지_않는다()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var pets = $$"""{"pet_1_name":"가","pet_1_date_expire":"{{GameDate.Containing(now).AddDays(8)}}T23:59+09:00"}""";
+        var isDown = false;
+        var (app, window) = await OpenWindow(new StubTransport(address => isDown ? (500, "") : address.Resource() switch
+        {
+            "pet-equipment" => (200, pets),
+            "cashitem-equipment" => (200, "{}"),
+            _ => Server.Answer(address),
+        }));
+        app.Main.Selected = app.Row("시험하나");
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => !model.IsRefreshing && model.Basic is not null);
+        await PressAndKeep(window, IsTab);
+        await Until(() => !model.IsRefreshing && Buttons(window).Any(button => Name(button) == "펫 (1)"));
+        isDown = true;
+        var badge = Badge();
+        await app.Main.RefreshIfDayChangedAsync(now.AddDays(1));
+        Assert.NotEqual(badge, Badge());
+        await Settle();
+        await Until(() => FocusedName(window) is not null && IsTab((Button)Focused(window)!));
+
+        // 창으로 돌아오면 지금에 맞춰 다시 센다. 고른 종류는 전체로 돌아가도 초점은 누른 버튼에 남는다.
+        await PressAndKeep(window, "펫 (1)");
+        await app.Main.RefreshOldScheduleAsync();
+        Assert.Equal(badge, Badge());
+        await Settle();
+        await Until(() => FocusedName(window) == "펫 (1)");
+        Assert.DoesNotContain("selected", ((Button)Focused(window)!).Classes);
+
+        window.Close();
+
+        static bool IsTab(Button button) => button.Tag is CharacterPage.Expiration;
+        string Badge() => model.PageTabs.Single(tab => tab.Page == CharacterPage.Expiration).Badge;
+    }
+
     [AvaloniaFact]
     public async Task 지난_날짜는_끝에_닿으면_옆_버튼으로_닫으면_탭으로_간다()
     {
