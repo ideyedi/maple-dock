@@ -110,13 +110,8 @@ internal sealed partial class CharacterCard(CharacterItem item, bool isActive) :
 
     /// <summary>게임 속 모습. 받기 전에는 null 이고, 그동안 직업 그림을 보인다.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasImage), nameof(HasNothing))]
     public partial Uri? Image { get; set; }
 
-    public bool HasImage => Image is not null;
-
-    /// <summary>2차 직업처럼 직업 그림도 없는 캐릭터.</summary>
-    public bool HasNothing => Image is null && Item.JobCard is null;
     public string LevelText => $"Lv. {Item.Character.Level}";
     public string StarGlyph => Item.IsMain ? "★" : "☆";
 }

@@ -1,4 +1,5 @@
 // 성장 탭의 화면. 서버가 모두 그려 둔 기간과 프리셋 가운데 고른 것을 보이고, 채우기가 얼마나 됐는지 알린다. 받기는 records.js 가 맡는다.
+import { limitText } from "./nexon.js";
 import { currentFill, fill, noticeOf, planOf, stop } from "./records.js";
 export { forget, readGrowth as read } from "./records.js";
 
@@ -55,7 +56,7 @@ export function updateGrowth(content, ocid, isOld) {
         progress.value = filling.finished;
         part("progress-text").textContent = `${filling.isDetail ? "심볼·HEXA " : ""}${filling.finished} / ${filling.total}일`;
     }
-    part("status").textContent = isMine ? "" : filling ? "다른 캐릭터의 기록을 채우는 중입니다." : isOld ? "" : status;
+    part("status").textContent = isMine ? "" : filling ? "다른 캐릭터의 기록을 채우는 중입니다." : isOld ? "" : status + limitOf(pressed(content).dataset);
     for (const guide of content.querySelectorAll(".guide")) guide.hidden = isOld;
     // 다 채웠으면 남은 것이 있는지는 다시 그려야 안다. 하다 만 것은 바로 이어서 채울 수 있다.
     const notice = noticeOf(ocid);
@@ -63,6 +64,12 @@ export function updateGrowth(content, ocid, isOld) {
     // 같은 글자면 두어 화면 읽기가 다시 읽지 않는다.
     if (part("notice").textContent !== notice) part("notice").textContent = notice;
     if (held && !(content.contains(held) && isVisible(held))) (sameAs(content, held) ?? pressed(content)).focus({ preventScroll: true });
+}
+
+/** 심볼·HEXA 는 빈 날을 다 채운 뒤에 받으므로, 빈 날이 있으면 그것이 며칠까지 되는지 적는다. */
+function limitOf(dataset) {
+    const [days, dayCalls, details, detailCalls] = ["dayCount", "dayCalls", "detailCount", "detailCalls"].map(name => Number(dataset[name]));
+    return days > 0 ? limitText(days, dayCalls, detailCalls) : limitText(details, detailCalls);
 }
 
 const isVisible = button => button.offsetParent !== null;

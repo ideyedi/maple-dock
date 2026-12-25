@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
 using MapleDock.Web.Components;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Endpoint = MapleDock.Core.OpenApi.Endpoint;
@@ -118,6 +119,22 @@ internal static class Fragments
             });
         }));
 
+        // 본문은 넥슨 주소의 이름마다 그 응답이다. 받지 못한 것은 없다.
+        app.MapPost("/fragments/news", (HttpRequest request) => RenderAsync(request, body =>
+        {
+            var responses = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(body) ?? throw new JsonException();
+            var now = DateTimeOffset.UtcNow;
+            List<string> unreadable = [];
+            List<(NoticeSection, IReadOnlyList<NoticeRow>?)> cards = [];
+            foreach (var section in NoticeSection.All)
+            {
+                var rows = DecodeReadable(Endpoint.Notices(section), responses.TryGetValue(section.Name, out var json) ? json : null, section.Name, unreadable)?.Rows(now);
+                if (rows?.Count > MaxRows) return RefuseTooLarge();
+                cards.Add((section, rows));
+            }
+            return new RazorComponentResult<NewsPage>(new { Cards = cards, Unreadable = Join(unreadable) });
+        }));
+
         app.MapPost("/fragments/scheduler", (HttpRequest request) => RenderAsync(request, body =>
         {
             var responses = CharacterResponses.Read(body);
@@ -194,18 +211,23 @@ internal static class Fragments
         time.Year < 9999 ? time.ToOffset(TimeSpan.FromHours(9)) : throw new JsonException();
 
     internal static T Decode<T>(CharacterResource<T> resource, JsonElement? response) where T : class =>
-        DecodeOptional(resource, response) ?? throw new JsonException();
+        DecodeOptional(Of(resource), response) ?? throw new JsonException();
 
     /// <summary>식별자는 요청 주소를 만들 때만 쓰여 비워 둔다.</summary>
-    private static T? DecodeOptional<T>(CharacterResource<T> resource, JsonElement? response) where T : class =>
-        response is { } json ? Endpoint.Character(resource, "").Decode(JsonMarshal.GetRawUtf8Value(json).ToArray()) : null;
+    private static Endpoint<T> Of<T>(CharacterResource<T> resource) => Endpoint.Character(resource, "");
+
+    private static T? DecodeOptional<T>(Endpoint<T> endpoint, JsonElement? response) where T : class =>
+        response is { } json ? endpoint.Decode(JsonMarshal.GetRawUtf8Value(json).ToArray()) : null;
 
     /// <summary>풀리지 않으면 이름을 적고 없는 것으로 친다. 하나 때문에 조각 전체를 버리지 않는다. 적은 이름은 조각 뿌리의 data-unreadable 로 돌려준다.</summary>
-    internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement? response, string name, List<string> unreadable) where T : class
+    internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement? response, string name, List<string> unreadable) where T : class =>
+        DecodeReadable(Of(resource), response, name, unreadable);
+
+    private static T? DecodeReadable<T>(Endpoint<T> endpoint, JsonElement? response, string name, List<string> unreadable) where T : class
     {
         try
         {
-            return DecodeOptional(resource, response);
+            return DecodeOptional(endpoint, response);
         }
         catch (JsonException)
         {

@@ -1,0 +1,117 @@
+// 소식 화면. 열 때만 넥슨에서 셋을 받고, 줄은 서버가 그린다. NewsModel.cs 와 같은 규칙이다.
+import { render } from "./fragments.js";
+import { callNexon, fetchedText, isRecent, koreanDay, messageOf, receiveEach } from "./nexon.js";
+
+/** 넥슨 주소의 이름. 받는 차례다. */
+const NAMES = ["notice-event", "notice-update", "notice"];
+
+const element = id => document.getElementById(id);
+const cards = element("news-cards");
+const notice = element("news-notice");
+const fetchedTime = element("news-time");
+const refreshButton = element("refresh-news");
+
+/** 받은 응답 { 이름: { body, time } }. 이 창에만 두고, 새로고침하거나 키를 지우면 사라진다. */
+let answers = {};
+/** 카드를 그린 한국 날짜. 남은 날은 그린 날에 센 것이다. 받은 것을 아직 그리지 못했으면 undefined 다. */
+let drawnOn;
+/** 받는 중이면 그것을 끊을 AbortController. */
+let fetching;
+let handlers;
+
+/** onRejectedKey 는 넥슨이 키를 거절했을 때 부른다. */
+export function open(given) {
+    handlers = given;
+    element("news-title").focus({ preventScroll: true });
+    if (!fetching) load("");
+}
+
+/** 키를 지웠을 때. 받던 것도 끊는다. */
+export function clear() {
+    fetching?.abort();
+    fetching = undefined;
+    answers = {};
+    drawnOn = undefined;
+    cards.replaceChildren();
+    fetchedTime.textContent = "";
+    tell("");
+    update();
+}
+
+refreshButton.addEventListener("click", () => {
+    if (!refreshButton.ariaDisabled) load(notice.dataset.stillRecent);
+});
+
+/** 받은 지 15분이 지난 것만 다시 받는다. 부를 것이 없으면 still 을 알리고, 날이 바뀌었거나 그리지 못한 것이 있을 때만 다시 그린다. */
+async function load(still) {
+    const wanted = NAMES.filter(name => !isRecent(answers[name]?.time));
+    tell(wanted.length === 0 ? still : "");
+    if (wanted.length === 0 && drawnOn === koreanDay(new Date())) return;
+    const mine = fetching = new AbortController();
+    update();
+    try {
+        const { received, failure } = await receiveEach(wanted, (name, stopping) => callNexon(name, mine.signal, { stopping }));
+        if (fetching !== mine) return;
+        if (failure?.isKeyRejected) {
+            handlers.onRejectedKey(failure.message);
+            return;
+        }
+        const isUnreadable = await draw(received, mine.signal);
+        if (fetching !== mine) return;
+        // 한 종류만의 오류는 카드에 드러난다. 까닭의 문구는 캐릭터를 부를 때의 것이라 쓰지 않는다.
+        if (failure) tell(failure.isLimited ? notice.dataset.partlyFailed : messageOf(failure));
+        else if (isUnreadable) tell(notice.dataset.partlyFailed);
+    } catch (error) {
+        if (fetching === mine) tell(messageOf(error));
+    } finally {
+        if (fetching === mine) {
+            fetching = undefined;
+            update();
+        }
+    }
+}
+
+/** 새로 받은 것을 더해 그린다. 풀리지 않는 것이 있으면 참이고, 그것은 앞서 받은 것으로 되돌린다. */
+async function draw(received, signal) {
+    const before = answers;
+    const time = Date.now();
+    drawnOn = undefined;
+    answers = { ...before };
+    for (const [name, body] of Object.entries(received)) answers[name] = { body, time };
+    let content;
+    try {
+        content = await render("news", bodies(), signal);
+    } catch (error) {
+        // 받은 자료 탓이면 두어도 또 그리지 못한다.
+        if (error.isLimited && !signal.aborted) answers = before;
+        throw error;
+    }
+    const unreadable = content.firstElementChild.dataset.unreadable?.split(" ") ?? [];
+    if (signal.aborted) return false;
+    for (const name of unreadable) {
+        if (before[name]) answers[name] = before[name];
+        else delete answers[name];
+    }
+    if (unreadable.some(name => name in answers)) content = await render("news", bodies(), signal);
+    if (signal.aborted) return false;
+    const times = Object.values(answers).map(({ time }) => time);
+    fetchedTime.textContent = times.length > 0 ? fetchedText(new Date(Math.min(...times))) : "";
+    cards.replaceChildren(content);
+    drawnOn = koreanDay(new Date());
+    return unreadable.length > 0;
+}
+
+/** 넥슨이 준 글을 그대로 이어 붙인다. */
+const bodies = () => `{${Object.entries(answers).map(([name, { body }]) => `"${name}":${body}`).join()}}`;
+
+function tell(text) {
+    notice.textContent = text;
+    notice.hidden = text === "";
+}
+
+function update() {
+    refreshButton.ariaDisabled = fetching ? "true" : null;
+    refreshButton.querySelector("span").textContent = fetching ? "불러오는 중" : "새로고침";
+    cards.hidden = cards.childElementCount === 0;
+    element("news-loading").hidden = !cards.hidden || !fetching;
+}

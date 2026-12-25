@@ -41,13 +41,17 @@ const NEXON_ERRORS = {
 
 /** 최근에 보낸 시각(performance.now). 뒤가 가장 최근이다. */
 let sent = readSent();
-/** 오늘 부른 횟수 { date, count }. 저장소를 쓰지 못하면 이 창에서 부른 것만 센다. */
+/** 오늘 부른 횟수 { date, counts: { 키의 이름표: 횟수 } }. 넥슨의 한도가 키마다라 따로 센다. 저장소를 쓰지 못하면 이 창에서 부른 것만 센다. */
 let calls;
+/** 지금 키와 그 이름표. */
+let labeled = {};
 /** 호출량 초과로 마지막에 거절된 시각. */
 let refusedAt = -Infinity;
 /** 차례를 기다리는 호출. 먼저 부른 것이 앞이다. */
 const waiting = [];
 let timer;
+/** 가린 창에서도 제때 알리는 타이머(alarm.js). 처음 기다릴 때 띄운다. */
+let alarm;
 let lastTicket = 0;
 
 /** 화면에 그대로 보여도 되는 문구만 담는다. isLimited 는 그 자료만의 오류라 나머지를 마저 받아도 되는가, isAbsent 는 그 가운데 넥슨에 자료가 없는 것인가, isDailyLimit 은 하루 횟수를 우리가 세어 멈춘 것인가, isTransient 는 조금 뒤에 다시 부르면 될 수 있는가, isUnknownId 는 넥슨이 모르는 캐릭터인가다. */
@@ -82,11 +86,18 @@ export function hasKey() {
     }
 }
 
-/** 다른 창이 같은 키인지 견줄 이름표. 키로 되돌릴 수 없다. */
-export const labelOfKey = () => labelOf(sessionStorage.getItem(STORED_KEY));
+/** 다른 창의 키와 견주고 하루 횟수를 키마다 세는 데 쓰는 이름표. 키로 되돌릴 수 없다. */
+export async function labelOfKey() {
+    const key = sessionStorage.getItem(STORED_KEY);
+    if (labeled.key !== key) labeled = { key, label: await labelOf(key) };
+    return labeled.label;
+}
 
 /** 이 창에 둔 것은 모두 이 키로 받은 것이다. */
-export const removeKey = () => sessionStorage.clear();
+export function removeKey() {
+    labeled = {};
+    sessionStorage.clear();
+}
 
 /** 붙여 넣을 때 딸려 온 앞뒤 공백은 버린다. 비었거나, 너무 길거나, 헤더에 실을 수 없는 문자가 있으면 저장하지 않는다. 저장하지 못하면 Failure 를 던진다. */
 export function saveKey(text) {
@@ -114,7 +125,7 @@ function readSent() {
 /** 한국 날짜. 일정과 하루 한도는 한국 자정에 새로 시작한다. */
 export const koreanDay = time => new Date(time.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-/** 다른 창에서 부른 것도 센다. 저장하지 못하면 이 창의 수가 더 크다. 데스크톱이나 다른 브라우저의 몫은 몰라, 마지막 기준은 넥슨의 거절이다. */
+/** 키의 이름표마다 오늘 부른 횟수. 다른 창에서 부른 것도 센다. 저장하지 못하면 이 창의 수가 더 크다. 데스크톱이나 다른 브라우저의 몫은 몰라, 마지막 기준은 넥슨의 거절이다. */
 function callsToday() {
     const date = koreanDay(new Date());
     let saved;
@@ -123,8 +134,25 @@ function callsToday() {
     } catch {
         // 저장소가 막혔거나 값이 깨졌다.
     }
-    const counts = [saved, calls].filter(day => day?.date === date && Number.isInteger(day.count)).map(({ count }) => count);
-    return { date, count: Math.max(0, ...counts) };
+    const counts = {};
+    for (const day of [saved, calls].filter(day => day?.date === date)) {
+        // 이름표 없이 count 만 있는 옛 것은 지금 키의 것으로 본다.
+        for (const [label, count] of Object.entries(day.counts ?? { [labeled.label]: day.count })) {
+            if (Number.isInteger(count)) counts[label] = Math.max(counts[label] ?? 0, count);
+        }
+    }
+    return { date, counts };
+}
+
+/** 뒤에서 하는 호출을 오늘 더 할 수 있는 수. */
+const leftToday = () => Math.max(0, BACKGROUND_PER_DAY - (callsToday().counts[labeled.label] ?? 0));
+
+/** days 일을 채우는 데 calls 건, 그 뒤에 이어 받는 것에 later 건이 들 때, 오늘의 몫을 넘으면 상태 뒤에 붙일 글. 넘지 않으면 빈 글자다. */
+export function limitText(days, calls, later = 0) {
+    const left = leftToday();
+    if (calls + later <= left) return "";
+    const reached = Math.min(days, Math.floor(days * left / calls));
+    return reached > 0 ? ` · 오늘은 약 ${reached}일까지` : " · 오늘 몫은 다 썼습니다";
 }
 
 function markSent() {
@@ -136,8 +164,8 @@ function markSent() {
     } catch {
         // 새로고침한 뒤에만 쓰는 값이라 없어도 된다.
     }
-    const { date, count } = callsToday();
-    calls = { date, count: count + 1 };
+    const { date, counts } = callsToday(), { label } = labeled;
+    calls = { date, counts: { ...counts, [label]: (counts[label] ?? 0) + 1 } };
     try {
         localStorage.setItem(STORED_CALLS, JSON.stringify(calls));
     } catch {
@@ -159,10 +187,10 @@ function sendWaiting() {
     while (waiting.length > 0) {
         const [{ signals, isBackground, resolve, reject }] = waiting;
         const aborted = signals.find(signal => signal?.aborted);
-        const isSpent = isBackground && callsToday().count >= BACKGROUND_PER_DAY;
+        const isSpent = isBackground && leftToday() === 0;
         const rest = nextCall() - performance.now();
         if (!aborted && !isSpent && rest > 0) {
-            timer = setTimeout(sendWaiting, rest);
+            wakeAfter(rest);
             return;
         }
         waiting.shift();
@@ -174,6 +202,20 @@ function sendWaiting() {
             markSent();
             resolve();
         }
+    }
+}
+
+/** 창을 가리면 브라우저가 창의 타이머를 늦춰 Worker 의 것도 함께 건다. 먼저 울린 것이 sendWaiting 을 부르고, Worker 를 띄우지 못했으면 창의 것만 남는다. 둘 다 울려도 차례가 아니면 보내지 않는다. */
+function wakeAfter(milliseconds) {
+    timer = setTimeout(sendWaiting, milliseconds);
+    try {
+        if (!alarm) {
+            alarm = new Worker(new URL("./alarm.js", import.meta.url));
+            alarm.addEventListener("message", sendWaiting);
+        }
+        alarm.postMessage(milliseconds);
+    } catch {
+        // 창의 타이머로 기다린다.
     }
 }
 
@@ -192,6 +234,8 @@ const takeTurn = (ticket, signals, isBackground) => new Promise((resolve, reject
 export async function callNexon(path, signal, { stopping, isBackground = false } = {}) {
     const ticket = ++lastTicket;
     const signals = [signal, stopping];
+    // 하루 횟수를 어느 키로 셀지 안 뒤에 줄을 선다.
+    await labelOfKey();
     const callInTurn = async () => {
         await takeTurn(ticket, signals, isBackground);
         return callOnce(path, signal);
@@ -221,6 +265,9 @@ async function pause(milliseconds, signals) {
 
 /** 받은 적이 없으면(undefined) 거짓이다. */
 export const isRecent = (time, now = Date.now()) => now - time < UPDATE_INTERVAL;
+
+/** 화면에 적는 조회 시각. */
+export const fetchedText = time => `${time.getMonth() + 1}월 ${time.getDate()}일 ${[time.getHours(), time.getMinutes()].map(number => String(number).padStart(2, "0")).join(":")} 조회`;
 
 /**
  * 한꺼번에 부르고(보내는 때는 callNexon 이 정한다) 결과는 names 의 차례로 하나씩 take 에 넘긴다.
@@ -259,29 +306,35 @@ export async function receiveEach(names, call, take = (name, result) => result) 
     return { received, failure };
 }
 
-async function callOnce(path, signal) {
+/** 본문까지 받는다. timeout(ms) 안에 다 오지 않거나 signal 이 멈추면 끊고 오류를 던진다. */
+export async function fetchText(address, options, timeout, signal) {
     // 17.4 전의 Safari 에는 AbortSignal.any 가 없어 둘을 손으로 잇는다.
     const cutting = new AbortController();
     const cut = () => cutting.abort();
-    const timer = setTimeout(cut, TIMEOUT);
-    signal.addEventListener("abort", cut);
-    if (signal.aborted) cut();
+    const timer = setTimeout(cut, timeout);
+    signal?.addEventListener("abort", cut);
+    if (signal?.aborted) cut();
+    try {
+        const response = await fetch(address, { ...options, signal: cutting.signal });
+        return { response, body: await response.text() };
+    } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", cut);
+    }
+}
+
+async function callOnce(path, signal) {
     let response, body;
     try {
-        response = await fetch(NEXON + path, {
+        ({ response, body } = await fetchText(NEXON + path, {
             headers: { "x-nxopen-api-key": sessionStorage.getItem(STORED_KEY) },
             // 주소가 같아도 키가 다르면 다른 계정의 응답이다.
             cache: "no-store",
             // 키가 든 헤더가 다른 주소로 따라가지 않게 한다.
             redirect: "error",
-            signal: cutting.signal,
-        });
-        body = await response.text();
+        }, TIMEOUT, signal));
     } catch {
         throw new Failure("네트워크에 연결하지 못했습니다.", { isOffline: true, isTransient: true });
-    } finally {
-        clearTimeout(timer);
-        signal.removeEventListener("abort", cut);
     }
     const json = parse(body);
     if (response.ok) {

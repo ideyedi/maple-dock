@@ -115,12 +115,12 @@ button, .button {
 }
 button:hover, .button:hover { border-color: var(--strong-line); background: var(--button-background-pointer-over); color: var(--button-foreground-pointer-over); }
 button:active, .button:active { border-color: var(--line); background: var(--button-background-pressed); }
-button:disabled { border-color: transparent; background: var(--surface); color: var(--disabled); cursor: default; }
+button:disabled, button[aria-disabled=true] { border-color: transparent; background: var(--surface); color: var(--disabled); cursor: default; }
 .primary { border-color: transparent; background: var(--maple); color: var(--on-maple); font-weight: 600; }
 .primary:hover { border-color: transparent; background: var(--maple-hover); color: var(--on-maple); }
 .primary:active { background: var(--maple-pressed); }
 .primary:disabled { border-color: transparent; background: var(--raised); color: var(--disabled); }
-.ghost, .ghost:disabled { border-color: transparent; background: transparent; }
+.ghost, .ghost:disabled, .ghost[aria-disabled=true] { border-color: transparent; background: transparent; }
 .ghost:hover { border-color: transparent; background: var(--hover); }
 .ghost:active { background: var(--pressed); }
 .icon { flex: none; width: 32px; height: 32px; padding: 0; }
@@ -244,7 +244,7 @@ span.job { inset: 0; display: grid; place-items: center; opacity: 1; }
 /* 그림만 남은 탭에서는 그림의 오른쪽 위에 걸친다. */
 [data-fit~=tab-icons] .badge { position: absolute; top: 1px; right: 1px; }
 [data-fit~=tight] .badge { right: -1px; }
-#notice { flex: none; margin: 0 16px 8px; padding: 8px 20px; border-bottom: 1px solid var(--line); border-radius: 8px; background: var(--maple-soft); font-size: 13px; }
+#notice, #news-notice { flex: none; margin: 0 16px 8px; padding: 8px 20px; border-bottom: 1px solid var(--line); border-radius: 8px; background: var(--maple-soft); font-size: 13px; }
 #day-bar { flex: none; display: flex; align-items: center; gap: 8px; margin: 0 16px 8px; padding: 4px 8px; border-radius: 8px; background: var(--surface); }
 #day-bar span { font-weight: 600; word-break: keep-all; }
 #day-bar > :last-child { flex: none; margin-left: auto; }
@@ -615,13 +615,39 @@ progress::-webkit-progress-bar { background: transparent; }
 progress::-webkit-progress-value { background: var(--maple); }
 progress::-moz-progress-bar { background: var(--maple); }
 
-/* 강화 통계 */
-#enhancement { display: flex; flex-direction: column; container-type: inline-size; }
+/* 도구의 화면 */
+#news, #enhancement { display: flex; flex-direction: column; container-type: inline-size; }
 #enhancement [data-part]:empty:not([role=status]) { display: none; }
 #enhancement .guide { margin: 24px auto; }
-.enhancement-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 16px 16px 0; }
-.enhancement-head h2 { font-size: 22px; }
-.enhancement-body { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 0; padding: 16px; }
+.tool-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 16px 16px 0; }
+.tool-head h2 { font-size: 22px; }
+.tool-body { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 0; padding: 16px; }
+
+/* 소식. 이벤트는 폭을 다 쓰고 나머지 둘은 나란히 둔다(NewsView.axaml.cs). */
+.tool-head .ghost { height: 32px; }
+#news-time { margin-left: auto; font-size: 12px; }
+#news-notice { margin: 8px 16px 0; }
+.news-cards { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; }
+.news-cards .panel { padding: 0; overflow: hidden; }
+.news-cards h3 { padding: 16px 16px 12px; }
+.news-cards .panel > p { padding: 0 16px 16px; }
+.news-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 10px 16px; border-top: 1px solid var(--line); text-decoration: none; }
+a.news-row:hover { background: var(--hover); }
+a.news-row:focus-visible { outline-offset: -2px; }
+.news-text { display: grid; gap: 3px; }
+.news-text .secondary { font-size: 12px; }
+.news-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.news-caution { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; font-size: 12px; word-break: keep-all; }
+@container (width >= 700px) {
+    .news-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .news-cards > :first-child, .news-caution { grid-column: 1 / -1; }
+}
+@container (width < 480px) {
+    .news-title { white-space: normal; }
+    .news-caution { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+}
+
+/* 강화 통계 */
 .enhancement-controls, .enhancement-fetch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .enhancement-fetch { column-gap: 10px; }
 .select { position: relative; min-width: 0; max-width: min(100%, 240px); }

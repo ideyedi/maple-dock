@@ -169,7 +169,7 @@
                   <TextBlock Classes="secondary number" FontSize="13" Text="{Binding Starforce}" />
                 </WrapPanel>
                 <TextBlock Text="{Binding Name}" FontFamily="{StaticResource MapleFont}" FontSize="21" FontWeight="Bold" TextWrapping="Wrap" />
-                <TextBlock Classes="secondary" Text="{Binding Summary}" />
+                <TextBlock Classes="secondary" Text="{Binding Summary}" TextWrapping="Wrap" />
                 <TextBlock Classes="secondary" FontSize="12" Text="{Binding ExpiryText}" IsVisible="{Binding HasExpiry}" />
               </StackPanel>
             </Grid>

@@ -3,7 +3,7 @@ import { recentDays } from "./enhancement-history.js";
 import { watchGear } from "./equipment.js";
 import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
-import { callNexon, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable } from "./nexon.js";
+import { callNexon, fetchedText, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable } from "./nexon.js";
 import { dueResponses, isToday, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
 
@@ -461,8 +461,6 @@ function fetchedAt({ drawn, skills }, page) {
     return times.length > 0 ? new Date(Math.min(...times)) : undefined;
 }
 
-const fetchedText = time => `${time.getMonth() + 1}월 ${time.getDate()}일 ${[time.getHours(), time.getMinutes()].map(number => String(number).padStart(2, "0")).join(":")} 조회`;
-
 function update() {
     const { page, responses, drawn, skills, urgent, fetching, importing, error, brief } = view;
     const past = isPast(view) ? view.past : undefined;
@@ -494,7 +492,8 @@ function update() {
         if (page === "growth") loaded.growth.updateGrowth(panel(page).firstElementChild, view.ocid, drawn.growth.days !== responses.days);
     }
 
-    refresh.disabled = isFetching;
+    // disabled 로 끄면 키보드로 누른 자리를 잃는다.
+    refresh.ariaDisabled = isFetching ? "true" : null;
     refresh.querySelector("span").textContent = isFetching ? "불러오는 중" : "새로고침";
     refresh.title = `최신 값 다시 받기\n${state}`.trim();
     notice.hidden = !error && !brief;
@@ -526,6 +525,7 @@ screen.addEventListener("click", event => {
         // 누른 버튼이 사라졌다. 앞뒤 버튼은 남고, 더 갈 날이 없으면 day.js 가 초점을 옮긴다.
         if (!button.checkVisibility()) focusTab();
     } else if (button === refresh || button.dataset.action === "refresh") {
+        if (refresh.ariaDisabled) return;
         // 지난 하루는 달라지지 않으므로 받지 못했을 때만 다시 받는다. 받았으면 데스크톱처럼 최신 값을 받아 둔다.
         if (isPast(view) && !view.past.isDrawn) select(view.page);
         else fetchPage(view.page, { isRefresh: true });

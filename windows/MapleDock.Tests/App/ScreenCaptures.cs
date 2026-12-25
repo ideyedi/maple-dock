@@ -165,7 +165,16 @@ public class ScreenCaptures : StoreTests
         await Capture("boss-limit", new TestApp(Open(), new MemoryKeyStore("dummy"), noBossLimit), CharacterPage.Scheduler);
         await Capture("history", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), CharacterPage.History);
         await Capture("growth", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), CharacterPage.Growth);
+        var noEvents = new StubTransport(address => address.Resource() == "notice-event" ? (400, Stub.Error("OPENAPI00009")) : Server.Answer(address));
+        await Capture("news", new TestApp(Open(), new MemoryKeyStore("dummy"), noEvents), destination: Destination.News);
+        await Capture("news-key", new TestApp(Open(), new MemoryKeyStore(null), noCharacter), destination: Destination.News);
         await Capture("enhancement", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), destination: Destination.Enhancement);
+        await Capture("enhancement-key", new TestApp(Open(), new MemoryKeyStore(null), noCharacter), destination: Destination.Enhancement);
+        await Capture("enhancement-failed", new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(400, Stub.Error("OPENAPI00010"))), destination: Destination.Enhancement);
+        // 같은 저장소를 쓰므로 닉네임으로 더한 캐릭터는 맨 끝에 둔다.
+        var manual = Open();
+        await manual.SaveCharacterAsync(new SavedCharacter("ocid-1", "시험하나", "크로아", "비숍", 251, CharacterOrigin.Manual));
+        await Capture("schedule-manual", new TestApp(manual, new MemoryKeyStore("dummy"), Server.Fixtures()), CharacterPage.Scheduler);
 
         async Task Capture(string name, TestApp app, CharacterPage? page = null, Destination? destination = null, double width = 1040, double height = 680)
         {
@@ -278,8 +287,15 @@ public class ScreenCaptures : StoreTests
         string Content(string name, int now, int max) => $$"""{"content_name":"{{name}}","type":"contents","registration_flag":"true","now_count":{{now}},"max_count":{{max}} }""";
         string Stat(int slot, string main, int level) =>
             $$"""{"slot_id":{{slot}},"main_stat_name":"{{main}}","main_stat_level":{{level}},"sub_stat_name_1":"보스 데미지 증가","sub_stat_level_1":6,"sub_stat_name_2":"주력 스탯 증가","sub_stat_level_2":7,"stat_grade":20}""";
+        string Post(int number, string title, string rest = "") =>
+            $$"""{"title":"{{title}}","url":"https://maplestory.nexon.com/News/{{number}}","notice_id":{{number}},"date":"{{Day(-number)}}"{{rest}}}""";
+        string Event(int number, string title, int start, int? end) =>
+            Post(number, title, $",\"date_event_start\":\"{Day(start)}\",\"date_event_end\":{(end is { } days ? $"\"{Day(days)}\"" : "null")}");
         return address.AbsolutePath.Split("v1/")[1] switch
         {
+            "notice-event" => $$"""{"event_notice":[{{Event(1, "시험 출석 이벤트", -20, 0)}},{{Event(2, "이름이 아주 긴 시험 이벤트의 안내와 보상 교환 기한, 참여할 수 있는 캐릭터의 조건을 모두 적은 제목", -10, 5)}},{{Event(3, "시험 겨울 이벤트", -7, 40)}},{{Event(4, "시험 새해 이벤트", 3, 30)}},{{Event(5, "시험 상시 이벤트", -30, null)}},{{Event(6, "시험 가을 이벤트", -60, -2)}}]}""",
+            "notice-update" => $$"""{"update_notice":[{{Each(12, n => Post(n + 1, n == 2 ? "이름이 아주 긴 시험 업데이트의 안내와 바뀐 점을 모두 적은 제목" : $"시험 업데이트 {n + 1}"))}}]}""",
+            "notice" => $$"""{"notice":[{{Each(4, n => Post(n + 1, $"시험 점검 안내 {n + 1}"))}}]}""",
             "character/skill" => $$"""{"character_skill":[{{Each(address.Query("character_skill_grade") switch { "6" => 6, "5" => 14, "4" => 11, "hyperpassive" => 9, "1.5" or "2.5" => 0, _ => 5 }, n => Skill($"{address.Query("character_skill_grade")}차 {(n % 4 == 1 ? "아주 긴 이름의 " : "")}시험 스킬 {n + 1}", n * 7 % 30 + 1))}}]}""",
             "character/link-skill" => $$"""{"character_link_skill":[{{Each(12, n => Skill($"시험 링크 {n + 1}", n % 3 + 1))}}],"character_owned_link_skill":{{Skill("시험 내 링크", 2)}} }""",
             "character/symbol-equipment" => $$"""{"symbol":[{{Each(9, n => $$"""{"symbol_name":"{{(n < 6 ? "아케인심볼" : "어센틱심볼")}} : 시험 지역 {{n + 1}}","symbol_icon":"{{icon}}","symbol_force":"{{(n < 6 ? 220 : 70)}}","symbol_level":{{(n < 5 ? 20 : n == 5 ? 14 : n + 3)}},"symbol_other_effect_description":{{(n < 6 ? "null" : "\"성장 레벨 11 이상: 시험 보스 공격 시 데미지 +20%, 추가 경험치 획득 +10%\"")}},"symbol_int":"{{(n < 6 ? 2200 : 1700)}}","symbol_growth_count":{{(n == 5 ? 373 : n < 8 ? 60 * n : 0)}},"symbol_require_growth_count":{{(n == 5 ? 207 : n is 6 or 7 ? 900 : 0)}} }""")}}]}""",

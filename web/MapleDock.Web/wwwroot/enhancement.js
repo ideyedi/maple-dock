@@ -1,6 +1,6 @@
 // 강화 통계 화면. 받은 이력을 브라우저가 세어, 서버가 감춰 그려 둔 표를 채운다.
 import { count, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay } from "./enhancement-history.js";
-import { callNexon, messageOf, receiveEach } from "./nexon.js";
+import { callNexon, labelOfKey, limitText, messageOf, receiveEach } from "./nexon.js";
 
 const RATE_WIDTH = 56;
 const BAR_HEIGHT = 56;
@@ -22,8 +22,10 @@ let notice = "";
 let fetching;
 let onRejectedKey;
 
-export function open(handlers) {
+export async function open(handlers) {
     ({ onRejectedKey } = handlers);
+    // 하루 횟수를 키마다 세어, 이름표를 알아야 오늘 어디까지 되는지 적는다.
+    await labelOfKey();
     update();
     screen.querySelector("h2").focus({ preventScroll: true });
 }
@@ -81,7 +83,7 @@ function showProgress(finished) {
 
 function update() {
     const days = recentDays(period);
-    const left = missing(received, days).length;
+    const left = missing(received, days);
     const names = namesIn(received);
     if (!names.includes(character)) character = undefined;
     const stats = count(received, days, character);
@@ -93,8 +95,8 @@ function update() {
     part("notice").textContent = notice;
 
     const isEmpty = stats.stars.length + stats.sources.length + stats.scrollTries === 0;
-    screen.querySelector("#enhancement-none").hidden = !(isEmpty && left === 0);
-    screen.querySelector("#enhancement-missing").hidden = !(isEmpty && left > 0);
+    screen.querySelector("#enhancement-none").hidden = !(isEmpty && left.length === 0);
+    screen.querySelector("#enhancement-missing").hidden = !(isEmpty && left.length > 0);
     part("statistics").hidden = isEmpty;
     if (!isEmpty) showStatistics(stats, days);
 }
@@ -102,8 +104,9 @@ function update() {
 function updateFetch(left) {
     const hadFocus = [fetchButton, stopButton].includes(document.activeElement);
     part("fetching").hidden = !fetching;
-    fetchButton.hidden = Boolean(fetching) || left === 0;
-    part("status").textContent = fetching ? "" : left === 0 ? "이 기간의 이력이 모두 있습니다." : `호출 ${left}건 이상`;
+    fetchButton.hidden = Boolean(fetching) || left.length === 0;
+    part("status").textContent = fetching ? "" : left.length === 0 ? "이 기간의 이력이 모두 있습니다."
+        : `호출 ${left.length}건 이상${limitText(new Set(left.map(({ day }) => day)).size, left.length)}`;
     // 누른 버튼이 사라지면 초점을 잃는다.
     if (hadFocus) (fetching ? stopButton : fetchButton.hidden ? periods.find(button => button.ariaPressed === "true") : fetchButton).focus();
 }

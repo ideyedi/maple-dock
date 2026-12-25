@@ -31,7 +31,7 @@ public sealed class BossCutModel(BossTable table, CombatState state, string job,
     /// <summary>맞추는 데 쓴 기록이 몇 건 안 되는 전투력대. 이 밖은 더 어긋날 수 있다.</summary>
     private const long LeastPower = 20_000_000, MostPower = 300_000_000;
 
-    public string PowerText { get; } = $"내 전투력 {PowerLabel(state.Power, 4)}";
+    public string PowerText { get; } = $"내 전투력 {PowerLabel(state.Power, 4, MidpointRounding.ToNegativeInfinity)}";
 
     /// <summary>이 캐릭터에게 식이 덜 맞을 까닭. 없으면 null.</summary>
     public string? Warning { get; } =
@@ -125,14 +125,21 @@ public sealed class BossCutModel(BossTable table, CombatState state, string job,
         _ => "부족",
     };
 
-    private static string Range(BossCut cut) => $"{PowerLabel(cut.Low, 2)}~{PowerLabel(cut.High, 2)}";
+    /// <summary>
+    /// 어림한 값은 두 자리까지만 보인다. 그 아래는 맞는다고 할 수 없다.
+    /// 필요 전투력은 올리고 내 전투력은 내려, 보이는 숫자로 앞값을 넘겼으면 결과도 빠듯함이나 부족이 아니다.
+    /// </summary>
+    internal static string Range(BossCut cut)
+    {
+        var (low, high) = (PowerLabel(cut.Low, 2, MidpointRounding.ToPositiveInfinity), PowerLabel(cut.High, 2, MidpointRounding.ToPositiveInfinity));
+        return low == high ? low : $"{low}~{high}";
+    }
 
-    /// <summary>어림한 값은 두 자리까지만 보인다. 그 아래는 맞는다고 할 수 없다.</summary>
-    internal static string PowerLabel(long power, int digits)
+    internal static string PowerLabel(long power, int digits, MidpointRounding rounding)
     {
         var tens = power / 10_000d;
         var step = Math.Pow(10, Math.Max(0, Math.Floor(Math.Log10(Math.Max(1, tens))) + 1 - digits));
-        var rounded = Math.Round(tens / step, MidpointRounding.AwayFromZero) * step;
+        var rounded = Math.Round(tens / step, rounding) * step;
         return rounded >= 10_000 ? $"{(rounded / 10_000).ToString("#,0.####", CultureInfo.InvariantCulture)}억" : $"{rounded.ToString("#,0", CultureInfo.InvariantCulture)}만";
     }
 

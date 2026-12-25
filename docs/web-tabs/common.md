@@ -27,7 +27,7 @@
 
 - `Failure` 에 `isLimited` 를 더한다. `OPENAPI00004`, `OPENAPI00009` 에 켠다.
 - 200 인데 JSON 객체가 아닌 본문(`null`, 목록, 깨진 것)은 `isLimited` 인 "응답을 해석하지 못했습니다."로 던진다. 그대로 이어 붙이면 요청 본문 전체가 깨진다.
-- 한 호출은 보낸 뒤 15초에서 끊는다. 데스크톱과 같은 시간이다. 결과를 차례로 쓰므로, 끝내 오지 않는 응답 하나가 뒤의 탭까지 막는다. 17.4 전의 Safari 에 없는 `AbortSignal.any` 는 쓰지 않는다. `callOnce` 에 `AbortController` 를 두고 `signal` 의 `abort` 와 `setTimeout` 이 그것을 끊게 하고, 끝나면 둘 다 뗀다.
+- 한 호출은 보낸 뒤 15초에서 끊는다. 데스크톱과 같은 시간이다. 결과를 차례로 쓰므로, 끝내 오지 않는 응답 하나가 뒤의 탭까지 막는다. 17.4 전의 Safari 에 없는 `AbortSignal.any` 는 쓰지 않는다. `fetchText` 에 `AbortController` 를 두고 `signal` 의 `abort` 와 `setTimeout` 이 그것을 끊게 하고, 끝나면 둘 다 뗀다. 우리 서버의 조각(`fragments.js`)도 이것으로 받고 28초에서 끊는다.
 
 ```js
 /** 서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다. */
@@ -193,7 +193,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 
 - `WebTests` 의 `client`, `Cancellation`, `Fixture`, `Responses`, `Values`, `Post`, `InlineCode` 를 탭의 시험 파일이 함께 쓰게 밑 클래스 `FragmentTests` 로 옮긴다. `Responses` 는 이름과 응답의 쌍을 받게 한다.
 - `장비를_그리고_개요를_받았으면_함께_고친다` 를 장비와 개요로 나눈다. 풀리지 않는 장비를 보낸 개요는 200 이다.
-- `nexon.test.mjs`: 객체가 아닌 200, 15초 제한, `fragments.js` 의 400·413 과 429 의 문구.
+- `nexon.test.mjs`: 객체가 아닌 200, 15초 제한, `fragments.js` 의 28초 제한과 400·413 과 429 의 문구.
 - `nexon.test.mjs`: `receiveEach` 의 차례, 이어 받기, 멈춤(아직 보내지 않은 것은 나가지 않고 보낸 것은 남는다), `isRecent` 의 경계.
 
 가짜 넥슨을 둔 브라우저로 보는 것(`e2e.mjs`). 새 탭의 응답은 `e2e-samples.mjs` 에 더한다. 시계는 `later(분)` 으로 돌린다:
@@ -216,6 +216,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 | 스킬 | `calls: ["basic"]`(껍데기에 드는 것). 받기는 `skills.js` | | | |
 | 성장, 기록 | `calls: ["basic", "days"]`, `["basic", "records"]`. 뒤의 것은 넥슨이 아니라 `records.js` 가 읽은 날짜별 기록 | | `Growth/HistoryRange.cs`, `Growth/PresetPowerText.cs`, `Shared/GameDateText.cs`, `History/HistoryText.cs` | `app.js` 의 키 지우기 |
 | 강화 통계 | 탭이 아니다 | | | `app.js`, `picker.js` |
+| 소식 | 탭이 아니다 | | | `app.js` 의 `toolScreens` |
 
 - `PAGES` 에서 빠지면 `close` 가 그 패널을 비우지 않아 앞 캐릭터의 것이 남는다.
 - 연결하는 `.cs` 는 `MapleDock.Web.csproj`, `web/Dockerfile.dockerignore`, `web.yml` 의 `paths` 두 곳에 함께 적는다. 시험만 읽는 파일(스킬의 `Skills/SkillsModel.cs`, 강화 통계의 `Enhancement/EnhancementView.axaml`, 기록의 `History/HistoryModel.cs`·`HistoryView.axaml`, 이날 보기의 `Characters/CharacterModel.cs`)은 `MapleDock.Web.Tests.csproj` 와 `web.yml` 에만 적는다. 일정의 `Shared/BossArt.cs` 는 `faces.test.mjs` 가 바로 읽어 `web.yml` 에만 적는다.
@@ -228,7 +229,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 
 - **`callNexon(path, signal, { isBackground })`**: 뒤에서 여러 건을 받을 때다. 네트워크 오류, 호출량 초과, 까닭을 모르는 5xx 에 2초, 10초 뒤 두 번까지 다시 부른다(데스크톱의 `CallPriority.Background`). 이것을 가리려고 `Failure` 에 `isTransient` 를 둔다. `isBackground` 가 아닌 호출은 지금처럼 호출량 초과만 한 번 다시 부른다. 멈췄는지는 오류가 아니라 `signal.aborted` 로 본다. 보낸 것이 끊기면 네트워크 오류로 온다.
 - **수백 건을 받을 때의 간격**: 따로 할 것이 없다. 처음 다섯 건을 앞당겨 보낸 뒤에는 1150ms 안에 늘 다섯 건이 차 있어 저절로 230ms 씩이다. `receiveEach` 에 수백 건을 한꺼번에 넘기지 않고 하루치(3건)씩 부른다. 그래야 그동안 다른 탭을 열어도 많아야 3건 뒤에 끼어든다.
-- **하루 횟수**: `nexon.js` 가 모든 호출을 `localStorage` 의 `calls` 에 세고, `isBackground` 인 호출만 970건에서 막는다(`isDailyLimit`). 성장과 강화 통계가 함께 멈춘다([history.md](history.md)).
+- **하루 횟수**: `nexon.js` 가 모든 호출을 `localStorage` 의 `calls` 에 세고, `isBackground` 인 호출만 970건에서 막는다(`isDailyLimit`). 횟수는 키마다 세고, 넘칠 것은 누르기 전에 `limitText` 로 알린다. 성장과 강화 통계가 함께 멈춘다([history.md](history.md)).
 - **`<progress>` 의 모양**: 160×8, 바탕 `--line`, 채움 `--maple`. `app.css` 에 한 번만 적는다.
 - **`--preset2`**, 그림 `Empty/history.webp`(`empty/history.webp`)
 

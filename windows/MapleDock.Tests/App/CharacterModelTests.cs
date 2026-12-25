@@ -328,6 +328,50 @@ public class CharacterModelTests : StoreTests
     }
 
     [AvaloniaFact]
+    public async Task 닉네임으로_더한_캐릭터는_일정을_부르지_않고_점검에서도_기다리지_않는다()
+    {
+        var store = Open();
+        await store.SaveLatestAsync(Stub.Utf8(Boss), CharacterResource.Scheduler, "a", DateTimeOffset.UtcNow);
+        var server = Replying(name => name == "symbol-equipment" ? (200, "{}") : null);
+        var model = await Model(server, store);
+        model.IsManual = true;
+        await model.OpenAsync();
+        foreach (var page in new[] { CharacterPage.Symbols, CharacterPage.Hexa, CharacterPage.Expiration, CharacterPage.Scheduler })
+        {
+            await model.SelectPageCommand.ExecuteAsync(page);
+        }
+        Assert.Equal("일정은 API 키를 발급받은 계정의 캐릭터만 볼 수 있습니다", Assert.IsType<Guide>(model.PageContent).Text);
+        Assert.Equal("", model.Subtitle);
+        await model.RefreshOldScheduleAsync();
+        Assert.False(model.RefreshCommand.CanExecute(null));
+        Assert.DoesNotContain("character-state", Calls(server));
+
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        Assert.True(model.RefreshCommand.CanExecute(null));
+        var row = Assert.Single(Assert.IsType<OverviewModel>(model.Overview).Diagnostics);
+        Assert.Equal(("특이 사항 없음", "장비·펫·캐시·심볼·HEXA를 모두 살펴봤습니다."), (row.Title, row.Detail));
+
+        // 계정을 불러와 그 계정의 캐릭터로 밝혀지면 받는다.
+        model.IsManual = false;
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        Assert.IsType<SchedulerModel>(model.PageContent);
+    }
+
+    [AvaloniaFact]
+    public async Task 일정_탭을_보는_동안_계정의_캐릭터로_밝혀지면_바로_받는다()
+    {
+        var server = Replying(name => name == "character-state" ? (200, Boss) : null);
+        var model = await Model(server, Open());
+        model.IsManual = true;
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        Assert.IsType<Guide>(model.PageContent);
+        model.IsManual = false;
+        await Until(() => model.PageContent is SchedulerModel);
+        Assert.Single(Calls(server), "character-state");
+    }
+
+    [AvaloniaFact]
     public async Task 어제_받은_일정만_있으면_이상이_없다고_단정하지_않는다()
     {
         var store = Open();

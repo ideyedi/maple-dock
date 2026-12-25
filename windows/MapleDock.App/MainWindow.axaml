@@ -8,6 +8,7 @@
         xmlns:growth="using:MapleDock.App.Growth"
         xmlns:hexa="using:MapleDock.App.Hexa"
         xmlns:history="using:MapleDock.App.History"
+        xmlns:news="using:MapleDock.App.News"
         xmlns:overview="using:MapleDock.App.Overview"
         xmlns:settings="using:MapleDock.App.Settings"
         xmlns:shared="using:MapleDock.App.Shared"
@@ -29,6 +30,7 @@
     <DataTemplate DataType="hexa:SchedulerModel"><hexa:SchedulerView /></DataTemplate>
     <DataTemplate DataType="growth:GrowthModel"><growth:GrowthView /></DataTemplate>
     <DataTemplate DataType="history:HistoryModel"><history:HistoryView /></DataTemplate>
+    <DataTemplate DataType="news:NewsModel"><news:NewsView /></DataTemplate>
     <DataTemplate DataType="enhancement:EnhancementModel"><enhancement:EnhancementView /></DataTemplate>
     <DataTemplate DataType="settings:KeyForm"><settings:KeySetupView /></DataTemplate>
     <DataTemplate DataType="settings:SettingsModel"><settings:SettingsView /></DataTemplate>

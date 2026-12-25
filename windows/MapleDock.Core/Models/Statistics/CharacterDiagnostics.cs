@@ -13,11 +13,13 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
 
     /// <summary>점검에 쓰는 자료 가운데 받지 않은 것의 이름. 만료 목록은 장비만 있어도 만들어져 그것으로는 알 수 없다.</summary>
     /// <param name="scheduler">오늘 받은 일정.</param>
+    /// <param name="hasSchedule">일정을 받을 수 있는 캐릭터인가. 닉네임으로 추가한 캐릭터는 받을 수 없다.</param>
     public static List<string> Missing(
-        ItemEquipment? equipment, PetEquipment? pets, CashItemEquipment? cash, SymbolEquipment? symbols, HexaMatrix? hexaMatrix, CharacterScheduler? scheduler) =>
+        ItemEquipment? equipment, PetEquipment? pets, CashItemEquipment? cash, SymbolEquipment? symbols, HexaMatrix? hexaMatrix, CharacterScheduler? scheduler,
+        bool hasSchedule = true) =>
     [
         .. new (object? Value, string Name)[] { (equipment, "장비"), (pets, "펫"), (cash, "캐시"), (symbols, "심볼"), (hexaMatrix, "HEXA"), (scheduler, "오늘 일정") }
-            .Where(entry => entry.Value is null).Select(entry => entry.Name),
+            .Where(entry => entry.Value is null && (hasSchedule || entry.Name != "오늘 일정")).Select(entry => entry.Name),
     ];
 
     /// <param name="missing">받지 않은 자료의 이름(<see cref="Missing"/>). 하나라도 있으면 이상이 없다고 단정하지 않고 끝에 적는다.</param>
@@ -95,7 +97,7 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
         else if (basic is not null)
         {
             results.Add(missing.Count == 0
-                ? new DiagnosticItem("ready", DiagnosticSeverity.Ok, "특이 사항 없음", "장비·펫·캐시·심볼·HEXA·일정을 모두 살펴봤습니다.")
+                ? new DiagnosticItem("ready", DiagnosticSeverity.Ok, "특이 사항 없음", $"장비·펫·캐시·심볼·{(scheduler is null ? "HEXA를" : "HEXA·일정을")} 모두 살펴봤습니다.")
                 : new DiagnosticItem("ready", DiagnosticSeverity.Info, "받은 자료에서는 특이 사항 없음", $"아직 받지 않은 자료: {unseen}"));
         }
 

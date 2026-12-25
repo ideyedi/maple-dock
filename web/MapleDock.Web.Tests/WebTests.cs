@@ -64,6 +64,10 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.All(
             ["스카니아 · 나이트로드 · 시험길드 길드", "Lv. 251", "45.678%", "1234만 5678", "스탯 공격력", "캐릭터 점검", "받은 자료에서는 특이 사항 없음"],
             expected => Assert.Contains(expected, text));
+        // 0 으로 온 '재사용 대기시간 미적용'은 적지 않는다.
+        Assert.Equal(
+            ["재사용 대기시간 감소 1초", "재사용 대기시간 감소 3%", "속성 내성 무시 10%", "상태이상 추가 데미지 1%", "소환수 지속시간 증가 5%", "공격 속도 6"],
+            Regex.Matches(Assert.Single(Values(text, "<h3>전투 보조</h3>((?s:.*?))</section>")), "<dt[^>]*>([^<]*)</dt><dd[^>]*>([^<]*)<").Select(line => $"{line.Groups[1].Value} {line.Groups[2].Value}"));
     }
 
     /// <summary>오래 접속하지 않은 캐릭터는 스탯이 비어 온다. 이름과 레벨까지 잃지 않고, 받지 못한 것과 풀리지 않은 것을 가린다.</summary>
@@ -175,7 +179,8 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         var text = await Equipment(Gear(null, [("무기", "가", rest)]));
         Assert.Equal(["★★★★★", "★★★★★", "★★"], Values(text, "<span class=\"star\"[^>]*>(★+)<"));
         Assert.Equal(["STR+3010812", "올스탯+6%6%"], Values(text, "<tr><th>(.*?)</tr>").Where(row => !row.StartsWith("옵션") && !row.StartsWith("잠재")).Select(row => Regex.Replace(row, "<[^>]*>", "")));
-        Assert.Contains("부위 · 주문서 4회, 남은 횟수 1", text);
+        Assert.Contains(">부위 · 주문서 4회, 남은 횟수 1<", text);
+        Assert.Contains(">부위 · 특수 반지 레벨 4 · 가위 3회 남음<", await Equipment(Gear(1, [("반지1", "가", ",\"special_ring_level\":4,\"cuttable_count\":\"3\"")])));
         Assert.Contains("2030년 1월 2일 23:59까지", text);
         Assert.Contains("class=\"grade legendary\">잠재능력 레전드리<", text);
         Assert.Contains("class=\"grade \">에디셔널 잠재능력 모르는등급<", text);
@@ -411,7 +416,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         var description = Assert.Single(Values(html, "name=\"description\" content=\"([^\"]*)\""));
         Assert.Equal(description, Assert.Single(Values(html, "property=\"og:description\" content=\"([^\"]*)\"")));
         // 개요에서 보는 것은 스탯이다.
-        Assert.All(Values(html, "class=\"tab-name\">([^<]*)<").Select(name => name == "개요" ? "스탯" : name).Append("강화 통계"), name => Assert.Contains(name, description));
+        Assert.All(Values(html, "class=\"tab-name\">([^<]*)<").Select(name => name == "개요" ? "스탯" : name).Concat(["강화 통계", "소식"]), name => Assert.Contains(name, description));
     }
 
     /// <summary>표의 이름과 안내는 데스크톱의 화면에 적힌 것과 같다. 숫자가 든 문구는 enhancement.js 에 옮겨 적은 것이라 여기서 보지 못한다.</summary>
@@ -444,7 +449,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         foreach (var (fragment, body) in new[]
                  {
                      ("characters", Fixture("character-list")), ("overview", Responses(("stat", Fixture("stat")))), ("equipment", Responses(("item-equipment", Fixture("item-equipment")))),
-                     ("expiration", Responses(("item-equipment", Fixture("item-equipment")))), ("history", Responses(("records", """{"items":[],"days":[]}"""))),
+                     ("expiration", Responses(("item-equipment", Fixture("item-equipment")))), ("history", Responses(("records", """{"items":[],"days":[]}"""))), ("news", "{}"),
                  })
         {
             Assert.DoesNotMatch(InlineCode, (await Post(fragment, body)).Text);
@@ -457,7 +462,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     {
         var html = await client.GetStringAsync("/", Cancellation) + (await Post("overview", Responses(("stat", Fixture("stat"))))).Text;
         var addresses = Values(html, "(?:src|href|data-font)=\"([^\":]+[.](?:webp|png|ttf|css|svg|ico))\"");
-        Assert.Equal(["app", "character", "enhancement", "equipment", "expiration", "growth", "hexa", "history", "icon", "maplestory-bold", "offline", "overview", "scheduler", "skills", "symbols", "thief", "touch-icon"],
+        Assert.Equal(["app", "character", "enhancement", "equipment", "expiration", "growth", "hexa", "history", "icon", "maplestory-bold", "news", "offline", "overview", "scheduler", "skills", "symbols", "thief", "touch-icon"],
             addresses.Select(address => Path.GetFileName(address).Split('.')[0]).Distinct().Order(StringComparer.Ordinal));
         foreach (var address in addresses)
         {

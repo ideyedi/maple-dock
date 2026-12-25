@@ -22,7 +22,7 @@ const storage = () => {
     };
 };
 
-const { callNexon, hasKey, isRecent, labelOfKey, messageOf, receiveEach, removeKey, saveKey } = await import("../MapleDock.Web/wwwroot/nexon.js");
+const { callNexon, hasKey, isRecent, labelOfKey, limitText, messageOf, receiveEach, removeKey, saveKey } = await import("../MapleDock.Web/wwwroot/nexon.js");
 const { render } = await import("../MapleDock.Web/wwwroot/fragments.js");
 const { labelOf, saveChoices } = await import("../MapleDock.Web/wwwroot/choices.js");
 
@@ -34,6 +34,12 @@ let replies;
 const refusal = (status, code) => ({ status, body: code ? JSON.stringify({ error: { name: code, message: "" } }) : "" });
 const OVER_LIMIT = refusal(429, "OPENAPI00007");
 
+/** 이름표를 셈하는 시간은 시계와 상관없어 미리 셈해 둔다. */
+const useKey = key => {
+    saveKey(key);
+    return labelOfKey();
+};
+
 beforeEach(async () => {
     await pass(5000);
     const start = Date.now();
@@ -41,7 +47,7 @@ beforeEach(async () => {
     replies = [];
     globalThis.sessionStorage = storage();
     globalThis.localStorage = storage();
-    saveKey(KEY);
+    await useKey(KEY);
     globalThis.fetch = (url, options) => new Promise((resolve, reject) => {
         options.signal?.throwIfAborted();
         requests.push({ at: Date.now() - start, url, ...options });
@@ -84,7 +90,11 @@ const names = () => requests.map(({ url }) => new URL(url).searchParams.get("nam
 
 /** 새로고침한 것처럼 메모리를 잃은 모듈. 저장소는 남는다. */
 let loads = 0;
-const reload = async () => (await import(`../MapleDock.Web/wwwroot/nexon.js?load=${++loads}`)).callNexon;
+const reload = async () => {
+    const reloaded = await import(`../MapleDock.Web/wwwroot/nexon.js?load=${++loads}`);
+    await reloaded.labelOfKey();
+    return reloaded.callNexon;
+};
 
 test("한동안 부르지 않았으면 세 건까지 바로 보내고 그 뒤는 띄운다", async () => {
     const calls = callEach(..."abcdefgh");
@@ -152,7 +162,8 @@ test("stopping 은 아직 보내지 않은 것만 그만둔다", async () => {
 test("새로고침해도 앞서 보낸 것을 센다", async () => {
     callEach(..."abcde");
     await pass(500);
-    const calls = ["f", "g"].map(async name => call(undefined, { name, nexon: await reload() }));
+    const reloaded = [await reload(), await reload()];
+    const calls = ["f", "g"].map((name, i) => call(undefined, { name, nexon: reloaded[i] }));
     await pass(1500);
     await Promise.all(calls);
     assert.deepEqual(times().slice(0, 6), [0, 0, 0, 230, 460, 1150]);
@@ -302,55 +313,58 @@ test("뒤에서 하는 호출을 그만두면 기다리던 다시 부르기도 �
 /** 한국 시각으로 날이 바뀌기까지 남은 시간. */
 const untilMidnight = () => DAY - (Date.now() + 9 * 3_600_000) % DAY;
 const DAY = 86_400_000;
-const dailyCount = () => JSON.parse(localStorage.getItem("calls")).count;
-const setDailyCount = count => {
+const dailyCounts = () => JSON.parse(localStorage.getItem("calls")).counts;
+const dailyCount = async () => dailyCounts()[await labelOfKey()];
+/** 오늘 이만큼 부른 것으로 적는다. */
+const setDailyCount = async count => {
     call();
-    localStorage.setItem("calls", JSON.stringify({ ...JSON.parse(localStorage.getItem("calls")), count }));
+    await pass(10);
+    localStorage.setItem("calls", JSON.stringify({ ...JSON.parse(localStorage.getItem("calls")), counts: { [await labelOfKey()]: count } }));
 };
 
 test("하루 970건부터는 뒤에서 하는 호출만 막는다", async () => {
-    setDailyCount(968);
+    await setDailyCount(968);
     await pass(2000);
     // 다시 부른 것까지 센다.
     replies = [OVER_LIMIT];
     const retried = call(undefined, { name: "a", isBackground: true });
     await pass(4000);
     await retried;
-    assert.equal(dailyCount(), 970);
+    assert.equal(await dailyCount(), 970);
     const blocked = call(undefined, { name: "b", isBackground: true });
     await assert.rejects(blocked, error => error.isDailyLimit && !error.isTransient && messageOf(error) === "새로고침에 쓸 몫을 남기고 오늘의 호출을 다 썼습니다.");
     const open = call(undefined, { name: "c" });
     await pass(1000);
     await open;
-    assert.deepEqual([names(), dailyCount()], ["aac", 971]);
+    assert.deepEqual([names(), await dailyCount()], ["aac", 971]);
     // 새로고침해도 남는다.
     await assert.rejects(call(undefined, { isBackground: true, nexon: await reload() }), error => error.isDailyLimit);
 });
 
 test("하루 횟수는 한국 자정에 처음으로 돌아간다", async () => {
-    setDailyCount(970);
+    await setDailyCount(970);
     mock.timers.tick(untilMidnight() - 1000);
     await assert.rejects(call(undefined, { isBackground: true }), error => error.isDailyLimit);
     mock.timers.tick(1000);
     const next = call(undefined, { isBackground: true });
     await pass(1000);
     await next;
-    assert.equal(dailyCount(), 1);
+    assert.equal(await dailyCount(), 1);
 });
 
 test("하루 횟수를 저장하지 못하거나 값이 깨졌어도 이 창에서 부른 것은 센다", async () => {
-    setDailyCount(0);
+    await setDailyCount(0);
     for (const broken of ["{", "null", '{"date":1}', '{"count":"1"}']) {
         localStorage.setItem("calls", broken);
         const next = call(undefined, { isBackground: true });
         await pass(2000);
         await next;
     }
-    assert.ok(dailyCount() >= 4);
+    assert.ok(await dailyCount() >= 4);
 });
 
 test("앞서 센 수가 저장소에 남은 채 더 적지 못해도 970건에서 멈춘다", async () => {
-    setDailyCount(968);
+    await setDailyCount(968);
     const nexon = await reload();
     localStorage.setItem = () => { throw new DOMException("가득 참", "QuotaExceededError"); };
     await pass(2000);
@@ -359,6 +373,98 @@ test("앞서 센 수가 저장소에 남은 채 더 적지 못해도 970건에�
     await pass(3000);
     await assert.rejects(calls[2], error => error.isDailyLimit);
     assert.equal(names(), "ab");
+});
+
+test("하루 횟수는 키마다 세고, 같은 키를 다시 넣으면 이어서 센다", async () => {
+    // 앞의 시험이 KEY 로 부른 것은 모듈이 기억한다.
+    await useKey("first-key");
+    await setDailyCount(970);
+    removeKey();
+    await useKey("another-key");
+    const other = call(undefined, { isBackground: true });
+    await pass(1000);
+    await other;
+    assert.equal(await dailyCount(), 1);
+    removeKey();
+    await useKey("first-key");
+    await assert.rejects(call(undefined, { isBackground: true }), error => error.isDailyLimit);
+    assert.equal(await dailyCount(), 970);
+    assert.ok(!/first|another/.test(localStorage.text()));
+});
+
+test("이름표 없이 저장된 옛 횟수는 지금 키의 것으로 본다", async () => {
+    await setDailyCount(0);
+    const { date } = JSON.parse(localStorage.getItem("calls"));
+    localStorage.setItem("calls", JSON.stringify({ date, count: 969 }));
+    const last = call(undefined, { isBackground: true, nexon: await reload() });
+    await pass(1000);
+    await last;
+    assert.deepEqual(dailyCounts(), { [await labelOfKey()]: 970 });
+    await assert.rejects(call(undefined, { isBackground: true }), error => error.isDailyLimit);
+});
+
+test("채울 것이 오늘의 몫을 넘으면 며칠까지 되는지 알린다", async () => {
+    await useKey("limited-key");
+    await setDailyCount(0);
+    assert.equal(limitText(323, 969), "");
+    assert.equal(limitText(365, 1095), " · 오늘은 약 323일까지");
+    // 심볼·HEXA 는 빈 날을 다 채운 뒤에 받아, 빈 날의 수를 줄이지 않는다.
+    assert.equal(limitText(733, 2199, 600), " · 오늘은 약 323일까지");
+    assert.equal(limitText(300, 900, 70), " · 오늘은 약 300일까지");
+    assert.equal(limitText(300, 900, 69), "");
+    await setDailyCount(900);
+    assert.equal(limitText(23, 69), "");
+    // 이틀 치를 받아 둔 90일의 강화 이력.
+    assert.equal(limitText(88, 264), " · 오늘은 약 23일까지");
+    await setDailyCount(999);
+    assert.equal(limitText(30, 90), " · 오늘 몫은 다 썼습니다");
+    assert.equal(limitText(0, 0), "");
+});
+
+test("창의 타이머가 늦어도 Worker 가 알리면 제때 보내고 간격을 지킨다", async () => {
+    const { setTimeout } = globalThis;
+    let alarms = 0;
+    globalThis.Worker = class extends EventTarget {
+        constructor(address) {
+            super();
+            alarms++;
+            assert.match(address.pathname, /\/wwwroot\/alarm[.]js$/);
+        }
+        postMessage(milliseconds) {
+            clearTimeout(this.timer);
+            this.timer = setTimeout(() => this.dispatchEvent(new Event("message")), milliseconds);
+        }
+    };
+    // 가린 창처럼 1초보다 자주 울리지 않는다.
+    const nexon = await reload();
+    globalThis.setTimeout = (act, milliseconds) => setTimeout(act, Math.max(milliseconds, 1000));
+    try {
+        const view = new AbortController();
+        const calls = [..."abcdefgh"].map(name => call(view.signal, { name, nexon, isBackground: true }));
+        await pass(1200);
+        assert.deepEqual(times(), [0, 0, 0, 230, 460, 1150]);
+        view.abort();
+        await pass(3000);
+        for (const left of calls.slice(6)) await assert.rejects(left, { name: "AbortError" });
+        assert.deepEqual([names(), alarms], ["abcdef", 1]);
+    } finally {
+        globalThis.setTimeout = setTimeout;
+        delete globalThis.Worker;
+    }
+});
+
+test("Worker 가 뜨지 않거나 알리지 않으면 창의 타이머로 보낸다", async () => {
+    for (const broken of [class { constructor() { throw new Error("막힘"); } }, class extends EventTarget { postMessage() {} }]) {
+        await pass(5000);
+        globalThis.Worker = broken;
+        const nexon = await reload();
+        requests = [];
+        const calls = [..."abcd"].map(name => call(undefined, { name, nexon }));
+        await pass(500);
+        await Promise.all(calls);
+        delete globalThis.Worker;
+        assert.deepEqual(times().map(at => at - times()[0]), [0, 0, 0, 230]);
+    }
 });
 
 test("한 건이 거절되면 다시 부르기를 기다리던 다른 건도 바로 끝난다", async () => {
@@ -495,6 +601,23 @@ test("보낸 뒤 15초 동안 오지 않으면 끊고, 기다린 시간은 세�
     const next = call(undefined, { name: "b" });
     await pass(20_000);
     assert.equal(await next, "{}", "제때 온 것은 끊지 않는다");
+});
+
+test("우리 서버의 답도 30초를 넘기 전에 끊고 연결 오류로 알린다", async () => {
+    let failure;
+    // 본문을 압축하는 시간은 시계와 상관없어, 보낼 때까지 기다린 뒤에 시계를 돌린다.
+    await new Promise(sent => {
+        globalThis.fetch = (url, { signal }) => new Promise((_, reject) => {
+            signal.addEventListener("abort", () => reject(signal.reason));
+            sent();
+        });
+        render("overview", "{}", new AbortController().signal).catch(error => failure = error);
+    });
+    await pass(25_000);
+    assert.equal(failure, undefined);
+    await pass(5000);
+    assert.ok(failure.isOffline && !failure.isLimited);
+    assert.equal(messageOf(failure), "서버에 연결하지 못했습니다. 네트워크를 확인해 주세요.");
 });
 
 test("받은 지 15분이 안 됐는지 가린다", () => {
