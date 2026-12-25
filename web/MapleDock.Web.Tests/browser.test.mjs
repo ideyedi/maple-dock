@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { full, thin } from "../MapleDock.Web/wwwroot/banner.js";
 import { arrange, labelOf, readChoices, saveChoices } from "../MapleDock.Web/wwwroot/choices.js";
-import { neighbor } from "../MapleDock.Web/wwwroot/equipment.js";
+import { neighbor, watchGear } from "../MapleDock.Web/wwwroot/equipment.js";
 import { fit } from "../MapleDock.Web/wwwroot/tabs.js";
 
 const choices = change => ({ world: "", main: "", hidden: new Set(), ...change });
@@ -106,6 +106,25 @@ test("화살표는 빈 자리를 건너뛰고 줄 밖으로 나가지 않는다"
     assert.equal(from(6, "Up"), 6, "위가 비었고 그 위도 없다");
     assert.equal(from(0, "Down", "Down", "Down"), 10);
     assert.equal(from(10, "Right"), 10);
+});
+
+test("비었다는 말은 고른 프리셋의 칸을 따른다", () => {
+    const covered = "한벌옷이 하의 자리까지 차지합니다.", empty = "하의 자리가 비어 있습니다.";
+    // 하의 자리가 1번은 한벌옷에 덮였고, 2번은 비었고, 3번은 차 있다.
+    const cells = [{ empty: covered }, { empty }, { item: "0" }].map(data => ({ dataset: { slot: "0", ...data } }));
+    const presets = cells.map((cell, at) => ({ dataset: { preset: `${at + 1}` }, querySelectorAll: () => [cell] }));
+    const message = { textContent: empty };
+    const parts = { ".slot": cells, ".preset": presets, ".comparison": [{ dataset: { slot: "0" }, firstElementChild: message }] };
+    let click;
+    watchGear({ dataset: { preset: "1", slot: "0" }, querySelectorAll: selector => parts[selector] ?? [], addEventListener: (type, listener) => { if (type === "click") click = listener; } });
+    const shown = () => message.hidden ? "" : message.textContent;
+    const choose = preset => {
+        const button = { dataset: { preset }, matches: () => false };
+        click({ target: { closest: () => button } });
+        return shown();
+    };
+    assert.equal(shown(), covered);
+    assert.deepEqual(["2", "3", "1"].map(choose), [empty, "", covered]);
 });
 
 test("탭 줄은 버튼, 탭, 여백 차례로 줄어든다", () => {

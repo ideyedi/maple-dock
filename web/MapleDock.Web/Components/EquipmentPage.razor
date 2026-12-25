@@ -32,7 +32,7 @@
             {
                 var slot = slots[number];
                 <div class="comparison" data-slot="@number">
-                    <p class="panel secondary">@slot 자리가 비어 있습니다.</p>
+                    <p class="panel secondary">@ItemEquipment.EmptyText([], slot)</p>
                     <section class="panel">
                         <h3>프리셋 비교</h3>
                         <ul>
