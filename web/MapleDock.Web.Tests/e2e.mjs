@@ -700,8 +700,8 @@ const growth = {
 };
 const storedDays = () => ev(`new Promise(resolve => { const opening = indexedDB.open("maple-dock"); opening.onsuccess = () => { const reading = opening.result.transaction("days").objectStore("days").getAll(); reading.onsuccess = () => { opening.result.close(); resolve(reading.result); }; }; })`);
 const reopen = async () => { await visit(); await until(`!!document.querySelector("#panel-overview h2")`); };
-/** 이 창이 세던 수도 잊게 새로 연다. */
-const setCalls = async count => { await ev(`localStorage.setItem("calls", JSON.stringify({ ...JSON.parse(localStorage.calls), count: ${count} }))`); await reopen(); };
+/** 오늘 이 키로 부른 수를 바꾼다. 이 창이 세던 수도 잊게 새로 연다. */
+const setCalls = async count => { await ev(`(async () => { const { labelOfKey } = await import(${MODULES} + "nexon.js"), calls = JSON.parse(localStorage.calls); calls.counts[await labelOfKey()] = ${count}; localStorage.setItem("calls", JSON.stringify(calls)); })()`); await reopen(); };
 /** 받은 것처럼 30일치를 저장소에 넣는다. */
 const seedDays = (index, presets) => ev(`(async () => {
     const [{ putDay }, { shrink }, { labelOf }] = await Promise.all(["days", "records", "choices"].map(name => import(${MODULES} + name + ".js"))), label = await labelOf("SECRET-OCID-${index}");
@@ -1035,7 +1035,7 @@ await ev("same.close(); different.close()"); await submit(KEY); await until(`${s
 // 다른 창이 채우는 중에 지운다. 알림이 늦게 닿게 해, 그사이 다시 쌓인 것까지 지우는지 본다.
 await ev(`void (window.same = open("/"))`); await until(`same.document.body?.dataset.screen === "character"`, 15000); await ev(`same.document.querySelector("#tab-growth").click()`); await until(`!!same.document.querySelector("${growth.part("fill")}")?.checkVisibility()`, 15000);
 await ev(`same.document.querySelector("${growth.part("fill")}").click()`); await until("same.document.querySelector('#panel-growth progress').value >= 1", 20000);
-await ev(`{ const { subtle } = same.crypto, digest = subtle.digest.bind(subtle); subtle.digest = async (...values) => { await new Promise(resolve => window.deliver = resolve); return digest(...values); }; }`);
+await ev(`{ const { postMessage } = BroadcastChannel.prototype; BroadcastChannel.prototype.postMessage = function (data) { window.deliver = () => { BroadcastChannel.prototype.postMessage = postMessage; this.postMessage(data); }; }; }`);
 const piled = async () => { for (let i = 0; i < 200; i++, await sleep(50)) if ((await storedDays()).length > 0) return true; return false; };
 await forget(); await sleep(300); await until("!!window.deliver"); const isPiled = await piled(); await ev("window.deliver()"); await until(`same.document.body.dataset.screen === "key-setup"`); await sleep(1000); const callsAfter = nexon.calls.length; await sleep(1500);
 ok("다른 창에서 키를 지우면 채우기를 멈추고 기록을 남기지 않음", isPiled && nexon.calls.length === callsAfter && (await storedDays()).length === 0 && await ev(`same.document.querySelector("#key-error").textContent === "다른 창에서 키를 지웠습니다." && same.sessionStorage.length === 0 && !same.document.querySelector("#panel-growth *")`), `${isPiled} ${nexon.calls.length - callsAfter} ${(await storedDays()).length}`);

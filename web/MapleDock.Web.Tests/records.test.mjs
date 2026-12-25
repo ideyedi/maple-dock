@@ -10,7 +10,7 @@ performance.now = () => Date.now();
 
 const { clearDays, isUsable, putDay, readDay, readDays } = await import("../MapleDock.Web/wwwroot/days.js");
 const { labelOf } = await import("../MapleDock.Web/wwwroot/choices.js");
-const { koreanDay } = await import("../MapleDock.Web/wwwroot/nexon.js");
+const { koreanDay, labelOfKey } = await import("../MapleDock.Web/wwwroot/nexon.js");
 const { currentFill, fill, forget, growthOf, noticeOf, pack, readGrowth, readHistory, recordedDates, shrink, stop } = await import("../MapleDock.Web/wwwroot/records.js");
 
 const OCID = "dummy-ocid", LABEL = await labelOf(OCID);
@@ -42,6 +42,8 @@ beforeEach(async () => {
     // 조각에서 읽는 것만 흉내 낸다.
     globalThis.document = { createElement: () => ({ content: { querySelector: () => ({ dataset: { days: "", details }, querySelector: () => ({ dataset: { dayCount: "0", detailCount: String(details.split(",").length) } }) }) } }) };
     await clearDays();
+    // 이름표를 셈하는 시간은 시계와 상관없어 미리 셈해 둔다.
+    await labelOfKey();
 });
 
 const callsToday = count => JSON.stringify({ date: koreanDay(new Date()), count });

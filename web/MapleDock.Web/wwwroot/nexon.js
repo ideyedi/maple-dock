@@ -41,8 +41,10 @@ const NEXON_ERRORS = {
 
 /** 최근에 보낸 시각(performance.now). 뒤가 가장 최근이다. */
 let sent = readSent();
-/** 오늘 부른 횟수 { date, count }. 저장소를 쓰지 못하면 이 창에서 부른 것만 센다. */
+/** 오늘 부른 횟수 { date, counts: { 키의 이름표: 횟수 } }. 넥슨의 한도가 키마다라 따로 센다. 저장소를 쓰지 못하면 이 창에서 부른 것만 센다. */
 let calls;
+/** 지금 키와 그 이름표. */
+let labeled = {};
 /** 호출량 초과로 마지막에 거절된 시각. */
 let refusedAt = -Infinity;
 /** 차례를 기다리는 호출. 먼저 부른 것이 앞이다. */
@@ -82,11 +84,18 @@ export function hasKey() {
     }
 }
 
-/** 다른 창이 같은 키인지 견줄 이름표. 키로 되돌릴 수 없다. */
-export const labelOfKey = () => labelOf(sessionStorage.getItem(STORED_KEY));
+/** 다른 창의 키와 견주고 하루 횟수를 키마다 세는 데 쓰는 이름표. 키로 되돌릴 수 없다. */
+export async function labelOfKey() {
+    const key = sessionStorage.getItem(STORED_KEY);
+    if (labeled.key !== key) labeled = { key, label: await labelOf(key) };
+    return labeled.label;
+}
 
 /** 이 창에 둔 것은 모두 이 키로 받은 것이다. */
-export const removeKey = () => sessionStorage.clear();
+export function removeKey() {
+    labeled = {};
+    sessionStorage.clear();
+}
 
 /** 붙여 넣을 때 딸려 온 앞뒤 공백은 버린다. 비었거나, 너무 길거나, 헤더에 실을 수 없는 문자가 있으면 저장하지 않는다. 저장하지 못하면 Failure 를 던진다. */
 export function saveKey(text) {
@@ -114,7 +123,7 @@ function readSent() {
 /** 한국 날짜. 일정과 하루 한도는 한국 자정에 새로 시작한다. */
 export const koreanDay = time => new Date(time.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-/** 다른 창에서 부른 것도 센다. 저장하지 못하면 이 창의 수가 더 크다. 데스크톱이나 다른 브라우저의 몫은 몰라, 마지막 기준은 넥슨의 거절이다. */
+/** 키의 이름표마다 오늘 부른 횟수. 다른 창에서 부른 것도 센다. 저장하지 못하면 이 창의 수가 더 크다. 데스크톱이나 다른 브라우저의 몫은 몰라, 마지막 기준은 넥슨의 거절이다. */
 function callsToday() {
     const date = koreanDay(new Date());
     let saved;
@@ -123,8 +132,14 @@ function callsToday() {
     } catch {
         // 저장소가 막혔거나 값이 깨졌다.
     }
-    const counts = [saved, calls].filter(day => day?.date === date && Number.isInteger(day.count)).map(({ count }) => count);
-    return { date, count: Math.max(0, ...counts) };
+    const counts = {};
+    for (const day of [saved, calls].filter(day => day?.date === date)) {
+        // 이름표 없이 count 만 있는 옛 것은 지금 키의 것으로 본다.
+        for (const [label, count] of Object.entries(day.counts ?? { [labeled.label]: day.count })) {
+            if (Number.isInteger(count)) counts[label] = Math.max(counts[label] ?? 0, count);
+        }
+    }
+    return { date, counts };
 }
 
 function markSent() {
@@ -136,8 +151,8 @@ function markSent() {
     } catch {
         // 새로고침한 뒤에만 쓰는 값이라 없어도 된다.
     }
-    const { date, count } = callsToday();
-    calls = { date, count: count + 1 };
+    const { date, counts } = callsToday(), { label } = labeled;
+    calls = { date, counts: { ...counts, [label]: (counts[label] ?? 0) + 1 } };
     try {
         localStorage.setItem(STORED_CALLS, JSON.stringify(calls));
     } catch {
@@ -159,7 +174,7 @@ function sendWaiting() {
     while (waiting.length > 0) {
         const [{ signals, isBackground, resolve, reject }] = waiting;
         const aborted = signals.find(signal => signal?.aborted);
-        const isSpent = isBackground && callsToday().count >= BACKGROUND_PER_DAY;
+        const isSpent = isBackground && (callsToday().counts[labeled.label] ?? 0) >= BACKGROUND_PER_DAY;
         const rest = nextCall() - performance.now();
         if (!aborted && !isSpent && rest > 0) {
             timer = setTimeout(sendWaiting, rest);
@@ -192,6 +207,8 @@ const takeTurn = (ticket, signals, isBackground) => new Promise((resolve, reject
 export async function callNexon(path, signal, { stopping, isBackground = false } = {}) {
     const ticket = ++lastTicket;
     const signals = [signal, stopping];
+    // 하루 횟수를 어느 키로 셀지 안 뒤에 줄을 선다.
+    await labelOfKey();
     const callInTurn = async () => {
         await takeTurn(ticket, signals, isBackground);
         return callOnce(path, signal);
