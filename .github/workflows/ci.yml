@@ -89,9 +89,10 @@ jobs:
         working-directory: windows
         run: dotnet publish MapleDock.App -c Release -r win-x64 --self-contained -p:RestoreLockedMode=true
 
+  # GitHub 의 Mac 기기가 모자라 시작도 못 하고 취소될 때가 많다. PR 은 기다리지 않고, main 에 병합한 뒤와 손으로 돌릴 때 본다.
   mac:
     needs: key-scan
-    if: needs.key-scan.outputs.app_changed == 'true'
+    if: needs.key-scan.outputs.app_changed == 'true' && github.event_name != 'pull_request'
     runs-on: macos-26
     timeout-minutes: 25
     steps:
