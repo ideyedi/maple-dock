@@ -1,6 +1,6 @@
 @using MapleDock.App.History
 @using MapleDock.Core.Storage
-@* 전체와 프리셋마다의 모든 날을 그려 두고, 고른 것과 보이는 줄 수는 history.js 가 맡는다. *@
+@* 전체와 프리셋마다의 모든 날을 그려 두고, 고른 것과 보이는 줄 수, 펼친 스탯은 history.js 가 맡는다. *@
 <div class="page-content" data-page="history">
     <CharacterBanner Basic="Basic" />
     <div class="history scroll">
@@ -46,7 +46,7 @@
                                 </ul>
                             </div>
                         }
-                        @foreach (var note in new[] { summary.SkippedText, view.MissingText, HistorySummary.Note }.OfType<string>())
+                        @foreach (var note in new[] { summary.SkippedText, view.MissingText, view.OutdatedText, HistorySummary.Note }.OfType<string>())
                         {
                             <p class="muted">@note</p>
                         }
@@ -75,6 +75,7 @@
                 </ol>
             }
             <button type="button" class="more-days" hidden></button>
+            <template><p class="muted">@DayRowModel.StatsNote</p></template>
         }
     </div>
     <ExperienceBar Basic="Basic" />
@@ -88,13 +89,15 @@
     public required HistoryModel Model { get; set; }
 
     /// <summary>전체나 한 프리셋을 골랐을 때 보일 것.</summary>
-    private (int? Preset, HistorySummary? Summary, string? MissingText, IReadOnlyList<DayRowModel> Rows) View(int? preset)
+    private (int? Preset, HistorySummary? Summary, string? MissingText, string? OutdatedText, IReadOnlyList<DayRowModel> Rows) View(int? preset)
     {
         var logs = DayLog.ForPreset(Model.Logs, preset);
+        int CountOf(IReadOnlySet<GameDate> dates) => logs.Count(log => dates.Contains(log.Record.Date) && (preset is null || log.Record.Preset == preset));
         return (
             preset,
             HistorySummary.From(logs, preset),
-            HistorySummary.MissingText(logs.Count(log => Model.Missing.Contains(log.Record.Date) && (preset is null || log.Record.Preset == preset))),
+            HistorySummary.MissingText(CountOf(Model.Missing)),
+            HistoryModel.OutdatedText(CountOf(Model.Outdated)),
             [.. logs.Select(log => DayRowModel.From(log, preset, Model.IsCut))]);
     }
 
@@ -150,7 +153,18 @@
                     }
                 </ul>
             }
+            @if (row.HasStats)
+            {
+                <details data-stats="@StatsOf(row)"><summary>@row.StatsTitle</summary></details>
+            }
+            @if (row.HasNoStatsText)
+            {
+                <p class="muted">@row.NoStatsText</p>
+            }
         </li>;
+
+    /// <summary>펼칠 때 history.js 가 그린다. 몇 년치를 모두 그려 두면 조각이 커져, 한꺼번에 여럿이 열 때 메모리가 모자란다.</summary>
+    private static string StatsOf(DayRowModel row) => string.Join('|', row.Stats.Select(stat => $"{stat.Label};{stat.Text};{stat.ChangeText}"));
 
     /// <summary>데스크톱의 ThemeBrushes.Change 와 같다.</summary>
     private static string ColorOf(long change) => change switch { > 0 => "gain", < 0 => "loss", _ => "secondary" };

@@ -32,6 +32,9 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
 
     private static JsonObject Weapon(string name, int star) => new() { ["item_equipment_slot"] = "무기", ["item_name"] = name, ["starforce"] = $"{star}" };
 
+    private static JsonArray Stats(params (string Name, string Value)[] stats) =>
+        new([.. stats.Select(stat => new JsonObject { ["stat_name"] = stat.Name, ["stat_value"] = stat.Value })]);
+
     private static JsonObject Without(JsonObject day, params string[] names)
     {
         foreach (var name in names) day.Remove(name);
@@ -75,8 +78,8 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         JsonObject[] days =
         [
             Saved(0, day => day["character_hexa_stat_core_4"]![0]!["main_stat_level"] = 9),
-            Saved(1, day => { day["final_stat"]![0]!["stat_value"] = "125000000"; day["symbol"]![0]!["symbol_level"] = 19; }),
-            Saved(2, day => day["item_equipment_preset_2"]![0]!["additional_potential_option_3"] = "공격력 +99"),
+            Saved(1, day => { day["final_stat"]![0]!["stat_value"] = "125000000"; day["symbol"]![0]!["symbol_level"] = 19; day["stats"]![2]!["stat_value"] = "45000"; }),
+            Saved(2, day => { day["item_equipment_preset_2"]![0]!["additional_potential_option_3"] = "공격력 +99"; day["item_equipment_preset_1"]![0]!["item_add_option"]!["str"] = "45"; }),
             // 풀리지 않는 장비, 비어 온 날, 받지 않은 심볼·HEXA.
             Saved(4, day => day["item_equipment_preset_1"] = new JsonArray(new JsonObject { ["item_name"] = "자리가 없는 장비" })),
             new JsonObject { ["date"] = Latest.AddDays(-5).ToString(), ["character_level"] = null, ["final_stat"] = null, ["preset_no"] = null, ["item_equipment_preset_1"] = null },
@@ -94,7 +97,7 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
             T? Value<T>(Func<JsonElement, T> read) => JsonReading.ParseOrDefault(Encoding.UTF8.GetBytes(day.ToJsonString()), read);
             var (level, rate) = Value(DaySummary.Level);
             var (preset, gear) = Value(DaySummary.Gear);
-            return new DayState(new DailyRecord(date, level, rate, Value(DaySummary.CombatPower), preset), gear, Value(LevelText.Symbols), Value(LevelText.Cores), Value(LevelText.Stats));
+            return new DayState(new DailyRecord(date, level, rate, Value(DaySummary.CombatPower), preset), gear, Value(LevelText.Symbols), Value(LevelText.Cores), Value(LevelText.Stats), Value(json => StatText.Read(json, "stats")));
         }).ToList();
 
         var logs = Read(Pack(days))!.Logs;
@@ -102,6 +105,8 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         Assert.Equal([1, 1, 0, 0, 0, 0, 0], logs.Select(log => log.Symbols.Count));
         Assert.Contains(logs, log => log.Gear.Count > 0);
         Assert.Contains(logs, log => log.Hexa.Count > 0);
+        Assert.Contains(logs, log => log.Gain?.Stats is [{ Name: "INT", Before: 45360, After: 45000 }]);
+        Assert.Contains(logs, log => log.Gear.Any(change => change is { Before.Additional: "STR +45, 올스탯 +3%", After.Additional: "STR +30, 올스탯 +3%" }));
         // 차례는 상관없다.
         Assert.Equal(JsonSerializer.Serialize(logs), JsonSerializer.Serialize(Read(Pack(days.Reverse()))!.Logs));
     }
@@ -129,6 +134,66 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         Assert.Contains("5000 프리셋 2의 첫 기록 적용 프리셋 1 → 2", rows);
         // 적용하지 않은 날은 그 프리셋의 장비가 바뀐 것만 보이고 전투력은 비운다.
         Assert.EndsWith("- 프리셋 1 적용 중 무기 사냥 지팡이 ★5 → ★6 스타포스 5 → 6 프리셋 2", Shown(text, "ol", 2));
+    }
+
+    /// <summary>windows 의 HistoryModelTests 와 같은 자료다.</summary>
+    [Fact]
+    public async Task 달라진_스탯과_추가옵션을_데스크톱과_같게_적는다()
+    {
+        static JsonObject Saved(int daysAgo, int? preset, int power, string options, int ring, params (string Name, string Value)[] stats)
+        {
+            var day = Day(daysAgo, power: power, preset: preset);
+            day["stats"] = Stats(stats);
+            day["item_equipment_preset_1"] = new JsonArray(new JsonObject { ["item_equipment_slot"] = "반지1", ["item_name"] = "반지", ["item_add_option"] = JsonNode.Parse(options), ["special_ring_level"] = ring });
+            return day;
+        }
+        const string bonus = """{"str":"30","all_stat":"3"}""";
+        var (response, text) = await PostDays(
+            Saved(0, 1, 1150, bonus, 4, ("STR", "40500")),
+            Saved(1, null, 500, bonus, 4, ("STR", "9")),
+            Saved(2, 2, 400, bonus, 4, ("STR", "9")),
+            Saved(3, 1, 1100, bonus, 4, ("데미지", "47.50"), ("재사용 대기시간 감소 (초)", "3"), ("HP", "1244567"), ("STR", "40500")),
+            Saved(4, 1, 1000, "{}", 3, ("STR", "40000"), ("HP", "1234567"), ("데미지", "50.00"), ("재사용 대기시간 감소 (초)", "1")));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.DoesNotMatch(InlineCode, text);
+        var rows = Shown(text, "ol", null);
+        Assert.Contains("반지1 반지 추가옵션 없음 → STR +30, 올스탯 +3% 특수 반지 레벨 3 → 4 전투력 +100 프리셋 1 달라진 스탯 4개", rows);
+        // 펼칠 때 history.js 가 그린다.
+        Assert.Contains("STR;40,000 → 40,500;+500|HP;123만 4567 → 124만 4567;+10,000|데미지;50% → 47.5%;-2.5%p|재사용 대기시간 감소;1초 → 3초;+2초", Values(text, "data-stats=\"([^\"]*)\""));
+        Assert.Contains("<template><p class=\"muted\">조회할 때 걸려 있던 버프가 섞일 수 있어, 모두 성장한 값은 아닐 수 있습니다.</p></template>", text);
+        Assert.Contains($"전투력과 스탯은 {Latest.AddDays(-3).ShortText()} 기록과 비교 견준 스탯은 그대로입니다.", rows);
+        Assert.Contains("프리셋을 몰라 스탯을 견주지 않았습니다.", rows);
+        Assert.Contains("앞 기록과 프리셋이 달라 스탯을 견주지 않았습니다.", rows);
+        Assert.Contains("Text=\"{x:Static history:DayRowModel.StatsNote}\"", Fixture("HistoryView.axaml"));
+    }
+
+    [Fact]
+    public async Task 스탯과_추가옵션이_없는_옛_줄은_가진_것만_견주고_다시_받는_법을_알린다()
+    {
+        static JsonObject Outdated(JsonObject day)
+        {
+            day["outdated"] = true;
+            return day;
+        }
+        static JsonObject Fresh(JsonObject day)
+        {
+            day["stats"] = Stats(("STR", $"{day["date"]}"[^1..]));
+            day["item_equipment_preset_1"]![0]!["item_add_option"] = new JsonObject { ["str"] = "30" };
+            return day;
+        }
+        var (response, text) = await PostDays(Fresh(Day(0, power: 1300)), Fresh(Day(1, power: 1200)), Outdated(Day(2, power: 1100, star: 18)), Outdated(Day(3)), Outdated(Day(4)));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        // 전투력이 그대로인 가장 앞 날은 다시 받지 않는다.
+        Assert.Contains("2일은 예전에 받은 기록이라 스탯과 추가옵션을 견주지 못했고, 추가옵션은 원인에서 빠졌을 수 있습니다. 성장 탭의 기록 채우기로 다시 받으면 보입니다.", Shown(text, "section", null));
+        var rows = Shown(text, "ol", null);
+        Assert.Equal(1, Regex.Count(rows, "달라진 스탯 1개"));
+        Assert.DoesNotContain("추가옵션", rows);
+        // 전투력, 레벨, 스타포스는 그대로 보인다.
+        Assert.Contains("Lv. 270 12.5% 1100 +100 (+10.0%) 무기 시험 지팡이 ★17 → ★18 스타포스 17 → 18 전투력 +100", rows);
+        Assert.DoesNotContain("예전에 받은", (await PostDays(Fresh(Day(0, power: 1300)), Fresh(Day(1)))).Text);
+        // 프리셋을 바꿨다 돌아온 날과 견준 앞 기록도 센다.
+        (_, text) = await PostDays(Outdated(Day(0, power: 1300)), Fresh(Day(1, power: 5000, preset: 2)), Outdated(Day(2)));
+        Assert.Contains(" 2일은 예전에 받은 기록이라", Shown(text, "section", null));
     }
 
     /// <summary>한 프리셋(전체면 null)의 요약이나 날짜 줄에 보이는 글. 버튼은 뺀다.</summary>

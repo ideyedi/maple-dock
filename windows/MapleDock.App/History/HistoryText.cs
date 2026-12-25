@@ -1,3 +1,5 @@
+using System.Globalization;
+using MapleDock.App.Overview;
 using MapleDock.App.Shared;
 using MapleDock.Core.Models;
 using MapleDock.Core.Storage;
@@ -12,6 +14,10 @@ internal sealed record ChangeLineModel(string Label, string Title, IReadOnlyList
     public bool HasPresetText => PresetText.Length > 0;
     public bool HasPowerText => PowerText.Length > 0;
 }
+
+/// <summary>달라진 스탯 하나. "STR", "40,000 → 40,500", "+500".</summary>
+/// <param name="Delta">글자색을 고를 값.</param>
+internal sealed record StatLineModel(string Label, string Text, string ChangeText, long Delta);
 
 /// <summary>원인 하나로 달라진 전투력.</summary>
 internal sealed record PowerShareModel(string Caption, string Text);
@@ -83,6 +89,18 @@ internal sealed class DayRowModel
     public required IReadOnlyList<ChangeLineModel> Changes { get; init; }
     /// <summary>앞 기록과 달라진 것이 하나라도 있는 날.</summary>
     public required bool HasChange { get; init; }
+    /// <summary>전투력이 달라진 날에, 전투력을 견준 기록보다 달라진 스탯. 펼쳐야 보인다.</summary>
+    public required IReadOnlyList<StatLineModel> Stats { get; init; }
+    /// <summary>전투력이 달라졌는데 보일 스탯이 없는 까닭.</summary>
+    public required string? NoStatsText { get; init; }
+
+    public const string StatsNote = "조회할 때 걸려 있던 버프가 섞일 수 있어, 모두 성장한 값은 아닐 수 있습니다.";
+
+    public string StatsTitle => $"달라진 스탯 {Stats.Count}개";
+    public bool HasStats => Stats.Count > 0;
+    /// <summary>스탯을 펼쳐 두었다. 줄을 더 보여도 남는다.</summary>
+    public bool ShowsStats { get; set; }
+    public bool HasNoStatsText => NoStatsText is not null;
 
     public bool HasPowerChange => PowerChange is not null;
     public bool HasCause => CauseText is not null;
@@ -112,7 +130,7 @@ internal sealed class DayRowModel
             if (!isCut) gaps.Add("첫 기록");
         }
         else if (log.Previous.Date.AddDays(1) != record.Date) gaps.Add($"{log.Previous.Date.ShortText()} 기록과 비교");
-        if (gain is not null && log.SkipsForPower) gaps.Add($"전투력은 {log.PowerSince?.ShortText()} 기록과 비교");
+        if (gain is not null && log.SkipsForPower) gaps.Add($"{(gain.Stats is null ? "전투력은" : "전투력과 스탯은")} {log.PowerSince?.ShortText()} 기록과 비교");
 
         // 달라진 까닭이 하나뿐이고 그것이 이날의 줄에 있으면, 달라진 전투력을 그 줄에 붙인다. 여럿이면 어느 것의 몫인지 가를 수 없다.
         // 더 앞의 기록과 견준 날의 변경은 이날의 줄과 다른 것이라 붙지 않고 머리줄에 나온다.
@@ -128,6 +146,13 @@ internal sealed class DayRowModel
         string? noGain = record.Preset is not { } applied ? null
             : preset is not null && applied != preset ? $"프리셋 {applied} 적용 중"
             : record.CombatPower is not null && log.PowerSince is null && log.Previous is not null && !isCut ? $"프리셋 {applied}의 첫 기록"
+            : null;
+
+        // 전투력이 달라졌는데 스탯을 보일 수 없는 까닭. 스탯을 받지 않은 날은 까닭도 모르므로 적지 않는다.
+        string? noStats = gain is not null ? gain.Stats is [] ? "견준 스탯은 그대로입니다." : null
+            : log.PowerSince is not null || log.Previous is not { CombatPower: { } oldPower } || record.CombatPower is not { } power || oldPower == power ? null
+            : record.Preset is null || log.Previous.Preset is null ? "프리셋을 몰라 스탯을 견주지 않았습니다."
+            : presetChange is not null ? "앞 기록과 프리셋이 달라 스탯을 견주지 않았습니다."
             : null;
 
         return new DayRowModel
@@ -150,7 +175,20 @@ internal sealed class DayRowModel
             ],
             HasChange = gain is not null || log.Gear.Count > 0 || log.Symbols.Count > 0 || log.Hexa.Count > 0 || presetChange is not null
                 || (log.Previous?.Level is { } before && record.Level is { } after && before != after),
+            Stats = [.. (gain?.Stats ?? []).Select(ToStatLine)],
+            NoStatsText = noStats,
         };
+    }
+
+    private static StatLineModel ToStatLine(StatChange change)
+    {
+        var delta = change.After - change.Before;
+        return new StatLineModel(
+            change.Name, $"{Text(change.Before, change.Unit)} → {Text(change.After, change.Unit)}",
+            // 비율끼리의 차이는 %p 다.
+            (delta > 0 ? "+" : "-") + Text(Math.Abs(delta), change.Unit == "%" ? "%p" : change.Unit), Math.Sign(delta));
+
+        static string Text(decimal value, string unit) => StatGroup.Text(value.ToString(CultureInfo.InvariantCulture), unit);
     }
 
     private static ChangeLineModel ToGearLine(GearChange change, PowerGain? gain)
@@ -159,8 +197,10 @@ internal sealed class DayRowModel
         if (change.Before is { } b && change.After is { } a && b.Name == a.Name)
         {
             if (b.Starforce != a.Starforce) details.Add($"스타포스 {b.Starforce} → {a.Starforce}");
+            if (b.Additional is { } old && a.Additional is { } current && old != current) details.Add($"추가옵션 {OrNone(old)} → {OrNone(current)}");
             AddPotentialDiff(details, "잠재능력", b.Potential, a.Potential);
             AddPotentialDiff(details, "에디셔널", b.AdditionalPotential, a.AdditionalPotential);
+            if (b.SpecialRingLevel is { } low && a.SpecialRingLevel is { } high && low != high) details.Add($"특수 반지 레벨 {low} → {high}");
         }
 
         var presetText = change.Presets.Count < 3
@@ -170,6 +210,8 @@ internal sealed class DayRowModel
         return new ChangeLineModel(
             change.Slot, PowerWording.Title(change), details, presetText,
             gain is null ? "" : $"전투력 {PowerWording.Signed(gain.Change)}", gain?.Change ?? 0);
+
+        static string OrNone(string options) => options.Length == 0 ? "없음" : options;
     }
 
     private static ChangeLineModel ToLevelLine(string label, LevelChange change, PowerGain? gain) => new(

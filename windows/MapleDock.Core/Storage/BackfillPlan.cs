@@ -37,7 +37,7 @@ public sealed partial class SnapshotStore
         Interlocked.Increment(ref recordRevision);
     });
 
-    public Task<BackfillPlan> BackfillPlanAsync(string ocid, GameDate first, GameDate last, GameDate? today = null) => Run(() =>
+    public Task<BackfillPlan> BackfillPlanAsync(string ocid, GameDate first, GameDate last, GameDate? today = null) => RunSummarized(Records, ocid, () =>
     {
         var saved = database.Rows(
             $"SELECT date, COUNT(*) FROM record WHERE ocid = $ocid AND resource IN ({string.Join(", ", Backfilled.Select((_, i) => $"$r{i}"))}) GROUP BY date",

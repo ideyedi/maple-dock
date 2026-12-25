@@ -61,8 +61,8 @@ async function run(days, { planned = [], each = () => {} } = {}) {
     const seen = [], ended = [], rejected = [];
     const filling = fill({ ocid: OCID, basic: "{}", range: "30", plan: { days, details: planned } }, {
         onProgress: () => {
-            const { isDetail, finished, total } = currentFill();
-            seen.push(`${isDetail ? "심볼·HEXA " : ""}${finished}/${total}`);
+            const { title, finished, total } = currentFill();
+            seen.push(`${title} ${finished}/${total}`.trim());
             each(finished);
         },
         onEnd: ocid => ended.push(ocid),
@@ -83,17 +83,63 @@ test("없는 값은 0 이 아니라 null 로 남아, 받은 것과 받지 않은
     assert.deepEqual(shrink("basic", "{}"), { character_level: null, character_exp_rate: null });
     assert.deepEqual(shrink("symbol-equipment", '{"symbol":null}'), { symbol: null });
     assert.deepEqual(shrink("hexamatrix", '{"character_hexa_core_equipment":[{"hexa_core_name":"가"},null]}'), { character_hexa_core_equipment: [{ hexa_core_name: "가", hexa_core_level: null }] });
-    assert.deepEqual(shrink("stat", '{"final_stat":["전투력"]}'), { final_stat: null });
+    assert.deepEqual(shrink("stat", '{"final_stat":["전투력"]}'), { final_stat: null, stats: null });
 });
 
-test("성장 조각에는 장비와 이름표를 보내지 않는다", () => {
+test("성장 조각에는 장비와 이름표, 전투력 밖의 스탯을 보내지 않는다", () => {
     const sent = JSON.parse(growthOf([{ label: LABEL, date: "2026-12-20", received: 1, ...row, symbol: null, character_hexa_core_equipment: undefined }, { label: LABEL, date: "2026-12-01", received: 1, absent: true }]));
     assert.deepEqual(sent, [
-        { date: "2026-12-20", character_level: 271, character_exp_rate: "45.678", final_stat: row.final_stat, preset_no: 2, details: ["symbol-equipment", "hexamatrix", "hexamatrix-stat"] },
+        { date: "2026-12-20", character_level: 271, character_exp_rate: "45.678", final_stat: [{ stat_name: "전투력", stat_value: "123456789" }], preset_no: 2, details: ["symbol-equipment", "hexamatrix", "hexamatrix-stat"] },
         { date: "2026-12-01", details: [], absent: true },
     ]);
     const { symbol, character_hexa_stat_core, ...partly } = row;
     assert.deepEqual(JSON.parse(growthOf([partly]))[0].details, ["hexamatrix"]);
+});
+
+/** 스탯과 추가옵션을 남기기 전의 줄. */
+const outdated = change => {
+    const { stats, ...kept } = row, old = items => items.map(({ item_add_option, special_ring_level, ...item }) => item);
+    return { label: LABEL, received: Date.now(), ...kept, item_equipment_preset_1: old(row.item_equipment_preset_1), item_equipment_preset_2: old(row.item_equipment_preset_2), ...change };
+};
+
+test("스탯과 추가옵션이 없는 옛 줄은 두 조각에 모두 알리고 가진 값은 그대로 보낸다", () => {
+    const days = [outdated({ date: "2026-12-20" }), { label: LABEL, date: "2026-12-21", received: 1, ...row }, outdated({ date: "2026-12-22", item_equipment_preset_1: null, item_equipment_preset_2: [] })];
+    const { days: packed } = unpack(pack(days)), sent = JSON.parse(growthOf(days));
+    assert.deepEqual(sent.map(day => day.outdated), [true, undefined, true]);
+    assert.deepEqual(packed.map(day => day.outdated), [true, undefined, true]);
+    assert.deepEqual([sent[0].final_stat, sent[0].character_level, packed[2].item_equipment_preset_2], [days[0].final_stat, 271, days[0].item_equipment_preset_2]);
+    // 깨진 줄 하나 때문에 탭이 열리지 않는 일이 없게 한다.
+    assert.equal(JSON.parse(growthOf([outdated({ item_equipment_preset_1: [null, 1] })]))[0].outdated, true);
+});
+
+test("옛 줄은 스탯과 장비만 다시 받고, 받은 때와 심볼은 그대로 둔다", async () => {
+    const received = Date.now() - 1_000_000;
+    await putDay(outdated({ date: "2026-12-22", received, symbol: [] }));
+    await putDay({ label: LABEL, date: "2026-12-21", received, ...row });
+    details = "2026-12-22 stat item-equipment symbol-equipment,2026-12-21 stat item-equipment";
+    const { seen } = await run([], { planned: [["2026-12-22", "stat", "item-equipment"], ["2026-12-21", "stat", "item-equipment"]] });
+    // 화면을 그린 뒤에 다시 받은 줄은 또 부르지 않는다.
+    assert.deepEqual(calls, ["2026-12-22 stat", "2026-12-22 item-equipment"]);
+    assert.deepEqual([seen[0], seen.at(-1)], ["스탯·추가옵션 0/2", "스탯·추가옵션 2/2"]);
+    const day = await readDay(LABEL, "2026-12-22");
+    assert.deepEqual([day.received, day.symbol, day.stats, day.item_equipment_preset_1], [received, [], row.stats, row.item_equipment_preset_1]);
+    assert.equal(JSON.parse(await readGrowth(OCID))[1].outdated, undefined);
+});
+
+test("다시 받은 것이 비어 오면 앞의 값을 두고, 받은 날로 본다", async () => {
+    const before = outdated({ date: "2026-12-22" });
+    await putDay(before);
+    details = "2026-12-22 stat item-equipment";
+    const { stat, "item-equipment": gear } = responses;
+    Object.assign(responses, { stat: { final_stat: null }, "item-equipment": { preset_no: null, item_equipment_preset_1: [], item_equipment_preset_2: null } });
+    try {
+        await run([], { planned: [["2026-12-22", "stat", "item-equipment"]] });
+        await run([], { planned: [["2026-12-22", "stat", "item-equipment"]] });
+    } finally {
+        Object.assign(responses, { stat, "item-equipment": gear });
+    }
+    assert.deepEqual(await readDay(LABEL, "2026-12-22"), { ...before, stats: null });
+    assert.deepEqual(calls, ["2026-12-22 stat", "2026-12-22 item-equipment"]);
 });
 
 /** 묶은 것을 서버처럼 되돌린다. */

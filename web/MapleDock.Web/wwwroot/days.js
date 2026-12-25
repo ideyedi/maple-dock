@@ -1,7 +1,7 @@
 // 날짜별 기록을 이 브라우저(IndexedDB)에 둔다. 저장을 아는 곳은 이 파일뿐이다. 캐릭터는 이름표(choices.js 의 labelOf)로만 가리고 키, ocid, 이름은 넣지 않는다.
 
 const STORE = "days";
-/** 줄에 남기는 필드(records.js)를 바꾸면 올린다. 줄인 줄에서는 새 값을 되살릴 수 없어 비우고 다시 받는다. */
+/** 올리면 모든 줄을 비운다. 남기는 필드(records.js)를 더하는 것으로는 올리지 않는다. 방문자가 호출을 써서 받은 것이고, Core 는 없는 값을 모르는 것으로 본다. */
 const VERSION = 1;
 /** 넥슨은 받은 자료를 30일 안에 갱신하도록 요구한다. */
 const PERIOD = 30 * 24 * 60 * 60 * 1000;
@@ -73,16 +73,17 @@ export async function readDay(label, date) {
     return saved && isUsable(saved) ? saved : undefined;
 }
 
-/** 다른 창이 그사이 같은 날에 더해 둔 것은 남긴다. */
-export async function putDay(day) {
+/** 한 줄을 쓴다. 더 받은 것이면 그것만 day 로, 받기 전에 읽어 둔 줄을 before 로 넘긴다. 다른 창이 그사이 같은 날에 써 둔 것은 before 보다 앞선다. */
+export async function putDay(day, before) {
+    const added = { ...unsaved.get(keyOf(day)), ...day };
     try {
         await run("readwrite", store => {
-            store.get([day.label, day.date]).onsuccess = ({ target: { result: saved } }) => store.put({ ...saved && isUsable(saved) ? saved : {}, ...day });
+            store.get([day.label, day.date]).onsuccess = ({ target: { result: saved } }) => store.put({ ...before, ...saved && isUsable(saved) ? saved : {}, ...added });
         });
         unsaved.delete(keyOf(day));
     } catch {
         // 저장소가 막혔거나 가득 찼다.
-        unsaved.set(keyOf(day), day);
+        unsaved.set(keyOf(day), { ...before, ...added });
     }
 }
 

@@ -22,6 +22,9 @@ public sealed record Guide(string Title, string? Text = null, GuideArt Art = Gui
     public static Guide Offline(ICommand retry) => new(
         "연결하지 못했습니다", "네트워크를 확인하고 다시 받아 주세요.", GuideArt.Offline, new GuideAction("다시 받기", retry));
 
+    /// <summary>새 버전에서 처음 열어, 저장된 기록에서 보일 값을 다시 뽑는 동안의 안내.</summary>
+    public static Guide Rebuilding { get; } = new("기록을 정리하는 중입니다", "앱이 새로워져 저장된 기록을 다시 읽고 있습니다. 한 번만 하고, 새로 받지는 않습니다.");
+
     /// <summary>키가 없어 부를 수 없을 때의 안내. 키가 있으면 null.</summary>
     public static Guide? ForKey(KeyState state) => state switch
     {

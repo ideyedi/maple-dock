@@ -31,7 +31,7 @@ internal static class Fragments
 
     /// <summary>기록 탭은 날마다의 장비를 보내 따로 정한다. 이틀에 한 곳씩 바뀐 3년치가 1.3MB 다. 넘는 날은 records.js 가 빼고 보낸다.
     /// 본문이 4MiB 면 한꺼번에 넷을 그리다 메모리(512MB)가 모자랐다.</summary>
-    public const int MaxRecordsBody = 2 * MaxBody, MaxRecordsObjects = 10_000, MaxRecordsEscapes = 60_000;
+    public const int MaxRecordsBody = 2 * MaxBody, MaxRecordsObjects = 20_000, MaxRecordsEscapes = 60_000;
 
     public static void MapFragments(this IEndpointRouteBuilder app)
     {

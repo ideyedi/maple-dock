@@ -204,11 +204,25 @@ internal sealed partial class MainModel : ObservableObject
         if (Detail == enhancement) _ = enhancement.LoadAsync();
         if (Detail == news) _ = news.LoadAsync();
         if (access.KeyState == KeyState.Ready && Library.Characters.Count == 0) await Library.SyncAccountAsync();
+        _ = RebuildSummariesAsync();
         if (selected is null)
         {
             Selected = RowFor(settings.MainCharacterOcid) is { Character.IsHidden: false } main ? main : Items.FirstOrDefault(item => !item.Character.IsHidden);
         }
         await RefreshOutdatedAsync(at);
+    }
+
+    /// <summary>앱이 새로워져 다시 만들 요약이 있으면 뒤에서 만들어 둔다.</summary>
+    private async Task RebuildSummariesAsync()
+    {
+        try
+        {
+            await store.RebuildSummariesAsync();
+        }
+        catch (Exception)
+        {
+            // 남은 것은 성장·기록을 열 때 이어서 하고, 그때도 실패하면 거기서 알린다.
+        }
     }
 
     /// <summary>켜 둔 채 날짜가 바뀌었거나 오늘 갱신을 끝내지 못했으면 다시 한다. 창이 가끔 부른다.</summary>

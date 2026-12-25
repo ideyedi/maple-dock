@@ -90,6 +90,25 @@ export function recordOf(name, daysAgo, presets) {
     }[name];
 }
 
+const CHANGES = [
+    [250, 98_000_000, 17, "유니크", "낡은 모자", 1], [250, 98_000_000, 17, "유니크", "낡은 모자", 1], [250, 104_500_000, 18, "유니크", "낡은 모자", 1], [251, 105_100_000, 18, "유니크", "낡은 모자", 1], [251, 105_100_000, 18, "유니크", "낡은 모자", 1],
+    [251, 112_800_000, 18, "레전드리", "새 모자", 1], [251, 61_000_000, 18, "레전드리", "새 모자", 2], [251, 112_800_000, 18, "레전드리", "새 모자", 1], [251, 113_400_000, 18, "레전드리", "새 모자", 1], [252, 123_456_780, 19, "레전드리", "새 모자", 1],
+];
+/** 스탯과 추가옵션이 바뀌는 열흘. 그 앞은 undefined 다. 데스크톱 그림과 견주려고 ScreenCaptures.cs 의 SeedHistory 와 같게 둔다. */
+export function changeOf(name, daysAgo) {
+    const at = CHANGES.length - 1 - daysAgo;
+    if (at < 0) return undefined;
+    const [level, power, star, grade, hat, preset] = CHANGES[at], isLate = at >= 8;
+    const item = (slot, name, star, grade) => ({ item_equipment_slot: slot, item_name: name, starforce: String(star), item_add_option: { str: "0", int: isLate ? "45" : "30", magic_power: "5", all_stat: "3" }, special_ring_level: slot !== "반지1" ? 0 : isLate ? 4 : 3, potential_option_grade: grade, potential_option_1: "INT +12%", potential_option_2: "INT +9%" });
+    const stats = { "전투력": power, "INT": Math.floor(power / 2500), "LUK": 4000 + at * 12, "HP": 1_050_000 + at * 2400, "마력": 4200 + star * 10, "보스 몬스터 데미지": `${300 + star}.00`, "크리티컬 데미지": at === 9 ? "82.50" : "85.00", "방어율 무시": 90 + star / 10, "메소 획득량": at };
+    return {
+        "basic": { character_level: level, character_exp_rate: `${40 + at}.500` },
+        "stat": { final_stat: Object.entries(stats).map(([name, value]) => ({ stat_name: name, stat_value: String(value) })) },
+        "item-equipment": { preset_no: preset, item_equipment_preset_1: [item("무기", "시험 지팡이", star, grade), item("모자", hat, 17, "유니크"), item("반지1", "시험 특수 반지", 0, "유니크")], item_equipment_preset_2: [item("무기", "사냥 지팡이", 12, "에픽")], item_equipment_preset_3: null },
+        "symbol-equipment": { symbol: [{ symbol_name: "아케인심볼 : 시험 지역", symbol_level: at >= 8 ? 13 : 12 }] },
+    }[name];
+}
+
 /** 자료의 이름은 character.js 가 쓰는 것이다. 여기에 없으면 undefined. */
 export function sampleOf(name, index) {
     if (name in SAMPLES) return SAMPLES[name](index === 0, index === 3);
