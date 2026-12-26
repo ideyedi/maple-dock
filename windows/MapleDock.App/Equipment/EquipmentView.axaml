@@ -204,6 +204,11 @@
               </ItemsControl>
             </StackPanel>
 
+            <WrapPanel ItemSpacing="8" IsVisible="{Binding HasAdditionalGrade}">
+              <TextBlock FontWeight="SemiBold" Foreground="{StaticResource AdditionalOptionBrush}" Text="{Binding AdditionalGrade.Title}" VerticalAlignment="Center" />
+              <TextBlock Classes="secondary" FontSize="12" Text="{Binding AdditionalGrade.Basis}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </WrapPanel>
+
             <TextBlock Classes="secondary" FontSize="12" Text="{Binding ExceptionalText}" TextWrapping="Wrap" IsVisible="{Binding HasExceptional}" />
 
             <Border Height="1" Background="{StaticResource LineBrush}" IsVisible="{Binding HasPotentials}" />

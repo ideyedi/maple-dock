@@ -28,6 +28,8 @@
 
 - **일정 탭이 바뀌었다:** 보스 칸이 얼굴 그림이 있는 프로필 모양이 되고(`Shared/BossArt.cs`, `SchedulerView.axaml`), "남은 보스" 필터가 생겼다.
 - **보스컷의 물약을 하나씩 고른다(2026-12-26):** 데스크톱과 웹의 일정 탭에 있다. 셈(`Potion`)과 문구(`BossCutText.PotionRules`, `PotionSource`)는 Core 에 있다. 웹의 켜고 끄는 규칙은 `scheduler.js` 에 옮겨 적었다([web-tabs/scheduler.md](web-tabs/scheduler.md#물약-고르기-2026-12-26)).
+- **장비 상세에 추가옵션이 몇급인지 적는다(2026-12-27):** 셈과 문구는 Core 의 `AdditionalGrade` 에 있고 데스크톱과 웹에 함께 넣었다. 새 직업이 생기면 `MapleImage.Jobs` 와 함께 주스탯을 더한다. 빠지면 `AdditionalGradeTests` 가 알린다.
+- **HEXA 탭에 지금까지 쓴 솔 에르다와 조각이 생겼다(2026-12-27):** 셈과 문구는 Core 의 `HexaSpending` 에 있고 데스크톱과 웹에 함께 넣었다. 새 직업이나 코어가 생기면 이름과 드는 수를 더한다.
 - **보스컷, 만료일, 일정 이름, 장비 규칙을 Core 로 옮겼다:** 이제 웹에서 써도 된다. 데스크톱의 화면은 그대로다.
   - 보스컷: `BossCutModel`(칸에 적을 말과 결과), `BossCutText`(설명과 출처), 남은 보스는 `CharacterScheduler.RemainingBosses()`. 색은 `BossVerdict` 를 보고 웹에서 정한다. 보스컷을 보이는 화면에는 `BossCutText` 의 설명과 출처를 모두 둔다. `BossCutModel` 에 넘기는 조회 시각은 적힌 시간대 그대로 보이므로, 서버에서는 한국 시각으로 바꿔 넘긴다.
   - 만료: `ItemExpiry` 의 `BadgeText`, `DateText`, `DaysLeft` 와 `ExpirationItem.Urgency`. 서버의 시간대와 관계없이 한국 시각이다.

@@ -5,6 +5,32 @@
     {
         <div class="scroll" tabindex="0" role="group" aria-label="HEXA">
             <div class="sections">
+                @if (HexaSpending.Of(Matrix) is { } spending)
+                {
+                    <section class="hexa-spending">
+                        <h3>@HexaSpending.Title</h3>
+                        <div class="panel">
+                            <div class="erda-meters">
+                                @Meter(spending.Erda)
+                                @Meter(spending.Fragments)
+                            </div>
+                            <table class="grades">
+                                <thead><tr class="secondary"><th>코어</th><th>솔 에르다</th><th>조각</th></tr></thead>
+                                <tbody>
+                                    @foreach (var row in spending.Rows)
+                                    {
+                                        <tr><th>@row.Title</th><td class="number">@row.ErdaText</td><td class="number">@row.FragmentsText</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                            <p class="secondary">@HexaSpending.Basis</p>
+                            @if (spending.HasUncounted)
+                            {
+                                <p class="secondary">@spending.UncountedText</p>
+                            }
+                        </div>
+                    </section>
+                }
                 @StatSection("적용 중인 HEXA 스탯", Stat?.ActiveCores)
                 @foreach (var group in Matrix?.GroupCores() ?? [])
                 {
@@ -80,6 +106,13 @@
                 }
             </ul>
         </section>;
+
+    private static RenderFragment Meter(ErdaMeter meter) =>
+        @<div>
+            <p class="tile-line secondary"><span>@meter.Label</span><span class="number">@meter.PercentText</span></p>
+            <p class="erda-amount number">@meter.AmountText</p>
+            <Gauge Value="meter.Progress" />
+        </div>;
 
     private static RenderFragment Line(string label, int level) =>
         @<div class="tile-line"><dt class="tile-name secondary">@label</dt><dd class="number">Lv. @level</dd></div>;

@@ -26,6 +26,9 @@ public sealed class ItemOptions
 
     public int this[ItemOption option] => values.GetValueOrDefault(option);
 
+    /// <summary>붙은 것이 하나라도 있는가.</summary>
+    public bool HasAny => values.Count > 0;
+
     internal static ItemOptions Read(JsonElement? json)
     {
         var options = new ItemOptions();

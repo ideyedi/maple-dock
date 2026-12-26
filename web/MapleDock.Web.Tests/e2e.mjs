@@ -530,6 +530,7 @@ characters[21].character_level = 248; await click("#sync"); await until(`!docume
 await show(0); await open("symbols"); ok("빈 심볼", await guide() === "장착한 심볼이 없습니다", await guide()); await open("hexa"); ok("빈 HEXA", await guide() === "활성화된 HEXA 코어가 없습니다", await guide());
 await show(5); nexon.answers = { "symbol-equipment": refuse("OPENAPI00009") }; await open("symbols"); ok("심볼을 받지 못함", await guide() === "아직 불러온 심볼이 없습니다" && await notice() !== "", await guide()); await shot("symbols-failed-1200");
 const CORES_LEFT = `document.querySelectorAll("#panel-hexa .tile").length`;
+await show(6); await open("hexa"); const spentErda = await ev(`[...document.querySelectorAll("#panel-hexa .erda-amount")].map(x => x.textContent).join("|")`); ok("쓴 솔 에르다와 조각", /^[1-9][\d,]* \/ 1,794\|[1-9][\d,]* \/ 51,553$/.test(spentErda), spentErda);
 for (const [i, title, answer, expected] of [
     [31, "준비되지 않음", refuse("OPENAPI00009"), "준비"], [32, "풀리지 않음", { body: '{"character_hexa_stat_core":1}' }, "해석하지 못"], [33, "객체가 아님", { body: "[]" }, "해석하지 못"],
     [34, "429", refuse("OPENAPI00007", 429), "호출량"], [35, "끊김", { status: 0 }, "네트워크"],

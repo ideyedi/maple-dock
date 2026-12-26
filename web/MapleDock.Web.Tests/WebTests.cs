@@ -204,6 +204,17 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     }
 
     [Fact]
+    public async Task 추가옵션이_몇급인지_적는다()
+    {
+        var gear = Gear(1, [("모자", "가", ",\"item_add_option\":{\"luk\":\"60\",\"attack_power\":\"5\",\"all_stat\":\"5\"}"), ("신발", "나", "")]);
+        var text = await Equipment(gear.Replace("{\"preset_no\"", "{\"character_class\":\"나이트로드\",\"preset_no\""));
+        Assert.Equal(["추가옵션 130급"], Values(text, "<strong class=\"additional\">([^<]*)<"));
+        Assert.Contains("LUK 1 = 1급, 공격력 1 = 4급, 올스탯 1% = 10급", text);
+        // 직업을 모르면 셀 기준이 없다.
+        Assert.DoesNotContain("additional-grade", await Equipment(gear));
+    }
+
+    [Fact]
     public async Task 봉인과_소울_잠재능력과_익셉셔널을_적는다()
     {
         var text = await Equipment(Gear(1, [("무기", "가", """

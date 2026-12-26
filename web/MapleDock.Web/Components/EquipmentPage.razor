@@ -26,7 +26,7 @@
         <div class="scroll">
             @for (var number = 0; number < same.Count; number++)
             {
-                <ItemPanel Number="number" Item="ItemDetail.From(same[number].First())" />
+                <ItemPanel Number="number" Item="ItemDetail.From(same[number].First(), Gear.Job)" />
             }
             @for (var number = 0; number < slots.Count; number++)
             {
@@ -64,10 +64,10 @@
     private static readonly int[] Presets = [1, 2, 3];
 
     /// <summary>상세에 보이는 것 전부. 모두 같은 장비는 상세를 한 번만 그린다.</summary>
-    private static object Shown(EquippedItem item)
+    private object Shown(EquippedItem item)
     {
-        var detail = ItemDetail.From(item);
-        return (detail.Name, detail.Icon, detail.Starforce, detail.Summary, detail.ExpiryText, detail.ExceptionalText,
+        var detail = ItemDetail.From(item, Gear.Job);
+        return (detail.Name, detail.Icon, detail.Starforce, detail.Summary, detail.ExpiryText, detail.ExceptionalText, detail.AdditionalGrade,
             string.Join('/', detail.Potentials.Select(part => $"{part.Title}: {string.Join(',', part.Lines)}")),
             detail.SoulName, detail.SoulOption, string.Join('/', detail.Options));
     }

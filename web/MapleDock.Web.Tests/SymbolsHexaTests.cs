@@ -111,7 +111,7 @@ public sealed class SymbolsHexaTests(WebApplicationFactory<Program> factory) : F
     {
         var text = await HexaPage(("hexamatrix-stat", Stat), ("hexamatrix", Matrix(
             ("가", 1, "공용 코어"), ("나", 29, "새 코어"), ("다", 30, "스킬 코어"), ("라", 31, "강화 코어"), ("마", 15, "마스터리 코어"), ("바", 1, "다른 코어"), ("사", 3, "스킬 코어"))));
-        Assert.Equal(["적용 중인 HEXA 스탯", "스킬 코어", "마스터리 코어", "강화 코어", "공용 코어", "기타", "프리셋 HEXA 스탯"], Values(text, "<h3>([^<]*)<"));
+        Assert.Equal(["지금까지 쓴 솔 에르다", "적용 중인 HEXA 스탯", "스킬 코어", "마스터리 코어", "강화 코어", "공용 코어", "기타", "프리셋 HEXA 스탯"], Values(text, "<h3>([^<]*)<"));
         Assert.Equal(["2개", "1개", "1개", "1개", "2개"], Values(text, "</h3><span[^>]*>([^<]*)<"));
         Assert.Equal(["다", "사", "마", "라", "가", "나", "바"], Values(text, "class=\"tile-name\" title=\"([^\"]*)\""));
     }
@@ -120,9 +120,21 @@ public sealed class SymbolsHexaTests(WebApplicationFactory<Program> factory) : F
     public async Task 만렙부터_색이_바뀌고_막대가_가득_찬다()
     {
         var text = await HexaPage(("hexamatrix", Matrix(("가", 29, "스킬 코어"), ("나", 30, "스킬 코어"), ("다", 31, "스킬 코어"))));
-        Assert.Equal(["96.67%", "100%", "100%"], Values(text, GaugeWidth));
-        Assert.Equal(["", "maxed", "maxed"], Values(text, "class=\"gauge ([^\"]*)\""));
+        Assert.Equal(["96.67%", "100%", "100%"], Values(text, GaugeWidth).Skip(2));
+        Assert.Equal(["", "maxed", "maxed"], Values(text, "class=\"gauge ([^\"]*)\"").Skip(2));
         Assert.Equal(["Lv. 30", "Lv. 31"], Values(text, "class=\"tile-level number maxed\">([^<]*)<"));
+    }
+
+    [Fact]
+    public async Task 코어에_쓴_솔_에르다와_조각을_맨_위에_모아_적는다()
+    {
+        var text = await HexaPage(("hexamatrix-stat", Stat), ("hexamatrix", Matrix(("가", 10, "스킬 코어"), ("무아지경", 1, "스킬 코어"), ("나", 30, "강화 코어"), ("다", 5, "새 코어"))));
+        Assert.Equal(["160 / 1,794", "4,203 / 51,553"], Values(text, "class=\"erda-amount number\">([^<]*)<"));
+        Assert.Equal(["8%", "8%"], Values(text, "<span class=\"number\">([0-9]+%)<"));
+        Assert.Equal(["8.92%", "8.15%"], Values(text, GaugeWidth).Take(2));
+        Assert.Contains("<tr><th>스킬 코어</th><td class=\"number\">37</td><td class=\"number\">820</td></tr>", text);
+        Assert.Contains("드는 양을 모르는 코어 1개는 빼고 셌습니다.", text);
+        Assert.DoesNotContain("지금까지 쓴 솔 에르다", await HexaPage(("hexamatrix-stat", Stat)));
     }
 
     [Fact]
@@ -134,7 +146,7 @@ public sealed class SymbolsHexaTests(WebApplicationFactory<Program> factory) : F
         });
         var text = await HexaPage(("hexamatrix", matrix));
         Assert.Equal(["이벤트 Lv. 30", "Lv. 12 · 이벤트 Lv. 30", "Lv. 15"], Values(text, "class=\"tile-level[^>]*>([^<]*)<"));
-        Assert.Equal(["100%", "100%", "50%"], Values(text, GaugeWidth));
+        Assert.Equal(["100%", "100%", "50%"], Values(text, GaugeWidth).Skip(2));
         Assert.Contains("HEXA 코어 2 / 3 만렙", (await Post("overview", Responses(("stat", Fixture("stat")), ("hexamatrix", matrix)))).Text);
     }
 

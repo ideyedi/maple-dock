@@ -144,7 +144,7 @@ internal sealed partial class EquipmentModel : ObservableObject
     {
         var items = equipment.Preset(Preset);
         var selectedItem = items.FirstOrDefault(candidate => candidate.Slot == SelectedSlot);
-        SelectedDetail = selectedItem is null ? null : ItemDetail.From(selectedItem);
+        SelectedDetail = selectedItem is null ? null : ItemDetail.From(selectedItem, equipment.Job);
         EmptyDetailText = SelectedSlot is { } slot ? ItemEquipment.EmptyText(items, slot) : "장비를 고르면 옵션이 나옵니다.";
 
         Comparisons = equipment.ComparePresets(SelectedSlot);
