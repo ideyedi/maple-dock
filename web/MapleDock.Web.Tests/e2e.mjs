@@ -232,7 +232,7 @@ ok("같은 파일을 두 번 받지 않음", new Set(first).size === first.lengt
 ok("서체 한 번", fonts.length === 1, fonts.join());
 const cached = await ev(`(async () => { const { src } = document.querySelector("script[type=module]"), read = async url => (await fetch(url, { cache: "no-store" })).headers.get("cache-control"); return JSON.stringify([await read(src), await read(src.replace(/\\/m\\/[^/]+/, "/m/0123456789abcdef"))]); })()`);
 ok("모듈은 오래 두고, 옛 폴더로 부르면 두지 않음", cached === '["max-age=31536000, immutable","no-cache"]', cached);
-ok("창을 닫으면 키가 사라진다고 적음", (await text("#key-notice")).startsWith("키는 이 브라우저에만 두고, 창을 닫으면 키도 사라집니다."));
+ok("키를 기억한다고 적음", (await text("#key-notice")).startsWith("키는 이 브라우저에만 저장하고, 다음에 열 때 그대로 씁니다."));
 ok("첫 화면은 키 입력", await ev(`${screen} === "key-setup" && document.querySelector("#save-key").disabled`));
 for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740]]) { await size(w, h); ok(`키 화면 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`key-${w}`, w === 360); }
 const small = await smallTargets(); ok("360 누르는 곳 32px", small === "", small);
@@ -269,7 +269,7 @@ await click(".hidden-toggle"); ok("펼치기", await text(".hidden-toggle") === 
 await loaded(); await shot("picker-hidden-1200");
 await click(`${card(26)} [data-action=hide]`); ok("다시 보이기", await text(".world-count") === "11명");
 ok("키보드로도 숨기기가 보임", await ev(`(() => { document.querySelector('${card(25)} .hide').focus(); return getComputedStyle(document.querySelector('${card(25)} .hide')).opacity === "1"; })()`));
-const stored = await ev("JSON.stringify(localStorage)"); ok("저장에 ocid·키 없음", !stored.includes("SECRET") && !stored.includes(KEY) && /[0-9a-f]{64}/.test(stored));
+const stored = await ev(`JSON.stringify({ ...localStorage, "api-key": "" })`); ok("키의 자리 말고는 저장에 ocid·키 없음", !stored.includes("SECRET") && !stored.includes(KEY) && /[0-9a-f]{64}/.test(stored));
 ok("우리 서버 재호출 없음", ours.filter(request => request.method === "POST").length === 1);
 
 // 캐릭터
@@ -1540,6 +1540,8 @@ nexon.mode = "OPENAPI00005"; await refresh();
 ok("거절된 키는 지우고 입력으로", await until(`${screen} === "key-setup" && document.querySelector("#key-error").textContent.includes("올바르지") && sessionStorage.length === 0 && !document.querySelector(".card")`)); await shot("key-rejected-1200");
 nexon.mode = "ok"; await submit(KEY); await until(`${screen} === "character"`); await forget();
 ok("키 지우기는 대표를 남김", await ev(`sessionStorage.length === 0 && Object.keys(localStorage).sort().join() === "calls,choices" && document.querySelector("#tools").hidden && !document.querySelector(".banner")`));
+await ev("void (window.old = true)"); await cdp("Page.reload"); await until("!window.old && document.body?.dataset.ready === ''"); ok("지운 키는 다시 열어도 돌아오지 않음", await ev(`${screen} === "key-setup"`));
+await submit(KEY); await until(`${screen} === "character"`); await idle(); await ev("sessionStorage.clear()"); await visit(); ok("새 창에서도 키를 다시 묻지 않음", await until(`${screen} === "character" && sessionStorage.getItem("api-key") !== null`)); await idle(); await forget();
 nexon.list = []; await submit(KEY); ok("캐릭터가 없음", await until(`${screen} === "no-characters" && !document.querySelector("#worlds li")`)); await loaded(); await shot("empty-1200");
 nexon.list = characters.slice(0, 5); await click("#no-characters button"); ok("한 월드면 전체 줄 없음", await until(`document.querySelectorAll("#worlds li:not([hidden])").length === 1`));
 for (let i = 0; i < 5; i++) await click(`${card(i)} [data-action=hide]`);
@@ -1563,7 +1565,7 @@ const nexonProblems = problems.filter(problem => /CORS/.test(problem)); problems
 ok("CORS 말고 오류·CSP 위반 없음", problems.length === 0, [...new Set(problems)].slice(0, 6).join("\n")); console.log(`     CORS 알림 ${nexonProblems.length}건(위에서 일부러 막은 것)`);
 
 // 스크립트가 꺼진 브라우저
-await ev("sessionStorage.clear()"); await cdp("Emulation.setScriptExecutionDisabled", { value: true }); await cdp("Page.reload"); await sleep(700);
+await ev("sessionStorage.clear(); localStorage.clear()"); await cdp("Emulation.setScriptExecutionDisabled", { value: true }); await cdp("Page.reload"); await sleep(700);
 const count = ours.length; const { root } = await cdp("DOM.getDocument"); const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "#key" });
 await cdp("DOM.focus", { nodeId }); await cdp("Input.insertText", { text: KEY }); await press("Enter", "Enter", 13, "\r"); await sleep(400);
 ok("스크립트 없이 제출해도 요청 없음", ours.length === count); await cdp("Emulation.setScriptExecutionDisabled", { value: false });
