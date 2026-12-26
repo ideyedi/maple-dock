@@ -1,5 +1,6 @@
 // 넥슨 호출의 차례와 간격과 재시도, 키와 식별자가 나가는 곳. 화면 없이 되는 데까지만 본다. node --test 로 돌린다.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { beforeEach, mock, test } from "node:test";
 import { gunzipSync } from "node:zlib";
 
@@ -17,6 +18,7 @@ const storage = () => {
     return {
         getItem: name => saved.get(name) ?? null,
         setItem: (name, value) => saved.set(name, String(value)),
+        removeItem: name => saved.delete(name),
         clear: () => saved.clear(),
         text: () => JSON.stringify([...saved]),
     };
@@ -431,7 +433,7 @@ test("하루 횟수는 키마다 세고, 같은 키를 다시 넣으면 이어�
     await useKey("first-key");
     await assert.rejects(call(undefined, { isBackground: true }), error => error.isDailyLimit);
     assert.equal(await dailyCount(), 970);
-    assert.ok(!/first|another/.test(localStorage.text()));
+    assert.ok(!/first|another/.test(localStorage.getItem("calls")));
 });
 
 test("이름표 없이 저장된 옛 횟수는 지금 키의 것으로 본다", async () => {
@@ -542,6 +544,7 @@ test("다시 부르기를 기다리는 사이에 키를 지우면 보내지 않�
     assert.equal(hasKey(), false);
     assert.equal(names(), "abc");
     assert.equal(sessionStorage.text(), "[]");
+    assert.equal(localStorage.getItem("api-key"), null);
 });
 
 /** 이름마다 걸리는 시간(ms)과 오류. 온 차례와 그린 차례를 적는다. */
@@ -699,6 +702,34 @@ test("키를 저장하지 못하면 까닭을 알린다", () => {
     Object.defineProperty(globalThis, "sessionStorage", { configurable: true, writable: true, value: storage() });
 });
 
+test("다음에 여는 창은 기억해 둔 키를 이어받고, 지운 키는 돌아오지 않는다", async () => {
+    // 첫 그리기 전에 도는 스크립트라 모듈이 아니다. 창을 새로 연 것처럼 한 번씩 돌린다.
+    const script = await readFile(new URL("../MapleDock.Web/wwwroot/stored-key.js", import.meta.url), "utf8");
+    const openWindow = () => {
+        globalThis.sessionStorage = storage();
+        let isShown;
+        new Function("document", script)({ documentElement: { classList: { toggle: (_, isOn) => isShown = isOn } } });
+        assert.equal(isShown, hasKey());
+        return sessionStorage.getItem("api-key");
+    };
+    assert.equal(openWindow(), KEY);
+    removeKey();
+    assert.equal(openWindow(), null);
+    saveKey(KEY);
+    // 다른 창에서 새 키로 바꾼 뒤에 이 창의 옛 키를 지워도 새 키는 남는다.
+    localStorage.setItem("api-key", "another-key");
+    removeKey();
+    assert.equal(openWindow(), "another-key");
+    // 기억하지 못하는 브라우저에서는 그 창에서만 쓴다.
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, get() { throw new Error("막힘"); } });
+    assert.equal(openWindow(), null);
+    saveKey(KEY);
+    assert.equal(hasKey(), true);
+    removeKey();
+    assert.equal(hasKey(), false);
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storage() });
+});
+
 test("키는 넥슨으로 가는 요청의 머리글에만 있다", async () => {
     replies = [OVER_LIMIT];
     const called = call();
@@ -738,14 +769,15 @@ test("다른 창에 알리는 이름표에 키가 드러나지 않는다", async
     assert.notEqual(await labelOfKey(), label);
 });
 
-test("localStorage 에 키와 ocid 가 남지 않는다", async () => {
+test("저장소에 키는 제자리에만 있고 ocid 는 남지 않는다", async () => {
     const label = await labelOf(OCID);
     saveChoices({ world: "루나", main: label, hidden: new Set([label]), weeklyBoss: new Set([label]) });
     const called = call();
     await pass(500);
     await called;
     assert.ok(localStorage.text().includes(label), "고른 것은 저장된다");
-    assert.ok(!localStorage.text().includes(KEY));
+    assert.equal(localStorage.getItem("api-key"), KEY);
+    assert.ok(!localStorage.getItem("choices").includes(KEY) && !localStorage.getItem("calls").includes(KEY));
     assert.ok(!localStorage.text().includes(OCID));
     assert.ok(sessionStorage.text().includes(KEY));
     assert.ok(!sessionStorage.text().includes(OCID));

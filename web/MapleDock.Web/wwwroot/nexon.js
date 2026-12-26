@@ -97,13 +97,19 @@ export async function labelOfKey() {
     return labeled.label;
 }
 
-/** 이 창에 둔 것은 모두 이 키로 받은 것이다. */
+/** 이 창에 둔 것은 모두 이 키로 받은 것이다. 기억해 둔 키는 다른 창에서 새 키로 바꿨을 수 있어 같을 때만 지운다. */
 export function removeKey() {
     labeled = {};
+    const key = sessionStorage.getItem(STORED_KEY);
     sessionStorage.clear();
+    try {
+        if (localStorage.getItem(STORED_KEY) === key) localStorage.removeItem(STORED_KEY);
+    } catch {
+        // 막힌 저장소에는 둔 적이 없다.
+    }
 }
 
-/** 붙여 넣을 때 딸려 온 앞뒤 공백은 버린다. 비었거나, 너무 길거나, 헤더에 실을 수 없는 문자가 있으면 저장하지 않는다. 저장하지 못하면 Failure 를 던진다. */
+/** 붙여 넣을 때 딸려 온 앞뒤 공백은 버린다. 비었거나, 너무 길거나, 헤더에 실을 수 없는 문자가 있으면 저장하지 않는다. 저장하지 못하면 Failure 를 던진다. 이 창은 sessionStorage 의 키를 쓰고, localStorage 의 것은 다음에 여는 창이 stored-key.js 에서 이어받는다. */
 export function saveKey(text) {
     const key = text.trim();
     if (!/^[\x21-\x7E]{1,512}$/.test(key)) throw new Failure("키 형식이 아닙니다. 공백이나 한글이 섞였는지 확인해 주세요.");
@@ -111,6 +117,11 @@ export function saveKey(text) {
         sessionStorage.setItem(STORED_KEY, key);
     } catch {
         throw new Failure("브라우저가 저장을 막아 키를 둘 수 없습니다. 이 사이트의 쿠키와 사이트 데이터를 허용해 주세요.");
+    }
+    try {
+        localStorage.setItem(STORED_KEY, key);
+    } catch {
+        // 기억하지 못하면 이 창에서만 쓴다.
     }
 }
 

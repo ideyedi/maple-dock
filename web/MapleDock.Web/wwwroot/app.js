@@ -225,7 +225,7 @@ async function forgetAll(reason) {
     }
 }
 
-/** 창을 복제하면 키도 복사된다. 한 창에서 지우면 같은 키를 둔 다른 창에서도 지운다. 저장소를 막은 브라우저는 통로도 막을 수 있어 키를 저장한 뒤에 연다. */
+/** 여러 창이 같은 키를 쓴다. 한 창에서 지우면 같은 키를 둔 다른 창에서도 지운다. 저장소를 막은 브라우저는 통로도 막을 수 있어 키를 저장한 뒤에 연다. */
 function openRemovals() {
     const channel = new BroadcastChannel("removed-keys");
     channel.addEventListener("message", async ({ data }) => {
