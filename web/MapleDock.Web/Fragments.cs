@@ -196,11 +196,14 @@ internal static class Fragments
             // 접속하지 않은 캐릭터는 스탯이 비어 온다. 보스컷만 빼고 일정은 그린다.
             var stat = DecodeReadable(CharacterResource.Stat, responses.Stat, "stat", unreadable);
             var fetchedAt = responses.Stat is null ? default : KoreanTime(responses.StatFetchedAt ?? throw new JsonException());
+            var cut = CombatState.From(basic, stat) is { } state ? new BossCutModel(BossTable.Current, state, basic.Job, fetchedAt, GameDate.Containing(DateTimeOffset.UtcNow)) : null;
+            var picked = cut is { CanPickPotions: true } && responses.Potions is { } ids ? Potion.Of(ids.OfType<string>()) : null;
             return new RazorComponentResult<SchedulerPage>(new
             {
                 Basic = basic,
                 Scheduler = scheduler,
-                Cut = CombatState.From(basic, stat) is { } state ? new BossCutModel(BossTable.Current, state, basic.Job, fetchedAt, GameDate.Containing(DateTimeOffset.UtcNow)) : null,
+                Cut = picked is null ? cut : cut?.With(picked),
+                Picked = picked,
                 // 세팅 탭에서 받아 두었을 때만 온다. 풀리지 않는다는 것은 그 탭이 이미 알렸다.
                 HuntingText = DecodeReadable(CharacterResource.Ability, responses.Ability, "ability", [])?.HuntingText,
                 Unreadable = Join(unreadable),
@@ -405,6 +408,9 @@ internal static class Fragments
         /// <summary>브라우저가 스탯을 받은 시각. 넥슨의 응답이 아니다.</summary>
         [JsonPropertyName("stat-fetched-at")]
         public DateTimeOffset? StatFetchedAt { get; init; }
+
+        /// <summary>보스컷에서 켠 물약의 이름. 브라우저가 고른 것이고 넥슨의 응답이 아니다. 보내지 않으면 흙도핑으로 보인다.</summary>
+        public IReadOnlyList<string?>? Potions { get; init; }
 
         [JsonPropertyName("pet-equipment")]
         public JsonElement? PetEquipment { get; init; }

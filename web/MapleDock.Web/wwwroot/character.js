@@ -4,7 +4,7 @@ import { watchGear } from "./equipment.js";
 import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
 import { callNexon, fetchedText, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable } from "./nexon.js";
-import { dueResponses, isToday, watchSchedule } from "./scheduler.js";
+import { dueResponses, isToday, readPotions, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
 import { UNION, isUnion, trim } from "./union.js";
 
@@ -410,8 +410,8 @@ async function redraw(mine, page, responses, keepsSchedule) {
 async function draw(mine, page, responses) {
     const { today, ...inputs } = inputsOf(page, responses);
     const parts = Object.entries(inputs).map(([name, { body }]) => `"${name}":${body}`);
-    // 보스컷에 스탯을 언제 받았는지 적는다.
-    if (page === "scheduler" && "stat" in responses) parts.push(`"stat-fetched-at":"${responses.stat.time.toISOString()}"`);
+    // 보스컷에 스탯을 언제 받았는지 적고, 켠 물약으로 셈한다.
+    if (page === "scheduler" && "stat" in responses) parts.push(`"stat-fetched-at":"${responses.stat.time.toISOString()}"`, `"potions":${JSON.stringify(readPotions())}`);
     const union = Object.keys(inputs).filter(isUnion);
     if (union.length > 0) parts.push(`"union-fetched-at":${JSON.stringify(Object.fromEntries(union.map(name => [name, inputs[name].time])))}`);
     return (await render(page, `{${parts}}`, mine.closing.signal)).querySelector("[data-page]");
@@ -442,7 +442,9 @@ function show(content) {
     if (page === "expiration") watchKinds(content);
     const schedule = content.querySelector(".schedule");
     if (schedule) {
-        watchSchedule(schedule, panel(page).querySelector(".schedule"));
+        const mine = view;
+        // 화면에 보이는 것을 그린 응답으로 셈해야 보스의 차례가 같다.
+        watchSchedule(schedule, panel(page).querySelector(".schedule"), () => draw(mine, page, mine.drawn[page]));
         // 일정을 열 때 받는다. 받지 못해도 이름의 첫 글자가 남아 알리지 않는다.
         import("./faces.js").then(({ watchFaces }) => watchFaces(schedule), () => {});
     }

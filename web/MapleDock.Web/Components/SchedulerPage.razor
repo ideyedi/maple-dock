@@ -81,7 +81,14 @@
                     @if (Cut is not null)
                     {
                         <div class="cut-notes secondary">
-                            <p class="cut-power number">@Cut.PowerText</p>
+                            <div class="cut-top">
+                                <p class="cut-power number">@Cut.PowerText</p>
+                                @if (Picked is not null)
+                                {
+                                    <p class="potion-total number" role="status">@Cut.PotionText</p>
+                                    <button type="button" class="choice" data-fold aria-expanded="false" aria-controls="potion-picker">물약 고르기</button>
+                                }
+                            </div>
                             <p>@BossCutText.Explanation</p>
                             @if (Cut.Warning is not null)
                             {
@@ -95,7 +102,7 @@
                             {
                                 <p class="star">@HuntingText</p>
                             }
-                            <p>@BossCutText.Doping</p>
+                            <p>@(Picked is null ? BossCutText.Doping : BossCutText.PickedDoping)</p>
                             <p>@BossCutText.Rate</p>
                             <p class="verdict-notes">
                                 <span class="ok">@BossCutText.Ample</span>
@@ -107,6 +114,30 @@
                             </p>
                             <button type="button" class="cut-basis" popovertarget="scheduler-tip" title="@BossCutText.Source">@Cut.Basis</button>
                         </div>
+                        @if (Picked is not null)
+                        {
+                            @* 펼쳐 두면 보스가 첫 화면에서 밀려난다. *@
+                            <div id="potion-picker" class="potions" hidden>
+                                <div class="choices">
+                                    <button type="button" class="choice" data-pick="cheap" title="세이람의 영약, 익스트림 레드·블루, 반짝이는 빨간별만 켭니다">흙도핑</button>
+                                    <button type="button" class="choice" data-pick="none">모두 끄기</button>
+                                </div>
+                                @foreach (var (title, takesSlot) in new[] { ("따로 쓰는 것", false), ("별 물약 · 비약 · 무기 제련 (합쳐서 둘까지)", true) })
+                                {
+                                    <div role="group" aria-label="@title">
+                                        <p class="secondary" aria-hidden="true">@title</p>
+                                        <div class="potion-list">
+                                            @foreach (var potion in Potion.All.Where(potion => potion.TakesSlot == takesSlot))
+                                            {
+                                                <label class="check"><input type="checkbox" data-potion="@potion.Id" data-kinds="@string.Join(' ', potion.Kinds)" data-slot="@takesSlot" checked="@Picked.Contains(potion)">@potion.Name <span class="muted">@potion.Effect</span></label>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                                <p class="muted">@BossCutText.PotionRules</p>
+                                <button type="button" class="cut-basis" popovertarget="scheduler-tip" title="@BossCutText.PotionSource">물약의 효과를 셈한 근거</button>
+                            </div>
+                        }
                     }
                     <p class="bosses-empty secondary" hidden>해당 조건의 항목이 없습니다.</p>
                     <ul class="entries">
@@ -196,6 +227,10 @@
     /// <summary>스탯을 받지 못했거나 셈에 드는 값이 빠졌으면 null 이고, 일정만 그린다.</summary>
     [Parameter]
     public BossCutModel? Cut { get; set; }
+
+    /// <summary>켠 물약. 물약을 고를 수 없으면 null 이고, 고르는 칸 없이 흙도핑으로 보인다.</summary>
+    [Parameter]
+    public IReadOnlyList<Potion>? Picked { get; set; }
 
     /// <summary>적용 중인 어빌리티에 사냥 옵션이 있을 때 보스컷에 적는 글. 없거나 어빌리티를 받지 않았으면 null.</summary>
     [Parameter]

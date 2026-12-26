@@ -144,6 +144,61 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
             expected => Assert.Contains(expected, text));
     }
 
+    private static string WithPotions(string schedule, string potions, string? stat = null) =>
+        Responses(("scheduler", schedule), ("stat", stat ?? Fixture("stat")), ("stat-fetched-at", FetchedAt), ("potions", potions));
+
+    private static List<string> Checked(string text) => [.. Values(text, "(<input[^>]*data-potion=[^>]*>)").Where(input => Regex.IsMatch(input, " checked[ >=]")).SelectMany(input => Values(input, "data-potion=\"([^\"]*)\""))];
+
+    [Fact]
+    public async Task 켠_물약으로_보스컷을_셈한다()
+    {
+        var schedule = Bosses(Boss("윌", "normal", "bossWeekly"));
+        var cheap = await Draw(WithPotions(schedule, """["seiram","extreme","red-star"]"""));
+        Assert.Equal(["seiram", "extreme", "red-star"], Checked(cheap));
+        Assert.Equal(Potion.All.Count, Values(cheap, "(data-potion=)").Count);
+        Assert.All([BossCutText.PickedDoping, BossCutText.PotionRules, BossCutText.PotionSource, "내 도핑: 데미지 약 +"], expected => Assert.Contains(expected, cheap));
+        // 흙도핑 셋만 켜면 고르지 않을 때와 값이 같다.
+        var before = Words(Assert.Single(Cells(await Draw(WithStat(schedule)))));
+        Assert.Equal(before.Replace("흙도핑", "내 도핑"), Words(Assert.Single(Cells(cheap))));
+
+        var none = await Draw(WithPotions(schedule, "[]"));
+        Assert.Empty(Checked(none));
+        Assert.Contains("켠 물약이 없어 노도핑만 보입니다", none);
+        Assert.DoesNotContain("내 도핑", Words(Assert.Single(Cells(none))));
+
+        // 모르는 이름과 이름이 아닌 것은 버린다.
+        Assert.Equal(["honor"], Checked(await Draw(WithPotions(schedule, """["없어진 물약",null,"honor","honor"]"""))));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post("scheduler", WithPotions(schedule, "[1]"))).Response.StatusCode);
+    }
+
+    /// <summary>앞 배포의 화면은 물약을 보내지 않는다. 눌러도 듣지 않는 칸을 보이지 않는다.</summary>
+    [Fact]
+    public async Task 물약을_고를_수_없으면_흙도핑으로_보인다()
+    {
+        var schedule = Bosses(Boss("윌", "normal", "bossWeekly"));
+        var text = await Draw(WithStat(schedule));
+        Assert.Contains(BossCutText.Doping, text);
+        Assert.DoesNotContain("data-potion", text);
+        // 스탯이 없으면 고른 것이 와도 보스컷이 없다.
+        Assert.DoesNotContain("data-potion", await Draw(Responses(("scheduler", schedule), ("potions", "[]"))));
+    }
+
+    /// <summary>브라우저가 켜고 끄는 규칙에 쓰는 것이 Core 와 같다.</summary>
+    [Fact]
+    public async Task 물약의_규칙을_브라우저에_그대로_넘긴다()
+    {
+        var text = await Draw(WithPotions(Bosses(Boss("윌", "normal", "bossWeekly")), "[]"));
+        foreach (var potion in Potion.All)
+        {
+            var input = Assert.Single(Values(text, $"(<input[^>]*data-potion=\"{potion.Id}\"[^>]*>)"));
+            Assert.Equal([string.Join(' ', potion.Kinds)], Values(input, "data-kinds=\"([^\"]*)\""));
+            Assert.Equal(potion.TakesSlot, Regex.IsMatch(input, " data-slot[ >=]"));
+        }
+        var script = await client.GetStringAsync("/scheduler.js", Cancellation);
+        Assert.Contains($"const CHEAP = [{string.Join(", ", Potion.Cheap.Select(id => $"\"{id}\""))}];", script);
+        Assert.Contains($"const SLOTS = {Potion.Slots};", script);
+    }
+
     [Fact]
     public async Task 넉넉한_결과와_모자란_포스를_적는다()
     {

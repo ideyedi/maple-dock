@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { koreanDay } from "../MapleDock.Web/wwwroot/nexon.js";
-import { arrange, dueResponses, isSameBossWeek } from "../MapleDock.Web/wwwroot/scheduler.js";
+import { arrange, dueResponses, isSameBossWeek, readPotions, togglePotion } from "../MapleDock.Web/wwwroot/scheduler.js";
 
 const entry = (name, change) => ({ name, cycle: "bossWeekly", isRegistered: true, isDone: false, isRemaining: true, isWorth: false, ...change });
 const entries = [
@@ -79,4 +79,41 @@ test("주간 보스의 한 주는 한국 시각 목요일 0시에 바뀐다", ()
     const weekOf = day => ["2026-12-17", "2026-12-24", "2026-12-31"].filter(first => isSameBossWeek(new Date(`${day}T00:00+09:00`), new Date(`${first}T00:00+09:00`))).join();
     assert.deepEqual(["2026-12-23", "2026-12-24", "2026-12-30", "2026-12-31", "2027-01-03"].map(weekOf), ["2026-12-17", "2026-12-24", "2026-12-24", "2026-12-31", "2026-12-31"]);
     assert.equal(isSameBossWeek(new Date("2026-12-23T23:59:59.999+09:00"), new Date("2026-12-24T00:00+09:00")), false);
+});
+
+// Core 의 PotionTests 와 같은 규칙이다.
+const potions = new Map(Object.entries({
+    free: { kinds: [], takesSlot: false },
+    red: { kinds: ["별", "보공"], takesSlot: true },
+    blue: { kinds: ["별", "방무"], takesSlot: true },
+    killer: { kinds: ["보공"], takesSlot: true },
+    hero: { kinds: [], takesSlot: true },
+    stone: { kinds: [], takesSlot: true },
+}));
+const toggled = (...ids) => ids.reduce((picked, id) => togglePotion(picked, id, potions), []);
+
+test("물약을 다시 누르면 끄고, 함께 쓸 수 없는 것은 저절로 끈다", () => {
+    assert.deepEqual(toggled("free", "red", "free"), ["red"]);
+    assert.deepEqual(toggled("free", "red", "blue"), ["free", "blue"]);
+    assert.deepEqual(toggled("red", "hero", "killer"), ["hero", "killer"]);
+});
+
+test("자리는 둘이고 셋째를 켜면 먼저 켠 것이 꺼진다", () => {
+    assert.deepEqual(toggled("red", "hero", "free", "stone"), ["hero", "free", "stone"]);
+    assert.deepEqual(togglePotion(["없어진 물약", "free"], "red", potions), ["free", "red"]);
+});
+
+test("저장한 물약이 없거나 깨졌으면 흙도핑이다", () => {
+    const cheap = ["seiram", "extreme", "red-star"];
+    const read = value => {
+        globalThis.localStorage = { getItem: () => value };
+        try {
+            return readPotions();
+        } finally {
+            delete globalThis.localStorage;
+        }
+    };
+    for (const broken of [null, "{", "{}", "[1]"]) assert.deepEqual(read(broken), cheap);
+    assert.deepEqual(read("[]"), []);
+    assert.deepEqual(read('["honor"]'), ["honor"]);
 });

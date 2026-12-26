@@ -38,8 +38,49 @@ export function dueResponses(times, triedAt, now, { isOpening }) {
     return hasToday ? ["scheduler", ...missing] : ["scheduler", ...["basic", "stat"].filter(name => !isRecent(times[name], now))];
 }
 
-/** 고른 것은 화면에만 있어, 새로 받은 화면으로 바뀔 때 앞의 것(previous)에서 옮긴다. */
-export function watchSchedule(schedule, previous) {
+const STORED = "potions";
+/** 처음 켜져 있는 흙도핑. Core 의 Potion.Cheap 과 같다. */
+const CHEAP = ["seiram", "extreme", "red-star"];
+/** 별 물약과 비약, 무기 제련을 합쳐 쓸 수 있는 수. Core 의 Potion.Slots 와 같다. */
+const SLOTS = 2;
+
+/** 보스컷에서 켠 물약의 이름. 켠 차례대로이고 모든 캐릭터가 함께 쓴다. 저장된 값이 없거나 깨졌으면 흙도핑이다. */
+export function readPotions() {
+    if (unsaved) return unsaved;
+    try {
+        const saved = JSON.parse(localStorage.getItem(STORED));
+        if (Array.isArray(saved) && saved.every(id => typeof id === "string")) return saved;
+    } catch {
+        // 저장소가 막혔거나 값이 깨졌다.
+    }
+    return CHEAP;
+}
+
+/** 저장소가 막혔거나 가득 차 쓰지 못한 것. 창을 닫을 때까지 남는다. */
+let unsaved;
+
+function savePotions(ids) {
+    try {
+        localStorage.setItem(STORED, JSON.stringify(ids));
+        unsaved = undefined;
+    } catch {
+        unsaved = ids;
+    }
+}
+
+/** 물약을 켜거나 끈다. 함께 쓸 수 없는 것은 끄고, 자리가 모자라면 먼저 켠 것부터 끈다. Core 의 Potion.Toggle 과 같은 규칙이다. potions 는 이름마다의 { kinds, takesSlot } 이다. */
+export function togglePotion(ids, id, potions) {
+    if (ids.includes(id)) return ids.filter(other => other !== id);
+    const { kinds, takesSlot } = potions.get(id);
+    // 다음 배포에서 없어진 물약은 버린다.
+    let kept = ids.filter(other => potions.has(other) && !potions.get(other).kinds.some(kind => kinds.includes(kind)));
+    const slotted = kept.filter(other => potions.get(other).takesSlot);
+    if (takesSlot && slotted.length >= SLOTS) kept = kept.filter(other => !slotted.slice(0, slotted.length - SLOTS + 1).includes(other));
+    return [...kept, id];
+}
+
+/** 고른 것은 화면에만 있어, 새로 받은 화면으로 바뀔 때 앞의 것(previous)에서 옮긴다. redraw 는 지금 켠 물약으로 이 탭을 다시 그려 준다. */
+export function watchSchedule(schedule, previous, redraw) {
     const all = selector => [...schedule.querySelectorAll(selector)];
     const registered = schedule.querySelector(".check input");
     const buttons = all("[data-filter]");
@@ -72,13 +113,37 @@ export function watchSchedule(schedule, previous) {
         schedule.querySelector(".schedule-empty").hidden = sections.some(({ section }) => !section.hidden);
     }
 
+    const fold = schedule.querySelector("[data-fold]");
+    const unfold = isOpen => {
+        fold.ariaExpanded = isOpen;
+        schedule.querySelector(".potions").hidden = !isOpen;
+    };
+    if (fold) unfold(previous?.querySelector("[data-fold]")?.ariaExpanded === "true");
+
     registered.addEventListener("change", update);
+    watchPotions(schedule, redraw, fresh => {
+        // 칸의 차례는 같다. 얼굴과 초점, 스크롤이 그대로 남게 달라지는 것만 바꾼다.
+        const cells = [...fresh.querySelectorAll(".bosses .entries > li")];
+        for (const [index, entry] of sections.find(({ section }) => section === bosses).entries.entries()) {
+            const cell = cells[index];
+            for (const part of [".verdicts", ".cuts"]) entry.item.querySelector(part)?.remove();
+            const [verdicts, cuts] = [".verdicts", ".cuts"].map(part => cell.querySelector(part));
+            if (verdicts) entry.item.querySelector(".boss-top").append(verdicts);
+            if (cuts) entry.item.querySelector(".boss-top").after(cuts);
+            const tip = entry.item.querySelector(".tip");
+            if (tip) tip.title = cell.querySelector(".tip").title;
+            entry.isWorth = "worth" in cell.dataset;
+        }
+        update();
+    });
     schedule.addEventListener("click", event => {
         const button = event.target.closest("button");
         if (!button) return;
         if ("filter" in button.dataset) {
             ({ filter } = button.dataset);
             update();
+        } else if (button === fold) {
+            unfold(fold.ariaExpanded !== "true");
         } else if ("show" in button.dataset) {
             bosses.scrollIntoView();
             bosses.querySelector("h3").focus({ preventScroll: true });
@@ -90,6 +155,47 @@ export function watchSchedule(schedule, previous) {
         }
     });
     update();
+}
+
+/** 물약을 켜고 끈다. 셈은 서버가 하고, 받은 화면(fresh)에서 보스 칸을 옮기는 것은 apply 가 한다. */
+function watchPotions(schedule, redraw, apply) {
+    const total = schedule.querySelector(".potion-total");
+    if (!total) return;
+    const boxes = [...schedule.querySelectorAll("[data-potion]")];
+    const potions = new Map(boxes.map(({ dataset }) => [dataset.potion, { kinds: dataset.kinds.split(" ").filter(Boolean), takesSlot: "slot" in dataset }]));
+    const known = ids => ids.filter(id => potions.has(id));
+    const check = ids => {
+        for (const box of boxes) box.checked = ids.includes(box.dataset.potion);
+    };
+    /** 화면의 숫자를 셈한 물약. */
+    let drawn = boxes.filter(box => box.defaultChecked).map(box => box.dataset.potion);
+    let latest;
+
+    async function pick(ids) {
+        savePotions(ids);
+        check(ids);
+        const mine = latest = {};
+        try {
+            const fresh = await redraw();
+            // 그사이 또 눌렀거나 새 화면으로 바뀌었으면 버린다.
+            if (mine !== latest || !schedule.isConnected) return;
+            drawn = ids;
+            total.textContent = fresh.querySelector(".potion-total").textContent;
+            apply(fresh);
+        } catch (error) {
+            if (mine !== latest || !schedule.isConnected) return;
+            // 숫자와 어긋나지 않게 앞의 것으로 되돌린다.
+            savePotions(drawn);
+            check(drawn);
+            total.textContent = error.message;
+        }
+    }
+
+    for (const box of boxes) box.addEventListener("change", () => pick(togglePotion(known(readPotions()), box.dataset.potion, potions)));
+    for (const button of schedule.querySelectorAll("[data-pick]")) button.addEventListener("click", () => pick(button.dataset.pick === "cheap" ? CHEAP : []));
+    // 그리는 동안 물약을 바꿨으면 그것으로 다시 셈한다.
+    const picked = known(readPotions());
+    if (picked.length !== drawn.length || picked.some(id => !drawn.includes(id))) pick(picked);
 }
 
 /** 서버가 준 수. 없으면 속성이 없다. */
