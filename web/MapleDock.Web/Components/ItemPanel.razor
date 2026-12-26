@@ -37,6 +37,10 @@
             </tbody>
         </table>
     }
+    @if (Item.AdditionalGrade is { } grade)
+    {
+        <p class="additional-grade"><strong class="additional">@grade.Title</strong> <span class="secondary">@grade.Basis</span></p>
+    }
     @if (Item.HasExceptional)
     {
         <p class="exceptional secondary">@Item.ExceptionalText</p>

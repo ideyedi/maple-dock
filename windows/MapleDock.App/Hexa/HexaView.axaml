@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:hexa="using:MapleDock.App.Hexa"
              xmlns:shared="using:MapleDock.App.Shared"
+             xmlns:models="using:MapleDock.Core.Models"
              x:Class="MapleDock.App.Hexa.HexaView"
              x:DataType="hexa:HexaModel">
   <UserControl.Resources>
@@ -44,6 +45,65 @@
   </UserControl.Resources>
   <ScrollViewer>
     <StackPanel Margin="16" Spacing="24">
+      <!-- 지금까지 쓴 솔 에르다와 조각 -->
+      <ContentControl Content="{Binding Spending}" IsVisible="{Binding Spending, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="models:HexaSpending">
+            <StackPanel Spacing="12">
+            <TextBlock Classes="section" Text="{x:Static models:HexaSpending.Title}" />
+            <Border Classes="panel" MaxWidth="774" HorizontalAlignment="Left">
+              <StackPanel Spacing="14">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
+              <StackPanel Spacing="6">
+                <shared:BaselineGrid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <TextBlock Classes="secondary" Text="{Binding Erda.Label}" />
+                  <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding Erda.PercentText}" />
+                </shared:BaselineGrid>
+                <TextBlock Classes="number" FontSize="20" FontWeight="SemiBold" Text="{Binding Erda.AmountText}" />
+                <ProgressBar Minimum="0" Maximum="1" Value="{Binding Erda.Progress}" Height="6" MinHeight="6" MinWidth="0"
+                             Foreground="{StaticResource MapleBrush}" Background="{StaticResource LineBrush}" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="6">
+                <shared:BaselineGrid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <TextBlock Classes="secondary" Text="{Binding Fragments.Label}" />
+                  <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding Fragments.PercentText}" />
+                </shared:BaselineGrid>
+                <TextBlock Classes="number" FontSize="20" FontWeight="SemiBold" Text="{Binding Fragments.AmountText}" />
+                <ProgressBar Minimum="0" Maximum="1" Value="{Binding Fragments.Progress}" Height="6" MinHeight="6" MinWidth="0"
+                             Foreground="{StaticResource MapleBrush}" Background="{StaticResource LineBrush}" />
+              </StackPanel>
+                </Grid>
+                <Border Height="1" Background="{StaticResource LineBrush}" />
+                <StackPanel Spacing="6">
+                  <shared:BaselineGrid ColumnDefinitions="*,96,96">
+                    <TextBlock Classes="secondary" FontSize="12" Text="코어" />
+                    <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="솔 에르다" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="조각" HorizontalAlignment="Right" />
+                  </shared:BaselineGrid>
+                  <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="models:HexaSpendingRow">
+                        <shared:BaselineGrid ColumnDefinitions="*,96,96">
+                          <TextBlock Text="{Binding Title}" />
+                          <TextBlock Grid.Column="1" Classes="number" Text="{Binding ErdaText}" HorizontalAlignment="Right" />
+                          <TextBlock Grid.Column="2" Classes="number" Text="{Binding FragmentsText}" HorizontalAlignment="Right" />
+                        </shared:BaselineGrid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+                <TextBlock Classes="secondary" FontSize="12" Text="{x:Static models:HexaSpending.Basis}" TextWrapping="Wrap" />
+                <TextBlock Classes="secondary" FontSize="12" Text="{Binding UncountedText}" TextWrapping="Wrap" IsVisible="{Binding HasUncounted}" />
+              </StackPanel>
+            </Border>
+            </StackPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+
       <ItemsControl ItemsSource="{Binding ActiveStatSections}" ItemTemplate="{StaticResource StatSection}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>

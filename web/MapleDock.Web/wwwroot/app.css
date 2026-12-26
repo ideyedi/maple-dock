@@ -387,6 +387,9 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .options td:nth-child(2) { font-weight: 500; }
 .options td:nth-child(3) { color: var(--secondary); }
 .additional, .options td:nth-child(4) { color: var(--additional-option); }
+.additional-grade { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.additional-grade strong { font-weight: 600; }
+.additional-grade span { font-size: 12px; }
 .scrolled, .options td:nth-child(5) { color: var(--scroll-option); }
 .options td:nth-child(6) { color: var(--star); }
 .potentials { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
@@ -403,6 +406,14 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 /* 심볼과 HEXA */
 .sections, .sections section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .sections section { gap: 12px; }
+.hexa-spending .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 774px; }
+.hexa-spending .panel > p { font-size: 12px; }
+.erda-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 14px 24px; }
+.erda-meters > div { display: grid; gap: 6px; }
+.erda-amount { font-size: 20px; font-weight: 600; }
+.hexa-spending .grades { padding-top: 14px; border-top: 1px solid var(--line); }
+.hexa-spending .grades thead th { width: 96px; }
+.hexa-spending .grades thead th:first-child { width: auto; font-size: 12px; font-weight: 400; }
 .tile-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .tile-line > :last-child:not(:first-child) { flex: none; }
 /* 폭이 남아도 카드를 늘리지 않는다. */

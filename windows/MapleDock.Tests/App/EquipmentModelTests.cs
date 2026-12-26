@@ -140,7 +140,7 @@ public class EquipmentModelTests
     public void 특수_반지_레벨과_가위_횟수는_있을_때만_적는다(string fields, string expected)
     {
         var item = $$"""{"item_equipment_slot":"반지1","item_equipment_part":"반지","item_name":"시험 반지"{{(fields.Length > 0 ? "," : "")}}{{fields}}}""";
-        Assert.Equal(expected, ItemDetail.From(Read($$"""{"item_equipment":[{{item}}]}""").Equipped[0]).Summary);
+        Assert.Equal(expected, ItemDetail.From(Read($$"""{"item_equipment":[{{item}}]}""").Equipped[0], null).Summary);
     }
 
     /// <summary>실제 응답에서 비어 온 모양과, 명세에만 있는 모양. 값이 없으면 칸이 늘지 않는다.</summary>
@@ -156,7 +156,7 @@ public class EquipmentModelTests
     [InlineData("\"soul_potential_grade\":\"에픽\",\"soul_potential_amplified_grade\":3", "잠재능력 레전드리/레전드리/공격력 +12%", "소울 잠재능력 에픽 · 증폭 3단계/에픽/")]
     public void 봉인과_소울_잠재능력은_있을_때만_적는다(string fields, params string[] expected)
     {
-        var detail = ItemDetail.From(Read($$"""{"item_equipment":[{ {{Weapon}}{{(fields.Length > 0 ? "," : "")}}{{fields}} }]}""").Equipped[0]);
+        var detail = ItemDetail.From(Read($$"""{"item_equipment":[{ {{Weapon}}{{(fields.Length > 0 ? "," : "")}}{{fields}} }]}""").Equipped[0], null);
         Assert.Equal(expected.Length > 0 ? expected : ["잠재능력 레전드리/레전드리/공격력 +12%"], detail.Potentials.Select(part => $"{part.Title}/{part.Grade}/{string.Join(',', part.Lines)}"));
         Assert.False(detail.HasExceptional);
     }
@@ -167,7 +167,7 @@ public class EquipmentModelTests
     [InlineData("\"str\":\"15\"", "익셉셔널 강화: STR +15. 표에 익셉셔널 칸이 없어 총합이 나머지 칸의 합과 다를 수 있습니다.")]
     [InlineData("\"str\":\"0\",\"exceptional_upgrade\":\"2\"", "익셉셔널 강화 2회")]
     public void 익셉셔널은_표에_칸이_없는_까닭과_함께_적는다(string fields, string expected) => Assert.Equal(
-        expected, ItemDetail.From(Read($$"""{"item_equipment":[{ {{Weapon}},"item_exceptional_option":{ {{fields}} } }]}""").Equipped[0]).ExceptionalText);
+        expected, ItemDetail.From(Read($$"""{"item_equipment":[{ {{Weapon}},"item_exceptional_option":{ {{fields}} } }]}""").Equipped[0], null).ExceptionalText);
 
     private static ItemEquipment Read(string json) => Endpoint.Character(CharacterResource.ItemEquipment, "x").Decode(Stub.Utf8(json));
 

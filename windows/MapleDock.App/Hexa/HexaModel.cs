@@ -19,12 +19,15 @@ internal sealed record HexaStatSectionModel(string Title, IReadOnlyList<HexaStat
 
 internal sealed class HexaModel
 {
+    /// <summary>코어에 쓴 솔 에르다와 조각. 코어가 없으면 null.</summary>
+    public HexaSpending? Spending { get; }
     public IReadOnlyList<HexaStatSectionModel> ActiveStatSections { get; }
     public IReadOnlyList<HexaCoreGroupModel> CoreGroups { get; }
     public IReadOnlyList<HexaStatSectionModel> PresetStatSections { get; }
 
     public HexaModel(HexaMatrix? matrix, HexaMatrixStat? stat)
     {
+        Spending = HexaSpending.Of(matrix);
         ActiveStatSections = stat is { ActiveCores.Count: > 0 }
             ? [new HexaStatSectionModel("적용 중인 HEXA 스탯", [.. stat.ActiveCores.Select(ToStatCard)])]
             : [];

@@ -12,6 +12,9 @@ public sealed record ItemEquipment(
     IReadOnlyList<IReadOnlyList<EquippedItem>> Presets,
     EquippedTitle? Title)
 {
+    /// <summary>이 장비를 낀 캐릭터의 직업. 오지 않았으면 null.</summary>
+    public string? Job { get; init; }
+
     internal static ItemEquipment Read(JsonElement json)
     {
         var active = json.OptionalInteger("preset_no");
@@ -19,7 +22,10 @@ public sealed record ItemEquipment(
         List<EquippedItem>[] presets = [.. Enumerable.Range(1, 3).Select(number => Named(json.OptionalItems($"item_equipment_preset_{number}", EquippedItem.Read) ?? []))];
         // 장비 프리셋은 2024-01-19 에 생겨, 그 전의 응답에는 끼고 있던 장비만 있다. 그것을 프리셋 1 로 본다.
         if (active is null && equipped.Count > 0 && presets.All(items => items.Count == 0)) (active, presets[0]) = (1, equipped);
-        return new(active, equipped, presets, json.OptionalObject("title") is { } title ? EquippedTitle.Read(title) : null);
+        return new(active, equipped, presets, json.OptionalObject("title") is { } title ? EquippedTitle.Read(title) : null)
+        {
+            Job = json.OptionalText("character_class"),
+        };
     }
 
     /// <summary>프리셋 1~3 의 장비. 다른 번호면 비어 있다.</summary>
@@ -146,6 +152,8 @@ public sealed class EquippedItem
     public required string Part { get; init; }
     public required string Name { get; init; }
     public required Uri? Icon { get; init; }
+    /// <summary>착용 레벨. 오지 않았으면 0.</summary>
+    public required int Level { get; init; }
     public required int Starforce { get; init; }
     public required ItemOptions Total { get; init; }
     public required ItemOptions Base { get; init; }
@@ -194,6 +202,7 @@ public sealed class EquippedItem
         Part = json.OptionalText("item_equipment_part") ?? "",
         Name = json.OptionalText("item_name") ?? "",
         Icon = json.OptionalUri("item_icon"),
+        Level = json.OptionalObject("item_base_option")?.LenientInt("base_equipment_level") ?? 0,
         Starforce = json.FlexibleInteger("starforce") ?? 0,
         Total = ItemOptions.Read(json.OptionalObject("item_total_option")),
         Base = ItemOptions.Read(json.OptionalObject("item_base_option")),

@@ -28,6 +28,8 @@ public sealed class ItemDetail
     public required string Summary { get; init; }
     public required string? ExpiryText { get; init; }
     public required IReadOnlyList<ItemOptionRow> Options { get; init; }
+    /// <summary>추가옵션이 몇급인지. 추가옵션이 없거나 셀 기준이 없으면 null.</summary>
+    public required AdditionalGrade? AdditionalGrade { get; init; }
     /// <summary>익셉셔널 강화. 하지 않았으면 null.</summary>
     public required string? ExceptionalText { get; init; }
     public required IReadOnlyList<PotentialSection> Potentials { get; init; }
@@ -36,13 +38,15 @@ public sealed class ItemDetail
 
     public bool HasStarforce => Starforce > 0;
     public bool HasOptions => Options.Count > 0;
+    public bool HasAdditionalGrade => AdditionalGrade is not null;
     public bool HasExceptional => ExceptionalText is not null;
     public bool HasExpiry => ExpiryText is not null;
     public bool HasPotentials => Potentials.Count > 0;
     public bool HasSoul => SoulName is not null;
     public bool HasSoulOption => SoulOption is not null;
 
-    public static ItemDetail From(EquippedItem item)
+    /// <param name="job">추가옵션의 급을 셀 직업(<see cref="ItemEquipment.Job"/>).</param>
+    public static ItemDetail From(EquippedItem item, string? job)
     {
         var summaryParts = new List<string> { item.Part };
         if (item.ScrollUpgrades > 0 || item.ScrollUpgradesLeft > 0)
@@ -82,6 +86,7 @@ public sealed class ItemDetail
                 ? expiry.At is null ? expiry.DateText : $"{expiry.DateText}까지"
                 : null,
             Options = optionRows,
+            AdditionalGrade = AdditionalGrade.Of(item, job),
             ExceptionalText = FormatExceptional(item),
             Potentials =
             [
