@@ -113,6 +113,13 @@ export function watchSchedule(schedule, previous, redraw) {
         schedule.querySelector(".schedule-empty").hidden = sections.some(({ section }) => !section.hidden);
     }
 
+    const fold = schedule.querySelector("[data-fold]");
+    const unfold = isOpen => {
+        fold.ariaExpanded = isOpen;
+        schedule.querySelector(".potions").hidden = !isOpen;
+    };
+    if (fold) unfold(previous?.querySelector("[data-fold]")?.ariaExpanded === "true");
+
     registered.addEventListener("change", update);
     watchPotions(schedule, redraw, fresh => {
         // 칸의 차례는 같다. 얼굴과 초점, 스크롤이 그대로 남게 달라지는 것만 바꾼다.
@@ -135,6 +142,8 @@ export function watchSchedule(schedule, previous, redraw) {
         if ("filter" in button.dataset) {
             ({ filter } = button.dataset);
             update();
+        } else if (button === fold) {
+            unfold(fold.ariaExpanded !== "true");
         } else if ("show" in button.dataset) {
             bosses.scrollIntoView();
             bosses.querySelector("h3").focus({ preventScroll: true });

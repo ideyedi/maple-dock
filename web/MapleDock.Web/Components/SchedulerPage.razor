@@ -81,7 +81,14 @@
                     @if (Cut is not null)
                     {
                         <div class="cut-notes secondary">
-                            <p class="cut-power number">@Cut.PowerText</p>
+                            <div class="cut-top">
+                                <p class="cut-power number">@Cut.PowerText</p>
+                                @if (Picked is not null)
+                                {
+                                    <p class="potion-total number" role="status">@Cut.PotionText</p>
+                                    <button type="button" class="choice" data-fold aria-expanded="false" aria-controls="potion-picker">물약 고르기</button>
+                                }
+                            </div>
                             <p>@BossCutText.Explanation</p>
                             @if (Cut.Warning is not null)
                             {
@@ -109,9 +116,9 @@
                         </div>
                         @if (Picked is not null)
                         {
-                            <div class="potions">
-                                <div class="potions-top">
-                                    <p class="potion-total number" role="status">@Cut.PotionText</p>
+                            @* 펼쳐 두면 보스가 첫 화면에서 밀려난다. *@
+                            <div id="potion-picker" class="potions" hidden>
+                                <div class="choices">
                                     <button type="button" class="choice" data-pick="cheap" title="세이람의 영약, 익스트림 레드·블루, 반짝이는 빨간별만 켭니다">흙도핑</button>
                                     <button type="button" class="choice" data-pick="none">모두 끄기</button>
                                 </div>

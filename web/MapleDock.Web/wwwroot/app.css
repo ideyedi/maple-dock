@@ -506,9 +506,11 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .verdict-notes { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11px; }
 .cut-basis { padding: 0; border: 0; border-radius: 0; background: none; color: var(--secondary); font-size: 11px; text-align: left; }
 .cut-basis:hover { background: none; }
+.cut-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.cut-top [aria-expanded=true] { background: var(--raised); color: var(--primary); }
 .potions { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--background); font-size: 11px; }
 .potions > div { width: 100%; }
-.potions-top { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px; }
+.potions .choices { margin-left: -12px; }
 .potion-total { font-size: 12px; font-weight: 600; }
 .potion-list { display: flex; flex-wrap: wrap; gap: 0 14px; }
 .potion-list .check { gap: 6px; font-size: 12px; }
