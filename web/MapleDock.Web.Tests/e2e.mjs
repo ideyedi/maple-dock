@@ -552,7 +552,7 @@ await show(21); characters[21].character_level = 299; await click("#sync"); awai
 ok("다른 탭을 열어도 목록의 새 레벨을 되돌리지 않음", await text(".switcher-subtitle") === "스카니아 · Lv.299" && await text(`${card(21)} .card-text .number`) === "Lv. 299", await text(".switcher-subtitle"));
 cost = await spent(async () => { await go(21); await idle(); }); ok("보던 캐릭터도 목록에서 달라졌으면 다시 받음", cost === "2 1" && await text("#panel-overview .experience strong") === "Lv. 299" && await text(".switcher-subtitle") === "스카니아 · Lv.299", cost);
 cost = await spent(() => go(21)); ok("같으면 그대로", cost === "0 0", cost);
-characters[21].character_level = 248; await click("#sync"); await until(`!document.querySelector("#sync").ariaDisabled`);
+characters[21].character_level = 250; await click("#sync"); await until(`!document.querySelector("#sync").ariaDisabled`);
 
 // 심볼과 HEXA
 await show(0); await open("symbols"); ok("빈 심볼", await guide() === "장착한 심볼이 없습니다", await guide()); await open("hexa"); ok("빈 HEXA", await guide() === "활성화된 HEXA 코어가 없습니다", await guide());
@@ -651,7 +651,7 @@ for (const [i, kind] of [[28, ""], [3, "-long"]]) {
 // 스탯만 없는 개요
 for (const [i, title, answer, expected] of [[38, "비어 옴", { body: "{}" }, "해석하지 못"], [39, "받지 못함", refuse("OPENAPI00009"), "준비"]]) {
     await click("#switcher"); nexon.answers = { stat: answer }; calledNames = await calledBy(async () => { await go(i); await idle(); });
-    ok(`스탯만 ${title}: 이름, 레벨, 안내`, calledNames === "basic,stat" && await guide() === "아직 불러온 정보가 없습니다" && (await notice()).includes(expected) && await ev(`document.querySelector("#panel-overview .thin h2").checkVisibility()`) && await text("#panel-overview .experience strong") === `Lv. ${290 - i * 2}`, `${calledNames} ${await guide()} ${await notice()}`); await loaded(); await shot(`overview-no-stat-${i}-1200`);
+    ok(`스탯만 ${title}: 이름, 레벨, 안내`, calledNames === "basic,stat" && await guide() === "아직 불러온 정보가 없습니다" && (await notice()).includes(expected) && await ev(`document.querySelector("#panel-overview .thin h2").checkVisibility()`) && await text("#panel-overview .experience strong") === `Lv. ${characters[i].character_level}`, `${calledNames} ${await guide()} ${await notice()}`); await loaded(); await shot(`overview-no-stat-${i}-1200`);
     await open("symbols"); calledNames = await calledBy(() => open("overview")); ok(`스탯만 ${title}: 다시 열면 스탯만`, calledNames === "stat", calledNames);
     nexon.answers = {}; await open("symbols"); await open("overview"); ok(`스탯만 ${title}: 오면 다 그림`, await ev(`!!document.querySelector("#panel-overview .full")`) && await notice() === "", await notice());
 }

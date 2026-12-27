@@ -173,7 +173,7 @@ function showNoCharacters() {
 
 /** 찾는 사이에 다른 화면으로 옮겨 갔으면 그대로 둔다. */
 function openAdded(added) {
-    if (library.form.checkVisibility()) openCharacter(added);
+    if (["picker", "no-characters"].includes(document.body.dataset.screen)) openCharacter(added);
 }
 
 async function fillLooks() {

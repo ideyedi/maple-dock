@@ -71,14 +71,13 @@ async function draw(signal, response = account) {
 
 function place(content, ocids, labels, from) {
     const focused = form?.contains(document.activeElement) ? document.activeElement : undefined;
-    const next = content.querySelector(".add-character");
-    if (form) {
-        next.replaceWith(form);
-    } else {
-        form = next;
+    if (!form) {
+        form = content.querySelector(".add-character");
         form.addEventListener("submit", add);
     }
     picker.fill(content, ocids, labels, { from, renew, remove });
+    // 먼저 옮기면 보던 목록의 높이가 바뀌어 자리가 밀린다. 목록이 비면 안내로 옮기는 것은 app.js 가 한다.
+    document.querySelector("#picker .add-character")?.replaceWith(form);
     focused?.focus({ preventScroll: true });
 }
 
