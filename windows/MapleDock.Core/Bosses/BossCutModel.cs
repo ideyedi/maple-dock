@@ -16,7 +16,7 @@ public sealed record BossCutRow(string Doping, string Range, string Text, BossVe
 /// <param name="Rows">노도핑과, 흙도핑이나 고른 물약. 필요 전투력을 보이지 않는 보스면 비운다.</param>
 /// <param name="Lines">필요 전투력 없이 결과나 까닭만 말할 때. Rows 가 있으면 비운다. 노도핑과 흙도핑이 같으면 하나만 둔다.</param>
 /// <param name="Rate">"1.25배"처럼 데미지가 들어가는 배율. 페이즈마다 다르면 "0.81~0.88배". 들어갈 수 없는 보스면 null.</param>
-/// <param name="RateParts">"레벨 1.2 × 방어율 0.85 × 포스 1.1"처럼 배율의 내역. 페이즈마다 다르면 null 이고 Tip 에만 있다.</param>
+/// <param name="RateParts">"레벨 1.2 × 방어율 0.85 × 포스 1.1"처럼 배율의 내역. 페이즈마다 다르면 null 이다.</param>
 /// <param name="Shortage">"포스 -180"처럼 짧게. 모자라지 않으면 null.</param>
 public sealed record BossCutCell(IReadOnlyList<BossCutRow> Rows, IReadOnlyList<BossCutLine> Lines, string Tip, string? Shortage, bool IsWorthTrying,
     string? Rate = null, string? RateParts = null)
@@ -87,7 +87,6 @@ public sealed class BossCutModel(
         [
             .. boss.Note is { } note ? [note] : (string[])[],
             .. shortage is not null ? [$"{(boss.Force == BossForce.Arcane ? "아케인포스" : "어센틱포스")}가 {required - owned} 모자랍니다 ({owned} / {required})"] : (string[])[],
-            .. PhaseRates(boss),
         ];
         if (BossCut.Lacking(boss, state) is { } lack)
         {
@@ -133,13 +132,6 @@ public sealed class BossCutModel(
         BossVerdict.Tight => "혼자 잡기에는 조금 모자랍니다",
         _ => "혼자 잡기에는 많이 모자랍니다",
     };
-
-    /// <summary>페이즈마다 다르면 한 줄씩. 모두 같으면 칸에 내역이 있어 비운다.</summary>
-    private IEnumerable<string> PhaseRates(Boss boss)
-    {
-        var lines = boss.Phases.Select(phase => BossCut.Rate(boss.Force, phase, state)).Select(rate => $"{Times(rate.Total)}배 ({Parts(boss.Force, rate)})").ToList();
-        return lines.Distinct().Count() == 1 ? [] : lines.Select((line, index) => $"{index + 1}페이즈 배율 {line}");
-    }
 
     private static string Parts(BossForce force, BossRate rate) =>
         $"레벨 {Times(rate.Level)} × 방어율 {Times(rate.Defence)}{(force == BossForce.None ? "" : $" × 포스 {Times(rate.Force)}")}";
