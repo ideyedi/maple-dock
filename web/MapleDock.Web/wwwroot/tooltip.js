@@ -3,7 +3,7 @@
 // 게임은 "마력 +440 (241 +95 +7 +97)" 처럼 적는다. 괄호 안은 기본, 스타포스, 주문서, 추가옵션 차례이고 붙지 않은 것은 빠져,
 // 몇 번째인지로는 가리지 못한다. 추가옵션만 초록색이라 색으로 가린다.
 
-const LABELS = { STR: "str", DEX: "dex", INT: "int", LUK: "luk", 올스탯: "allStat", 공격력: "attack", 마력: "magic", 방어력: "", 데미지: "" };
+const LABELS = { STR: "str", DEX: "dex", INT: "int", LUK: "luk", 올스탯: "allStat", 공격력: "attack", 마력: "magic", 방어력: "", 데미지: "", 점프력: "", 이동속도: "" };
 /** 숫자로 잘못 읽기 쉬운 글자. ? 는 읽지 못한 숫자다. */
 const DIGITS = { O: "0", o: "0", ㅁ: "0", D: "0", l: "1", I: "1", "|": "1", "?": "?" };
 const digitOf = char => /[0-9]/.test(char) ? char : DIGITS[char];
@@ -19,9 +19,11 @@ function distance(a, b) {
     return row[b.length];
 }
 
+const nameOf = label => label.replace(/[^A-Za-z가-힣]/g, "");
+
 /** 한 글자까지 틀린 이름을 가장 가까운 옵션으로 본다. 급수에 쓰지 않는 옵션은 "", 모르는 이름은 undefined 다. */
 export function optionOf(label) {
-    const name = label.replace(/[^A-Za-z가-힣]/g, "");
+    const name = nameOf(label);
     if (/[HM]P|최대|데미지/.test(name)) return "";
     const [[far, known], [next]] = Object.keys(LABELS).map(known => [distance(name, known), known]).sort((a, b) => a[0] - b[0]);
     return far <= 1 && far < next ? LABELS[known] : undefined;
@@ -55,16 +57,27 @@ const percent = value => value > 99 ? Math.floor(value / 100) : value;
  */
 export function readTooltip(lines) {
     const rows = [];
-    let level;
+    let level, isPast = false, isBelowArmor = false;
     for (const [row, chars] of lines.entries()) {
         const text = chars.map(({ char }) => char).join("");
         level ??= Number(text.match(/(?:Lv|레벨)\D{0,8}(\d{3})(?!\d)/i)?.[1]) || undefined;
+        // 능력치 아래의 잠재능력에도 "DEX +12" 같은 줄이 있다. 줄 끝에는 창의 테두리나 옆 창의 글자가 딸려 오기도 한다.
+        isPast ||= /스타포스|주문서|잠재/.test(text);
+        const [, plain, whole] = (!isPast && text.match(/^(.*?)\s*[+＋]\s*(\d+)(?:\s[^\d+()%]*)?$/)) || [];
+        if (plain && optionOf(plain)) {
+            // 괄호가 없으면 기본 수치뿐이고 추가옵션은 없다.
+            rows.push({ row, option: optionOf(plain), total: Number(whole), parts: [{ value: Number(whole), isAdded: false, isColored: false }] });
+            continue;
+        }
         const open = text.indexOf("("), close = text.indexOf(")", open);
         const [, label, total] = text.slice(0, Math.max(open, 0)).match(/^(.*?)[\s+:*＋]+([^\s+]+)\s*$/) ?? [];
         if (!label || !numbersIn([...total].map(char => ({ char }))).length) continue;
         const parts = numbersIn(chars.slice(open, close < 0 ? undefined : close));
         // "올스탯" 은 이름을 자주 잘못 읽는다. 짧은 이름에 % 로 붙는 옵션은 올스탯과 데미지뿐이다.
-        const option = optionOf(label) ?? (text.includes("%", open) && label.replace(/\s/g, "").length <= 4 ? "allStat" : undefined);
+        const isPercent = text.includes("%", open);
+        const option = optionOf(label) ?? (isPercent ? label.replace(/\s/g, "").length <= 4 ? "allStat" : undefined : isBelowArmor ? "" : undefined);
+        // 방어력 아래에 % 없이 오는 것은 이름을 자주 잘못 읽는 이동속도와 점프력뿐이다.
+        isBelowArmor ||= distance(nameOf(label), "방어력") <= 1;
         // 글자 하나가 여러 코드 단위인 이모지로 읽으면 번호가 밀리지만, 그런 줄은 합이 맞지 않는다.
         if (parts.length) rows.push({ row, option, total: numbersIn([...total].map(char => ({ char })))[0].value, parts });
     }
