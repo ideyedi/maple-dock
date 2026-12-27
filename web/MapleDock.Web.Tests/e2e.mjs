@@ -405,6 +405,29 @@ for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [608, 900], [360, 7
 }
 await size(1200, 800);
 
+// 매물 추옵 계산. 게임의 설명 창처럼 그린 그림을 붙여넣어 진짜 인식기로 읽는다.
+await gear.open(1); await gear.pick("모자"); await settled(); const beforeListing = ours.length, callsBeforeListing = nexon.calls.length;
+await click(".listing [data-act=write]"); ok("직접 입력하면 칸이 열림", await ev(`document.activeElement.name`) === "stat");
+await ev(`(() => { for (const [name, value] of [["stat", 60], ["power", 5], ["allStat", 1]]) { const input = document.querySelector(".listing [name=" + name + "]"); input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); } })()`);
+ok("적은 값의 급", await until(`document.querySelector(".listing-grade")?.textContent === "추가옵션 90급"`) && (await text(".listing-result")).includes("고른 장비(35급)보다 55급 높습니다."), await text(".listing-result"));
+await gear.pick("무기"); ok("추를 세는 장비를 고르면 견주지 않음", await until(`!document.querySelector(".listing-result").textContent.includes("고른 장비")`)); await gear.pick("모자");
+await ev(`(async () => {
+    await document.fonts.load("16px Maplestory", "올스탯");
+    const canvas = Object.assign(document.createElement("canvas"), { width: 380, height: 140 }), context = canvas.getContext("2d");
+    const paint = (text, x, y, color) => { context.fillStyle = color; context.fillText(text, x, y); return x + context.measureText(text).width; };
+    context.fillStyle = "#2b2f36"; context.fillRect(0, 0, 380, 140); context.font = "16px Maplestory, sans-serif";
+    for (const [row, [plain, star, scroll, added]] of [["LUK   +168 (40", " +45", " +35", " +48"], ["올스탯   +6% (0%", "", "", " +6%"], ["공격력   +19 (10", "", " +4", " +5"]].entries()) {
+        let x = 16; const y = 36 + row * 32;
+        for (const [text, color] of [[plain, "#fff"], [star, "#fc0"], [scroll, "#a99cff"], [added, "#45e0a8"], [")", "#fff"]]) x = paint(text, x, y, color);
+    }
+    const clipboardData = new DataTransfer(); clipboardData.items.add(new File([await new Promise(resolve => canvas.toBlob(resolve))], "listing.png", { type: "image/png" }));
+    document.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+})()`);
+ok("붙여넣은 캡처를 읽음", await until(`document.querySelector(".listing-grade")?.textContent === "추가옵션 128급" && !document.querySelector(".listing").ariaBusy`, 60000) && await ev(`[...document.querySelectorAll(".listing [data-for=gear] input")].map(x => x.value).join()`) === "48,5,6",
+    `${await text(".listing-status")} ${await ev(`[...document.querySelectorAll(".listing input[name]")].map(x => x.value).join()`)}`);
+const sentForListing = ours.slice(beforeListing); ok("캡처는 보내지 않고 숫자만 보냄", sentForListing.every(request => request.method === "GET" || (request.url.endsWith("/fragments/listing") && request.postData.length < 200)) && nexon.calls.length === callsBeforeListing, sentForListing.map(request => `${request.method} ${request.url}`).join("\n"));
+await shot("listing-1200"); await size(360, 740); ok("매물 계산 360 가로 스크롤 없음", await noScroll()); await shot("listing-360", true); await size(1200, 800); await click("#switcher");
+
 // 늦게 온 응답
 nexon.delays["SECRET-OCID-0"] = 1200; nexon.calls.length = 0;
 await click(`${card(0)} .pick`); await sleep(600); await click("#switcher"); await click(`${card(7)} .pick`);

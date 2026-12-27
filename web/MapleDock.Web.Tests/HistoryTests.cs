@@ -475,10 +475,12 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
     }
 
     [Fact]
-    public async Task 지난_하루의_장비는_최신_값과_같게_그린다()
+    public async Task 지난_하루의_장비는_매물_계산_말고는_최신_값과_같게_그린다()
     {
         var gear = ("item-equipment", Fixture("item-equipment"));
-        Assert.Equal((await Post("equipment", Responses(gear))).Text, (await PostPast("equipment", gear)).Text);
+        var latest = (await Post("equipment", Responses(gear))).Text;
+        var listing = Assert.Single(Regex.Matches(latest, "<section class=\"panel listing\"(?s:.*?)</section>")).Value;
+        Assert.Equal(latest.Replace(listing, ""), (await PostPast("equipment", gear)).Text);
     }
 
     [Theory]

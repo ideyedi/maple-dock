@@ -3,7 +3,8 @@ namespace MapleDock.Core.Models;
 /// <summary>추가옵션이 얼마나 좋은지 게이머들이 부르는 말로 바꾼 것. 게임이나 명세에는 없는 셈이라 기준을 함께 적는다.</summary>
 /// <param name="Title">방어구와 장신구는 "추가옵션 130급", 무기는 "추가옵션 1추".</param>
 /// <param name="Basis">무엇을 몇으로 셌는지.</param>
-public sealed record AdditionalGrade(string Title, string Basis)
+/// <param name="Score">몇급인지. 급으로 세지 않는 무기는 null.</param>
+public sealed record AdditionalGrade(string Title, string Basis, long? Score = null)
 {
     private const int PerAttack = 4, PerAllStat = 10;
 
@@ -36,17 +37,31 @@ public sealed record AdditionalGrade(string Title, string Basis)
     internal static AdditionalGrade? Of(EquippedItem item, string? job)
     {
         if (!item.Additional.HasAny || MainStat(job) is not { } main) return null;
-        var (attack, attackName) = main == ItemOption.Int ? (ItemOption.MagicPower, "마력") : (ItemOption.AttackPower, "공격력");
+        var attack = AttackOf(main).Option;
         // 제로의 무기는 다른 직업과 다른 식을 따르고, 두 무기가 무기와 보조무기 자리로 온다.
-        if (item.Slot == "무기" || (item.Slot == "보조무기" && job == "제로"))
-        {
-            return job != "제로" && WeaponRank(item.Level, item.Base[attack], item.Additional[attack]) is { } rank
-                ? new($"추가옵션 {rank}추", $"{attackName} +{item.Additional[attack]} 기준, 1추가 가장 높음")
-                : null;
-        }
-        var score = item.Additional[main] + ((long)item.Additional[attack] * PerAttack) + ((long)item.Additional[ItemOption.AllStat] * PerAllStat);
-        return new($"추가옵션 {score}급", $"{main.ToString().ToUpperInvariant()} 1 = 1급, {attackName} 1 = {PerAttack}급, 올스탯 1% = {PerAllStat}급");
+        if (item.Slot == "무기" || (item.Slot == "보조무기" && job == "제로")) return OfWeapon(job, item.Level, item.Base[attack], item.Additional[attack]);
+        return OfGear(job, item.Additional[main], item.Additional[attack], item.Additional[ItemOption.AllStat]);
     }
+
+    /// <summary>직업이 쓰는 공격력. 주스탯이 INT 면 마력이다.</summary>
+    internal static (ItemOption Option, string Name) AttackOf(ItemOption main) =>
+        main == ItemOption.Int ? (ItemOption.MagicPower, "마력") : (ItemOption.AttackPower, "공격력");
+
+    /// <summary>방어구와 장신구. 셀 기준이 없는 직업이면 null.</summary>
+    /// <param name="stat">추가옵션의 주스탯.</param>
+    /// <param name="attack">추가옵션의 공격력이나 마력.</param>
+    internal static AdditionalGrade? OfGear(string? job, int stat, int attack, int allStat)
+    {
+        if (MainStat(job) is not { } main) return null;
+        var score = stat + ((long)attack * PerAttack) + ((long)allStat * PerAllStat);
+        return new($"추가옵션 {score}급", $"{main.ToString().ToUpperInvariant()} 1 = 1급, {AttackOf(main).Name} 1 = {PerAttack}급, 올스탯 1% = {PerAllStat}급", score);
+    }
+
+    /// <summary>무기. 표에 없는 값이거나 셀 기준이 없는 직업이면 null.</summary>
+    internal static AdditionalGrade? OfWeapon(string? job, int level, int basic, int added) =>
+        MainStat(job) is { } main && job != "제로" && WeaponRank(level, basic, added) is { } rank
+            ? new($"추가옵션 {rank}추", $"{AttackOf(main).Name} +{added} 기준, 1추가 가장 높음")
+            : null;
 
     /// <summary>
     /// 무기의 추가옵션이 몇 추인지. 1추는 7단계, 5추는 3단계다.

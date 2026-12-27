@@ -1,0 +1,25 @@
+@if (Grade is null)
+{
+    <p class="secondary">@(IsZero ? "제로의 무기는 추를 셀 기준이 없습니다." : "160제와 200제 무기의 표에 없는 값입니다. 요구 레벨, 기본 수치, 추가옵션을 확인해 주세요.")</p>
+}
+else
+{
+    <p class="erda-amount listing-grade additional">@Grade.Title</p>
+    <p class="muted">@Grade.Basis</p>
+    @if (Grade.Score is { } score && Current is { } current)
+    {
+        <p>고른 장비(@(current)급)@(score == current ? "와 같습니다." : $"보다 {Math.Abs(score - current)}급 {(score > current ? "높습니다." : "낮습니다.")}")</p>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required AdditionalGrade? Grade { get; set; }
+
+    /// <summary>장비 탭에서 고른 장비가 몇급인지. 급으로 세지 않으면 null.</summary>
+    [Parameter]
+    public long? Current { get; set; }
+
+    [Parameter]
+    public bool IsZero { get; set; }
+}

@@ -1,0 +1,44 @@
+@{
+    var main = AdditionalGrade.MainStat(Job);
+}
+@* 경매장 매물의 추가옵션이 몇급인지 센다. 셀 기준이 없는 직업에는 없다. 동작은 listing.js, 셈은 ListingGrade 가 한다. *@
+@if (main is { } stat)
+{
+    var statName = stat.ToString().ToUpperInvariant();
+    var (attack, attackName) = AdditionalGrade.AttackOf(stat);
+    <section class="panel listing" data-job="@Job" data-stat="@stat.ToString().ToLowerInvariant()" data-attack="@(attack == ItemOption.MagicPower ? "magic" : "attack")">
+        <div class="section-top">
+            <h3>매물 추옵 계산</h3>
+            <button type="button" data-act="pick">캡처 고르기</button>
+            <button type="button" data-act="write">직접 입력</button>
+            <input type="file" accept="image/*" aria-label="장비 설명 창을 캡처한 그림" hidden>
+        </div>
+        <p class="muted">경매장에서 장비 설명 창을 캡처하고 이 화면에서 붙여넣으세요(Ctrl+V). 캡처는 이 브라우저 안에서만 읽습니다.</p>
+        <p class="listing-status" role="status"></p>
+        <div class="listing-body" hidden>
+            <canvas role="img" aria-label="붙여넣은 캡처" hidden></canvas>
+            <form class="listing-form" autocomplete="off">
+                <div class="choices" role="group" aria-label="장비 종류">
+                    <button type="button" class="choice" data-kind="gear">방어구·장신구</button>
+                    <button type="button" class="choice" data-kind="weapon">무기</button>
+                </div>
+                <div class="listing-fields" data-for="gear">
+                    <label class="muted">추가 @statName<input name="stat" inputmode="numeric" maxlength="4"></label>
+                    <label class="muted">추가 @attackName<input name="power" inputmode="numeric" maxlength="4"></label>
+                    <label class="muted">추가 올스탯 %<input name="allStat" inputmode="numeric" maxlength="4"></label>
+                </div>
+                <div class="listing-fields" data-for="weapon">
+                    <label class="muted">요구 레벨<input name="level" inputmode="numeric" maxlength="4"></label>
+                    <label class="muted">기본 @attackName<input name="basic" inputmode="numeric" maxlength="4"></label>
+                    <label class="muted">추가 @attackName<input name="added" inputmode="numeric" maxlength="4"></label>
+                </div>
+                <div class="listing-result" role="status"></div>
+            </form>
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required string? Job { get; set; }
+}

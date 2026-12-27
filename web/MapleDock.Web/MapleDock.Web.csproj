@@ -32,6 +32,7 @@
     <Compile Include="../../windows/MapleDock.App/Shared/MapleImage.cs" Link="Desktop/MapleImage.cs" />
     <EmbeddedResource Include="../../windows/MapleDock.App/Shared/Icons.axaml" LogicalName="Icons.axaml" />
     <EmbeddedResource Include="../../windows/MapleDock.App/THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />
+    <EmbeddedResource Include="OCR-NOTICES.txt" LogicalName="OCR-NOTICES.txt" />
     <DesktopAsset Include="$(RepositoryRoot)docs/icon.svg" RelativePath="icon.svg" />
     <DesktopAsset Include="$(RepositoryRoot)windows/MapleDock.App/MapleDock.ico" RelativePath="icon.ico" />
     <DesktopAsset Include="$(DesktopAssets)Empty/character.webp" RelativePath="empty/character.webp" />
