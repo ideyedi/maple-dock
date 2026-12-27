@@ -608,7 +608,7 @@ if (picker.isEmpty()) {
     character.close();
     if (!isAtEnhancement()) show("no-characters");
 } else if (isFirst && !isAtEnhancement()) {
-    // 대표를 열거나 고르기를 연다. 지금과 같다.
+    // 즐겨찾기를 열거나 고르기를 연다. 지금과 같다.
 }
 
 // catch

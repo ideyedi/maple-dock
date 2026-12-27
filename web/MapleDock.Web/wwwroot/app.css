@@ -219,7 +219,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .card > .world-icon { position: absolute; top: 12px; left: 12px; pointer-events: none; }
 .card .ghost { position: absolute; top: 3px; height: 32px; padding: 0; color: var(--secondary); }
 .card .star { right: 3px; width: 32px; font-size: 15px; }
-.card .star.main { color: var(--star); }
+.card .star.on { color: var(--star); }
 .card .hide { right: 35px; padding: 0 6px; font-size: 12px; }
 /* 마우스로는 카드에 올렸을 때만 보인다. 손가락과 키보드에서는 늘 찾을 수 있다. */
 @media (hover: hover) {

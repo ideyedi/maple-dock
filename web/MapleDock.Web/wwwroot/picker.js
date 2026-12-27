@@ -19,8 +19,11 @@ export const isEmpty = () => characters.length === 0;
 
 const isHidden = ({ label }) => hiddenOf(characters, choices).has(label);
 
-/** 저절로 열 대표 캐릭터. 정하지 않았거나 숨겼으면 없다. */
-export const mainCharacter = () => characters.find(character => character.label === choices.main && !isHidden(character));
+/** 저절로 열 캐릭터. 즐겨찾기 가운데 마지막에 본 것, 없으면 맨 앞의 것이다. 숨긴 것은 뺀다. */
+export function mainCharacter() {
+    const favorites = characters.filter(character => choices.favorites.has(character.label) && !isHidden(character));
+    return favorites.find(({ label }) => label === choices.main) ?? favorites[0];
+}
 
 /** 이름표로 찾는다. 목록에서 사라졌으면 없다. */
 export const find = label => characters.find(character => character.label === label);
@@ -28,7 +31,7 @@ export const find = label => characters.find(character => character.label === la
 /** 마지막으로 연 캐릭터. */
 export const openedCharacter = () => find(active);
 
-/** 사이드바 위에 보일 캐릭터. 고르기 화면에서는 데스크톱처럼 숨긴 캐릭터를 빼고 보던 캐릭터, 대표, 첫 캐릭터 차례로 찾는다. */
+/** 사이드바 위에 보일 캐릭터. 고르기 화면에서는 데스크톱처럼 숨긴 캐릭터를 빼고 보던 캐릭터, 즐겨찾기, 첫 캐릭터 차례로 찾는다. */
 export function activeCharacter() {
     const opened = openedCharacter();
     if (opened && (picker.hidden || !isHidden(opened))) return opened;
@@ -66,7 +69,15 @@ export function clear() {
 
 export function setActive(character) {
     active = character.label;
+    keepLast(active);
     update();
+}
+
+/** 즐겨찾기를 보면 다음에 그것을 연다. */
+function keepLast(label) {
+    if (!choices.favorites.has(label) || choices.main === label) return;
+    choices.main = label;
+    saveChoices(choices);
 }
 
 /** 새로 받은 이름과 레벨. 목록을 다시 불러오지 않아도 카드와 사이드바가 화면과 같게 한다. */
@@ -102,7 +113,7 @@ export function unhide(label) {
     update();
 }
 
-/** 키와 함께 지우는 것. 대표와 숨긴 캐릭터는 남긴다. */
+/** 키와 함께 지우는 것. 즐겨찾기와 숨긴 캐릭터는 남긴다. */
 export function forgetToolChoices() {
     choices.weeklyBoss.clear();
     choices.includesSoul = false;
@@ -140,9 +151,11 @@ export function press(button) {
     switch (button.dataset.action) {
         case "pick":
             return character;
-        case "main":
-            choices.main = choices.main === character.label ? "" : character.label;
-            // 레벨이 낮은 캐릭터가 대표에서 내려와도 사라지지 않게 한다.
+        case "favorite":
+            if (!choices.favorites.delete(character.label)) choices.favorites.add(character.label);
+            // 보던 캐릭터에 별을 켰으면 다음에 그것을 연다.
+            if (character.label === active) keepLast(active);
+            // 레벨이 낮은 캐릭터가 즐겨찾기에서 빠져도 사라지지 않게 한다.
             choices.shown.add(character.label);
             break;
         case "hide":
@@ -157,7 +170,7 @@ export function press(button) {
                 choices.hidden.add(character.label);
                 choices.shown.delete(character.label);
             }
-            if (choices.main === character.label) choices.main = "";
+            choices.favorites.delete(character.label);
             break;
         case "toggle-hidden":
             showsHidden = !showsHidden;
@@ -215,12 +228,12 @@ export function update() {
 
     for (const character of [...shown, ...hidden]) {
         const { label, name, card } = character;
-        const isMain = label === choices.main;
+        const isFavorite = choices.favorites.has(label);
         markCurrent(card, character === current);
         const star = card.querySelector(".star");
-        star.textContent = isMain ? "★" : "☆";
-        star.classList.toggle("main", isMain);
-        star.title = isMain ? "대표 캐릭터 해제" : "대표 캐릭터로 설정";
+        star.textContent = isFavorite ? "★" : "☆";
+        star.classList.toggle("on", isFavorite);
+        star.title = isFavorite ? "즐겨찾기 해제" : "즐겨찾기에 추가";
         star.ariaLabel = `${name} ${star.title}`;
         const hide = card.querySelector(".hide");
         hide.textContent = character.isAdded ? "빼기" : isHidden(character) ? "다시 보이기" : "숨기기";
@@ -237,7 +250,7 @@ function updateSwitcher(character) {
     if (!character) return;
     showWorldIcon(switcher.querySelector(".world-icon"), character.card);
     switcher.querySelector("strong").textContent = character.name;
-    switcher.querySelector(".star").hidden = character.label !== choices.main;
+    switcher.querySelector(".star").hidden = !choices.favorites.has(character.label);
     switcher.querySelector(".switcher-subtitle").textContent = `${character.world} · Lv.${character.level}`;
 }
 
@@ -253,7 +266,7 @@ function showWorldIcon(image, source) {
     if (icon) image.src = icon.src;
 }
 
-// 다른 탭에서 바꾼 대표와 숨김을 따라간다. 그러지 않으면 여기서 저장할 때 지워진다. 보고 있는 월드는 탭마다 다르다.
+// 다른 탭에서 바꾼 즐겨찾기와 숨김을 따라간다. 그러지 않으면 여기서 저장할 때 지워진다. 보고 있는 월드는 탭마다 다르다.
 window.addEventListener("storage", () => {
     Object.assign(choices, readChoices(), { world: choices.world });
     update();
