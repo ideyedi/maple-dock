@@ -95,8 +95,7 @@ public class SchedulerModelTests
         var model = New(Bosses, Cut(State));
         Assert.Equal(["노도핑 갈림", "흙도핑 갈림"], Lines(model, "진 힐라"));
         Assert.All(Row(model, "진 힐라").Cut!.Rows, row => Assert.Matches("^[0-9.,]+[만억]~[0-9.,]+[만억]$", row.Range));
-        Assert.Contains("풀도핑 ", Row(model, "진 힐라").Cut!.Tip);
-        Assert.Contains("기록 6건", Row(model, "진 힐라").Cut!.Tip);
+        Assert.Matches("^갈림: 전투력은 되지만 실패할 수도 있습니다\n내 전투력 4,500만\n필요한 전투력 [^ ]+ \\(흙도핑\\)\n노도핑 [^ ]+ · 풀도핑 [^ ]+$", Row(model, "진 힐라").Cut!.Tip);
         Assert.Equal(["입장 295"], Lines(model, "유피테르"));
         Assert.Null(Row(model, "시험 보스").Cut);
 
@@ -304,7 +303,7 @@ public class SchedulerModelTests
         Assert.Same(section, model.Sections.Single());
         var after = Row(model, "진 힐라").Cut!.Rows;
         Assert.Equal(before[0], after[0]);
-        Assert.Contains("명예의 영약", Row(model, "진 힐라").Cut!.Tip);
+        Assert.Contains($"필요한 전투력 {after[1].Range} (내 도핑)", Row(model, "진 힐라").Cut!.Tip);
 
         // 하나를 켜서 다른 것이 꺼지면 그 체크도 풀린다.
         section.Potions.Single(potion => potion.Name == "반짝이는 파란별").IsOn = true;
@@ -456,7 +455,7 @@ public class SchedulerModelTests
         var window = new Window { Width = width, Height = 700, Content = view };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        var line = view.GetVisualDescendants().OfType<TextBlock>().SingleOrDefault(text => text.IsEffectivelyVisible && text.Text?.StartsWith("보스 표를 확인한 지", StringComparison.Ordinal) == true);
+        var line = view.GetVisualDescendants().OfType<TextBlock>().SingleOrDefault(text => text.IsEffectivelyVisible && text.Text?.Contains("기준 보스 정보입니다", StringComparison.Ordinal) == true);
         Assert.Equal(isShown, line is not null);
         if (line is not null) Assert.True(line.TranslatePoint(new(line.Bounds.Width, 0), view)!.Value.X <= width - 16);
         window.Close();

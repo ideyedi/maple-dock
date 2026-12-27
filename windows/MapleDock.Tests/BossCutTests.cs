@@ -35,7 +35,7 @@ public class BossCutTests
     {
         var table = Table with { Date = new DateOnly(2026, 1, 2) };
         var today = GameDate.Parse("2026-01-02")!.Value.AddDays(days);
-        var expected = isOld ? "보스 표를 확인한 지 63일이 지났습니다(2026-01-02 확인). 그 뒤 업데이트로 보스의 값이 달라졌을 수 있습니다" : null;
+        var expected = isOld ? "2026-01-02 기준 보스 정보입니다. 그 뒤 패치로 달라졌을 수 있습니다" : null;
         Assert.Equal(expected, table.OldText(today));
         Assert.Equal(expected, new BossCutModel(table, Strong, "비숍", default, today).OldTableText);
     }

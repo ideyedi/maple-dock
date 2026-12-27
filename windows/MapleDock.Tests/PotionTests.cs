@@ -102,7 +102,7 @@ public class PotionTests
         Assert.Equal(["노도핑", "내 도핑"], Rows(Model(Strong).With(Potion.Of(["honor"]))));
         Assert.Equal(["노도핑"], Rows(Model(Strong).With([])));
         Assert.Equal(["노도핑", "흙도핑"], Rows(Model(Strong with { Damage = null }).With(Potion.Of(["honor"]))));
-        Assert.Contains("(명예의 영약)", Model(Strong).With(Potion.Of(["honor"])).Cell(entry)!.Tip);
+        Assert.Contains("(내 도핑)", Model(Strong).With(Potion.Of(["honor"])).Cell(entry)!.Tip);
         Assert.Equal("내 도핑: 데미지 약 +11.9% (20분 평균)", Model(Strong).With(Potion.Of(Potion.Cheap)).PotionText);
 
         IEnumerable<string> Rows(BossCutModel model) => model.Cell(entry)!.Rows.Select(row => row.Doping);
