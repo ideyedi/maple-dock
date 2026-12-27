@@ -21,7 +21,7 @@ public sealed class ListingTests(WebApplicationFactory<Program> factory) : Fragm
     {
         var (response, text) = await Grade(listing);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(title is null ? [] : [title], Values(text, "class=\"listing-grade additional\">([^<]*)<"));
+        Assert.Equal(title is null ? [] : [title], Values(text, "class=\"erda-amount listing-grade additional\">([^<]*)<"));
         Assert.Contains(basis, text);
         if (comparison is null) Assert.DoesNotContain("고른 장비", text);
         else Assert.Contains(comparison, text);

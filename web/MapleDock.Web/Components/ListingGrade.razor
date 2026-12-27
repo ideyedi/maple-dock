@@ -4,8 +4,8 @@
 }
 else
 {
-    <p class="listing-grade additional">@Grade.Title</p>
-    <p class="secondary">@Grade.Basis</p>
+    <p class="erda-amount listing-grade additional">@Grade.Title</p>
+    <p class="muted">@Grade.Basis</p>
     @if (Grade.Score is { } score && Current is { } current)
     {
         <p>고른 장비(@(current)급)@(score == current ? "와 같습니다." : $"보다 {Math.Abs(score - current)}급 {(score > current ? "높습니다." : "낮습니다.")}")</p>

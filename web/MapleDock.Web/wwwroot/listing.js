@@ -7,15 +7,15 @@ const WEAPON_POWER = 100;
 /** 숫자를 치는 동안 서버를 부르지 않는다. */
 const PAUSE = 250;
 
-/** 지금 화면에 있는 계산기. 붙여넣기는 문서가 받는다. */
-let shown;
+/** 계산기마다 캡처를 읽는 함수. 전에 본 캐릭터의 화면은 다시 그리지 않고 되살아나므로 마지막에 그린 것만 기억하면 안 된다. */
+const readers = new WeakMap();
 
 globalThis.document?.addEventListener("paste", event => {
-    if (!shown?.card.isConnected || !shown.card.getClientRects().length) return;
+    const card = [...document.querySelectorAll(".listing")].find(card => card.checkVisibility());
     const file = [...event.clipboardData.files].find(file => file.type.startsWith("image/"));
-    if (!file) return;
+    if (!readers.has(card) || !file) return;
     event.preventDefault();
-    shown.read(file);
+    readers.get(card)(file);
 });
 
 /** 읽은 값을 칸의 값으로 바꾼다. doubts 는 확실하지 않은 칸, absent 는 캡처에 없어 0 으로 둔 칸이다. */
@@ -152,5 +152,5 @@ export function watchListing(gear) {
     form.addEventListener("submit", event => event.preventDefault());
     // 다른 장비를 고르면 견줄 것도 바뀐다. equipment.js 가 상세를 바꾼 뒤에 온다.
     for (const type of ["click", "keydown"]) gear.addEventListener(type, event => { if (event.target.closest(".slot, .choice[data-preset]")) grade(0); });
-    shown = { card, read };
+    readers.set(card, read);
 }

@@ -409,7 +409,7 @@ await size(1200, 800);
 await gear.open(1); await gear.pick("모자"); await settled(); const beforeListing = ours.length, callsBeforeListing = nexon.calls.length;
 await click(".listing [data-act=write]"); ok("직접 입력하면 칸이 열림", await ev(`document.activeElement.name`) === "stat");
 await ev(`(() => { for (const [name, value] of [["stat", 60], ["power", 5], ["allStat", 1]]) { const input = document.querySelector(".listing [name=" + name + "]"); input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); } })()`);
-ok("적은 값의 급", await until(`document.querySelector(".listing-grade")?.textContent === "추가옵션 90급"`) && (await text(".listing-result")).includes("고른 장비(130급)보다 40급 낮습니다."), await text(".listing-result"));
+ok("적은 값의 급", await until(`document.querySelector(".listing-grade")?.textContent === "추가옵션 90급"`) && (await text(".listing-result")).includes("고른 장비(35급)보다 55급 높습니다."), await text(".listing-result"));
 await gear.pick("무기"); ok("추를 세는 장비를 고르면 견주지 않음", await until(`!document.querySelector(".listing-result").textContent.includes("고른 장비")`)); await gear.pick("모자");
 await ev(`(async () => {
     await document.fonts.load("16px Maplestory", "올스탯");

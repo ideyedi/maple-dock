@@ -181,10 +181,10 @@ main > *, .page, .page-content { min-width: 0; min-height: 0; }
 #key-form { display: grid; gap: 12px; }
 #key-form .button { justify-self: start; }
 .key-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-#key, .skill-search input { min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--strong-line); border-radius: 8px; background: var(--sidebar); color: inherit; font: inherit; }
+#key, .skill-search input, .listing-fields input { min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--strong-line); border-radius: 8px; background: var(--sidebar); color: inherit; font: inherit; }
 #key::placeholder, .skill-search input::placeholder { color: var(--muted); opacity: 1; }
-#key:hover, .skill-search input:hover { border-color: var(--text-control-border-brush-pointer-over); }
-#key:focus, .skill-search input:focus { border-color: var(--maple); outline: none; }
+#key:hover, .skill-search input:hover, .listing-fields input:hover { border-color: var(--text-control-border-brush-pointer-over); }
+#key:focus, .skill-search input:focus, .listing-fields input:focus { border-color: var(--maple); outline: none; }
 #key-error { margin-top: -4px; }
 #key-error:empty { display: none; }
 /* 키가 있으면(stored-key.js) 모듈이 와서 화면을 정할 때까지 불러오는 중으로 보인다. */
@@ -403,27 +403,16 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .comparison li { display: grid; grid-template-columns: 68px minmax(0, 1fr) auto auto; align-items: baseline; gap: 12px; }
 .comparison li > :nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* 매물의 추옵 계산. 쓰기 전에는 두 줄만 차지한다. */
-.listing { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.listing-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.listing-top h3 { margin-right: auto; }
-.listing-hint, .listing-status { font-size: 12px; }
-.listing-status:empty, .listing-result:empty { display: none; }
-.listing-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
-.listing canvas { justify-self: start; max-width: 100%; max-height: 360px; border-radius: 8px; }
-.listing-form { display: grid; align-content: start; gap: 12px; }
+/* 매물 추옵 계산 */
+.listing, .listing-body, .listing-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.listing h3 { margin-right: auto; }
+.listing-status:empty { display: none; }
+.listing canvas { max-width: 100%; max-height: 360px; }
 .listing-form .choices { margin-left: -12px; }
 .listing-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.listing-fields label { display: grid; gap: 4px; color: var(--secondary); font-size: 12px; }
-.listing-fields input { width: 100%; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--strong-line); border-radius: 8px; background: var(--sidebar); color: var(--primary); font: inherit; font-size: 14px; }
-.listing-fields input:hover { border-color: var(--text-control-border-brush-pointer-over); }
-.listing-fields input:focus { border-color: var(--maple); outline: none; }
+.listing-fields label { display: grid; gap: 4px; }
+.listing-fields input { width: 100%; }
 .listing-fields input[data-doubt] { border-color: var(--error); }
-.listing-result { display: grid; gap: 2px; font-size: 13px; }
-.listing-grade { font-size: 20px; font-weight: 600; }
-@container (width >= 900px) {
-    .listing-body:has(canvas:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(260px, 1fr); }
-}
 
 /* 심볼과 HEXA */
 .sections, .sections section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
