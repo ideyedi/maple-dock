@@ -124,6 +124,8 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
             Assert.Contains("받은 자료에서는 특이 사항 없음", text);
             Assert.Contains($"아직 받지 않은 자료: {name}<", text);
         }
+        // 닉네임으로 추가한 캐릭터에는 일정이 오지 않는다.
+        Assert.Contains("모두 살펴봤습니다", await Overview([.. received.Where(item => item.Name != "scheduler"), ("is-added", "true")]));
     }
 
     /// <summary>풀리지 않는 것은 받지 않은 것으로 친다. 그 때문에 개요까지 잃지 않는다.</summary>

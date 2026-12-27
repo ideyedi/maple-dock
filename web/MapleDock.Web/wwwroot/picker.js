@@ -1,20 +1,23 @@
-import { arrange, readChoices, saveChoices } from "./choices.js";
+import { arrange, hiddenOf, readChoices, saveChoices } from "./choices.js";
 
 const element = id => document.getElementById(id);
 const switcher = element("switcher");
 const worldList = element("worlds");
 const picker = element("picker");
 
-const choices = readChoices();
+/** 주간 보스와 강화 통계도 제 것을 여기서 읽고, 바꾸면 saveChoices 로 남긴다. */
+export const choices = readChoices();
 /** 받아 둔 캐릭터 그림의 주소. 카드에 직업 그림 대신 보인다. */
 const looks = new Map();
 let characters = [];
+/** 닉네임으로 추가한 캐릭터의 규칙(library.js). */
+let added;
 let active;
 let showsHidden = false;
 
 export const isEmpty = () => characters.length === 0;
 
-const isHidden = character => choices.hidden.has(character.label);
+const isHidden = ({ label }) => hiddenOf(characters, choices).has(label);
 
 /** 저절로 열 대표 캐릭터. 정하지 않았거나 숨겼으면 없다. */
 export const mainCharacter = () => characters.find(character => character.label === choices.main && !isHidden(character));
@@ -32,11 +35,12 @@ export function activeCharacter() {
     return mainCharacter() ?? characters.find(character => !isHidden(character));
 }
 
-/** 서버가 그린 월드 목록과 카드를 놓는다. 카드에는 번호가 적혀 있고, 그 자리의 ocid 와 이름표가 그 캐릭터의 것이다. */
-export function fill(content, ocids, labels) {
+/** 서버가 그린 월드 목록과 카드를 놓는다. 카드에는 번호가 적혀 있고, 그 자리의 ocid 와 이름표가 그 캐릭터의 것이다. given.from 번부터는 닉네임으로 추가한 캐릭터다. */
+export function fill(content, ocids, labels, given) {
+    added = given;
     characters = [...content.querySelectorAll(".card")].map(card => {
         const { character, name, world, level } = card.dataset;
-        return { ocid: ocids[character], label: labels[character], name, world, level: Number(level), card };
+        return { ocid: ocids[character], label: labels[character], isAdded: character >= added.from, name, world, level: Number(level), card };
     });
     if (isEmpty()) {
         clear();
@@ -66,8 +70,10 @@ export function setActive(character) {
 }
 
 /** 새로 받은 이름과 레벨. 목록을 다시 불러오지 않아도 카드와 사이드바가 화면과 같게 한다. */
-export function setBasic({ label }, { character_name: name, character_level: level }) {
-    const character = characters.find(item => item.label === label);
+export function setBasic({ label }, basic) {
+    const { character_name: name, character_level: level } = basic;
+    const character = find(label);
+    if (character?.isAdded) added.renew(character.ocid, basic);
     if (!character || character.name === name && character.level === level) return;
     const { card, world } = character;
     const pick = card.querySelector(".pick");
@@ -85,23 +91,15 @@ export function placed() {
     return { shown, hidden: showsHidden ? hidden : [] };
 }
 
-/** 월드의 목록과 그 월드에 보이는 캐릭터. 이름이 비면 전체다. 고르기 화면의 월드는 바꾸지 않는다. */
-export const arrangedIn = world => arrange(characters, { ...choices, world });
+/** 닉네임으로 추가한 캐릭터(isAdded)까지 모두. */
+export const all = () => characters;
 
-export const isWeeklyBossPicked = ({ label }) => choices.weeklyBoss.has(label);
-
-/** 주간 보스에서 볼 캐릭터를 고르거나 뺀다. */
-export function pickWeeklyBoss(targets, isPicked) {
-    for (const { label } of targets) choices.weeklyBoss[isPicked ? "add" : "delete"](label);
+/** 숨긴 캐릭터를 다시 보인다. 닉네임으로 찾았을 때도 부른다. */
+export function unhide(label) {
+    choices.hidden.delete(label);
+    choices.shown.add(label);
     saveChoices(choices);
-}
-
-export const includesSoul = () => choices.includesSoul;
-
-/** 강화 통계에서 소울 잠재능력의 이력도 받을지 고른다. */
-export function setIncludesSoul(isIncluded) {
-    choices.includesSoul = isIncluded;
-    saveChoices(choices);
+    update();
 }
 
 /** 키와 함께 지우는 것. 대표와 숨긴 캐릭터는 남긴다. */
@@ -144,12 +142,22 @@ export function press(button) {
             return character;
         case "main":
             choices.main = choices.main === character.label ? "" : character.label;
+            // 레벨이 낮은 캐릭터가 대표에서 내려와도 사라지지 않게 한다.
+            choices.shown.add(character.label);
             break;
         case "hide":
-            if (!choices.hidden.delete(character.label)) {
+            if (character.isAdded) {
+                added.remove(character.ocid);
+                characters = characters.filter(item => item !== character);
+                card.remove();
+            } else if (isHidden(character)) {
+                unhide(character.label);
+                break;
+            } else {
                 choices.hidden.add(character.label);
-                if (choices.main === character.label) choices.main = "";
+                choices.shown.delete(character.label);
             }
+            if (choices.main === character.label) choices.main = "";
             break;
         case "toggle-hidden":
             showsHidden = !showsHidden;
@@ -157,20 +165,10 @@ export function press(button) {
     }
     saveChoices(choices);
     update();
-    // 이어서 숨길 수 있게 그 자리에 온 카드로 초점을 옮긴다. 남은 카드가 없으면 펼치는 줄로, 그것도 없으면 누른 버튼에 둔다.
-    const targets = button.dataset.action === "hide" ? [next?.querySelector(".hide"), picker.querySelector(".hidden-toggle"), button] : [button];
+    // 이어서 숨길 수 있게 그 자리에 온 카드로 초점을 옮긴다. 남은 카드가 없으면 펼치는 줄로, 그것도 없으면 누른 버튼이나 제목에 둔다.
+    const targets = button.dataset.action === "hide" ? [next?.querySelector(".hide"), picker.querySelector(".hidden-toggle"), button, picker.querySelector("h2")] : [button];
     targets.find(target => target?.checkVisibility()).focus({ preventScroll: true });
     return undefined;
-}
-
-/** 그림을 받는 버튼. left 는 그림을 모르는 카드의 수다. 받을 것이 없으면 숨기고, 초점이 있었으면 제목으로 옮긴다. */
-export function showFilling(left, isFilling) {
-    const button = picker.querySelector(".fill-looks");
-    if (!button) return;
-    const hadFocus = document.activeElement === button;
-    button.hidden = left === 0;
-    button.textContent = isFilling ? `멈추기 · ${left}명 남음` : `캐릭터 그림 채우기 · ${left}명`;
-    if (hadFocus && button.hidden) picker.querySelector("h2").focus({ preventScroll: true });
 }
 
 function showLook({ label, card }) {
@@ -225,8 +223,8 @@ export function update() {
         star.title = isMain ? "대표 캐릭터 해제" : "대표 캐릭터로 설정";
         star.ariaLabel = `${name} ${star.title}`;
         const hide = card.querySelector(".hide");
-        hide.textContent = isHidden(character) ? "다시 보이기" : "숨기기";
-        hide.ariaLabel = `${name} ${hide.textContent}`;
+        hide.textContent = character.isAdded ? "빼기" : isHidden(character) ? "다시 보이기" : "숨기기";
+        hide.ariaLabel = `${name} ${character.isAdded ? "목록에서 " : ""}${hide.textContent}`;
     }
     // 카드를 다시 놓으면 초점과 보던 자리를 잃는다.
     if (picker.contains(focused)) focused.focus({ preventScroll: true });
@@ -254,16 +252,6 @@ function showWorldIcon(image, source) {
     image.hidden = !icon;
     if (icon) image.src = icon.src;
 }
-
-// 월드 줄은 위아래 화살표로도 옮겨 다니고 Enter 나 Space 로 연다.
-worldList.addEventListener("keydown", event => {
-    const rows = [...worldList.querySelectorAll("li:not([hidden]) > .row")];
-    const at = rows.indexOf(document.activeElement);
-    const next = { ArrowUp: Math.max(at - 1, 0), ArrowDown: Math.min(at + 1, rows.length - 1), Home: 0, End: rows.length - 1 }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    rows[next].focus();
-});
 
 // 다른 탭에서 바꾼 대표와 숨김을 따라간다. 그러지 않으면 여기서 저장할 때 지워진다. 보고 있는 월드는 탭마다 다르다.
 window.addEventListener("storage", () => {

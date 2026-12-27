@@ -68,6 +68,7 @@ internal static class Fragments
                 Scheduler = DecodeReadable(CharacterResource.Scheduler, responses.Scheduler, "scheduler", []),
                 Pets = DecodeReadable(CharacterResource.PetEquipment, responses.PetEquipment, "pet-equipment", []),
                 Cash = DecodeReadable(CharacterResource.CashItemEquipment, responses.CashItemEquipment, "cashitem-equipment", []),
+                responses.IsAdded,
                 Unreadable = Join(unreadable),
             });
         }));
@@ -371,6 +372,10 @@ internal static class Fragments
         /// <summary>지난 하루의 개요나 장비다. 그날의 응답만 들어 있다.</summary>
         [JsonPropertyName("is-past")]
         public bool IsPast { get; init; }
+
+        /// <summary>닉네임으로 추가한 캐릭터라 일정이 오지 않는다.</summary>
+        [JsonPropertyName("is-added")]
+        public bool IsAdded { get; init; }
 
         public JsonElement? Basic { get; init; }
         public JsonElement? Stat { get; init; }

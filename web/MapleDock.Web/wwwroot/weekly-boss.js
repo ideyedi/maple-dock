@@ -1,6 +1,7 @@
 // 주간 보스 화면. 고른 캐릭터마다 일정을 받아 이번 주에 남은 보스를 한 줄씩 보인다. 받는 규칙은 WeeklyBossModel.cs 와 같다.
 // 줄의 글은 서버가 Core 로 적는다. 서버에는 일정만 보내고 이름은 여기서 채운다.
 import { addressOf, scheduleOf as scheduleInTab } from "./character.js";
+import { arrange, saveChoices } from "./choices.js";
 import { render } from "./fragments.js";
 import { callNexon, isRecent, koreanDay, messageOf, receiveEach } from "./nexon.js";
 import * as picker from "./picker.js";
@@ -86,8 +87,11 @@ export function scheduleOf({ ocid, label }) {
     return mine && !(other?.time > mine.time) || reverted.has(other) ? mine : other;
 }
 
+/** 고를 수 있는 월드와 그 월드의 캐릭터. 이름이 비면 전체다. 고르기 화면의 월드는 바꾸지 않는다. 닉네임으로 추가한 캐릭터는 일정이 오지 않아 뺀다. */
+const arrangedIn = world => arrange(picker.all().filter(({ isAdded }) => !isAdded), { ...picker.choices, world });
+
 /** 숨긴 캐릭터는 고른 적이 있어도 뺀다. */
-const picked = () => picker.isEmpty() ? [] : picker.arrangedIn("").shown.filter(picker.isWeeklyBossPicked);
+const picked = () => arrangedIn("").shown.filter(({ label }) => picker.choices.weeklyBoss.has(label));
 
 /** 받아야 하는가. 일정은 자정에 새로 시작하므로 날이 바뀌었으면 15분이 안 됐어도 받는다. */
 function isDue(character) {
@@ -263,7 +267,7 @@ function placeRows() {
 
 function fillChoices() {
     if (!isPicking) return;
-    const { worlds, chosen, shown } = picker.arrangedIn(world);
+    const { worlds, chosen, shown } = arrangedIn(world);
     const next = JSON.stringify([worlds, chosen, shown.map(({ label, name, level }) => [label, name, level])]);
     if (next === filledWith) return;
     filledWith = next;
@@ -287,7 +291,8 @@ function fillChoices() {
 
 /** 고른 것을 바꾼다. */
 function pick(characters, isPicked) {
-    picker.pickWeeklyBoss(characters, isPicked);
+    for (const { label } of characters) picker.choices.weeklyBoss[isPicked ? "add" : "delete"](label);
+    saveChoices(picker.choices);
     tell("");
     update();
     redraw();
@@ -299,6 +304,7 @@ function update() {
     toggle.textContent = isPicking ? texts.pickClose : texts.pickOpen;
     toggle.ariaExpanded = isPicking;
     picking.hidden = !isPicking;
+    part("added").hidden = !picker.all().some(({ isAdded }) => isAdded);
     for (const input of choiceList.querySelectorAll("input")) input.checked = labels.has(input.value);
 
     const hadFocus = [fetchButton, stopButton].includes(document.activeElement);
@@ -337,7 +343,7 @@ screen.addEventListener("click", ({ target }) => {
         fillChoices();
         update();
     } else if (button === part("pick-all") || button === part("pick-none")) {
-        pick(picker.arrangedIn(world).shown, button === part("pick-all"));
+        pick(arrangedIn(world).shown, button === part("pick-all"));
     } else {
         opened = order[[...list.children].indexOf(button.closest("li"))];
         handlers.onOpen(picker.find(opened));

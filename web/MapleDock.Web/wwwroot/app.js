@@ -1,5 +1,3 @@
-import { labelOf } from "./choices.js";
-import { render } from "./fragments.js";
 import { callNexon, hasKey, labelOfKey, messageOf, notLoaded, removeKey, saveKey } from "./nexon.js";
 import * as picker from "./picker.js";
 
@@ -12,9 +10,6 @@ const tools = element("tools");
 const libraryError = element("library-error");
 const screens = ["key-setup", "load-failed", "loading", "offline", "list-failed", "no-characters", "picker", "character", "news", "weekly-boss", "enhancement"].map(element);
 
-/** 서버는 한동안 부르지 않으면 꺼진다. 이보다 오래 다른 탭에 있다 돌아오면 미리 깨운다. */
-const AWAY = 5 * 60 * 1000;
-
 /** 도구의 화면. 모듈은 처음 열 때 받아 module 에 둔다. needsList 는 캐릭터 목록이 있어야 쓰는가다. */
 const toolScreens = {
     news: { button: element("open-news"), load: () => import("./news.js"), needsList: false },
@@ -23,14 +18,13 @@ const toolScreens = {
 };
 
 /** 첫 화면에는 쓰지 않는 모듈. 키가 있을 때 받는다. */
-let character, looks;
+let character, library, looks;
 /** 받는 중인 캐릭터 목록. 새로 부르면 앞의 것을 버린다. */
 let syncing;
 /** 목록이 없는 동안 고르기 대신 보일 화면. */
 let emptyScreen;
 /** 키를 지운 것을 다른 창과 알리는 통로. */
 let removals;
-let leftAt;
 
 // 서체는 주소의 지문을 서버만 알아 CSS 대신 여기서 알린다. 그 글자가 화면에 나올 때 받는다.
 document.fonts.add(new FontFace("Maplestory", `url("${document.body.dataset.font}")`, { weight: "700", display: "swap" }));
@@ -137,23 +131,20 @@ async function sync() {
     libraryError.textContent = "";
     if (isFirst) showEmpty("loading");
     removals ??= openRemovals();
-    const loading = load(Promise.all([import("./character.js"), import("./looks.js")]));
+    const loading = load(Promise.all([import("./character.js"), import("./library.js"), import("./looks.js")]));
     try {
-        const { numbered, ocids } = withoutIdentifiers(await callNexon("character/list", mine.signal));
-        const [content, labels] = await Promise.all([render("characters", numbered, mine.signal), Promise.all(ocids.map(labelOf))]);
-        [character, looks] = await loading ?? [];
+        const list = await callNexon("character/list", mine.signal);
+        [character, library, looks] = await loading ?? [];
         if (syncing !== mine) return;
         if (!character) {
             if (isAtTool()) libraryError.textContent = messageOf(notLoaded());
             showEmpty("load-failed");
             return;
         }
-        picker.fill(content, ocids, labels);
-        character.keepOnly(ocids);
-        if (picker.isEmpty()) {
-            character.close();
-            showEmpty("no-characters");
-        } else if (isFirst ? !isAtTool() : document.body.dataset.screen === "character" && !picker.openedCharacter()) goTo(history.state);
+        library.watch({ onAdded: openAdded, onRejectedKey: forgetKey });
+        character.keepOnly(await library.fill(mine.signal, list));
+        if (picker.isEmpty()) showNoCharacters();
+        else if (isFirst ? !isAtTool() : document.body.dataset.screen === "character" && !picker.openedCharacter()) goTo(history.state);
         else if (document.body.dataset.screen === "picker") looks.show(picker);
         else if (document.body.dataset.screen === "weekly-boss") toolScreens["weekly-boss"].module?.show();
     } catch (error) {
@@ -172,37 +163,37 @@ async function sync() {
     }
 }
 
-/** 받는 중에 누르면 멈춘다. */
+/** 계정에 캐릭터가 없어도 닉네임으로 추가할 수 있다. */
+function showNoCharacters() {
+    character.close();
+    picker.clear();
+    element("no-characters").append(library.form);
+    showEmpty("no-characters");
+}
+
+/** 찾는 사이에 다른 화면으로 옮겨 갔으면 그대로 둔다. */
+function openAdded(added) {
+    if (["picker", "no-characters"].includes(document.body.dataset.screen)) openCharacter(added);
+}
+
 async function fillLooks() {
     libraryError.textContent = "";
-    if (looks.isFilling()) {
-        looks.stop();
-        looks.show(picker);
-        return;
-    }
     try {
-        await looks.fill(picker);
+        await looks.toggle(picker);
     } catch (error) {
         if (error.isKeyRejected) forgetKey(error.message);
         else libraryError.textContent = messageOf(error);
     }
 }
 
-/** ocid 에는 키의 뒷부분이 들어 있을 수 있다. 서버에는 번호로 바꿔 보내고 원래 값은 여기에만 둔다. 화면에 쓰지 않는 계정 식별자는 뺀다. */
-function withoutIdentifiers(response) {
-    const ocids = [];
-    const numbered = JSON.stringify(JSON.parse(response), (name, value) =>
-        name === "account_id" ? undefined : name === "ocid" && value ? String(ocids.push(value) - 1) : value);
-    return { numbered, ocids };
-}
-
-/** 대표와 숨긴 캐릭터, 주간 보스와 강화 통계에서 고른 것, 날짜별 기록은 남긴다. */
+/** 대표와 숨기거나 추가한 캐릭터, 주간 보스와 강화 통계에서 고른 것, 날짜별 기록은 남긴다. */
 function forgetKey(reason = "") {
     syncing?.abort();
     syncing = undefined;
     removeKey();
     character?.close();
     looks?.forget();
+    library?.forget();
     picker.clear();
     for (const { module } of Object.values(toolScreens)) module?.clear();
     history.replaceState(null, "");
@@ -214,10 +205,15 @@ function forgetKey(reason = "") {
     input.focus();
 }
 
-/** 키를 지우라고 했을 때. 주간 보스와 강화 통계에서 고른 것, 날짜별 기록도 지운다. 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않으므로, 다른 창에서 지웠어도 창마다 한 번 더 지운다. */
+/** 키를 지우라고 했을 때. 추가한 캐릭터, 주간 보스와 강화 통계에서 고른 것, 날짜별 기록도 지운다. 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않으므로, 다른 창에서 지웠어도 창마다 한 번 더 지운다. */
 async function forgetAll(reason) {
     forgetKey(reason);
     picker.forgetToolChoices();
+    try {
+        localStorage.removeItem("added");
+    } catch {
+        // 막힌 저장소에는 둔 적이 없다.
+    }
     try {
         await (await import("./days.js")).clearDays();
     } catch {
@@ -284,6 +280,10 @@ element("picker").addEventListener("click", event => {
     }
     const chosen = picker.press(button);
     if (chosen) openCharacter(chosen);
+    else if (picker.isEmpty()) {
+        showNoCharacters();
+        library.form.elements[0].focus();
+    }
     // 숨긴 캐릭터를 펼치거나 다시 보이면 놓인 카드가 바뀐다.
     else looks.show(picker);
 });
@@ -292,15 +292,6 @@ for (const button of [syncButton, ...document.querySelectorAll("[data-action=syn
     sync();
     // 안내의 버튼은 누르면 사라진다. 같은 일을 하는 위의 버튼에서 다시 누를 수 있다.
     if (!button.checkVisibility()) syncButton.focus();
-});
-
-document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-        leftAt = Date.now();
-    } else if (hasKey() && Date.now() - leftAt >= AWAY) {
-        // 빈 목록을 그리게 해 서버만 깨운다. 실패해도 할 일이 없다.
-        render("characters", '{"account_list":[]}').catch(() => {});
-    }
 });
 
 /** 30일이 지난 날짜별 기록은 키가 없어도 지운다. 기록을 둔 적이 없는 브라우저에서는 그 모듈을 받지 않는다. */

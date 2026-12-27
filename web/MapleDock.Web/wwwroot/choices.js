@@ -1,6 +1,8 @@
-// 대표와 숨긴 캐릭터, 고른 월드, 주간 보스와 강화 통계에서 고른 것. 이 브라우저에만 두고 서버로 보내지 않는다.
+// 대표와 숨기거나 다시 보이게 한 캐릭터, 고른 월드, 주간 보스와 강화 통계에서 고른 것. 이 브라우저에만 두고 서버로 보내지 않는다.
 
 const STORED = "choices";
+/** 이보다 레벨이 낮은 캐릭터는 처음부터 숨긴다. */
+const LOW = 250;
 
 /** 골라 둔 것. 저장된 값이 없거나 깨졌거나 읽을 수 없으면 처음 상태다. */
 export function readChoices() {
@@ -12,13 +14,13 @@ export function readChoices() {
     }
     const text = value => typeof value === "string" ? value : "";
     const labels = value => new Set(Array.isArray(value) ? value : []);
-    return { world: text(saved?.world), main: text(saved?.main), hidden: labels(saved?.hidden), weeklyBoss: labels(saved?.weeklyBoss), includesSoul: saved?.includesSoul === true };
+    return { world: text(saved?.world), main: text(saved?.main), hidden: labels(saved?.hidden), shown: labels(saved?.shown), weeklyBoss: labels(saved?.weeklyBoss), includesSoul: saved?.includesSoul === true };
 }
 
 /** 쓰지 못해도 화면은 계속 돈다. 바뀐 값은 창을 닫을 때까지 남는다. */
-export function saveChoices({ world, main, hidden, weeklyBoss, includesSoul }) {
+export function saveChoices({ world, main, hidden, shown, weeklyBoss, includesSoul }) {
     try {
-        localStorage.setItem(STORED, JSON.stringify({ world, main, hidden: [...hidden], weeklyBoss: [...weeklyBoss], includesSoul }));
+        localStorage.setItem(STORED, JSON.stringify({ world, main, hidden: [...hidden], shown: [...shown], weeklyBoss: [...weeklyBoss], includesSoul }));
     } catch {
         // 저장소가 막혔거나 가득 찼다.
     }
@@ -30,14 +32,21 @@ export async function labelOf(secret) {
     return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** 데스크톱의 MainModel.Rebuild 와 같은 규칙이다. characters 는 레벨 순이고 하나 이상 있다. */
-export function arrange(characters, { world, main, hidden }) {
+/** 숨길 캐릭터의 이름표. 레벨이 낮아도 대표이거나 다시 보이게 했으면(shown) 숨기지 않는다. 계정에 낮은 것뿐이면 볼 것이 없어지므로 모두 보인다. 추가한 캐릭터는 숨기지 않는다. */
+export function hiddenOf(characters, { main, hidden, shown }) {
+    const own = characters.filter(({ isAdded }) => !isAdded), hidesLow = own.some(({ level }) => level >= LOW);
+    return new Set(own.filter(({ label, level }) => hidden.has(label) || hidesLow && level < LOW && label !== main && !shown.has(label)).map(({ label }) => label));
+}
+
+/** 월드와 순서는 데스크톱의 MainModel.Rebuild 와 같은 규칙이다. characters 는 레벨 순이다. */
+export function arrange(characters, choices) {
+    const { world, main } = choices, hidden = hiddenOf(characters, choices);
     const visible = characters.filter(character => !hidden.has(character.label));
     const counts = new Map();
     for (const character of visible) counts.set(character.world, (counts.get(character.world) ?? 0) + 1);
     // 캐릭터가 많은 월드부터 둔다. 숨긴 캐릭터까지 모두 한 월드면 전체와 같으므로 그것만 둔다.
     const worlds = [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || (a.name < b.name ? -1 : 1));
-    if (!characters.every(character => character.world === worlds[0]?.name)) worlds.unshift({ name: "", count: visible.length });
+    if (characters.length === 0 || !characters.every(character => character.world === worlds[0]?.name)) worlds.unshift({ name: "", count: visible.length });
 
     const chosen = worlds.find(item => item.name === world) ?? worlds[0];
     const inWorld = character => chosen.name === "" || character.world === chosen.name;

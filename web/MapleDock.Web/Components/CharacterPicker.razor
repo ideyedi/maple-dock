@@ -20,6 +20,14 @@
         <span class="world-count secondary number"></span>
         <button type="button" class="fill-looks number" data-action="fill" title="한 명에 한 번씩 넥슨을 불러 캐릭터 그림을 받습니다" hidden></button>
     </div>
+    @* library.js 가 쓴다. 계정에 캐릭터가 없으면 그 안내로 옮긴다. *@
+    <form class="add-character">
+        <div class="key-row">
+            <input class="field" placeholder="다른 캐릭터의 닉네임" aria-label="추가할 캐릭터의 닉네임" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+            <button type="submit">추가</button>
+        </div>
+        <p class="error" role="alert"></p>
+    </form>
     <div class="scroll">
         <ul class="cards shown">
             @foreach (var character in characters)
@@ -51,7 +59,7 @@
                 </li>
             }
         </ul>
-        <button type="button" class="ghost hidden-toggle muted" data-action="toggle-hidden" hidden></button>
+        <button type="button" class="ghost hidden-toggle muted" data-action="toggle-hidden" title="레벨 250 미만은 처음부터 숨겨 둡니다. 다시 보이기를 누르면 늘 보입니다" hidden></button>
         <ul class="cards hidden-cards"></ul>
     </div>
 </section>
