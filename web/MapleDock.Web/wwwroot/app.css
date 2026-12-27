@@ -403,6 +403,28 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .comparison li { display: grid; grid-template-columns: 68px minmax(0, 1fr) auto auto; align-items: baseline; gap: 12px; }
 .comparison li > :nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* 매물의 추옵 계산. 쓰기 전에는 두 줄만 차지한다. */
+.listing { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.listing-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.listing-top h3 { margin-right: auto; }
+.listing-hint, .listing-status { font-size: 12px; }
+.listing-status:empty, .listing-result:empty { display: none; }
+.listing-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.listing canvas { justify-self: start; max-width: 100%; max-height: 360px; border-radius: 8px; }
+.listing-form { display: grid; align-content: start; gap: 12px; }
+.listing-form .choices { margin-left: -12px; }
+.listing-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.listing-fields label { display: grid; gap: 4px; color: var(--secondary); font-size: 12px; }
+.listing-fields input { width: 100%; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--strong-line); border-radius: 8px; background: var(--sidebar); color: var(--primary); font: inherit; font-size: 14px; }
+.listing-fields input:hover { border-color: var(--text-control-border-brush-pointer-over); }
+.listing-fields input:focus { border-color: var(--maple); outline: none; }
+.listing-fields input[data-doubt] { border-color: var(--error); }
+.listing-result { display: grid; gap: 2px; font-size: 13px; }
+.listing-grade { font-size: 20px; font-weight: 600; }
+@container (width >= 900px) {
+    .listing-body:has(canvas:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(260px, 1fr); }
+}
+
 /* 심볼과 HEXA */
 .sections, .sections section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .sections section { gap: 12px; }
@@ -877,7 +899,8 @@ a.news-row:focus-visible { outline-offset: -2px; }
     /* 칸을 누르면 상세가 바로 아래에 보이도록 합계는 맨 뒤로 보낸다. */
     .gear { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; }
     .gear > .scroll, .preset { display: contents; }
-    .statistics { order: 1; }
+    .statistics { order: 2; }
+    .listing { order: 1; }
     .detail header, .comparison { scroll-margin-bottom: 12px; }
     /* 한 칸짜리 카드 옆이 비지 않게 폭을 채운다. 도구 설명을 볼 수 없으니 이름은 줄을 바꿔 다 보인다. */
     .tile-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); }
@@ -893,7 +916,7 @@ a.news-row:focus-visible { outline-offset: -2px; }
     .entry, .boss { width: auto; }
     .entry-name { white-space: normal; }
     /* 이보다 작으면 iOS 가 입력칸을 누를 때 화면을 확대한다. */
-    #key, .skill-search input { height: 36px; font-size: 16px; }
+    #key, .skill-search input, .listing-fields input { height: 36px; font-size: 16px; }
     .select select { font-size: 16px; }
     .enhancement-totals { column-gap: 16px; }
     .enhancement-totals > div { min-width: calc(50% - 8px); }

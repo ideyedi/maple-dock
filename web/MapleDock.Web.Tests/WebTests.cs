@@ -90,7 +90,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         var (response, text) = await Post("equipment", Responses(("item-equipment", Fixture("item-equipment"))));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(["equipment"], Values(text, "data-page=\"([^\"]*)\""));
-        Assert.Equal(["프리셋 1 적용 중", "프리셋 2", "프리셋 3"], Values(text, "class=\"choice\"[^>]*>([^<]*)<"));
+        Assert.Equal(["프리셋 1 적용 중", "프리셋 2", "프리셋 3"], Values(text, "class=\"choice\"[^>]* data-preset[^>]*>([^<]*)<"));
         Assert.Equal(["지금 적용 중인 장비입니다.", "프리셋 1과 다른 자리 25곳을 점으로 표시했습니다.", "프리셋 1과 다른 자리 25곳을 점으로 표시했습니다."],
             Values(text, "class=\"difference secondary\">([^<]*)<"));
         Assert.Equal(75, Regex.Count(text, "role=\"radio\""));
@@ -146,7 +146,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         var body = Responses(("item-equipment", old.ToJsonString()));
         var (response, text) = await Post("equipment", isPast ? body.Insert(1, "\"is-past\":true,") : body);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(["프리셋 1 적용 중", "프리셋 2", "프리셋 3"], Values(text, "class=\"choice\"[^>]*>([^<]*)<"));
+        Assert.Equal(["프리셋 1 적용 중", "프리셋 2", "프리셋 3"], Values(text, "class=\"choice\"[^>]* data-preset[^>]*>([^<]*)<"));
         Assert.Equal(old["item_equipment"]!.AsArray().Count, Values(text, "role=\"radio\"[^>]* data-item=\"([^\"]*)\"").Count());
     }
 
@@ -443,7 +443,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         var response = await client.GetAsync(path, Cancellation);
         Assert.Equal(expected, response.StatusCode);
         Assert.Equal(
-            "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https://open.api.nexon.com https://lwi.nexon.com; "
+            "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; connect-src 'self' https://open.api.nexon.com https://lwi.nexon.com; "
             + "img-src 'self' https://open.api.nexon.com https://ssl.nexon.com https://lwi.nexon.com; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
             Assert.Single(response.Headers.GetValues("Content-Security-Policy")));
         Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
@@ -594,12 +594,14 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     }
 
     [Fact]
-    public async Task 고지에_서체와_아이콘과_보스_표만_있다()
+    public async Task 고지에_웹이_쓰는_것만_있다()
     {
         var html = WebUtility.HtmlDecode(await client.GetStringAsync("/notices", Cancellation));
         Assert.Contains("FONTRIX", html);
         Assert.Contains("ISC License", html);
         Assert.Contains("CC BY-NC-SA 3.0", html);
+        Assert.Contains("Tesseract.js 7.0.0", html);
+        Assert.Contains("TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION", html);
         Assert.DoesNotContain("Avalonia", html);
     }
 }

@@ -3,6 +3,7 @@ import { recentDays } from "./enhancement-history.js";
 import { watchGear } from "./equipment.js";
 import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
+import { watchListing } from "./listing.js";
 import { callNexon, fetchedText, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable } from "./nexon.js";
 import { dueResponses, isToday, readPotions, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
@@ -438,7 +439,10 @@ async function redrawBehind(mine, page) {
 function show(content) {
     const { page } = content.dataset;
     const gear = content.querySelector(".gear");
-    if (gear) watchGear(gear);
+    if (gear) {
+        watchGear(gear);
+        watchListing(gear);
+    }
     if (page === "expiration") watchKinds(content);
     const schedule = content.querySelector(".schedule");
     if (schedule) {

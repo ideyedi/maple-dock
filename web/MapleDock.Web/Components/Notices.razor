@@ -23,18 +23,24 @@
 </html>
 
 @code {
-    /// <summary>데스크톱의 고지에서 웹도 쓰는 것. 나머지는 앱에 함께 넣는 라이브러리다.</summary>
+    /// <summary>데스크톱의 고지에서 웹도 쓰는 것과 웹만 쓰는 글자 인식기. 데스크톱의 나머지는 앱에 함께 넣는 라이브러리다.</summary>
     private static readonly (string Title, string Text)[] Shown = Read();
 
     private static (string Title, string Text)[] Read()
     {
-        using var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("THIRD-PARTY-NOTICES.txt")!);
-        // 줄로 된 가름선 사이에 제목과 본문이 번갈아 있다.
-        var parts = reader.ReadToEnd().Split(new string('=', 64), StringSplitOptions.TrimEntries);
+        var desktop = PartsOf("THIRD-PARTY-NOTICES.txt");
+        var recognizer = PartsOf("OCR-NOTICES.txt");
         return [.. new[] { "메이플스토리 서체", "MapleStory Wiki", "Lucide" }.Select(name =>
         {
-            var index = Array.FindIndex(parts, part => part.StartsWith(name, StringComparison.Ordinal));
-            return (parts[index], parts[index + 1]);
-        })];
+            var index = Array.FindIndex(desktop, part => part.StartsWith(name, StringComparison.Ordinal));
+            return (desktop[index], desktop[index + 1]);
+        }), (recognizer[0], recognizer[1])];
+    }
+
+    /// <summary>줄로 된 가름선 사이에 제목과 본문이 번갈아 있다.</summary>
+    private static string[] PartsOf(string resource)
+    {
+        using var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(resource)!);
+        return reader.ReadToEnd().Split(new string('=', 64), StringSplitOptions.TrimEntries);
     }
 }

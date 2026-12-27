@@ -17,7 +17,7 @@ export function neighbor(cells, from, key) {
 export function watchGear(gear) {
     let { preset, slot } = gear.dataset;
     const all = selector => [...gear.querySelectorAll(selector)];
-    const [choices, presets, details, comparisons] = [".choice", ".preset", ".detail", ".comparison"].map(all);
+    const [choices, presets, details, comparisons] = [".choice[data-preset]", ".preset", ".detail", ".comparison"].map(all);
 
     for (const cell of all(".slot")) cell.title = cell.ariaLabel;
 

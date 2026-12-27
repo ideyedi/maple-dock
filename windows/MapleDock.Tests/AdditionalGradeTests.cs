@@ -20,7 +20,7 @@ public class AdditionalGradeTests
     [InlineData("아크메이지 (불,독)", "\"int\":\"7\"", "추가옵션 7급", "INT 1 = 1급, 마력 1 = 4급, 올스탯 1% = 10급")]
     [InlineData("나이트로드", "\"str\":\"60\"", "추가옵션 0급", "LUK 1 = 1급, 공격력 1 = 4급, 올스탯 1% = 10급")]
     public void 방어구는_직업의_주스탯으로_급을_센다(string job, string added, string title, string basis) =>
-        Assert.Equal(new AdditionalGrade(title, basis), Grade(job, "모자", added));
+        Assert.Equal(new AdditionalGrade(title, basis, long.Parse(title[5..^1])), Grade(job, "모자", added));
 
     [Theory]
     [InlineData("나이트로드", "\"luk\":\"0\"")]
@@ -36,6 +36,17 @@ public class AdditionalGradeTests
     [InlineData("비숍", "\"magic_power\":\"136\",\"attack_power\":\"3\"", "추가옵션 2추", "마력 +136 기준, 1추가 가장 높음")]
     public void 무기는_몇_추인지_적는다(string job, string added, string title, string basis) =>
         Assert.Equal(new AdditionalGrade(title, basis), Grade(job, "무기", added, "\"attack_power\":\"283\",\"magic_power\":\"283\",\"base_equipment_level\":200"));
+
+    /// <summary>경매장의 매물은 숫자만 넘긴다. 값은 장비의 것과 같다.</summary>
+    [Fact]
+    public void 숫자만으로도_센다()
+    {
+        Assert.Equal(130, AdditionalGrade.OfGear("메르세데스", 60, 5, 5)?.Score);
+        Assert.Equal("추가옵션 2추", AdditionalGrade.OfWeapon("비숍", 200, 283, 136)?.Title);
+        Assert.Null(AdditionalGrade.OfGear("제논", 60, 5, 5));
+        Assert.Null(AdditionalGrade.OfWeapon("제로", 200, 283, 136));
+        Assert.Null(AdditionalGrade.OfWeapon("비숍", 150, 283, 136));
+    }
 
     [Theory]
     [InlineData("히어로", "무기", 174, 200), InlineData("히어로", "무기", 0, 200), InlineData("히어로", "무기", 175, 250), InlineData("히어로", "무기", 175, 150)]
