@@ -36,8 +36,16 @@ test("올스탯은 이름을 못 읽어도 % 로 안다", () => {
     assert.deepEqual(added(read("데미지 +6% (0% g+6%)", "보스 몬스터 공격 시 +30% (30% g+4%)")), {});
 });
 
+test("괄호가 없는 줄은 추가옵션이 없다", () => {
+    const { options, unnamed, rows } = read("DEX +75 (5 y+40 p+18 g+12)", "공격력 +2", "』 마력 +2    | 펀", "점프력 +4 (0 g+4)", "이동속도 +4 (0 g+4)", "주문서 강화 6회 (추가 강화 불가)", "잠재능력 : 에픽", "LUK +12", "DEX +6%");
+    assert.deepEqual([options.attack, options.magic].map(({ added, isSure }) => [added, isSure]), [[0, true], [0, true]]);
+    assert.deepEqual([Object.keys(options), unnamed, rows], [["dex", "attack", "magic"], [], [0, 1, 2, 3, 4]]);
+    assert.deepEqual(read("공격력 +58 C5 y+42 g+7)", "DEX +6 %").options, {});
+});
+
 test("이름을 읽지 못한 추가옵션은 따로 알린다", () => {
     assert.deepEqual(read("뷁뷁뷁 +50 (20 g+30)", "뷁뷁뷁 +2400 (0 g+2400)").unnamed, [30]);
+    assert.deepEqual(read("뷁뷁뷁 +6 (2 g+4)", "방매력 +170 (100 y+70)", "DISSE +4 (0 g+4)", "SAE +6% (0% g+6%)", "뷁뷁뷁뷁뷁 +9% (0% g+9%)"), { options: { allStat: { total: 6, base: 0, added: 6, isSure: true } }, unnamed: [4, 9], level: undefined, rows: [0, 1, 2, 3, 4] });
 });
 
 test("색이 없는 캡처는 넷이 다 있을 때만 믿는다", () => {
