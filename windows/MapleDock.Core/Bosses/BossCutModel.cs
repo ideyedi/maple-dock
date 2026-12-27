@@ -40,7 +40,7 @@ public sealed class BossCutModel(
     /// <summary>같은 스탯에 물약만 바꾼 것. 물약을 셈할 수 없으면 그대로다.</summary>
     public BossCutModel With(IReadOnlyList<Potion> picked) => CanPickPotions ? new(table, state, job, statFetchedAt, today, picked) : this;
 
-    private const string IgnoreText = "방무 물약의 효과는 보스마다 달라 아래 칸에만 넣습니다";
+    private const string IgnoreText = "방무 물약은 보스마다 효과가 달라 보스 칸에만 반영합니다";
 
     /// <summary>고른 물약이 내 데미지를 늘리는 정도. 방어율 무시는 보스마다 달라 여기에 넣지 않는다.</summary>
     public string? PotionText => potions switch
@@ -56,14 +56,14 @@ public sealed class BossCutModel(
 
     /// <summary>이 캐릭터에게 식이 덜 맞을 까닭. 없으면 null.</summary>
     public string? Warning { get; } =
-        job is "제논" or "데몬어벤져" ? $"{job}{(job == "제논" ? "은" : "는")} 12월 17일에 전투력 계산이 바뀌어 더 어긋날 수 있습니다"
-        : state.Power is < LeastPower or > MostPower ? "이 전투력대에서 혼자 잡은 기록이 적어 더 어긋날 수 있습니다"
+        job is "제논" or "데몬어벤져" ? $"{job}{(job == "제논" ? "은" : "는")} 12월 17일에 전투력 계산이 바뀌어 덜 정확합니다"
+        : state.Power is < LeastPower or > MostPower ? "이 전투력대에서 혼자 잡은 기록이 적어 덜 정확합니다"
         : null;
 
     /// <summary>보스 표가 낡았다는 한 줄. 아니면 null.</summary>
     public string? OldTableText { get; } = table.OldText(today);
 
-    public string Basis { get; } = $"스탯 {statFetchedAt:M월 d일 HH:mm} 조회 · 보스 표 {table.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} · 셈한 근거";
+    public string Basis { get; } = $"스탯 {statFetchedAt:M월 d일 HH:mm} 조회 · 보스 표 {table.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} · 계산 근거";
 
     /// <summary>표에 없는 보스는 null.</summary>
     public BossCutCell? Cell(SchedulerEntry entry)
@@ -85,18 +85,17 @@ public sealed class BossCutModel(
         var shortage = boss.Force != BossForce.None && owned < required ? $"포스 -{required - owned}" : null;
         List<string> facts =
         [
-            .. RateFacts(boss),
             .. boss.Note is { } note ? [note] : (string[])[],
-            .. boss.Force != BossForce.None ? [$"{(boss.Force == BossForce.Arcane ? "아케인포스" : "어센틱포스")} {owned} / {required}"] : (string[])[],
-            $"HP 약 {HpText(boss.Hp)} · {table.Minutes}분 · 최대 {boss.Party}명",
+            .. shortage is not null ? [$"{(boss.Force == BossForce.Arcane ? "아케인포스" : "어센틱포스")}가 {required - owned} 모자랍니다 ({owned} / {required})"] : (string[])[],
+            .. PhaseRates(boss),
         ];
         if (BossCut.Lacking(boss, state) is { } lack)
         {
             var (text, tip) = lack switch
             {
                 BossLack.Level => ("레벨 부족", "레벨이 너무 낮아 데미지가 들어가지 않습니다"),
-                BossLack.Force => ("포스 부족", "방어율과 포스로 데미지가 절반 넘게 깎입니다. 포스가 더 모자랍니다"),
-                _ => ("방무 부족", "방어율과 포스로 데미지가 절반 넘게 깎입니다. 방어율 무시가 더 모자랍니다. 스킬에 붙은 방어율 무시는 스탯창에 없어 실제와 다를 수 있습니다"),
+                BossLack.Force => ("포스 부족", "포스가 모자라 데미지가 절반도 안 들어갑니다"),
+                _ => ("방무 부족", "방어율 무시가 모자라 데미지가 절반도 안 들어갑니다. 스킬에 붙은 방어율 무시는 빠져 있어 실제와 다를 수 있습니다"),
             };
             return Blocked(text, string.Join('\n', [tip, .. facts]), shortage);
         }
@@ -107,31 +106,39 @@ public sealed class BossCutModel(
         var isDoped = potions is not [];
         var full = BossCut.Make(boss, state, DopingKind.Full, table.Minutes)!;
         var hasCut = boss.Caution != BossCaution.NoCut;
+        // 식이 맞지 않는 보스는 노도핑으로도 아주 크게 남거나 도핑해도 아주 모자랄 때만 결과를 말한다.
+        var isUnknown = !hasCut && none.Verdict != BossVerdict.Ample && doped.Verdict != BossVerdict.Short;
+        // 결론을 먼저, 그다음에 견줄 숫자 둘을 둔다. 셈한 과정은 적지 않는다.
         List<string> tips =
         [
+            .. isUnknown ? (string[])[] : [Conclusion(doped.Verdict)],
             .. hasCut
-                ? [$"혼자 {table.Minutes}분에 잡는 데 필요한 전투력", $"노도핑 {Range(none)}", .. isDoped ? [$"{label} {Range(doped)}{Names()}"] : (string[])[], $"풀도핑 {Range(full)} (다른 사이트의 컷은 대개 이 기준)"]
-                : (string[])["이 보스나 이 보스의 다른 난이도에서 셈한 값이 실제 기록이나 다른 사이트의 컷과 맞지 않아 필요 전투력을 보이지 않습니다"],
-            .. !hasCut ? (string[])[]
-                : [boss.Clears > 0 ? $"이 보스를 혼자 잡은 기록 {boss.Clears}건이 식에 들어 있습니다" : "이 보스를 혼자 잡은 기록은 식에 들어 있지 않습니다. 다른 보스의 기록에 맞춘 식으로 셈했습니다"],
+                ? [PowerText, $"필요한 전투력 {Range(doped)} ({(isDoped ? label : "노도핑")})", $"{(isDoped ? $"노도핑 {Range(none)} · " : "")}풀도핑 {Range(full)}"]
+                : (string[])["이 보스는 계산이 실제와 잘 맞지 않아 필요한 전투력을 적지 않았습니다"],
+            .. hasCut && boss.Clears == 0 ? ["이 보스를 혼자 잡은 기록이 없어 덜 정확합니다"] : (string[])[],
             .. boss.Caution == BossCaution.Margin ? ["전투력이 남아도 실패할 수 있는 보스입니다"] : (string[])[],
             .. facts,
         ];
-        // 식이 맞지 않는 보스는 노도핑으로도 아주 크게 남거나 도핑해도 아주 모자랄 때만 결과를 말한다.
-        if (!hasCut && none.Verdict != BossVerdict.Ample && doped.Verdict != BossVerdict.Short) return Blocked("어림 못 함", string.Join('\n', tips), shortage);
+        if (isUnknown) return Blocked("어림 못 함", string.Join('\n', tips), shortage);
         return new BossCutCell(
             hasCut ? [Row("노도핑", none), .. isDoped ? [Row(label, doped)] : (BossCutRow[])[]] : [],
             hasCut ? [] : none.Verdict == doped.Verdict ? [Line("", none)] : [Line("노도핑 ", none), Line(label + " ", doped)],
             string.Join('\n', tips), shortage, doped.Verdict is BossVerdict.Ample or BossVerdict.Varies);
     }
 
-    private string Names() => potions is null ? "" : $" ({string.Join(", ", potions.Select(potion => potion.Name))})";
+    private static string Conclusion(BossVerdict verdict) => $"{Text(verdict)}: " + verdict switch
+    {
+        BossVerdict.Ample => "혼자 잡을 수 있습니다",
+        BossVerdict.Varies => "전투력은 되지만 실패할 수도 있습니다",
+        BossVerdict.Tight => "혼자 잡기에는 조금 모자랍니다",
+        _ => "혼자 잡기에는 많이 모자랍니다",
+    };
 
-    /// <summary>페이즈마다 다르면 한 줄씩.</summary>
-    private IEnumerable<string> RateFacts(Boss boss)
+    /// <summary>페이즈마다 다르면 한 줄씩. 모두 같으면 칸에 내역이 있어 비운다.</summary>
+    private IEnumerable<string> PhaseRates(Boss boss)
     {
         var lines = boss.Phases.Select(phase => BossCut.Rate(boss.Force, phase, state)).Select(rate => $"{Times(rate.Total)}배 ({Parts(boss.Force, rate)})").ToList();
-        return lines.Distinct().Count() == 1 ? [$"배율 {lines[0]}"] : lines.Select((line, index) => $"{index + 1}페이즈 배율 {line}");
+        return lines.Distinct().Count() == 1 ? [] : lines.Select((line, index) => $"{index + 1}페이즈 배율 {line}");
     }
 
     private static string Parts(BossForce force, BossRate rate) =>
@@ -170,11 +177,4 @@ public sealed class BossCutModel(
         var rounded = Math.Round(tens / step, rounding) * step;
         return rounded >= 10_000 ? $"{(rounded / 10_000).ToString("#,0.####", CultureInfo.InvariantCulture)}억" : $"{rounded.ToString("#,0", CultureInfo.InvariantCulture)}만";
     }
-
-    private static string HpText(double trillions) => trillions switch
-    {
-        >= 10_000 => $"{(trillions / 10_000).ToString("0.##", CultureInfo.InvariantCulture)}경",
-        >= 1 => $"{trillions.ToString(trillions < 100 ? "0.#" : "#,0", CultureInfo.InvariantCulture)}조",
-        _ => $"{trillions * 10_000:#,0}억",
-    };
 }

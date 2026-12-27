@@ -146,7 +146,7 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
     public async Task 추가한_캐릭터의_스탯이_없으면_까닭을_적는다(string? stat)
     {
         var text = await Draw(stat is null ? Responses(("is-added", "true")) : Responses(("stat", stat), ("stat-fetched-at", FetchedAt), ("is-added", "true")));
-        Assert.Contains("보스컷을 셈할 스탯이 없습니다", text);
+        Assert.Contains("스탯이 없어 보스컷을 계산할 수 없습니다", text);
         Assert.DoesNotContain("class=\"schedule", text);
     }
 

@@ -24,7 +24,7 @@ const PORTED = [
     ["windows/MapleDock.App/Characters/SidebarItem.cs", "eca6df7d78f9f605", "Components/CharacterPicker.razor, wwwroot/picker.js: 월드와 캐릭터의 이름"],
     ["windows/MapleDock.App/Characters/TabBarFit.cs", "d66145ac0e30ede3", "wwwroot/tabs.js: 탭 줄이 줄어드는 차례"],
     ["windows/MapleDock.App/Enhancement/EnhancementModel.cs", "06bfe41430cc6685", "wwwroot/enhancement.js: 강화 통계의 문구와 버튼"],
-    ["windows/MapleDock.App/Enhancement/EnhancementView.axaml", "9f8679b001fb4a50", "Components/EnhancementPage.razor, wwwroot/app.css: 강화 통계의 화면"],
+    ["windows/MapleDock.App/Enhancement/EnhancementView.axaml", "0232871b453e4ace", "Components/EnhancementPage.razor, wwwroot/app.css: 강화 통계의 화면"],
     ["windows/MapleDock.App/Enhancement/EnhancementView.axaml.cs", "972f033cd5de90b4", "wwwroot/app.css: 표 둘을 나란히 두는 폭"],
     ["windows/MapleDock.App/Equipment/EquipmentModel.cs", "d2e3608d0fb85098", "Components/EquipmentPage.razor, Components/PresetPanel.razor, wwwroot/equipment.js: 장비의 고르기와 문구"],
     ["windows/MapleDock.App/Equipment/EquipmentView.axaml", "be3ffbbc92eafd52", "Components/EquipmentPage.razor, Components/ItemPanel.razor, wwwroot/app.css: 장비의 화면"],

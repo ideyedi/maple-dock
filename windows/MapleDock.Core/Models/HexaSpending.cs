@@ -29,8 +29,8 @@ public sealed class HexaSpending
 {
     public const string Title = "지금까지 쓴 솔 에르다";
     /// <summary>무엇을 세고 무엇을 뺐는지.</summary>
-    public const string Basis = "코어를 지금 레벨까지 올리는 데 드는 양이고, 6차 전직 때 열리는 오리진의 1레벨 몫(솔 에르다 5, 조각 100)도 들어 있습니다. "
-        + "HEXA 스탯과 이벤트로 받은 레벨은 세지 않았습니다.";
+    public const string Basis = "코어를 지금 레벨까지 올리는 데 드는 양입니다. 6차 전직 때 열리는 오리진 1레벨(솔 에르다 5, 조각 100)도 넣었습니다. "
+        + "HEXA 스탯과 이벤트로 받은 레벨은 뺐습니다.";
 
     private const int MaxLevel = 30;
 
