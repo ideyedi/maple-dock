@@ -6,7 +6,7 @@ import { arrange, labelOf, readChoices, saveChoices } from "../MapleDock.Web/www
 import { neighbor, watchGear } from "../MapleDock.Web/wwwroot/equipment.js";
 import { fit } from "../MapleDock.Web/wwwroot/tabs.js";
 
-const choices = change => ({ world: "", main: "", hidden: new Set(), shown: new Set(), weeklyBoss: new Set(), includesSoul: false, ...change });
+const choices = change => ({ world: "", main: "", favorites: new Set(), hidden: new Set(), shown: new Set(), weeklyBoss: new Set(), includesSoul: false, ...change });
 const character = (label, world, level = 260) => ({ label, world, level });
 const summary = ({ worlds, chosen, shown, hidden }) => [
     worlds.map(({ name, count }) => `${name || "전체"}${count}`).join(" "), chosen.name, shown.map(({ label }) => label).join(""), hidden.map(({ label }) => label).join("")];
@@ -25,9 +25,10 @@ test("모두 한 월드면 그 월드만 둔다", () => {
     assert.equal(summary(arrange([...one, character("c", "크로아")], choices({ hidden: new Set("c") })))[0], "전체2 루나2");
 });
 
-test("대표가 맨 앞이고 나머지 순서는 그대로다", () => {
-    assert.equal(summary(arrange(characters, choices({ main: "d" })))[2], "dabcef");
-    assert.equal(summary(arrange(characters, choices({ main: "d", world: "루나" })))[2], "ae");
+test("즐겨찾기가 모두 맨 앞이고 그 안과 나머지의 순서는 그대로다", () => {
+    assert.equal(summary(arrange(characters, choices({ favorites: new Set("d") })))[2], "dabcef");
+    assert.equal(summary(arrange(characters, choices({ favorites: new Set("feb"), main: "f" })))[2], "befacd", "별을 켠 차례나 마지막에 본 것과 상관없다");
+    assert.equal(summary(arrange(characters, choices({ favorites: new Set("de"), world: "루나" })))[2], "ea");
 });
 
 test("숨긴 캐릭터는 수에서 빠지고 고른 월드의 것만 아래에 놓인다", () => {
@@ -37,11 +38,11 @@ test("숨긴 캐릭터는 수에서 빠지고 고른 월드의 것만 아래에 
     assert.deepEqual(summary(arrange(characters, choices({ hidden: new Set("abcdef") }))), ["전체0", "", "", "abcdef"]);
 });
 
-test("레벨 250 미만은 대표이거나 다시 보이게 했을 때만 보인다", () => {
+test("레벨 250 미만은 즐겨찾기이거나 다시 보이게 했을 때만 보인다", () => {
     const mixed = [character("a", "루나", 250), character("b", "루나", 249), character("c", "루나", 200), character("d", "루나", 10), { ...character("e", "루나", 1), isAdded: true }];
     const placed = change => summary(arrange(mixed, choices(change))).slice(2);
     assert.deepEqual(placed(), ["ae", "bcd"], "추가한 e 는 레벨이 낮아도 보인다");
-    assert.deepEqual(placed({ main: "c", shown: new Set("b") }), ["cabe", "d"]);
+    assert.deepEqual(placed({ favorites: new Set("c"), shown: new Set("b") }), ["cabe", "d"]);
     assert.deepEqual(placed({ hidden: new Set("b"), shown: new Set("b") }), ["ae", "bcd"], "직접 숨긴 것이 먼저다");
     // 낮은 캐릭터뿐인 계정에서는 볼 것이 없어지지 않게 모두 보인다. 추가한 캐릭터는 세지 않는다.
     assert.deepEqual(summary(arrange([{ ...character("f", "루나", 280), isAdded: true }, ...mixed.slice(1)], choices())).slice(2), ["fbcde", ""]);
@@ -51,7 +52,7 @@ test("캐릭터가 없어도 돈다", () => assert.deepEqual(summary(arrange([],
 
 test("저장소가 없거나 깨졌거나 막혀도 처음 상태로 돈다", () => {
     const stub = getItem => globalThis.localStorage = { getItem, setItem() { throw new Error("막힘"); } };
-    for (const saved of [null, "", "{", "null", "[]", "3", '{"world":1,"main":{},"hidden":"a","shown":7,"weeklyBoss":3,"includesSoul":"true"}']) {
+    for (const saved of [null, "", "{", "null", "[]", "3", '{"world":1,"main":{},"favorites":{},"hidden":"a","shown":7,"weeklyBoss":3,"includesSoul":"true"}']) {
         stub(() => saved);
         assert.deepEqual(readChoices(), choices(), `${saved}`);
     }
@@ -63,9 +64,17 @@ test("저장소가 없거나 깨졌거나 막혀도 처음 상태로 돈다", ()
 test("골라 둔 것이 그대로 돌아온다", () => {
     let stored = null;
     globalThis.localStorage = { getItem: () => stored, setItem: (_, value) => stored = value };
-    const saved = choices({ world: "루나", main: "a", hidden: new Set("bc"), shown: new Set("d"), weeklyBoss: new Set("ac"), includesSoul: true });
+    const saved = choices({ world: "루나", main: "a", favorites: new Set("ad"), hidden: new Set("bc"), shown: new Set("d"), weeklyBoss: new Set("ac"), includesSoul: true });
     saveChoices(saved);
     assert.deepEqual(readChoices(), saved);
+});
+
+test("하나만 고를 수 있던 때의 대표는 즐겨찾기가 되고, 모두 끈 뒤에는 되살아나지 않는다", () => {
+    let stored = '{"world":"","main":"a","hidden":[],"shown":[],"weeklyBoss":[],"includesSoul":false}';
+    globalThis.localStorage = { getItem: () => stored, setItem: (_, value) => stored = value };
+    assert.deepEqual(readChoices(), choices({ main: "a", favorites: new Set("a") }));
+    saveChoices(choices({ main: "a" }));
+    assert.deepEqual(readChoices().favorites, new Set());
 });
 
 test("이름표에 ocid 가 드러나지 않는다", async () => {

@@ -58,7 +58,7 @@ function remember(place) {
     else if (!isSame || state.day !== place.day) history.pushState(place, "");
 }
 
-/** 적어 둔 자리로 간다. 적은 것이 없으면 대표 캐릭터, 갈 곳이 없으면 고르기다. */
+/** 적어 둔 자리로 간다. 적은 것이 없으면 마지막에 본 즐겨찾기, 갈 곳이 없으면 고르기다. */
 function goTo(place) {
     if (place?.screen in toolScreens) {
         openTool(place.screen);
@@ -119,7 +119,7 @@ function openCharacter(chosen, page, day) {
     });
 }
 
-/** 계정의 캐릭터를 불러온다. 처음이면 보던 자리나 대표 캐릭터를 열고, 다시 부른 것이면 보던 화면을 그대로 둔다. */
+/** 계정의 캐릭터를 불러온다. 처음이면 보던 자리나 즐겨찾기를 열고, 다시 부른 것이면 보던 화면을 그대로 둔다. */
 async function sync() {
     syncing?.abort();
     const mine = syncing = new AbortController();
@@ -186,7 +186,7 @@ async function fillLooks() {
     }
 }
 
-/** 대표와 숨기거나 추가한 캐릭터, 주간 보스와 강화 통계에서 고른 것, 날짜별 기록은 남긴다. */
+/** 즐겨찾기와 숨기거나 추가한 캐릭터, 주간 보스와 강화 통계에서 고른 것, 날짜별 기록은 남긴다. */
 function forgetKey(reason = "") {
     syncing?.abort();
     syncing = undefined;

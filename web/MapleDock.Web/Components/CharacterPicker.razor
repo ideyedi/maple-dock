@@ -1,5 +1,5 @@
 @{
-    // 순서는 데스크톱의 캐릭터 목록과 같다(SavedCharacter). 대표와 숨김은 브라우저만 알아 picker.js 가 옮긴다.
+    // 순서는 데스크톱의 캐릭터 목록과 같다(SavedCharacter). 즐겨찾기와 숨김은 브라우저만 알아 picker.js 가 옮긴다.
     var characters = List.Accounts.SelectMany(account => account.Characters)
         .OrderByDescending(character => character.Level).ThenBy(character => character.Name, StringComparer.Ordinal).ToList();
 }
@@ -55,7 +55,7 @@
                         <img class="world-icon" src="@icon" alt="" width="16" height="16" loading="lazy">
                     }
                     <button type="button" class="ghost hide" data-action="hide">숨기기</button>
-                    <button type="button" class="ghost star" data-action="main" aria-label="대표 캐릭터로 설정" title="대표 캐릭터로 설정">☆</button>
+                    <button type="button" class="ghost star" data-action="favorite" aria-label="즐겨찾기에 추가" title="즐겨찾기에 추가">☆</button>
                 </li>
             }
         </ul>
