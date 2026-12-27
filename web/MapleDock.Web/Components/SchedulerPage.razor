@@ -100,7 +100,6 @@
                                     <button type="button" class="choice" data-fold aria-expanded="false" aria-controls="potion-picker">물약 고르기</button>
                                 }
                             </div>
-                            <p>@BossCutText.Explanation</p>
                             @if (Cut.Warning is not null)
                             {
                                 <p class="star">@Cut.Warning</p>
@@ -113,16 +112,23 @@
                             {
                                 <p class="star">@HuntingText</p>
                             }
-                            <p>@(Picked is null ? BossCutText.Doping : BossCutText.PickedDoping)</p>
-                            <p>@BossCutText.Rate</p>
-                            <p class="verdict-notes">
-                                <span class="ok">@BossCutText.Ample</span>
-                                <span class="star">@BossCutText.Varies</span>
-                                <span class="warning">@BossCutText.Tight</span>
-                                <span>@BossCutText.Short</span>
-                                <span>@BossCutText.Unknown</span>
-                                <span>@BossCutText.Limit</span>
-                            </p>
+                            @* 펼쳐 두면 휴대폰에서는 보스가 한 화면 아래로 밀려난다. *@
+                            <div class="cut-help">
+                                <details>
+                                    <summary>숫자 보는 법</summary>
+                                    <p>@BossCutText.Explanation</p>
+                                    <p>@(Picked is null ? BossCutText.Doping : BossCutText.PickedDoping)</p>
+                                    <p>@BossCutText.Rate</p>
+                                    <p class="verdict-notes">
+                                        <span class="ok">@BossCutText.Ample</span>
+                                        <span class="star">@BossCutText.Varies</span>
+                                        <span class="warning">@BossCutText.Tight</span>
+                                        <span>@BossCutText.Short</span>
+                                        <span>@BossCutText.Unknown</span>
+                                        <span>@BossCutText.Limit</span>
+                                    </p>
+                                </details>
+                            </div>
                             <button type="button" class="cut-basis" popovertarget="scheduler-tip" title="@BossCutText.Source">@Cut.Basis</button>
                         </div>
                         @if (Picked is not null)
