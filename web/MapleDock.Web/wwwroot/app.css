@@ -936,12 +936,15 @@ a.news-row:focus-visible { outline-offset: -2px; }
     :root { --bar: 56px; }
     [data-fit~=tab-icons] [role=tablist] { flex: 1; gap: 0; min-width: 0; }
     [data-fit~=tab-icons] [role=tab] { flex: 1; flex-direction: column; gap: 2px; min-width: 0; height: 48px; padding: 0; }
+    [data-fit~=tab-icons] #refresh { height: 48px; }
     [data-fit~=tab-icons] .tab-name { position: static; width: auto; height: auto; clip-path: none; font-size: 11px; line-height: 14px; }
     [data-fit~=tab-icons] .badge { right: calc(50% - 20px); }
     /* 얇은 배너에는 직업과 조회 시각이 먼저다. 길드는 개요에 있다. */
     .thin .guild { display: none; }
     .thin .note { font-size: 12px; }
 }
+/* 글꼴에 따라 HEXA 가 한 칸보다 넓다. 고루 나눌 자리가 없으면 이름의 폭을 먼저 준다. */
+@media (max-width: 351px) { [data-fit~=tab-icons] [role=tab] { flex-basis: auto; } }
 /* 가로로 들어 옆에 둘 자리가 있으면 설명을 목록 옆에 붙여 둔다. 아래에 붙이면 목록을 거의 가린다. */
 @media (max-height: 500px) {
     @container (width >= 728px) {

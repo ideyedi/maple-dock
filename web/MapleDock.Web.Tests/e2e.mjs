@@ -794,7 +794,7 @@ for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 6
         if (w >= 700 && h > 500) continue;
         if (w < 700) { const tiny = await smallTargets(); ok(`${page} ${w} 누르는 곳 32px`, tiny === "", tiny); }
         await ev("scrollTo(0, 400)"); await nextFrame();
-        ok(`${page} ${w} 탭 줄이 남음`, await ev(`(() => { const tab = document.querySelector("#tab-${page}"), r = tab.getBoundingClientRect(); return scrollY > 0 && r.top >= 0 && r.bottom <= 48 && tab.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()`)); if (w !== 320) await shot(`${page}-${w}-down`);
+        ok(`${page} ${w} 탭 줄이 남음`, await ev(`(() => { const tab = document.querySelector("#tab-${page}"), r = tab.getBoundingClientRect(); return scrollY > 0 && r.top >= 0 && r.bottom <= (innerWidth > 700 ? 48 : 56) && tab.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()`)); if (w !== 320) await shot(`${page}-${w}-down`);
     }
 }
 await click("#tab-skills");
