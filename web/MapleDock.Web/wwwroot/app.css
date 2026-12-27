@@ -54,6 +54,7 @@
     --chaos: #6a4c9c;
     --extreme: #8e1f2b;
 
+    --bar: 48px;
     --body-font: "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
     /* Apple SD Gothic Neo 는 숫자 폭이 제각각이라 줄을 맞추는 숫자에는 Helvetica Neue 를 먼저 쓴다. */
     --number-font: "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
@@ -70,6 +71,8 @@ body {
     background: var(--background);
     color: var(--primary);
     font: 14px var(--body-font);
+    /* 한글은 낱말의 가운데가 아니라 빈칸에서 줄을 바꾼다. 한 줄보다 긴 것만 끊는다. */
+    word-break: keep-all;
     overflow-wrap: anywhere;
     scrollbar-color: var(--disabled) transparent;
     scrollbar-width: thin;
@@ -225,7 +228,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .hidden-toggle { margin: 12px 0; padding: 6px 8px; }
 .hidden-cards { opacity: .6; }
 
-.bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 48px; margin: 0 12px; }
+.bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--bar); margin: 0 12px; }
 [role=tablist] { display: flex; gap: 2px; }
 [role=tab] { position: relative; height: 32px; padding: 0 7px 0 5px; gap: 4px; border: 0; background: transparent; color: var(--secondary); font-size: 14px; overflow: hidden; }
 [role=tab]:hover { background: var(--hover); color: var(--secondary); }
@@ -246,7 +249,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 [data-fit~=tight] .badge { right: -1px; }
 #notice, #news-notice, #weekly-boss-notice { flex: none; margin: 0 16px 8px; padding: 8px 20px; border-bottom: 1px solid var(--line); border-radius: 8px; background: var(--maple-soft); font-size: 13px; }
 #day-bar { flex: none; display: flex; align-items: center; gap: 8px; margin: 0 16px 8px; padding: 4px 8px; border-radius: 8px; background: var(--surface); }
-#day-bar span { font-weight: 600; word-break: keep-all; }
+#day-bar span { font-weight: 600; }
 #day-bar > :last-child { flex: none; margin-left: auto; }
 
 /* 자리를 px 로 정해 두어, 휴대폰에서 글자만 키우면 잘린다. */
@@ -454,7 +457,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .hyper li { display: grid; align-content: start; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--background); font-size: 12px; }
 .hyper table { width: 100%; border-spacing: 0; table-layout: fixed; }
 .hyper :is(th, td) { width: 48px; padding: 6px 0; font-weight: 400; text-align: center; }
-.hyper :is(th, td):first-child { width: 190px; padding-right: 8px; text-align: left; word-break: keep-all; }
+.hyper :is(th, td):first-child { width: 190px; padding-right: 8px; text-align: left; }
 .hyper :is(th, td):last-child { width: auto; padding-left: 16px; font-size: 12px; text-align: left; }
 .hyper thead > tr > * { border-bottom: 1px solid var(--line); color: var(--secondary); font-size: 12px; }
 .hyper .active { background: var(--raised); }
@@ -469,7 +472,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .set-stages li { display: flex; gap: 10px; }
 .set-stages .number { flex: none; }
 .set-next { display: grid; gap: 2px; }
-.hyper td:last-child, .ability-lines, .set-stages, .set-next { white-space: pre-line; word-break: keep-all; }
+.hyper td:last-child, .ability-lines, .set-stages, .set-next { white-space: pre-line; }
 /* 유니온은 맨 아래의 한 구역이고, 그 안의 네 부분은 조금 더 붙는다. */
 .sections .union { gap: 16px; }
 .union-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
@@ -477,7 +480,6 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .union-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .union-part :is(h4, .union-title), .union-effects, .union-texts { font-size: 13px; }
 .union-part > .number { font-size: 12px; }
-.union-part li { word-break: keep-all; }
 .union-effects li { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(60%); align-items: baseline; gap: 8px; }
 .union-effects .number { text-align: right; }
 .union-texts { display: flex; flex-wrap: wrap; gap: 6px 16px; }
@@ -525,6 +527,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .bosses { scroll-margin-top: 8px; }
 .cut-notes { display: grid; justify-items: start; gap: 6px; font-size: 12px; }
 .cut-power { color: var(--primary); font-size: 14px; font-weight: 600; }
+.cut-help p { margin-top: 6px; }
 .verdict-notes { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11px; }
 .cut-basis { padding: 0; border: 0; border-radius: 0; background: none; color: var(--secondary); font-size: 11px; text-align: left; }
 .cut-basis:hover { background: none; }
@@ -688,11 +691,11 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .change-power { grid-area: 1 / 3; }
 .change-preset { grid-area: 1 / 4; }
 /* 달라진 스탯. 접어 두고 누르면 펼친다. */
-.days summary { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 23px; border-radius: 8px; color: var(--secondary); font-size: 13px; list-style: none; cursor: pointer; }
-.days summary::-webkit-details-marker { display: none; }
-.days summary:hover { color: var(--primary); }
-.days summary::before { content: ""; width: 5px; height: 5px; margin: 0 5px 0 3px; border: solid currentColor; border-width: 1.2px 1.2px 0 0; rotate: 45deg; }
-.days [open] > summary::before { rotate: 135deg; }
+:is(.days, .cut-help) summary { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 23px; border-radius: 8px; color: var(--secondary); font-size: 13px; list-style: none; cursor: pointer; }
+:is(.days, .cut-help) summary::-webkit-details-marker { display: none; }
+:is(.days, .cut-help) summary:hover { color: var(--primary); }
+:is(.days, .cut-help) summary::before { content: ""; width: 5px; height: 5px; margin: 0 5px 0 3px; border: solid currentColor; border-width: 1.2px 1.2px 0 0; rotate: 45deg; }
+:is(.days, .cut-help) [open] > summary::before { rotate: 135deg; }
 .days details ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 250px)); gap: 10px 24px; margin: 8px 0; }
 .days details .secondary { display: block; margin-bottom: 2px; font-size: 12px; }
 .days details .number + .number { margin-left: 4px; }
@@ -732,7 +735,7 @@ a.news-row:focus-visible { outline-offset: -2px; }
 .news-text { display: grid; gap: 3px; }
 .news-text .secondary { font-size: 12px; }
 .news-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.news-caution { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; font-size: 12px; word-break: keep-all; }
+.news-caution { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; font-size: 12px; }
 @container (width >= 700px) {
     .news-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .news-cards > :first-child, .news-caution { grid-column: 1 / -1; }
@@ -803,7 +806,7 @@ a.news-row:focus-visible { outline-offset: -2px; }
 .day-axis { display: flex; justify-content: space-between; margin-top: 14px; }
 .enhancement-table { width: 100%; margin-top: 14px; border-spacing: 0; table-layout: fixed; }
 .enhancement-table :is(th, td) { padding: 0 0 8px; font-weight: 400; vertical-align: baseline; }
-.enhancement-table th { text-align: left; word-break: keep-all; }
+.enhancement-table th { text-align: left; }
 .enhancement-table :is(th, td):not(:first-child) { padding-left: 8px; text-align: right; }
 .enhancement-table thead th { padding-bottom: 14px; border-bottom: 1px solid var(--line); color: var(--secondary); font-size: 12px; }
 .enhancement-table tbody tr:first-child > * { padding-top: 14px; }
@@ -862,7 +865,7 @@ a.news-row:focus-visible { outline-offset: -2px; }
 @media (max-width: 700px), (max-height: 500px) {
     body { display: flex; flex-direction: column; height: auto; min-height: 100vh; min-height: 100dvh; }
     aside { display: contents; }
-    button:not([data-summary], #switcher), .button, footer a, .days summary { min-height: 32px; }
+    button:not([data-summary], #switcher), .button, footer a, :is(.days, .cut-help) summary { min-height: 32px; }
     .top { grid-template-columns: minmax(0, 1fr) auto; margin: 0; padding: 8px 12px; background: var(--sidebar); }
     #switcher[hidden] + #sync { grid-column: 1 / -1; }
     #worlds { flex: none; margin: 8px 12px 0; }
@@ -881,10 +884,10 @@ a.news-row:focus-visible { outline-offset: -2px; }
     footer a { display: inline-flex; align-items: center; }
     .scroll, #key-setup { overflow: visible; }
     /* 문서를 밀어도 탭과 새로고침, 그 알림은 위에, 경험치 바는 아래에 남는다. 초점과 scrollIntoView 는 그 사이로 온다. */
-    html { scroll-padding: 48px 0 40px; }
+    html { scroll-padding: var(--bar) 0 40px; }
     .bar, #notice { position: sticky; z-index: 1; }
     .bar { top: 0; margin: 0; padding: 0 12px; background: var(--background); }
-    #notice { top: 48px; background: linear-gradient(var(--maple-soft) 0 0) var(--background); }
+    #notice { top: var(--bar); background: linear-gradient(var(--maple-soft) 0 0) var(--background); }
     /* 칸을 누르면 상세가 바로 아래에 보이도록 합계는 맨 뒤로 보낸다. */
     .gear { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; }
     .gear > .scroll, .preset { display: contents; }
@@ -910,8 +913,7 @@ a.news-row:focus-visible { outline-offset: -2px; }
     .enhancement-totals { column-gap: 16px; }
     .enhancement-totals > div { min-width: calc(50% - 8px); }
     .growth .tile-line { flex-wrap: wrap; }
-    /* 숫자와 단위가 갈라지지 않게 빈칸에서만 줄을 바꾼다. */
-    .growth-summary { white-space: normal; word-break: keep-all; }
+    .growth-summary { white-space: normal; }
     .skill-search { width: 100%; }
     /* 묶음 버튼은 한 줄로 두고 옆으로 민다. 여러 줄이면 목록이 아래로 밀려 설명에 가린다. */
     .skill-tools .choices { flex-wrap: nowrap; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: thin; }
@@ -919,15 +921,32 @@ a.news-row:focus-visible { outline-offset: -2px; }
     .skill-tools .choice:focus-visible { outline-offset: -2px; }
     .skill-panes { display: block; }
     /* 설명은 화면 아래에 붙여 두어 칸을 누를 때마다 보인다. 목록의 끝에서는 제자리에 놓인다. 처음에도 첫 줄이 보이는 높이다. */
-    .skill-detail { position: sticky; bottom: 36px; max-height: 30svh; overflow-y: auto; background: var(--background); }
+    .skill-detail { position: sticky; bottom: 36px; max-height: 25svh; overflow-y: auto; background: var(--background); }
     .skill-panes > .skill-detail { padding: 0 0 8px; }
-    .skill { scroll-margin-bottom: calc(30svh + 4px); }
+    .skill { scroll-margin-bottom: calc(25svh + 4px); }
+    /* 툴팁을 볼 수 없으니 이름을 두 줄까지 보인다. */
+    .skill { height: 84px; }
+    .skill-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+    /* 손에 들고 보는 화면에서는 배지와 칸 안의 수만 12px 보다 작다. */
+    footer, .tile-growth, .entry-detail, .entry-count, .verdict-notes, .cut-basis, .potions, .potion-list .check span, .skill-name, .urgency span { font-size: 12px; }
+    .difficulty, .skill-level { font-size: 11px; }
+}
+/* 그림만으로는 어느 탭인지 알기 어렵다. 옆에 자리가 없으면 이름을 그림 아래에 적고 탭이 폭을 고루 나눈다. */
+@media (max-width: 700px) {
+    :root { --bar: 56px; }
+    [data-fit~=tab-icons] [role=tablist] { flex: 1; gap: 0; min-width: 0; }
+    [data-fit~=tab-icons] [role=tab] { flex: 1; flex-direction: column; gap: 2px; min-width: 0; height: 48px; padding: 0; }
+    [data-fit~=tab-icons] .tab-name { position: static; width: auto; height: auto; clip-path: none; font-size: 11px; line-height: 14px; }
+    [data-fit~=tab-icons] .badge { right: calc(50% - 20px); }
+    /* 얇은 배너에는 직업과 조회 시각이 먼저다. 길드는 개요에 있다. */
+    .thin .guild { display: none; }
+    .thin .note { font-size: 12px; }
 }
 /* 가로로 들어 옆에 둘 자리가 있으면 설명을 목록 옆에 붙여 둔다. 아래에 붙이면 목록을 거의 가린다. */
 @media (max-height: 500px) {
     @container (width >= 728px) {
         .skill-panes { display: grid; grid-template-rows: auto; }
-        .skill-panes > .skill-detail { top: 48px; bottom: auto; align-self: start; max-height: calc(100vh - 48px - 36px); padding: 4px 0 8px; }
+        .skill-panes > .skill-detail { top: var(--bar); bottom: auto; align-self: start; max-height: calc(100vh - var(--bar) - 36px); padding: 4px 0 8px; }
         .skill { scroll-margin-bottom: 4px; }
     }
 }

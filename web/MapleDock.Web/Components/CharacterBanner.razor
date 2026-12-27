@@ -2,7 +2,8 @@
 @{
     var face = MapleImage.JobFace(Basic.Job);
     var branch = MapleImage.Branch(Basic.Job);
-    var affiliation = string.Join(" · ", new[] { Basic.World, Basic.Job, Basic.Guild is { } guild ? $"{guild} 길드" : null }.OfType<string>());
+    var place = string.Join(" · ", new[] { Basic.World, Basic.Job }.OfType<string>());
+    var guild = Basic.Guild is null ? "" : $"{(place.Length > 0 ? " · " : "")}{Basic.Guild} 길드";
 }
 @* 자리와 크기는 폭을 보고 banner.js 가 정한다. *@
 <div class="banner @(CombatPower is null ? "thin" : "full")" data-face-x="@Invariant(face.X)" data-face-y="@Invariant(face.Y)">
@@ -31,7 +32,7 @@
             {
                 <img class="world-icon" src="@world" alt="" width="14" height="14">
             }
-            <span class="affiliation-text" title="@affiliation">@affiliation</span>
+            <span class="affiliation-text" title="@(place + guild)">@place<span class="guild">@guild</span></span>
             @if (CombatPower is null)
             {
                 <span class="note">· <span class="fetched"></span></span>

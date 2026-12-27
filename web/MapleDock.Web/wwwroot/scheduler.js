@@ -120,6 +120,8 @@ export function watchSchedule(schedule, previous, redraw) {
         schedule.querySelector(".potions").hidden = !isOpen;
     };
     if (fold) unfold(previous?.querySelector("[data-fold]")?.ariaExpanded === "true");
+    const help = schedule.querySelector(".cut-help details");
+    if (help) help.open = previous?.querySelector(".cut-help details")?.open ?? false;
 
     registered?.addEventListener("change", update);
     watchPotions(schedule, redraw, fresh => {

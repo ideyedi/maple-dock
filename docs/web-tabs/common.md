@@ -188,6 +188,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 탭이 넷이면 360px 에서 탭 이름과 새로고침이 두 줄로 꺾인다. `Characters/TabBarFit.cs` 의 줄이는 차례를 옮긴다: 새로고침 글자, 탭 글자, 그림만 남은 탭의 여백. 데스크톱에 없는 한 단계를 더 두어, 384px 아래에서는 줄의 여백까지 없앤다(`edge`). 폭 352 에 탭 열과 새로고침이 32px 씩 꼭 들어간다. 더 좁으면 탭의 폭만 똑같이 줄어, 320 에서 28.8px 이다. 누르는 곳의 하한 32px 를 지키지 못하는 것은 이때뿐이고 `e2e.mjs` 도 이만큼만 봐준다.
 
 - 셈은 `wwwroot/tabs.js` 의 `fit` 이고 화면 없이 시험한다. `app.js` 와 따로 `Home.razor` 가 부르고, `ResizeObserver` 로 `.bar` 를 보다가 `.bar` 의 `data-fit` 에 적는다. 값은 데스크톱의 클래스와 같은 `action-icons`, `tab-icons`, `tight` 와 웹에만 있는 `edge` 를 공백으로 이은 것이라 CSS 는 `[data-fit~=tab-icons]` 처럼 고른다.
+- 폭 700px 까지에서는 숨기는 대신 그림 아래에 작게 적고 탭이 폭을 고루 나눈다. 글자의 폭은 이름이 아니라 탭의 글자 크기로 잰다. 이름은 작아졌다 커졌다 해서 그것으로 재면 줄이는 단계가 오락가락한다.
 - 탭의 글자는 `.tab-name` 에 둔다. 숨긴 글자는 화면 읽기에 남기고(`visually-hidden` 과 같은 방법) `title` 을 둔다.
 - 배지는 탭 버튼 안의 `.badge` 다. `hidden` 이 아닌 것만 센다. 보이거나 숨긴 뒤에는 `fitTabs()` 를 부른다.
 
