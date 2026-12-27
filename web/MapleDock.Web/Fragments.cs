@@ -199,7 +199,7 @@ internal static class Fragments
             var responses = CharacterResponses.Read(body);
             List<string> unreadable = [];
             var basic = Decode(CharacterResource.Basic, responses.Basic);
-            var scheduler = DecodeReadable(CharacterResource.Scheduler, responses.Scheduler, "scheduler", unreadable);
+            var scheduler = responses.IsAdded ? BossesInTable : DecodeReadable(CharacterResource.Scheduler, responses.Scheduler, "scheduler", unreadable);
             if (scheduler is not null && scheduler.Daily.Count + scheduler.Weekly.Count + scheduler.Boss.Count > MaxRows) return RefuseTooLarge();
             // 접속하지 않은 캐릭터는 스탯이 비어 온다. 보스컷만 빼고 일정은 그린다.
             var stat = DecodeReadable(CharacterResource.Stat, responses.Stat, "stat", unreadable);
@@ -210,6 +210,7 @@ internal static class Fragments
             {
                 Basic = basic,
                 Scheduler = scheduler,
+                responses.IsAdded,
                 Cut = picked is null ? cut : cut?.With(picked),
                 Picked = picked,
                 // 세팅 탭에서 받아 두었을 때만 온다. 풀리지 않는다는 것은 그 탭이 이미 알렸다.
@@ -337,6 +338,10 @@ internal static class Fragments
 
     /// <summary>지난 날의 응답. 값이 비어 온 날은 풀리지 않아, 데스크톱처럼 없는 것으로 친다.</summary>
     private static T? DecodePast<T>(CharacterResource<T> resource, JsonElement? response) where T : class => DecodeReadable(resource, response, "", []);
+
+    /// <summary>닉네임으로 추가한 캐릭터에 일정 대신 보이는, 보스 표의 보스. 표에는 주간인지 월간인지가 없다.</summary>
+    private static readonly CharacterScheduler BossesInTable = new(
+        [], [], [.. BossTable.Current.Bosses.Select(boss => new SchedulerEntry(boss.Name, null, boss.Difficulty, null, null, true, null, null, null, false))], null, null);
 
     private static RazorComponentResult<EmptyDayPage> EmptyDay(string page, CharacterBasic? basic) => new(new { Page = page, Basic = basic });
 

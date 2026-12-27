@@ -82,12 +82,13 @@ export function togglePotion(ids, id, potions) {
 /** 고른 것은 화면에만 있어, 새로 받은 화면으로 바뀔 때 앞의 것(previous)에서 옮긴다. redraw 는 지금 켠 물약으로 이 탭을 다시 그려 준다. */
 export function watchSchedule(schedule, previous, redraw) {
     const all = selector => [...schedule.querySelectorAll(selector)];
-    const registered = schedule.querySelector(".check input");
+    const registered = schedule.querySelector(".schedule-top input");
     const buttons = all("[data-filter]");
     const bosses = schedule.querySelector(".bosses");
     const sections = all(".panel").map(section => ({ section, fixed: numbersOf(section.dataset), entries: [...section.querySelectorAll(".entries > li")].map(entryOf) }));
 
-    registered.checked = previous?.querySelector(".check input").checked ?? false;
+    // 닉네임으로 추가한 캐릭터에는 일정이 없어 이 칸도 없다.
+    if (registered) registered.checked = previous?.querySelector(".schedule-top input")?.checked ?? false;
     const kept = previous?.querySelector("[data-filter][aria-pressed=true]")?.dataset.filter;
     // 스탯이 없어지면 "해볼 만"이 사라진다.
     let filter = buttons.some(button => button.dataset.filter === kept) ? kept : "all";
@@ -95,7 +96,7 @@ export function watchSchedule(schedule, previous, redraw) {
     function update() {
         for (const button of buttons) button.ariaPressed = button.dataset.filter === filter;
         for (const { section, fixed, entries } of sections) {
-            const { shown, done, total } = arrange(entries, { filter: section === bosses ? filter : "all", registeredOnly: registered.checked }, fixed);
+            const { shown, done, total } = arrange(entries, { filter: section === bosses ? filter : "all", registeredOnly: registered?.checked }, fixed);
             for (const entry of entries) entry.item.hidden = !shown.includes(entry);
             section.querySelector(".entries").hidden = shown.length === 0;
             // 보스는 버튼이 있어 비어도 묶음을 둔다.
@@ -120,7 +121,7 @@ export function watchSchedule(schedule, previous, redraw) {
     };
     if (fold) unfold(previous?.querySelector("[data-fold]")?.ariaExpanded === "true");
 
-    registered.addEventListener("change", update);
+    registered?.addEventListener("change", update);
     watchPotions(schedule, redraw, fresh => {
         // 칸의 차례는 같다. 얼굴과 초점, 스크롤이 그대로 남게 달라지는 것만 바꾼다.
         const cells = [...fresh.querySelectorAll(".bosses .entries > li")];
