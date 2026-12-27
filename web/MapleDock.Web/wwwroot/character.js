@@ -31,6 +31,9 @@ const PAGES = {
     expiration: { calls: EXPIRING, optional: EXPIRING, countsDays: true },
     scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], extras: ["ability"], dated: ["scheduler"] },
 };
+/** 닉네임으로 추가한 캐릭터의 일정 탭. 일정은 키를 발급받은 계정의 캐릭터만 와서 부르지 않고 보스컷만 본다. */
+const BOSS_CUT = { calls: ["basic", "stat"], optional: ["stat"], extras: ["ability"] };
+const pageOf = ({ isAdded }, page) => isAdded && page === "scheduler" ? BOSS_CUT : PAGES[page];
 /** 날짜별 기록을 쓰는 탭의 모듈. 첫 화면을 늦추지 않게 처음 열 때 받는다. */
 const MODULES = { growth: () => import("./growth.js"), history: () => import("./history.js") };
 const STORED = ["days", "records"];
@@ -216,11 +219,12 @@ const latestRecorded = (time = new Date()) => recentDays(1, time.getTime())[0];
  * 지금 넥슨에서 받을 응답의 이름. isRefresh 는 새로고침이나 유니온 받기를 누른 것, isReturning 은 일정을 보던 창으로 돌아온 것이고, 둘 다 아니면 탭을 연 것이다. calls 는 탭이 받는 것 말고 다른 것을 받을 때 넘긴다.
  * 새로고침해도 받은 지 15분이 안 된 것은 다시 부르지 않는다. 일정은 날이 바뀌었으면 부르고, 날짜별 기록은 조회할 수 있는 날이 늘었으면 다시 읽는다.
  */
-function wantedOf({ responses, scheduleTriedAt }, page, { isRefresh = false, isReturning = false, calls = PAGES[page].calls } = {}) {
+function wantedOf(mine, page, { isRefresh = false, isReturning = false, calls = pageOf(mine, page).calls } = {}) {
+    const { responses, scheduleTriedAt } = mine;
     const times = Object.fromEntries(Object.entries(responses).map(([name, { time }]) => [name, time]));
     const lacksDays = name => STORED.includes(name) && latestRecorded(times[name]) !== latestRecorded();
     const names = isRefresh ? calls.filter(name => !isRecent(times[name]) || name === "scheduler" && !isToday(times[name]) || lacksDays(name))
-        : page === "scheduler" ? dueResponses(times, scheduleTriedAt, new Date(), { isOpening: !isReturning })
+        : calls.includes("scheduler") ? dueResponses(times, scheduleTriedAt, new Date(), { isOpening: !isReturning })
         : calls.filter(name => !(name in responses) || lacksDays(name));
     // 배너와 경험치 바에 쓰여 어느 탭이든 있어야 한다. 창으로 돌아온 것만으로 거듭 부르지는 않는다.
     const needsBasic = !("basic" in responses) && (names.length > 0 || !isReturning);
@@ -228,8 +232,8 @@ function wantedOf({ responses, scheduleTriedAt }, page, { isRefresh = false, isR
 }
 
 /** 조각에 보내는 응답. 개요에는 오늘 받은 일정만 보낸다. 지난 것으로는 남은 횟수를 말할 수 없다. */
-function inputsOf(page, responses) {
-    const { calls, extras = [], countsDays } = PAGES[page];
+function inputsOf(mine, page, responses) {
+    const { calls, extras = [], countsDays } = pageOf(mine, page);
     const has = name => name in responses && (name !== "scheduler" || page !== "overview" || isToday(responses.scheduler.time));
     const inputs = Object.fromEntries(["basic", ...calls, ...extras].filter(has).map(name => [name, responses[name]]));
     // 남은 날은 서버가 그린 날에 센 것이다. 그날을 함께 적어 두어, 날이 바뀌면 달라진 것으로 친다.
@@ -238,17 +242,14 @@ function inputsOf(page, responses) {
 }
 
 /** 그린 뒤에 그 탭이 쓰는 응답이 달라졌는가. 기본 정보만 바뀐 탭은 matchBasic 이 맞춘다. */
-function isChanged({ drawn, redrawing }, page, responses) {
-    const { calls, extras = [] } = PAGES[page];
-    const [inputs, before] = [inputsOf(page, responses), redrawing[page] ?? drawn[page]];
+function isChanged(mine, page, responses) {
+    const { calls, extras = [] } = pageOf(mine, page);
+    const [inputs, before] = [inputsOf(mine, page, responses), mine.redrawing[page] ?? mine.drawn[page]];
     return [...calls, ...extras, "today"].some(name => inputs[name] !== before?.[name]);
 }
 
-/** 닉네임으로 추가한 캐릭터의 일정. 일정은 키를 발급받은 계정의 캐릭터만 와서 부르지 않는다. */
-const isClosed = ({ isAdded }, page) => isAdded && page === "scheduler";
-
 /** 넥슨에서 받을 것이 있거나, 다른 탭에서 새로 받았거나, 받아 두고 그리지 못했다. */
-const isBehind = (mine, page, how) => isClosed(mine, page) ? false : page === "skills"
+const isBehind = (mine, page, how) => page === "skills"
     ? !mine.skills?.isComplete()
     : wantedOf(mine, page, how).length > 0 || isChanged(mine, page, mine.responses);
 
@@ -286,7 +287,7 @@ function fetchPage(page, how = {}) {
 
 /** 받은 것까지 그린 뒤에 오류를 던진다. */
 async function receive(mine, page, how) {
-    const { calls, optional = [], extras = [] } = PAGES[page];
+    const { calls, optional = [], extras = [] } = pageOf(mine, page);
     const wanted = wantedOf(mine, page, how);
     if (how.isRefresh && wanted.length === 0) tellNothingNew(mine, page);
     // 저절로 다시 받은 일정이 비어 와도 오늘 받아 보이던 것은 지우지 않는다.
@@ -403,7 +404,7 @@ async function redraw(mine, page, responses, keepsSchedule) {
     // 앞서 받은 기본 정보는 이미 맞췄다. 다시 알리면 그 뒤에 불러온 목록의 새 레벨을 되돌린다.
     const isNewBasic = Object.values(mine.drawn).every(({ basic }) => basic !== responses.basic);
     mine.responses = responses;
-    mine.drawn[page] = inputsOf(page, responses);
+    mine.drawn[page] = inputsOf(mine, page, responses);
     show(content);
     if (isNewBasic) matchBasic(mine, page);
     delete mine.redrawing[page];
@@ -413,11 +414,11 @@ async function redraw(mine, page, responses, keepsSchedule) {
 
 /** 넥슨이 준 원문을 그대로 이어 보낸다. 날짜별 기록은 records.js 가 줄여 둔 것이다. */
 async function draw(mine, page, responses) {
-    const { today, ...inputs } = inputsOf(page, responses);
+    const { today, ...inputs } = inputsOf(mine, page, responses);
     const parts = Object.entries(inputs).map(([name, { body }]) => `"${name}":${body}`);
     // 보스컷에 스탯을 언제 받았는지 적고, 켠 물약으로 셈한다.
     if (page === "scheduler" && "stat" in responses) parts.push(`"stat-fetched-at":"${responses.stat.time.toISOString()}"`, `"potions":${JSON.stringify(readPotions())}`);
-    if (page === "overview" && mine.isAdded) parts.push(`"is-added":true`);
+    if (["overview", "scheduler"].includes(page) && mine.isAdded) parts.push(`"is-added":true`);
     const union = Object.keys(inputs).filter(isUnion);
     if (union.length > 0) parts.push(`"union-fetched-at":${JSON.stringify(Object.fromEntries(union.map(name => [name, inputs[name].time])))}`);
     return (await render(page, `{${parts}}`, mine.closing.signal)).querySelector("[data-page]");
@@ -427,7 +428,7 @@ async function draw(mine, page, responses) {
 async function redrawBehind(mine, page) {
     // 그사이 더 새 자료로 그린 것이 있으면 버린다.
     const { responses, redrawing } = mine;
-    const inputs = redrawing[page] = inputsOf(page, responses);
+    const inputs = redrawing[page] = inputsOf(mine, page, responses);
     try {
         const content = await draw(mine, page, responses);
         if (mine !== view || redrawing[page] !== inputs) return;
@@ -493,9 +494,10 @@ function tellNothingNew(mine, page) {
 }
 
 /** 그 탭에 보이는 것 가운데 가장 오래된 것을 받은 시각. */
-function fetchedAt({ drawn, skills }, page) {
+function fetchedAt(mine, page) {
+    const { drawn, skills } = mine;
     if (page === "skills") return skills?.fetchedAt();
-    const { calls, dated = calls } = PAGES[page];
+    const { calls, dated = calls } = pageOf(mine, page);
     const times = dated.filter(name => name in drawn[page]).map(name => drawn[page][name].time);
     return times.length > 0 ? new Date(Math.min(...times)) : undefined;
 }
@@ -533,7 +535,7 @@ function update() {
     }
 
     // disabled 로 끄면 키보드로 누른 자리를 잃는다.
-    refresh.ariaDisabled = isFetching || isClosed(view, page) ? "true" : null;
+    refresh.ariaDisabled = isFetching ? "true" : null;
     refresh.querySelector("span").textContent = isFetching ? "불러오는 중" : "새로고침";
     refresh.title = `최신 값 다시 받기\n${state}`.trim();
     const fetchUnion = element("fetch-union");
@@ -550,7 +552,7 @@ function update() {
     const isUnread = error && page in MODULES && "basic" in responses;
     const guide = isDrawn ? undefined : isFetching ? "page-loading" : error?.isOffline && (past || hasNothing) ? "page-offline" : isUnread ? undefined : "page-empty";
     write(element("page-loading").querySelector("h2"), loading);
-    write(element("page-empty").querySelector("h2"), isClosed(view, page) ? "일정은 API 키를 발급받은 계정의 캐릭터만 볼 수 있습니다" : empty);
+    write(element("page-empty").querySelector("h2"), empty);
     for (const item of guides) item.hidden = item.id !== guide;
 }
 
@@ -603,7 +605,7 @@ tabList.addEventListener("keydown", event => {
 /** 일정은 게임을 하는 동안 바뀐다. 일정을 보던 창으로 돌아오면 오래된 것만 다시 받는다. 그사이 자정을 넘겼으면 남은 날과 만료 탭의 배지도 다시 센다. 게임 창에서 오면 focus 만, 휴대폰에서는 visibilitychange 만 올 수 있어 둘 다 듣는다. */
 function refreshOld() {
     if (document.hidden || screen.hidden || !view) return;
-    if (view.page === "scheduler") {
+    if (view.page === "scheduler" && !view.isAdded) {
         const how = { isReturning: true };
         if (!isBehind(view, "scheduler", how)) return;
         fetchPage("scheduler", how);

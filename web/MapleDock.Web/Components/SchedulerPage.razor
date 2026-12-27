@@ -1,7 +1,11 @@
 @using MapleDock.Core.Bosses
 <div class="page-content" data-page="scheduler" data-unreadable="@Unreadable">
     <CharacterBanner Basic="Basic" />
-    @if (Scheduler is null)
+    @if (IsAdded && Cut is null)
+    {
+        <Guide Title="보스컷을 셈할 스탯이 없습니다" Text="접속한 지 오래된 캐릭터는 스탯이 비어 올 수 있습니다. 일정은 API 키를 발급받은 계정의 캐릭터만 볼 수 있습니다." />
+    }
+    else if (Scheduler is null)
     {
         <Guide Title="아직 불러온 스케줄러 정보가 없습니다" />
     }
@@ -14,12 +18,19 @@
         @* 모든 항목을 보내고, 거르기와 끝낸 수는 scheduler.js 가 속성을 보고 한다. *@
         <div class="schedule scroll">
             <div class="schedule-top">
-                <label class="check"><input type="checkbox">인게임 등록 항목만 보기</label>
+                @if (IsAdded)
+                {
+                    <p class="secondary">일정과 완료 여부는 API 키를 발급받은 계정의 캐릭터만 볼 수 있어 보스컷만 보입니다</p>
+                }
+                else
+                {
+                    <label class="check"><input type="checkbox">인게임 등록 항목만 보기</label>
+                }
                 @if (Scheduler is { WeeklyBossClearCount: { } cleared, WeeklyBossClearLimitCount: > 0 and var limit })
                 {
                     <span class="secondary number">주간 보스 결정석 @cleared / @limit</span>
                 }
-                @if (Cut is not null && Scheduler.Boss.Count > 0)
+                @if (Cut is not null && Scheduler.Boss.Count > 0 && !IsAdded)
                 {
                     <button type="button" class="ghost" data-show="bosses" title="아래의 보스로 내려갑니다">보스컷</button>
                 }
@@ -65,13 +76,13 @@
             {
                 var names = Shorten(Scheduler.Boss);
                 var remaining = Scheduler.RemainingBosses().ToHashSet();
-                <section class="panel bosses" data-done="@Scheduler.WeeklyBossClearCount" data-total="@Scheduler.WeeklyBossClearLimitCount">
+                <section class="panel bosses" data-done="@Scheduler.WeeklyBossClearCount" data-total="@(IsAdded ? 0 : Scheduler.WeeklyBossClearLimitCount)">
                     <div class="section-top">
-                        <h3 tabindex="-1">보스</h3>
+                        <h3 tabindex="-1">@(IsAdded ? "보스컷" : "보스")</h3>
                         <div class="choices" role="group" aria-label="보스 거르기">
                             @foreach (var (name, title) in Filters)
                             {
-                                if (name == "worth" && Cut is null) continue;
+                                if (name == "worth" && Cut is null || IsAdded && name is not ("all" or "worth")) continue;
                                 <button type="button" class="choice" data-filter="@name">@title</button>
                             }
                         </div>
@@ -223,6 +234,10 @@
     /// <summary>받지 못했거나 풀리지 않았으면 null.</summary>
     [Parameter]
     public CharacterScheduler? Scheduler { get; set; }
+
+    /// <summary>닉네임으로 추가한 캐릭터. 일정이 오지 않아 <see cref="Scheduler"/> 에는 보스 표의 보스만 들어 있고 보스컷만 보인다.</summary>
+    [Parameter]
+    public bool IsAdded { get; set; }
 
     /// <summary>스탯을 받지 못했거나 셈에 드는 값이 빠졌으면 null 이고, 일정만 그린다.</summary>
     [Parameter]
