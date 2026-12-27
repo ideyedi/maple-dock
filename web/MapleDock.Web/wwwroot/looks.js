@@ -56,7 +56,7 @@ export const isFilling = () => filling !== undefined;
 
 /**
  * 고르기 화면을 열거나 놓인 카드가 바뀌면 부른다. 이미 아는 그림을 보이고 버튼을 맞춘다. 넥슨은 부르지 않는다.
- * picker 에서는 지금 놓인 카드(placed), 이름과 레벨(setBasic), 그림(lookOf, setLook), 버튼(showFilling)만 쓴다.
+ * picker 에서는 지금 놓인 카드(placed), 이름과 레벨(setBasic), 그림(lookOf, setLook)만 쓴다.
  */
 export function show(picker) {
     const { shown, hidden } = picker.placed();
@@ -64,7 +64,22 @@ export function show(picker) {
     showLeft(picker);
 }
 
-const showLeft = picker => picker.showFilling(missingOf(picker).length, isFilling());
+/** 버튼에 그림을 모르는 카드의 수를 적는다. 받을 것이 없으면 숨기고, 초점이 있었으면 제목으로 옮긴다. */
+function showLeft(picker) {
+    const button = document.querySelector("#picker .fill-looks");
+    if (!button) return;
+    const left = missingOf(picker).length, hadFocus = document.activeElement === button;
+    button.hidden = left === 0;
+    button.textContent = isFilling() ? `멈추기 · ${left}명 남음` : `캐릭터 그림 채우기 · ${left}명`;
+    if (hadFocus && button.hidden) document.querySelector("#picker h2").focus({ preventScroll: true });
+}
+
+/** 버튼을 눌렀을 때. 받는 중이면 멈춘다. */
+export async function toggle(picker) {
+    if (!isFilling()) return fill(picker);
+    stop();
+    return show(picker);
+}
 
 /** 놓인 카드 가운데 그림을 모르는 것을 하나씩 받는다. 숨긴 캐릭터는 받지 않는다. 나머지도 안 될 오류면 멈추고 던진다. */
 export async function fill(picker) {

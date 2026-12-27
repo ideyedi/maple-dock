@@ -6,8 +6,8 @@ import { arrange, labelOf, readChoices, saveChoices } from "../MapleDock.Web/www
 import { neighbor, watchGear } from "../MapleDock.Web/wwwroot/equipment.js";
 import { fit } from "../MapleDock.Web/wwwroot/tabs.js";
 
-const choices = change => ({ world: "", main: "", hidden: new Set(), weeklyBoss: new Set(), includesSoul: false, ...change });
-const character = (label, world) => ({ label, world });
+const choices = change => ({ world: "", main: "", hidden: new Set(), shown: new Set(), weeklyBoss: new Set(), includesSoul: false, ...change });
+const character = (label, world, level = 260) => ({ label, world, level });
 const summary = ({ worlds, chosen, shown, hidden }) => [
     worlds.map(({ name, count }) => `${name || "전체"}${count}`).join(" "), chosen.name, shown.map(({ label }) => label).join(""), hidden.map(({ label }) => label).join("")];
 // 레벨 순이다.
@@ -37,9 +37,21 @@ test("숨긴 캐릭터는 수에서 빠지고 고른 월드의 것만 아래에 
     assert.deepEqual(summary(arrange(characters, choices({ hidden: new Set("abcdef") }))), ["전체0", "", "", "abcdef"]);
 });
 
+test("레벨 250 미만은 대표이거나 다시 보이게 했을 때만 보인다", () => {
+    const mixed = [character("a", "루나", 250), character("b", "루나", 249), character("c", "루나", 200), character("d", "루나", 10), { ...character("e", "루나", 1), isAdded: true }];
+    const placed = change => summary(arrange(mixed, choices(change))).slice(2);
+    assert.deepEqual(placed(), ["ae", "bcd"], "추가한 e 는 레벨이 낮아도 보인다");
+    assert.deepEqual(placed({ main: "c", shown: new Set("b") }), ["cabe", "d"]);
+    assert.deepEqual(placed({ hidden: new Set("b"), shown: new Set("b") }), ["ae", "bcd"], "직접 숨긴 것이 먼저다");
+    // 낮은 캐릭터뿐인 계정에서는 볼 것이 없어지지 않게 모두 보인다. 추가한 캐릭터는 세지 않는다.
+    assert.deepEqual(summary(arrange([{ ...character("f", "루나", 280), isAdded: true }, ...mixed.slice(1)], choices())).slice(2), ["fbcde", ""]);
+});
+
+test("캐릭터가 없어도 돈다", () => assert.deepEqual(summary(arrange([], choices())), ["전체0", "", "", ""]));
+
 test("저장소가 없거나 깨졌거나 막혀도 처음 상태로 돈다", () => {
     const stub = getItem => globalThis.localStorage = { getItem, setItem() { throw new Error("막힘"); } };
-    for (const saved of [null, "", "{", "null", "[]", "3", '{"world":1,"main":{},"hidden":"a","weeklyBoss":3,"includesSoul":"true"}']) {
+    for (const saved of [null, "", "{", "null", "[]", "3", '{"world":1,"main":{},"hidden":"a","shown":7,"weeklyBoss":3,"includesSoul":"true"}']) {
         stub(() => saved);
         assert.deepEqual(readChoices(), choices(), `${saved}`);
     }
@@ -51,7 +63,7 @@ test("저장소가 없거나 깨졌거나 막혀도 처음 상태로 돈다", ()
 test("골라 둔 것이 그대로 돌아온다", () => {
     let stored = null;
     globalThis.localStorage = { getItem: () => stored, setItem: (_, value) => stored = value };
-    const saved = choices({ world: "루나", main: "a", hidden: new Set("bc"), weeklyBoss: new Set("ac"), includesSoul: true });
+    const saved = choices({ world: "루나", main: "a", hidden: new Set("bc"), shown: new Set("d"), weeklyBoss: new Set("ac"), includesSoul: true });
     saveChoices(saved);
     assert.deepEqual(readChoices(), saved);
 });

@@ -63,7 +63,7 @@ const schedules = new Map();
 const unions = new Map();
 
 /** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. day 가 있으면 개요와 장비는 그날의 것을 보인다. schedule 은 주간 보스에서 받은 일정이고, 더 새것이면 쓴다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
-export function open({ ocid, name, level }, { page, day, schedule, onPage, onBasic, onRejectedKey }) {
+export function open({ ocid, name, level, isAdded }, { page, day, schedule, onPage, onBasic, onRejectedKey }) {
     if (view?.ocid !== ocid || !matches(view, name, level)) {
         leave();
         const last = seen.get(ocid);
@@ -86,6 +86,7 @@ export function open({ ocid, name, level }, { page, day, schedule, onPage, onBas
     }
     if (schedule && !(view.responses.scheduler?.time >= schedule.time)) view.responses = { ...view.responses, scheduler: schedule };
     view.day = day;
+    view.isAdded = isAdded;
     select(page in PAGES ? page : view.page);
     focusTab();
 }
@@ -243,8 +244,11 @@ function isChanged({ drawn, redrawing }, page, responses) {
     return [...calls, ...extras, "today"].some(name => inputs[name] !== before?.[name]);
 }
 
+/** 닉네임으로 추가한 캐릭터의 일정. 일정은 키를 발급받은 계정의 캐릭터만 와서 부르지 않는다. */
+const isClosed = ({ isAdded }, page) => isAdded && page === "scheduler";
+
 /** 넥슨에서 받을 것이 있거나, 다른 탭에서 새로 받았거나, 받아 두고 그리지 못했다. */
-const isBehind = (mine, page, how) => page === "skills"
+const isBehind = (mine, page, how) => isClosed(mine, page) ? false : page === "skills"
     ? !mine.skills?.isComplete()
     : wantedOf(mine, page, how).length > 0 || isChanged(mine, page, mine.responses);
 
@@ -413,6 +417,7 @@ async function draw(mine, page, responses) {
     const parts = Object.entries(inputs).map(([name, { body }]) => `"${name}":${body}`);
     // 보스컷에 스탯을 언제 받았는지 적고, 켠 물약으로 셈한다.
     if (page === "scheduler" && "stat" in responses) parts.push(`"stat-fetched-at":"${responses.stat.time.toISOString()}"`, `"potions":${JSON.stringify(readPotions())}`);
+    if (page === "overview" && mine.isAdded) parts.push(`"is-added":true`);
     const union = Object.keys(inputs).filter(isUnion);
     if (union.length > 0) parts.push(`"union-fetched-at":${JSON.stringify(Object.fromEntries(union.map(name => [name, inputs[name].time])))}`);
     return (await render(page, `{${parts}}`, mine.closing.signal)).querySelector("[data-page]");
@@ -528,7 +533,7 @@ function update() {
     }
 
     // disabled 로 끄면 키보드로 누른 자리를 잃는다.
-    refresh.ariaDisabled = isFetching ? "true" : null;
+    refresh.ariaDisabled = isFetching || isClosed(view, page) ? "true" : null;
     refresh.querySelector("span").textContent = isFetching ? "불러오는 중" : "새로고침";
     refresh.title = `최신 값 다시 받기\n${state}`.trim();
     const fetchUnion = element("fetch-union");
@@ -545,7 +550,7 @@ function update() {
     const isUnread = error && page in MODULES && "basic" in responses;
     const guide = isDrawn ? undefined : isFetching ? "page-loading" : error?.isOffline && (past || hasNothing) ? "page-offline" : isUnread ? undefined : "page-empty";
     write(element("page-loading").querySelector("h2"), loading);
-    write(element("page-empty").querySelector("h2"), empty);
+    write(element("page-empty").querySelector("h2"), isClosed(view, page) ? "일정은 API 키를 발급받은 계정의 캐릭터만 볼 수 있습니다" : empty);
     for (const item of guides) item.hidden = item.id !== guide;
 }
 

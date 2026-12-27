@@ -2,7 +2,7 @@
 @{
     var expirations = Gear is null && Pets is null && Cash is null ? null : ExpirationItem.Collect(Gear, Pets, Cash);
     var diagnostics = IsPast ? [] : DiagnosticItem.Evaluate(Basic, Gear, Symbols, HexaMatrix, expirations, Scheduler,
-        DiagnosticItem.Missing(Gear, Pets, Cash, Symbols, HexaMatrix, Scheduler));
+        DiagnosticItem.Missing(Gear, Pets, Cash, Symbols, HexaMatrix, Scheduler, hasSchedule: !IsAdded));
 }
 @* 만료 탭의 배지는 data-urgent 를 보고 character.js 가 바꾼다. *@
 <div class="page-content" data-page="overview" data-urgent="@(expirations is null ? null : ExpirationSummary.From(expirations).UrgentCount)" data-unreadable="@Unreadable">
@@ -81,6 +81,10 @@
     /// <summary>지난 하루의 것. 조회 시각, 점검, 요약은 최신 값에만 둔다.</summary>
     [Parameter]
     public bool IsPast { get; set; }
+
+    /// <summary>닉네임으로 추가한 캐릭터. 일정이 없어도 다 살펴본 것으로 친다.</summary>
+    [Parameter]
+    public bool IsAdded { get; set; }
 
     /// <summary>장비 탭을 열어 받은 것. 점검과 요약에만 쓴다.</summary>
     [Parameter]

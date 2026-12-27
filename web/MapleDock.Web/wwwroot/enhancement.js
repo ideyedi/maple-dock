@@ -1,7 +1,8 @@
 // 강화 통계 화면. 받은 이력을 브라우저가 세어, 서버가 감춰 그려 둔 표를 채운다.
+import { saveChoices } from "./choices.js";
 import { count, gearIn, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay, SOUL, takeDay } from "./enhancement-history.js";
 import { callNexon, labelOfKey, leftToday, limitText, messageOf, receiveEach } from "./nexon.js";
-import { includesSoul, setIncludesSoul } from "./picker.js";
+import { choices } from "./picker.js";
 
 const RATE_WIDTH = 56;
 const BAR_HEIGHT = 56;
@@ -55,7 +56,7 @@ export function clear() {
 async function receive() {
     const mine = fetching = new AbortController();
     const into = received;
-    const plan = missing(into, recentDays(period), includesSoul());
+    const plan = missing(into, recentDays(period), choices.includesSoul);
     let finished = 0;
     notice = "";
     progress.max = plan.length;
@@ -93,7 +94,7 @@ function showProgress(finished) {
 
 function update() {
     const days = recentDays(period);
-    const left = missing(received, days, includesSoul());
+    const left = missing(received, days, choices.includesSoul);
     const names = namesIn(received);
     if (!names.includes(character)) character = undefined;
     const stats = count(received, days, character);
@@ -102,7 +103,7 @@ function update() {
     for (const button of periods) button.ariaPressed = Number(button.dataset.days) === period;
     picker.replaceChildren(new Option("모든 캐릭터"), ...names.map(name => new Option(name, name, false, name === character)));
     part("character-box").hidden = names.length < 2;
-    soulChoice.checked = includesSoul();
+    soulChoice.checked = choices.includesSoul;
     updateFetch(left);
     part("notice").textContent = notice;
 
@@ -263,7 +264,8 @@ soulChoice.addEventListener("click", event => {
     if (fetching) event.preventDefault();
 });
 soulChoice.addEventListener("change", () => {
-    setIncludesSoul(soulChoice.checked);
+    choices.includesSoul = soulChoice.checked;
+    saveChoices(choices);
     notice = "";
     update();
 });

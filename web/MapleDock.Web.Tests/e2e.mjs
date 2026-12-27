@@ -61,7 +61,8 @@ const characters = Array.from({ length: 45 }, (_, i) => ({
     character_name: i === 3 ? LONG_NAME : i === 4 ? HTML_NAME : `시험${i}`,
     world_name: i < 25 ? "스카니아" : i < 37 ? "루나" : i < 42 ? "크로아" : "엘리시움",
     character_class: i === 5 ? "모르는직업" : i === 44 ? "키네시스" : JOBS[i % JOBS.length],
-    character_level: 290 - i * 2,
+    // 레벨 250 미만은 처음부터 숨는다. 같은 레벨은 이름의 차례라 번호의 차례 그대로다.
+    character_level: Math.max(290 - i * 2, 250),
 }));
 
 /** 날짜별 기록에서 스탯과 추가옵션이 바뀌는 캐릭터. */
@@ -114,6 +115,10 @@ const server = https.createServer({ key: fs.readFileSync(keyFile), cert: fs.read
     if (nexon.mode === "500" || name === nexon.failing) return send(500, "<html>");
     if (nexon.mode !== "ok") return send(400, JSON.stringify({ error: { name: nexon.mode, message: "m" } }));
     if (name === "list") return send(200, JSON.stringify({ account_list: [{ account_id: "SECRET-ACCOUNT", character_list: nexon.list }] }));
+    if (name === "id") {
+        const found = characters.find(({ character_name }) => character_name === url.searchParams.get("character_name"));
+        return found ? send(200, JSON.stringify({ ocid: found.ocid })) : send(400, JSON.stringify({ error: { name: "OPENAPI00004" } }));
+    }
     if (name === "basic" && !date && nexon.refused[ocid]) return send(400, JSON.stringify({ error: { name: nexon.refused[ocid] } }));
     const answer = nexon.answers[`${name} ${ocid?.split("-").pop()}`] ?? nexon.answers[name] ?? (name === "basic" ? undefined : nexon.answers["*"]);
     if (answer?.status === 0) return request.socket.destroy();
@@ -227,7 +232,7 @@ await size(1200, 800); await load(); await sleep(500);
 const first = [...urls.values()].map(url => url.slice(BASE.length)); const fonts = first.filter(url => url.includes(".ttf"));
 const fontBytes = await ev("performance.getEntriesByType('resource').filter(x => x.name.includes('.ttf')).reduce((n, x) => n + x.transferSize, 0)");
 console.log(`     첫 화면 ${first.length}건, 서체 빼고 ${Math.round((transferred - fontBytes) / 102.4) / 10}KB, 서체 ${Math.round(fontBytes / 1024)}KB`);
-ok("첫 화면은 서체 빼고 45KB 아래", transferred - fontBytes < 45 * 1024); ok("쓰지 않는 모듈은 받지 않음", !first.some(url => /character|looks|banner|faces|union|news|weekly|enhancement|growth|history|records|days?\b/.test(url)), first.join(" "));
+ok("첫 화면은 서체 빼고 45KB 아래", transferred - fontBytes < 45 * 1024); ok("쓰지 않는 모듈은 받지 않음", !first.some(url => /character|library|looks|banner|faces|union|news|weekly|enhancement|growth|history|records|days?\b/.test(url)), first.join(" "));
 ok("같은 파일을 두 번 받지 않음", new Set(first).size === first.length, first.join(" "));
 ok("서체 한 번", fonts.length === 1, fonts.join());
 const cached = await ev(`(async () => { const { src } = document.querySelector("script[type=module]"), read = async url => (await fetch(url, { cache: "no-store" })).headers.get("cache-control"); return JSON.stringify([await read(src), await read(src.replace(/\\/m\\/[^/]+/, "/m/0123456789abcdef"))]); })()`);
@@ -281,7 +286,7 @@ ok("개요에 드는 호출만", nexon.calls.map(call => call.name).sort().join(
 await loaded(); await sleep(200); await shot("overview-1200");
 ok("내 캐릭터가 섬", await ev(`!document.querySelector("#panel-overview .look").hidden`)); ok("글자를 가리지 않음", await overlaps());
 ok("조회 시각", /^\d+월 \d+일 \d\d:\d\d 조회$/.test(await text("#panel-overview p.fetched")));
-ok("사이드바 캐릭터", await text("#switcher strong") === "시험30" && await text(".switcher-subtitle") === "루나 · Lv.230" && await ev(`!document.querySelector("#switcher .star").hidden`));
+ok("사이드바 캐릭터", await text("#switcher strong") === "시험30" && await text(".switcher-subtitle") === "루나 · Lv.250" && await ev(`!document.querySelector("#switcher .star").hidden`));
 ok("고른 월드 표시 없음", !(await rows()).includes("*"));
 await ev(`navigator.clipboard.writeText = async value => { window.copied = value; }`); await click("[data-summary]");
 const before = await ev("window.copied"); ok("요약 복사", before.includes("시험30") && await text("[data-summary]") === "요약 복사됨");
@@ -1571,7 +1576,25 @@ for (let i = 0; i < 5; i++) await click(`${card(i)} [data-action=hide]`);
 ok("모두 숨기면 전체만", await rows() === "전체0*" && await text(".hidden-toggle") === "숨긴 캐릭터 5명 펼치기" && await ev(`document.querySelector("#switcher").hidden`), await rows());
 await size(360, 740); await click(".hidden-toggle"); await click(`${card(1)} .pick`); await until(`!document.querySelector("#panel-overview").hidden`);
 ok("숨긴 캐릭터를 열어도 돌아갈 길이 있음", await ev(`document.querySelector("#switcher").checkVisibility()`) && await text("#switcher strong") === "시험1"); await click("#switcher"); ok("고르기로 돌아옴", await ev(`${screen} === "picker" && document.querySelector("#switcher").hidden`));
-await size(1200, 800); nexon.list = characters;
+await size(1200, 800);
+
+// 낮은 레벨과 닉네임으로 추가한 캐릭터
+const reload = async count => { await visit(); await until(`${screen} === "picker" && document.querySelectorAll(".shown .card").length === ${count}`); };
+const addCharacter = async name => { await ev(`(() => { const form = document.querySelector(".add-character"); form.elements[0].value = ${JSON.stringify(name)}; form.requestSubmit(); })()`); await until(`!document.querySelector(".add-character button").ariaDisabled`); };
+await ev(`localStorage.removeItem("choices")`); nexon.list = [...characters.slice(0, 3), { ...characters[6], character_level: 249 }, { ...characters[7], character_level: 10 }]; await reload(3);
+ok("레벨 250 미만은 처음부터 숨김", await rows() === "스카니아3*" && await text(".hidden-toggle") === "숨긴 캐릭터 2명 펼치기", await rows());
+await click(".hidden-toggle"); await click(`${card(3)} [data-action=hide]`); await reload(4); ok("다시 보이게 한 것은 남음", await text(".hidden-toggle") === "숨긴 캐릭터 1명 펼치기" && await names(".shown") === "시험0|시험1|시험2|시험6", await names(".shown"));
+await addCharacter("없는이름"); ok("없는 닉네임이면 알림", await text(".add-character .error") === "캐릭터를 찾지 못했습니다." && await ev(`${screen} === "picker"`)); await size(360, 740); ok("추가하는 칸 360", await noScroll() && await smallTargets() === "", await smallTargets()); await shot("picker-add-360"); await size(1200, 800);
+await addCharacter("시험30"); ok("닉네임으로 추가하면 엶", await until(`${screen} === "character" && document.querySelector("#panel-overview h2")?.textContent === "시험30"`)); await idle();
+calledNames = await calledBy(() => click("#tab-scheduler")); ok("추가한 캐릭터의 일정은 부르지 않고 까닭을 적음", calledNames === "" && await ev(`document.querySelector("#page-empty").checkVisibility() && document.querySelector("#refresh").ariaDisabled === "true"`) && (await text("#page-empty h2")).startsWith("일정은 API 키를 발급받은 계정의"), calledNames);
+await click("#tab-overview"); await click("#switcher"); await click('#worlds [data-world=""]'); await reload(5); ok("다시 열어도 남고 숨기기 대신 빼기", await rows() === "전체5* 스카니아4 루나1" && await text(`${card(5)} .hide`) === "빼기", await rows()); await shot("picker-added-1200");
+await addCharacter("시험7"); ok("숨긴 캐릭터를 찾으면 다시 보임", await until(`${screen} === "character" && document.querySelector("#switcher strong").textContent === "시험7"`)); await reload(6);
+await click(`${card(5)} [data-action=hide]`); ok("빼면 사라짐", await rows() === "스카니아5*" && await ev("localStorage.added") === "[]", await rows());
+nexon.list = []; await click("#sync"); await until(`${screen} === "no-characters"`); await addCharacter("시험30"); ok("계정에 캐릭터가 없어도 추가", await until(`${screen} === "character" && document.querySelector("#panel-overview h2")?.textContent === "시험30"`)); await idle();
+await click("#switcher"); await click(`${card(0)} [data-action=hide]`); ok("마지막 하나를 빼면 안내로", await until(`${screen} === "no-characters" && document.querySelector("#no-characters .add-character").checkVisibility()`)); await addCharacter("시험31"); await until(`${screen} === "character"`); await idle();
+ok("우리 서버에는 추가한 캐릭터도 ocid 없이 보냄", posted().every(({ postData }) => !postData?.includes("SECRET")));
+await forget(); ok("키 지우기는 추가한 캐릭터를 지움", await ev(`localStorage.added === undefined && ${screen} === "key-setup"`));
+nexon.list = characters; await submit(KEY); await until(`${screen} === "picker"`);
 
 // 저장소가 깨졌거나 막힌 브라우저
 for (const broken of ["{", "null", "[]", '{"world":1,"hidden":5,"main":{}}']) { await ev(`localStorage.setItem("choices", ${JSON.stringify(broken)})`); await cdp("Page.reload"); await sleep(200); ok(`깨진 저장 ${broken}`, await until(`document.querySelectorAll(".shown .card").length === 45`)); }
