@@ -19,7 +19,7 @@
     else
     {
         <div class="scroll">
-            <CharacterBanner Basic="Basic" CombatPower="@(power?.ToKoreanGrouped() ?? "-")" Dps="@dps" DpsHelp="@help" IsMeasured="@(Dummy is not null)"
+            <CharacterBanner Basic="Basic" CombatPower="@(power?.ToKoreanGrouped() ?? "-")" IsPast="IsPast" Dps="@dps" DpsHelp="@help" IsMeasured="@(Dummy is not null)"
                              Summary="@(IsPast ? null : CharacterSummaryText.Make(Basic, Stat, Gear, Symbols, Scheduler))" />
             <div class="panels">
                 @foreach (var column in StatGroup.Columns(Stat))
@@ -42,7 +42,6 @@
             </div>
             @if (!IsPast)
             {
-                <p class="fetched muted number"></p>
                 <section class="diagnostics">
                     <h3>캐릭터 점검</h3>
                     <div class="panels">

@@ -47,7 +47,7 @@ let turn = Promise.resolve();
 let closing = new AbortController();
 let handlers;
 
-/** onRejectedKey 는 넥슨이 키를 거절했을 때, onOpen 은 줄을 눌렀을 때 그 캐릭터와 열 탭으로 부른다. */
+/** onRejectedKey 는 넥슨이 키를 거절했을 때, onOpen 은 줄을 눌렀을 때 그 캐릭터의 일정을 보스부터 보이게 부른다. */
 export function open(given) {
     handlers = given;
     isPicking ||= picked().length === 0;
@@ -308,7 +308,9 @@ function update() {
     for (const input of choiceList.querySelectorAll("input")) input.checked = labels.has(input.value);
 
     const hadFocus = [fetchButton, stopButton].includes(document.activeElement);
-    fetchButton.textContent = withNumbers(texts.fetch, shown.filter(isDue).length);
+    const due = shown.filter(isDue).length;
+    fetchButton.textContent = withNumbers(texts.fetch, due);
+    fetchButton.classList.toggle("primary", due > 0);
     fetchButton.disabled = shown.length === 0;
     fetchButton.hidden = Boolean(fetching);
     part("fetching").hidden = !fetching;
@@ -346,7 +348,7 @@ screen.addEventListener("click", ({ target }) => {
         pick(arrangedIn(world).shown, button === part("pick-all"));
     } else {
         opened = order[[...list.children].indexOf(button.closest("li"))];
-        handlers.onOpen(picker.find(opened), "scheduler");
+        handlers.onOpen(picker.find(opened), "scheduler", undefined, true);
     }
 });
 choiceList.addEventListener("change", ({ target }) => pick([picker.find(target.value)], target.checked));
