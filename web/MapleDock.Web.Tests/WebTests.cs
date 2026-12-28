@@ -491,6 +491,23 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.All(texts, text => Assert.Contains(text, screen));
     }
 
+    /// <summary>키 없이 쓰는 도구는 넥슨을 부르지 않는 것뿐이다. 도구를 더할 때 잘못 붙이면 여기서 드러난다.</summary>
+    [Fact]
+    public async Task 키_없이는_매물_계산과_옥션만_쓴다()
+    {
+        var html = await client.GetStringAsync("/", Cancellation);
+        Assert.Equal(["open-listing", "open-auction"], Values(html, "<(?:button|a)[^>]* id=\"([^\"]*)\"[^>]* data-keyless"));
+    }
+
+    /// <summary>키를 넣을지 정하는 데 필요한 말은 접힌 곳에 들어가면 안 된다.</summary>
+    [Fact]
+    public async Task 키를_보내지_않는다는_말은_접지_않는다()
+    {
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/", Cancellation));
+        var screen = Assert.Single(Values(html, "(<section id=\"key-setup\"(?s:.*?)</section>)"));
+        Assert.Contains("키는 이 브라우저에만 저장하고 우리 서버로 보내지 않습니다.", Regex.Replace(screen, "<details>(?s:.*?)</details>", ""));
+    }
+
     /// <summary>스크립트가 돌지 않으면 폼이 그대로 제출된다. 이름이 없는 입력칸은 실리지 않는다.</summary>
     [Fact]
     public async Task 키_입력칸은_폼으로_나가지_않는다()

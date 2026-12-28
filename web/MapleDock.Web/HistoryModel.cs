@@ -11,8 +11,9 @@ namespace MapleDock.Web;
 /// <param name="Logs">최근 날부터.</param>
 /// <param name="Missing">전투력이 달라졌는데 심볼·HEXA 를 받지 않은 날.</param>
 /// <param name="Outdated">전투력을 견줄 날 가운데, 스탯과 추가옵션을 남기기 전에 받아 다시 받아야 하는 날.</param>
+/// <param name="Lacking">조회할 수 있는 가장 최근 날의 기록이 없으면 그날.</param>
 /// <param name="IsCut">한 번에 보내거나 그릴 수 있는 크기를 넘어 앞의 날을 뺐다.</param>
-public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameDate> Missing, IReadOnlySet<GameDate> Outdated, bool IsCut)
+public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameDate> Missing, IReadOnlySet<GameDate> Outdated, GameDate? Lacking, bool IsCut)
 {
     /// <summary>바뀐 것 하나가 HTML 몇 줄이 된다. 작은 본문이 큰 화면으로 불어나지 않게 한다. 달라진 스탯은 하루에 열일곱까지고 짧은 한 줄이라 세지 않는다.</summary>
     internal const int MaxChanges = 5_000;
@@ -53,7 +54,7 @@ public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameD
         List<DailyRecord> history = [.. logs.Select(log => log.Record).Reverse()];
         var missing = PowerDetail.From(history, GameDate.FirstRecorded, last, absent, saved);
         var again = SavedDays.ToReceiveAgain(logs, GameDate.FirstRecorded, absent, outdated);
-        return new HistoryModel(shown, missing.Select(detail => detail.Date).ToHashSet(), again, records.Flag("isCut") is true || shown.Count < logs.Count);
+        return new HistoryModel(shown, missing.Select(detail => detail.Date).ToHashSet(), again, rows.ContainsKey(last) || absent.Contains(last) ? null : last, records.Flag("isCut") is true || shown.Count < logs.Count);
     });
 
     /// <summary>데스크톱에는 없는 글이다. 데스크톱은 저장해 둔 응답에서 다시 뽑는다.</summary>

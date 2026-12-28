@@ -282,6 +282,7 @@ public sealed class GrowthTests(WebApplicationFactory<Program> factory) : Fragme
         Assert.Contains("기록 없음", none);
         var (_, empty) = await PostDays(day => Day(day, last: Latest), count: 0);
         Assert.Equal(4, Regex.Count(empty, "저장된 과거 기록이 없습니다"));
+        Assert.Equal(4, Regex.Count(empty, "받은 지 30일이 지난 기록은 지워집니다\\."));
         Assert.DoesNotContain("<h3>", empty);
         Assert.Contains("빈 날 30일, 호출 90건 이상", empty);
         Assert.Contains($"data-days=\"{Latest},{Latest.AddDays(-1)},", empty);

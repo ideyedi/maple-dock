@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MapleDock.Core.Models;
@@ -56,7 +55,7 @@ public sealed record BossTable(DateOnly Date, int Minutes, IReadOnlyList<Boss> B
 
     /// <summary>표를 확인한 지 오래됐을 때 보스컷에 적는 한 줄. 아니면 null.</summary>
     public string? OldText(GameDate today) => today.Date.DayNumber - Date.DayNumber > FreshDays
-        ? $"{Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} 기준 보스 정보입니다. 그 뒤 패치로 달라졌을 수 있습니다"
+        ? $"{Date:yyyy년 M월 d일} 기준 보스 정보입니다. 그 뒤 패치로 달라졌을 수 있습니다"
         : null;
 
     /// <summary>표에 없는 보스는 null. 모르는 것을 0 으로 보이지 않는다.</summary>

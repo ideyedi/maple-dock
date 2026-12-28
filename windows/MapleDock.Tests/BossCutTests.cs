@@ -35,9 +35,17 @@ public class BossCutTests
     {
         var table = Table with { Date = new DateOnly(2026, 1, 2) };
         var today = GameDate.Parse("2026-01-02")!.Value.AddDays(days);
-        var expected = isOld ? "2026-01-02 기준 보스 정보입니다. 그 뒤 패치로 달라졌을 수 있습니다" : null;
+        var expected = isOld ? "2026년 1월 2일 기준 보스 정보입니다. 그 뒤 패치로 달라졌을 수 있습니다" : null;
         Assert.Equal(expected, table.OldText(today));
         Assert.Equal(expected, new BossCutModel(table, Strong, "비숍", default, today).OldTableText);
+    }
+
+    [Fact]
+    public void 스탯과_표의_날짜를_같은_모양으로_적는다()
+    {
+        var table = Table with { Date = new DateOnly(2026, 1, 2) };
+        var cut = new BossCutModel(table, Strong, "비숍", new DateTimeOffset(2026, 12, 28, 6, 0, 0, TimeSpan.FromHours(9)), GameDate.Parse("2026-01-02")!.Value);
+        Assert.Equal("스탯 12월 28일 06:00 조회 · 보스 표 1월 2일 · 계산 근거", cut.Basis);
     }
 
     [Fact]

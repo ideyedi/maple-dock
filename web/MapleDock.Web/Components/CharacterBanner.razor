@@ -33,9 +33,9 @@
                 <img class="world-icon" src="@world" alt="" width="14" height="14">
             }
             <span class="affiliation-text" title="@(place + guild)">@place<span class="guild">@guild</span></span>
-            @if (CombatPower is null)
+            @if (!IsPast)
             {
-                <span class="note">· <span class="fetched"></span></span>
+                <span class="note"><span class="separator">· </span><span class="fetched"></span></span>
             }
         </p>
         @if (CombatPower is not null)
@@ -67,6 +67,10 @@
     /// <summary>비어 있으면 얇은 배너.</summary>
     [Parameter]
     public string? CombatPower { get; set; }
+
+    /// <summary>지난 하루의 것. 조회 시각이 없다.</summary>
+    [Parameter]
+    public bool IsPast { get; set; }
 
     /// <summary>전투력 아래의 한 줄. 최신 값에만 있다.</summary>
     [Parameter]

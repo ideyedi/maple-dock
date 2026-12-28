@@ -1,5 +1,5 @@
 /*
- * 색, 크기, 간격은 데스크톱(windows/MapleDock.App)의 axaml 과 같다. 색 이름은 Shared/Theme.axaml 과 ThemeBrushes.cs 의 이름이고 시험이 값을 견준다.
+ * 색, 크기, 간격은 데스크톱의 axaml 과 같다. 색의 이름과 값은 Shared/Theme.axaml 과 ThemeBrushes.cs 의 것이고 시험이 견준다.
  * 주황은 선택, 주요 버튼, 경험치 바처럼 눈이 가야 할 곳에만 쓴다.
  */
 :root {
@@ -97,7 +97,7 @@ a { color: inherit; }
 .line-icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-h2:focus { outline: none; }
+h2:focus, #hidden-part p:focus { outline: none; }
 
 /* 버튼: 기본은 조용한 면, 화면에서 가장 중요한 하나만 주황(primary), 도구 막대는 바탕 없는 ghost. */
 button, .button {
@@ -137,6 +137,7 @@ button:disabled, button[aria-disabled=true] { border-color: transparent; backgro
 /* 왼쪽 목록 */
 aside { display: flex; flex-direction: column; min-height: 0; background: var(--sidebar); }
 .top { display: grid; gap: 8px; margin: 12px 12px 4px; }
+#to-tools { display: none; }
 #switcher { gap: 10px; min-height: 58px; padding: 10px 12px; border-radius: 10px; text-align: left; }
 .switcher-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .switcher-name { display: flex; align-items: center; gap: 5px; min-width: 0; }
@@ -159,6 +160,12 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 #tools .row { height: 36px; padding-left: 13px; gap: 11px; justify-content: start; }
 /* 도구 줄의 그림(22)이 자물쇠(16)와 가운데를 맞춘다. */
 #tools .row img { margin: 0 -3px; }
+:root:not(.has-key) #tools > .row:not([data-keyless]) { display: none; }
+/* 스크립트가 돌기 전에는 자리만 둔다. */
+body:not([data-ready]) #tools { visibility: hidden; }
+/* 그림 둘이 35KB 라 첫 화면에서는 받지 않는다. */
+[data-screen=key-setup] #tools img { display: none; }
+[data-screen=key-setup] #tools .row { padding-left: 8px; }
 #forget-confirm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 6px 20px; font-size: 12px; }
 #forget-confirm p { grid-column: 1 / -1; }
 #library-error { padding: 8px 16px 0; font-size: 12px; }
@@ -179,10 +186,10 @@ main > *, .page, .page-content { min-width: 0; min-height: 0; }
 .key-column > div { display: grid; gap: 8px; }
 #key-title, .guide h2 { font-size: 20px; }
 #key-setup ol { display: grid; gap: 8px; counter-reset: step; }
-#key-setup li { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: baseline; counter-increment: step; }
+#key-setup li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: baseline; counter-increment: step; }
 #key-setup li::before { content: counter(step); color: var(--secondary); font-family: var(--number-font); }
 #key-form { display: grid; gap: 12px; }
-#key-form .button { justify-self: start; }
+#key-setup details p { margin-top: 8px; }
 .key-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .field { min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--strong-line); border-radius: 8px; background: var(--sidebar); color: inherit; font: inherit; }
 .field::placeholder { color: var(--muted); opacity: 1; }
@@ -195,9 +202,10 @@ main > *, .page, .page-content { min-width: 0; min-height: 0; }
 
 .guide { flex: 1; align-content: center; justify-items: center; display: grid; gap: 8px; width: min(420px, 100% - 32px); margin: 16px auto; text-align: center; }
 .guide img { margin-bottom: 8px; }
+.guide p { white-space: pre-line; text-wrap: balance; }
 .guide > button { margin-top: 8px; }
 
-.world-bar { flex: none; display: flex; align-items: center; gap: 8px; height: 48px; margin: 0 16px; }
+.world-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 48px; margin: 0 16px; padding: 8px 0; }
 .world-bar h2 { font-size: 18px; }
 .fill-looks { flex: none; height: 32px; margin-left: auto; padding: 0 12px; font-size: 13px; }
 .add-character { display: grid; gap: 6px; width: min(340px, 100% - 32px); margin: 0 16px 12px; }
@@ -225,7 +233,8 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 @media (hover: hover) {
     .card:not(:hover):not(:focus-within) .hide { opacity: 0; }
 }
-.hidden-toggle { margin: 12px 0; padding: 6px 8px; }
+.hidden-toggle { height: 32px; padding: 0 12px; }
+#hidden-part p { padding: 16px 0 8px; }
 .hidden-cards { opacity: .6; }
 
 .bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--bar); margin: 0 12px; }
@@ -313,7 +322,6 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .stats dl { display: grid; gap: 10px; }
 .stats dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .stats dd { flex: none; font-weight: 500; }
-.scroll > .fetched { margin-top: 12px; }
 .diagnostics { display: grid; gap: 8px; margin-top: 20px; }
 .diagnostics .panel { padding: 12px 16px; display: grid; align-content: start; gap: 2px; }
 .diagnostics h4 { display: flex; align-items: center; gap: 6px; }
@@ -424,7 +432,10 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 /* 매물 추옵 계산 */
 #listing .panel, #dummy-damage .panel { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 #listing canvas { max-width: 100%; max-height: 480px; }
-#listing .choices { margin-left: -12px; }
+@container (width >= 700px) {
+    #listing .tool-body { grid-template-rows: auto 1fr; }
+    #listing form { grid-area: 1 / 2 / span 2; }
+}
 .tool-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .listing-status:empty, #dummy-damage [data-part]:empty { display: none; }
 @container (width >= 700px) { :is(#listing, #dummy-damage) .tool-body { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
@@ -606,7 +617,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .skill-count { font-weight: 400; }
 .skill-group ul { display: flex; flex-wrap: wrap; gap: 8px; }
 .skill { display: grid; grid-template: 34px minmax(0, 1fr) / minmax(0, 1fr); align-items: stretch; gap: 4px; width: 76px; height: 70px; padding: 6px 4px; border-color: var(--line); background: var(--surface); }
-/* 테두리 1.5. 넓어진 만큼은 그림자로 그려 안의 것이 밀리지 않는다. 배율이 낮으면 데스크톱처럼 2 로 보이게 한다(.slot 과 같다). */
+/* 테두리 1.5(.slot 과 같다). 넓어진 만큼은 그림자로 그려 안의 것이 밀리지 않는다. */
 .skill[aria-pressed=true] { border-color: var(--primary); background: var(--raised); box-shadow: inset 0 0 0 .5px var(--primary); }
 @media (resolution < 1.34dppx) {
     .skill[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--primary); }
@@ -640,7 +651,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .expiration-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .expiration-date { justify-items: end; }
 .expiration-text .secondary, .expiration-date .secondary { font-size: 12px; }
-/* 날짜 옆에 이름이 들 폭이 100 안팎이고 이름을 다시 볼 곳이 없어 줄을 바꾼다. 글자를 키워 그 폭도 모자라면 날짜를 이름 아래로 내린다. */
+/* 이름을 다시 볼 곳이 없어 자르지 않고 줄을 바꾼다. 그 폭도 모자라면 날짜를 이름 아래로 내린다. */
 @media (max-width: 480px) {
     .expiration-bar { grid-template-columns: minmax(0, 1fr); }
     .expirations li { display: flex; flex-wrap: wrap; }
@@ -712,12 +723,12 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .change-text { display: grid; align-content: start; gap: 3px; }
 .change-power { grid-area: 1 / 3; }
 .change-preset { grid-area: 1 / 4; }
-/* 달라진 스탯. 접어 두고 누르면 펼친다. */
-:is(.days, .cut-help, #dummy-damage) summary { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 23px; border-radius: 8px; color: var(--secondary); font-size: 13px; list-style: none; cursor: pointer; }
-:is(.days, .cut-help, #dummy-damage) summary::-webkit-details-marker { display: none; }
-:is(.days, .cut-help, #dummy-damage) summary:hover { color: var(--primary); }
-:is(.days, .cut-help, #dummy-damage) summary::before { content: ""; width: 5px; height: 5px; margin: 0 5px 0 3px; border: solid currentColor; border-width: 1.2px 1.2px 0 0; rotate: 45deg; }
-:is(.days, .cut-help, #dummy-damage) [open] > summary::before { rotate: 135deg; }
+/* 접어 두고 누르면 펼치는 것 */
+summary { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 23px; border-radius: 8px; color: var(--secondary); font-size: 13px; list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary:hover { color: var(--primary); }
+summary::before { content: ""; width: 5px; height: 5px; margin: 0 5px 0 3px; border: solid currentColor; border-width: 1.2px 1.2px 0 0; rotate: 45deg; }
+[open] > summary::before { rotate: 135deg; }
 .days details ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 250px)); gap: 10px 24px; margin: 8px 0; }
 .days details .secondary { display: block; margin-bottom: 2px; font-size: 12px; }
 .days details .number + .number { margin-left: 4px; }
@@ -817,12 +828,16 @@ a.news-row:focus-visible { outline-offset: -2px; }
 .enhancement-totals { display: flex; flex-wrap: wrap; gap: 14px 32px; }
 .enhancement-totals > div { display: grid; gap: 2px; min-width: 150px; font-size: 12px; }
 .total-value { font-size: 24px; font-weight: 600; }
-.legend { display: flex; gap: 14px; font-size: 12px; }
+.tile-line:has(> .legend) { flex-wrap: wrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: 100%; font-size: 12px; }
 .legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--maple); }
 .legend .cube-part::before, .day-bars .cube-part { background: var(--preset2); }
 .day-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); box-sizing: content-box; height: 56px; margin-top: 10px; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
 .day-bars li { position: relative; display: flex; flex-direction: column; justify-content: end; }
 .star-part { background: var(--maple); }
+/* 비어 있는 막대가 강화하지 않은 날로 보이지 않게, 받지 않은 날은 바닥에 띠를 둔다. */
+.day-bars .unreceived { box-shadow: inset 0 -4px var(--disabled); }
+.legend .unreceived::before { background: var(--disabled); }
 /* 칸이 아주 좁으면(휴대폰의 90일) 사이를 줄여 막대를 남긴다. */
 .day-bars i { width: calc(100% - 2 * min(1px, 15%)); max-width: 28px; margin: 0 auto; }
 .day-axis { display: flex; justify-content: space-between; margin-top: 14px; }
@@ -883,13 +898,14 @@ a.news-row:focus-visible { outline-offset: -2px; }
     .skill-panes { grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr); gap: 0; }
 }
 
-/* 휴대폰. 데스크톱에는 없는 크기라 같은 재료로 사이드바를 위쪽 줄로 접고, 창 대신 문서를 밀어 본다. 가로로 들면 높이가 모자란다. */
+/* 휴대폰. 사이드바를 위쪽 줄로 접고, 창 대신 문서를 밀어 본다. 가로로 들면 높이가 모자란다. */
 @media (max-width: 700px), (max-height: 500px) {
     body { display: flex; flex-direction: column; height: auto; min-height: 100vh; min-height: 100dvh; }
     aside { display: contents; }
-    button:not([data-summary], .help, #switcher), .button, footer a, :is(.days, .cut-help, #dummy-damage) summary { min-height: 32px; }
-    .top { grid-template-columns: minmax(0, 1fr) auto; margin: 0; padding: 8px 12px; background: var(--sidebar); }
-    #switcher[hidden] + #sync { grid-column: 1 / -1; }
+    button:not([data-summary], .help, #switcher), .button, footer a, summary { min-height: 32px; }
+    /* 보이는 것 가운데 맨 앞의 것이 남는 폭을 채운다. */
+    .top { grid-auto-flow: column; grid-template-columns: minmax(0, 1fr); grid-auto-columns: auto; margin: 0; padding: 8px 12px; background: var(--sidebar); }
+    #to-tools { display: inline-flex; }
     #worlds { flex: none; margin: 8px 12px 0; }
     #worlds .heading { display: none; }
     #worlds ul { display: flex; flex-wrap: wrap; gap: 4px; padding: 0; }
@@ -928,11 +944,12 @@ a.news-row:focus-visible { outline-offset: -2px; }
     .bosses .entries { grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); }
     .entry, .boss { width: auto; }
     .entry-name { white-space: normal; }
+    .hidden-toggle:not([hidden]) + .fill-looks { margin-left: 0; }
     /* 이보다 작으면 iOS 가 입력칸을 누를 때 화면을 확대한다. */
     .field { height: 36px; font-size: 16px; }
     .select select { font-size: 16px; }
     .enhancement-totals { column-gap: 16px; }
-    .enhancement-totals > div { min-width: calc(50% - 8px); }
+    .enhancement-totals > div { width: calc(50% - 8px); min-width: 0; }
     .growth .tile-line { flex-wrap: wrap; }
     .growth-summary { white-space: normal; }
     .skill-search { width: 100%; }
@@ -941,7 +958,7 @@ a.news-row:focus-visible { outline-offset: -2px; }
     .skill-tools .choice { flex: none; }
     .skill-tools .choice:focus-visible { outline-offset: -2px; }
     .skill-panes { display: block; }
-    /* 설명은 화면 아래에 붙여 두어 칸을 누를 때마다 보인다. 목록의 끝에서는 제자리에 놓인다. 처음에도 첫 줄이 보이는 높이다. */
+    /* 설명은 화면 아래에 붙여 두어 칸을 누를 때마다 보인다. 처음에도 첫 줄이 보이는 높이다. */
     .skill-detail { position: sticky; bottom: 36px; max-height: 25svh; overflow-y: auto; background: var(--background); }
     .skill-panes > .skill-detail { padding: 0 0 8px; }
     .skill { scroll-margin-bottom: calc(25svh + 4px); }
@@ -964,6 +981,17 @@ a.news-row:focus-visible { outline-offset: -2px; }
     .thin .guild { display: none; }
     .thin .note { font-size: 12px; }
 }
+/* 개요의 한 줄에 직업, 길드, 조회 시각이 다 들어가지 않아 시각을 다음 줄에 두고 그만큼 높인다. */
+@media (max-width: 480px) {
+    .banner.full:has(.note) { height: 268px; }
+    .banner.full.tall:has(.note) { height: 294px; }
+    .full .affiliation { flex-wrap: wrap; }
+    .full .affiliation-text { flex: 1; }
+    .full .note { flex-basis: 100%; margin: 0; font-size: 12px; line-height: 18px; }
+    .full .separator { display: none; }
+}
+/* 캐릭터의 이름이 먼저다. 가끔 쓰는 불러오기는 그림만 남긴다. */
+@media (max-width: 480px) { #switcher:not([hidden]) ~ #sync span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 /* 글꼴에 따라 HEXA 가 한 칸보다 넓다. 고루 나눌 자리가 없으면 이름의 폭을 먼저 준다. */
 @media (max-width: 351px) { [data-fit~=tab-icons] [role=tab] { flex-basis: auto; } }
 /* 가로로 들어 옆에 둘 자리가 있으면 설명을 목록 옆에 붙여 둔다. 아래에 붙이면 목록을 거의 가린다. */
@@ -975,7 +1003,7 @@ a.news-row:focus-visible { outline-offset: -2px; }
     }
 }
 
-/* 윈도우의 고대비처럼 색을 정해 둔 화면. 바탕색이 지워져, 고른 것은 시스템의 강조색으로, 바탕색만으로 그린 막대는 제 색으로 보인다. */
+/* 윈도우의 고대비. 바탕색이 지워져, 고른 것은 시스템의 강조색으로, 막대는 제 색으로 보인다. */
 @media (forced-colors: active) {
     [role=tab][aria-selected=true], .choice[aria-pressed=true], .row[aria-current], .skill[aria-pressed=true] { forced-color-adjust: none; border-color: transparent; background: Highlight; color: HighlightText; box-shadow: none; }
     /* forced-color-adjust 는 초점 테두리도 앱의 색으로 돌려놓아 밝은 화면에서 묻힌다. 어느 테마에서나 보이게 강조색 안에 그린다. */
@@ -983,5 +1011,5 @@ a.news-row:focus-visible { outline-offset: -2px; }
     .row[aria-current] .count, .skill[aria-pressed=true] .skill-name { color: inherit; }
     .skill-level { forced-color-adjust: auto; }
     .card[aria-current] .pick { border-color: Highlight; }
-    .day-bars i, .rate-bar, .legend span::before, .power-lines i, progress { forced-color-adjust: none; }
+    .day-bars :is(li, i), .rate-bar, .legend span::before, .power-lines i, progress { forced-color-adjust: none; }
 }

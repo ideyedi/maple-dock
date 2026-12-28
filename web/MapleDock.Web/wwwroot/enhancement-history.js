@@ -27,6 +27,9 @@ export const missing = (received, days, includesSoul = false) => [KINDS, include
     .flatMap(kinds => days.toReversed().flatMap(day => kinds.map(kind => ({ kind, day }))))
     .filter(({ kind, day }) => !received.has(keyOf(kind, day)));
 
+/** 세 종류를 모두 받은 날. 소울 잠재능력은 고른 사람만 받아 kinds 로 따로 센다. */
+export const receivedDays = (received, days, kinds = KINDS) => days.filter(day => kinds.every(kind => received.has(keyOf(kind, day))));
+
 /** 계획의 앞에서 함께 부를 하루치를 떼어 낸다. 소울 잠재능력은 같은 날이어도 나머지와 함께 부르지 않는다. */
 export function takeDay(plan) {
     const [first] = plan;
@@ -206,3 +209,20 @@ export const percent = (part, total) => `${(Math.round(part * 1000 / Math.max(to
 
 /** 2026-12-07 은 26.12.7 */
 export const shortDay = day => day.slice(2).split("-").map(Number).join(".");
+
+/** "90일 중 7일 받음". 다 받았으면 "90일 중" 이다. */
+export function periodText(received, days, includesSoul) {
+    const [ofAll, ofSoul] = [KINDS, [SOUL]].map(kinds => receivedDays(received, days, kinds).length);
+    return `${days.length}일 중${ofAll < days.length ? ` ${ofAll}일 받음` : ""}${includesSoul && ofSoul !== ofAll ? ` · 소울 잠재능력은 ${ofSoul}일 받음` : ""}`;
+}
+
+/** 막대 하나의 설명. tries 는 count 가 센 그날의 횟수이고, 강화하지 않았으면 없다. */
+export function dayText(received, day, tries, includesSoul) {
+    const left = missing(received, [day], includesSoul).map(({ kind }) => kind), lacking = KINDS.filter(kind => left.includes(kind)).length;
+    const counts = tries && `스타포스 ${grouped(tries.starforce)}회 · 큐브·재설정 ${grouped(tries.potential)}회`;
+    const state = lacking === KINDS.length ? "받지 않음" : lacking > 0 ? "일부만 받음" : counts ? "" : "강화 없음";
+    const soul = lacking === 0 && left.includes(SOUL) ? "소울 잠재능력은 받지 않음" : "";
+    return [shortDay(day), counts, state, soul].filter(Boolean).join(" · ");
+}
+
+export const grouped = number => number.toLocaleString("en-US");

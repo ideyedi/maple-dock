@@ -66,9 +66,9 @@ async function settle(promise) {
 }
 
 /** 끝까지 채운다. each 는 하루가 끝날 때마다 부른다. */
-async function run(days, { planned = [], each = () => {} } = {}) {
+async function run(days, { planned = [], each = () => {}, asked = { range: "30", plan: { days, details: planned } } } = {}) {
     const seen = [], ended = [], rejected = [];
-    const filling = fill({ ocid: OCID, basic: "{}", range: "30", plan: { days, details: planned } }, {
+    const filling = fill({ ocid: OCID, basic: "{}", ...asked }, {
         onProgress: () => {
             const { title, finished, total } = currentFill();
             seen.push(`${title} ${finished}/${total}`.trim());
@@ -259,6 +259,39 @@ test("풀리지 않는 오류에는 그 까닭을 알리고 멈춘다", async ()
     assert.deepEqual(ended, [OCID]);
 });
 
+/** 기록 탭에서 가장 최근 날만 받는다. */
+const runDay = (date, each) => run([], { asked: { date }, each });
+
+test("하루만 받으면 그날과 견줄 앞 기록까지만 더 받는다", async () => {
+    // 앞 기록은 하루 앞이 아닐 수 있고, 더 앞의 날도 받지 않은 것이 남아 있을 수 있다.
+    for (const date of ["2026-12-18", "2026-12-20"]) await putDay({ label: LABEL, date, received: Date.now(), character_level: 270, stats: [] });
+    await putDay({ label: LABEL, date: "2026-12-16", received: Date.now(), absent: true });
+    details = "2026-12-23 symbol-equipment hexamatrix,2026-12-20 symbol-equipment,2026-12-18 symbol-equipment";
+    const { seen, ended } = await runDay("2026-12-23");
+    assert.deepEqual(calls, ["2026-12-23 basic", "2026-12-23 stat", "2026-12-23 item-equipment", "2026-12-23 symbol-equipment", "2026-12-23 hexamatrix", "2026-12-20 symbol-equipment"]);
+    assert.deepEqual([seen, ended], [["0/1", "1/1", "심볼·HEXA 0/2", "심볼·HEXA 1/2", "심볼·HEXA 2/2"], [OCID]]);
+});
+
+test("받은 날의 전투력이 그대로면 앞의 날에 남은 것은 받지 않는다", async () => {
+    await putDay({ label: LABEL, date: "2026-12-22", received: Date.now(), character_level: 270, stats: [] });
+    details = "2026-12-22 symbol-equipment";
+    await runDay("2026-12-23");
+    assert.equal(calls.length, 3);
+});
+
+test("하루만 받은 결과는 그날을 물을 때 나오고 남은 날을 말하지 않는다", async () => {
+    refusals.basic = "OPENAPI00009";
+    await runDay("2026-12-23");
+    assert.deepEqual([noticeOf(OCID, "2026-12-23"), noticeOf(OCID, "2026-12-22"), noticeOf(OCID)], ["아직 서버에 기록이 없습니다. 잠시 뒤 다시 받아 주세요.", "", "아직 서버에 기록이 없습니다. 잠시 뒤 다시 받아 주세요."]);
+    refusals.basic = "OPENAPI00010";
+    await runDay("2026-12-23");
+    assert.equal(noticeOf(OCID, "2026-12-23"), "넥슨 점검 중입니다.");
+    await runDay("2026-12-23", () => stop());
+    assert.equal(noticeOf(OCID, "2026-12-23"), "멈췄습니다.");
+    await run(["2026-12-23"]);
+    assert.equal(noticeOf(OCID, "2026-12-23"), "");
+});
+
 test("키가 거절되거나 키를 지우면 알림을 남기지 않는다", async () => {
     refusals.basic = "OPENAPI00005";
     const { ended, rejected } = await run(["2026-12-23"]);
@@ -283,4 +316,6 @@ test("하루 970건을 부르면 내일 이어서 채울 수 있다고 알린다
     await run(["2026-12-23", "2026-12-22"]);
     assert.equal(calls.length, 3);
     assert.ok(noticeOf(OCID).startsWith("새로고침에 쓸 몫을 남기고 오늘의 호출을 다 썼습니다. 내일 남은 날부터 이어서 채울 수 있습니다."), noticeOf(OCID));
+    await runDay("2026-12-21");
+    assert.equal(noticeOf(OCID, "2026-12-21"), `새로고침에 쓸 몫을 남기고 오늘의 호출을 다 썼습니다. 내일 다시 받을 수 있습니다. ${UNSAVED}`);
 });

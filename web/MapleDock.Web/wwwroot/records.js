@@ -91,26 +91,36 @@ export function pack(days, limits = LIMITS) {
 
 export const readHistory = async ocid => pack(await readDays(await labelOf(ocid)));
 
+const isRecorded = day => "character_level" in day;
+
 /** 기록이 있는 날. 이른 날부터다. 이날 보기에서 앞뒤로 옮겨 다닌다. */
-export const recordedDates = async ocid => (await readDays(await labelOf(ocid))).filter(day => "character_level" in day).map(day => day.date);
+export const recordedDates = async ocid => (await readDays(await labelOf(ocid))).filter(isRecorded).map(day => day.date);
 
 /** 서버가 조각에 적은 것: "2026-12-20 symbol-equipment hexamatrix,2026-12-19 …". 빈 글자면 없다. */
 const listOf = text => text ? text.split(",") : [];
+const detailsOf = text => listOf(text).map(line => line.split(" "));
 
 /** 조각에서 고른 기간에 채울 것을 읽는다. 어느 기간이든 전체 목록의 앞부분이다. */
 export function planOf(content, range) {
     const { dayCount, detailCount } = content.querySelector(`[data-range="${range}"]`).dataset;
     const { days, details } = content.dataset;
-    return { days: listOf(days).slice(0, dayCount), details: listOf(details).slice(0, detailCount).map(line => line.split(" ")) };
+    return { days: listOf(days).slice(0, dayCount), details: detailsOf(details).slice(0, detailCount) };
 }
 
-/** 채우는 중인 것 { ocid, stopping, title, finished, total }. title 은 빈 날을 다 채운 뒤에 더 받는 것의 이름이고, 그 전에는 비어 있다. */
+/** 하루의 전투력을 앞 기록과 견주는 데 더 받을 것. 그날과 앞 기록의 것뿐이다. saved 는 날짜순이다. */
+function detailsFor(content, date, saved) {
+    const details = detailsOf(content.dataset.details), pair = saved.filter(isRecorded).slice(-2).map(day => day.date);
+    return details[0]?.[0] === date ? details.filter(([other]) => pair.includes(other)) : [];
+}
+
+/** 채우는 중인 것 { ocid, date, stopping, title, finished, total }. title 은 빈 날을 다 채운 뒤에 더 받는 것의 이름이고, 그 전에는 비어 있다. */
 let filling;
-/** 마지막으로 끝난 채우기의 결과 { ocid, text }. */
+/** 마지막으로 끝난 채우기의 결과 { ocid, date, text }. */
 let notice;
 
 export const currentFill = () => filling;
-export const noticeOf = ocid => notice?.ocid === ocid ? notice.text : "";
+/** date 를 주면 그 하루만 받은 결과다. */
+export const noticeOf = (ocid, date = notice?.date) => notice?.ocid === ocid && notice.date === date ? notice.text : "";
 
 export const stop = () => filling?.stopping.abort();
 
@@ -122,15 +132,15 @@ export function forget() {
 
 const titleOf = details => details.some(([, ...names]) => names.includes("stat")) ? "스탯·추가옵션" : "심볼·HEXA";
 
-/** plan 은 planOf 가 준 것이다. onProgress 는 하루가 끝날 때마다, onEnd 는 끝나거나 멈춘 뒤에 ocid 로 부른다. */
-export async function fill({ ocid, basic, range, plan }, { onProgress, onEnd, onRejectedKey }) {
-    const mine = filling = { ocid, stopping: new AbortController(), title: plan.days.length === 0 ? titleOf(plan.details) : "", finished: 0, total: plan.days.length || plan.details.length };
+/** plan 은 planOf 가 준 것이다. 하루만 받으려면 range 와 plan 대신 가장 최근 날(date)을 준다. onProgress 는 하루가 끝날 때마다, onEnd 는 끝나거나 멈춘 뒤에 ocid 로 부른다. */
+export async function fill({ ocid, basic, range, date, plan = { days: [date], details: [] } }, { onProgress, onEnd, onRejectedKey }) {
+    const mine = filling = { ocid, date, stopping: new AbortController(), title: plan.days.length === 0 ? titleOf(plan.details) : "", finished: 0, total: plan.days.length || plan.details.length };
     notice = undefined;
     onProgress(ocid);
     let text;
     try {
-        const skipped = await fillDays(mine, { ocid, basic, range, plan }, onProgress);
-        text = skipped > 0 ? `${skipped}일은 서버에 기록이 없어 건너뛰었습니다.` : "";
+        const skipped = await fillDays(mine, { ocid, basic, range, date, plan }, onProgress);
+        text = skipped === 0 ? "" : date ? "아직 서버에 기록이 없습니다. 잠시 뒤 다시 받아 주세요." : `${skipped}일은 서버에 기록이 없어 건너뛰었습니다.`;
     } catch (error) {
         // 그사이 키를 지웠다.
         if (filling !== mine) return;
@@ -138,14 +148,16 @@ export async function fill({ ocid, basic, range, plan }, { onProgress, onEnd, on
             onRejectedKey(error.message);
             return;
         }
-        text = mine.stopping.signal.aborted ? "멈췄습니다. 다시 누르면 남은 날부터 이어집니다."
+        const isStopped = mine.stopping.signal.aborted;
+        if (date) text = isStopped ? "멈췄습니다." : error.isDailyLimit ? `${messageOf(error)} 내일 다시 받을 수 있습니다.` : messageOf(error);
+        else text = isStopped ? "멈췄습니다. 다시 누르면 남은 날부터 이어집니다."
             : error.isDailyLimit ? `${messageOf(error)} 내일 남은 날부터 이어서 채울 수 있습니다.`
             : `${messageOf(error)} ${hasUnsaved() ? "" : "받은 기록은 저장했고, "}남은 날부터 이어서 채울 수 있습니다.`;
     }
     if (filling !== mine) return;
     if (hasUnsaved()) text = `${text} 이 브라우저에 기록을 저장하지 못했습니다. 창을 닫으면 사라집니다.`.trim();
     filling = undefined;
-    notice = { ocid, text };
+    notice = { ocid, date, text };
     onEnd(ocid);
 }
 
@@ -153,7 +165,7 @@ export async function fill({ ocid, basic, range, plan }, { onProgress, onEnd, on
  * 빈 날을 최근 날부터 채우고, 전투력이 달라진 날의 심볼·HEXA 와 앞서 남기지 않은 스탯·추가옵션을 받는다. 서버에 기록이 없던 날의 수를 돌려준다.
  * plan 은 조각을 그린 때의 것이라 그 뒤에 이 창이나 다른 창이 받은 날이 들어 있을 수 있다. 부르기 직전에 저장된 것을 보고 건너뛴다.
  */
-async function fillDays(mine, { ocid, basic, range, plan }, onProgress) {
+async function fillDays(mine, { ocid, basic, range, date: only, plan }, onProgress) {
     const { signal } = mine.stopping;
     const label = await labelOf(ocid);
     // 하루치씩 부른다. 한꺼번에 부르면 그동안 연 스킬이 끝까지 기다린다.
@@ -183,8 +195,9 @@ async function fillDays(mine, { ocid, basic, range, plan }, onProgress) {
     }
 
     // 어느 날의 전투력이 달라졌는지는 빈 날을 다 채워야 안다. 고르는 규칙은 서버의 Core 에 있다.
-    const drawn = await render("growth", `{"basic":${basic},"days":${growthOf(await readDays(label))}}`, signal);
-    const { details } = planOf(drawn.querySelector("[data-page]"), range);
+    const saved = await readDays(label);
+    const drawn = (await render("growth", `{"basic":${basic},"days":${growthOf(saved)}}`, signal)).querySelector("[data-page]");
+    const details = only ? detailsFor(drawn, only, saved) : planOf(drawn, range).details;
     if (details.length > 0) {
         Object.assign(mine, { title: titleOf(details), finished: 0, total: details.length });
         onProgress(ocid);

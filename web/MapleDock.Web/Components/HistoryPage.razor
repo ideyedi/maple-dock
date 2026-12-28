@@ -6,12 +6,21 @@
     <div class="history scroll">
         @if (Model.Logs.Count == 0)
         {
-            <Guide Title="저장된 과거 기록이 없습니다" Text="성장 화면에서 기록 채우기를 누르면 날짜별 변화가 나옵니다." Image="@Assets["empty/history.webp"]" />
+            <Guide Title="저장된 과거 기록이 없습니다" Text="@("성장 화면에서 기록 채우기를 누르면 날짜별 변화가 나옵니다.\n받은 지 30일이 지난 기록은 지워집니다.")" Image="@Assets["empty/history.webp"]" />
         }
         else
         {
             var presets = PresetPower.Choices(Model.Logs.Select(log => log.Record));
             var views = presets.Cast<int?>().Prepend(null).Select(View).ToList();
+            @if (Model.Lacking is { } day)
+            {
+                // 02:00 전에는 그저께가 가장 최근 날이다.
+                var name = day.AddDays(1) == GameDate.Containing(DateTimeOffset.UtcNow) ? "어제" : day.LongText();
+                <div class="fill-state">
+                    <p class="secondary number" data-part="lacking" role="status">@name 기록이 없습니다</p>
+                    <button type="button" data-part="receive" data-date="@day" data-calls="@GrowthModel.CallsPerDay">@name 기록 받기 · 호출 @(GrowthModel.CallsPerDay)건 이상</button>
+                </div>
+            }
             <PresetChoices Presets="presets" />
             @foreach (var view in views)
             {

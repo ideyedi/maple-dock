@@ -95,16 +95,21 @@ let handlers;
 /** onAdded 는 찾은 캐릭터를, onRejectedKey 는 키가 거절된 까닭을 받는다. */
 export const watch = given => handlers = given;
 
-/** 이미 목록에 있으면 그대로 두고, 숨겨 두었으면 다시 보인다. */
+/** 이미 목록에 있으면 그대로 두고, 숨겨 두었으면 다시 보인다. 목록에 같은 이름이 하나뿐이면 넥슨에 묻지 않는다. */
 async function add(event) {
     event.preventDefault();
     const [input, button] = form.elements, error = form.querySelector(".error"), { signal } = closing;
     const name = input.value.trim();
     // disabled 로 끄면 키보드로 누른 자리를 잃는다.
     if (!name || button.ariaDisabled) return;
+    error.textContent = "";
+    const [listed, other] = picker.all().filter(character => character.name === name);
+    if (listed && !other) {
+        open(listed.label);
+        return;
+    }
     button.ariaDisabled = "true";
     button.textContent = "찾는 중";
-    error.textContent = "";
     try {
         const { ocid } = JSON.parse(await callNexon(`id?${new URLSearchParams({ character_name: name })}`, signal));
         if (typeof ocid !== "string" || !ocid) throw unreadable();
@@ -117,9 +122,7 @@ async function add(event) {
             await fill(signal);
         }
         signal.throwIfAborted();
-        input.value = "";
-        picker.unhide(label);
-        handlers.onAdded(picker.find(label));
+        open(label);
     } catch (failure) {
         if (signal.aborted) return;
         if (failure.isKeyRejected) handlers.onRejectedKey(failure.message);
@@ -128,6 +131,12 @@ async function add(event) {
         button.ariaDisabled = null;
         button.textContent = "추가";
     }
+}
+
+function open(label) {
+    form.elements[0].value = "";
+    picker.unhide(label);
+    handlers.onAdded(picker.find(label));
 }
 
 // 월드 줄은 위아래 화살표로도 옮겨 다니고 Enter 나 Space 로 연다.

@@ -83,24 +83,58 @@ export function fitPotions(ids, potions) {
     return kept;
 }
 
+/** localStorage 의 이름. choices.js 는 아는 것만 골라 저장하므로, 배포 전부터 열려 있던 창이 지우지 않게 따로 둔다. */
+const FILTER = "schedule-filter";
+/** 저장소가 막혔거나 가득 차 쓰지 못한 거르기. 창을 닫을 때까지 남는다. */
+let unsavedFilter;
+
+/** 골라 둔 거르기. 모든 캐릭터가 함께 쓴다. 저장된 값이 없거나 깨졌으면 모두 보인다. */
+export function readFilter() {
+    if (unsavedFilter) return unsavedFilter;
+    let saved;
+    try {
+        saved = JSON.parse(localStorage.getItem(FILTER));
+    } catch {
+        // 저장소가 막혔거나 값이 깨졌다.
+    }
+    return { filter: Object.keys(FILTERS).find(name => name === saved?.filter) ?? "all", registeredOnly: saved?.registeredOnly === true };
+}
+
+/** 바꾼 것만 넘긴다. */
+export function saveFilter(change) {
+    const next = { ...readFilter(), ...change };
+    try {
+        localStorage.setItem(FILTER, JSON.stringify(next));
+        unsavedFilter = undefined;
+    } catch {
+        unsavedFilter = next;
+    }
+}
+
 /** 물약을 켜거나 끈다. */
 export const togglePotion = (ids, id, potions) => fitPotions(ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id], potions);
 
-/** 고른 것은 화면에만 있어, 새로 받은 화면으로 바뀔 때 앞의 것(previous)에서 옮긴다. redraw 는 지금 켠 물약으로 이 탭을 다시 그려 준다. */
+/** 보스의 제목으로 내린다. 보스가 없는 일정이면 그대로 둔다. */
+export function showBosses(schedule) {
+    const bosses = schedule.querySelector(".bosses");
+    bosses?.scrollIntoView();
+    bosses?.querySelector("h3").focus({ preventScroll: true });
+}
+
+/** 접고 펼친 것은 화면에만 있어, 새로 받은 화면으로 바뀔 때 앞의 것(previous)에서 옮긴다. redraw 는 지금 켠 물약으로 이 탭을 다시 그려 준다. 돌려주는 것은 골라 둔 거르기와 물약에 화면을 다시 맞추는 함수다. */
 export function watchSchedule(schedule, previous, redraw) {
     const all = selector => [...schedule.querySelectorAll(selector)];
+    // 닉네임으로 추가한 캐릭터에는 일정이 없어 이 칸도 없다.
     const registered = schedule.querySelector(".schedule-top input");
     const buttons = all("[data-filter]");
     const bosses = schedule.querySelector(".bosses");
     const sections = all(".panel").map(section => ({ section, fixed: numbersOf(section.dataset), entries: [...section.querySelectorAll(".entries > li")].map(entryOf) }));
 
-    // 닉네임으로 추가한 캐릭터에는 일정이 없어 이 칸도 없다.
-    if (registered) registered.checked = previous?.querySelector(".schedule-top input")?.checked ?? false;
-    const kept = previous?.querySelector("[data-filter][aria-pressed=true]")?.dataset.filter;
-    // 스탯이 없어지면 "해볼 만"이 사라진다.
-    let filter = buttons.some(button => button.dataset.filter === kept) ? kept : "all";
-
     function update() {
+        const saved = readFilter();
+        if (registered) registered.checked = saved.registeredOnly;
+        // 스탯이 없으면 "해볼 만"이 없다. 저장한 것은 두어 다른 캐릭터에서 그대로 쓴다.
+        const filter = buttons.some(button => button.dataset.filter === saved.filter) ? saved.filter : "all";
         for (const button of buttons) button.ariaPressed = button.dataset.filter === filter;
         for (const { section, fixed, entries } of sections) {
             const { shown, done, total } = arrange(entries, { filter: section === bosses ? filter : "all", registeredOnly: registered?.checked }, fixed);
@@ -130,8 +164,11 @@ export function watchSchedule(schedule, previous, redraw) {
     const help = schedule.querySelector(".cut-help details");
     if (help) help.open = previous?.querySelector(".cut-help details")?.open ?? false;
 
-    registered?.addEventListener("change", update);
-    watchPotions(schedule, redraw, fresh => {
+    registered?.addEventListener("change", () => {
+        saveFilter({ registeredOnly: registered.checked });
+        update();
+    });
+    const refit = watchPotions(schedule, redraw, fresh => {
         // 칸의 차례는 같다. 얼굴과 초점, 스크롤이 그대로 남게 달라지는 것만 바꾼다.
         const cells = [...fresh.querySelectorAll(".bosses .entries > li")];
         for (const [index, entry] of sections.find(({ section }) => section === bosses).entries.entries()) {
@@ -150,13 +187,12 @@ export function watchSchedule(schedule, previous, redraw) {
         const button = event.target.closest("button");
         if (!button) return;
         if ("filter" in button.dataset) {
-            ({ filter } = button.dataset);
+            saveFilter({ filter: button.dataset.filter });
             update();
         } else if (button === fold) {
             unfold(fold.ariaExpanded !== "true");
         } else if ("show" in button.dataset) {
-            bosses.scrollIntoView();
-            bosses.querySelector("h3").focus({ preventScroll: true });
+            showBosses(schedule);
         } else if (button.popoverTargetElement) {
             const tip = button.popoverTargetElement;
             // 다른 칸을 누르면 닫지 않고 글만 바꾼다.
@@ -165,6 +201,11 @@ export function watchSchedule(schedule, previous, redraw) {
         }
     });
     update();
+    refit?.();
+    return () => {
+        update();
+        refit?.();
+    };
 }
 
 /** 물약을 고르는 칸(PotionPicker.razor). 누르면 켠 것(read)에서 켜거나 꺼 pick 에 넘긴다. picked 는 함께 쓸 수 있는 것만 남긴 켠 것이고, check 는 그것을 칸에 맞춘다. */
@@ -183,7 +224,7 @@ export function watchPicker(container, read, pick) {
     };
 }
 
-/** 물약을 켜고 끈다. 셈은 서버가 하고, 받은 화면(fresh)에서 보스 칸을 옮기는 것은 apply 가 한다. */
+/** 물약을 켜고 끈다. 셈은 서버가 하고, 받은 화면(fresh)에서 보스 칸을 옮기는 것은 apply 가 한다. 돌려주는 것은 그사이 켠 물약이 달라졌으면 다시 셈하는 함수다. */
 function watchPotions(schedule, redraw, apply) {
     const total = schedule.querySelector(".potion-total");
     if (!total) return;
@@ -212,9 +253,10 @@ function watchPotions(schedule, redraw, apply) {
         }
     }
 
-    // 그리는 동안 물약을 바꿨으면 그것으로 다시 셈한다.
-    const ids = picked();
-    if (ids.length !== drawn.length || ids.some(id => !drawn.includes(id))) pick(ids);
+    return () => {
+        const ids = picked();
+        if (ids.length !== drawn.length || ids.some(id => !drawn.includes(id))) pick(ids);
+    };
 }
 
 /** 서버가 준 수. 없으면 속성이 없다. */

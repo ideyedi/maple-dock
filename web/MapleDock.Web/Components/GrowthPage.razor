@@ -24,7 +24,7 @@
             <div class="growth-panels" data-records="@((int)range.Range)" hidden="@(range.Range != Initial)">
                 @if (range.Records.Count == 0)
                 {
-                    <Guide Title="저장된 과거 기록이 없습니다" Text="위의 기록 채우기를 누르면 어제까지의 기록을 받아 옵니다." Image="@Assets["empty/history.webp"]" />
+                    <Guide Title="저장된 과거 기록이 없습니다" Text="@("위의 기록 채우기를 누르면 어제까지의 기록을 받아 옵니다.\n받은 지 30일이 지난 기록은 지워집니다.")" Image="@Assets["empty/history.webp"]" />
                 }
                 else
                 {

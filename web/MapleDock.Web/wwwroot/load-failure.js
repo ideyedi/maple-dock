@@ -1,4 +1,4 @@
-// 모듈을 하나라도 받지 못하면 app.js 가 돌지 않는다. 그때 멈춘 키 화면 대신 새로고침하라고 알린다. 모듈이 아니어서 그것과 상관없이 먼저 돈다.
+// 모듈을 하나라도 받지 못하면 app.js 가 돌지 않는다. 그때 새로고침하라고 알린다. 모듈이 아니어서 먼저 돈다.
 const loadFailure = document.getElementById("load-failed");
 
 loadFailure.querySelector("button").addEventListener("click", () => location.reload());

@@ -63,7 +63,7 @@ public sealed class BossCutModel(
     /// <summary>보스 표가 낡았다는 한 줄. 아니면 null.</summary>
     public string? OldTableText { get; } = table.OldText(today);
 
-    public string Basis { get; } = $"스탯 {statFetchedAt:M월 d일 HH:mm} 조회 · 보스 표 {table.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} · 계산 근거";
+    public string Basis { get; } = $"스탯 {statFetchedAt:M월 d일 HH:mm} 조회 · 보스 표 {table.Date:M월 d일} · 계산 근거";
 
     /// <summary>표에 없는 보스는 null.</summary>
     public BossCutCell? Cell(SchedulerEntry entry)

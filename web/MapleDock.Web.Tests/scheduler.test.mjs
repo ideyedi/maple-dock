@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { koreanDay } from "../MapleDock.Web/wwwroot/nexon.js";
-import { arrange, dueResponses, fitPotions, isSameBossWeek, readPotions, togglePotion } from "../MapleDock.Web/wwwroot/scheduler.js";
+import { arrange, dueResponses, fitPotions, isSameBossWeek, readFilter, readPotions, saveFilter, togglePotion } from "../MapleDock.Web/wwwroot/scheduler.js";
 
 const entry = (name, change) => ({ name, cycle: "bossWeekly", isRegistered: true, isDone: false, isRemaining: true, isWorth: false, ...change });
 const entries = [
@@ -33,6 +33,44 @@ test("끝낸 수는 남은 것으로 세고, 서버가 준 수가 있으면 그�
     assert.deepEqual(count({ done: undefined, total: 12 }), [1, 12]);
     assert.deepEqual(count({ done: 0, total: undefined }), [0, 3]);
     assert.deepEqual(count({ done: 0, total: 0 }), [0, 0]);
+});
+
+test("저장한 거르기가 없거나 깨졌으면 모두 보인다", () => {
+    const read = value => {
+        globalThis.localStorage = { getItem: () => value };
+        try {
+            return readFilter();
+        } finally {
+            delete globalThis.localStorage;
+        }
+    };
+    const all = { filter: "all", registeredOnly: false };
+    for (const broken of [null, "{", "null", "[]", "3", '{"filter":"toString","registeredOnly":"true"}', '{"filter":["done"],"registeredOnly":1}']) assert.deepEqual(read(broken), all, broken);
+    assert.deepEqual(read('{"filter":"없어진 버튼","registeredOnly":true}'), { filter: "all", registeredOnly: true });
+    assert.deepEqual(read('{"filter":"worth"}'), { filter: "worth", registeredOnly: false });
+});
+
+test("거르기는 바꾼 것만 바뀌고, 저장하지 못하면 창을 닫을 때까지 남는다", () => {
+    let stored = null, isFull = false;
+    globalThis.localStorage = { getItem: () => stored, setItem: (_, value) => {
+        if (isFull) throw new Error("가득 참");
+        stored = value;
+    } };
+    try {
+        saveFilter({ filter: "worth" });
+        saveFilter({ registeredOnly: true });
+        assert.deepEqual(readFilter(), { filter: "worth", registeredOnly: true });
+        isFull = true;
+        saveFilter({ filter: "remaining" });
+        assert.deepEqual(readFilter(), { filter: "remaining", registeredOnly: true });
+        isFull = false;
+        saveFilter({ registeredOnly: false });
+        assert.deepEqual(JSON.parse(stored), { filter: "remaining", registeredOnly: false });
+        stored = null;
+        assert.deepEqual(readFilter(), { filter: "all", registeredOnly: false }, "키와 함께 지우면 처음 값이다");
+    } finally {
+        delete globalThis.localStorage;
+    }
 });
 
 const at = time => new Date(`2026-12-24T${time}Z`);

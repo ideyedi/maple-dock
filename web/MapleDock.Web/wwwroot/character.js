@@ -5,7 +5,7 @@ import { watchGear } from "./equipment.js";
 import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
 import { callNexon, fetchedText, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable } from "./nexon.js";
-import { dueResponses, isToday, readPotions, watchSchedule } from "./scheduler.js";
+import { dueResponses, isToday, readPotions, showBosses, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
 import { UNION, isUnion, trim } from "./union.js";
 
@@ -49,7 +49,7 @@ const tabs = [...tabList.querySelectorAll("[role=tab]")];
 const refresh = element("refresh");
 const notice = element("notice");
 const dayBar = element("day-bar");
-const guides = ["page-loading", "page-empty", "page-offline"].map(element);
+const guides = ["page-loading", "page-empty", "page-offline", "page-failed"].map(element);
 
 /**
  * 보고 있는 캐릭터. 다른 캐릭터를 열면 새로 만든다.
@@ -65,12 +65,13 @@ const schedules = new Map();
 /** 받아 두었던 유니온. ocid 로 찾는다. 저절로 다시 받지 않으므로 seen 에서 밀려나거나 이름과 레벨이 달라져도 남긴다. */
 const unions = new Map();
 
-/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. day 가 있으면 개요와 장비는 그날의 것을 보인다. schedule 은 주간 보스에서 받은 일정, stat 은 허수딜 기록에서 받은 스탯이고, 더 새것이면 쓴다. onDummy 는 도움말에서 허수딜 적기를 눌렀을 때 부른다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
-export function open({ ocid, label, name, level, isAdded }, { page, day, schedule, stat, onPage, onBasic, onDummy, onRejectedKey }) {
+/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. 처음 여는 캐릭터는 개요인데, 일정을 보다 열면 일정이다. isToBosses 면 일정을 보스가 보이는 자리로 연다. day 가 있으면 개요와 장비는 그날의 것을 보인다. schedule 은 주간 보스에서 받은 일정, stat 은 허수딜 기록에서 받은 스탯이고, 더 새것이면 쓴다. onDummy 는 도움말에서 허수딜 적기를 눌렀을 때 부른다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
+export function open({ ocid, label, name, level, isAdded }, { page, day, isToBosses, schedule, stat, onPage, onBasic, onDummy, onRejectedKey }) {
     if (view?.ocid !== ocid || !matches(view, name, level)) {
+        const first = view?.page === "scheduler" ? "scheduler" : "overview";
         leave();
         const last = seen.get(ocid);
-        const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: "overview", responses: { ...unions.get(ocid) }, drawn: {}, urgent: 0, scrolled: {} };
+        const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: first, responses: { ...unions.get(ocid) }, drawn: {}, urgent: 0, scrolled: {} };
         seen.delete(ocid);
         if (seen.size === MAX_SEEN) seen.delete(seen.keys().next().value);
         view = {
@@ -94,6 +95,15 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, schedul
     view.isAdded = isAdded;
     select(page in PAGES ? page : view.page);
     focusTab();
+    view.isToBosses = isToBosses;
+    goToBosses();
+}
+
+/** 주간 보스에서 열었으면 일정이 보이는 대로 한 번 보스로 내린다. 그 전에 다른 탭으로 옮겨 가면 그만둔다. */
+function goToBosses() {
+    if (!view.isToBosses || !(view.page in view.drawn)) return;
+    view.isToBosses = false;
+    showBosses(panel(view.page));
 }
 
 const focusTab = () => tabs.find(tab => tab.dataset.page === view.page).focus({ preventScroll: true });
@@ -107,7 +117,7 @@ function matches({ responses: { basic } }, name, level) {
 
 /** 보던 것과 남겨 둔 것을 모두 버리고 기록 채우기도 멈춘다. */
 export function close() {
-    loaded.growth?.forget();
+    (loaded.growth ?? loaded.history)?.forget();
     drop();
     seen.clear();
     schedules.clear();
@@ -133,7 +143,7 @@ export const statOf = ocid => (view?.ocid === ocid ? view : seen.get(ocid))?.res
 /** 다른 캐릭터로 옮겨 간다. 하나라도 그렸으면 화면을 떼어 남겨 둔다. */
 function leave() {
     if (!view) return;
-    const { ocid, page, responses, drawn, skills, fetching, urgent, scrolled } = view;
+    const { ocid, page, responses, drawn, skills, refilter, fetching, urgent, scrolled } = view;
     if (responses.scheduler) schedules.set(ocid, responses.scheduler);
     unions.set(ocid, Object.fromEntries(Object.entries(responses).filter(([name]) => isUnion(name))));
     // 우리가 끊은 일정은 불러 본 것으로 치지 않는다. 그러지 않으면 돌아와도 15분 동안 옛 일정이 남는다.
@@ -144,7 +154,7 @@ function leave() {
             panels[name] = new DocumentFragment();
             panels[name].append(...panel(name).childNodes);
         }
-        seen.set(ocid, { page, responses, drawn, skills, scheduleTriedAt, urgent, scrolled, panels });
+        seen.set(ocid, { page, responses, drawn, skills, refilter, scheduleTriedAt, urgent, scrolled, panels });
     }
     drop();
 }
@@ -165,6 +175,9 @@ function select(page) {
     view.page = page;
     view.onPage(page, view.day);
     view.error = view.brief = undefined;
+    view.isToBosses = false;
+    // 거르기와 물약은 함께 쓴다. 그사이 다른 캐릭터에서 바꿨을 수 있다.
+    if (page === "scheduler") view.refilter?.();
     if (isPast(view)) fetchDay();
     else if (isBehind(view, page)) fetchPage(page);
     update();
@@ -286,7 +299,10 @@ function fetchPage(page, how = {}) {
             if (mine.page === page) mine.error = error;
         } finally {
             mine.fetching.delete(work);
-            if (mine === view) update();
+            if (mine === view) {
+                update();
+                goToBosses();
+            }
             release();
         }
     }));
@@ -457,20 +473,21 @@ function show(content) {
     if (page === "expiration") watchKinds(content);
     const schedule = content.querySelector(".schedule");
     if (schedule) {
-        const mine = view;
-        // 화면에 보이는 것을 그린 응답으로 셈해야 보스의 차례가 같다.
-        watchSchedule(schedule, panel(page).querySelector(".schedule"), () => draw(mine, page, mine.drawn[page]));
+        // 화면에 보이는 것을 그린 응답으로 셈해야 보스의 차례가 같다. 다른 캐릭터에 다녀오면 view 가 새것이라, 누를 때의 것을 쓴다.
+        view.refilter = watchSchedule(schedule, panel(page).querySelector(".schedule"), () => draw(view, page, view.drawn[page]));
         // 일정을 열 때 받는다. 받지 못해도 이름의 첫 글자가 남아 알리지 않는다.
         import("./faces.js").then(({ watchFaces }) => watchFaces(schedule), () => {});
     }
-    if (page === "growth") loaded.growth.watchGrowth(content, panel(page).firstElementChild, { ocid: view.ocid, basic: view.responses.basic.body, onRejectedKey: view.onRejectedKey, ...growthHandlers });
-    if (page === "history") loaded.history.watchHistory(content, panel(page).firstElementChild);
-    if (page in MODULES) loaded.day?.forgetDates();
+    if (page in MODULES) {
+        const watch = page === "growth" ? loaded.growth.watchGrowth : loaded.history.watchHistory;
+        watch(content, panel(page).firstElementChild, { ocid: view.ocid, basic: view.responses.basic.body, onRejectedKey: view.onRejectedKey, ...growthHandlers });
+        loaded.day?.forgetDates();
+    }
     // 장비 조각에는 없다. 장비만 센 수로 줄어들지 않게 한다.
     if ("urgent" in content.dataset) view.urgent = Number(content.dataset.urgent);
     const scroll = panel(page).querySelector(".scroll"), scrolled = scroll?.scrollTop;
     // 받는 동안 키보드로 읽던 곳이나 누른 버튼에 초점을 남긴다.
-    const focused = document.activeElement === element("fetch-union") ? "#fetch-union" : document.activeElement === scroll ? ".scroll" : undefined;
+    const focused = ["#fetch-union", ".scroll", ".bosses h3"].find(selector => panel(page).querySelector(selector) === document.activeElement);
     panel(page).replaceChildren(content);
     if (focused) panel(page).querySelector(focused)?.focus({ preventScroll: true });
     if (scrolled) panel(page).querySelector(".scroll")?.scrollTo(0, scrolled);
@@ -527,9 +544,8 @@ function update() {
     const time = isDrawn && !past ? fetchedAt(view, page) : undefined;
     const fetched = time ? fetchedText(time) : "", state = isFetching ? "불러오는 중" : fetched;
     if (isDrawn && !past) {
-        // 개요의 시각은 배너가 아니라 스탯 아래에 있어, 보이는 값의 것을 받는 동안에도 둔다.
-        const slot = panel(page).querySelector(".fetched");
-        write(slot, slot.closest(".note") ? state : fetched);
+        // 개요의 배너는 시각의 폭에 따라 그림의 자리가 달라진다. 받는 동안에도 보이는 값의 것을 둔다.
+        write(panel(page).querySelector(".fetched"), page === "overview" ? fetched : state);
         // 비어 있는 화면은 받는 동안 데스크톱처럼 불러오는 중이라고 적는다. 스킬의 안내(id 가 있다)는 skills.js 가 맡는다.
         const title = panel(page).querySelector(".page-content > .guide:not([id]) h2");
         if (title) {
@@ -551,17 +567,20 @@ function update() {
     }
     notice.hidden = !error && !brief;
     notice.textContent = error ? messageOf(error) : brief?.text ?? "";
-    // 받아 두었던 유니온은 다른 탭에서 보일 것이 없다.
-    const hasNothing = Object.keys(responses).every(isUnion);
+    // 배너와 경험치 바에 쓰여, 없으면 다른 것을 받았어도 보일 것이 없다.
+    const hasNothing = !("basic" in responses);
     // 기본 정보는 왔는데 날짜별 기록을 읽거나 그리지 못했다. 없는 것이 아니므로 오류만 보인다.
-    const isUnread = error && page in MODULES && "basic" in responses;
-    const guide = isDrawn ? undefined : isFetching ? "page-loading" : error?.isOffline && (past || hasNothing) ? "page-offline" : isUnread ? undefined : "page-empty";
+    const isUnread = error && page in MODULES && !hasNothing;
+    const guide = isDrawn ? undefined : isFetching ? "page-loading"
+        // 다시 받아도 같을 오류에는 버튼을 두지 않는다.
+        : error && !error.isLimited && !error.isUnknownId && (past || hasNothing) ? error.isOffline ? "page-offline" : "page-failed"
+        : isUnread ? undefined : "page-empty";
     write(element("page-loading").querySelector("h2"), loading);
     write(element("page-empty").querySelector("h2"), empty);
     for (const item of guides) item.hidden = item.id !== guide;
 }
 
-/** 같은 글자면 두어 화면 읽기가 다시 읽지 않는다. 얇은 배너에 적는 조회 시각은 비면 앞의 "·"까지 숨기고, 글자의 폭이 달라져 배너를 다시 맞춘다. */
+/** 같은 글자면 두어 화면 읽기가 다시 읽지 않는다. 배너에 적는 조회 시각은 비면 앞의 "·"까지 숨기고, 글자의 폭이 달라져 배너를 다시 맞춘다. */
 function write(slot, text) {
     const note = slot.closest(".note");
     if (note) note.hidden = text === "";
