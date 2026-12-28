@@ -79,7 +79,7 @@ function showSaved(record) {
 
 /** 물약은 일정 탭이나 다른 창에서도 고른다. */
 function refresh() {
-    check(readPotions());
+    check();
     preview(0);
 }
 

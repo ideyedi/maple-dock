@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { koreanDay } from "../MapleDock.Web/wwwroot/nexon.js";
-import { arrange, dueResponses, isSameBossWeek, readPotions, togglePotion } from "../MapleDock.Web/wwwroot/scheduler.js";
+import { arrange, dueResponses, fitPotions, isSameBossWeek, readPotions, togglePotion } from "../MapleDock.Web/wwwroot/scheduler.js";
 
 const entry = (name, change) => ({ name, cycle: "bossWeekly", isRegistered: true, isDone: false, isRemaining: true, isWorth: false, ...change });
 const entries = [
@@ -86,8 +86,9 @@ const potions = new Map(Object.entries({
     free: { kinds: [], takesSlot: false },
     red: { kinds: ["별", "보공"], takesSlot: true },
     blue: { kinds: ["별", "방무"], takesSlot: true },
-    killer: { kinds: ["보공"], takesSlot: true },
-    hero: { kinds: [], takesSlot: true },
+    killer: { kinds: ["보공", "고급비약"], takesSlot: true },
+    hero: { kinds: ["고급비약"], takesSlot: true },
+    legend: { kinds: ["공마"], takesSlot: true },
     stone: { kinds: [], takesSlot: true },
 }));
 const toggled = (...ids) => ids.reduce((picked, id) => togglePotion(picked, id, potions), []);
@@ -95,7 +96,18 @@ const toggled = (...ids) => ids.reduce((picked, id) => togglePotion(picked, id, 
 test("물약을 다시 누르면 끄고, 함께 쓸 수 없는 것은 저절로 끈다", () => {
     assert.deepEqual(toggled("free", "red", "free"), ["red"]);
     assert.deepEqual(toggled("free", "red", "blue"), ["free", "blue"]);
-    assert.deepEqual(toggled("red", "hero", "killer"), ["hero", "killer"]);
+    assert.deepEqual(toggled("red", "legend", "killer"), ["legend", "killer"]);
+});
+
+test("고급 비약은 셋 가운데 하나만 켠다", () => {
+    assert.deepEqual(toggled("killer", "hero"), ["hero"]);
+    assert.deepEqual(toggled("hero", "red", "killer"), ["killer"]);
+});
+
+test("앞 배포에서 저장한 것도 지금 규칙에 맞는 것만 남는다", () => {
+    assert.deepEqual(fitPotions(["killer", "free", "hero"], potions), ["free", "hero"]);
+    assert.deepEqual(fitPotions(["guild", "red", "legend", "stone", "free", "free"], potions), ["legend", "stone", "free"]);
+    assert.deepEqual(togglePotion(["guild", "killer", "hero", "free"], "free", potions), ["hero"]);
 });
 
 test("자리는 둘이고 셋째를 켜면 먼저 켠 것이 꺼진다", () => {

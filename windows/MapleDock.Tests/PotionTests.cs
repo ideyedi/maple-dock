@@ -18,6 +18,23 @@ public class PotionTests
     }
 
     [Theory]
+    // 겹치는 줄 모르던 때에 저장한 것. 나중에 켠 것이 남는다.
+    [InlineData("boss-killer,penetration", "penetration")]
+    [InlineData("boss-killer,honor,penetration,great-hero", "honor,great-hero")]
+    // 없어진 길드의 축복.
+    [InlineData("guild,seiram,extreme,red-star", "seiram,extreme,red-star")]
+    // 손으로 고친 저장소처럼 자리가 넘친 것.
+    [InlineData("red-star,legend,whetstone,vip", "legend,whetstone,vip")]
+    public void 저장한_것이_지금_규칙에_맞지_않으면_맞는_것만_남는다(string saved, string expected)
+    {
+        var ids = saved.Split(',');
+        Assert.Equal(expected, string.Join(",", Potion.Of(ids).Select(potion => potion.Id)));
+        // 아무거나 한 번 누르면 저장한 것도 맞는 것으로 바뀐다.
+        Assert.Equal($"{expected},mvp", string.Join(",", Potion.Toggle(ids, "mvp")));
+        Assert.Equal(expected, string.Join(",", Potion.Toggle([.. ids, "mvp"], "mvp")));
+    }
+
+    [Theory]
     [InlineData("", "honor", "honor")]
     [InlineData("honor,union", "honor", "union")]
     // 별 물약끼리, 그리고 효과가 같은 별 물약과 비약은 함께 쓸 수 없다.
@@ -26,6 +43,13 @@ public class PotionTests
     [InlineData("blue-star", "penetration", "penetration")]
     [InlineData("gold-star", "legend", "legend")]
     [InlineData("blue-star", "boss-killer", "blue-star,boss-killer")]
+    // 고급 비약은 셋 가운데 하나만 쓴다.
+    [InlineData("boss-killer", "penetration", "penetration")]
+    [InlineData("penetration", "great-hero", "great-hero")]
+    [InlineData("great-hero", "boss-killer", "boss-killer")]
+    [InlineData("legend,great-hero", "penetration", "legend,penetration")]
+    // VIP 버프와 콜렉터의 영약은 자리를 쓰지 않고 겹치지도 않는다.
+    [InlineData("seiram,red-star,great-hero,vip", "collector", "seiram,red-star,great-hero,vip,collector")]
     // 셋째를 켜면 먼저 켠 것이 꺼진다. 자리를 쓰지 않는 것은 남는다.
     [InlineData("red-star,honor,legend", "great-hero", "honor,legend,great-hero")]
     [InlineData("legend,red-star", "whetstone", "red-star,whetstone")]
@@ -40,6 +64,9 @@ public class PotionTests
     [InlineData("honor", 1 + 60 * 1.8 / 8000)]
     // 15분만 이어지므로 20분 평균은 늘어난 몫의 4분의 3 이다.
     [InlineData("seiram", 1 + 0.75 * ((1 + 30 * 1.8 / 8000) * (1 + 10 / 180d) * (1 + 10 / 540d) * (1 + 8 / 235d) - 1))]
+    // 콜렉터의 영약은 8분, VIP 버프는 한 시간이다.
+    [InlineData("collector", 1 + 8 / 20d * (100 * 1.8 / 8000))]
+    [InlineData("vip", (1 + 15 * 1.8 / 8000) * (1 + 15 / 540d))]
     // 방어율 무시는 데미지가 아니라 보스마다 따로 셈한다.
     [InlineData("blue-star", 1)]
     [InlineData("", 1)]
@@ -104,6 +131,11 @@ public class PotionTests
         Assert.Equal(["노도핑", "흙도핑"], Rows(Model(Strong with { Damage = null }).With(Potion.Of(["honor"]))));
         Assert.Contains("(내 도핑)", Model(Strong).With(Potion.Of(["honor"])).Cell(entry)!.Tip);
         Assert.Equal("내 도핑: 데미지 약 +11.9% (20분 평균)", Model(Strong).With(Potion.Of(Potion.Cheap)).PotionText);
+
+        // 방무만 올리는 물약뿐이면 합계가 없다. VIP 버프는 보공과 공마도 올린다.
+        const string ignored = "방무는 보스마다 효과가 달라 보스 칸에만 반영합니다";
+        Assert.Equal($"내 도핑: {ignored}", Model(Strong).With(Potion.Of(["blue-star"])).PotionText);
+        Assert.Matches($@"^내 도핑: 데미지 약 \+\d\.\d% \(20분 평균\) · {ignored}$", Model(Strong).With(Potion.Of(["vip", "penetration"])).PotionText);
 
         IEnumerable<string> Rows(BossCutModel model) => model.Cell(entry)!.Rows.Select(row => row.Doping);
         static BossCutModel Model(CombatState state) => new(BossTable.Current, state, "비숍", default, default);

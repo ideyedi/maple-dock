@@ -199,6 +199,8 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
 
         // 모르는 이름과 이름이 아닌 것은 버린다.
         Assert.Equal(["honor"], Checked(await Draw(WithPotions(schedule, """["없어진 물약",null,"honor","honor"]"""))));
+        // 앞 배포에서는 함께 켤 수 있던 비약은 나중에 켠 것만 남는다.
+        Assert.Equal(["great-hero"], Checked(await Draw(WithPotions(schedule, """["guild","boss-killer","penetration","great-hero"]"""))));
         Assert.Equal(HttpStatusCode.BadRequest, (await Post("scheduler", WithPotions(schedule, "[1]"))).Response.StatusCode);
     }
 

@@ -15,6 +15,7 @@ public sealed record Potion(string Id, string Name, string Effect, int Minutes, 
     internal double Damage { get; init; }
     internal double CriticalDamage { get; init; }
     internal double IgnoreDefence { get; init; }
+    internal bool OnlyIgnoresDefence => IgnoreDefence > 0 && Attack == 0 && AttackPercent == 0 && Damage == 0 && CriticalDamage == 0;
 
     /// <summary>별 물약, 비약, 무기 제련을 합쳐 쓸 수 있는 수. 연금술을 배운 것으로 본다. 무기 제련은 물약 둘을 마시는 혜택과 함께 쓸 수 없어 물약 하나와만 남으니, 한 자리를 쓰는 것과 같다.</summary>
     public const int Slots = 2;
@@ -25,40 +26,46 @@ public sealed record Potion(string Id, string Name, string Effect, int Minutes, 
         new("seiram", "세이람의 영약", "공마 10%+50, 보공 10%, 크뎀 16%", 15) { Attack = 50 - 20, AttackPercent = 10, Damage = 10, CriticalDamage = 16 - 8 },
         new("extreme", "익스트림 레드·블루", "공마 30", 30) { Attack = 30 },
         new("honor", "명예의 영약", "공마 60", 30) { Attack = 60 },
-        new("union", "유니온의 힘", "공마 30", 30) { Attack = 30 },
-        new("guild", "길드의 축복", "공마 20", 30) { Attack = 20 },
+        new("union", "유니온의 힘 3단계", "공마 30", 30) { Attack = 30 },
         new("mashur", "마슈르의 선물(우뿌)", "공마 30", 30) { Attack = 30 },
-        new("bread", "붕어빵 뿌리기(붕뿌)", "공마 30", 30) { Attack = 30 },
+        new("bread", "달콤한 붕어빵(붕뿌)", "공마 30", 30) { Attack = 30 },
         new("mvp", "MVP 슈퍼파워", "공마 30", 30) { Attack = 30 },
+        // 올스탯과 스킬 레벨은 데미지가 얼마나 느는지 셈할 수 없어 뺀다.
+        new("vip", "VIP 버프", "공마 15, 보공 15%, 방무 15%", 60) { Attack = 15, Damage = 15, IgnoreDefence = 15 },
+        new("collector", "콜렉터의 영약", "공마 100(스킬 레벨 제외)", 8) { Attack = 100 },
         new("red-star", "반짝이는 빨간별", "보공 20%", 120, true, "별", "보공") { Damage = 20 },
         new("blue-star", "반짝이는 파란별", "방무 20%", 120, true, "별", "방무") { IgnoreDefence = 20 },
         new("gold-star", "반짝이는 황금별", "공마 20", 120, true, "별", "공마") { Attack = 20 },
         new("legend", "전설의 영웅 비약", "공마 30", 120, true, "공마") { Attack = 30 },
-        new("boss-killer", "고급 보스 킬러", "보공 20%", 40, true, "보공") { Damage = 20 },
-        new("penetration", "고급 관통", "방무 20%", 40, true, "방무") { IgnoreDefence = 20 },
-        new("great-hero", "고급 대영웅", "데미지 10%", 40, true) { Damage = 10 },
+        new("boss-killer", "고급 보스 킬러", "보공 20%", 40, true, "보공", "고급비약") { Damage = 20 },
+        new("penetration", "고급 관통", "방무 20%", 40, true, "방무", "고급비약") { IgnoreDefence = 20 },
+        new("great-hero", "고급 대영웅", "데미지 10%", 40, true, "고급비약") { Damage = 10 },
         new("whetstone", "고급 무기 제련", "크뎀 5%", 40, true) { CriticalDamage = 5 },
     ];
 
     /// <summary>흙도핑. 처음 켜져 있는 것이고, 식의 도핑 값(<see cref="BossCut.Gain(DopingKind, double)"/>)이 이 셋의 효과다.</summary>
     public static IReadOnlyList<string> Cheap { get; } = ["seiram", "extreme", "red-star"];
 
-    /// <summary>모르는 이름은 버린다. 저장한 물약이 다음 버전에서 없어졌을 수 있다.</summary>
-    public static IReadOnlyList<Potion> Of(IEnumerable<string> ids) => [.. ids.Select(id => All.FirstOrDefault(potion => potion.Id == id)).OfType<Potion>().Distinct()];
-
-    /// <summary>켜거나 끈다. 함께 쓸 수 없는 것은 끄고, 자리가 모자라면 먼저 켠 것부터 끈다.</summary>
-    /// <param name="ids">켠 차례대로.</param>
-    public static IReadOnlyList<string> Toggle(IReadOnlyList<string> ids, string id)
+    /// <summary>
+    /// 켠 차례대로 함께 쓸 수 있는 것만 남긴다. 겹치면 나중에 켠 것이 남고, 자리가 모자라면 먼저 켠 것부터 끈다.
+    /// 저장한 뒤에 물약이 없어지거나 겹치는 규칙이 바뀌었을 수 있어, 읽을 때도 거친다.
+    /// </summary>
+    public static IReadOnlyList<Potion> Of(IEnumerable<string> ids)
     {
-        if (ids.Contains(id)) return [.. ids.Where(other => other != id)];
-        var potion = All.First(potion => potion.Id == id);
-        var kept = Of(ids).Where(other => !other.Kinds.Intersect(potion.Kinds).Any()).ToList();
-        if (potion.TakesSlot)
+        var kept = new List<Potion>();
+        foreach (var potion in ids.Distinct().Select(id => All.FirstOrDefault(potion => potion.Id == id)).OfType<Potion>())
         {
-            while (kept.Count(other => other.TakesSlot) >= Slots) kept.Remove(kept.First(other => other.TakesSlot));
+            kept.RemoveAll(other => other.Kinds.Intersect(potion.Kinds).Any());
+            if (potion.TakesSlot && kept.Count(other => other.TakesSlot) == Slots) kept.Remove(kept.First(other => other.TakesSlot));
+            kept.Add(potion);
         }
-        return [.. kept.Select(other => other.Id), id];
+        return kept;
     }
+
+    /// <summary>켜거나 끈다.</summary>
+    /// <param name="ids">켠 차례대로.</param>
+    public static IReadOnlyList<string> Toggle(IReadOnlyList<string> ids, string id) =>
+        [.. Of(ids.Contains(id) ? ids.Where(other => other != id) : [.. ids, id]).Select(potion => potion.Id)];
 
     /// <summary>방어율 무시를 뺀 나머지가 늘리는 데미지. 제한 시간의 평균이다.</summary>
     internal static double Gain(IReadOnlyCollection<Potion> potions, DamageStats stats, int limit)
