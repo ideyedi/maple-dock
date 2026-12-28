@@ -1,0 +1,44 @@
+@* 경매장 매물의 추가옵션이 몇급인지 센다. 동작은 listing.js, 셈은 ListingGrade 가 한다. *@
+<section id="listing" aria-labelledby="listing-title" hidden>
+    <header class="tool-head">
+        <h2 id="listing-title" tabindex="-1">매물 추옵 계산</h2>
+        <p class="muted">경매장 매물의 추가옵션이 몇급인지 셉니다</p>
+    </header>
+    <div class="tool-body scroll">
+        <section class="panel" aria-label="캡처">
+            <div class="listing-actions">
+                <button type="button" class="primary" data-act="paste">붙여넣기</button>
+                <button type="button" data-act="pick">캡처 고르기</button>
+                <input type="file" accept="image/*" aria-label="장비 설명 창을 캡처한 그림" hidden>
+            </div>
+            <p class="muted">장비 설명 창을 캡처해 복사한 뒤 이 화면에서 Ctrl+V(Mac은 ⌘V)나 붙여넣기를 누르세요. 캡처는 이 브라우저 안에서만 읽습니다.</p>
+            <p class="listing-status" role="status"></p>
+            <canvas role="img" aria-label="붙여넣은 캡처" hidden></canvas>
+        </section>
+        <form class="panel" aria-label="추가옵션" autocomplete="off">
+            <div class="choices" role="group" aria-label="주스탯">
+                @foreach (var main in Listing.MainStats)
+                {
+                    var (attack, attackName) = AdditionalGrade.AttackOf(main);
+                    <button type="button" class="choice" data-main="@Listing.NameOf(main)" data-attack="@(attack == ItemOption.MagicPower ? "magic" : "attack")" data-attack-name="@attackName">@main.ToString().ToUpperInvariant()</button>
+                }
+            </div>
+            <div class="choices" role="group" aria-label="장비 종류">
+                <button type="button" class="choice" data-kind="gear">방어구·장신구</button>
+                <button type="button" class="choice" data-kind="weapon">무기</button>
+            </div>
+            <div class="listing-fields" data-for="gear">
+                <label class="muted"><span>추가 <span data-main-name></span></span><input class="field" data-name="stat" inputmode="numeric" maxlength="4"></label>
+                <label class="muted"><span>추가 <span data-attack-name></span></span><input class="field" data-name="power" inputmode="numeric" maxlength="4"></label>
+                <label class="muted"><span>추가 올스탯 %</span><input class="field" data-name="allStat" inputmode="numeric" maxlength="4"></label>
+            </div>
+            <div class="listing-fields" data-for="weapon">
+                <label class="muted"><span>요구 레벨</span><input class="field" data-name="level" inputmode="numeric" maxlength="4"></label>
+                <label class="muted"><span>기본 <span data-attack-name></span></span><input class="field" data-name="basic" inputmode="numeric" maxlength="4"></label>
+                <label class="muted"><span>추가 <span data-attack-name></span></span><input class="field" data-name="added" inputmode="numeric" maxlength="4"></label>
+            </div>
+            <div class="listing-result" role="status"></div>
+            <p class="muted">제논, 데몬어벤져와 제로의 무기는 셀 기준이 없습니다.</p>
+        </form>
+    </div>
+</section>

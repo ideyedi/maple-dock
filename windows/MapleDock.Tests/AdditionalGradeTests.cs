@@ -20,7 +20,7 @@ public class AdditionalGradeTests
     [InlineData("아크메이지 (불,독)", "\"int\":\"7\"", "추가옵션 7급", "INT 1 = 1급, 마력 1 = 4급, 올스탯 1% = 10급")]
     [InlineData("나이트로드", "\"str\":\"60\"", "추가옵션 0급", "LUK 1 = 1급, 공격력 1 = 4급, 올스탯 1% = 10급")]
     public void 방어구는_직업의_주스탯으로_급을_센다(string job, string added, string title, string basis) =>
-        Assert.Equal(new AdditionalGrade(title, basis, long.Parse(title[5..^1])), Grade(job, "모자", added));
+        Assert.Equal(new AdditionalGrade(title, basis), Grade(job, "모자", added));
 
     [Theory]
     [InlineData("나이트로드", "\"luk\":\"0\"")]
@@ -41,11 +41,9 @@ public class AdditionalGradeTests
     [Fact]
     public void 숫자만으로도_센다()
     {
-        Assert.Equal(130, AdditionalGrade.OfGear("메르세데스", 60, 5, 5)?.Score);
-        Assert.Equal("추가옵션 2추", AdditionalGrade.OfWeapon("비숍", 200, 283, 136)?.Title);
-        Assert.Null(AdditionalGrade.OfGear("제논", 60, 5, 5));
-        Assert.Null(AdditionalGrade.OfWeapon("제로", 200, 283, 136));
-        Assert.Null(AdditionalGrade.OfWeapon("비숍", 150, 283, 136));
+        Assert.Equal("추가옵션 130급", AdditionalGrade.OfGear(ItemOption.Dex, 60, 5, 5).Title);
+        Assert.Equal("추가옵션 2추", AdditionalGrade.OfWeapon(ItemOption.Int, 200, 283, 136)?.Title);
+        Assert.Null(AdditionalGrade.OfWeapon(ItemOption.Int, 150, 283, 136));
     }
 
     [Theory]

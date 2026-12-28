@@ -8,13 +8,14 @@ const keyError = element("key-error");
 const syncButton = element("sync");
 const tools = element("tools");
 const libraryError = element("library-error");
-const screens = ["key-setup", "load-failed", "loading", "offline", "list-failed", "no-characters", "picker", "character", "news", "weekly-boss", "enhancement"].map(element);
+const screens = ["key-setup", "load-failed", "loading", "offline", "list-failed", "no-characters", "picker", "character", "news", "weekly-boss", "enhancement", "listing"].map(element);
 
 /** 도구의 화면. 모듈은 처음 열 때 받아 module 에 둔다. needsList 는 캐릭터 목록이 있어야 쓰는가다. */
 const toolScreens = {
     news: { button: element("open-news"), load: () => import("./news.js"), needsList: false },
     "weekly-boss": { button: element("open-weekly-boss"), load: () => import("./weekly-boss.js"), needsList: true },
     enhancement: { button: element("open-enhancement"), load: () => import("./enhancement.js"), needsList: false },
+    listing: { button: element("open-listing"), load: () => import("./listing.js"), needsList: false },
 };
 
 /** 첫 화면에는 쓰지 않는 모듈. 키가 있을 때 받는다. */
@@ -146,7 +147,7 @@ async function sync() {
         if (picker.isEmpty()) showNoCharacters();
         else if (isFirst ? !isAtTool() : document.body.dataset.screen === "character" && !picker.openedCharacter()) goTo(history.state);
         else if (document.body.dataset.screen === "picker") looks.show(picker);
-        else if (document.body.dataset.screen === "weekly-boss") toolScreens["weekly-boss"].module?.show();
+        else if (["weekly-boss", "listing"].includes(document.body.dataset.screen)) toolScreens[document.body.dataset.screen].module?.show();
     } catch (error) {
         if (syncing !== mine) return;
         if (error.isKeyRejected) {

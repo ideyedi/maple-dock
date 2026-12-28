@@ -80,14 +80,14 @@ internal static class Fragments
             var gear = responses.IsPast ? DecodePast(CharacterResource.ItemEquipment, responses.ItemEquipment) : Decode(CharacterResource.ItemEquipment, responses.ItemEquipment);
             if (basic is null || gear is null) return EmptyDay("equipment", basic);
             if (gear.Presets.Sum(items => items.Count) > MaxItems) return RefuseTooLarge();
-            return new RazorComponentResult<EquipmentPage>(new { Basic = basic, Gear = gear, responses.IsPast });
+            return new RazorComponentResult<EquipmentPage>(new { Basic = basic, Gear = gear });
         }));
 
         // 매물의 숫자만 온다. 캡처는 브라우저가 읽고 보내지 않는다.
         app.MapPost("/fragments/listing", (HttpRequest request) => RenderAsync(request, body =>
         {
             var listing = JsonSerializer.Deserialize<Listing>(body, JsonSerializerOptions.Web) ?? throw new JsonException();
-            return new RazorComponentResult<ListingGrade>(new { listing.Grade, listing.Current, IsZero = listing.Job == "제로" });
+            return new RazorComponentResult<ListingGrade>(new { Grade = listing.Grade() });
         }));
 
         app.MapPost("/fragments/symbols", (HttpRequest request) => RenderAsync(request, body =>

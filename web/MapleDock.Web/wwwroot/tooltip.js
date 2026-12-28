@@ -98,3 +98,32 @@ export function readTooltip(lines) {
     }
     return { options, unnamed, level, rows: rows.map(({ row }) => row) };
 }
+
+/** 이보다 기본 공격력이 높으면 무기다. 추를 세는 160제와 200제 무기는 모두 넘고, 추가옵션이 붙는 다른 장비는 넘지 않는다. */
+const WEAPON_POWER = 100;
+
+/** 읽은 값을 칸의 값으로 바꾼다. doubts 는 확실하지 않은 칸, absent 는 캡처에 없어 0 으로 둔 칸이다. */
+export function fieldsOf({ options, level }, stat, attack) {
+    const power = options[attack];
+    if (power?.base >= WEAPON_POWER) {
+        return { kind: "weapon", values: { level: level ?? "", basic: power.base, added: power.added }, doubts: power.isSure ? [] : ["basic", "added"], absent: [] };
+    }
+    const found = { stat: options[stat], power, allStat: options.allStat };
+    const names = Object.keys(found);
+    return {
+        kind: "gear",
+        values: Object.fromEntries(names.map(name => [name, found[name]?.added ?? 0])),
+        doubts: names.filter(name => found[name] && !found[name].isSure),
+        absent: names.filter(name => !found[name]),
+    };
+}
+
+/** 읽은 뒤에 알릴 말. */
+export function noteOf({ doubts, absent }, unnamed, labels) {
+    const list = names => names.map(name => labels[name]).join(", ");
+    return [
+        doubts.length ? `또렷하게 읽지 못한 값이 있습니다(${list(doubts)}). 캡처와 견주어 고쳐 주세요.` : "읽은 값이 캡처와 같은지 확인해 주세요.",
+        unnamed.length ? `이름을 읽지 못한 추가옵션(${unnamed.map(value => `+${value}`).join(", ")})이 있습니다.` : "",
+        absent.length ? `찾지 못한 옵션은 0으로 두었습니다(${list(absent)}).` : "",
+    ].filter(Boolean).join(" ");
+}

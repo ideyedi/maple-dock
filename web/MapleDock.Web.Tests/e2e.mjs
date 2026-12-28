@@ -232,12 +232,13 @@ await size(1200, 800); await load(); await sleep(500);
 const first = [...urls.values()].map(url => url.slice(BASE.length)); const fonts = first.filter(url => url.includes(".ttf"));
 const fontBytes = await ev("performance.getEntriesByType('resource').filter(x => x.name.includes('.ttf')).reduce((n, x) => n + x.transferSize, 0)");
 console.log(`     첫 화면 ${first.length}건, 서체 빼고 ${Math.round((transferred - fontBytes) / 102.4) / 10}KB, 서체 ${Math.round(fontBytes / 1024)}KB`);
-ok("첫 화면은 서체 빼고 45KB 아래", transferred - fontBytes < 45 * 1024); ok("쓰지 않는 모듈은 받지 않음", !first.some(url => /character|library|looks|banner|faces|union|news|weekly|enhancement|growth|history|records|days?\b/.test(url)), first.join(" "));
+ok("첫 화면은 서체 빼고 45KB 아래", transferred - fontBytes < 45 * 1024); ok("쓰지 않는 모듈은 받지 않음", !first.some(url => /character|library|looks|banner|faces|union|news|weekly|enhancement|listing|capture|tooltip|growth|history|records|days?\b/.test(url)), first.join(" "));
 ok("같은 파일을 두 번 받지 않음", new Set(first).size === first.length, first.join(" "));
 ok("서체 한 번", fonts.length === 1, fonts.join());
 const cached = await ev(`(async () => { const { src } = document.querySelector("script[type=module]"), read = async url => (await fetch(url, { cache: "no-store" })).headers.get("cache-control"); return JSON.stringify([await read(src), await read(src.replace(/\\/m\\/[^/]+/, "/m/0123456789abcdef"))]); })()`);
 ok("모듈은 오래 두고, 옛 폴더로 부르면 두지 않음", cached === '["max-age=31536000, immutable","no-cache"]', cached);
-ok("키를 기억한다고 적음", (await text("#key-notice")).startsWith("키는 이 브라우저에만 저장하고, 다음에 열 때 그대로 씁니다."));
+ok("키를 기억한다고 적음", (await text("#key-notice")).startsWith("키는 이 브라우저에만 저장하고 우리 서버로 보내지 않습니다. 다음에 열 때 그대로 씁니다."));
+ok("출처와 고지는 두 줄", await ev(`[...document.querySelectorAll("footer p")].map(x => x.textContent).join("|")`) === "Data based on NEXON Open API|이미지 출처: 넥슨 · 비공식 서비스 · 고지" && await ev(`[...document.querySelectorAll("footer p")].every(x => { const range = document.createRange(); range.selectNodeContents(x); return new Set([...range.getClientRects()].map(y => Math.round(y.bottom / 8))).size === 1; })`), await text("footer"));
 ok("첫 화면은 키 입력", await ev(`${screen} === "key-setup" && document.querySelector("#save-key").disabled`));
 for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740]]) { await size(w, h); ok(`키 화면 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`key-${w}`, w === 360); }
 const small = await smallTargets(); ok("360 누르는 곳 32px", small === "", small);
@@ -409,29 +410,6 @@ for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [608, 900], [360, 7
     await click("#switcher");
 }
 await size(1200, 800);
-
-// 매물 추옵 계산. 게임의 설명 창처럼 그린 그림을 붙여넣어 진짜 인식기로 읽는다.
-await gear.open(1); await gear.pick("모자"); await settled(); const beforeListing = ours.length, callsBeforeListing = nexon.calls.length;
-await click(".listing [data-act=write]"); ok("직접 입력하면 칸이 열림", await ev(`document.activeElement.name`) === "stat");
-await ev(`(() => { for (const [name, value] of [["stat", 60], ["power", 5], ["allStat", 1]]) { const input = document.querySelector(".listing [name=" + name + "]"); input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); } })()`);
-ok("적은 값의 급", await until(`document.querySelector(".listing-grade")?.textContent === "추가옵션 90급"`) && (await text(".listing-result")).includes("고른 장비(35급)보다 55급 높습니다."), await text(".listing-result"));
-await gear.pick("무기"); ok("추를 세는 장비를 고르면 견주지 않음", await until(`!document.querySelector(".listing-result").textContent.includes("고른 장비")`)); await gear.pick("모자");
-await ev(`(async () => {
-    await document.fonts.load("16px Maplestory", "올스탯");
-    const canvas = Object.assign(document.createElement("canvas"), { width: 380, height: 140 }), context = canvas.getContext("2d");
-    const paint = (text, x, y, color) => { context.fillStyle = color; context.fillText(text, x, y); return x + context.measureText(text).width; };
-    context.fillStyle = "#2b2f36"; context.fillRect(0, 0, 380, 140); context.font = "16px Maplestory, sans-serif";
-    for (const [row, [plain, star, scroll, added]] of [["LUK   +168 (40", " +45", " +35", " +48"], ["올스탯   +6% (0%", "", "", " +6%"], ["공격력   +19 (10", "", " +4", " +5"]].entries()) {
-        let x = 16; const y = 36 + row * 32;
-        for (const [text, color] of [[plain, "#fff"], [star, "#fc0"], [scroll, "#a99cff"], [added, "#45e0a8"], [")", "#fff"]]) x = paint(text, x, y, color);
-    }
-    const clipboardData = new DataTransfer(); clipboardData.items.add(new File([await new Promise(resolve => canvas.toBlob(resolve))], "listing.png", { type: "image/png" }));
-    document.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
-})()`);
-ok("붙여넣은 캡처를 읽음", await until(`document.querySelector(".listing-grade")?.textContent === "추가옵션 128급" && !document.querySelector(".listing").ariaBusy`, 60000) && await ev(`[...document.querySelectorAll(".listing [data-for=gear] input")].map(x => x.value).join()`) === "48,5,6",
-    `${await text(".listing-status")} ${await ev(`[...document.querySelectorAll(".listing input[name]")].map(x => x.value).join()`)}`);
-const sentForListing = ours.slice(beforeListing); ok("캡처는 보내지 않고 숫자만 보냄", sentForListing.every(request => request.method === "GET" || (request.url.endsWith("/fragments/listing") && request.postData.length < 200)) && nexon.calls.length === callsBeforeListing, sentForListing.map(request => `${request.method} ${request.url}`).join("\n"));
-await shot("listing-1200"); await size(360, 740); ok("매물 계산 360 가로 스크롤 없음", await noScroll()); await shot("listing-360", true); await size(1200, 800); await click("#switcher");
 
 // 늦게 온 응답
 nexon.delays["SECRET-OCID-0"] = 1200; nexon.calls.length = 0;
@@ -1306,6 +1284,69 @@ await later(); nexon.answers = { notice: { wait: 800 } }; await click("#refresh-
 await submit(KEY); await until(`${screen} === "character"`); await idle(); nexon.answers = { "notice-event": refuse("OPENAPI00005") }; await click("#open-news"); ok("소식을 받다 키가 거절되면 입력으로", await until(`${screen} === "key-setup" && document.querySelector("#key-error").textContent.includes("올바르지")`)); nexon.answers = {};
 await submit(KEY); await until(`${screen} === "character"`); await idle(); await click("#switcher"); await click('#worlds [data-world=""]');
 
+// 매물 추옵 계산. 게임의 설명 창처럼 그린 그림을 붙여넣어 진짜 인식기로 읽는다.
+const listing = {
+    open: async () => { await click("#open-listing"); await until(`document.activeElement === document.querySelector("#listing h2")`); },
+    main: () => ev(`[...document.querySelectorAll("#listing [data-main][aria-pressed=true]")].map(x => x.textContent).join()`),
+    grade: () => ev(`[...document.querySelectorAll(".listing-result p")].map(x => x.textContent).join("|")`),
+    status: () => text(".listing-status"),
+    values: () => ev(`[...document.querySelectorAll("#listing .listing-fields:not([hidden]) input")].map(x => x.value).join()`),
+    type: values => ev(`(() => { for (const [name, value] of Object.entries(${JSON.stringify(values)})) { const input = document.querySelector("#listing [data-name=" + name + "]"); input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); } })()`),
+    shows: title => until(`document.querySelector(".listing-grade")?.textContent === "${title}" && !document.querySelector("#listing form").ariaBusy`, 60000),
+    /** 그림이 없으면 글을 붙여넣는다. */
+    paste: (selector, image) => ev(`(() => { const clipboardData = new DataTransfer(); ${image ? `clipboardData.items.add(new File([window.${image}], "listing.png", { type: "image/png" }))` : `clipboardData.setData("text/plain", "글")`}; return document.querySelector("${selector}").dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true })); })()`),
+};
+const NOT_IMAGE = "클립보드에 그림이 없습니다. 장비 설명 창을 캡처해 복사한 뒤 다시 붙여넣어 주세요.";
+await click(`${card(0)} .pick`); await until(at("overview", "시험0")); await click("#tab-equipment"); await until(at("equipment", "시험0")); await settled(); ok("장비 탭에는 매물 계산이 없음", await ev(`!document.querySelector("#panel-equipment").textContent.includes("매물")`));
+cost = await spent(listing.open); ok("여는 것만으로는 부르지 않고 보던 캐릭터의 주스탯", cost === "0 0" && await ev(`${screen} === "listing"`) && await listing.main() === "LUK" && await listing.grade() === "", `${cost} ${await listing.main()}`);
+ok("매물 계산 줄만 골라짐", await ev(`[...document.querySelectorAll("aside [aria-current]")].map(x => x.id).join()`) === "open-listing"); await loaded(); await shot("listing-empty-1200");
+ok("웹 옥션은 새 탭의 링크", await ev(`(() => { const link = document.querySelector("#open-auction"); return [link.href, link.target, link.rel, link.title, link.ariaLabel, link.previousElementSibling.id].join("|"); })()`) === "https://auction.maplestory.nexon.com/|_blank|noopener noreferrer|새 탭에서 열립니다|웹 옥션, 새 탭에서 열기|open-listing");
+const rowShape = selector => ev(`(() => { const row = document.querySelector("${selector}"), image = row.querySelector("img"), style = getComputedStyle(row), a = row.getBoundingClientRect(), b = image.getBoundingClientRect(); return [a.left, a.width, a.height, b.left - a.left, b.top - a.top, style.fontSize, style.color, style.borderWidth, style.borderRadius, style.textDecorationLine, style.cursor].join(); })()`);
+ok("웹 옥션 줄의 모양이 다른 줄과 같음", await rowShape("#open-auction") === await rowShape("#open-news"), `${await rowShape("#open-auction")} ${await rowShape("#open-news")}`);
+const beforeListing = ours.length, callsBeforeListing = nexon.calls.length;
+await listing.type({ stat: 60, power: 5, allStat: 1 }); ok("적은 값의 급", await listing.shows("추가옵션 90급") && await listing.grade() === "추가옵션 90급|LUK 1 = 1급, 공격력 1 = 4급, 올스탯 1% = 10급", await listing.grade());
+await click("#listing [data-main=int]"); ok("주스탯을 바꾸면 이름과 기준도 바뀜", await until(`document.querySelector(".listing-result").textContent.includes("INT 1 = 1급, 마력 1 = 4급")`) && await ev(`[...document.querySelectorAll("#listing .listing-fields:not([hidden]) label")].map(x => x.textContent.trim()).join("|")`) === "추가 INT|추가 마력|추가 올스탯 %" && await listing.values() === "60,5,1", await listing.grade());
+await listing.type({ stat: "육십" }); ok("숫자가 아니면 알림", await listing.grade() === "" && await text(".listing-result") === "추가 INT 칸에는 숫자만 적어 주세요.", await text(".listing-result"));
+await click("#listing [data-kind=weapon]"); await listing.type({ level: 200, basic: 283, added: 136 }); ok("무기는 추로 셈", await listing.shows("추가옵션 2추")); await listing.type({ added: 135 }); ok("표에 없는 무기", await until(`document.querySelector(".listing-result").textContent.includes("표에 없는 값입니다")`)); await click("#listing [data-main=luk]");
+await ev(`(async () => {
+    await document.fonts.load("16px Maplestory", "올스탯");
+    const canvas = Object.assign(document.createElement("canvas"), { width: 380, height: 140 }), context = canvas.getContext("2d");
+    const paint = (text, x, y, color) => { context.fillStyle = color; context.fillText(text, x, y); return x + context.measureText(text).width; };
+    context.fillStyle = "#2b2f36"; context.fillRect(0, 0, 380, 140); context.font = "16px Maplestory, sans-serif";
+    for (const [row, [plain, star, scroll, added]] of [["LUK   +168 (40", " +45", " +35", " +48"], ["올스탯   +6% (0%", "", "", " +6%"], ["공격력   +19 (10", "", " +4", " +5"]].entries()) {
+        let x = 16; const y = 36 + row * 32;
+        for (const [text, color] of [[plain, "#fff"], [star, "#fc0"], [scroll, "#a99cff"], [added, "#45e0a8"], [")", "#fff"]]) x = paint(text, x, y, color);
+    }
+    window.tooltipImage = await new Promise(resolve => canvas.toBlob(resolve));
+})()`);
+ok("그림은 화면의 붙여넣기를 막고 받음", await listing.paste("#open-news", "tooltipImage") === false); ok("초점이 밖에 있어도 붙여넣은 캡처를 읽음", await listing.shows("추가옵션 128급") && await listing.values() === "48,5,6" && await ev(`document.querySelector("#listing canvas").width`) === 380, `${await listing.status()} ${await listing.values()}`);
+await loaded(); await shot("listing-1200");
+await click("#listing [data-main=str]"); ok("읽은 뒤에 주스탯을 바꾸면 그 값으로 다시 채움", await listing.shows("추가옵션 80급") && await listing.values() === "0,5,6" && (await listing.status()).endsWith("찾지 못한 옵션은 0으로 두었습니다(추가 STR)."), `${await listing.values()} ${await listing.status()}`);
+await click("#listing [data-main=luk]"); ok("되돌리면 다시 그 값", await listing.shows("추가옵션 128급") && await listing.values() === "48,5,6", await listing.values());
+ok("칸에 글을 붙여넣는 것은 그대로", await listing.paste("#listing [data-name=stat]") === true && await listing.status() !== NOT_IMAGE); await listing.paste("#listing h2"); ok("그림이 없으면 알림", await listing.status() === NOT_IMAGE, await listing.status());
+// 창 없는 Chrome 의 클립보드는 컴퓨터의 것과 따로다.
+await cdp("Emulation.setFocusEmulationEnabled", { enabled: true }); const allow = setting => Promise.all(["clipboard-read", "clipboard-write"].map(name => cdp("Browser.setPermission", { origin: new URL(BASE).origin, permission: { name, allowWithoutSanitization: false }, setting })));
+await allow("granted"); await ev(`navigator.clipboard.writeText("글")`); await listing.type({ stat: 1 }); await listing.paste("#listing [data-name=stat]"); await click("#listing [data-act=paste]"); ok("붙여넣기 버튼: 글만 있으면 알림", await until(`document.querySelector(".listing-status").textContent === "${NOT_IMAGE}"`), await listing.status());
+const copied = await ev(`navigator.clipboard.write([new ClipboardItem({ "image/png": window.tooltipImage })]).then(() => "ok", error => error.message)`); await click("#listing [data-act=paste]"); ok("붙여넣기 버튼으로 읽음", await until(`document.querySelector(".listing-status").textContent.startsWith("캡처를 읽는 중")`) && await listing.shows("추가옵션 128급") && await listing.values() === "48,5,6", `${copied} ${await listing.status()} ${await listing.values()}`);
+await allow("denied"); await click("#listing [data-act=paste]"); ok("붙여넣기 버튼: 막혔으면 알림", await until(`document.querySelector(".listing-status").textContent.startsWith("브라우저가 클립보드를 읽지 못하게 막았습니다.")`) && await listing.values() === "48,5,6", await listing.status()); await allow("prompt");
+await ev(`Object.defineProperty(navigator.clipboard, "read", { configurable: true, value: undefined })`); await click("#listing [data-act=paste]"); ok("붙여넣기 버튼: 읽을 줄 모르는 브라우저", (await listing.status()).startsWith("이 브라우저에서는 붙여넣기 버튼을 쓸 수 없습니다."), await listing.status()); await ev("delete navigator.clipboard.read");
+await cdp("Emulation.setFocusEmulationEnabled", { enabled: false });
+await ev(`window.brokenImage = new Blob(["그림이 아님"], { type: "image/png" })`); await listing.paste("#listing h2", "brokenImage"); ok("그림을 풀지 못하면 알리고 앞의 것을 비움", await until(`document.querySelector(".listing-status").textContent.startsWith("캡처를 읽지 못했습니다.")`) && await listing.values() === ",," && await listing.grade() === "" && await ev(`document.querySelector("#listing canvas").hidden`), await listing.status());
+await listing.paste("#listing h2", "tooltipImage"); await listing.shows("추가옵션 128급");
+const sentForListing = ours.slice(beforeListing); ok("캡처는 보내지 않고 숫자만 보냄", sentForListing.every(request => request.method === "GET" || (request.url.endsWith("/fragments/listing") && request.postData.length < 200)) && nexon.calls.length === callsBeforeListing, sentForListing.map(request => `${request.method} ${request.url}`).join("\n"));
+for (const [w, h] of [[1040, 680], [768, 1024], [360, 740], [320, 640]]) {
+    await size(w, h); await ev(`document.querySelector("#listing .tool-body").scrollTop = 0; scrollTo(0, 0)`); ok(`매물 계산 ${w} 가로 스크롤 없음`, await noScroll()); if (w > 320) await shot(`listing-${w}`, w < 700);
+    if (w < 700) { const tiny = await smallTargets(); ok(`매물 계산 ${w} 누르는 곳 32px`, tiny === "", tiny); }
+}
+await size(1200, 800); await click("#open-news"); await until(`${screen} === "news"`); await listing.paste("#news h2", "tooltipImage"); await sleep(200); ok("다른 화면에서는 붙여넣기를 받지 않음", await ev(`!document.querySelector("#listing form").ariaBusy`)); await news.done();
+ok("뒤로 가면 매물 계산이 그대로", await move("back", `${screen} === "listing"`) && await listing.grade() !== "" && await listing.values() === "48,5,6", cost);
+await click("#switcher"); await click(`${card(1)} .pick`); await until(at("overview", "시험1")); await settled(); await listing.open(); ok("다른 캐릭터를 보고 오면 그 주스탯으로", await listing.main() === "INT" && await listing.shows("추가옵션 60급") && await listing.values() === "0,0,6", `${await listing.main()} ${await listing.values()}`);
+await click("#switcher"); await click(`${card(5)} .pick`); await until(at("overview", "시험5")); await settled(); await listing.open(); ok("셀 기준이 없는 직업이면 고른 것을 둠", await listing.main() === "INT", await listing.main());
+await cdp("Page.reload"); ok("매물 계산에서 F5 는 목록이 온 뒤 주스탯을 맞춤", await until(`${screen} === "listing" && document.activeElement === document.querySelector("#listing h2") && !document.querySelector("#sync").ariaDisabled && document.querySelector("#listing [data-main=luk]").ariaPressed === "true"`), await listing.main());
+await listing.type({ stat: 60 }); await listing.shows("추가옵션 60급"); await forget(); ok("키를 지우면 적은 것도 지움", await ev(`${screen} === "key-setup"`) && await listing.grade() === "" && await ev(`[...document.querySelectorAll("#listing input")].every(x => x.value === "")`) && await listing.main() === "STR", `${await listing.grade()} ${await listing.main()}`);
+nexon.mode = "500"; await submit(KEY); await until(`${screen} === "list-failed"`); await listing.open(); await listing.type({ stat: 10 }); ok("목록을 받지 못해도 셈", await listing.shows("추가옵션 10급")); nexon.mode = "ok"; await click("#sync"); await until(`!document.querySelector("#sync").ariaDisabled && !document.querySelector("#switcher").hidden`);
+await click("#switcher"); await click('#worlds [data-world=""]');
+
 // 주간 보스. 캐릭터 목록은 쓰지만 받기를 누르기 전에는 부르지 않는다. 고른 것은 F5 에도 남고, 받은 일정은 이 창에만 있다.
 const weekly = {
     part: name => `#weekly-boss [data-part=${name}]`,
@@ -1496,6 +1537,7 @@ await block("character.js"); await visit(); ok("캐릭터의 모듈이 없으면
 await ev("history.forward()"); await until(`${screen} === "enhancement"`); await cdp("Page.reload"); ok("캐릭터의 모듈이 없어도 강화 통계는 쓰고 까닭을 알림", await until(`document.querySelector("#library-error").textContent.startsWith("화면을 불러오지") && !document.querySelector("#sync").ariaDisabled`) && await ev(`${screen} === "enhancement"`)); await ev("history.back()"); await loadFailed(); ok("새로고침하면 열림", await recover(`${screen} === "character"`)); await idle();
 await block("enhancement.js"); await click("#open-enhancement"); ok("강화 통계의 모듈이 없으면 알림", await loadFailed()); ok("새로고침하면 누른 화면", await recover(`${screen} === "enhancement" && document.activeElement === document.querySelector("#enhancement h2")`));
 await block("news.js"); await click("#open-news"); ok("소식의 모듈이 없으면 알림", await loadFailed()); ok("새로고침하면 소식", await recover(`${screen} === "news" && document.activeElement === document.querySelector("#news h2")`));
+await block("listing.js"); await click("#open-listing"); ok("매물 계산의 모듈이 없으면 알림", await loadFailed()); ok("새로고침하면 매물 계산", await recover(`${screen} === "listing" && document.activeElement === document.querySelector("#listing h2")`));
 await block("weekly-boss.js"); await click("#open-weekly-boss"); ok("주간 보스의 모듈이 없으면 알림", await loadFailed()); ok("새로고침하면 주간 보스", await recover(`${screen} === "weekly-boss" && document.activeElement === document.querySelector("#weekly-boss h2")`));
 const NOT_LOADED = "화면을 불러오지 못했습니다. 네트워크를 확인하고 새로고침해 주세요.";
 for (const file of ["growth.js", "records.js", "days.js"]) {

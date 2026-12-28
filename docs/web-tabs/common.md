@@ -221,6 +221,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 | 성장, 기록 | `calls: ["basic", "days"]`, `["basic", "records"]`. 뒤의 것은 넥슨이 아니라 `records.js` 가 읽은 날짜별 기록 | | `Growth/HistoryRange.cs`, `Growth/PresetPowerText.cs`, `Shared/GameDateText.cs`, `History/HistoryText.cs` | `app.js` 의 키 지우기 |
 | 강화 통계 | 탭이 아니다 | | | `app.js`, `picker.js` |
 | 소식 | 탭이 아니다 | | | `app.js` 의 `toolScreens` |
+| 매물 추옵 계산 | 탭이 아니다 | | | `app.js` 의 `toolScreens`, `picker.js` |
 | 주간 보스 | 탭이 아니다. 일정 탭과 받은 일정을 서로 쓴다 | | | `app.js` 의 `toolScreens`, `picker.js`, `choices.js` |
 
 - `PAGES` 에서 빠지면 `close` 가 그 패널을 비우지 않아 앞 캐릭터의 것이 남는다.
