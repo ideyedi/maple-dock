@@ -296,7 +296,13 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .help:hover { background: var(--banner-text); color: var(--button-foreground-pointer-over); }
 .help:focus-visible { outline-color: var(--banner-text); }
 .help::after { content: ""; position: absolute; inset: -8px; }
-.help + .tooltip { font-weight: 400; }
+/* 줄과 버튼을 덮지 않게 바로 아래에 붙인다. 붙일 줄 모르는 브라우저에서는 화면 아래에 둔다. */
+.help + .tooltip { margin: auto auto 16px; font-weight: 400; }
+@supports (position-area: bottom) {
+    .help { anchor-name: --help; }
+    .help + .tooltip { position-anchor: --help; position-area: bottom span-right; position-try-fallbacks: --help-wide; width: min(480px, 100vw - 32px); margin: 8px 0; }
+    @position-try --help-wide { position-area: bottom span-all; margin: 8px 16px; }
+}
 
 [data-page=overview] .scroll { container-type: inline-size; }
 .panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
