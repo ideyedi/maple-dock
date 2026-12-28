@@ -28,13 +28,13 @@ public sealed record CombatState(int Level, double IgnoreDefence, int Arcane, in
             ? new CombatState(basic.Level, ignore, (int)arcane, (int)authentic, power) { Damage = DamageOf(stat) }
             : null;
 
-    private static DamageStats? DamageOf(CharacterStat stat) =>
+    internal static DamageStats? DamageOf(CharacterStat stat) =>
         Number(stat["공격력"]) is { } attack && Number(stat["마력"]) is { } magic && Math.Max(attack, magic) is > 0 and var used
         && Number(stat["데미지"]) is { } damage && Number(stat["보스 몬스터 데미지"]) is { } boss && Number(stat["크리티컬 데미지"]) is { } critical
             ? new DamageStats(used, damage + boss, critical)
             : null;
 
-    private static double? Number(string? text) =>
+    internal static double? Number(string? text) =>
         double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : null;
 }
 
@@ -133,6 +133,9 @@ public sealed record BossCut(long Low, long High, BossVerdict Verdict)
         double Of((double Scale, double Growth) fit) => 1e12 / 60 / Minutes(1, power / 10_000d, _ => 1, fit);
     }
 
+    /// <summary>전투력이 from 에서 to 로 달라지면 데미지가 몇 배가 되는가.</summary>
+    internal static double Growth(long from, long to) => Math.Pow((double)to / from, Clears.Growth);
+
     private static double Minutes(double load, double power, Func<double, double> gain, (double Scale, double Growth) fit) =>
         Math.Exp(fit.Scale) * load / 6000 / gain(power) / Math.Pow(power / 6000, fit.Growth);
 
@@ -169,9 +172,10 @@ public sealed record BossCut(long Low, long High, BossVerdict Verdict)
     }
 
     public static BossRate Rate(BossForce force, BossPhase phase, CombatState state) =>
-        new(LevelFactor(state.Level, phase.Level), DefenceFactor(state, phase), ForceFactor(force, phase, state));
+        new(LevelFactor(state.Level, phase.Level), DefenceFactor(phase.Defence, state.IgnoreDefence), ForceFactor(force, phase, state));
 
-    private static double DefenceFactor(CombatState state, BossPhase phase) => Math.Max(0, 1 - phase.Defence / 100d * (1 - state.IgnoreDefence / 100));
+    /// <summary>방어율(%)과 방어율 무시(%).</summary>
+    internal static double DefenceFactor(double defence, double ignored) => Math.Max(0, 1 - defence / 100 * (1 - ignored / 100));
 
     private static double ForceFactor(BossForce force, BossPhase phase, CombatState state) => force switch
     {

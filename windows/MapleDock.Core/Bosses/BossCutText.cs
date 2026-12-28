@@ -11,8 +11,11 @@ public static class BossCutText
     /// <summary>물약을 고를 수 있는 화면에서 <see cref="Doping"/> 대신 둔다.</summary>
     public const string PickedDoping = "노도핑은 물약을 하나도 안 먹었을 때, 내 도핑은 아래에서 고른 물약을 먹었을 때입니다.";
 
-    public const string PotionRules =
-        "별 물약, 비약, 무기 제련은 합쳐서 두 개까지 고를 수 있습니다(연금술을 배운 기준). 하나 더 고르거나 같이 먹을 수 없는 물약을 고르면 먼저 고른 것이 꺼집니다. 세이람의 영약은 15분짜리라 그만큼만 계산합니다.";
+    /// <summary>함께 고를 수 있는 물약.</summary>
+    internal const string PotionChoice =
+        "별 물약, 비약, 무기 제련은 합쳐서 두 개까지 고를 수 있습니다(연금술을 배운 기준). 하나 더 고르거나 같이 먹을 수 없는 물약을 고르면 먼저 고른 것이 꺼집니다.";
+
+    public const string PotionRules = PotionChoice + " 세이람의 영약은 15분짜리라 그만큼만 계산합니다.";
 
     public const string PotionSource =
         "스탯창의 공격력(마력), 데미지, 보공, 크뎀에 물약 효과를 더해 계산했습니다. 공격력%는 받아 올 수 없어 80%로 잡았습니다. 물약 하나로는 데미지가 대개 1~4%(세이람의 영약은 7~9%)만 올라서, 필요한 전투력 숫자가 그대로일 수 있습니다.\n"
@@ -21,9 +24,10 @@ public static class BossCutText
 
     public const string Rate = "배율은 내 데미지가 그 보스에게 몇 배로 들어가는지입니다. 필요한 전투력에 이미 반영했습니다.";
 
-    /// <summary>예상 DPS(<see cref="BossCutModel.DpsText"/>) 옆의 도움말.</summary>
+    /// <summary>실전 예상 DPS(<see cref="BossCutModel.DpsText"/>) 옆의 도움말.</summary>
     public const string Dps =
         "물약 없이, 데미지가 깎이거나 늘지 않고 들어갈 때(배율 1)의 전투 평균입니다. 혼자 잡은 기록에 맞춘 어림값이라 직업, HEXA, 조작의 차이는 반영되지 않습니다.\n"
+        + "보스를 피하고 쫓는 시간까지 든 평균이라 허수아비나 연무장에서 잰 값보다 낮게 나옵니다.\n"
         + "보스마다 레벨, 방어율, 포스 배율을 곱해야 그 보스에게 넣는 DPS입니다.";
 
     public const string Ample = "넉넉함: 혼자 잡을 수 있음";
