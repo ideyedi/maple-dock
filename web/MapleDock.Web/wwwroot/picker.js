@@ -31,14 +31,14 @@ export const find = label => characters.find(character => character.label === la
 /** 마지막으로 연 캐릭터. */
 export const openedCharacter = () => find(active);
 
-/** 사이드바 위에 보일 캐릭터. 고르기 화면에서는 데스크톱처럼 숨긴 캐릭터를 빼고 보던 캐릭터, 즐겨찾기, 첫 캐릭터 차례로 찾는다. */
+/** 사이드바 위에 보일 캐릭터. 고르기 화면에서는 숨긴 것을 빼고 보던 캐릭터, 즐겨찾기, 첫 캐릭터 차례로 찾는다. */
 export function activeCharacter() {
     const opened = openedCharacter();
     if (opened && (picker.hidden || !isHidden(opened))) return opened;
     return mainCharacter() ?? characters.find(character => !isHidden(character));
 }
 
-/** 서버가 그린 월드 목록과 카드를 놓는다. 카드에는 번호가 적혀 있고, 그 자리의 ocid 와 이름표가 그 캐릭터의 것이다. given.from 번부터는 닉네임으로 추가한 캐릭터다. main 은 직업의 주스탯이고, 급을 셀 기준이 없는 직업이면 없다. */
+/** 서버가 그린 월드 목록과 카드를 놓는다. 카드의 번호로 ocid 와 이름표를 찾고, given.from 번부터는 닉네임으로 추가한 캐릭터다. main 은 직업의 주스탯이고, 급을 셀 기준이 없으면 없다. */
 export function fill(content, ocids, labels, given) {
     added = given;
     characters = [...content.querySelectorAll(".card")].map(card => {
@@ -177,8 +177,17 @@ export function press(button) {
             break;
     }
     saveChoices(choices);
+    const cards = picker.querySelector(".shown"), { top } = cards.getBoundingClientRect();
     update();
-    // 이어서 숨길 수 있게 그 자리에 온 카드로 초점을 옮긴다. 남은 카드가 없으면 펼치는 줄로, 그것도 없으면 누른 버튼이나 제목에 둔다.
+    // 휴대폰 폭에서는 숨긴 수가 생기면 제목이 두 줄이 된다.
+    window.scrollBy(0, cards.getBoundingClientRect().top - top);
+    if (button.dataset.action === "toggle-hidden" && showsHidden) {
+        const note = element("hidden-part").firstElementChild;
+        note.focus({ preventScroll: true });
+        note.scrollIntoView();
+        return undefined;
+    }
+    // 이어서 숨길 수 있게 그 자리에 온 카드로 초점을 옮긴다. 남은 카드가 없으면 펼치는 버튼으로, 그것도 없으면 누른 버튼이나 제목에 둔다.
     const targets = button.dataset.action === "hide" ? [next?.querySelector(".hide"), picker.querySelector(".hidden-toggle"), button, picker.querySelector("h2")] : [button];
     targets.find(target => target?.checkVisibility()).focus({ preventScroll: true });
     return undefined;
@@ -219,12 +228,12 @@ export function update() {
 
     for (const character of characters) character.card.remove();
     picker.querySelector(".shown").append(...shown.map(character => character.card));
-    const hiddenCards = picker.querySelector(".hidden-cards");
-    hiddenCards.append(...hidden.map(character => character.card));
-    hiddenCards.hidden = !showsHidden;
+    picker.querySelector(".hidden-cards").append(...hidden.map(character => character.card));
+    element("hidden-part").hidden = !showsHidden || hidden.length === 0;
     const toggle = picker.querySelector(".hidden-toggle");
     toggle.hidden = hidden.length === 0;
-    toggle.textContent = `숨긴 캐릭터 ${hidden.length}명 ${showsHidden ? "접기" : "펼치기"}`;
+    toggle.textContent = `숨김 ${hidden.length}명${showsHidden ? " 접기" : ""}`;
+    toggle.ariaExpanded = showsHidden;
 
     for (const character of [...shown, ...hidden]) {
         const { label, name, card } = character;

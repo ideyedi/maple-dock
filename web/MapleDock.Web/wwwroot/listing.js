@@ -8,6 +8,9 @@ import { fieldsOf, noteOf } from "./tooltip.js";
 const PAUSE = 250;
 const NO_IMAGE = "클립보드에 그림이 없습니다. 장비 설명 창을 캡처해 복사한 뒤 다시 붙여넣어 주세요.";
 
+/** 키보드가 없는 기기에는 Ctrl+V 를 알리지 않는다. */
+const isTouch = () => matchMedia("(hover: none)").matches;
+
 const screen = document.getElementById("listing");
 const find = selector => screen.querySelector(selector);
 const [status, result, canvas, file, form] = [".listing-status", ".listing-result", "canvas", "input[type=file]", "form"].map(find);
@@ -24,6 +27,7 @@ let followed;
 let reading, grading, timer;
 
 export function open() {
+    if (isTouch()) find("[aria-label=캡처] span").textContent = "붙여넣기를 누르거나 캡처를 고르세요.";
     show();
     find("h2").focus({ preventScroll: true });
 }
@@ -151,7 +155,7 @@ async function read(image) {
 /** 버튼으로 붙여넣는다. 브라우저가 클립보드를 읽어도 되는지 물을 수 있다. */
 async function paste() {
     if (!navigator.clipboard?.read) {
-        status.textContent = "이 브라우저에서는 붙여넣기 버튼을 쓸 수 없습니다. Ctrl+V(Mac은 ⌘V)나 캡처 고르기를 써 주세요.";
+        status.textContent = `이 브라우저에서는 붙여넣기 버튼을 쓸 수 없습니다. ${isTouch() ? "" : "Ctrl+V(Mac은 ⌘V)나 "}캡처 고르기를 써 주세요.`;
         return;
     }
     try {
@@ -164,7 +168,7 @@ async function paste() {
         }
         status.textContent = NO_IMAGE;
     } catch (error) {
-        status.textContent = error.name === "NotAllowedError" ? "브라우저가 클립보드를 읽지 못하게 막았습니다. 이 사이트에 허용하거나 Ctrl+V(Mac은 ⌘V)로 붙여넣어 주세요." : NO_IMAGE;
+        status.textContent = error.name === "NotAllowedError" ? `브라우저가 클립보드를 읽지 못하게 막았습니다. 이 사이트에 허용하거나 ${isTouch() ? "캡처 고르기를 써" : "Ctrl+V(Mac은 ⌘V)로 붙여넣어"} 주세요.` : NO_IMAGE;
     }
 }
 
@@ -174,8 +178,10 @@ screen.addEventListener("click", event => {
     if (button.dataset.act === "paste") paste();
     if (button.dataset.act === "pick") file.click();
     if (button.dataset.main) follow(button);
-    if (button.dataset.kind) {
+    if (button.dataset.kind && button.dataset.kind !== kind) {
         ({ kind } = button.dataset);
+        // 앞의 안내는 바꾸기 전의 칸에 관한 것이다. 읽는 중이라는 말은 남긴다.
+        if (!form.ariaBusy) status.textContent = "";
         update();
         grade(0);
     }
