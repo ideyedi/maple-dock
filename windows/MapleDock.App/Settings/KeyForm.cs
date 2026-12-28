@@ -22,7 +22,6 @@ internal sealed partial class KeyForm(ApiAccess access, string? error = null) : 
 
     public bool HasKey => access.KeyState == KeyState.Ready;
     public string Prompt => HasKey ? "새 키로 바꾸기" : "발급받은 키 붙여 넣기";
-    public string StorageNotice => "키는 이 기기에 암호화해 저장합니다. 이 기기의 다른 사용자는 읽을 수 없지만, 같은 사용자로 실행되는 다른 프로그램은 읽을 수 있습니다.";
 
     /// <summary>넥슨 Open API 의 애플리케이션 등록.</summary>
     public Uri IssueAddress { get; } = new("https://openapi.nexon.com/ko/my-application/create-app/");

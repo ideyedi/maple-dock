@@ -15,9 +15,12 @@
         <TextBlock Classes="secondary" TextWrapping="Wrap" Text="키를 발급받은 넥슨 계정의 캐릭터를 불러옵니다" />
       </StackPanel>
       <StackPanel Spacing="8">
-        <Grid Classes="step" ColumnDefinitions="24,*">
-          <TextBlock Classes="secondary number" Text="1" />
-          <TextBlock Grid.Column="1" Text="넥슨 Open API에 로그인합니다" />
+        <Grid Classes="step" ColumnDefinitions="24,*,Auto">
+          <TextBlock Classes="secondary number" Text="1" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Text="넥슨 Open API에 로그인합니다" VerticalAlignment="Center" />
+          <!-- 링크지만 이 화면의 첫 걸음이라 버튼 모양으로 보인다. -->
+          <HyperlinkButton x:Name="IssueButton" Grid.Column="2" Theme="{StaticResource {x:Type Button}}" Content="키 발급받기" NavigateUri="{Binding IssueAddress}"
+                           FontSize="13" Padding="12,6" />
         </Grid>
         <Grid Classes="step" ColumnDefinitions="24,*">
           <TextBlock Classes="secondary number" Text="2" />
@@ -33,11 +36,8 @@
         </Grid>
       </StackPanel>
       <StackPanel Spacing="12">
-        <!-- 링크지만 이 화면의 첫 걸음이라 버튼 모양으로 보인다. -->
-        <HyperlinkButton x:Name="IssueButton" Theme="{StaticResource {x:Type Button}}" Content="키 발급받기" NavigateUri="{Binding IssueAddress}"
-                         FontSize="13" Padding="12,6" />
         <settings:KeyInput />
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding StorageNotice}" />
+        <settings:KeyNotice Foreground="{StaticResource MutedBrush}" FontSize="12" />
       </StackPanel>
     </StackPanel>
   </ScrollViewer>
