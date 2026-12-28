@@ -107,7 +107,7 @@ function matches({ responses: { basic } }, name, level) {
 
 /** 보던 것과 남겨 둔 것을 모두 버리고 기록 채우기도 멈춘다. */
 export function close() {
-    loaded.growth?.forget();
+    (loaded.growth ?? loaded.history)?.forget();
     drop();
     seen.clear();
     schedules.clear();
@@ -463,9 +463,11 @@ function show(content) {
         // 일정을 열 때 받는다. 받지 못해도 이름의 첫 글자가 남아 알리지 않는다.
         import("./faces.js").then(({ watchFaces }) => watchFaces(schedule), () => {});
     }
-    if (page === "growth") loaded.growth.watchGrowth(content, panel(page).firstElementChild, { ocid: view.ocid, basic: view.responses.basic.body, onRejectedKey: view.onRejectedKey, ...growthHandlers });
-    if (page === "history") loaded.history.watchHistory(content, panel(page).firstElementChild);
-    if (page in MODULES) loaded.day?.forgetDates();
+    if (page in MODULES) {
+        const watch = page === "growth" ? loaded.growth.watchGrowth : loaded.history.watchHistory;
+        watch(content, panel(page).firstElementChild, { ocid: view.ocid, basic: view.responses.basic.body, onRejectedKey: view.onRejectedKey, ...growthHandlers });
+        loaded.day?.forgetDates();
+    }
     // 장비 조각에는 없다. 장비만 센 수로 줄어들지 않게 한다.
     if ("urgent" in content.dataset) view.urgent = Number(content.dataset.urgent);
     const scroll = panel(page).querySelector(".scroll"), scrolled = scroll?.scrollTop;

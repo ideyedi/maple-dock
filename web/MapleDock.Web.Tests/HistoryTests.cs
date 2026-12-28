@@ -231,6 +231,22 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
     }
 
     [Fact]
+    public async Task 가장_최근_날이_빠졌으면_그날만_받는_버튼을_둔다()
+    {
+        var name = Latest.AddDays(1) == GameDate.Containing(DateTimeOffset.UtcNow) ? "어제" : Latest.LongText();
+        var (_, lacking) = await PostDays(Day(1), Day(2));
+        Assert.Contains($">{name} 기록이 없습니다<", lacking);
+        Assert.Contains($"data-date=\"{Latest}\" data-calls=\"3\">{name} 기록 받기 · 호출 3건 이상<", lacking);
+        // 받았거나, 서버에 기록이 없다고 적어 두었거나, 앞의 날만 비었으면 알리지 않는다.
+        var absent = new JsonObject { ["date"] = Latest.ToString(), ["absent"] = true };
+        foreach (var days in new JsonObject[][] { [Day(0), Day(2)], [absent, Day(1)], [] })
+        {
+            var (_, text) = await PostDays(days);
+            Assert.DoesNotContain("data-part=\"receive\"", text);
+        }
+    }
+
+    [Fact]
     public async Task 앞의_날을_뺐으면_알린다()
     {
         const string cut = "기록이 많아 최근 3일만 보입니다.";
@@ -257,10 +273,11 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
             Assert.Contains($"\"{expected}\"", desktop);
             if (expected != "적용 프리셋") Assert.Contains($">{expected}<", text);
         }
-        foreach (var expected in new[] { "저장된 과거 기록이 없습니다", "성장 화면에서 기록 채우기를 누르면 날짜별 변화가 나옵니다." })
+        // 데스크톱은 기록을 지우지 않아, 지워진다는 글은 웹에만 있다.
+        foreach (var (expected, added) in new[] { ("저장된 과거 기록이 없습니다", ""), ("성장 화면에서 기록 채우기를 누르면 날짜별 변화가 나옵니다.", "\n받은 지 30일이 지난 기록은 지워집니다.") })
         {
             Assert.Contains($"\"{expected}\"", desktop);
-            Assert.Contains($">{expected}<", empty);
+            Assert.Contains($">{expected}{added}<", empty);
         }
         Assert.Contains("$\"기록 {all.Count}일 중 달라진 날 {changed}일\"", desktop);
         Assert.Contains(">기록 2일 중 달라진 날 1일<", text);

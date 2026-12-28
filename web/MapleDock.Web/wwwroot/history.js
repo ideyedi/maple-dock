@@ -1,17 +1,21 @@
-// 기록 탭의 화면. 서버가 전체와 프리셋마다의 모든 날을 그려 두고, 여기서는 고른 것을 필요한 만큼만 보인다.
-export { readHistory as read } from "./records.js";
+// 기록 탭의 화면. 서버가 전체와 프리셋마다의 모든 날을 그려 두고, 여기서는 고른 것을 필요한 만큼만 보인다. 가장 최근 날이 빠졌으면 그 하루를 받는다. 받기는 records.js 가 맡는다.
+import { limitText } from "./nexon.js";
+import { currentFill, fill, noticeOf } from "./records.js";
+export { forget, readHistory as read } from "./records.js";
 
 /** 줄을 한꺼번에 다 보이면 몇 년치 기록에서 느리다. 데스크톱의 HistoryModel.PageSize 와 같다. */
 const PAGE = 60;
 
-/** 화면을 붙이기 전에 부른다. 고른 것과 보이던 줄 수, 펼친 스탯, 초점은 앞의 화면(previous)에서 옮긴다. */
-export function watchHistory(content, previous) {
+/** 화면을 붙이기 전에 부른다. 고른 것과 보이던 줄 수, 펼친 스탯, 초점은 앞의 화면(previous)에서 옮긴다. source 는 빠진 하루를 받는 데 쓰는 것 { ocid, basic, …records.js 의 fill 에 넘길 handlers } 이다. */
+export function watchHistory(content, previous, source) {
     const changedOnly = content.querySelector(".check input");
     // 기록이 없으면 안내뿐이다.
     if (!changedOnly) return;
     const views = [...content.querySelectorAll("[data-view]")].map(part => ({ part, preset: part.dataset.view }));
     const buttons = [...content.querySelectorAll("[data-preset]")];
     const more = content.querySelector(".more-days");
+    const receiving = content.querySelector("[data-part=receive]");
+    if (receiving) watchLacking(receiving, content.querySelector("[data-part=lacking]"), source);
     const kept = previous && pressedIn(previous);
     let preset = buttons.some(button => button.dataset.preset === kept) ? kept : "";
     let shown = Number(previous?.dataset.shown ?? PAGE);
@@ -65,6 +69,31 @@ export function watchHistory(content, previous) {
     if (held) queueMicrotask(() => (sameAs(content, held) ?? changedOnly).focus({ preventScroll: true }));
 }
 
+/** 빠진 가장 최근 날을 받는 버튼과 그 옆의 상태. 다 받으면 화면을 다시 그려 이 줄이 사라진다. */
+function watchLacking(button, status, { ocid, basic, ...handlers }) {
+    const { date, calls } = button.dataset, lacking = status.textContent;
+    const show = () => {
+        const filling = currentFill(), isMine = filling?.ocid === ocid && filling.date === date;
+        // disabled 로 끄면 초점을 잃는다.
+        button.ariaDisabled = isMine ? "true" : null;
+        status.textContent = isMine ? "기록을 받는 중입니다" : noticeOf(ocid, date) || lacking + limitText(1, Number(calls));
+    };
+    button.addEventListener("click", async () => {
+        if (button.ariaDisabled) return;
+        if (currentFill()) {
+            status.textContent = "다른 기록을 채우는 중입니다. 끝난 뒤 다시 눌러 주세요.";
+            return;
+        }
+        const done = fill({ ocid, basic, date }, handlers);
+        show();
+        await done;
+        // 받고 나서 다시 그리지 못했으면 이 줄이 남는다. 기록이 없다고 하지 않는다.
+        if (noticeOf(ocid, date)) show();
+        else status.textContent = "기록을 받았습니다";
+    });
+    show();
+}
+
 /** 달라진 스탯 "STR;40,000 → 40,500;+500|…" 의 목록. */
 function listOf(stats) {
     const list = document.createElement("ul");
@@ -83,8 +112,10 @@ const pressedIn = content => content.querySelector("[data-preset][aria-pressed=t
 function sameAs(content, held) {
     if ("preset" in held.dataset) return content.querySelector(`[data-preset="${held.dataset.preset}"]`);
     if (held.matches(".more-days")) return content.querySelector(".more-days:not([hidden])");
-    // "이날 보기" 나 펼치는 글자이거나, "이전 기록 더 보기" 뒤에 초점을 받은 줄이다.
-    const day = held.closest(".days > li")?.querySelector("[data-day]").dataset.day;
+    const receiving = held.matches("[data-part=receive]") && content.querySelector("[data-part=receive]");
+    if (receiving) return receiving;
+    // "이날 보기" 나 펼치는 글자이거나, "이전 기록 더 보기" 뒤에 초점을 받은 줄이다. 빠진 하루를 받은 버튼이었으면 새로 생긴 그날의 줄로 간다.
+    const day = held.dataset.date ?? held.closest(".days > li")?.querySelector("[data-day]").dataset.day;
     const button = [...content.querySelectorAll(`[data-day="${day}"]`)].find(button => button.checkVisibility());
     if (!button || held.matches("[data-day]")) return button;
     const row = button.closest("li");
