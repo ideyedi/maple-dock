@@ -25,8 +25,14 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     /// <summary>골라 보는 조건에 맞는 날. 이 가운데 앞의 <see cref="shown"/> 개를 보인다.</summary>
     private IReadOnlyList<DayRowModel> matching = [];
     private int shown = PageSize;
-    // 마지막으로 읽었을 때의 기록과 날짜. 없는 날로 적은 것을 믿는 기간이 있어 날짜가 바뀌어도 다시 읽는다.
-    private (int Revision, GameDate Today)? loaded;
+    // 마지막으로 읽었을 때의 기록과 날짜. 없는 날로 적은 것을 믿는 기간이 있어 날짜가 바뀌어도, 새로 조회할 수 있는 날이 생겨도(02:00) 다시 읽는다.
+    private (int Revision, GameDate Today, GameDate Last)? loaded;
+    /// <summary>조회할 수 있는 가장 최근 날을 받는 계획. 받았거나 서버에 없는 날이거나 기록이 하나도 없으면 null.</summary>
+    private BackfillPlan? lacking;
+    /// <summary>받고 있지 않을 때 보일 알림.</summary>
+    private string lackingNotice = "";
+    /// <summary>채우기가 끝난 뒤의 다시 읽기.</summary>
+    private Task reloading = Task.CompletedTask;
 
     public PresetChoice Presets { get; }
 
@@ -74,6 +80,13 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string? MissingText { get; private set; }
 
+    /// <summary>가장 최근 날의 기록이 빠졌다는 알림이나 그날을 받는 상태. 빠지지 않았으면 null.</summary>
+    [ObservableProperty]
+    public partial string? LackingText { get; private set; }
+
+    [ObservableProperty]
+    public partial string ReceiveText { get; private set; } = "";
+
     public HistoryModel(string ocid, SnapshotStore store, BackfillRunner runner, Action<GameDate> openDay)
     {
         this.ocid = ocid;
@@ -89,23 +102,26 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     }
 
     /// <summary>탭을 열 때마다 부른다. 읽은 뒤로 달라진 기록이 없으면 보이던 줄을 그대로 둔다. 새로 만들면 모든 줄을 두 번 그린다.</summary>
-    /// <param name="today">null 이면 지금 날짜.</param>
-    public async Task LoadAsync(GameDate? today = null)
+    /// <param name="now">null 이면 지금.</param>
+    public async Task LoadAsync(DateTimeOffset? now = null)
     {
+        var at = now ?? DateTimeOffset.UtcNow;
         // 읽는 사이에 쓴 기록은 다음에 열 때 읽도록, 읽기 전의 수를 적어 둔다.
-        var current = (store.RecordRevision, Today: today ?? GameDate.Containing(DateTimeOffset.UtcNow));
+        var current = (store.RecordRevision, Today: GameDate.Containing(at), Last: GameDate.LatestRecorded(at));
         if (loaded == current) return;
         try
         {
             IsRebuilding = await store.IsRebuildingAsync(ocid);
             var days = await store.DayLogsAsync(ocid);
             var details = await store.PowerDetailDaysAsync(ocid, current.Today);
+            var latest = await store.BackfillPlanAsync(ocid, current.Last, current.Last, current.Today);
             // 읽기가 겹쳐도 보이는 줄과 loaded 가 어긋나지 않게 기다린 뒤에 한꺼번에 바꾼다.
             (logs, missing) = (days, details);
             IsEmpty = logs.Count == 0;
             HasRows = logs.Count > 0;
             Presets.Update(PresetPower.Choices(logs.Select(log => log.Record)));
             ApplyPreset();
+            ApplyLacking(latest, current.Today);
             Error = null;
             loaded = current;
         }
@@ -119,6 +135,8 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
             HasRows = false;
             Summary = null;
             IsFilteredEmpty = false;
+            lacking = null;
+            SyncLacking();
         }
         finally
         {
@@ -134,6 +152,16 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     {
         shown = PageSize;
         ApplyFilter();
+    }
+
+    private bool CanReceive => lacking is not null && runner.CanStart;
+
+    /// <summary>빠진 가장 최근 날만 받는다. 줄을 다시 놓을 때까지 기다려야 그 뒤에 초점을 옮길 수 있다.</summary>
+    [RelayCommand(CanExecute = nameof(CanReceive))]
+    private async Task Receive()
+    {
+        await runner.Start(lacking!, ocid);
+        await reloading;
     }
 
     [RelayCommand]
@@ -170,11 +198,36 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
         MoreText = HasMore ? $"이전 기록 더 보기 ({matching.Count - shown}일 남음)" : "";
     }
 
-    private async void OnRunnerChanged(object? sender, PropertyChangedEventArgs change)
+    private void ApplyLacking(BackfillPlan latest, GameDate today)
     {
-        if (change.PropertyName == nameof(BackfillRunner.Run) && runner.Run is null)
-        {
-            await LoadAsync();
-        }
+        lacking = logs.Count > 0 && latest.Days.Count > 0 ? latest : null;
+        // 02:00 전에는 그저께가 가장 최근 날이다.
+        var name = latest.Last.AddDays(1) == today ? "어제" : latest.Last.LongText();
+        ReceiveText = $"{name} 기록 받기 · 호출 {latest.CallCount}건 이상";
+        // 받다가 끊기면 온 것까지만 저장돼 그날의 줄이 이미 있을 수 있다.
+        lackingNotice = name + (logs.Any(log => log.Record.Date == latest.Last) ? " 기록을 다 받지 못했습니다" : " 기록이 없습니다");
+        SyncLacking();
+    }
+
+    private void SyncLacking()
+    {
+        LackingText = lacking is null ? null
+            : runner.Run is { } run ? run.Ocid == ocid && run.Plan.OnlyDay == lacking.Last ? "기록을 받는 중입니다" : "다른 기록을 채우는 중입니다"
+            : runner.Notice is { } notice && notice.Ocid == ocid && notice.OnlyDay == lacking.Last ? notice.Text
+            : lackingNotice;
+        ReceiveCommand.NotifyCanExecuteChanged();
+    }
+
+    private void OnRunnerChanged(object? sender, PropertyChangedEventArgs change)
+    {
+        // 끝나면 다시 읽은 뒤에 한 번에 바꾼다. 받은 날이 없다는 글이 잠깐 보이지 않게 한다.
+        if (change.PropertyName == nameof(BackfillRunner.Run) && runner.Run is null) reloading = ReloadAsync();
+        else SyncLacking();
+    }
+
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+        SyncLacking();
     }
 }

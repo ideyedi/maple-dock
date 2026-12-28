@@ -158,7 +158,7 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
     [RelayCommand]
     private void StartBackfill()
     {
-        if (Plan is { IsEmpty: false } plan) runner.Start(plan, ocid);
+        if (Plan is { IsEmpty: false } plan) _ = runner.Start(plan, ocid);
     }
 
     [RelayCommand]
@@ -236,7 +236,8 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
 
     private void UpdateNotice()
     {
-        Notice = Error ?? (runner.Notice is { } notice && notice.Ocid == ocid ? notice.Text : null);
+        // 기록 탭에서 하루만 받은 결과는 그 탭에 적는다.
+        Notice = Error ?? (runner.Notice is { } notice && notice.Ocid == ocid && notice.OnlyDay == Plan?.OnlyDay ? notice.Text : null);
     }
 
     private void SyncRunnerState()

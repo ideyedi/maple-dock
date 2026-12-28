@@ -128,9 +128,9 @@ public class HistoryModelTests : StoreTests
         await store.MarkAbsentAsync("a", First, today);
         var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
         using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
-        await model.LoadAsync(today.AddDays(29));
+        await model.LoadAsync(today.AddDays(29).Start);
         Assert.StartsWith("1일은 심볼·HEXA 기록을", model.MissingText);
-        await model.LoadAsync(today.AddDays(30));
+        await model.LoadAsync(today.AddDays(30).Start);
         Assert.StartsWith("2일은 심볼·HEXA 기록을", model.MissingText);
     }
 
@@ -310,7 +310,7 @@ public class HistoryModelTests : StoreTests
         using var model = new GrowthModel("a", null, store, runner, app.Access);
         await model.LoadAsync();
         Assert.True(model.IsEmpty);
-        runner.Start(model.Plan!, "b");
+        _ = runner.Start(model.Plan!, "b");
         Assert.Equal((false, true), (model.IsEmpty, model.IsBackfillingOther));
         runner.Stop();
         answer.Set();
@@ -330,6 +330,186 @@ public class HistoryModelTests : StoreTests
         Assert.Equal((null, null), (model.Rows![1].PowerChange, model.Rows[1].CauseText));
         Assert.Equal(("+200 (+20.0%)", "전투력은 26.10.1 기록과 비교"), (model.Rows[0].PowerChange, model.Rows[0].GapText));
         Assert.False(model.Presets.HasChoice);
+    }
+
+    /// <summary>지금 조회할 수 있는 가장 최근 날과, 그날이 어제인 때.</summary>
+    private static (GameDate Last, DateTimeOffset Now) Latest()
+    {
+        var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
+        return (last, last.AddDays(1).Start.AddHours(12));
+    }
+
+    /// <summary>하루치 기록. 날짜마다 전투력이 다르다.</summary>
+    private static (int, string) Day(Uri address) => (200, address.Resource() switch
+    {
+        "basic" => """{"character_level":270,"character_exp_rate":"10.000"}""",
+        "stat" => $$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{address.Query("date")!.Replace("-", "")}}"}]}""",
+        "item-equipment" => """{"preset_no":1,"item_equipment":[]}""",
+        _ => "{}",
+    });
+
+    /// <summary>심볼·HEXA 를 받지 않은 기록.</summary>
+    private static async Task Fill(SnapshotStore store, params GameDate[] days)
+    {
+        var loader = Loader(new StubTransport(Day), store);
+        foreach (var day in days)
+        {
+            await loader.LoadRecordAsync(CharacterResource.Basic, "a", day, cancellation: Cancellation);
+            await loader.LoadRecordAsync(CharacterResource.Stat, "a", day, cancellation: Cancellation);
+            await loader.LoadRecordAsync(CharacterResource.ItemEquipment, "a", day, cancellation: Cancellation);
+        }
+    }
+
+    [Fact]
+    public async Task 가장_최근_날이_빠졌으면_그_하루와_견줄_앞_기록까지만_받는다()
+    {
+        var store = Open();
+        var (last, now) = Latest();
+        // 앞 기록이 바로 앞날이 아니고, 더 앞의 날에도 받지 않은 것이 남아 있다.
+        await Fill(store, last.AddDays(-9), last.AddDays(-6), last.AddDays(-3));
+        var server = new StubTransport(Day);
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), server);
+        await app.Access.LoadAsync();
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync(now);
+        Assert.Equal(("어제 기록이 없습니다", "어제 기록 받기 · 호출 3건 이상", true), (model.LackingText, model.ReceiveText, model.ReceiveCommand.CanExecute(null)));
+        Assert.Empty(server.Requests);
+
+        await model.ReceiveCommand.ExecuteAsync(null);
+        Assert.Equal(
+            [
+                $"{last} basic", $"{last} stat", $"{last} item-equipment", $"{last} symbol-equipment", $"{last} hexamatrix", $"{last} hexamatrix-stat",
+                $"{last.AddDays(-3)} symbol-equipment", $"{last.AddDays(-3)} hexamatrix", $"{last.AddDays(-3)} hexamatrix-stat",
+            ],
+            server.Requests.Select(request => $"{request.Address.Query("date")} {request.Address.Resource()}"));
+        Assert.Equal((null, last, false), (model.LackingText, model.Rows![0].Date, model.ReceiveCommand.CanExecute(null)));
+    }
+
+    [Fact]
+    public async Task 두_시_전에는_그저께를_날짜로_적고_두_시가_되면_어제로_바꾼다()
+    {
+        var store = Open();
+        await Fill(store, First);
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        var two = First.AddDays(3).Start.AddHours(2);
+        await model.LoadAsync(two.AddMinutes(-1));
+        Assert.Equal(("2026년 10월 2일 (금) 기록이 없습니다", "2026년 10월 2일 (금) 기록 받기 · 호출 3건 이상"), (model.LackingText, model.ReceiveText));
+        // 키가 없으면 받을 수 없다.
+        Assert.False(model.ReceiveCommand.CanExecute(null));
+        await model.LoadAsync(two);
+        Assert.Equal("어제 기록이 없습니다", model.LackingText);
+    }
+
+    [Fact]
+    public async Task 가장_최근_날이_빠지지_않았거나_기록이_없으면_알리지_않는다()
+    {
+        var store = Open();
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        var now = First.AddDays(3).Start.AddHours(12);
+        await model.LoadAsync(now);
+        Assert.Equal((true, null), (model.IsEmpty, model.LackingText));
+
+        // 앞의 날만 비었다.
+        await Fill(store, First, First.AddDays(2));
+        await model.LoadAsync(now);
+        Assert.Null(model.LackingText);
+
+        // 서버에 기록이 없는 날로 적어 두었다.
+        await store.MarkAbsentAsync("a", First.AddDays(3), First.AddDays(4));
+        await model.LoadAsync(now.AddDays(1));
+        Assert.Null(model.LackingText);
+        await model.LoadAsync(now.AddDays(2));
+        Assert.Equal("어제 기록이 없습니다", model.LackingText);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("OPENAPI00009", 1000, "아직 서버에 기록이 없습니다. 잠시 뒤 다시 받아 주세요.")]
+    [InlineData("OPENAPI00010", 1000, "넥슨 점검 중입니다.")]
+    [InlineData("OPENAPI00010", 0, "새로고침에 쓸 몫을 남기고 오늘의 호출을 다 썼습니다. 내일 다시 받을 수 있습니다.")]
+    public async Task 하루를_받지_못하면_까닭을_적고_다시_받을_수_있다(string code, int perDay, string text)
+    {
+        var store = Open();
+        var (last, now) = Latest();
+        await Fill(store, last.AddDays(-1));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), new StubTransport(400, Stub.Error(code)));
+        app.Access.Apply(new CallLimits(1000, perDay));
+        await app.Access.LoadAsync();
+        var runner = new BackfillRunner(app.Access, store);
+        using var model = new HistoryModel("a", store, runner, _ => { });
+        using var other = new HistoryModel("b", store, runner, _ => { });
+        using var growth = new GrowthModel("a", null, store, runner, app.Access);
+        await growth.LoadAsync();
+        await model.LoadAsync(now);
+        await model.ReceiveCommand.ExecuteAsync(null);
+        Assert.Equal((text, true), (model.LackingText, model.ReceiveCommand.CanExecute(null)));
+        Assert.Null(other.LackingText);
+        await growth.LoadAsync();
+        Assert.Null(growth.Notice);
+    }
+
+    [AvaloniaFact]
+    public async Task 받는_중에_키를_지우면_늦게_온_것을_저장하지_않고_이어서_받으라고_하지_않는다()
+    {
+        using var asked = new ManualResetEventSlim();
+        using var answer = new ManualResetEventSlim();
+        var store = Open();
+        var (last, now) = Latest();
+        await Fill(store, last.AddDays(-1));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), new StubTransport(address =>
+        {
+            if (address.Resource() == "stat")
+            {
+                asked.Set();
+                Assert.True(answer.Wait(TimeSpan.FromSeconds(5), Cancellation));
+            }
+            return Day(address);
+        }));
+        await app.Access.LoadAsync();
+        var runner = new BackfillRunner(app.Access, store);
+        using var model = new HistoryModel("a", store, runner, _ => { });
+        await model.LoadAsync(now);
+        var receiving = model.ReceiveCommand.ExecuteAsync(null);
+        Assert.Equal(("기록을 받는 중입니다", false), (model.LackingText, model.ReceiveCommand.CanExecute(null)));
+        Assert.True(await Task.Run(() => asked.Wait(TimeSpan.FromSeconds(5), Cancellation), Cancellation));
+        await app.Access.DeleteKeyAsync();
+        answer.Set();
+        await receiving;
+
+        // 먼저 온 기본 정보만 남아 있다.
+        Assert.Equal((null, 2), (runner.Notice, (await store.BackfillPlanAsync("a", last, last)).CallCount));
+        Assert.EndsWith(" 기록을 다 받지 못했습니다", model.LackingText);
+        Assert.False(model.ReceiveCommand.CanExecute(null));
+    }
+
+    [AvaloniaFact]
+    public async Task 받는_중에_다른_캐릭터를_열면_그쪽에는_받는_중이라고_하지_않고_받은_것은_제_캐릭터에_남는다()
+    {
+        using var answer = new ManualResetEventSlim();
+        var store = Open();
+        var (last, now) = Latest();
+        await Fill(store, last.AddDays(-1));
+        await store.SaveRecordAsync(Stub.Utf8("{}"), CharacterResource.Basic, "b", last.AddDays(-1));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), new StubTransport(address =>
+        {
+            Assert.True(answer.Wait(TimeSpan.FromSeconds(5), Cancellation));
+            return Day(address);
+        }));
+        await app.Access.LoadAsync();
+        var runner = new BackfillRunner(app.Access, store);
+        var first = new HistoryModel("a", store, runner, _ => { });
+        await first.LoadAsync(now);
+        var receiving = first.ReceiveCommand.ExecuteAsync(null);
+        first.Dispose();
+        using var model = new HistoryModel("b", store, runner, _ => { });
+        await model.LoadAsync(now);
+        Assert.Equal(("다른 기록을 채우는 중입니다", false), (model.LackingText, model.ReceiveCommand.CanExecute(null)));
+        answer.Set();
+        await receiving;
+        for (var i = 0; i < 300 && model.LackingText != "어제 기록이 없습니다"; i++) await Task.Delay(10, Cancellation);
+        Assert.True(model.ReceiveCommand.CanExecute(null));
+        Assert.Equal((0, 3), ((await store.BackfillPlanAsync("a", last, last)).Days.Count, (await store.BackfillPlanAsync("b", last, last)).CallCount));
     }
 
     /// <summary>하루치 스탯과 장비 하나를 넣는다.</summary>

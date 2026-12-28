@@ -30,21 +30,6 @@
       <Setter Property="Grid.ColumnSpan" Value="2" />
       <Setter Property="Grid.Row" Value="1" />
     </Style>
-    <!-- 누르면 아래를 펼치는 글자. 펼치면 화살표가 아래를 본다. -->
-    <Style Selector="ToggleButton.disclosure">
-      <Setter Property="Padding" Value="0,2" />
-    </Style>
-    <Style Selector="ToggleButton.disclosure /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="Foreground" Value="{StaticResource SecondaryBrush}" />
-    </Style>
-    <Style Selector="ToggleButton.disclosure:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
-    </Style>
-    <Style Selector="ToggleButton.disclosure:checked shared|LineIcon">
-      <Setter Property="RenderTransform" Value="rotate(90deg)" />
-    </Style>
   </UserControl.Styles>
   <Grid>
     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Spacing="8"
@@ -56,7 +41,13 @@
     <ContentControl Content="{x:Static shared:Guide.Rebuilding}" IsVisible="{Binding IsRebuilding}" />
 
     <ScrollViewer IsVisible="{Binding HasRows}">
-      <StackPanel Margin="16" Spacing="12">
+      <StackPanel Margin="16" Spacing="12" shared:FocusKeeper.IsGroup="True">
+        <!-- 가장 최근 날이 빠졌으면 그 하루만 받는다. 좁으면 버튼이 아랫줄로 넘어간다. -->
+        <WrapPanel x:Name="Lacking" ItemSpacing="12" LineSpacing="8" IsVisible="{Binding LackingText, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Classes="secondary number" Text="{Binding LackingText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Content="{Binding ReceiveText}" Command="{Binding ReceiveCommand}" />
+        </WrapPanel>
+
         <shared:PresetChoiceView DataContext="{Binding Presets}" />
 
         <!-- 기록이 있는 기간에 전투력이 무엇 때문에 얼마나 달라졌는지. -->
