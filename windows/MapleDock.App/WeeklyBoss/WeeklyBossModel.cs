@@ -102,6 +102,10 @@ internal sealed partial class WeeklyBossModel : ObservableObject
     [ObservableProperty]
     public partial string FetchText { get; private set; } = "";
 
+    /// <summary>부를 것이 있을 때만 받기를 주요 버튼으로 보인다. 없어도 누르면 까닭을 알린다.</summary>
+    [ObservableProperty]
+    public partial bool HasDue { get; private set; }
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(FetchCommand))]
     public partial bool CanFetch { get; private set; }
@@ -354,7 +358,9 @@ internal sealed partial class WeeklyBossModel : ObservableObject
             Rows.AddRange(rows);
         }
         PickedText = WeeklyBossText.Picked(rows.Count);
-        FetchText = WeeklyBossText.Fetch(Due(now).Count);
+        var due = Due(now).Count;
+        FetchText = WeeklyBossText.Fetch(due);
+        HasDue = due > 0;
         CanFetch = !IsFetching && rows.Count > 0 && access.Client is not null;
         EmptyGuide = rows.Count > 0 ? null
             : Guide.ForKey(access.KeyState) ?? (characters.Count == 0 ? new Guide("캐릭터가 없습니다", "왼쪽 위에서 계정의 캐릭터를 불러오세요.") : null);

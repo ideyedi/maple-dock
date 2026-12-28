@@ -322,6 +322,24 @@ public class SchedulerModelTests
     }
 
     [Fact]
+    public void 이제는_함께_쓸_수_없는_물약을_저장해_두었어도_체크와_셈이_같다()
+    {
+        var settings = new AppSettings { Potions = ["seiram", "boss-killer", "penetration", "great-hero", "없어진 물약"] };
+        var model = new SchedulerModel(Bosses, Cut(Dosed), settings);
+        Assert.Equal(["세이람의 영약", "고급 대영웅"], On());
+        var same = new SchedulerModel(Bosses, Cut(Dosed), new AppSettings { Potions = ["seiram", "great-hero"] });
+        Assert.Equal(Row(same, "진 힐라").Cut!.Rows, Row(model, "진 힐라").Cut!.Rows);
+
+        // 저장한 것은 물약을 누를 때 고친다.
+        Assert.Equal(5, settings.Potions.Count);
+        model.Sections.Single().Potions.Single(potion => potion.Name == "고급 대영웅").IsOn = false;
+        Assert.Equal(["seiram"], settings.Potions);
+        Assert.Equal(["세이람의 영약"], On());
+
+        IEnumerable<string> On() => model.Sections.Single().Potions.Where(potion => potion.IsOn).Select(potion => potion.Name);
+    }
+
+    [Fact]
     public void 해볼_만은_고른_물약으로_가린다()
     {
         var boss = BossTable.Current.Find("진 힐라", "hard")!;
@@ -442,8 +460,62 @@ public class SchedulerModelTests
         Assert.True(title.TranslatePoint(default, window)!.Value.Y > 500);
         window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "BossButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
-        Assert.InRange(title.TranslatePoint(default, window)!.Value.Y, 0, 250);
+        // 이 폭에서는 거르기가 세 줄로 접히고 제목은 그 가운데에 놓인다.
+        Assert.InRange(title.TranslatePoint(default, window)!.Value.Y, 0, 100);
+        Assert.Same(title, window.FocusManager?.GetFocusedElement());
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void 주간_보스에서_열면_한_번만_보스로_내려가고_새로_받아도_초점과_자리가_남는다()
+    {
+        var scheduler = Bosses with { Daily = [.. Enumerable.Range(0, 60).Select(index => Entry($"시험 {index}", isRegistered: true))] };
+        // 스탯이 오기 전에는 보스컷이 없어 보스가 짧고, 제목이 위까지 오지 못한다.
+        var model = New(scheduler, null);
+        model.IsToBosses = true;
+        var window = Open();
+        Assert.Same(Title(), window.FocusManager?.GetFocusedElement());
+        Assert.True(Top() > 100);
+        model.Update(scheduler, Cut(State));
+        Dispatcher.UIThread.RunJobs();
+        Assert.InRange(Top(), 0, 100);
+        Assert.Same(Title(), window.FocusManager?.GetFocusedElement());
+
+        // 더 내려가 보는 사이에 새로 받아도 제목으로 끌려가지 않는다.
+        var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().First();
+        scroller.Offset += new Vector(0, 200);
+        Dispatcher.UIThread.RunJobs();
+        var (old, seen) = (Title(), scroller.Offset);
+        model.Update(scheduler, Cut(State));
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotSame(old, Title());
+        Assert.Same(Title(), window.FocusManager?.GetFocusedElement());
+        Assert.Equal(seen, scroller.Offset);
+        window.Close();
+
+        // 다른 탭에 다녀오면 맨 위부터 보인다.
+        window = Open();
+        Assert.True(Top() > 500);
+        Assert.Null(window.FocusManager?.GetFocusedElement());
+        // 보스로 내린 적이 없으면 제목에 초점이 있어도 끌어 내리지 않는다.
+        Title().Focus();
+        window.GetVisualDescendants().OfType<ScrollViewer>().First().Offset = default;
+        Dispatcher.UIThread.RunJobs();
+        model.Update(scheduler, Cut(State));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(default, window.GetVisualDescendants().OfType<ScrollViewer>().First().Offset);
+        window.Close();
+
+        Window Open()
+        {
+            var opened = new Window { Width = 600, Height = 900, Content = new SchedulerView { DataContext = model } };
+            opened.Show();
+            Dispatcher.UIThread.RunJobs();
+            return opened;
+        }
+
+        TextBlock Title() => window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "보스" && text.Classes.Contains("section"));
+        double Top() => Title().TranslatePoint(default, window)!.Value.Y;
     }
 
     [AvaloniaTheory]

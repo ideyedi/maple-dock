@@ -83,8 +83,72 @@ public class CharacterModelTests : StoreTests
         var model = await Model(server, Open());
         await model.OpenAsync();
         Assert.Equal("오래 접속하지 않아 넥슨에 정보가 없는 캐릭터입니다.", model.Notice);
+        Assert.Equal(new Guide("아직 불러온 정보가 없습니다"), model.PageContent);
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Equipment);
         Assert.Equal("오래 접속하지 않아 넥슨에 정보가 없는 캐릭터입니다.", model.Notice);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false), InlineData(true)]
+    public async Task 보스로_가려던_것은_일정이_보이기_전에_다른_탭으로_가면_그만둔다(bool leaves)
+    {
+        var model = await Model(Replying(name => name == "character-state" ? (200, Boss) : null), Open());
+        var showing = model.ShowBossesAsync();
+        Assert.IsType<Guide>(model.PageContent);
+        if (leaves)
+        {
+            await model.SelectPageCommand.ExecuteAsync(CharacterPage.Equipment);
+            await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        }
+        await showing;
+        await Until(() => model.PageContent is SchedulerModel);
+        Assert.Equal(!leaves, ((SchedulerModel)model.PageContent).IsToBosses);
+    }
+
+    /// <summary>저장된 빈 일정을 읽은 것만으로는 그만두지 않는다. 다시 받아도 비었을 때 그만둔다.</summary>
+    [AvaloniaTheory]
+    [InlineData(false), InlineData(true)]
+    public async Task 받은_일정이_비었으면_나중에_보스가_와도_내려가지_않는다(bool comesLater)
+    {
+        var store = Open();
+        await store.SaveLatestAsync(Stub.Utf8("{}"), CharacterResource.Scheduler, "a", DateTimeOffset.UtcNow.AddDays(-1));
+        var schedule = comesLater ? "{}" : Boss;
+        var model = await Model(Replying(name => name == "character-state" ? (200, schedule) : null), store);
+        await model.OpenAsync();
+        var showing = model.ShowBossesAsync();
+        Assert.IsType<Guide>(model.PageContent);
+        await showing;
+        if (comesLater)
+        {
+            Assert.Equal("등록된 스케줄러 항목이 없습니다", Assert.IsType<Guide>(model.PageContent).Title);
+            await store.SaveLatestAsync(Stub.Utf8(Boss), CharacterResource.Scheduler, "a", DateTimeOffset.UtcNow.AddMinutes(1));
+            await model.ReloadAsync();
+        }
+        Assert.Equal(!comesLater, Assert.IsType<SchedulerModel>(model.PageContent).IsToBosses);
+    }
+
+    [AvaloniaTheory]
+    // 호출 제한과 점검은 다시 받아 볼 만하고, 없는 캐릭터와 거절된 키는 다시 받아도 같다.
+    [InlineData(429, "OPENAPI00007", true), InlineData(400, "OPENAPI00010", true), InlineData(500, "", true)]
+    [InlineData(400, "OPENAPI00003", false), InlineData(400, "OPENAPI00004", false), InlineData(400, "OPENAPI00005", false)]
+    public async Task 하나도_받지_못하면_다시_받아_볼_만할_때만_본문에_버튼을_둔다(int status, string code, bool canRetry)
+    {
+        var isDown = true;
+        var model = await Model(Replying(name => isDown ? (status, code.Length > 0 ? Stub.Error(code) : "") : null), Open());
+        await model.OpenAsync();
+        Assert.NotNull(model.Notice);
+        var guide = Assert.IsType<Guide>(model.PageContent);
+        Assert.Equal((canRetry ? "정보를 불러오지 못했습니다" : "아직 불러온 정보가 없습니다", canRetry ? "다시 받기" : null), (guide.Title, guide.Action?.Text));
+        if (!canRetry) return;
+
+        // 다른 탭에서도 같고, 누르면 그 탭의 것을 받는다.
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Symbols);
+        guide = Assert.IsType<Guide>(model.PageContent);
+        Assert.Equal("다시 받기", guide.Action?.Text);
+        isDown = false;
+        guide.Action!.Command.Execute(null);
+        await Until(() => model.PageContent is SymbolsModel && !model.IsRefreshing);
+        Assert.Null(model.Notice);
     }
 
     [AvaloniaFact]
@@ -804,8 +868,9 @@ public class CharacterModelTests : StoreTests
         {
             await model.SelectPageCommand.ExecuteAsync(page);
             Assert.Equal((page, daysAgo is { } days ? $"{now.AddDays(-days).ToLocalTime():M월 d일 HH:mm} 조회" : ""), (page, model.Subtitle));
-            // 개요는 배너를 제 화면에 두고, 나머지는 얇은 배너에 시각을 적는다.
-            Assert.Equal(page == CharacterPage.Overview ? null : model.Subtitle.Length == 0 ? "" : $" · {model.Subtitle}", model.Banner?.Note);
+            // 개요는 배너를 제 화면에 두고, 나머지는 얇은 배너를 쓴다. 시각은 어느 배너에나 적는다.
+            Assert.Equal(page == CharacterPage.Overview, model.Banner is null);
+            Assert.Equal(model.Subtitle, (model.Banner ?? Assert.IsType<OverviewModel>(model.PageContent).Banner).Note);
         }
         await model.ShowDayAsync(GameDate.Containing(now.AddDays(-10)));
         Assert.Equal("", model.Subtitle);
@@ -958,7 +1023,7 @@ public class CharacterModelTests : StoreTests
         var today = model.PageContent;
         await model.ShowDayAsync(day);
         var then = Assert.IsType<OverviewModel>(model.PageContent);
-        Assert.Equal((240, false), (Level(model), then.HasDiagnostics));
+        Assert.Equal((240, false, ""), (Level(model), then.HasDiagnostics, then.Banner.Note));
 
         // 그날을 보는 사이에 온 새 값은 그날의 화면을 바꾸지 않고, 돌아오면 보인다.
         await SaveAll(store, DateTimeOffset.UtcNow.AddMinutes(-1), level: 251);

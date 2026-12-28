@@ -34,11 +34,11 @@ public class WeeklyBossModelTests : StoreTests
     public async Task 고르고_받기를_누를_때만_한_명에_한_건을_부르고_남은_캐릭터를_앞에_둔다()
     {
         var (_, model) = await OpenPage(Open());
-        Assert.Equal((true, false, null), (model.IsPicking, model.CanFetch, model.EmptyGuide));
+        Assert.Equal((true, false, false, null), (model.IsPicking, model.CanFetch, model.HasDue, model.EmptyGuide));
         Assert.Equal(["시험하나", "시험둘", "시험셋"], model.Choices.Select(choice => choice.Character.Name));
 
         model.PickAllCommand.Execute(true);
-        Assert.Equal((3, "고른 캐릭터 3명", "받기 · 호출 3건"), (model.Rows.Count, model.PickedText, model.FetchText));
+        Assert.Equal((3, "고른 캐릭터 3명", "받기 · 호출 3건", true), (model.Rows.Count, model.PickedText, model.FetchText, model.HasDue));
         Assert.All(model.Rows, row => Assert.Equal("아직 받지 않았습니다", row.Status.Note));
         Assert.Empty(Called);
 
@@ -49,7 +49,8 @@ public class WeeklyBossModelTests : StoreTests
             model.Rows.Select(row => (row.Character.Name, row.Status.CountText, row.Status.RemainingText)));
         Assert.Equal((false, false, null, "받기 · 호출 0건"), (model.IsPicking, model.IsFetching, model.Notice, model.FetchText));
 
-        // 15분 안에 또 누르면 부르지 않고 까닭을 알린다.
+        // 15분 안에 또 누르면 부르지 않고 까닭을 알린다. 그래서 주요 버튼은 아니지만 누를 수는 있다.
+        Assert.Equal((true, false), (model.CanFetch, model.HasDue));
         await model.FetchCommand.ExecuteAsync(null);
         Assert.Equal((3, NoticeList.StillRecent), (Called.Count, model.Notice));
     }
@@ -251,24 +252,44 @@ public class WeeklyBossModelTests : StoreTests
     }
 
     [AvaloniaFact]
-    public async Task 줄을_누르면_그_캐릭터의_일정_탭으로_간다()
+    public async Task 줄을_누르면_그_캐릭터의_일정이_보스부터_보인다()
     {
         settings.WeeklyBossPicks = ["ocid-1", "ocid-2"];
+        // 일일 콘텐츠가 길어 보스가 첫 화면에 없는 캐릭터.
+        answers["ocid-2"] = (200, $$"""{"daily_contents":[{{string.Join(",", Enumerable.Range(0, 60).Select(index => $$"""{"content_name":"시험 {{index}}","now_count":0,"max_count":1}"""))}}],{{Two[1..]}}""");
         var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server, settings);
         var window = new MainWindow { DataContext = app.Main, Width = 1040, Height = 700 };
         window.Show();
         await Until(() => app.Library.Characters.Count == 3 && app.Main.Selected is not null);
         app.Main.Selected = app.PageRow(Destination.WeeklyBoss);
         var model = Assert.IsType<WeeklyBossModel>(app.Main.Detail);
+        Assert.Contains("primary", Fetch().Classes);
         await model.FetchCommand.ExecuteAsync(null);
         await Until(() => Rows().Count == 2);
-        var row = Rows()[0];
-        Assert.Equal("시험둘", ((WeeklyBossRow)row.DataContext!).Character.Name);
-        row.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        var opened = Assert.IsType<CharacterModel>(app.Main.Detail);
-        Assert.Equal(("ocid-2", CharacterPage.Scheduler), (opened.Ocid, opened.ActivePage));
-        await Until(() => !opened.IsRefreshing);
+        Assert.DoesNotContain("primary", Fetch().Classes);
+        await PressFirst();
+        // 일정을 보다 주간 보스로 와서 다시 눌러도 같다.
+        app.Main.Selected = app.PageRow(Destination.WeeklyBoss);
+        await Until(() => Rows().Count == 2);
+        await PressFirst();
         window.Close();
+
+        async Task PressFirst()
+        {
+            var row = Rows()[0];
+            Assert.Equal("시험둘", ((WeeklyBossRow)row.DataContext!).Character.Name);
+            row.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            var opened = Assert.IsType<CharacterModel>(app.Main.Detail);
+            Assert.Equal(("ocid-2", CharacterPage.Scheduler), (opened.Ocid, opened.ActivePage));
+            await Until(() => !opened.IsRefreshing);
+            await Until(() => window.FocusManager?.GetFocusedElement() is TextBlock { Text: "보스" } title && title.TranslatePoint(default, window) is { Y: > 0 and < 250 });
+        }
+
+        Button Fetch()
+        {
+            Dispatcher.UIThread.RunJobs();
+            return window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "FetchButton");
+        }
 
         List<Button> Rows()
         {

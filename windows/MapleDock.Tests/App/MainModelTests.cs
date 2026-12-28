@@ -1,6 +1,7 @@
 using MapleDock.App.Characters;
 using MapleDock.App.Equipment;
 using MapleDock.App.Hexa;
+using MapleDock.App.History;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
@@ -85,6 +86,94 @@ public class MainModelTests : StoreTests
             app.Main.Selected = app.PageRow(Destination.Settings);
             await ((SettingsModel)app.Main.Detail!).Key.DeleteCommand.ExecuteAsync(null);
         }
+    }
+
+    /// <summary>닉네임으로 더하고 빼는 일의 성패는 계정이 비었는지와 관계가 없다.</summary>
+    [Fact]
+    public async Task 빈_계정과_목록을_받지_못한_것을_가려_알린다()
+    {
+        const string empty = """{"account_list":[]}""";
+        (int, string) list = (400, Stub.Error("OPENAPI00010"));
+        var isKnown = true;
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(address => address.Resource() switch
+        {
+            "list" => list,
+            "id" when !isKnown => (400, Stub.Error("OPENAPI00003")),
+            _ => Server.Answer(address),
+        }));
+        await app.Main.OpenAsync();
+        AssertFailed();
+
+        // 목록을 받지 못한 뒤에 닉네임으로 더하고 빼도 계정이 비었다고 하지 않는다.
+        await Add();
+        var added = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => !added.IsRefreshing);
+        await app.Library.RemoveAsync(app.Library.Characters.Single());
+        Assert.Null(app.Library.Error);
+        AssertFailed();
+
+        list = (200, empty);
+        await app.Main.SyncCommand.ExecuteAsync(null);
+        AssertEmpty();
+        // 닉네임 추가가 실패해도 까닭은 남는다.
+        isKnown = false;
+        await Add();
+        Assert.NotNull(app.Library.Error);
+        AssertEmpty();
+
+        // 다시 받다가 실패하면 앞의 결과를 믿지 않는다.
+        list = (400, Stub.Error("OPENAPI00010"));
+        await app.Main.SyncCommand.ExecuteAsync(null);
+        AssertFailed();
+
+        async Task Add()
+        {
+            app.Main.NewName = "시험캐릭터";
+            await app.Main.AddCommand.ExecuteAsync(null);
+        }
+
+        void AssertFailed()
+        {
+            var guide = Assert.IsType<Guide>(app.Main.Detail);
+            Assert.Equal(("캐릭터를 불러오지 못했습니다", "다시 받기"), (guide.Title, guide.Action?.Text));
+        }
+
+        void AssertEmpty()
+        {
+            var guide = Assert.IsType<Guide>(app.Main.Detail);
+            Assert.Equal("캐릭터가 없습니다", guide.Title);
+            Assert.Contains("다른 계정에 있으면", guide.Text);
+        }
+    }
+
+    /// <summary>02:00 이나 자정을 넘기면 조회할 수 있는 날이 늘고, 어제가 가리키는 날도 바뀐다.</summary>
+    [Fact]
+    public async Task 기록_탭을_연_채_날이_넘어가면_빠진_날을_다시_센다()
+    {
+        var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
+        var store = Open();
+        await store.SaveRecordAsync(Stub.Fixture("basic"), CharacterResource.Basic, "ocid-1", last);
+        await store.SaveRecordAsync(Stub.Fixture("stat"), CharacterResource.Stat, "ocid-1", last);
+        await store.SaveRecordAsync(Stub.Fixture("item-equipment"), CharacterResource.ItemEquipment, "ocid-1", last);
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        await app.Main.OpenAsync();
+        app.Main.Selected = app.Row("시험하나");
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.History);
+        var history = Assert.IsType<HistoryModel>(model.PageContent);
+        Assert.Null(history.LackingText);
+
+        // 이틀 뒤의 02:00 에 하루 앞의 기록을 조회할 수 있게 된다.
+        var two = last.AddDays(2).Start.AddHours(2);
+        await app.Main.RefreshIfDayChangedAsync(two.AddMinutes(-1));
+        await Until(() => !model.IsRefreshing);
+        Assert.Null(history.LackingText);
+        await app.Main.RefreshIfDayChangedAsync(two);
+        await Until(() => history.LackingText == "어제 기록이 없습니다");
+
+        // 다음 날 0시부터 02:00 까지는 그날이 어제가 아니다.
+        await app.Main.RefreshIfDayChangedAsync(last.AddDays(3).Start);
+        await Until(() => history.LackingText == $"{last.AddDays(1).LongText()} 기록이 없습니다");
     }
 
     /// <summary>연결 실패 그림은 저장된 값이 하나도 없을 때만 보인다.</summary>
@@ -381,6 +470,42 @@ public class MainModelTests : StoreTests
             await Until(() => model.Overview is OverviewModel && !model.IsRefreshing);
             await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
             return Assert.IsType<SchedulerModel>(model.PageContent);
+        }
+    }
+
+    [Fact]
+    public async Task 일정을_보다_다른_캐릭터를_열면_일정으로_연다()
+    {
+        var (app, server) = await Ready();
+        await Open("ocid-1");
+        await Shown().SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        // 고르기와 다른 화면을 거쳐도 이어진다.
+        app.Main.ShowPickerCommand.Execute(null);
+        app.Main.Selected = app.PageRow(Destination.Settings);
+        var calls = server.Requests.Count;
+        await Open("ocid-2");
+        Assert.Equal(CharacterPage.Scheduler, Shown().ActivePage);
+        // 개요를 거쳐 일정을 누를 때와 같은 것만 부른다.
+        Assert.Equal(["basic", "character-state", "item-equipment", "stat"], server.Requests.Skip(calls).Where(request => request.Address.Query("ocid") == "ocid-2").Select(request => request.Address.Resource()).Order());
+
+        // 다른 탭에서는 개요로 연다.
+        await Shown().SelectPageCommand.ExecuteAsync(CharacterPage.Equipment);
+        app.Main.ShowPickerCommand.Execute(null);
+        await Open("ocid-3");
+        Assert.Equal(CharacterPage.Overview, Shown().ActivePage);
+
+        // 닉네임으로 더한 캐릭터에는 볼 일정이 없다.
+        await Shown().SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        app.Main.NewName = "시험캐릭터";
+        await app.Main.AddCommand.ExecuteAsync(null);
+        Assert.Equal((true, CharacterPage.Overview), (Shown().IsManual, Shown().ActivePage));
+
+        CharacterModel Shown() => Assert.IsType<CharacterModel>(app.Main.Detail);
+
+        async Task Open(string ocid)
+        {
+            app.Main.PickCharacterCommand.Execute(ocid);
+            await Until(() => Shown() is { IsRefreshing: false, Overview: OverviewModel, PageContent: not Guide } || Shown() is { IsRefreshing: false, Overview: OverviewModel, ActivePage: CharacterPage.Scheduler });
         }
     }
 

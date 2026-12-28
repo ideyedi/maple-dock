@@ -54,9 +54,6 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <TextBlock Classes="muted number" Text="{Binding FetchedText}"
-                   IsVisible="{Binding FetchedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-
         <!-- 이미 불러온 정보로 바로 보여 주는 캐릭터 점검. -->
         <StackPanel Spacing="8" Margin="0,8,0,0" IsVisible="{Binding HasDiagnostics}">
           <TextBlock Classes="section" Text="캐릭터 점검" />

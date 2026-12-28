@@ -197,6 +197,9 @@ internal sealed partial class SchedulerModel : ObservableObject
     [ObservableProperty]
     public partial bool IsEmpty { get; private set; }
 
+    /// <summary>주간 보스에서 열었다. 화면이 보스로 내려간 뒤 지운다.</summary>
+    internal bool IsToBosses { get; set; }
+
     /// <param name="cut">보스컷에 쓰는 스탯. 스탯을 받지 않았으면 null 이고 보스컷을 보이지 않는다.</param>
     /// <param name="settings">고른 필터를 두는 곳. 캐릭터를 옮기거나 앱을 다시 켜도 이어진다.</param>
     /// <param name="huntingText">어빌리티가 사냥 세팅일 수 있다고 보스컷에 적는 한 줄. 없으면 null.</param>
@@ -232,8 +235,8 @@ internal sealed partial class SchedulerModel : ObservableObject
         Filter();
     }
 
-    /// <summary>켠 물약. 모든 캐릭터가 함께 쓴다.</summary>
-    private IReadOnlyList<string> Picked => settings.Potions ?? Potion.Cheap;
+    /// <summary>켠 물약. 모든 캐릭터가 함께 쓴다. 저장한 뒤에 함께 쓸 수 없게 된 것을 걸러, 체크가 셈과 같게 한다.</summary>
+    private IReadOnlyList<string> Picked => [.. Potion.Of(settings.Potions ?? Potion.Cheap).Select(potion => potion.Id)];
 
     [RelayCommand]
     private void PickCheap() => Pick(Potion.Cheap);
