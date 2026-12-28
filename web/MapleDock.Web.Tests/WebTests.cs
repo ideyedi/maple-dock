@@ -460,7 +460,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         var description = Assert.Single(Values(html, "name=\"description\" content=\"([^\"]*)\""));
         Assert.Equal(description, Assert.Single(Values(html, "property=\"og:description\" content=\"([^\"]*)\"")));
         // 개요에서 보는 것은 스탯이다.
-        Assert.All(Values(html, "class=\"tab-name\">([^<]*)<").Select(name => name == "개요" ? "스탯" : name).Concat(["강화 통계", "소식"]), name => Assert.Contains(name, description));
+        Assert.All(Values(html, "class=\"tab-name\">([^<]*)<").Select(name => name == "개요" ? "스탯" : name).Concat(["강화 통계", "소식", "매물 추옵"]), name => Assert.Contains(name, description));
     }
 
     /// <summary>표의 이름과 안내는 데스크톱의 화면에 적힌 것과 같다. 숫자가 든 문구는 enhancement.js 에 옮겨 적은 것이라 여기서 보지 못한다.</summary>

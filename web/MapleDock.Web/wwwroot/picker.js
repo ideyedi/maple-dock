@@ -38,12 +38,12 @@ export function activeCharacter() {
     return mainCharacter() ?? characters.find(character => !isHidden(character));
 }
 
-/** 서버가 그린 월드 목록과 카드를 놓는다. 카드에는 번호가 적혀 있고, 그 자리의 ocid 와 이름표가 그 캐릭터의 것이다. given.from 번부터는 닉네임으로 추가한 캐릭터다. */
+/** 서버가 그린 월드 목록과 카드를 놓는다. 카드에는 번호가 적혀 있고, 그 자리의 ocid 와 이름표가 그 캐릭터의 것이다. given.from 번부터는 닉네임으로 추가한 캐릭터다. main 은 직업의 주스탯이고, 급을 셀 기준이 없는 직업이면 없다. */
 export function fill(content, ocids, labels, given) {
     added = given;
     characters = [...content.querySelectorAll(".card")].map(card => {
-        const { character, name, world, level } = card.dataset;
-        return { ocid: ocids[character], label: labels[character], isAdded: character >= added.from, name, world, level: Number(level), card };
+        const { character, name, world, level, main } = card.dataset;
+        return { ocid: ocids[character], label: labels[character], isAdded: character >= added.from, name, world, level: Number(level), main, card };
     });
     if (isEmpty()) {
         clear();

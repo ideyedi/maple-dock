@@ -24,10 +24,6 @@
             }
         </div>
         <div class="scroll">
-            @if (!IsPast)
-            {
-                <ListingPanel Job="@Gear.Job" />
-            }
             @for (var number = 0; number < same.Count; number++)
             {
                 <ItemPanel Number="number" Item="ItemDetail.From(same[number].First(), Gear.Job)" />
@@ -64,10 +60,6 @@
 
     [Parameter, EditorRequired]
     public required ItemEquipment Gear { get; set; }
-
-    /// <summary>지난 하루의 장비. 지금 살 매물과 견줄 것이 아니다.</summary>
-    [Parameter]
-    public bool IsPast { get; set; }
 
     private static readonly int[] Presets = [1, 2, 3];
 

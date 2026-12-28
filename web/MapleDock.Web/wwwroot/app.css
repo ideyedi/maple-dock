@@ -407,11 +407,12 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .comparison li > :nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 매물 추옵 계산 */
-.listing, .listing-body, .listing-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.listing h3 { margin-right: auto; }
+#listing .panel { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+#listing canvas { max-width: 100%; max-height: 480px; }
+#listing .choices { margin-left: -12px; }
+.listing-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .listing-status:empty { display: none; }
-.listing canvas { max-width: 100%; max-height: 360px; }
-.listing-form .choices { margin-left: -12px; }
+@container (width >= 700px) { #listing .tool-body { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
 .listing-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .listing-fields label { display: grid; gap: 4px; }
 .listing-fields input { width: 100%; }
@@ -714,7 +715,7 @@ progress::-webkit-progress-value { background: var(--maple); }
 progress::-moz-progress-bar { background: var(--maple); }
 
 /* 도구의 화면 */
-#news, #weekly-boss, #enhancement { display: flex; flex-direction: column; container-type: inline-size; }
+#news, #weekly-boss, #enhancement, #listing { display: flex; flex-direction: column; container-type: inline-size; }
 #enhancement [data-part]:empty:not([role=status], input) { display: none; }
 #enhancement .guide { margin: 24px auto; }
 .tool-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 16px 16px 0; }
@@ -881,7 +882,7 @@ a.news-row:focus-visible { outline-offset: -2px; }
     #library-error { order: -1; padding: 0 16px 8px; background: var(--sidebar); }
     .top { order: -2; }
     footer { order: 2; }
-    footer a { display: inline-flex; align-items: center; }
+    footer a { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; }
     .scroll, #key-setup { overflow: visible; }
     /* 문서를 밀어도 탭과 새로고침, 그 알림은 위에, 경험치 바는 아래에 남는다. 초점과 scrollIntoView 는 그 사이로 온다. */
     html { scroll-padding: var(--bar) 0 40px; }
@@ -892,7 +893,6 @@ a.news-row:focus-visible { outline-offset: -2px; }
     .gear { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; }
     .gear > .scroll, .preset { display: contents; }
     .statistics { order: 2; }
-    .listing { order: 1; }
     .detail header, .comparison { scroll-margin-bottom: 12px; }
     /* 한 칸짜리 카드 옆이 비지 않게 폭을 채운다. 도구 설명을 볼 수 없으니 이름은 줄을 바꿔 다 보인다. */
     .tile-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); }

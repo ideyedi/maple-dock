@@ -2,8 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { agreed } from "../MapleDock.Web/wwwroot/capture.js";
-import { fieldsOf, noteOf } from "../MapleDock.Web/wwwroot/listing.js";
-import { optionOf, readTooltip } from "../MapleDock.Web/wwwroot/tooltip.js";
+import { fieldsOf, noteOf, optionOf, readTooltip } from "../MapleDock.Web/wwwroot/tooltip.js";
 
 const COLORS = { g: "added", y: "other", p: "other" };
 /** "LUK +100 (40 y+60)" 처럼 색을 앞에 적은 줄. 적지 않으면 흰색이다. */

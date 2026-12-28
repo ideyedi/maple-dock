@@ -32,7 +32,7 @@
         <ul class="cards shown">
             @foreach (var character in characters)
             {
-                <li class="card" data-character="@character.Ocid" data-name="@character.Name" data-world="@character.World" data-level="@character.Level">
+                <li class="card" data-character="@character.Ocid" data-name="@character.Name" data-world="@character.World" data-level="@character.Level" data-main="@(AdditionalGrade.MainStat(character.Job) is { } main ? Listing.NameOf(main) : null)">
                     <button type="button" class="pick" data-action="pick" aria-label="@($"{character.Name}, {character.World} {character.Job}, 레벨 {character.Level}")">
                         <span class="picture">
                             <img class="look" alt="" width="300" height="300" hidden>
