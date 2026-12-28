@@ -5,8 +5,8 @@ const STORED = "choices";
 const LOW = 250;
 
 /**
- * 골라 둔 것. 저장된 값이 없거나 깨졌거나 읽을 수 없으면 처음 상태다.
- * main 은 즐겨찾기 가운데 마지막에 본 것이다. 하나만 고를 수 있던 때(2026-12-28 전)의 대표가 여기 있어, favorites 가 없으면 그것을 즐겨찾기로 옮긴다.
+ * 골라 둔 것. 읽을 수 없으면 처음 상태다.
+ * main 은 즐겨찾기 가운데 마지막에 본 것이다. 하나만 고르던 때(2026-12-28 전)에 저장했으면 favorites 가 없고 main 이 그 대표다.
  */
 export function readChoices() {
     let saved;
@@ -30,7 +30,7 @@ export function saveChoices({ world, main, favorites, hidden, shown, weeklyBoss,
     }
 }
 
-/** 저장하거나 다른 창에 알릴 때 쓰는, 되돌릴 수 없는 이름표. ocid 에는 키의 일부가 들어 있을 수 있어 그대로 저장하지 않는다. */
+/** 되돌릴 수 없는 이름표. ocid 에는 키의 일부가 들어 있을 수 있어 이것으로 저장한다. */
 export async function labelOf(secret) {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
     return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");

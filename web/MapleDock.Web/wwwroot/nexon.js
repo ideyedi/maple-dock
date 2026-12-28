@@ -17,9 +17,9 @@ const COOLDOWN = 1000;
 const CALM = 5000;
 // 보낸 뒤 이만큼 기다린다. 데스크톱의 HttpTransport 와 같다.
 const TIMEOUT = 15_000;
-// 뒤에서 하는 호출이 잠깐의 오류를 만났을 때 다시 부르기 전에 기다리는 시간. 데스크톱의 RetryWaits 와 같다.
+// 뒤에서 하는 호출을 다시 부르기 전에 기다리는 시간. 데스크톱의 RetryWaits 와 같다.
 const RETRY_WAITS = [2000, 10_000];
-// 하루 한도는 개발 단계 키로 1,000건이다. 뒤에서 하는 호출은 새로고침에 쓸 30건을 남기고 멈춘다. 데스크톱의 CallLimiter 와 같다.
+// 개발 단계 키의 하루 한도에서 새로고침에 쓸 30건을 남긴다. 데스크톱의 CallLimiter 와 같다.
 const BACKGROUND_PER_DAY = 1000 - 30;
 // 서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다.
 const UPDATE_INTERVAL = 15 * 60 * 1000;
@@ -41,20 +41,20 @@ const NEXON_ERRORS = {
 
 /** 최근에 보낸 시각(performance.now). 뒤가 가장 최근이다. */
 let sent = readSent();
-/** 오늘 부른 횟수 { date, counts: { 키의 이름표: 횟수 } }. 넥슨의 한도가 키마다라 따로 센다. 저장소를 쓰지 못하면 이 창에서 부른 것만 센다. */
+/** 오늘 부른 횟수 { date, counts: { 키의 이름표: 횟수 } }. 넥슨의 한도가 키마다라 따로 센다. */
 let calls;
 /** 지금 키와 그 이름표. */
 let labeled = {};
 /** 호출량 초과로 마지막에 거절된 시각. */
 let refusedAt = -Infinity;
-/** 차례를 기다리는 호출. 양보하는 것(isYielding)은 나머지의 뒤에 서고, 그 안에서는 먼저 부른 것이 앞이다. */
+/** 차례를 기다리는 호출. 차례는 takeTurn 이 정한다. */
 const waiting = [];
 let timer;
 /** 가린 창에서도 제때 알리는 타이머(alarm.js). 처음 기다릴 때 띄운다. */
 let alarm;
 let lastTicket = 0;
 
-/** 화면에 그대로 보여도 되는 문구만 담는다. isLimited 는 그 자료만의 오류라 나머지를 마저 받아도 되는가, isAbsent 는 그 가운데 넥슨에 자료가 없는 것인가, isDailyLimit 은 하루 횟수를 우리가 세어 멈춘 것인가, isTransient 는 조금 뒤에 다시 부르면 될 수 있는가, isUnknownId 는 넥슨이 모르는 캐릭터인가, isOutdated 는 페이지를 새로고침해야만 풀리는가다. */
+/** 화면에 그대로 보여도 되는 문구만 담는다. isLimited 는 그 자료만의 오류, isAbsent 는 그 가운데 자료가 없는 것, isDailyLimit 은 우리가 세어 멈춘 것, isTransient 는 곧 풀릴 수 있는 것, isUnknownId 는 넥슨이 모르는 캐릭터, isOutdated 는 새로고침해야 풀리는 것이다. */
 export class Failure extends Error {
     constructor(message, { isOffline = false, isKeyRejected = false, isOverLimit = false, isLimited = false, isAbsent = false, isDailyLimit = false, isTransient = false, isUnknownId = false, isOutdated = false } = {}) {
         super(message);
@@ -75,7 +75,7 @@ export const unreadable = () => new Failure("응답을 해석하지 못했습니
 /** 창을 열어 둔 사이에 배포해, 이 창의 것과 서버의 것이 맞지 않는다. */
 export const outdated = () => new Failure("새 버전이 나왔습니다. 페이지를 새로고침해 주세요.", { isOutdated: true });
 
-/** 나중에 받는 모듈을 쓰지 못했다. 배포 앞뒤의 모듈이 섞여 이름이 맞지 않으면 SyntaxError 이고, 나머지는 받지 못한 것으로 친다. */
+/** 나중에 받는 모듈을 쓰지 못했다. 배포 앞뒤의 모듈이 섞이면 SyntaxError 다. */
 export const notLoaded = error => error instanceof SyntaxError ? outdated() : new Failure("화면을 불러오지 못했습니다. 네트워크를 확인하고 새로고침해 주세요.");
 
 /** 화면에 보일 문구. 원래 오류 내용은 보이지 않는다. */
@@ -90,7 +90,7 @@ export function hasKey() {
     }
 }
 
-/** 다른 창의 키와 견주고 하루 횟수를 키마다 세는 데 쓰는 이름표. 키로 되돌릴 수 없다. */
+/** 키 대신 저장하고 다른 창에 알리는 이름표. 키로 되돌릴 수 없다. */
 export async function labelOfKey() {
     const key = sessionStorage.getItem(STORED_KEY);
     if (labeled.key !== key) labeled = { key, label: await labelOf(key) };
@@ -109,7 +109,7 @@ export function removeKey() {
     }
 }
 
-/** 붙여 넣을 때 딸려 온 앞뒤 공백은 버린다. 비었거나, 너무 길거나, 헤더에 실을 수 없는 문자가 있으면 저장하지 않는다. 저장하지 못하면 Failure 를 던진다. 이 창은 sessionStorage 의 키를 쓰고, localStorage 의 것은 다음에 여는 창이 stored-key.js 에서 이어받는다. */
+/** 헤더에 실을 수 없는 키이거나 저장하지 못하면 Failure 를 던진다. 이 창은 sessionStorage 의 키를 쓰고, localStorage 의 것은 다음에 여는 창이 stored-key.js 에서 이어받는다. */
 export function saveKey(text) {
     const key = text.trim();
     if (!/^[\x21-\x7E]{1,512}$/.test(key)) throw new Failure("키 형식이 아닙니다. 공백이나 한글이 섞였는지 확인해 주세요.");
@@ -125,7 +125,7 @@ export function saveKey(text) {
     }
 }
 
-/** 새로고침하면 메모리의 시각이 사라져 이 창의 저장소에도 둔다. performance.now 는 새로고침마다 0부터라 날짜로 바꿔 적는다. */
+/** performance.now 는 새로고침마다 0부터라 날짜로 바꿔 저장한다. */
 function readSent() {
     try {
         const now = performance.now();
@@ -140,7 +140,7 @@ function readSent() {
 /** 한국 날짜. 일정과 하루 한도는 한국 자정에 새로 시작한다. */
 export const koreanDay = time => new Date(time.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-/** 키의 이름표마다 오늘 부른 횟수. 다른 창에서 부른 것도 센다. 저장하지 못하면 이 창의 수가 더 크다. 데스크톱이나 다른 브라우저의 몫은 몰라, 마지막 기준은 넥슨의 거절이다. */
+/** 다른 창에서 부른 것까지 센다. 저장하지 못하면 이 창의 수가 더 크다. 다른 브라우저의 몫은 모른다. */
 function callsToday() {
     const date = koreanDay(new Date());
     let saved;
@@ -198,7 +198,7 @@ function nextCall() {
 
 const abortedOf = ({ signals }) => signals.find(signal => signal?.aborted);
 
-/** 기다리는 호출을 차례로 내보낸다. 기다리다 버려진 호출은 자리를 쓰지 않아 다음 호출을 늦추지 않는다. */
+/** 기다리는 호출을 차례로 내보낸다. */
 function sendWaiting() {
     clearTimeout(timer);
     // 앞에 선 것이 많아도 멈추기가 늦게 듣지 않게, 버려진 것은 차례가 오기 전에 끝낸다.
@@ -224,7 +224,7 @@ function sendWaiting() {
     }
 }
 
-/** 창을 가리면 브라우저가 창의 타이머를 늦춰 Worker 의 것도 함께 건다. 먼저 울린 것이 sendWaiting 을 부르고, Worker 를 띄우지 못했으면 창의 것만 남는다. 둘 다 울려도 차례가 아니면 보내지 않는다. */
+/** 창을 가리면 브라우저가 창의 타이머를 늦춰 Worker 의 것도 함께 건다. 둘 다 울려도 차례가 아니면 보내지 않는다. */
 function wakeAfter(milliseconds) {
     timer = setTimeout(sendWaiting, milliseconds);
     try {
@@ -247,8 +247,8 @@ const takeTurn = (ticket, signals, { isBackground, isYielding }) => new Promise(
 
 /**
  * 호출량 초과로 거절됐을 때만 한 번 다시 부른다. 하루 한도면 또 거절돼 그대로 알린다.
- * 뒤에서 많이 하는 호출(isBackground)은 잠깐의 오류에도 기다렸다 두 번까지 다시 부르고, 하루 횟수가 차면 멈춘다. 데스크톱의 OpenApiClient 와 같은 규칙이다.
- * 여럿을 한꺼번에 부르는 것은 isYielding 으로 그사이 연 다른 화면의 호출을 먼저 보낸다. 뒤에서 하는 호출도 양보한다. 이 둘은 부른 차례로 나가 서로를 끝없이 미루지 않는다.
+ * 뒤에서 많이 하는 호출(isBackground)은 잠깐의 오류에도 두 번까지 다시 부르고, 하루 횟수가 차면 멈춘다. 데스크톱의 OpenApiClient 와 같다.
+ * 여럿을 한꺼번에 부르는 것은 isYielding 으로 그사이 연 다른 화면의 호출을 먼저 보낸다. 양보하는 것끼리는 부른 차례로 나가 서로를 끝없이 미루지 않는다.
  * signal 은 보낸 것까지 끊고, stopping 은 아직 보내지 않은 것만 그만둔다.
  */
 export async function callNexon(path, signal, { stopping, isBackground = false, isYielding = isBackground } = {}) {

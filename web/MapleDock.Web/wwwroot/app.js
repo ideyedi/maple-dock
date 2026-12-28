@@ -6,7 +6,8 @@ const input = element("key");
 const saveButton = element("save-key");
 const keyError = element("key-error");
 const syncButton = element("sync");
-const tools = element("tools");
+const enterButton = element("enter-key");
+const toolsTitle = element("tools-title");
 const libraryError = element("library-error");
 const screens = ["key-setup", "load-failed", "loading", "offline", "list-failed", "no-characters", "picker", "character", "news", "weekly-boss", "enhancement", "listing", "dummy-damage"].map(element);
 
@@ -39,6 +40,11 @@ function show(id) {
     document.body.dataset.screen = id;
     if (id !== "picker") looks?.stop();
     askToForget(false);
+    // 키가 있어야 쓰는 도구는 app.css 가 이것으로 가린다. 처음에는 stored-key.js 가 붙인다.
+    document.documentElement.classList.toggle("has-key", hasKey());
+    // 키 없이 도구를 보는 동안에는 불러오기 자리에 키 화면으로 가는 버튼을 둔다.
+    enterButton.hidden = hasKey() || id === "key-setup";
+    syncButton.hidden = !enterButton.hidden;
     for (const [name, { button }] of Object.entries(toolScreens)) button.ariaCurrent = name === id ? "true" : null;
     window.scrollTo(0, 0);
 }
@@ -49,10 +55,10 @@ function showEmpty(id) {
     if (!isAtTool()) show(id);
 }
 
-/** 받지 못하면 모듈 없이(undefined) 끝난다. 그사이 다른 화면으로 옮겨 갔을 수 있어 알리는 것은 부른 쪽이 한다. */
+/** 받지 못하면 undefined 다. 그사이 다른 화면으로 옮겨 갔을 수 있어 알리는 것은 부른 쪽이 한다. */
 const load = module => module.catch(() => undefined);
 
-/** 뒤로 가기와 새로고침으로 돌아올 자리를 브라우저의 기록에 적는다. 주소에는 아무것도 남기지 않고, 캐릭터는 이름표로만 적는다. day 는 이날 보기로 보는 지난 날짜다. 앞뒤 날로 옮기는 것은 새 자리가 아니어서, 뒤로 가면 기록으로 돌아온다. 저절로 처음 연 화면은 새 자리가 아니다. 도구의 화면은 저절로 열리지 않으므로, 목록을 기다리다 눌러도 새 자리다. */
+/** 뒤로 가기와 새로고침으로 돌아올 자리를 브라우저의 기록에 적는다. 캐릭터는 이름표로만 적는다. 이날 보기(day)에서 날을 옮기는 것과 저절로 처음 연 화면은 새 자리가 아니다. */
 function remember(place) {
     const { state } = history;
     const isSame = ["screen", "label", "page"].every(name => state?.[name] === place[name]);
@@ -60,10 +66,15 @@ function remember(place) {
     else if (!isSame || state.day !== place.day) history.pushState(place, "");
 }
 
-/** 적어 둔 자리로 간다. 적은 것이 없으면 마지막에 본 즐겨찾기, 갈 곳이 없으면 고르기다. */
+/** 적어 둔 자리로 간다. 없으면 마지막에 본 즐겨찾기, 그것도 없으면 고르기다. 키가 없으면 키 없이 쓰는 도구 말고는 키 화면이다. */
 function goTo(place) {
-    if (place?.screen in toolScreens) {
+    const tool = toolScreens[place?.screen];
+    if (tool && (hasKey() || "keyless" in tool.button.dataset)) {
         openTool(place.screen);
+        return;
+    }
+    if (!hasKey()) {
+        show("key-setup");
         return;
     }
     if (picker.isEmpty()) {
@@ -106,11 +117,12 @@ async function openTool(name) {
     else show("load-failed");
 }
 
-function openCharacter(chosen, page, day) {
+/** isToBosses 는 일정을 보스가 보이는 자리로 여는가다. */
+function openCharacter(chosen, page, day, isToBosses) {
     show("character");
     picker.setActive(chosen);
     character.open(chosen, {
-        page, day,
+        page, day, isToBosses,
         schedule: toolScreens["weekly-boss"].module?.scheduleOf(chosen),
         stat: toolScreens["dummy-damage"].module?.statOf(chosen),
         onPage: (page, day) => remember({ screen: "character", label: chosen.label, page, day }),
@@ -128,7 +140,6 @@ async function sync() {
     syncing?.abort();
     const mine = syncing = new AbortController();
     const isFirst = picker.isEmpty();
-    tools.hidden = false;
     syncButton.disabled = false;
     // disabled 로 끄면 키보드로 누른 자리를 잃는다.
     syncButton.ariaDisabled = "true";
@@ -190,7 +201,7 @@ async function fillLooks() {
     }
 }
 
-/** 즐겨찾기와 숨기거나 추가한 캐릭터, 허수딜 기록, 주간 보스와 강화 통계에서 고른 것, 날짜별 기록은 남긴다. */
+/** 캐릭터 목록에서 고른 것과 추가한 캐릭터, 도구와 일정에 남긴 것, 날짜별 기록은 남긴다. */
 function forgetKey(reason = "") {
     syncing?.abort();
     syncing = undefined;
@@ -201,7 +212,6 @@ function forgetKey(reason = "") {
     picker.clear();
     for (const { module } of Object.values(toolScreens)) module?.clear();
     history.replaceState(null, "");
-    tools.hidden = true;
     syncButton.disabled = true;
     libraryError.textContent = "";
     keyError.textContent = reason;
@@ -209,12 +219,12 @@ function forgetKey(reason = "") {
     input.focus();
 }
 
-/** 키를 지우라고 했을 때. 추가한 캐릭터, 허수딜 기록, 주간 보스와 강화 통계에서 고른 것, 날짜별 기록도 지운다. 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않으므로, 다른 창에서 지웠어도 창마다 한 번 더 지운다. */
+/** 키를 지우라고 했을 때. 즐겨찾기와 숨긴 캐릭터 말고는 모두 지운다. 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않아, 다른 창에서 지웠어도 창마다 한 번 더 지운다. */
 async function forgetAll(reason) {
     forgetKey(reason);
     picker.forgetToolChoices();
     try {
-        for (const name of ["added", "dummies"]) localStorage.removeItem(name);
+        for (const name of ["added", "dummies", "schedule-filter", "potions"]) localStorage.removeItem(name);
     } catch {
         // 막힌 저장소에는 둔 적이 없다.
     }
@@ -225,7 +235,7 @@ async function forgetAll(reason) {
     }
 }
 
-/** 여러 창이 같은 키를 쓴다. 한 창에서 지우면 같은 키를 둔 다른 창에서도 지운다. 저장소를 막은 브라우저는 통로도 막을 수 있어 키를 저장한 뒤에 연다. */
+/** 한 창에서 지우면 같은 키를 둔 다른 창에서도 지운다. 저장소를 막은 브라우저는 통로도 막을 수 있어 키를 저장한 뒤에 연다. */
 function openRemovals() {
     const channel = new BroadcastChannel("removed-keys");
     channel.addEventListener("message", async ({ data }) => {
@@ -270,6 +280,16 @@ element("remove-key").addEventListener("click", () => {
     forgetAll();
 });
 for (const [name, { button }] of Object.entries(toolScreens)) button.addEventListener("click", () => openTool(name));
+enterButton.addEventListener("click", () => {
+    // 키를 넣은 뒤에는 처음 열 때처럼 대표 캐릭터로 가게 자리를 비워 둔다.
+    history.pushState(null, "");
+    show("key-setup");
+    input.focus();
+});
+element("to-tools").addEventListener("click", () => {
+    toolsTitle.scrollIntoView();
+    toolsTitle.focus({ preventScroll: true });
+});
 element("switcher").addEventListener("click", () => openPicker(picker.activeCharacter().world));
 element("worlds").addEventListener("click", event => {
     const row = event.target.closest("[data-world]");
@@ -294,11 +314,11 @@ element("picker").addEventListener("click", event => {
 for (const button of [syncButton, ...document.querySelectorAll("[data-action=sync]")]) button.addEventListener("click", () => {
     if (syncButton.ariaDisabled) return;
     sync();
-    // 안내의 버튼은 누르면 사라진다. 같은 일을 하는 위의 버튼에서 다시 누를 수 있다.
+    // 안내의 버튼은 누르면 사라져 같은 일을 하는 위의 버튼으로 초점을 옮긴다.
     if (!button.checkVisibility()) syncButton.focus();
 });
 
-/** 30일이 지난 날짜별 기록은 키가 없어도 지운다. 기록을 둔 적이 없는 브라우저에서는 그 모듈을 받지 않는다. */
+/** 30일이 지난 날짜별 기록은 키가 없어도 지운다. 둔 적이 없으면 모듈을 받지 않는다. */
 async function dropOldDays() {
     if ((await indexedDB.databases()).length > 0) await (await import("./days.js")).dropExpired();
 }
@@ -308,9 +328,7 @@ window.addEventListener("storage", ({ key }) => {
     if (key === "choices" && document.body.dataset.screen === "picker") looks.show(picker);
 });
 
-window.addEventListener("popstate", ({ state }) => {
-    if (hasKey()) goTo(state);
-});
+window.addEventListener("popstate", ({ state }) => goTo(state));
 
 // 보던 자리는 화면마다 스스로 되돌린다.
 history.scrollRestoration = "manual";
@@ -321,7 +339,7 @@ dropOldDays().catch(() => {});
 if (hasKey()) {
     sync();
     if (history.state?.screen in toolScreens) openTool(history.state.screen);
-} else if (document.body.dataset.screen === "load-failed") {
-    // 확장 프로그램처럼 남의 스크립트가 낸 오류였다.
-    show("key-setup");
+} else {
+    // 확장 프로그램처럼 남의 스크립트가 낸 오류로 뜬 load-failed 도 치운다.
+    goTo(history.state);
 }
