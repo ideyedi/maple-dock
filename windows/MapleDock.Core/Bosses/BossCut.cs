@@ -125,6 +125,14 @@ public sealed record BossCut(long Low, long High, BossVerdict Verdict)
         return null;
     }
 
+    /// <summary>물약 없이 배율 1 로 들어갈 때의 초당 데미지. 1조를 깎는 데 걸리는 시간을 뒤집은 것이라 전투 내내의 평균이다.</summary>
+    public static (double Low, double High) DamagePerSecond(long power)
+    {
+        return (Of(WithFailures), Of(Clears));
+
+        double Of((double Scale, double Growth) fit) => 1e12 / 60 / Minutes(1, power / 10_000d, _ => 1, fit);
+    }
+
     private static double Minutes(double load, double power, Func<double, double> gain, (double Scale, double Growth) fit) =>
         Math.Exp(fit.Scale) * load / 6000 / gain(power) / Math.Pow(power / 6000, fit.Growth);
 

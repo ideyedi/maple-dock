@@ -156,17 +156,26 @@ public sealed class BossCutModel(
     /// 어림한 값은 두 자리까지만 보인다. 그 아래는 맞는다고 할 수 없다.
     /// 필요 전투력은 올리고 내 전투력은 내려, 보이는 숫자로 앞값을 넘겼으면 결과도 빠듯함이나 부족이 아니다.
     /// </summary>
-    internal static string Range(BossCut cut)
+    internal static string Range(BossCut cut) => Range(cut.Low, cut.High, MidpointRounding.ToPositiveInfinity);
+
+    /// <summary>"예상 DPS 약 1,500억~1,900억". 전투력을 읽지 못했거나 1만도 되지 않으면 null.</summary>
+    public static string? DpsText(long? power) =>
+        power is > 0 and var known && BossCut.DamagePerSecond(known) is { Low: >= 10_000 } dps
+            ? $"예상 DPS 약 {Range(dps.Low, dps.High, MidpointRounding.AwayFromZero)}"
+            : null;
+
+    private static string Range(double from, double to, MidpointRounding rounding)
     {
-        var (low, high) = (PowerLabel(cut.Low, 2, MidpointRounding.ToPositiveInfinity), PowerLabel(cut.High, 2, MidpointRounding.ToPositiveInfinity));
+        var (low, high) = (PowerLabel(from, 2, rounding), PowerLabel(to, 2, rounding));
         return low == high ? low : $"{low}~{high}";
     }
 
-    internal static string PowerLabel(long power, int digits, MidpointRounding rounding)
+    internal static string PowerLabel(double power, int digits, MidpointRounding rounding)
     {
-        var tens = power / 10_000d;
+        var tens = power / 10_000;
         var step = Math.Pow(10, Math.Max(0, Math.Floor(Math.Log10(Math.Max(1, tens))) + 1 - digits));
         var rounded = Math.Round(tens / step, rounding) * step;
+        if (rounded >= 100_000_000) return $"{(rounded / 100_000_000).ToString("#,0.####", CultureInfo.InvariantCulture)}조";
         return rounded >= 10_000 ? $"{(rounded / 10_000).ToString("#,0.####", CultureInfo.InvariantCulture)}억" : $"{rounded.ToString("#,0", CultureInfo.InvariantCulture)}만";
     }
 }

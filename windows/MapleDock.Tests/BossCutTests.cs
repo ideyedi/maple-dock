@@ -164,6 +164,32 @@ public class BossCutTests
         }
     }
 
+    /// <summary>필요 전투력의 식을 뒤집은 것이라, 필요 전투력의 DPS 를 제한 시간 내내 넣으면 보스의 HP 다.</summary>
+    [Fact]
+    public void 초당_데미지는_필요_전투력의_식과_맞는다()
+    {
+        var boss = new Boss("-", "-", 1, 1, [new BossPhase(300, 0, 2_000)]);
+        var cut = BossCut.Make(boss, Strong, DopingKind.None, 20)!;
+        Assert.Equal(2_000, BossCut.DamagePerSecond(cut.Low).High * 1200 / 1e12, 0.01);
+        Assert.Equal(2_000, BossCut.DamagePerSecond(cut.High).Low * 1200 / 1e12, 0.01);
+    }
+
+    [Theory]
+    [InlineData(60_000_000, 821, 1056), InlineData(100_000_000, 1489, 1914)]
+    public void 초당_데미지의_값(long power, double low, double high)
+    {
+        var dps = BossCut.DamagePerSecond(power);
+        Assert.Equal((low, high), (Math.Round(dps.Low / 1e8), Math.Round(dps.High / 1e8)));
+    }
+
+    [Theory]
+    [InlineData(100_000_000, "예상 DPS 약 1,500억~1,900억"), InlineData(60_000_000, "예상 DPS 약 820억~1,100억"), InlineData(700_000_000, "예상 DPS 약 1.4조~1.8조")]
+    [InlineData(1_000, "예상 DPS 약 22만~29만"), InlineData(80, "예상 DPS 약 1만~2만"), InlineData(10, null), InlineData(0, null), InlineData(null, null)]
+    public void 예상_DPS_는_두_자리로_보인다(int? power, string? expected) => Assert.Equal(expected, BossCutModel.DpsText(power));
+
+    [Fact]
+    public void 전투력이_아무리_커도_예상_DPS_를_적는다() => Assert.EndsWith("조", BossCutModel.DpsText(long.MaxValue));
+
     [Fact]
     public void 식을_맞추는_데_쓴_클리어는_모두_77건이다() => Assert.Equal(77, Table.Bosses.Sum(boss => boss.Clears));
 
