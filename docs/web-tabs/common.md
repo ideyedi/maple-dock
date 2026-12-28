@@ -222,6 +222,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 | 강화 통계 | 탭이 아니다 | | | `app.js`, `picker.js` |
 | 소식 | 탭이 아니다 | | | `app.js` 의 `toolScreens` |
 | 매물 추옵 계산 | 탭이 아니다 | | | `app.js` 의 `toolScreens`, `picker.js` |
+| 허수딜 기록 | 탭이 아니다. 개요와 받은 스탯을, 일정 탭과 켠 물약을 나눠 쓴다 | | | `app.js` 의 `toolScreens`, `picker.js`, `character.js`, `scheduler.js` |
 | 주간 보스 | 탭이 아니다. 일정 탭과 받은 일정을 서로 쓴다 | | | `app.js` 의 `toolScreens`, `picker.js`, `choices.js` |
 
 - `PAGES` 에서 빠지면 `close` 가 그 패널을 비우지 않아 앞 캐릭터의 것이 남는다.
