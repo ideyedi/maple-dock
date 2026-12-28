@@ -47,37 +47,40 @@ public sealed class DummyDamageTests
         Assert.Equal(("+4.0%", "+3.9%"), (alone, both));
     }
 
+    /// <summary>방어율 380% 에 방어율 무시가 90% 에서 92% 로 늘면 0.696 ÷ 0.62 = 1.1226 배다.</summary>
     [Fact]
-    public void 허수아비의_방어율을_모르면_방무_물약을_뺀다()
+    public void 방무_물약은_수련장의_방어율로_셈한다()
     {
-        const string excluded = "허수아비 방어율을 몰라 계산에서 뺐음";
-        var mixed = Doping("great-hero", "blue-star");
-        Assert.Equal(("도핑 적용 1,020억 (노도핑보다 +2.0%)", $"반짝이는 파란별: {excluded}"), (mixed.Text(1e11), mixed.ExcludedText));
-        Assert.Equal(["+2.0%", excluded], mixed.Each.Select(item => item.Gain));
-        Assert.Equal(($"켠 물약: {excluded}", null), (Doping("penetration").Text(1e11), Doping("penetration").ExcludedText));
+        Assert.Equal("도핑 적용 1,123억 (노도핑보다 +12.3%)", Doping("blue-star").Text(1e11));
+        Assert.Equal(["+2.0%", "+12.3%"], Doping("great-hero", "blue-star").Each.Select(item => item.Gain));
+        Assert.Null(Doping("great-hero", "blue-star").ExcludedText);
+        Assert.Contains("방어율\u00a0380%", DummyDoping.Settings);
     }
 
-    /// <summary>방어율 100% 에 방어율 무시가 90% 에서 92% 로 늘면 0.92 ÷ 0.9 = 1.0222 배다.</summary>
-    [Fact]
-    public void 방어율을_알면_방무_물약도_셈한다()
+    /// <summary>방어율 380% 에 방어율 무시 86% 면 절반도 들어가지 않는다.</summary>
+    [Theory]
+    [InlineData(86d), InlineData(0d), InlineData(null)]
+    public void 방어율_무시가_낮으면_방무_물약을_뺀다(double? ignored)
     {
-        var doping = new DummyDoping(Potion.Of(["blue-star"]), State, 100);
-        Assert.Equal(("도핑 적용 1,022억 (노도핑보다 +2.2%)", null), (doping.Text(1e11), doping.ExcludedText));
-        Assert.Equal(["+2.2%"], doping.Each.Select(item => item.Gain));
-        // 하나도 들어가지 않던 데미지가 몇 배가 되는지는 말할 수 없다.
-        Assert.Contains("계산하지 못했습니다", new DummyDoping(Potion.Of(["blue-star"]), State, 1000).Text(1e11));
+        const string excluded = "스탯창의 방어율 무시가 낮아 계산에서 뺐음";
+        var state = State with { IgnoreDefence = ignored };
+        var mixed = new DummyDoping(Potion.Of(["great-hero", "blue-star"]), state);
+        Assert.Equal(("도핑 적용 1,020억 (노도핑보다 +2.0%)", $"반짝이는 파란별: {excluded}"), (mixed.Text(1e11), mixed.ExcludedText));
+        Assert.Equal([("+2.0%", true), (excluded, false)], mixed.Each.Select(item => (item.Gain, item.IsCounted)));
+        var only = new DummyDoping(Potion.Of(["penetration"]), state);
+        Assert.Equal(($"켠 물약: {excluded}", null), (only.Text(1e11), only.ExcludedText));
     }
 
     [Fact]
     public void 스탯을_모르면_도핑을_셈하지_않는다()
     {
         var potions = Potion.Of(["extreme"]);
-        Assert.Equal("스탯이 없어 도핑을 계산하지 못했습니다. 저장하면 스탯을 받아 계산합니다.", new DummyDoping(potions, null, null).Text(1e11));
-        Assert.Equal("스탯을 읽지 못해 도핑을 계산하지 못했습니다.", new DummyDoping(potions, new(null, null, null), null).Text(1e11));
-        Assert.Empty(new DummyDoping(potions, null, null).Each);
+        Assert.Equal("스탯이 없어 도핑을 계산하지 못했습니다. 저장하면 스탯을 받아 계산합니다.", new DummyDoping(potions, null).Text(1e11));
+        Assert.Equal("스탯을 읽지 못해 도핑을 계산하지 못했습니다.", new DummyDoping(potions, new(null, null, null)).Text(1e11));
+        Assert.Empty(new DummyDoping(potions, null).Each);
     }
 
-    private static DummyDoping Doping(params string[] ids) => new(Potion.Of(ids), State, null);
+    private static DummyDoping Doping(params string[] ids) => new(Potion.Of(ids), State);
 
     [Fact]
     public void 시간과_초당_데미지를_적는다()
@@ -92,7 +95,7 @@ public sealed class DummyDamageTests
         var model = new DummyDamageModel(Record);
         Assert.Equal("내 허수딜 1,000억 · 12월 28일 측정", model.LineText(Day, 100_000_000, Day));
         Assert.Equal("내 허수딜 1,000억 · 2026년 12월 28일 측정", model.LineText(Day, 100_000_000, Day.AddDays(10)));
-        Assert.Equal($"{DummyDamageModel.Explanation}\n도핑 적용 1,020억 (노도핑보다 +2.0%)\n반짝이는 파란별: 허수아비 방어율을 몰라 계산에서 뺐음\n실전 예상 DPS 약 1,500억~1,900억 (혼자 잡은 기록에 맞춘 어림값)", model.Help(100_000_000, Doping("great-hero", "blue-star")));
+        Assert.Equal($"{DummyDamageModel.Explanation}\n도핑 적용 1,145억 (노도핑보다 +14.5%)\n실전 예상 DPS 약 1,500억~1,900억 (혼자 잡은 기록에 맞춘 어림값)", model.Help(100_000_000, Doping("great-hero", "blue-star")));
     }
 
     /// <summary>1.1^1.1648 = 1.1174, 1.2^1.1648 = 1.2366</summary>

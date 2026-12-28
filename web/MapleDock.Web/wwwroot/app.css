@@ -433,7 +433,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .tool-fields input { width: 100%; }
 .tool-fields input[data-doubt] { border-color: var(--error); }
 #dummy-damage .tool-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-#dummy-damage .potions { margin-top: 8px; }
+#dummy-damage summary + * { margin-top: 8px; }
 .dummy-result { display: grid; gap: 8px; }
 .dummy-gains { display: grid; gap: 4px; font-size: 13px; }
 .dummy-gains li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }

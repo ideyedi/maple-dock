@@ -11,7 +11,7 @@
     }
     @if (Record is not null)
     {
-        var doping = new DummyDoping(Input.PickedPotions, Record.State, DummyDoping.DummyDefence);
+        var doping = new DummyDoping(Input.PickedPotions, Record.State);
         <div>
             <p class="secondary">노도핑 DPS</p>
             <p class="dummy-amount number">@(new DummyDamageModel(Record).PerSecondText)</p>

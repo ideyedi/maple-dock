@@ -4,7 +4,7 @@
     var expirations = Gear is null && Pets is null && Cash is null ? null : ExpirationItem.Collect(Gear, Pets, Cash);
     var power = Stat?.CombatPower;
     var (dps, help) = IsPast ? default
-        : Dummy is { } dummy ? (dummy.Model.LineText(dummy.Day, power, GameDate.Containing(DateTimeOffset.UtcNow)), dummy.Model.Help(power, new DummyDoping(dummy.Potions, Stat is null ? null : DummyState.From(Stat), DummyDoping.DummyDefence)))
+        : Dummy is { } dummy ? (dummy.Model.LineText(dummy.Day, power, GameDate.Containing(DateTimeOffset.UtcNow)), dummy.Model.Help(power, new DummyDoping(dummy.Potions, Stat is null ? null : DummyState.From(Stat))))
         : (BossCutModel.DpsText(power), BossCutText.Dps);
     var diagnostics = IsPast ? [] : DiagnosticItem.Evaluate(Basic, Gear, Symbols, HexaMatrix, expirations, Scheduler,
         DiagnosticItem.Missing(Gear, Pets, Cash, Symbols, HexaMatrix, Scheduler, hasSchedule: !IsAdded));

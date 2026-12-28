@@ -6,11 +6,11 @@ namespace MapleDock.Core.Bosses;
 public sealed class DummyDamageModel(DummyDamage record)
 {
     public const string TotalHelp = "총 피해량을 알아듣지 못했습니다. 1조 2345억이나 숫자로 적어 주세요.";
-    public const string TimeHelp = "측정 시간을 알아듣지 못했습니다. 2분, 1:30, 90초처럼 적어 주세요.";
+    public const string TimeHelp = "측정 시간을 알아듣지 못했습니다. 5분 40초, 5:40, 340초처럼 적어 주세요.";
     public const string TooSmall = "초당 1만도 되지 않습니다. 억이나 조를 빠뜨리지 않았는지 확인해 주세요.";
 
     /// <summary>실전보다 높은 까닭.</summary>
-    public const string Explanation = "노도핑으로 무릉 허수아비를 쳐서 직접 잰 값입니다. 피하거나 쫓아가는 시간이 없어 실전보다 높게 나옵니다.";
+    public const string Explanation = "노도핑으로 안개 숲 수련장에서 직접 잰 값입니다. 피하거나 쫓아가는 시간이 없어 실전보다 높게 나옵니다.";
 
     public string PerSecondText { get; } = Label(record.PerSecond);
 

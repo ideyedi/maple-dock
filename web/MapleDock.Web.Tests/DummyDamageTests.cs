@@ -26,8 +26,8 @@ public sealed class DummyDamageTests(WebApplicationFactory<Program> factory) : F
         var (response, text) = await Draw($$"""{"damage":"12조","time":"2분","potions":["great-hero","모르는 물약",null,"blue-star"],"state":{{State}}}""");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         // 데미지 10% 는 500 에 더해져 1.02 배다.
-        Assert.Equal(["12조 · 2분", "노도핑 DPS", "1,000억", "도핑 적용 1,020억 (노도핑보다 +2.0%)"], Lines(text));
-        Assert.Equal(["고급 대영웅|+2.0%", "반짝이는 파란별|허수아비 방어율을 몰라 계산에서 뺐음"], Regex.Matches(text, "<li><span[^>]*>([^<]*)</span><span[^>]*>([^<]*)</span></li>").Select(match => $"{match.Groups[1]}|{match.Groups[2]}"));
+        Assert.Equal(["12조 · 2분", "노도핑 DPS", "1,000억", "도핑 적용 1,145억 (노도핑보다 +14.5%)"], Lines(text));
+        Assert.Equal(["고급 대영웅|+2.0%", "반짝이는 파란별|+12.3%"], Regex.Matches(text, "<li><span[^>]*>([^<]*)</span><span[^>]*>([^<]*)</span></li>").Select(match => $"{match.Groups[1]}|{match.Groups[2]}"));
         Assert.True(IsReady(text));
         Assert.DoesNotMatch(InlineCode, text);
     }

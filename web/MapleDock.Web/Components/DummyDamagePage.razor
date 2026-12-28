@@ -7,14 +7,18 @@
     </header>
     <div class="tool-body scroll">
         <form class="panel" id="dummy-form" aria-label="전투 분석 결과" autocomplete="off">
-            <p class="secondary">무릉 허수아비를 물약 없이 친 뒤, 게임의 전투 분석에 나온 값을 적어 주세요.</p>
+            <p class="secondary">무릉도장의 안개 숲 수련장에서 노도핑으로 잰 전투 분석 값을 적어 주세요. 물약과 무기 제련의 효과는 수련장에 들어가도 남습니다.</p>
+            <div>
+                <p class="muted">수련장 설정</p>
+                <p>@DummyDoping.Settings</p>
+            </div>
             <div class="select">
                 <select data-part="character" aria-label="캐릭터"></select>
                 <LineIcon Name="ChevronDownIcon" />
             </div>
             <div class="tool-fields">
                 <label class="muted"><span>총 피해량 (노도핑)</span><input class="field" data-name="damage" placeholder="1조 2345억" maxlength="40"></label>
-                <label class="muted"><span>측정 시간</span><input class="field" data-name="time" placeholder="2분" maxlength="20"></label>
+                <label class="muted"><span>측정 시간</span><input class="field" data-name="time" placeholder="5:40" maxlength="20"></label>
             </div>
             <div class="tool-actions">
                 <button type="submit" class="primary" data-part="save">저장</button>
@@ -22,6 +26,10 @@
                 <button type="button" data-part="remove" hidden>지우기</button>
             </div>
             <p class="secondary" data-part="status" role="status"></p>
+            <details>
+                <summary>설정이나 시간이 다르면</summary>
+                <p class="muted">도핑 적용 값은 이 설정에 맞춰 계산해, 다르게 쟀으면 맞지 않습니다. 시간은 흔히 5분&nbsp;40초를 잽니다. 시간이 다르면 극딜의 비중이 달라 서로 견줄 수 없습니다.</p>
+            </details>
             <p class="muted">캐릭터마다 하나를 이 브라우저에만 저장합니다. 나중에 전투력이 달라지면 개요에서는 그만큼 고쳐 보입니다.</p>
         </form>
         <section class="panel" aria-label="결과">
