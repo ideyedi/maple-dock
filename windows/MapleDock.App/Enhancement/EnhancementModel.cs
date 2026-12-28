@@ -34,7 +34,8 @@ internal sealed record CharacterStatRow(string Name, int StarforceTries, int Des
 internal sealed record GearStatRow(string Item, string Owner, string Grade, int? Stack, int Tries, string LastUsed);
 
 /// <summary>하루의 강화 횟수를 세운 막대. 스타포스 위에 큐브를 쌓는다.</summary>
-internal sealed record DayBar(double StarforceHeight, double PotentialHeight, string Tip);
+/// <param name="IsUnreceived">다 받지 않은 날. 비어 있는 막대가 강화하지 않은 날로 보이지 않게 바닥에 띠를 둔다.</param>
+internal sealed record DayBar(double StarforceHeight, double PotentialHeight, bool IsUnreceived, string Tip);
 
 /// <summary>계정의 강화 통계. 다른 화면으로 옮겨 가도 받기가 이어지도록 앱에서 하나만 둔다.</summary>
 internal sealed partial class EnhancementModel : ObservableObject
@@ -185,6 +186,10 @@ internal sealed partial class EnhancementModel : ObservableObject
     [ObservableProperty]
     public partial IReadOnlyList<DayBar> DayBars { get; private set; } = [];
 
+    /// <summary>받지 않은 날의 띠가 무엇인지 적은 범례. 다 받았으면 null.</summary>
+    [ObservableProperty]
+    public partial string? UnreceivedText { get; private set; }
+
     [ObservableProperty]
     public partial string DayAxisStart { get; private set; } = "";
 
@@ -263,7 +268,7 @@ internal sealed partial class EnhancementModel : ObservableObject
             OnPropertyChanged(nameof(SelectedCharacterChoice));
 
             Plan = plan;
-            ApplyStatistics(stats, breakdown, first, last, plan.CallCount == 0);
+            ApplyStatistics(stats, breakdown, first, last, plan);
             this.gear = gear;
             ApplyGear();
         }
@@ -323,6 +328,7 @@ internal sealed partial class EnhancementModel : ObservableObject
             ProgressText = $"{finished} / {plan.CallCount}건";
         });
         string? text = null;
+        var isFailed = false;
         try
         {
             await loader.LoadEnhancementsAsync(plan, reporter, token);
@@ -337,7 +343,8 @@ internal sealed partial class EnhancementModel : ObservableObject
         }
         catch (Exception error)
         {
-            text = ErrorMessage.For(error) + " 받은 날까지는 저장했습니다.";
+            text = ErrorMessage.For(error);
+            isFailed = true;
         }
         finally
         {
@@ -346,6 +353,7 @@ internal sealed partial class EnhancementModel : ObservableObject
             // 다시 센 뒤에 끝낸다. 받기와 멈추기가 모두 없는 사이나 앞의 안내가 잠깐 보이지 않게 한다.
             if (access.Client is null || access.Client == client) await LoadAsync();
             IsFetching = false;
+            if (isFailed && Plan is { ReceivedDays: > 0 }) text += " 받은 날까지는 저장했습니다.";
             // 그사이 키를 지우거나 바꿨으면 이어서 받을 것이 없다.
             if (access.Client == client) Notice = text;
             SyncFetchControl();
@@ -381,13 +389,15 @@ internal sealed partial class EnhancementModel : ObservableObject
         ApplyGear();
     }
 
-    private void ApplyStatistics(EnhancementStatistics stats, EnhancementBreakdown breakdown, GameDate first, GameDate last, bool isComplete)
+    private void ApplyStatistics(EnhancementStatistics stats, EnhancementBreakdown breakdown, GameDate first, GameDate last, EnhancementPlan plan)
     {
         var empty = stats.Starforce.Count == 0 && stats.Potential.Count == 0 && stats.ScrollTries == 0;
         HasStatistics = !empty;
         EmptyGuide = !empty ? null
-            : isComplete ? new Guide("이 기간에는 강화하지 않았습니다")
-            : Guide.ForKey(access.KeyState) ?? new Guide("받아 둔 강화 이력이 없습니다", "위의 이력 받기를 누르면 어제까지의 이력을 받아 옵니다.", GuideArt.History);
+            : plan.CallCount == 0 ? new Guide("이 기간에는 강화하지 않았습니다")
+            : Guide.ForKey(access.KeyState) ?? new Guide(
+                plan.ReceivedDays > 0 ? $"받은 {plan.ReceivedDays}일에는 강화하지 않았습니다" : "받아 둔 강화 이력이 없습니다",
+                "위의 이력 받기를 누르면 어제까지의 이력을 받아 옵니다.", GuideArt.History);
         if (empty)
         {
             // 앞서 보던 기간의 표가 빈 안내 옆에 남지 않게 한다.
@@ -434,7 +444,7 @@ internal sealed partial class EnhancementModel : ObservableObject
             new StatTile("스타포스 시도", $"{sfTries:N0}", sfTries > 0 ? $"성공 {sfSuccesses:N0}회 · {GameDateText.PercentText(sfSuccesses, sfTries)}" : "-"),
             new StatTile("파괴", $"{sfDestroyed:N0}", sfTries > 0 ? $"시도의 {GameDateText.PercentText(sfDestroyed, sfTries)}" : "-"),
             new StatTile("큐브·재설정", $"{cubeTries:N0}", cubeTries > 0 ? $"등급 상승 {gradeUps:N0}회 · {GameDateText.PercentText(gradeUps, cubeTries)}" : "-"),
-            new StatTile("강화한 날", $"{breakdown.Days.Count:N0}", $"{(int)Period}일 중"),
+            new StatTile("강화한 날", $"{breakdown.Days.Count:N0}", plan.PeriodText),
         ];
 
         CharacterRows =
@@ -451,12 +461,16 @@ internal sealed partial class EnhancementModel : ObservableObject
         {
             var day = byDate.GetValueOrDefault(date);
             var (star, cube) = (day?.StarforceTries ?? 0, day?.PotentialTries ?? 0);
+            var isReceived = plan.IsReceived(date);
+            var tries = star + cube > 0 ? $"스타포스 {star:N0}회 · 큐브·재설정 {cube:N0}회" : isReceived ? "강화 없음" : null;
             bars.Add(new DayBar(
                 DayBarHeight * star / most,
                 DayBarHeight * cube / most,
-                star + cube == 0 ? $"{date.ShortText()} · 강화 없음" : $"{date.ShortText()} · 스타포스 {star:N0}회 · 큐브·재설정 {cube:N0}회"));
+                !isReceived,
+                string.Join(" · ", new[] { date.ShortText(), tries, plan.MissingText(date) }.OfType<string>())));
         }
         DayBars = bars;
+        UnreceivedText = plan.UnreceivedDays > 0 ? $"받지 않은 날 {plan.UnreceivedDays}일" : null;
         DayAxisStart = first.ShortText();
         DayAxisEnd = last.ShortText();
     }

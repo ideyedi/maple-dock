@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
@@ -45,12 +46,69 @@ public class EnhancementModelTests : StoreTests
         Assert.Equal(30, model.DayBars.Count);
         Assert.Single(model.DayBars, bar => bar.StarforceHeight > 0);
 
+        Assert.Null(model.UnreceivedText);
+
         await model.SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Week);
-        Assert.NotNull(model.EmptyGuide);
+        Assert.Equal("이 기간에는 강화하지 않았습니다", model.EmptyGuide?.Title);
         Assert.False(model.ShowsCharacterRows);
         Assert.Empty(model.CharacterRows);
         Assert.Empty(model.Tiles);
         Assert.Empty(model.DayBars);
+    }
+
+    [AvaloniaFact]
+    public async Task 받지_않은_날을_강화하지_않은_날이라고_하지_않는다()
+    {
+        var store = Open();
+        var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
+        // 가장 최근 날에만 강화했고 이레치만 받는다.
+        var server = new StubTransport(address => (200, address.Resource() == "starforce" && address.Query("date") == last.ToString()
+            ? $$"""{"count":1,"starforce_history":[{"id":"1","item_upgrade_result":"성공","before_starforce_count":10,"after_starforce_count":11,"character_name":"가","date_create":"{{last}}T12:00:00.000+09:00"}]}"""
+            : $$"""{"count":0,"{{address.Resource().Replace('-', '_')}}_history":[]}"""));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), server, new AppSettings { Account = "account" });
+        await app.Access.LoadAsync();
+        await Loader(server, store).LoadEnhancementsAsync(await store.EnhancementPlanAsync(app.Access.Account!, last.AddDays(-6), last), cancellation: Cancellation);
+        var model = new EnhancementModel(app.Access, store, new AppSettings());
+        await model.LoadAsync();
+        Assert.Equal(("7일 중", null), (model.Tiles[3].Caption, model.UnreceivedText));
+        Assert.Equal([$"{last.AddDays(-1).ShortText()} · 강화 없음", $"{last.ShortText()} · 스타포스 1회 · 큐브·재설정 0회"], model.DayBars.Skip(5).Select(bar => bar.Tip));
+
+        await model.SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Quarter);
+        Assert.Equal(("90일 중 7일 받음", "받지 않은 날 83일"), (model.Tiles[3].Caption, model.UnreceivedText));
+        Assert.Equal((83, $"{last.AddDays(-89).ShortText()} · 받지 않음"), (model.DayBars.Count(bar => bar.IsUnreceived), model.DayBars[0].Tip));
+        Assert.All(model.DayBars.Skip(83), bar => Assert.False(bar.IsUnreceived));
+
+        // 소울 잠재능력을 고르면 그것만 따로 적고, 받은 날은 그대로다.
+        model.IncludesSoulPotential = true;
+        await Until(() => model.CanFetch);
+        Assert.Equal(("90일 중 7일 받음 · 소울 잠재능력은 0일 받음", "받지 않은 날 83일"), (model.Tiles[3].Caption, model.UnreceivedText));
+        Assert.EndsWith(" · 스타포스 1회 · 큐브·재설정 0회 · 소울 잠재능력은 받지 않음", model.DayBars[^1].Tip);
+
+        // 폭이 90으로 나누어떨어지지 않아도 마지막 날이 끝에 닿는다. 긴 설명은 좁으면 접혀 숫자 넷이 둘씩 놓인다.
+        foreach (var (width, rows) in new[] { (400, 2), (481, 2), (1200, 1) })
+        {
+            var window = new Window { Content = new EnhancementView { DataContext = model }, Width = width, Height = 900 };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var bars = window.GetVisualDescendants().OfType<ItemsControl>().Single(items => items.ItemsSource == model.DayBars);
+            var bar = bars.ContainerFromIndex(89)!;
+            Assert.InRange(bar.TranslatePoint(new Point(bar.Bounds.Width, 0), bars)!.Value.X, bars.Bounds.Width - 1, bars.Bounds.Width + 1);
+            var tiles = window.GetVisualDescendants().OfType<ItemsControl>().Single(items => items.ItemsSource == model.Tiles);
+            Assert.Equal(rows, tiles.GetRealizedContainers().Select(tile => tile.Bounds.Y).Distinct().Count());
+            window.Close();
+        }
+    }
+
+    [Fact]
+    public async Task 받은_날에_강화가_없고_남은_날이_있으면_받은_날의_수를_적는다()
+    {
+        var model = await Model(Server.Fixtures());
+        Assert.Equal("받아 둔 강화 이력이 없습니다", model.EmptyGuide?.Title);
+        model.FetchCommand.Execute(null);
+        await Until(() => !model.IsFetching && model.Plan?.CallCount == 0);
+        Assert.Equal("이 기간에는 강화하지 않았습니다", model.EmptyGuide?.Title);
+        await model.SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Month);
+        Assert.Equal("받은 7일에는 강화하지 않았습니다", model.EmptyGuide?.Title);
     }
 
     [AvaloniaFact]
@@ -88,7 +146,7 @@ public class EnhancementModelTests : StoreTests
         for (var i = 0; i < 20; i++) await Task.Delay(10, Cancellation);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(("30일", 30), (Buttons().Single(button => button.Classes.Contains("selected")).Content, model.DayBars.Count));
-        Assert.Contains("30일 중", view.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
+        Assert.Contains("30일 중 1일 받음", view.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
         window.Close();
 
         IEnumerable<Button> Buttons() => view.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("choice"));
@@ -160,13 +218,18 @@ public class EnhancementModelTests : StoreTests
         Assert.Null(model.Notice);
     }
 
-    [Fact]
-    public async Task 받다가_점검을_만나면_다시_센_뒤에도_까닭이_남는다()
+    /// <param name="answered">점검이 시작되기 전에 답한 건수. 하루에 세 건이다.</param>
+    [Theory]
+    [InlineData(0, "넥슨 점검 중입니다.")]
+    [InlineData(2, "넥슨 점검 중입니다.")]
+    [InlineData(3, "넥슨 점검 중입니다. 받은 날까지는 저장했습니다.")]
+    public async Task 받다가_점검을_만나면_다시_센_뒤에도_까닭이_남는다(int answered, string notice)
     {
-        var model = await Model(new StubTransport(400, Stub.Error("OPENAPI00010")));
+        var count = 0;
+        var model = await Model(new StubTransport(address => count++ < answered ? Server.Answer(address) : (400, Stub.Error("OPENAPI00010"))));
         model.FetchCommand.Execute(null);
         await Until(() => model is { ShowsFetchButton: true, Notice: not null });
-        Assert.Equal("넥슨 점검 중입니다. 받은 날까지는 저장했습니다.", model.Notice);
+        Assert.Equal(notice, model.Notice);
     }
 
     [Fact]

@@ -18,6 +18,7 @@ public sealed partial class EnhancementView : UserControl
         var stacked = e.NewSize.Width < SideBySideWidth;
         if (stacked == isStacked) return;
         isStacked = stacked;
+        Classes.Set("narrow", stacked);
         // 표는 내용만큼만 높으면 되므로 절반씩 나누지 않고 차례로 쌓는다.
         Tables.ColumnDefinitions = new ColumnDefinitions(stacked ? "*" : "*,*");
         Tables.RowDefinitions = new RowDefinitions(stacked ? "Auto,Auto" : "Auto");
