@@ -132,6 +132,11 @@ public class PotionTests
         Assert.Contains("(내 도핑)", Model(Strong).With(Potion.Of(["honor"])).Cell(entry)!.Tip);
         Assert.Equal("내 도핑: 데미지 약 +11.9% (20분 평균)", Model(Strong).With(Potion.Of(Potion.Cheap)).PotionText);
 
+        // 방무만 올리는 물약뿐이면 합계가 없다. VIP 버프는 보공과 공마도 올린다.
+        const string ignored = "방무는 보스마다 효과가 달라 보스 칸에만 반영합니다";
+        Assert.Equal($"내 도핑: {ignored}", Model(Strong).With(Potion.Of(["blue-star"])).PotionText);
+        Assert.Matches($@"^내 도핑: 데미지 약 \+\d\.\d% \(20분 평균\) · {ignored}$", Model(Strong).With(Potion.Of(["vip", "penetration"])).PotionText);
+
         IEnumerable<string> Rows(BossCutModel model) => model.Cell(entry)!.Rows.Select(row => row.Doping);
         static BossCutModel Model(CombatState state) => new(BossTable.Current, state, "비숍", default, default);
     }

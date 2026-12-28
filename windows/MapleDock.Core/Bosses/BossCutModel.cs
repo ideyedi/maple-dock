@@ -40,14 +40,14 @@ public sealed class BossCutModel(
     /// <summary>같은 스탯에 물약만 바꾼 것. 물약을 셈할 수 없으면 그대로다.</summary>
     public BossCutModel With(IReadOnlyList<Potion> picked) => CanPickPotions ? new(table, state, job, statFetchedAt, today, picked) : this;
 
-    private const string IgnoreText = "방무 물약은 보스마다 효과가 달라 보스 칸에만 반영합니다";
+    private const string IgnoreText = "방무는 보스마다 효과가 달라 보스 칸에만 반영합니다";
 
     /// <summary>고른 물약이 내 데미지를 늘리는 정도. 방어율 무시는 보스마다 달라 여기에 넣지 않는다.</summary>
     public string? PotionText => potions switch
     {
         null => null,
         [] => "켠 물약이 없어 노도핑만 보입니다",
-        _ when potions.All(potion => potion.IgnoreDefence > 0) => $"내 도핑: {IgnoreText}",
+        _ when potions.All(potion => potion.OnlyIgnoresDefence) => $"내 도핑: {IgnoreText}",
         _ => $"내 도핑: 데미지 약 +{((BossCut.Gain(BossCut.Share(potions, state.Damage!, table.Minutes), state.Power / 10_000d) - 1) * 100).ToString("0.0", CultureInfo.InvariantCulture)}% ({table.Minutes}분 평균)"
             + (potions.Any(potion => potion.IgnoreDefence > 0) ? $" · {IgnoreText}" : ""),
     };

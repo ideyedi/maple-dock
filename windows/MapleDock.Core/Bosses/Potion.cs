@@ -15,6 +15,7 @@ public sealed record Potion(string Id, string Name, string Effect, int Minutes, 
     internal double Damage { get; init; }
     internal double CriticalDamage { get; init; }
     internal double IgnoreDefence { get; init; }
+    internal bool OnlyIgnoresDefence => IgnoreDefence > 0 && Attack == 0 && AttackPercent == 0 && Damage == 0 && CriticalDamage == 0;
 
     /// <summary>별 물약, 비약, 무기 제련을 합쳐 쓸 수 있는 수. 연금술을 배운 것으로 본다. 무기 제련은 물약 둘을 마시는 혜택과 함께 쓸 수 없어 물약 하나와만 남으니, 한 자리를 쓰는 것과 같다.</summary>
     public const int Slots = 2;
