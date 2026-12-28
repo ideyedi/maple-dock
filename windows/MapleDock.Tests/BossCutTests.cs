@@ -183,12 +183,12 @@ public class BossCutTests
     }
 
     [Theory]
-    [InlineData(100_000_000, "예상 DPS 약 1,500억~1,900억"), InlineData(60_000_000, "예상 DPS 약 820억~1,100억"), InlineData(700_000_000, "예상 DPS 약 1.4조~1.8조")]
-    [InlineData(1_000, "예상 DPS 약 22만~29만"), InlineData(80, "예상 DPS 약 1만~2만"), InlineData(10, null), InlineData(0, null), InlineData(null, null)]
-    public void 예상_DPS_는_두_자리로_보인다(int? power, string? expected) => Assert.Equal(expected, BossCutModel.DpsText(power));
+    [InlineData(100_000_000, "실전 예상 DPS 약 1,500억~1,900억"), InlineData(60_000_000, "실전 예상 DPS 약 820억~1,100억"), InlineData(700_000_000, "실전 예상 DPS 약 1.4조~1.8조")]
+    [InlineData(1_000, "실전 예상 DPS 약 22만~29만"), InlineData(80, "실전 예상 DPS 약 1만~2만"), InlineData(10, null), InlineData(0, null), InlineData(null, null)]
+    public void 실전_예상_DPS_는_두_자리로_보인다(int? power, string? expected) => Assert.Equal(expected, BossCutModel.DpsText(power));
 
     [Fact]
-    public void 전투력이_아무리_커도_예상_DPS_를_적는다() => Assert.EndsWith("조", BossCutModel.DpsText(long.MaxValue));
+    public void 전투력이_아무리_커도_실전_예상_DPS_를_적는다() => Assert.EndsWith("조", BossCutModel.DpsText(long.MaxValue));
 
     [Fact]
     public void 식을_맞추는_데_쓴_클리어는_모두_77건이다() => Assert.Equal(77, Table.Bosses.Sum(boss => boss.Clears));

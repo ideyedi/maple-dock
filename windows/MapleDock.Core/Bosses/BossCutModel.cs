@@ -158,10 +158,10 @@ public sealed class BossCutModel(
     /// </summary>
     internal static string Range(BossCut cut) => Range(cut.Low, cut.High, MidpointRounding.ToPositiveInfinity);
 
-    /// <summary>"예상 DPS 약 1,500억~1,900억". 전투력을 읽지 못했거나 1만도 되지 않으면 null.</summary>
+    /// <summary>"실전 예상 DPS 약 1,500억~1,900억". 전투력을 읽지 못했거나 1만도 되지 않으면 null.</summary>
     public static string? DpsText(long? power) =>
         power is > 0 and var known && BossCut.DamagePerSecond(known) is { Low: >= 10_000 } dps
-            ? $"예상 DPS 약 {Range(dps.Low, dps.High, MidpointRounding.AwayFromZero)}"
+            ? $"실전 예상 DPS 약 {Range(dps.Low, dps.High, MidpointRounding.AwayFromZero)}"
             : null;
 
     private static string Range(double from, double to, MidpointRounding rounding)

@@ -1,0 +1,122 @@
+using MapleDock.Core.Bosses;
+using MapleDock.Core.Models;
+
+namespace MapleDock.Tests;
+
+public sealed class DummyDamageTests
+{
+    private static readonly DummyState State = new(100_000_000, 90, new DamageStats(5_000, 400, 100));
+    private static readonly DummyDamage Record = new(12_000_000_000_000, 120, State);
+    private static readonly GameDate Day = GameDate.Parse("2026-12-28")!.Value;
+
+    [Theory]
+    [InlineData("1조 2345억 6789만", 1_234_567_890_000), InlineData("1조 2,345억", 1_234_500_000_000), InlineData("1,234,567,890", 1_234_567_890), InlineData(" 1234567890 ", 1_234_567_890)]
+    [InlineData("1.5조", 1_500_000_000_000), InlineData("12345억", 1_234_500_000_000), InlineData("1경 2조", 10_002_000_000_000_000), InlineData("3억 4567", 300_004_567)]
+    public void 총_피해량을_읽는다(string text, long expected) => Assert.Equal(expected, DummyDamage.ReadTotal(text));
+
+    [Theory]
+    [InlineData(null), InlineData(""), InlineData(" "), InlineData("0"), InlineData("0억"), InlineData("많이"), InlineData("-1억"), InlineData("1억 2조"), InlineData("1조 23456억"), InlineData("1.5")]
+    [InlineData("99999999경"), InlineData("99999999999999999999999"), InlineData("1조\n억"), InlineData("１조")]
+    public void 못_읽는_총_피해량은_없다(string? text) => Assert.Null(DummyDamage.ReadTotal(text));
+
+    [Theory]
+    [InlineData("2분", 120), InlineData("1분 30초", 90), InlineData("1:30", 90), InlineData("02:05", 125), InlineData("90초", 90), InlineData("90", 90), InlineData("0:30", 30)]
+    public void 시간을_읽는다(string text, int expected) => Assert.Equal(expected, DummyDamage.ReadSeconds(text));
+
+    [Theory]
+    [InlineData(null), InlineData(""), InlineData("0"), InlineData("0분"), InlineData("잠깐"), InlineData("1:75"), InlineData("1분 75초"), InlineData("1:5"), InlineData("-3"), InlineData("99999999999")]
+    public void 못_읽는_시간은_없다(string? text) => Assert.Null(DummyDamage.ReadSeconds(text));
+
+    /// <summary>켜져 있는 동안의 값이라, 15분짜리 세이람의 영약도 깎지 않는다.</summary>
+    [Fact]
+    public void 켠_물약을_노도핑에_곱한다()
+    {
+        // 데미지 10% 는 500 에 더해져 1.02 배, 공마 30 은 1.8 배로 늘어 5000 의 1.0108 배다.
+        Assert.Equal("도핑 적용 1,020억 (노도핑보다 +2.0%)", Doping("great-hero").Text(1e11));
+        Assert.Equal("도핑 적용 1,031억 (노도핑보다 +3.1%)", Doping("great-hero", "extreme").Text(1e11));
+        Assert.Equal(["+2.0%", "+1.1%"], Doping("great-hero", "extreme").Each.Select(item => item.Gain));
+        Assert.Equal($"도핑 적용 {DummyDamageModel.Label(1e11 * Potion.Gain(Potion.Of(["seiram"]), State.Damage!, 15))}", Doping("seiram").Text(1e11)!.Split(" (")[0]);
+        Assert.Null(Doping().Text(1e11));
+        Assert.Empty(Doping().Each);
+    }
+
+    [Fact]
+    public void 함께_켠_만큼_물약_하나의_효과가_준다()
+    {
+        var (alone, both) = (Doping("red-star").Each[0].Gain, Doping("red-star", "great-hero").Each[0].Gain);
+        Assert.Equal(("+4.0%", "+3.9%"), (alone, both));
+    }
+
+    /// <summary>방어율 380% 에 방어율 무시가 90% 에서 92% 로 늘면 0.696 ÷ 0.62 = 1.1226 배다.</summary>
+    [Fact]
+    public void 방무_물약은_수련장의_방어율로_셈한다()
+    {
+        Assert.Equal("도핑 적용 1,123억 (노도핑보다 +12.3%)", Doping("blue-star").Text(1e11));
+        Assert.Equal(["+2.0%", "+12.3%"], Doping("great-hero", "blue-star").Each.Select(item => item.Gain));
+        Assert.Null(Doping("great-hero", "blue-star").ExcludedText);
+        Assert.Contains("방어율\u00a0380%", DummyDoping.Settings);
+    }
+
+    /// <summary>방어율 380% 에 방어율 무시 86% 면 절반도 들어가지 않는다.</summary>
+    [Theory]
+    [InlineData(86d), InlineData(0d), InlineData(null)]
+    public void 방어율_무시가_낮으면_방무_물약을_뺀다(double? ignored)
+    {
+        const string excluded = "스탯창의 방어율 무시가 낮아 계산에서 뺐음";
+        var state = State with { IgnoreDefence = ignored };
+        var mixed = new DummyDoping(Potion.Of(["great-hero", "blue-star"]), state);
+        Assert.Equal(("도핑 적용 1,020억 (노도핑보다 +2.0%)", $"반짝이는 파란별: {excluded}"), (mixed.Text(1e11), mixed.ExcludedText));
+        Assert.Equal([("+2.0%", true), (excluded, false)], mixed.Each.Select(item => (item.Gain, item.IsCounted)));
+        var only = new DummyDoping(Potion.Of(["penetration"]), state);
+        Assert.Equal(($"켠 물약: {excluded}", null), (only.Text(1e11), only.ExcludedText));
+    }
+
+    [Fact]
+    public void 스탯을_모르면_도핑을_셈하지_않는다()
+    {
+        var potions = Potion.Of(["extreme"]);
+        Assert.Equal("스탯이 없어 도핑을 계산하지 못했습니다. 저장하면 스탯을 받아 계산합니다.", new DummyDoping(potions, null).Text(1e11));
+        Assert.Equal("스탯을 읽지 못해 도핑을 계산하지 못했습니다.", new DummyDoping(potions, new(null, null, null)).Text(1e11));
+        Assert.Empty(new DummyDoping(potions, null).Each);
+    }
+
+    private static DummyDoping Doping(params string[] ids) => new(Potion.Of(ids), State);
+
+    [Fact]
+    public void 시간과_초당_데미지를_적는다()
+    {
+        Assert.Equal(["1분 30초", "45초", "2분"], new[] { 90, 45, 120 }.Select(DummyDamageModel.TimeText));
+        Assert.Equal("1,372억", new DummyDamageModel(Record with { Total = 12_345_678_900_000, Seconds = 90 }).PerSecondText);
+    }
+
+    [Fact]
+    public void 전투력이_그대로면_잰_값을_적는다()
+    {
+        var model = new DummyDamageModel(Record);
+        Assert.Equal("내 허수딜 1,000억 · 12월 28일 측정", model.LineText(Day, 100_000_000, Day));
+        Assert.Equal("내 허수딜 1,000억 · 2026년 12월 28일 측정", model.LineText(Day, 100_000_000, Day.AddDays(10)));
+        Assert.Equal($"{DummyDamageModel.Explanation}\n도핑 적용 1,145억 (노도핑보다 +14.5%)\n실전 예상 DPS 약 1,500억~1,900억 (혼자 잡은 기록에 맞춘 어림값)", model.Help(100_000_000, Doping("great-hero", "blue-star")));
+    }
+
+    /// <summary>1.1^1.1648 = 1.1174, 1.2^1.1648 = 1.2366</summary>
+    [Theory]
+    [InlineData(110_000_000, "1,117억", false), InlineData(120_000_000, "1,237억", true), InlineData(119_999_999, "1,237억", false), InlineData(80_000_000, "771.1억", true)]
+    public void 전투력이_달라졌으면_고친_값과_까닭을_적는다(long power, string expected, bool isStale)
+    {
+        var model = new DummyDamageModel(Record);
+        Assert.StartsWith($"내 허수딜 {expected} · ", model.LineText(Day, power, Day));
+        Assert.Contains($"잰 값은 1,000억이고, 그 뒤 전투력이 달라져(1억 → {power.ToKoreanGrouped()}) 그만큼 고쳤습니다.", model.Help(power, Doping()));
+        Assert.Contains($"도핑 적용 {DummyDamageModel.Label(Record.At(power) * 1.02)} ", model.Help(power, Doping("great-hero")));
+        Assert.Equal(isStale, model.Help(power, Doping()).Contains("다시 재서 적어 주세요"));
+    }
+
+    [Fact]
+    public void 전투력을_모르면_잰_값_그대로다()
+    {
+        var model = new DummyDamageModel(Record with { State = null });
+        Assert.StartsWith("내 허수딜 1,000억 · ", model.LineText(Day, 110_000_000, Day));
+        Assert.Contains("잴 때의 전투력을 몰라", model.Help(110_000_000, Doping()));
+        Assert.StartsWith("내 허수딜 1,000억 · ", new DummyDamageModel(Record).LineText(Day, null, Day));
+        Assert.Equal(DummyDamageModel.Explanation, new DummyDamageModel(Record).Help(null, Doping()));
+    }
+}

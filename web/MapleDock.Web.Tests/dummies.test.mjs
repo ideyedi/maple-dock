@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import { dummyOf, saveDummy, STORED } from "../MapleDock.Web/wwwroot/dummies.js";
+
+const RECORD = { damage: "12조", time: "2분", date: "2026-12-28", state: { power: 1 } };
+let saved;
+
+beforeEach(() => {
+    saved = new Map();
+    globalThis.localStorage = { getItem: name => saved.get(name) ?? null, setItem: (name, value) => saved.set(name, value) };
+});
+
+test("이름표마다 하나를 두고 지운다", () => {
+    assert.equal(dummyOf("a"), undefined);
+    assert.equal(saveDummy("a", RECORD) && saveDummy("b", { ...RECORD, time: "3분", state: undefined }), true);
+    assert.deepEqual(dummyOf("a"), RECORD);
+    assert.equal(dummyOf("b").time, "3분");
+    saveDummy("a", undefined);
+    assert.equal(dummyOf("a"), undefined);
+    assert.equal(dummyOf("b").time, "3분");
+});
+
+test("깨진 기록은 없는 것으로 친다", () => {
+    for (const text of ["{", "null", "[]", "3", '{"a":null}', '{"a":[]}', '{"a":{}}', '{"a":{"damage":"12조","time":"2분"}}', '{"a":{"damage":12,"time":"2분","date":"2026-12-28"}}']) {
+        saved.set(STORED, text);
+        assert.equal(dummyOf("a"), undefined, text);
+        assert.equal(saveDummy("a", RECORD), true, text);
+        assert.deepEqual(dummyOf("a"), RECORD, text);
+    }
+});
+
+test("저장소가 막히면 저장하지 못했다고 알린다", () => {
+    globalThis.localStorage = { getItem() { throw new Error("막힘"); }, setItem() { throw new Error("막힘"); } };
+    assert.equal(dummyOf("a"), undefined);
+    assert.equal(saveDummy("a", RECORD), false);
+});

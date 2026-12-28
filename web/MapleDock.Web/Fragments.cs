@@ -69,6 +69,7 @@ internal static class Fragments
                 Pets = DecodeReadable(CharacterResource.PetEquipment, responses.PetEquipment, "pet-equipment", []),
                 Cash = DecodeReadable(CharacterResource.CashItemEquipment, responses.CashItemEquipment, "cashitem-equipment", []),
                 responses.IsAdded,
+                Dummy = ReadDummy(responses.Dummy),
                 Unreadable = Join(unreadable),
             });
         }));
@@ -88,6 +89,13 @@ internal static class Fragments
         {
             var listing = JsonSerializer.Deserialize<Listing>(body, JsonSerializerOptions.Web) ?? throw new JsonException();
             return new RazorComponentResult<ListingGrade>(new { Grade = listing.Grade() });
+        }));
+
+        // 적은 글자와 켠 도핑, 스탯만 온다. 누구의 것인지는 오지 않는다.
+        app.MapPost("/fragments/dummy-damage", (HttpRequest request) => RenderAsync(request, body =>
+        {
+            var input = DummyInput.Read(body);
+            return new RazorComponentResult<DummyResult>(new { Input = input, Record = input.Record() });
         }));
 
         app.MapPost("/fragments/symbols", (HttpRequest request) => RenderAsync(request, body =>
@@ -237,6 +245,21 @@ internal static class Fragments
         }, MaxRecordsBody, MaxRecordsObjects, MaxRecordsEscapes, RecordsGate));
 
         app.MapSkillFragments();
+    }
+
+    /// <summary>저장해 둔 것이 깨졌으면 없는 것으로 친다. 그 때문에 개요를 못 여는 일이 없어야 한다.</summary>
+    private static OverviewPage.Measured? ReadDummy(JsonElement? json)
+    {
+        try
+        {
+            return json is { } value && DummyInput.Read(JsonMarshal.GetRawUtf8Value(value)) is var input && GameDate.Parse(input.Date ?? "") is { } day && input.Record() is { } record
+                ? new(new DummyDamageModel(record), day, input.PickedPotions)
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <param name="gate">있으면 풀고 그리는 것을 하나씩 한다.</param>
@@ -428,6 +451,9 @@ internal static class Fragments
 
         /// <summary>보스컷에서 켠 물약의 이름. 브라우저가 고른 것이고 넥슨의 응답이 아니다. 보내지 않으면 흙도핑으로 보인다.</summary>
         public IReadOnlyList<string?>? Potions { get; init; }
+
+        /// <summary>이 캐릭터의 허수딜 기록(<see cref="DummyInput"/>). 개요에만 온다.</summary>
+        public JsonElement? Dummy { get; init; }
 
         [JsonPropertyName("pet-equipment")]
         public JsonElement? PetEquipment { get; init; }

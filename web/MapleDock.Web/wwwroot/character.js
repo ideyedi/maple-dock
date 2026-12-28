@@ -1,5 +1,6 @@
 import { arrange as arrangeBanner, watchBanner } from "./banner.js";
 import { recentDays } from "./enhancement-history.js";
+import { dummyOf } from "./dummies.js";
 import { watchGear } from "./equipment.js";
 import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
@@ -64,8 +65,8 @@ const schedules = new Map();
 /** 받아 두었던 유니온. ocid 로 찾는다. 저절로 다시 받지 않으므로 seen 에서 밀려나거나 이름과 레벨이 달라져도 남긴다. */
 const unions = new Map();
 
-/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. day 가 있으면 개요와 장비는 그날의 것을 보인다. schedule 은 주간 보스에서 받은 일정이고, 더 새것이면 쓴다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
-export function open({ ocid, name, level, isAdded }, { page, day, schedule, onPage, onBasic, onRejectedKey }) {
+/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. day 가 있으면 개요와 장비는 그날의 것을 보인다. schedule 은 주간 보스에서 받은 일정, stat 은 허수딜 기록에서 받은 스탯이고, 더 새것이면 쓴다. onDummy 는 도움말에서 허수딜 적기를 눌렀을 때 부른다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
+export function open({ ocid, label, name, level, isAdded }, { page, day, schedule, stat, onPage, onBasic, onDummy, onRejectedKey }) {
     if (view?.ocid !== ocid || !matches(view, name, level)) {
         leave();
         const last = seen.get(ocid);
@@ -74,7 +75,7 @@ export function open({ ocid, name, level, isAdded }, { page, day, schedule, onPa
         if (seen.size === MAX_SEEN) seen.delete(seen.keys().next().value);
         view = {
             ...kept,
-            ocid, onPage, onBasic, onRejectedKey,
+            ocid, label, onPage, onBasic, onDummy, onRejectedKey,
             closing: new AbortController(),
             fetching: new Set(),
             importing: new Set(),
@@ -86,7 +87,9 @@ export function open({ ocid, name, level, isAdded }, { page, day, schedule, onPa
         // 배너의 자리는 다시 붙은 것을 banner.js 의 ResizeObserver 가 보고 정한다.
         for (const [name, content] of Object.entries(panels)) panel(name).append(content);
     }
-    if (schedule && !(view.responses.scheduler?.time >= schedule.time)) view.responses = { ...view.responses, scheduler: schedule };
+    for (const [name, given] of Object.entries({ scheduler: schedule, stat })) {
+        if (given && !(view.responses[name]?.time >= given.time)) view.responses = { ...view.responses, [name]: given };
+    }
     view.day = day;
     view.isAdded = isAdded;
     select(page in PAGES ? page : view.page);
@@ -123,6 +126,9 @@ export function keepOnly(ocids) {
 
 /** 일정 탭에서 받아 둔 일정 { body, time }. 받지 않았으면 없다. */
 export const scheduleOf = ocid => (view?.ocid === ocid ? view.responses.scheduler : undefined) ?? schedules.get(ocid);
+
+/** 받아 둔 스탯 { body, time }. 받지 않았으면 없다. */
+export const statOf = ocid => (view?.ocid === ocid ? view : seen.get(ocid))?.responses.stat;
 
 /** 다른 캐릭터로 옮겨 간다. 하나라도 그렸으면 화면을 떼어 남겨 둔다. */
 function leave() {
@@ -230,13 +236,15 @@ function wantedOf(mine, page, { isRefresh = false, isReturning = false, calls = 
     return [...new Set(needsBasic ? ["basic", ...names] : names)];
 }
 
-/** 조각에 보내는 응답. 개요에는 오늘 받은 일정만 보낸다. 지난 것으로는 남은 횟수를 말할 수 없다. */
+/** 조각에 보내는 응답. 개요에는 오늘 받은 일정만 보낸다. 지난 것으로는 남은 횟수를 말할 수 없다. 허수딜 기록은 응답이 아니지만, 바뀌면 개요를 다시 그리게 글자로 함께 둔다. */
 function inputsOf(mine, page, responses) {
     const { calls, extras = [], countsDays } = pageOf(mine, page);
     const has = name => name in responses && (name !== "scheduler" || page !== "overview" || isToday(responses.scheduler.time));
     const inputs = Object.fromEntries(["basic", ...calls, ...extras].filter(has).map(name => [name, responses[name]]));
     // 남은 날은 서버가 그린 날에 센 것이다. 그날을 함께 적어 두어, 날이 바뀌면 달라진 것으로 친다.
     if (countsDays && EXPIRING.some(name => name in inputs)) inputs.today = koreanDay(new Date());
+    const dummy = page === "overview" && dummyOf(mine.label);
+    if (dummy) inputs.dummy = JSON.stringify({ ...dummy, potions: readPotions() });
     return inputs;
 }
 
@@ -244,7 +252,7 @@ function inputsOf(mine, page, responses) {
 function isChanged(mine, page, responses) {
     const { calls, extras = [] } = pageOf(mine, page);
     const [inputs, before] = [inputsOf(mine, page, responses), mine.redrawing[page] ?? mine.drawn[page]];
-    return [...calls, ...extras, "today"].some(name => inputs[name] !== before?.[name]);
+    return [...calls, ...extras, "today", "dummy"].some(name => inputs[name] !== before?.[name]);
 }
 
 /** 넥슨에서 받을 것이 있거나, 다른 탭에서 새로 받았거나, 받아 두고 그리지 못했다. */
@@ -413,11 +421,12 @@ async function redraw(mine, page, responses, keepsSchedule) {
 
 /** 넥슨이 준 원문을 그대로 이어 보낸다. 날짜별 기록은 records.js 가 줄여 둔 것이다. */
 async function draw(mine, page, responses) {
-    const { today, ...inputs } = inputsOf(mine, page, responses);
+    const { today, dummy, ...inputs } = inputsOf(mine, page, responses);
     const parts = Object.entries(inputs).map(([name, { body }]) => `"${name}":${body}`);
     // 보스컷에 스탯을 언제 받았는지 적고, 켠 물약으로 셈한다.
     if (page === "scheduler" && "stat" in responses) parts.push(`"stat-fetched-at":"${responses.stat.time.toISOString()}"`, `"potions":${JSON.stringify(readPotions())}`);
     if (["overview", "scheduler"].includes(page) && mine.isAdded) parts.push(`"is-added":true`);
+    if (dummy) parts.push(`"dummy":${dummy}`);
     const union = Object.keys(inputs).filter(isUnion);
     if (union.length > 0) parts.push(`"union-fetched-at":${JSON.stringify(Object.fromEntries(union.map(name => [name, inputs[name].time])))}`);
     return (await render(page, `{${parts}}`, mine.closing.signal)).querySelector("[data-page]");
@@ -586,7 +595,8 @@ screen.addEventListener("click", event => {
         if (button.ariaDisabled) return;
         fetchPage("loadout", { isRefresh: true, calls: UNION });
         update();
-    } else if ("summary" in button.dataset) copySummary(button);
+    } else if (button.dataset.act === "write-dummy") view.onDummy();
+    else if ("summary" in button.dataset) copySummary(button);
 });
 
 // 탭은 화살표로 옮겨 다니고 Enter 나 Space 로 연다. 지나가기만 한 탭의 자료를 받지 않는다.

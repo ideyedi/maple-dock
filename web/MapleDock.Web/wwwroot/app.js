@@ -8,7 +8,7 @@ const keyError = element("key-error");
 const syncButton = element("sync");
 const tools = element("tools");
 const libraryError = element("library-error");
-const screens = ["key-setup", "load-failed", "loading", "offline", "list-failed", "no-characters", "picker", "character", "news", "weekly-boss", "enhancement", "listing"].map(element);
+const screens = ["key-setup", "load-failed", "loading", "offline", "list-failed", "no-characters", "picker", "character", "news", "weekly-boss", "enhancement", "listing", "dummy-damage"].map(element);
 
 /** 도구의 화면. 모듈은 처음 열 때 받아 module 에 둔다. needsList 는 캐릭터 목록이 있어야 쓰는가다. */
 const toolScreens = {
@@ -16,6 +16,7 @@ const toolScreens = {
     "weekly-boss": { button: element("open-weekly-boss"), load: () => import("./weekly-boss.js"), needsList: true },
     enhancement: { button: element("open-enhancement"), load: () => import("./enhancement.js"), needsList: false },
     listing: { button: element("open-listing"), load: () => import("./listing.js"), needsList: false },
+    "dummy-damage": { button: element("open-dummy-damage"), load: () => import("./dummy-damage.js"), needsList: true },
 };
 
 /** 첫 화면에는 쓰지 않는 모듈. 키가 있을 때 받는다. */
@@ -101,7 +102,7 @@ async function openTool(name) {
     picker.update();
     tool.module ??= await load(tool.load());
     if (document.body.dataset.screen !== name) return;
-    if (tool.module) tool.module.open({ onRejectedKey: forgetKey, onOpen: chosen => openCharacter(chosen, "scheduler") });
+    if (tool.module) tool.module.open({ onRejectedKey: forgetKey, onOpen: openCharacter });
     else show("load-failed");
 }
 
@@ -111,11 +112,13 @@ function openCharacter(chosen, page, day) {
     character.open(chosen, {
         page, day,
         schedule: toolScreens["weekly-boss"].module?.scheduleOf(chosen),
+        stat: toolScreens["dummy-damage"].module?.statOf(chosen),
         onPage: (page, day) => remember({ screen: "character", label: chosen.label, page, day }),
         onBasic: basic => {
             picker.setBasic(chosen, basic);
             looks.remember(chosen, basic);
         },
+        onDummy: () => openTool("dummy-damage"),
         onRejectedKey: forgetKey,
     });
 }
@@ -147,7 +150,7 @@ async function sync() {
         if (picker.isEmpty()) showNoCharacters();
         else if (isFirst ? !isAtTool() : document.body.dataset.screen === "character" && !picker.openedCharacter()) goTo(history.state);
         else if (document.body.dataset.screen === "picker") looks.show(picker);
-        else if (["weekly-boss", "listing"].includes(document.body.dataset.screen)) toolScreens[document.body.dataset.screen].module?.show();
+        else if (["weekly-boss", "listing", "dummy-damage"].includes(document.body.dataset.screen)) toolScreens[document.body.dataset.screen].module?.show();
     } catch (error) {
         if (syncing !== mine) return;
         if (error.isKeyRejected) {
@@ -187,7 +190,7 @@ async function fillLooks() {
     }
 }
 
-/** 즐겨찾기와 숨기거나 추가한 캐릭터, 주간 보스와 강화 통계에서 고른 것, 날짜별 기록은 남긴다. */
+/** 즐겨찾기와 숨기거나 추가한 캐릭터, 허수딜 기록, 주간 보스와 강화 통계에서 고른 것, 날짜별 기록은 남긴다. */
 function forgetKey(reason = "") {
     syncing?.abort();
     syncing = undefined;
@@ -206,12 +209,12 @@ function forgetKey(reason = "") {
     input.focus();
 }
 
-/** 키를 지우라고 했을 때. 추가한 캐릭터, 주간 보스와 강화 통계에서 고른 것, 날짜별 기록도 지운다. 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않으므로, 다른 창에서 지웠어도 창마다 한 번 더 지운다. */
+/** 키를 지우라고 했을 때. 추가한 캐릭터, 허수딜 기록, 주간 보스와 강화 통계에서 고른 것, 날짜별 기록도 지운다. 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않으므로, 다른 창에서 지웠어도 창마다 한 번 더 지운다. */
 async function forgetAll(reason) {
     forgetKey(reason);
     picker.forgetToolChoices();
     try {
-        localStorage.removeItem("added");
+        for (const name of ["added", "dummies"]) localStorage.removeItem(name);
     } catch {
         // 막힌 저장소에는 둔 적이 없다.
     }

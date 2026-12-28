@@ -1,0 +1,51 @@
+@using System.Text.Json
+@using MapleDock.Core.Bosses
+@{
+    var (total, seconds) = (DummyDamage.ReadTotal(Input.Damage), DummyDamage.ReadSeconds(Input.Time));
+}
+@* dummy-damage.js 가 data-ready 를 보고 저장하고, data-state 를 기록에 함께 둔다. *@
+<div class="dummy-result" data-ready="@(Record is not null)" data-state="@(Record?.State is { } state ? JsonSerializer.Serialize(state, JsonSerializerOptions.Web) : null)">
+    @if (total is not null || seconds is not null)
+    {
+        <p class="secondary number">@string.Join(" · ", new[] { total?.ToKoreanGrouped(), seconds is { } time ? DummyDamageModel.TimeText(time) : null }.OfType<string>())</p>
+    }
+    @if (Record is not null)
+    {
+        var doping = new DummyDoping(Input.PickedPotions, Record.State);
+        <div>
+            <p class="secondary">노도핑 DPS</p>
+            <p class="dummy-amount number">@(new DummyDamageModel(Record).PerSecondText)</p>
+        </div>
+        @if (doping.Text(Record.PerSecond) is { } text)
+        {
+            <p class="number">@text</p>
+        }
+        @if (doping.Each is { Count: > 0 } gains)
+        {
+            <ul class="dummy-gains" aria-label="켠 물약마다 늘리는 정도">
+                @foreach (var (potion, gain, isCounted) in gains)
+                {
+                    <li><span class="secondary">@potion.Name</span><span class="@(isCounted ? "number" : "muted")">@gain</span></li>
+                }
+            </ul>
+        }
+    }
+    @foreach (var problem in new[]
+    {
+        total is null && !string.IsNullOrWhiteSpace(Input.Damage) ? DummyDamageModel.TotalHelp : null,
+        seconds is null && !string.IsNullOrWhiteSpace(Input.Time) ? DummyDamageModel.TimeHelp : null,
+        total is not null && seconds is not null && Record is null ? DummyDamageModel.TooSmall : null,
+    }.OfType<string>())
+    {
+        <p class="error">@problem</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required DummyInput Input { get; set; }
+
+    /// <summary>다 읽히지 않았으면 null.</summary>
+    [Parameter, EditorRequired]
+    public required DummyDamage? Record { get; set; }
+}
