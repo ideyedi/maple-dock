@@ -28,6 +28,8 @@
 
 - **일정 탭이 바뀌었다:** 보스 칸이 얼굴 그림이 있는 프로필 모양이 되고(`Shared/BossArt.cs`, `SchedulerView.axaml`), "남은 보스" 필터가 생겼다.
 - **보스컷의 물약을 하나씩 고른다(2026-12-26):** 데스크톱과 웹의 일정 탭에 있다. 셈(`Potion`)과 문구(`BossCutText.PotionRules`, `PotionSource`)는 Core 에 있다. 웹의 켜고 끄는 규칙은 `scheduler.js` 에 옮겨 적었다([web-tabs/scheduler.md](web-tabs/scheduler.md#물약-고르기-2026-12-26)).
+- **보스컷의 물약 표를 고쳤다(2026-12-28):** 길드의 축복을 빼고 VIP 버프와 콜렉터의 영약을 더했다. 고급 보스 킬러, 고급 관통, 고급 대영웅은 셋 가운데 하나만 켜진다. Core 의 표라 데스크톱도 함께 바뀐다. 앞서 셋을 함께 켜 저장한 사람은 데스크톱에서 물약을 한 번 누를 때까지 체크가 둘 이상 보이고 셈은 하나로 한다. `SchedulerModel` 의 `Picked` 를 `Potion.Of` 로 거르면 맞는다.
+- **비약 줄을 다시 봐야 한다:** 2027-01-21 에 전문기술 개편이 예고되어 있다. 별 물약과 비약을 둘까지 쓰는 규칙(`Potion.Slots`)과 비약의 값이 바뀔 수 있다.
 - **장비 상세에 추가옵션이 몇급인지 적는다(2026-12-27):** 셈과 문구는 Core 의 `AdditionalGrade` 에 있고 데스크톱과 웹에 함께 넣었다. 새 직업이 생기면 `MapleImage.Jobs` 와 함께 주스탯을 더한다. 빠지면 `AdditionalGradeTests` 가 알린다.
 - **웹의 도구에 매물 추옵 계산이 있다(2026-12-28 에 장비 탭에서 옮김):** 데스크톱에는 아직 없다. 숫자만으로 세는 `AdditionalGrade.OfGear` 와 `OfWeapon` 이 Core 에 있고 직업 대신 주스탯을 받아 데스크톱도 쓸 수 있다. 캡처를 읽는 부분(`capture.js`, `tooltip.js`)은 웹에만 있다. 까닭과 잰 값은 [design.md](design.md) 의 장비 상세에 있다.
 - **웹의 도구에 웹 옥션 링크가 생겼다(2026-12-28):** 공식 웹 옥션을 새 탭으로 연다. 이름과 그림(`Menu/auction.png`)은 앱의 것이다. 주소는 `AuctionModel` 에만 있어 웹에 한 번 더 적었다. 바뀌면 함께 고친다.
