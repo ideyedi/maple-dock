@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App;
 using MapleDock.App.Characters;
+using MapleDock.App.Enhancement;
 using MapleDock.App.Growth;
 using MapleDock.App.History;
 using MapleDock.App.Overview;
@@ -14,6 +15,7 @@ using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.WeeklyBoss;
 using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
 
 namespace MapleDock.Tests.App;
@@ -57,7 +59,10 @@ public class ScreenCaptures : StoreTests
         await SavePages(window, folder, model, "2-split");
         await SaveTall("2-split");
         await SaveUnion("2-split");
+        // 주간 보스의 줄을 눌러 연 일정.
+        await SaveBosses("2-split");
         app.Main.ToggleAuctionSplitCommand.Execute(null);
+        await SaveBosses("1");
         foreach (var destination in Enum.GetValues<Destination>())
         {
             app.Main.Selected = app.PageRow(destination);
@@ -73,6 +78,15 @@ public class ScreenCaptures : StoreTests
         await Settle();
         Save(window, folder, $"3-split-{Destination.Enhancement}-tall");
         window.Close();
+
+        async Task SaveBosses(string prefix)
+        {
+            app.Main.Selected = app.PageRow(Destination.WeeklyBoss);
+            await Settle();
+            app.Main.ShowScheduleCommand.Execute(model.Ocid);
+            await Settle();
+            Save(window, folder, $"{prefix}-bosses");
+        }
 
         // 유니온은 세팅의 맨 아래에 있고 버튼을 눌러야 받는다.
         async Task SaveUnion(string prefix)
@@ -145,12 +159,59 @@ public class ScreenCaptures : StoreTests
         }
     }
 
+    /// <summary>강화 이력을 일부만 받은 90일과, 가장 최근 날이 빠진 기록. 받지 못한 까닭이 긴 때도 본다.</summary>
+    [AvaloniaTheory]
+    [InlineData(1200, 800)]
+    [InlineData(1040, 680)]
+    public async Task 받지_않은_날_캡처(int width, int height)
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is not { Length: > 0 } root) return;
+        var folder = Path.Combine(root, $"{width}x{height}");
+        Directory.CreateDirectory(folder);
+        var store = Open();
+        await SeedEnhancements(store);
+        await SeedPresets(store, 2, skipped: 1);
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures(), new AppSettings { IncludesSoulPotential = true });
+        var window = new MainWindow { DataContext = app.Main, Width = width, Height = height };
+        window.Show();
+        await Wait(() => app.Names.Any() && !app.Library.IsLoading);
+        app.Main.Selected = app.PageRow(Destination.Enhancement);
+        await ((EnhancementModel)app.Main.Detail!).SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Quarter);
+        await SaveBoth("5-enhancement-partial");
+        // 소울 잠재능력을 받은 날만 적어 숫자의 설명이 길다.
+        var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
+        await Loader(Server.Fixtures(), store, perDay: 1000).LoadEnhancementsAsync(await store.EnhancementPlanAsync(app.Access.Account!, last.AddDays(-20), last));
+        await ((EnhancementModel)app.Main.Detail!).SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Month);
+        await ((EnhancementModel)app.Main.Detail!).SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Quarter);
+        await SaveBoth("5-enhancement-soul");
+        app.Main.Selected = app.Row("시험하나");
+        var model = (CharacterModel)app.Main.Detail!;
+        await Wait(() => model.Overview is OverviewModel && !model.IsRefreshing);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.History);
+        await SaveBoth("5-history-lacking");
+        app.Access.Apply(new CallLimits(1000, 0));
+        await ((HistoryModel)model.PageContent).ReceiveCommand.ExecuteAsync(null);
+        await SaveBoth("5-history-limit");
+        window.Close();
+
+        async Task SaveBoth(string name)
+        {
+            await Settle();
+            Save(window, folder, name);
+            app.Main.ToggleAuctionSplitCommand.Execute(null);
+            await Settle();
+            Save(window, folder, name + "-split");
+            app.Main.ToggleAuctionSplitCommand.Execute(null);
+        }
+    }
+
     /// <summary>지난 서른 날. 이레마다 이틀씩 다른 프리셋을 쓰고, 둘 이상이면 번호가 비어 온 날도 하루 섞는다.</summary>
-    private static async Task SeedPresets(SnapshotStore store, int count)
+    /// <param name="skipped">비워 둘 최근 날의 수.</param>
+    private static async Task SeedPresets(SnapshotStore store, int count, int skipped = 0)
     {
         const int days = 30;
         var today = GameDate.Containing(DateTimeOffset.UtcNow);
-        for (var index = 0; index < days; index++)
+        for (var index = 0; index < days - skipped; index++)
         {
             var date = today.AddDays(index - days);
             var preset = index % 7 is 4 or 5 ? index / 7 % count + 1 : 1;
@@ -179,8 +240,12 @@ public class ScreenCaptures : StoreTests
         await Capture("key-rejected", new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(400, Stub.Error("OPENAPI00005")), new AppSettings { IsAuctionSplit = true }));
         await Capture("settings", new TestApp(Open(), new MemoryKeyStore("dummy"), noCharacter), destination: Destination.Settings);
         await Capture("character", new TestApp(Open(), new MemoryKeyStore("dummy"), noCharacter));
+        await Capture("failed-list", new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(400, Stub.Error("OPENAPI00010"))));
         await Capture("offline", new TestApp(Open(), new MemoryKeyStore("dummy"), offline));
         await Capture("offline-character", new TestApp(Open(), new MemoryKeyStore("dummy"), offlineLater), CharacterPage.Skills);
+        var maintenance = new StubTransport(address => address.AbsolutePath.EndsWith("character/list", StringComparison.Ordinal) ? Server.Answer(address) : (400, Stub.Error("OPENAPI00010")));
+        await Capture("failed-character", new TestApp(Open(), new MemoryKeyStore("dummy"), maintenance));
+        await Capture("failed-character-split", new TestApp(Open(), new MemoryKeyStore("dummy"), maintenance, new AppSettings { IsAuctionSplit = true }));
         var nothingExpires = new StubTransport(address => address.AbsolutePath.Split("v1/")[1] switch
         {
             "character/item-equipment" => (200, """{"item_equipment":[{"item_equipment_slot":"모자","item_equipment_part":"모자","item_name":"시험 모자"}]}"""),
@@ -232,6 +297,65 @@ public class ScreenCaptures : StoreTests
             await Settle();
             Save(window, folder, $"empty-{name}");
             window.Close();
+        }
+    }
+
+    /// <summary>숨긴 캐릭터를 접고 펼친 고르기, 안내를 펼친 키 화면과 설정, 키 없이 연 옥션.</summary>
+    [AvaloniaTheory]
+    [InlineData(1200, 800)]
+    [InlineData(1040, 680)]
+    public async Task 고르기와_키_캡처(int width, int height)
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is not { Length: > 0 } root) return;
+        var folder = Path.Combine(root, $"{width}x{height}");
+        Directory.CreateDirectory(folder);
+        var store = Open();
+        var app = new TestApp(store, new MemoryKeyStore(), Server.Fixtures());
+        var window = new MainWindow { DataContext = app.Main, Width = width, Height = height };
+        window.Show();
+        await Settle();
+        await SaveBoth("5-key");
+        Press("DetailToggle");
+        await SaveBoth("5-key-detail");
+        app.Main.Selected = app.PageRow(Destination.Auction);
+        await Settle();
+        Save(window, folder, "5-key-auction");
+        app.Main.Selected = app.PageRow(Destination.Settings);
+        await SaveBoth("5-key-settings");
+        for (var index = 0; index < 60; index++)
+        {
+            await store.SaveCharacterAsync(new SavedCharacter($"many-{index}", $"시험{index}", index % 6 == 5 ? "크로아" : "스카니아", "비숍", 290 - index, CharacterOrigin.Account));
+            if (index >= 40) await store.SetHiddenAsync(true, $"many-{index}");
+        }
+        await app.Library.LoadAsync();
+        app.Main.Selected = app.Main.Worlds[0];
+        await SaveBoth("5-picker-hidden");
+        Press("HiddenButton");
+        await Settle();
+        Save(window, folder, "5-picker-hidden-open");
+        // 폭이 바뀌면 밀어 둔 자리가 달라져, 접었다가 나란히 연 뒤에 다시 펼친다.
+        Press("HiddenButton");
+        app.Main.ToggleAuctionSplitCommand.Execute(null);
+        await Settle();
+        Press("HiddenButton");
+        await Settle();
+        Save(window, folder, "5-picker-hidden-open-split");
+        window.Close();
+
+        void Press(string name)
+        {
+            window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == name).Focus();
+            window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Enter, Avalonia.Input.RawInputModifiers.None);
+        }
+
+        async Task SaveBoth(string name)
+        {
+            await Settle();
+            Save(window, folder, name);
+            app.Main.ToggleAuctionSplitCommand.Execute(null);
+            await Settle();
+            Save(window, folder, name + "-split");
+            app.Main.ToggleAuctionSplitCommand.Execute(null);
         }
     }
 
@@ -289,6 +413,10 @@ public class ScreenCaptures : StoreTests
         isBusy = false;
         await fetching;
         await SaveBoth("4-weekly-boss-stopped");
+        // 받을 것이 없으면 받기가 주요 버튼이 아니다.
+        settings.WeeklyBossPicks = ["boss-0", "boss-1"];
+        await model.LoadAsync();
+        await SaveBoth("4-weekly-boss-fetched");
         window.Close();
 
         async Task SaveBoth(string name)
@@ -326,15 +454,16 @@ public class ScreenCaptures : StoreTests
                     LineSpacing = 10,
                     Children =
                     {
-                        Banner(banner with { CombatPower = "1억 2345만 6780", SummaryText = "", CharacterImage = new("https://example.com/person.png") }),
-                        Banner(banner with { CombatPower = "123억 4567만 8901", SummaryText = "", CharacterImage = new("https://example.com/person.png") }),
-                        Banner(banner with { CombatPower = "1억 2345만 6780", SummaryText = "", CharacterImage = new("https://example.com/person-wide.png") }),
-                        Banner(banner with { Note = " · 12월 23일 16:54 조회" }),
+                        // 조회 시각이 없는 것은 지난 기록이다.
+                        Banner(banner with { CombatPower = "1억 2345만 6780", SummaryText = "", CharacterImage = new("https://open.api.nexon.com/person.png") }),
+                        Banner(banner with { Note = "12월 23일 16:54 조회", CombatPower = "123억 4567만 8901", SummaryText = "", CharacterImage = new("https://open.api.nexon.com/person.png") }),
+                        Banner(banner with { Note = "12월 23일 16:54 조회", CombatPower = "1억 2345만 6780", SummaryText = "", CharacterImage = new("https://open.api.nexon.com/person-wide.png") }),
+                        Banner(banner with { Note = "12월 23일 16:54 조회" }),
                     },
                 });
                 CharacterBanner Banner(BannerModel model) => new() { Width = width, DataContext = model };
             }
-            var window = new Window { Width = 2650, Height = 2560, Content = rows };
+            var window = new Window { Width = 2650, Height = 2600, Content = rows };
             window.Show();
             await Settle();
             Save(window, folder, $"banner-{job}");
@@ -354,12 +483,12 @@ public class ScreenCaptures : StoreTests
             var thin = new WrapPanel { ItemSpacing = 10, LineSpacing = 10, Margin = new(10) };
             foreach (var job in jobs)
             {
-                var banner = new BannerModel { Name = "시험캐릭터", Affiliation = $"스카니아 · {job}", Job = job };
-                var mine = banner with { CombatPower = "1억 2345만 6780", SummaryText = "", CharacterImage = new("https://example.com/person.png") };
+                var banner = new BannerModel { Name = "시험캐릭터", Affiliation = $"스카니아 · {job} · 여섯글자길드 길드", Job = job };
+                var mine = banner with { Note = "12월 23일 16:54 조회", CombatPower = "1억 2345만 6780", SummaryText = "", CharacterImage = new("https://open.api.nexon.com/person.png") };
                 foreach (var width in new[] { 928, 768, 368 }) full.Children.Add(new CharacterBanner { Width = width, DataContext = mine });
-                foreach (var width in new[] { 928, 768, 368 }) thin.Children.Add(new CharacterBanner { Width = width, DataContext = banner with { Note = " · 12월 23일 16:54 조회" } });
+                foreach (var width in new[] { 928, 768, 368 }) thin.Children.Add(new CharacterBanner { Width = width, DataContext = banner with { Note = "12월 23일 16:54 조회" } });
             }
-            await Capture($"jobs-full-{index + 1}", full, 12 * 260 + 10);
+            await Capture($"jobs-full-{index + 1}", full, 12 * 280 + 10);
             await Capture($"jobs-thin-{index + 1}", thin, 12 * 94 + 10);
         }
 

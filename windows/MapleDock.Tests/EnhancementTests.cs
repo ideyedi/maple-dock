@@ -270,6 +270,33 @@ public class EnhancementTests : StoreTests
         Assert.Equal(0, (await store.EnhancementPlanAsync(Mine, Day, Day, includesSoul: true)).CallCount);
     }
 
+    /// <summary>웹의 enhancement.test.mjs 와 같다.</summary>
+    [Fact]
+    public async Task 받지_않은_날을_받은_날과_가른다()
+    {
+        var store = Open();
+        var (none, some, idle, busy) = (Day.AddDays(-3), Day.AddDays(-2), Day.AddDays(-1), Day);
+        await Load(new StubTransport(address => (200, Page(address.Resource().Replace('-', '_'), []))), store, days: 2);
+        Sql($"INSERT INTO enhancement_page VALUES ('{Mine.Ouid}', 'starforce', '{some}', 0, x'00')");
+
+        var plan = await store.EnhancementPlanAsync(Mine, none, busy);
+        Assert.Equal((2, 2, "4일 중 2일 받음"), (plan.ReceivedDays, plan.UnreceivedDays, plan.PeriodText));
+        Assert.Equal([false, false, true, true], new[] { none, some, idle, busy }.Select(plan.IsReceived));
+        Assert.Equal(["받지 않음", "일부만 받음", null, null], new[] { none, some, idle, busy }.Select(plan.MissingText));
+        Assert.Equal("2일 중", (await store.EnhancementPlanAsync(Mine, idle, busy)).PeriodText);
+
+        // 소울 잠재능력을 나중에 고르면 받아 둔 날이 받지 않은 날로 돌아가지 않고, 그것만 받지 않았다고 적는다.
+        plan = await store.EnhancementPlanAsync(Mine, none, busy, includesSoul: true);
+        Assert.Equal(["받지 않음", "일부만 받음", "소울 잠재능력은 받지 않음", "소울 잠재능력은 받지 않음"], new[] { none, some, idle, busy }.Select(plan.MissingText));
+        Assert.Equal((2, "4일 중 2일 받음 · 소울 잠재능력은 0일 받음"), (plan.ReceivedDays, plan.PeriodText));
+        Assert.Equal("2일 중 · 소울 잠재능력은 0일 받음", (await store.EnhancementPlanAsync(Mine, idle, busy, includesSoul: true)).PeriodText);
+        Sql($"INSERT INTO enhancement_page VALUES ('{Mine.Ouid}', 'soul-potential', '{busy}', 0, x'00')");
+        Assert.Equal("4일 중 2일 받음 · 소울 잠재능력은 1일 받음", (await store.EnhancementPlanAsync(Mine, none, busy, includesSoul: true)).PeriodText);
+        Sql($"INSERT INTO enhancement_page VALUES ('{Mine.Ouid}', 'soul-potential', '{idle}', 0, x'00')");
+        Assert.Equal("4일 중 2일 받음", (await store.EnhancementPlanAsync(Mine, none, busy, includesSoul: true)).PeriodText);
+        Assert.Equal("2일 중", (await store.EnhancementPlanAsync(Mine, idle, busy, includesSoul: true)).PeriodText);
+    }
+
     [Fact]
     public async Task 소울_잠재능력에서_모르는_결과는_세지_않고_온_글을_적는다()
     {
