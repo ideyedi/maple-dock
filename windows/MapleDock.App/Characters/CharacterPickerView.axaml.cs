@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
@@ -46,5 +47,13 @@ public sealed partial class CharacterPickerView : UserControl
         if (sender is Control { DataContext: CharacterCard card }) Main?.ToggleListedCommand.Execute(card.Item);
     }
 
-    private void OnToggleHidden(object? sender, RoutedEventArgs e) => Main?.ToggleHiddenCommand.Execute(null);
+    /// <summary>숨긴 캐릭터는 카드가 끝난 뒤에 놓이므로, 펼치면 그 자리로 민다.</summary>
+    private void OnToggleHidden(object? sender, RoutedEventArgs e)
+    {
+        Main?.ToggleHiddenCommand.Execute(null);
+        if (!HiddenNote.IsVisible) return;
+        UpdateLayout();
+        HiddenNote.Focus();
+        Scroller.Offset = new Vector(0, HiddenNote.Bounds.Top);
+    }
 }

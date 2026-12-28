@@ -82,16 +82,19 @@
                           RenderOptions.BitmapInterpolationMode="None" />
       <TextBlock Text="{Binding World.Title}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
       <TextBlock Classes="secondary number" Text="{Binding World.Count, StringFormat='{}{0}명'}" VerticalAlignment="Center" />
+      <!-- 카드 끝에 두면 캐릭터가 많은 월드에서 한참 내려야 나온다. -->
+      <Button x:Name="HiddenButton" Content="{Binding HiddenTitle}" FontFamily="{StaticResource NumberFont}" VerticalAlignment="Center" Click="OnToggleHidden"
+              IsVisible="{Binding HiddenTitle, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.Name="{Binding HiddenName}" />
     </StackPanel>
-    <ScrollViewer>
+    <ScrollViewer x:Name="Scroller">
       <StackPanel x:Name="Body" Margin="16,0,16,16" Spacing="12">
         <ItemsControl x:Name="CardList" ItemsSource="{Binding Cards}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid ColumnSpacing="12" RowSpacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         </ItemsControl>
-        <Button x:Name="HiddenButton" Classes="ghost" Padding="8,6" Click="OnToggleHidden"
-                IsVisible="{Binding HiddenTitle, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <TextBlock Classes="muted" Text="{Binding HiddenTitle}" />
-        </Button>
+        <!-- 펼치면 초점이 여기로 와, 다음 Tab 이 숨긴 캐릭터로 이어진다. -->
+        <TextBlock x:Name="HiddenNote" Classes="muted" TextWrapping="Wrap" Margin="0,4,0,0" Focusable="True" IsTabStop="False"
+                   Text="직접 숨긴 캐릭터입니다. 카드의 우클릭 메뉴에서 다시 보이게 할 수 있습니다."
+                   IsVisible="{Binding HiddenCards.Count}" />
         <ItemsControl x:Name="HiddenList" ItemsSource="{Binding HiddenCards}" Opacity="0.6">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid ColumnSpacing="12" RowSpacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         </ItemsControl>

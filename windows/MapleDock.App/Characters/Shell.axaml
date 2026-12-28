@@ -48,13 +48,13 @@
                 <TextBlock Text="불러오기" />
               </StackPanel>
             </Button>
-            <Button x:Name="AddButton" AutomationProperties.Name="추가" ToolTip.Tip="다른 계정의 캐릭터를 닉네임으로 추가합니다"
+            <Button x:Name="AddButton" AutomationProperties.Name="추가" ToolTip.Tip="닉네임으로 캐릭터를 열거나 추가합니다"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedLeft">
                   <StackPanel Width="280" Spacing="8">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                      <TextBox x:Name="NameBox" Text="{Binding NewName}" PlaceholderText="닉네임">
+                      <TextBox x:Name="NameBox" Text="{Binding NewName}" PlaceholderText="캐릭터 닉네임" AutomationProperties.Name="캐릭터 닉네임">
                         <TextBox.KeyBindings>
                           <KeyBinding Gesture="Enter" Command="{Binding AddCommand}" />
                         </TextBox.KeyBindings>
