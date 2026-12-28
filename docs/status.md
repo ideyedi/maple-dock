@@ -28,7 +28,7 @@
 
 - **일정 탭이 바뀌었다:** 보스 칸이 얼굴 그림이 있는 프로필 모양이 되고(`Shared/BossArt.cs`, `SchedulerView.axaml`), "남은 보스" 필터가 생겼다.
 - **보스컷의 물약을 하나씩 고른다(2026-12-26):** 데스크톱과 웹의 일정 탭에 있다. 셈(`Potion`)과 문구(`BossCutText.PotionRules`, `PotionSource`)는 Core 에 있다. 웹의 켜고 끄는 규칙은 `scheduler.js` 에 옮겨 적었다([web-tabs/scheduler.md](web-tabs/scheduler.md#물약-고르기-2026-12-26)).
-- **보스컷의 물약 표를 고쳤다(2026-12-28):** 길드의 축복을 빼고 VIP 버프와 콜렉터의 영약을 더했다. 고급 보스 킬러, 고급 관통, 고급 대영웅은 셋 가운데 하나만 켜진다. Core 의 표라 데스크톱도 함께 바뀐다. 앞서 셋을 함께 켜 저장한 사람은 데스크톱에서 물약을 한 번 누를 때까지 체크가 둘 이상 보이고 셈은 하나로 한다. `SchedulerModel` 의 `Picked` 를 `Potion.Of` 로 거르면 맞는다.
+- **보스컷의 물약 표를 고쳤다(2026-12-28):** 길드의 축복을 빼고 VIP 버프와 콜렉터의 영약을 더했다. 고급 보스 킬러, 고급 관통, 고급 대영웅은 셋 가운데 하나만 켜진다. Core 의 표라 데스크톱도 함께 바뀐다.
 - **비약 줄을 다시 봐야 한다:** 2027-01-21 에 전문기술 개편이 예고되어 있다. 별 물약과 비약을 둘까지 쓰는 규칙(`Potion.Slots`)과 비약의 값이 바뀔 수 있다.
 - **장비 상세에 추가옵션이 몇급인지 적는다(2026-12-27):** 셈과 문구는 Core 의 `AdditionalGrade` 에 있고 데스크톱과 웹에 함께 넣었다. 새 직업이 생기면 `MapleImage.Jobs` 와 함께 주스탯을 더한다. 빠지면 `AdditionalGradeTests` 가 알린다.
 - **웹의 도구에 매물 추옵 계산이 있다(2026-12-28 에 장비 탭에서 옮김):** 데스크톱에는 아직 없다. 숫자만으로 세는 `AdditionalGrade.OfGear` 와 `OfWeapon` 이 Core 에 있고 직업 대신 주스탯을 받아 데스크톱도 쓸 수 있다. 캡처를 읽는 부분(`capture.js`, `tooltip.js`)은 웹에만 있다. 까닭과 잰 값은 [design.md](design.md) 의 장비 상세에 있다.
@@ -53,6 +53,16 @@
 
 앱을 맡은 쪽에 (2026-12-24):
 
+- **웹의 흐름을 고치며 데스크톱과 달라진 것(2026-12-28):** 웹에 먼저 넣었고, 데스크톱에서 같은 뜻으로 맞춘다. 까닭과 규칙은 [design.md](design.md) 의 "데스크톱과 다른 곳"과 web-tabs 에 있다.
+  - Core 의 글 둘이 바뀌어 데스크톱에도 이미 보인다. 보스 표의 날짜가 "보스 표 12월 23일", "2026년 12월 23일 기준"이고, 방무만 올리는 물약의 안내가 "방무는 보스마다 효과가 달라 보스 칸에만 반영합니다"다. VIP 버프를 켜면 내 도핑의 합계도 보인다
+  - 보스컷: 고급 비약을 셋 다 켜 저장한 사람은 물약을 한 번 누를 때까지 체크가 둘 이상 보이고 셈은 하나로 한다. `SchedulerModel` 의 `Picked` 를 `Potion.Of` 로 거르면 맞는다
+  - 주간 보스: 받을 것이 없을 때도 "받기 · 호출 0건"이 주요 버튼이다. 줄을 누르면 일정이 맨 위부터 보인다
+  - 강화 통계(`EnhancementModel.cs`): 받지 않은 날도 "N일 중", "강화 없음"으로 적는다
+  - 고르기: 숨긴 캐릭터를 펼치는 버튼이 카드 끝에 있다(`CharacterPickerModel.cs`). 웹은 제목의 수 옆 "숨김 N명"이다
+  - 개요의 조회 시각은 스탯 카드 아래다. 웹은 배너다
+  - 키 화면: 발급 버튼이 단계 아래에 있고 안내가 모두 펼쳐져 있다
+  - 일정을 보다 다른 캐릭터를 열면 웹은 일정으로 연다
+  - 기록 탭에서 빠진 하루를 바로 받는 버튼은 웹에만 있다
 - **웹이 `MapleDock.Core` 를 참조한다:** 모델과 `Endpoint.Decode` 의 공개 형식을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 여기에 적어 주면 웹 쪽에서 맞춘다.
 - **디자인은 Mac, 윈도우, 웹이 하나다(사용자 결정):** 데스크톱의 화면, 문구, 규칙이 기준이고 웹이 따라간다. 데스크톱은 네이티브로 두고 화면을 웹뷰로 바꾸지 않는다. 화면을 크게 고치면 여기에 적어 달라. 웹 쪽에서 맞춘다.
 - **웹이 `MapleDock.App` 의 파일을 그대로 쓴다:** `Overview/StatGroup.cs`, `Equipment/EquipmentSlots.cs`, `Hexa/SymbolsModel.cs`, `Growth/HistoryRange.cs`, `Growth/GrowthText.cs`, `Growth/PresetPowerText.cs`, `History/HistoryText.cs`, `Shared/GameDateText.cs`, `Shared/MapleImage.cs`, `Shared/Icons.axaml`, `THIRD-PARTY-NOTICES.txt`, `MapleDock.ico`, `Assets` 의 `Hero`·`Fonts`·`Empty`(character, history, offline)·`Menu`(`MapleDock.Web.csproj` 에 적은 것). 색은 `Shared/Theme.axaml`, `Shared/ThemeBrushes.cs` 와, 보스 얼굴의 주소와 자리는 `Shared/BossArt.cs` 와 견준다. 디자인이나 이 파일들을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 적어 달라.
