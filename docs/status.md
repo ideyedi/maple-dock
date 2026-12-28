@@ -53,16 +53,9 @@
 
 앱을 맡은 쪽에 (2026-12-24):
 
-- **웹의 흐름을 고치며 데스크톱과 달라진 것(2026-12-28):** 웹에 먼저 넣었고, 데스크톱에서 같은 뜻으로 맞춘다. 까닭과 규칙은 [design.md](design.md) 의 "데스크톱과 다른 곳"과 web-tabs 에 있다.
-  - Core 의 글 둘이 바뀌어 데스크톱에도 이미 보인다. 보스 표의 날짜가 "보스 표 12월 23일", "2026년 12월 23일 기준"이고, 방무만 올리는 물약의 안내가 "방무는 보스마다 효과가 달라 보스 칸에만 반영합니다"다. VIP 버프를 켜면 내 도핑의 합계도 보인다
-  - 보스컷: 고급 비약을 셋 다 켜 저장한 사람은 물약을 한 번 누를 때까지 체크가 둘 이상 보이고 셈은 하나로 한다. `SchedulerModel` 의 `Picked` 를 `Potion.Of` 로 거르면 맞는다
-  - 주간 보스: 받을 것이 없을 때도 "받기 · 호출 0건"이 주요 버튼이다. 줄을 누르면 일정이 맨 위부터 보인다
-  - 강화 통계(`EnhancementModel.cs`): 받지 않은 날도 "N일 중", "강화 없음"으로 적는다
-  - 고르기: 숨긴 캐릭터를 펼치는 버튼이 카드 끝에 있다(`CharacterPickerModel.cs`). 웹은 제목의 수 옆 "숨김 N명"이다
-  - 개요의 조회 시각은 스탯 카드 아래다. 웹은 배너다
-  - 키 화면: 발급 버튼이 단계 아래에 있고 안내가 모두 펼쳐져 있다
-  - 일정을 보다 다른 캐릭터를 열면 웹은 일정으로 연다
-  - 기록 탭에서 빠진 하루를 바로 받는 버튼은 웹에만 있다
+- **웹의 흐름을 고친 것을 데스크톱에도 맞췄다(2026-12-28):** 키 화면, 고르기의 숨김, 개요의 조회 시각, 일정으로 열기, 다시 받기, 주간 보스, 보스컷의 물약, 강화 통계의 받지 않은 날, 기록 탭의 하루 받기다. 남은 차이는 [design.md](design.md) 의 "데스크톱과 다른 곳"에 있다.
+  - 데스크톱에 아직 없는 것: 매물 추옵 계산, 허수딜 기록, 개요의 실전 예상 DPS, 즐겨찾기 여러 개, 레벨 250 미만을 처음부터 숨기기
+  - 앱을 켤 때 날짜별 기록을 저절로 받지는 않는다. 하루 한 번 갱신은 최신 값만 받는다
 - **웹이 `MapleDock.Core` 를 참조한다:** 모델과 `Endpoint.Decode` 의 공개 형식을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 여기에 적어 주면 웹 쪽에서 맞춘다.
 - **디자인은 Mac, 윈도우, 웹이 하나다(사용자 결정):** 데스크톱의 화면, 문구, 규칙이 기준이고 웹이 따라간다. 데스크톱은 네이티브로 두고 화면을 웹뷰로 바꾸지 않는다. 화면을 크게 고치면 여기에 적어 달라. 웹 쪽에서 맞춘다.
 - **웹이 `MapleDock.App` 의 파일을 그대로 쓴다:** `Overview/StatGroup.cs`, `Equipment/EquipmentSlots.cs`, `Hexa/SymbolsModel.cs`, `Growth/HistoryRange.cs`, `Growth/GrowthText.cs`, `Growth/PresetPowerText.cs`, `History/HistoryText.cs`, `Shared/GameDateText.cs`, `Shared/MapleImage.cs`, `Shared/Icons.axaml`, `THIRD-PARTY-NOTICES.txt`, `MapleDock.ico`, `Assets` 의 `Hero`·`Fonts`·`Empty`(character, history, offline)·`Menu`(`MapleDock.Web.csproj` 에 적은 것). 색은 `Shared/Theme.axaml`, `Shared/ThemeBrushes.cs` 와, 보스 얼굴의 주소와 자리는 `Shared/BossArt.cs` 와 견준다. 디자인이나 이 파일들을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 적어 달라.
