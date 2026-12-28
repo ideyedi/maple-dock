@@ -87,24 +87,26 @@ test("배너의 글자, 얼굴, 내 캐릭터가 겹치지 않는다", () => {
     const body = { x: 104, y: 120, width: 92, height: 80 };
     for (let width = 280; width <= 1700; width += 7) {
         for (const name of [2, 6, 12]) {
-            for (const face of [{ x: .23, y: .58 }, { x: .42, y: .35 }, { x: .56, y: .36 }]) {
-                const text = { name, affiliation: 12, power: 6 };
+            for (const [face, dps] of [{ x: .23, y: .58 }, { x: .42, y: .35 }, { x: .56, y: .36 }].flatMap(face => [[face, 0], [face, 14]])) {
+                const text = { name, affiliation: 12, power: 6, dps };
                 const layout = full(width, text, face, body);
                 const { illustration, character } = layout;
-                const seen = `${width} ${name} ${face.x}`;
+                const seen = `${width} ${name} ${face.x} ${dps}`;
                 const faceLeft = illustration.x + (face.x - .14) * illustration.width;
                 if (!layout.isStacked) {
                     assert.ok(illustration.x >= layout.textRight, `글자가 일러스트를 가림 ${seen}`);
                     assert.ok(faceLeft + .28 * illustration.width <= width, `얼굴이 잘림 ${seen}`);
                 }
+                assert.ok(dps || !layout.isTall, `예상 DPS 가 없으면 높이지 않음 ${seen}`);
                 if (character) {
                     assert.ok(character.x + character.width <= faceLeft + 1, `캐릭터와 얼굴 ${seen}`);
                     if (character.zoom === 2) {
                         assert.ok(character.x >= layout.textRight, `글자와 캐릭터 ${seen}`);
-                        assert.equal(character.y + character.height, 232, "발이 풀밭에 닿는다");
+                        assert.equal(character.y + character.height, layout.isTall ? 258 : 232, "발이 풀밭에 닿는다");
                     } else {
                         // 글자는 이 아래에서 시작한다. e2e 가 브라우저에서 확인한다.
                         assert.equal(character.y + character.height, layout.isStacked ? 96 : 80, "발이 글자 위에 있다");
+                        assert.equal(layout.isTall, dps > 0, `글자 위에 서면 한 줄만큼 높임 ${seen}`);
                     }
                 }
                 if (width >= 328) assert.ok(character, `내 캐릭터가 섬 ${seen}`);
