@@ -1,0 +1,28 @@
+@using MapleDock.Core.Bosses
+@* 물약을 켜고 끄는 칸. 동작은 scheduler.js 의 watchPicker 가 한다. *@
+<div class="choices">
+    <button type="button" class="choice" data-pick="cheap" title="세이람의 영약, 익스트림 레드·블루, 반짝이는 빨간별만 켭니다">흙도핑</button>
+    <button type="button" class="choice" data-pick="none">모두 끄기</button>
+</div>
+@foreach (var (title, takesSlot) in new[] { ("따로 쓰는 것", false), ("별 물약 · 비약 · 무기 제련 (합쳐서 둘까지)", true) })
+{
+    <div role="group" aria-label="@title">
+        <p class="secondary" aria-hidden="true">@title</p>
+        <div class="potion-list">
+            @foreach (var potion in Potion.All.Where(potion => potion.TakesSlot == takesSlot))
+            {
+                <label class="check"><input type="checkbox" data-potion="@potion.Id" data-kinds="@string.Join(' ', potion.Kinds)" data-slot="@takesSlot" checked="@Picked.Contains(potion)">@potion.Name <span class="muted">@potion.Effect</span></label>
+            }
+        </div>
+    </div>
+}
+<p class="muted">@Rules</p>
+
+@code {
+    /// <summary>함께 고를 수 있는 것과 셈하는 법.</summary>
+    [Parameter, EditorRequired]
+    public required string Rules { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<Potion> Picked { get; set; } = [];
+}

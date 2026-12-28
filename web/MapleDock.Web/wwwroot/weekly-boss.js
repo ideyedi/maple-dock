@@ -47,7 +47,7 @@ let turn = Promise.resolve();
 let closing = new AbortController();
 let handlers;
 
-/** onRejectedKey 는 넥슨이 키를 거절했을 때, onOpen 은 줄을 눌렀을 때 그 캐릭터로 부른다. */
+/** onRejectedKey 는 넥슨이 키를 거절했을 때, onOpen 은 줄을 눌렀을 때 그 캐릭터와 열 탭으로 부른다. */
 export function open(given) {
     handlers = given;
     isPicking ||= picked().length === 0;
@@ -346,7 +346,7 @@ screen.addEventListener("click", ({ target }) => {
         pick(arrangedIn(world).shown, button === part("pick-all"));
     } else {
         opened = order[[...list.children].indexOf(button.closest("li"))];
-        handlers.onOpen(picker.find(opened));
+        handlers.onOpen(picker.find(opened), "scheduler");
     }
 });
 choiceList.addEventListener("change", ({ target }) => pick([picker.find(target.value)], target.checked));

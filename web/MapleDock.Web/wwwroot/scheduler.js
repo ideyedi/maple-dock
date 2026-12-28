@@ -38,17 +38,18 @@ export function dueResponses(times, triedAt, now, { isOpening }) {
     return hasToday ? ["scheduler", ...missing] : ["scheduler", ...["basic", "stat"].filter(name => !isRecent(times[name], now))];
 }
 
-const STORED = "potions";
+/** localStorage 의 이름. */
+export const POTIONS = "potions";
 /** 처음 켜져 있는 흙도핑. Core 의 Potion.Cheap 과 같다. */
 const CHEAP = ["seiram", "extreme", "red-star"];
 /** 별 물약과 비약, 무기 제련을 합쳐 쓸 수 있는 수. Core 의 Potion.Slots 와 같다. */
 const SLOTS = 2;
 
-/** 보스컷에서 켠 물약의 이름. 켠 차례대로이고 모든 캐릭터가 함께 쓴다. 저장된 값이 없거나 깨졌으면 흙도핑이다. */
+/** 보스컷과 허수딜 기록에서 켠 물약의 이름. 켠 차례대로이고 모든 캐릭터가 함께 쓴다. 저장된 값이 없거나 깨졌으면 흙도핑이다. */
 export function readPotions() {
     if (unsaved) return unsaved;
     try {
-        const saved = JSON.parse(localStorage.getItem(STORED));
+        const saved = JSON.parse(localStorage.getItem(POTIONS));
         if (Array.isArray(saved) && saved.every(id => typeof id === "string")) return saved;
     } catch {
         // 저장소가 막혔거나 값이 깨졌다.
@@ -59,9 +60,9 @@ export function readPotions() {
 /** 저장소가 막혔거나 가득 차 쓰지 못한 것. 창을 닫을 때까지 남는다. */
 let unsaved;
 
-function savePotions(ids) {
+export function savePotions(ids) {
     try {
-        localStorage.setItem(STORED, JSON.stringify(ids));
+        localStorage.setItem(POTIONS, JSON.stringify(ids));
         unsaved = undefined;
     } catch {
         unsaved = ids;
@@ -160,18 +161,28 @@ export function watchSchedule(schedule, previous, redraw) {
     update();
 }
 
+/** 물약을 고르는 칸(PotionPicker.razor). 누르면 read 가 준 것에서 켜거나 꺼 pick 에 넘긴다. known 은 없어진 물약을 버리고, check 는 켠 것을 칸에 맞춘다. */
+export function watchPicker(container, read, pick) {
+    const boxes = [...container.querySelectorAll("[data-potion]")];
+    const potions = new Map(boxes.map(({ dataset }) => [dataset.potion, { kinds: dataset.kinds.split(" ").filter(Boolean), takesSlot: "slot" in dataset }]));
+    const known = ids => ids.filter(id => potions.has(id));
+    for (const box of boxes) box.addEventListener("change", () => pick(togglePotion(known(read()), box.dataset.potion, potions)));
+    for (const button of container.querySelectorAll("[data-pick]")) button.addEventListener("click", () => pick(button.dataset.pick === "cheap" ? CHEAP : []));
+    return {
+        known,
+        check: ids => {
+            for (const box of boxes) box.checked = ids.includes(box.dataset.potion);
+        },
+    };
+}
+
 /** 물약을 켜고 끈다. 셈은 서버가 하고, 받은 화면(fresh)에서 보스 칸을 옮기는 것은 apply 가 한다. */
 function watchPotions(schedule, redraw, apply) {
     const total = schedule.querySelector(".potion-total");
     if (!total) return;
-    const boxes = [...schedule.querySelectorAll("[data-potion]")];
-    const potions = new Map(boxes.map(({ dataset }) => [dataset.potion, { kinds: dataset.kinds.split(" ").filter(Boolean), takesSlot: "slot" in dataset }]));
-    const known = ids => ids.filter(id => potions.has(id));
-    const check = ids => {
-        for (const box of boxes) box.checked = ids.includes(box.dataset.potion);
-    };
+    const { known, check } = watchPicker(schedule, readPotions, pick);
     /** 화면의 숫자를 셈한 물약. */
-    let drawn = boxes.filter(box => box.defaultChecked).map(box => box.dataset.potion);
+    let drawn = [...schedule.querySelectorAll("[data-potion]")].filter(box => box.defaultChecked).map(box => box.dataset.potion);
     let latest;
 
     async function pick(ids) {
@@ -194,8 +205,6 @@ function watchPotions(schedule, redraw, apply) {
         }
     }
 
-    for (const box of boxes) box.addEventListener("change", () => pick(togglePotion(known(readPotions()), box.dataset.potion, potions)));
-    for (const button of schedule.querySelectorAll("[data-pick]")) button.addEventListener("click", () => pick(button.dataset.pick === "cheap" ? CHEAP : []));
     // 그리는 동안 물약을 바꿨으면 그것으로 다시 셈한다.
     const picked = known(readPotions());
     if (picked.length !== drawn.length || picked.some(id => !drawn.includes(id))) pick(picked);

@@ -6,7 +6,7 @@
     </header>
     <div class="tool-body scroll">
         <section class="panel" aria-label="캡처">
-            <div class="listing-actions">
+            <div class="tool-actions">
                 <button type="button" class="primary" data-act="paste">붙여넣기</button>
                 <button type="button" data-act="pick">캡처 고르기</button>
                 <input type="file" accept="image/*" aria-label="장비 설명 창을 캡처한 그림" hidden>
@@ -27,12 +27,12 @@
                 <button type="button" class="choice" data-kind="gear">방어구·장신구</button>
                 <button type="button" class="choice" data-kind="weapon">무기</button>
             </div>
-            <div class="listing-fields" data-for="gear">
+            <div class="tool-fields" data-for="gear">
                 <label class="muted"><span>추가 <span data-main-name></span></span><input class="field" data-name="stat" inputmode="numeric" maxlength="4"></label>
                 <label class="muted"><span>추가 <span data-attack-name></span></span><input class="field" data-name="power" inputmode="numeric" maxlength="4"></label>
                 <label class="muted"><span>추가 올스탯 %</span><input class="field" data-name="allStat" inputmode="numeric" maxlength="4"></label>
             </div>
-            <div class="listing-fields" data-for="weapon">
+            <div class="tool-fields" data-for="weapon">
                 <label class="muted"><span>요구 레벨</span><input class="field" data-name="level" inputmode="numeric" maxlength="4"></label>
                 <label class="muted"><span>기본 <span data-attack-name></span></span><input class="field" data-name="basic" inputmode="numeric" maxlength="4"></label>
                 <label class="muted"><span>추가 <span data-attack-name></span></span><input class="field" data-name="added" inputmode="numeric" maxlength="4"></label>

@@ -2,6 +2,10 @@
 @using MapleDock.Core.Bosses
 @{
     var expirations = Gear is null && Pets is null && Cash is null ? null : ExpirationItem.Collect(Gear, Pets, Cash);
+    var power = Stat?.CombatPower;
+    var (dps, help) = IsPast ? default
+        : Dummy is { } dummy ? (dummy.Model.LineText(dummy.Day, power, GameDate.Containing(DateTimeOffset.UtcNow)), dummy.Model.Help(power, new DummyDoping(dummy.Potions, Stat is null ? null : DummyState.From(Stat), DummyDoping.DummyDefence)))
+        : (BossCutModel.DpsText(power), BossCutText.Dps);
     var diagnostics = IsPast ? [] : DiagnosticItem.Evaluate(Basic, Gear, Symbols, HexaMatrix, expirations, Scheduler,
         DiagnosticItem.Missing(Gear, Pets, Cash, Symbols, HexaMatrix, Scheduler, hasSchedule: !IsAdded));
 }
@@ -15,7 +19,7 @@
     else
     {
         <div class="scroll">
-            <CharacterBanner Basic="Basic" CombatPower="@(Stat.CombatPower?.ToKoreanGrouped() ?? "-")" Dps="@(IsPast ? null : BossCutModel.DpsText(Stat.CombatPower))"
+            <CharacterBanner Basic="Basic" CombatPower="@(power?.ToKoreanGrouped() ?? "-")" Dps="@dps" DpsHelp="@help" IsMeasured="@(Dummy is not null)"
                              Summary="@(IsPast ? null : CharacterSummaryText.Make(Basic, Stat, Gear, Symbols, Scheduler))" />
             <div class="panels">
                 @foreach (var column in StatGroup.Columns(Stat))
@@ -86,6 +90,14 @@
     /// <summary>닉네임으로 추가한 캐릭터. 일정이 없어도 다 살펴본 것으로 친다.</summary>
     [Parameter]
     public bool IsAdded { get; set; }
+
+    /// <summary>허수딜 기록. 있으면 실전 예상 DPS 대신 보인다.</summary>
+    [Parameter]
+    public Measured? Dummy { get; set; }
+
+    /// <param name="Day">측정한 날.</param>
+    /// <param name="Potions">지금 켠 물약.</param>
+    public sealed record Measured(DummyDamageModel Model, GameDate Day, IReadOnlyList<Potion> Potions);
 
     /// <summary>장비 탭을 열어 받은 것. 점검과 요약에만 쓴다.</summary>
     [Parameter]

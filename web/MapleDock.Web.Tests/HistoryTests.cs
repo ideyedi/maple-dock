@@ -465,7 +465,7 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         var (response, past) = await PostPast("overview", ("stat", Fixture("stat")), ("item-equipment", Fixture("item-equipment")));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.DoesNotMatch(InlineCode, past);
-        foreach (var part in new[] { "data-urgent", "캐릭터 점검", "data-summary", "class=\"fetched", "예상 DPS", "dps-tip" })
+        foreach (var part in new[] { "data-urgent", "캐릭터 점검", "data-summary", "class=\"fetched", "실전 예상 DPS", "dps-tip", "허수딜" })
         {
             Assert.Contains(part, latest);
             Assert.DoesNotContain(part, past);

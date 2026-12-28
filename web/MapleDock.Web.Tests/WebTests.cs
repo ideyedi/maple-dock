@@ -73,12 +73,13 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     }
 
     [Fact]
-    public async Task 전투력_아래에_예상_DPS_와_도움말을_둔다()
+    public async Task 전투력_아래에_실전_예상_DPS_와_도움말을_둔다()
     {
         var (_, text) = await Post("overview", Responses(("stat", Fixture("stat"))));
-        Assert.Equal(["예상 DPS 약 130억~170억"], Values(text, "<div class=\"dps\">\\s*<p>([^<]*)</p>"));
-        Assert.Equal(["예상 DPS 설명"], Values(text, "popovertarget=\"dps-tip\"[^>]* aria-label=\"([^\"]*)\""));
-        Assert.Equal([BossCutText.Dps], Values(text, "<div id=\"dps-tip\" class=\"tooltip\" popover>([^<]*)</div>"));
+        Assert.Equal(["실전 예상 DPS 약 130억~170억"], Values(text, "<div class=\"dps\">\\s*<p>([^<]*)</p>"));
+        Assert.Equal(["DPS 설명"], Values(text, "popovertarget=\"dps-tip\"[^>]* aria-label=\"([^\"]*)\""));
+        Assert.Equal([BossCutText.Dps], Values(text, "<div id=\"dps-tip\" class=\"tooltip\" popover>([^<]*)<button"));
+        Assert.Equal(["허수딜 적기"], Values(text, "data-act=\"write-dummy\"[^>]*>([^<]*)<"));
         Assert.DoesNotMatch(InlineCode, text);
 
         var (_, unknown) = await Post("overview", Responses(("stat", Fixture("stat").Replace("\"전투력\"", "\"모르는 스탯\""))));
