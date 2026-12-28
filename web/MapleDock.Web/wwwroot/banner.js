@@ -5,6 +5,11 @@
 
 const THIN_HEIGHT = 84;
 const AFFILIATION_SIZE = 14;
+const DPS_SIZE = 14;
+/** 예상 DPS 옆의 도움말 버튼이 차지하는 폭. */
+const HELP = 26;
+/** 예상 DPS 한 줄의 높이. 좁으면 배너를 이만큼 높인다. */
+const DPS_LINE = 26;
 /** 내 캐릭터의 발이 닿는 높이. 배경의 풀밭이다. */
 const GROUND = 232;
 /** 내 캐릭터는 도트가 고르게 보이도록 원본의 정확히 2배로 그린다. 글자 위에 세울 때만 1배다. */
@@ -31,23 +36,24 @@ const USUAL_BODY = { x: 104, y: 120, width: 92, height: 80 };
 
 const picture = height => ({ width: height * PICTURE_RATIO, height });
 const hidesFace = (width, left, size, face) => left + size.width * (face.x + HALF_FACE) > width;
-const textWidth = (text, nameSize, powerSize) => Math.max(SHIELD + text.name * nameSize, WORLD + text.affiliation * AFFILIATION_SIZE, text.power * powerSize);
+const textWidth = (text, nameSize, powerSize) => Math.max(SHIELD + text.name * nameSize, WORLD + text.affiliation * AFFILIATION_SIZE, text.power * powerSize, text.dps ? text.dps * DPS_SIZE + HELP : 0);
 
 /**
- * 개요의 배너. text 는 글자 크기 1 일 때의 폭, face 는 일러스트에서 얼굴의 자리(비율),
+ * 개요의 배너. text 는 글자 크기 1 일 때의 폭(예상 DPS 가 없으면 dps 는 0), face 는 일러스트에서 얼굴의 자리(비율),
  * body 는 원본에서 내 캐릭터가 차지하는 자리이고 그림이 없으면 null 이다.
  */
 export function full(width, text, face, body) {
-    const wide = beside(width, text, face, body, { powerSize: 44, height: 326, y: -22 });
+    const wide = beside(width, text, face, body, { powerSize: 44, height: 326, y: -22, lift: 0 });
     if (width >= 600 && (wide.character || !body)) return hidesFace(width, wide.illustration.x, wide.illustration, face) ? stacked(width, text, face, body) : wide;
-    const narrow = beside(width, text, face, body, { powerSize: 34, height: 240, y: 10 });
+    const lift = text.dps ? DPS_LINE : 0;
+    const narrow = beside(width, text, face, body, { powerSize: 34, height: 240, y: 10 + lift, lift });
     if (width < 480 || hidesFace(width, narrow.illustration.x, narrow.illustration, face)) return stacked(width, text, face, body);
     narrow.character ??= above(28, 80, narrow.illustration, face, body);
     return narrow;
 }
 
-/** 글자, 내 캐릭터, 일러스트를 옆으로 나란히 둔다. */
-function beside(width, text, face, body, { powerSize, height, y }) {
+/** 글자, 내 캐릭터, 일러스트를 옆으로 나란히 둔다. lift 는 배너가 높아진 만큼이다. */
+function beside(width, text, face, body, { powerSize, height, y, lift }) {
     const textRight = 28 + textWidth(text, 30, powerSize);
     const size = picture(height);
     const rest = width - 26 - size.width;
@@ -59,10 +65,10 @@ function beside(width, text, face, body, { powerSize, height, y }) {
         const roomy = Math.max(rest, from + drawn - (face.x - HALF_FACE) * size.width);
         if (roomy - rest <= MAX_PUSH && !hidesFace(width, roomy, size, face)) {
             left = Math.max(roomy, textRight);
-            character = { x: Math.round(Math.max(from, left - drawn - GAP)), y: GROUND - (FEET - body.y) * ZOOM, width: drawn, height: body.height * ZOOM, zoom: ZOOM };
+            character = { x: Math.round(Math.max(from, left - drawn - GAP)), y: GROUND + lift - (FEET - body.y) * ZOOM, width: drawn, height: body.height * ZOOM, zoom: ZOOM };
         }
     }
-    return { powerSize, illustration: { x: left, y, ...size }, character, textRight, isStacked: false };
+    return { powerSize, illustration: { x: left, y, ...size }, character, textRight, isStacked: false, isTall: lift > 0 };
 }
 
 /** 옆에 자리가 없을 때. 글자 위의 빈 곳에 원본 크기로 세운다. ground 는 발이 닿는 높이이고, 일러스트의 얼굴을 가리면 두지 않는다. */
@@ -79,7 +85,7 @@ export function thin(width, text, face) {
         const left = Math.max(width - 20 - size.width, textRight);
         return hidesFace(width, left, size, face) ? null : { x: left, y: THIN_HEIGHT / 2 - face.y * height, ...size };
     };
-    return { illustration: beside(270) ?? beside(200), character: null, textRight, isStacked: false };
+    return { illustration: beside(270) ?? beside(200), character: null, textRight, isStacked: false, isTall: false };
 }
 
 /** 일러스트는 오른쪽 위에, 글자는 아래에 둔다. */
@@ -92,6 +98,7 @@ function stacked(width, text, face, body) {
         character: above(20, 96, illustration, face, body),
         textRight: width,
         isStacked: true,
+        isTall: text.dps > 0,
     };
 }
 
@@ -159,13 +166,14 @@ export function arrange(banner) {
     if (width === 0) return;
     const { faceX, faceY } = banner.dataset;
     const face = { x: Number(faceX), y: Number(faceY) };
-    const [name, affiliation, power] = [".name h2", ".affiliation", ".power"].map(part => unitWidth(banner.querySelector(part)));
-    const text = { name, affiliation, power };
+    const [name, affiliation, power, dps] = [".name h2", ".affiliation", ".power", ".dps p"].map(part => unitWidth(banner.querySelector(part)));
+    const text = { name, affiliation, power, dps };
     const look = banner.querySelector(".look");
     const body = look && isLook(look) ? bodyOf(look) : null;
     const layout = banner.classList.contains("full") ? full(width, text, face, body) : thin(width, text, face);
 
     banner.classList.toggle("stacked", layout.isStacked);
+    banner.classList.toggle("tall", layout.isTall);
     banner.style.setProperty("--text-end", `${Math.min(1, layout.textRight / width) * 100}%`);
     if (layout.powerSize) banner.querySelector(".power").style.fontSize = `${layout.powerSize}px`;
     place(banner.querySelector(".illustration"), layout.illustration);

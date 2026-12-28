@@ -21,6 +21,11 @@ public static class BossCutText
 
     public const string Rate = "배율은 내 데미지가 그 보스에게 몇 배로 들어가는지입니다. 필요한 전투력에 이미 반영했습니다.";
 
+    /// <summary>예상 DPS(<see cref="BossCutModel.DpsText"/>) 옆의 도움말.</summary>
+    public const string Dps =
+        "물약 없이, 데미지가 깎이거나 늘지 않고 들어갈 때(배율 1)의 전투 평균입니다. 혼자 잡은 기록에 맞춘 어림값이라 직업, HEXA, 조작의 차이는 반영되지 않습니다.\n"
+        + "보스마다 레벨, 방어율, 포스 배율을 곱해야 그 보스에게 넣는 DPS입니다.";
+
     public const string Ample = "넉넉함: 혼자 잡을 수 있음";
     public const string Varies = "갈림: 전투력은 되지만 실패할 수도 있음";
     public const string Tight = "빠듯함: 조금 모자람";

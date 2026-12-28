@@ -1,4 +1,5 @@
 @using MapleDock.App.Overview
+@using MapleDock.Core.Bosses
 @{
     var expirations = Gear is null && Pets is null && Cash is null ? null : ExpirationItem.Collect(Gear, Pets, Cash);
     var diagnostics = IsPast ? [] : DiagnosticItem.Evaluate(Basic, Gear, Symbols, HexaMatrix, expirations, Scheduler,
@@ -14,7 +15,7 @@
     else
     {
         <div class="scroll">
-            <CharacterBanner Basic="Basic" CombatPower="@(Stat.CombatPower?.ToKoreanGrouped() ?? "-")"
+            <CharacterBanner Basic="Basic" CombatPower="@(Stat.CombatPower?.ToKoreanGrouped() ?? "-")" Dps="@(IsPast ? null : BossCutModel.DpsText(Stat.CombatPower))"
                              Summary="@(IsPast ? null : CharacterSummaryText.Make(Basic, Stat, Gear, Symbols, Scheduler))" />
             <div class="panels">
                 @foreach (var column in StatGroup.Columns(Stat))

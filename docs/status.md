@@ -31,6 +31,7 @@
 - **장비 상세에 추가옵션이 몇급인지 적는다(2026-12-27):** 셈과 문구는 Core 의 `AdditionalGrade` 에 있고 데스크톱과 웹에 함께 넣었다. 새 직업이 생기면 `MapleImage.Jobs` 와 함께 주스탯을 더한다. 빠지면 `AdditionalGradeTests` 가 알린다.
 - **웹의 도구에 매물 추옵 계산이 있다(2026-12-28 에 장비 탭에서 옮김):** 데스크톱에는 아직 없다. 숫자만으로 세는 `AdditionalGrade.OfGear` 와 `OfWeapon` 이 Core 에 있고 직업 대신 주스탯을 받아 데스크톱도 쓸 수 있다. 캡처를 읽는 부분(`capture.js`, `tooltip.js`)은 웹에만 있다. 까닭과 잰 값은 [design.md](design.md) 의 장비 상세에 있다.
 - **웹의 도구에 웹 옥션 링크가 생겼다(2026-12-28):** 공식 웹 옥션을 새 탭으로 연다. 이름과 그림(`Menu/auction.png`)은 앱의 것이다. 주소는 `AuctionModel` 에만 있어 웹에 한 번 더 적었다. 바뀌면 함께 고친다.
+- **웹의 개요에 예상 DPS 가 있다(2026-12-28):** 데스크톱에는 아직 없다. 글은 Core 의 `BossCutModel.DpsText(전투력)`, 도움말은 `BossCutText.Dps` 를 쓰면 된다. 지난 날짜의 개요에는 두지 않는다.
 - **HEXA 탭에 지금까지 쓴 솔 에르다와 조각이 생겼다(2026-12-27):** 셈과 문구는 Core 의 `HexaSpending` 에 있고 데스크톱과 웹에 함께 넣었다. 새 직업이나 코어가 생기면 이름과 드는 수를 더한다.
 - **보스컷, 만료일, 일정 이름, 장비 규칙을 Core 로 옮겼다:** 이제 웹에서 써도 된다. 데스크톱의 화면은 그대로다.
   - 보스컷: `BossCutModel`(칸에 적을 말과 결과), `BossCutText`(설명과 출처), 남은 보스는 `CharacterScheduler.RemainingBosses()`. 색은 `BossVerdict` 를 보고 웹에서 정한다. 보스컷을 보이는 화면에는 `BossCutText` 의 설명과 출처를 모두 둔다. `BossCutModel` 에 넘기는 조회 시각은 적힌 시간대 그대로 보이므로, 서버에서는 한국 시각으로 바꿔 넘긴다.

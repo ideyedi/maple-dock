@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using MapleDock.Core.Bosses;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -69,6 +70,20 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.Equal(
             ["재사용 대기시간 감소 1초", "재사용 대기시간 감소 3%", "속성 내성 무시 10%", "상태이상 추가 데미지 1%", "소환수 지속시간 증가 5%", "공격 속도 6"],
             Regex.Matches(Assert.Single(Values(text, "<h3>전투 보조</h3>((?s:.*?))</section>")), "<dt[^>]*>([^<]*)</dt><dd[^>]*>([^<]*)<").Select(line => $"{line.Groups[1].Value} {line.Groups[2].Value}"));
+    }
+
+    [Fact]
+    public async Task 전투력_아래에_예상_DPS_와_도움말을_둔다()
+    {
+        var (_, text) = await Post("overview", Responses(("stat", Fixture("stat"))));
+        Assert.Equal(["예상 DPS 약 130억~170억"], Values(text, "<div class=\"dps\">\\s*<p>([^<]*)</p>"));
+        Assert.Equal(["예상 DPS 설명"], Values(text, "popovertarget=\"dps-tip\"[^>]* aria-label=\"([^\"]*)\""));
+        Assert.Equal([BossCutText.Dps], Values(text, "<div id=\"dps-tip\" class=\"tooltip\" popover>([^<]*)</div>"));
+        Assert.DoesNotMatch(InlineCode, text);
+
+        var (_, unknown) = await Post("overview", Responses(("stat", Fixture("stat").Replace("\"전투력\"", "\"모르는 스탯\""))));
+        Assert.Contains("<p class=\"power maple\">-</p>", unknown);
+        Assert.DoesNotContain("DPS", unknown);
     }
 
     /// <summary>오래 접속하지 않은 캐릭터는 스탯이 비어 온다. 이름과 레벨까지 잃지 않고, 받지 못한 것과 풀리지 않은 것을 가린다.</summary>

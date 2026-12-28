@@ -255,6 +255,8 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 /* 자리를 px 로 정해 두어, 휴대폰에서 글자만 키우면 잘린다. */
 .banner { position: relative; isolation: isolate; flex: none; overflow: hidden; border-radius: 14px; background: var(--banner); color: var(--banner-text); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .banner.full { height: 250px; margin-bottom: 16px; }
+/* 글자 위에 내 캐릭터가 설 때, 예상 DPS 한 줄만큼 높인다. */
+.banner.full.tall { height: 276px; }
 .banner.thin { height: 84px; margin: 0 16px 16px; }
 .banner > * { position: absolute; }
 /* 배경은 폭에 맞추고 아래쪽을 남긴다. 좁으면 높이에 맞춘다. */
@@ -289,6 +291,18 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 /* 보이는 크기는 데스크톱과 같게 두고 누르는 곳만 넓힌다. */
 .power-label button::after { content: ""; position: absolute; inset: -5px; }
 .power { justify-self: start; font-size: 44px; white-space: nowrap; }
+.dps { display: flex; align-items: center; gap: 8px; color: var(--banner-secondary); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.help { position: relative; flex: none; width: 18px; height: 18px; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: none; color: inherit; font-size: 11px; line-height: 1; }
+.help:hover { background: var(--banner-text); color: var(--button-foreground-pointer-over); }
+.help:focus-visible { outline-color: var(--banner-text); }
+.help::after { content: ""; position: absolute; inset: -8px; }
+/* 줄과 버튼을 덮지 않게 바로 아래에 붙인다. 붙일 줄 모르는 브라우저에서는 화면 아래에 둔다. */
+.help + .tooltip { margin: auto auto 16px; font-weight: 400; }
+@supports (position-area: bottom) {
+    .help { anchor-name: --help; }
+    .help + .tooltip { position-anchor: --help; position-area: bottom span-right; position-try-fallbacks: --help-wide; width: min(480px, 100vw - 32px); margin: 8px 0; }
+    @position-try --help-wide { position-area: bottom span-all; margin: 8px 16px; }
+}
 
 [data-page=overview] .scroll { container-type: inline-size; }
 .panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -866,7 +880,7 @@ a.news-row:focus-visible { outline-offset: -2px; }
 @media (max-width: 700px), (max-height: 500px) {
     body { display: flex; flex-direction: column; height: auto; min-height: 100vh; min-height: 100dvh; }
     aside { display: contents; }
-    button:not([data-summary], #switcher), .button, footer a, :is(.days, .cut-help) summary { min-height: 32px; }
+    button:not([data-summary], .help, #switcher), .button, footer a, :is(.days, .cut-help) summary { min-height: 32px; }
     .top { grid-template-columns: minmax(0, 1fr) auto; margin: 0; padding: 8px 12px; background: var(--sidebar); }
     #switcher[hidden] + #sync { grid-column: 1 / -1; }
     #worlds { flex: none; margin: 8px 12px 0; }

@@ -215,7 +215,7 @@ const overlaps = () => ev(`(() => {
     const banner = document.querySelector(".page:not([hidden]) .banner"), look = banner.querySelector(".look");
     if (!look || look.hidden) return true;
     const b = box(look), zoom = b.width / 300, body = { left: b.left + 104 * zoom, right: b.left + 170 * zoom, top: b.top + 115 * zoom, bottom: b.top + 200 * zoom };
-    return ![...banner.querySelectorAll("h2, .affiliation-text, .power")].some(x => { const r = document.createRange(); r.selectNodeContents(x); return hit(r.getBoundingClientRect(), body); });
+    return ![...banner.querySelectorAll("h2, .affiliation-text, .power, .dps")].some(x => { const r = document.createRange(); r.selectNodeContents(x); return hit(r.getBoundingClientRect(), body); });
 })()`);
 /** 누르는 곳은 32px 이상이다. 폭 352 아래에서는 탭 열과 새로고침이 다 들어가지 않아 탭의 폭만 28px 까지 둔다. */
 const smallTargets = () => ev(`[...document.querySelectorAll("button, a.button, a, input, summary")].filter(x => x.checkVisibility()).map(x => { const r = (x.closest("label") ?? x).getBoundingClientRect(), a = getComputedStyle(x, "::after"); const extra = a.content !== "none" && a.top.startsWith("-") ? -2 * parseFloat(a.top) : 0; return [x.textContent.trim().slice(0, 12), Math.round(r.width + extra), Math.round(r.height + extra), x.role === "tab" && innerWidth < 352 ? 28 : 32]; }).filter(([, w, h, min]) => w < min || h < 32).map(String).join(" / ")`);
@@ -287,6 +287,12 @@ ok("개요에 드는 호출만", nexon.calls.map(call => call.name).sort().join(
 await loaded(); await sleep(200); await shot("overview-1200");
 ok("내 캐릭터가 섬", await ev(`!document.querySelector("#panel-overview .look").hidden`)); ok("글자를 가리지 않음", await overlaps());
 ok("조회 시각", /^\d+월 \d+일 \d\d:\d\d 조회$/.test(await text("#panel-overview p.fetched")));
+const HELP_OPEN = `document.querySelector("#dps-tip").matches(":popover-open")`, helpOpen = () => ev(HELP_OPEN);
+ok("전투력 아래에 예상 DPS", /^예상 DPS 약 [\d,.]+[만억조](~[\d,.]+[만억조])?$/.test(await text("#panel-overview .dps p")) && await ev(`document.querySelector("#panel-overview .dps").previousElementSibling.matches(".power")`), await text("#panel-overview .dps p"));
+ok("도움말은 접어 둠", !await helpOpen()); await click("#panel-overview .help"); ok("누르면 도움말이 열림", await helpOpen() && (await text("#dps-tip")).startsWith("물약 없이") && await ev(`document.querySelector(".help").title === document.querySelector("#dps-tip").textContent`)); await shot("overview-dps-1200");
+await click("#panel-overview .help"); ok("다시 누르면 닫힘", !await helpOpen());
+await ev(`document.querySelector("#panel-overview .help").focus()`); await press("Enter", "Enter", 13, "\r"); const openedByKey = await helpOpen(); await press("Escape", "Escape", 27); ok("키보드로 열고 닫음", openedByKey && !await helpOpen() && await ev(`document.activeElement.ariaLabel`) === "예상 DPS 설명");
+ok("도움말은 넥슨도 우리 서버도 부르지 않음", nexon.calls.length === 2);
 ok("사이드바 캐릭터", await text("#switcher strong") === "시험30" && await text(".switcher-subtitle") === "루나 · Lv.250" && await ev(`!document.querySelector("#switcher .star").hidden`));
 ok("고른 월드 표시 없음", !(await rows()).includes("*"));
 await ev(`navigator.clipboard.writeText = async value => { window.copied = value; }`); await click("[data-summary]");
@@ -336,7 +342,7 @@ for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 6
     }
 }
 await size(1200, 800);
-for (const w of [1500, 1300, 1100, 1000, 900, 820, 760, 720, 660, 560, 480, 420]) { await size(w, 800); await click(`${card(1)} .pick`); await click("#tab-overview"); await until(`!document.querySelector("#panel-overview").hidden`); await loaded(); await sleep(100); ok(`배너 ${w}`, await overlaps() === true && await noScroll() === true); ok(`배너 ${w} 에도 내 캐릭터가 섬`, await ev(`!document.querySelector("#panel-overview .look").hidden`)); await shot(`banner-${w}`); await click("#switcher"); }
+for (const w of [1500, 1300, 1100, 1000, 900, 820, 760, 720, 660, 560, 480, 420]) { await size(w, 800); await click(`${card(1)} .pick`); await click("#tab-overview"); await until(`!document.querySelector("#panel-overview").hidden`); await loaded(); await sleep(100); ok(`배너 ${w}`, await overlaps() === true && await noScroll() === true); ok(`배너 ${w} 의 글자가 넘치지 않음`, await ev(`(() => { const box = document.querySelector("#panel-overview .banner").getBoundingClientRect(); return [...document.querySelectorAll("#panel-overview .banner :is(.name, .power, .help)")].every(x => { const r = x.getBoundingClientRect(); return r.top >= box.top && r.right <= box.right && r.bottom <= box.bottom; }); })()`)); ok(`배너 ${w} 에도 내 캐릭터가 섬`, await ev(`!document.querySelector("#panel-overview .look").hidden`)); await shot(`banner-${w}`); await click("#switcher"); }
 await size(1200, 800);
 await ev(`document.querySelector("#picker .scroll").scrollTop = 300`); const seenAt = await position(); await click("#sync"); await until(`!document.querySelector("#sync").ariaDisabled`); ok("불러오기를 눌러도 보던 자리", seenAt > 0 && await position() === seenAt, `${seenAt} ${await position()}`);
 const longStat = JSON.parse(fixture("stat")); longStat.final_stat.find(x => x.stat_name === "보스 몬스터 데미지").stat_value = "123456.00"; nexon.answers = { stat: { body: JSON.stringify(longStat) } };
@@ -349,6 +355,9 @@ ok("터치 기기로 보임", await ev(`matchMedia("(hover: none)").matches`));
 ok("터치에서는 숨기기가 늘 보임", await ev(`[...document.querySelectorAll(".hide")].every(x => getComputedStyle(x).opacity === "1")`));
 ok("버튼과 월드 아이콘이 겹치지 않음", await ev(`[...document.querySelectorAll(".card")].every(x => { const [i, h, s] = [".world-icon", ".hide", ".star"].map(y => x.querySelector(y).getBoundingClientRect()); return i.right <= h.left && h.right <= s.left + 1; })`));
 ok("화면 밖 그림은 받지 않음", await ev(`!document.querySelector('${card(44)} img.job').complete`)); await shot("picker-touch-360");
+await click(`${card(1)} .pick`); await until(`document.querySelector("#panel-overview .help")?.checkVisibility()`); await loaded(); await sleep(200);
+const touchHelp = async () => { const [x, y] = await ev(`(() => { const r = document.querySelector("#panel-overview .help").getBoundingClientRect(); return [r.right + 5, r.top + r.height / 2]; })()`); await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); };
+await touchHelp(); ok("손끝으로도 도움말이 열리고 화면 안에 보임", await until(HELP_OPEN) && await ev(`(() => { const r = document.querySelector("#dps-tip").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= document.querySelector("#panel-overview .help").getBoundingClientRect().bottom && r.bottom <= innerHeight; })()`) && await noScroll()); await shot("overview-dps-360"); await touchHelp(); ok("다시 누르면 닫힘", await until(`!${HELP_OPEN}`));
 await ev(`localStorage.setItem("choices", localStorage.kept); localStorage.removeItem("kept")`); await cdp("Emulation.setEmulatedMedia", { features: [] }); await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
 await size(1200, 800); await visit(); await until(`${screen} === "character"`); await click("#switcher"); await click('#worlds [data-world=""]');
 
