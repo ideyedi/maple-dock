@@ -69,16 +69,22 @@ export function savePotions(ids) {
     }
 }
 
-/** 물약을 켜거나 끈다. 함께 쓸 수 없는 것은 끄고, 자리가 모자라면 먼저 켠 것부터 끈다. Core 의 Potion.Toggle 과 같은 규칙이다. potions 는 이름마다의 { kinds, takesSlot } 이다. */
-export function togglePotion(ids, id, potions) {
-    if (ids.includes(id)) return ids.filter(other => other !== id);
-    const { kinds, takesSlot } = potions.get(id);
-    // 다음 배포에서 없어진 물약은 버린다.
-    let kept = ids.filter(other => potions.has(other) && !potions.get(other).kinds.some(kind => kinds.includes(kind)));
-    const slotted = kept.filter(other => potions.get(other).takesSlot);
-    if (takesSlot && slotted.length >= SLOTS) kept = kept.filter(other => !slotted.slice(0, slotted.length - SLOTS + 1).includes(other));
-    return [...kept, id];
+/** 켠 차례대로 함께 쓸 수 있는 것만 남긴다. 겹치면 나중에 켠 것이 남고, 자리가 모자라면 먼저 켠 것부터 끈다. 앞 배포에서 저장한 것도 거친다. Core 의 Potion.Of 와 같은 규칙이다. potions 는 이름마다의 { kinds, takesSlot } 이다. */
+export function fitPotions(ids, potions) {
+    let kept = [];
+    for (const id of new Set(ids)) {
+        if (!potions.has(id)) continue;
+        const { kinds, takesSlot } = potions.get(id);
+        kept = kept.filter(other => !potions.get(other).kinds.some(kind => kinds.includes(kind)));
+        const slotted = kept.filter(other => potions.get(other).takesSlot);
+        if (takesSlot && slotted.length === SLOTS) kept = kept.filter(other => other !== slotted[0]);
+        kept.push(id);
+    }
+    return kept;
 }
+
+/** 물약을 켜거나 끈다. */
+export const togglePotion = (ids, id, potions) => fitPotions(ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id], potions);
 
 /** 고른 것은 화면에만 있어, 새로 받은 화면으로 바뀔 때 앞의 것(previous)에서 옮긴다. redraw 는 지금 켠 물약으로 이 탭을 다시 그려 준다. */
 export function watchSchedule(schedule, previous, redraw) {
@@ -161,16 +167,17 @@ export function watchSchedule(schedule, previous, redraw) {
     update();
 }
 
-/** 물약을 고르는 칸(PotionPicker.razor). 누르면 read 가 준 것에서 켜거나 꺼 pick 에 넘긴다. known 은 없어진 물약을 버리고, check 는 켠 것을 칸에 맞춘다. */
+/** 물약을 고르는 칸(PotionPicker.razor). 누르면 켠 것(read)에서 켜거나 꺼 pick 에 넘긴다. picked 는 함께 쓸 수 있는 것만 남긴 켠 것이고, check 는 그것을 칸에 맞춘다. */
 export function watchPicker(container, read, pick) {
     const boxes = [...container.querySelectorAll("[data-potion]")];
     const potions = new Map(boxes.map(({ dataset }) => [dataset.potion, { kinds: dataset.kinds.split(" ").filter(Boolean), takesSlot: "slot" in dataset }]));
-    const known = ids => ids.filter(id => potions.has(id));
-    for (const box of boxes) box.addEventListener("change", () => pick(togglePotion(known(read()), box.dataset.potion, potions)));
+    const picked = () => fitPotions(read(), potions);
+    for (const box of boxes) box.addEventListener("change", () => pick(togglePotion(picked(), box.dataset.potion, potions)));
     for (const button of container.querySelectorAll("[data-pick]")) button.addEventListener("click", () => pick(button.dataset.pick === "cheap" ? CHEAP : []));
     return {
-        known,
-        check: ids => {
+        picked,
+        check() {
+            const ids = picked();
             for (const box of boxes) box.checked = ids.includes(box.dataset.potion);
         },
     };
@@ -180,14 +187,14 @@ export function watchPicker(container, read, pick) {
 function watchPotions(schedule, redraw, apply) {
     const total = schedule.querySelector(".potion-total");
     if (!total) return;
-    const { known, check } = watchPicker(schedule, readPotions, pick);
+    const { picked, check } = watchPicker(schedule, readPotions, pick);
     /** 화면의 숫자를 셈한 물약. */
     let drawn = [...schedule.querySelectorAll("[data-potion]")].filter(box => box.defaultChecked).map(box => box.dataset.potion);
     let latest;
 
     async function pick(ids) {
         savePotions(ids);
-        check(ids);
+        check();
         const mine = latest = {};
         try {
             const fresh = await redraw();
@@ -200,14 +207,14 @@ function watchPotions(schedule, redraw, apply) {
             if (mine !== latest || !schedule.isConnected) return;
             // 숫자와 어긋나지 않게 앞의 것으로 되돌린다.
             savePotions(drawn);
-            check(drawn);
+            check();
             total.textContent = error.message;
         }
     }
 
     // 그리는 동안 물약을 바꿨으면 그것으로 다시 셈한다.
-    const picked = known(readPotions());
-    if (picked.length !== drawn.length || picked.some(id => !drawn.includes(id))) pick(picked);
+    const ids = picked();
+    if (ids.length !== drawn.length || ids.some(id => !drawn.includes(id))) pick(ids);
 }
 
 /** 서버가 준 수. 없으면 속성이 없다. */
