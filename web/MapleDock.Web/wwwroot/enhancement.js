@@ -1,6 +1,6 @@
 // 강화 통계 화면. 받은 이력을 브라우저가 세어, 서버가 감춰 그려 둔 표를 채운다.
 import { saveChoices } from "./choices.js";
-import { count, gearIn, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay, SOUL, takeDay } from "./enhancement-history.js";
+import { count, dayText, gearIn, grouped, keyOf, missing, namesIn, percent, periodText, receivedDays, receiveDay, recentDays, shortDay, SOUL, takeDay } from "./enhancement-history.js";
 import { callNexon, labelOfKey, leftToday, limitText, messageOf, receiveEach } from "./nexon.js";
 import { choices } from "./picker.js";
 
@@ -80,7 +80,8 @@ async function receive() {
             return;
         }
         notice = mine.signal.aborted ? "멈췄습니다. 다시 누르면 남은 날부터 이어집니다."
-            : `${messageOf(failure)} ${failure.isDailyLimit ? "내일 남은 날부터 이어서 받을 수 있습니다." : "받은 날까지는 남아 있습니다."}`;
+            : failure.isDailyLimit ? `${messageOf(failure)} 내일 남은 날부터 이어서 받을 수 있습니다.`
+            : receivedDays(into, recentDays(period)).length > 0 ? `${messageOf(failure)} 받은 날까지는 남아 있습니다.` : messageOf(failure);
         break;
     }
     fetching = undefined;
@@ -110,7 +111,9 @@ function update() {
     const isEmpty = stats.stars.length + stats.sources.length + stats.scrollTries === 0;
     screen.querySelector("#enhancement-none").hidden = !(isEmpty && left.length === 0);
     // 받는 동안에는 누르라는 버튼이 없다.
-    screen.querySelector("#enhancement-missing").hidden = !(isEmpty && left.length > 0 && !fetching);
+    const guide = screen.querySelector("#enhancement-missing"), complete = receivedDays(received, days).length;
+    guide.hidden = !(isEmpty && left.length > 0 && !fetching);
+    guide.querySelector("h2").textContent = complete > 0 ? `받은 ${complete}일에는 강화하지 않았습니다` : "받아 둔 강화 이력이 없습니다";
     part("statistics").hidden = isEmpty;
     if (isEmpty) return;
     showStatistics(stats, days);
@@ -140,25 +143,27 @@ function limitOf(left) {
 
 function showStatistics({ stars, sources, characters, perDay, scrollTries, unknownResults }, days) {
     const sum = (rows, name) => rows.reduce((total, row) => total + row[name], 0);
-    const grouped = number => number.toLocaleString("en-US");
     const [tries, successes, destroyed] = ["tries", "successes", "destroyed"].map(name => sum(stars, name));
     const [cubes, gradeUps] = ["tries", "successes"].map(name => sum(sources, name));
     const tiles = {
         starforce: [tries, tries > 0 ? `성공 ${grouped(successes)}회 · ${percent(successes, tries)}` : "-"],
         destroyed: [destroyed, tries > 0 ? `시도의 ${percent(destroyed, tries)}` : "-"],
         potential: [cubes, cubes > 0 ? `등급 상승 ${grouped(gradeUps)}회 · ${percent(gradeUps, cubes)}` : "-"],
-        days: [perDay.size, `${period}일 중`],
+        days: [perDay.size, periodText(received, days, choices.includesSoul)],
     };
     for (const [name, [value, caption]] of Object.entries(tiles)) write(screen.querySelector(`[data-tile=${name}]`), [grouped(value), caption]);
 
     const most = Math.max(1, ...[...perDay.values()].map(day => day.starforce + day.potential));
+    const complete = receivedDays(received, days), unreceived = days.length - complete.length;
+    part("unreceived").hidden = unreceived === 0;
+    part("unreceived").textContent = `받지 않은 날 ${unreceived}일`;
     fill("days", days, (bar, day) => {
-        const { starforce, potential } = perDay.get(day) ?? { starforce: 0, potential: 0 };
-        const isBusy = starforce + potential > 0;
-        const tip = `${shortDay(day)} · ${isBusy ? `스타포스 ${grouped(starforce)}회 · 큐브·재설정 ${grouped(potential)}회` : "강화 없음"}`;
+        const tries = perDay.get(day), { starforce, potential } = tries ?? { starforce: 0, potential: 0 };
+        const tip = dayText(received, day, tries, choices.includesSoul);
         bar.title = tip;
-        // 화면 읽기에는 강화한 날만 들려준다.
-        if (isBusy) write(bar, [tip]);
+        bar.classList.toggle("unreceived", !complete.includes(day));
+        // 화면 읽기에는 강화한 날만 들려준다. 받지 않은 날은 범례에 센 수가 있다.
+        if (tries) write(bar, [tip]);
         else bar.ariaHidden = "true";
         bar.querySelector(".cube-part").style.height = `${BAR_HEIGHT * potential / most}px`;
         bar.querySelector(".star-part").style.height = `${BAR_HEIGHT * starforce / most}px`;

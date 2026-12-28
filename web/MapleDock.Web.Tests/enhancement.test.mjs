@@ -1,7 +1,7 @@
 // 강화 이력을 세는 규칙. 자료와 기대값은 데스크톱의 EnhancementTests.cs 와 같다. 한쪽을 바꾸면 다른 쪽도 고친다.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { count, gearIn, keyOf, missing, namesIn, percent, receiveDay, recentDays, shortDay, SOUL, takeDay } from "../MapleDock.Web/wwwroot/enhancement-history.js";
+import { count, dayText, gearIn, keyOf, missing, namesIn, percent, periodText, receivedDays, receiveDay, recentDays, shortDay, SOUL, takeDay } from "../MapleDock.Web/wwwroot/enhancement-history.js";
 
 const DAY = "2026-12-21";
 
@@ -235,6 +235,24 @@ test("전날 이력은 02:00 부터 부르고, 최근 날의 스타포스부터 
     const plan = missing(new Map(), at("2026-12-24T12:00:00", 7));
     assert.equal(plan.length, 21);
     assert.deepEqual(plan.slice(0, 3), ["starforce", "cube", "potential"].map(kind => ({ kind, day: "2026-12-23" })));
+});
+
+test("받지 않은 날을 강화하지 않은 날이라고 하지 않는다", () => {
+    const [none, some, idle, busy] = ["2026-12-18", "2026-12-19", "2026-12-20", DAY], days = [none, some, idle, busy];
+    const received = new Map([[keyOf("starforce", some), []], ...[idle, busy].flatMap(day => ["starforce", "cube", "potential"].map(kind => [keyOf(kind, day), []]))]);
+    const tries = { starforce: 1234, potential: 5 }, texts = includesSoul => days.map(day => dayText(received, day, day === busy ? tries : undefined, includesSoul));
+    assert.deepEqual(receivedDays(received, days), [idle, busy]);
+    assert.deepEqual(texts(false), ["26.12.18 · 받지 않음", "26.12.19 · 일부만 받음", "26.12.20 · 강화 없음", "26.12.21 · 스타포스 1,234회 · 큐브·재설정 5회"]);
+    assert.equal(dayText(received, some, tries, false), "26.12.19 · 스타포스 1,234회 · 큐브·재설정 5회 · 일부만 받음");
+    assert.deepEqual([periodText(received, days, false), periodText(received, [idle, busy], false)], ["4일 중 2일 받음", "2일 중"]);
+
+    // 소울 잠재능력을 나중에 고르면 받아 둔 날이 받지 않은 날로 돌아가지 않고, 그것만 받지 않았다고 적는다.
+    assert.deepEqual(texts(true).slice(2), ["26.12.20 · 강화 없음 · 소울 잠재능력은 받지 않음", "26.12.21 · 스타포스 1,234회 · 큐브·재설정 5회 · 소울 잠재능력은 받지 않음"]);
+    assert.equal(periodText(received, [idle, busy], true), "2일 중 · 소울 잠재능력은 0일 받음");
+    received.set(keyOf(SOUL, busy), []);
+    assert.equal(periodText(received, days, true), "4일 중 2일 받음 · 소울 잠재능력은 1일 받음");
+    received.set(keyOf(SOUL, idle), []);
+    assert.deepEqual([periodText(received, days, true), periodText(received, [idle, busy], true)], ["4일 중 2일 받음", "2일 중"]);
 });
 
 test("비율과 날짜를 데스크톱처럼 적는다", () => {
