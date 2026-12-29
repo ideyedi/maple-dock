@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -85,16 +86,22 @@ internal sealed partial class PotionPickerModel : ObservableObject
     [ObservableProperty]
     public partial string? Hint { get; private set; }
 
+    /// <summary>모자란 스탯이나 장비를 받는 버튼의 글. 받을 것이 없거나 받지 않는 화면이면 null 이고 버튼이 없다.</summary>
+    [ObservableProperty]
+    public partial string? ReceiveText { get; private set; }
+
+    public ICommand? ReceiveCommand { get; init; }
+
     /// <summary>방금 누른 물약 때문에 저절로 꺼진 것과 그 까닭. 없으면 null.</summary>
     [ObservableProperty]
     public partial string? Notice { get; private set; }
 
     /// <summary>증가율과 글을 새로 넣고 체크를 설정에 맞춘다. 지난 알림은 지운다.</summary>
-    public void Show(Func<Potion, PotionGain?> gainOf, string? note, string? basis, string? hint = null)
+    public void Show(Func<Potion, PotionGain?> gainOf, string? note, string? basis, string? hint = null, string? receive = null)
     {
         ShowPicked();
         foreach (var potion in Potions) potion.ShowGain(gainOf);
-        (Note, Basis, Hint, Notice) = (note, basis, hint, null);
+        (Note, Basis, Hint, ReceiveText, Notice) = (note, basis, hint, receive, null);
     }
 
     [RelayCommand]

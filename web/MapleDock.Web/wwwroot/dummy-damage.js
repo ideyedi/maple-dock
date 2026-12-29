@@ -248,7 +248,9 @@ const save = () => work(status, async (character, signal) => {
     if (isSaved) removed = undefined;
     // 그사이 다른 캐릭터를 골랐으면 그 화면을 둔다.
     if (character.label !== chosen.label) return;
-    const note = !failure ? "" : content.state ? ` 장비의 공격력%는 받지 못해 가정한 값으로 계산했습니다. ${failure.reason}` : ` 전투력은 함께 저장하지 못했습니다. ${failure.reason}`;
+    // 화면은 오래된 장비라도 있으면 그 공격력%로 셈한다.
+    const lost = !content.state ? "전투력은 함께 저장하지 못했습니다." : receivedOf(character)[GEAR] ? "장비를 새로 받지 못해 전에 받은 공격력%로 계산했습니다." : "장비의 공격력%는 받지 못해 가정한 값으로 계산했습니다.";
+    const note = failure ? ` ${lost} ${failure.reason}` : "";
     const isEdited = JSON.stringify(written()) !== JSON.stringify(entry);
     status.textContent = !isSaved ? "브라우저가 저장을 막아 저장하지 못했습니다." : isEdited ? "저장하는 동안 고친 값은 저장하지 않았습니다. 다시 저장해 주세요." : `저장했습니다.${note}`;
     if (isSaved) {

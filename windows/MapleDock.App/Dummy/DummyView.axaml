@@ -2,6 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:bosses="using:MapleDock.Core.Bosses"
              xmlns:dummy="using:MapleDock.App.Dummy"
+             xmlns:potions="using:MapleDock.App.Potions"
+             xmlns:shared="using:MapleDock.App.Shared"
              x:Class="MapleDock.App.Dummy.DummyView"
              x:DataType="dummy:DummyModel">
   <DockPanel>
@@ -12,6 +14,101 @@
         <TextBlock Classes="muted" Text="{x:Static bosses:DummyDamageText.Subtitle}" TextWrapping="Wrap" VerticalAlignment="Center" />
       </WrapPanel>
     </Panel>
-    <ScrollViewer />
+    <Panel>
+      <ContentControl Content="{Binding EmptyGuide}" />
+      <ScrollViewer IsVisible="{Binding EmptyGuide, Converter={x:Static ObjectConverters.IsNull}}">
+        <!-- 칸을 나누는 것은 폭을 보고 코드에서 한다. -->
+        <Grid x:Name="Cards" Margin="16" ColumnSpacing="12" RowSpacing="12">
+          <Border x:Name="FormCard" Classes="panel" VerticalAlignment="Top">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="secondary" Text="{x:Static bosses:DummyDamageText.Guide}" TextWrapping="Wrap" />
+              <StackPanel>
+                <TextBlock Classes="muted" Text="{x:Static bosses:DummyDamageText.SettingsLabel}" />
+                <TextBlock Text="{x:Static bosses:DummyDoping.Settings}" TextWrapping="Wrap" />
+              </StackPanel>
+              <ComboBox AutomationProperties.Name="캐릭터" ItemsSource="{Binding Choices}" SelectedItem="{Binding SelectedChoice}" MinWidth="140" MaxWidth="240">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="dummy:DummyCharacterChoice">
+                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Grid.KeyBindings>
+                  <KeyBinding Gesture="Enter" Command="{Binding SaveCommand}" />
+                </Grid.KeyBindings>
+                <StackPanel Spacing="4">
+                  <TextBlock x:Name="DamageLabel" Classes="muted" Text="{x:Static bosses:DummyDamageText.DamageLabel}" />
+                  <TextBox x:Name="DamageBox" Text="{Binding Damage}" PlaceholderText="{x:Static bosses:DummyDamageText.DamageExample}"
+                           MaxLength="{x:Static bosses:DummyDamageText.MaxDamageLength}" AutomationProperties.LabeledBy="{Binding #DamageLabel}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="4">
+                  <TextBlock x:Name="TimeLabel" Classes="muted" Text="{x:Static bosses:DummyDamageText.TimeLabel}" />
+                  <TextBox x:Name="TimeBox" Text="{Binding Time}" PlaceholderText="{x:Static bosses:DummyDamageText.TimeExample}"
+                           MaxLength="{x:Static bosses:DummyDamageText.MaxTimeLength}" AutomationProperties.LabeledBy="{Binding #TimeLabel}" />
+                </StackPanel>
+              </Grid>
+              <!-- 지우고 나면 누른 버튼이 사라져 초점이 저장으로 간다. -->
+              <WrapPanel ItemSpacing="8" LineSpacing="8" shared:FocusKeeper.IsGroup="True">
+                <Button Classes="primary" Content="저장" Command="{Binding SaveCommand}" />
+                <Button Content="개요 보기" Command="{Binding ShowOverviewCommand}" IsVisible="{Binding HasRecord}" />
+                <Button Content="지우기" Command="{Binding RemoveCommand}" IsVisible="{Binding HasRecord}" />
+              </WrapPanel>
+              <TextBlock x:Name="StatusLine" Classes="secondary" Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                         IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <StackPanel Spacing="8">
+                <ToggleButton x:Name="OtherSettingsToggle" Classes="disclosure" AutomationProperties.Name="{x:Static bosses:DummyDamageText.OtherSettings}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <shared:LineIcon Data="{StaticResource ChevronRightIcon}" Width="14" Height="14" />
+                    <TextBlock Text="{x:Static bosses:DummyDamageText.OtherSettings}" />
+                  </StackPanel>
+                </ToggleButton>
+                <TextBlock Classes="muted" Text="{x:Static bosses:DummyDamageText.OtherSettingsNote}" TextWrapping="Wrap" IsVisible="{Binding #OtherSettingsToggle.IsChecked}" />
+              </StackPanel>
+              <TextBlock Classes="muted" Text="{x:Static dummy:DummyModel.StorageText}" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+          <Border x:Name="ResultCard" Classes="panel" VerticalAlignment="Top">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="muted" Text="{x:Static bosses:DummyDamageText.Empty}" TextWrapping="Wrap" IsVisible="{Binding IsBlank}" />
+              <!-- 바뀐 것을 화면 읽기가 알리도록 글은 늘 두고 감추기만 한다. -->
+              <StackPanel Spacing="8" IsVisible="{Binding !IsBlank}">
+                <TextBlock Classes="secondary number" Text="{Binding ReadText}" TextWrapping="Wrap"
+                           IsVisible="{Binding ReadText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <StackPanel IsVisible="{Binding PerSecondText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <TextBlock Classes="secondary" Text="{x:Static bosses:DummyDamageText.PerSecondLabel}" />
+                  <TextBlock x:Name="PerSecond" Classes="number" FontSize="28" FontWeight="SemiBold" Text="{Binding PerSecondText}" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+                <TextBlock x:Name="Doping" Classes="number" Text="{Binding DopingText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                           IsVisible="{Binding DopingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="secondary number" Text="{Binding BasisText}" TextWrapping="Wrap"
+                           IsVisible="{Binding BasisText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="secondary number" Text="{Binding ExcludedText}" TextWrapping="Wrap"
+                           IsVisible="{Binding ExcludedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock x:Name="Problem" Classes="error" Text="{Binding ProblemText}" AutomationProperties.LiveSetting="Polite"
+                           IsVisible="{Binding ProblemText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </StackPanel>
+              <!-- 받고 나면 받기 버튼이 사라져 초점이 펼치는 단추로 간다. -->
+              <StackPanel Spacing="8" shared:FocusKeeper.IsGroup="True">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ToggleButton x:Name="PotionToggle" Classes="disclosure" IsChecked="{Binding Picker.IsOpen}" AutomationProperties.Name="{x:Static bosses:DummyDamageText.PotionChoice}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <shared:LineIcon Data="{StaticResource ChevronRightIcon}" Width="14" Height="14" />
+                      <TextBlock Text="{x:Static bosses:DummyDamageText.PotionChoice}" />
+                    </StackPanel>
+                  </ToggleButton>
+                  <TextBlock x:Name="Total" Classes="number" FontWeight="SemiBold" Text="{Binding TotalText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+                <StackPanel Spacing="8" IsVisible="{Binding #PotionToggle.IsChecked}">
+                  <TextBlock x:Name="FailureLine" Classes="error" Text="{Binding Failure}" AutomationProperties.LiveSetting="Polite"
+                             IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <potions:PotionPicker DataContext="{Binding Picker}" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </ScrollViewer>
+    </Panel>
   </DockPanel>
 </UserControl>

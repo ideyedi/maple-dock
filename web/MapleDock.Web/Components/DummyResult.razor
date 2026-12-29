@@ -12,7 +12,7 @@
     @if (Record is not null)
     {
         <div>
-            <p class="secondary">노도핑 DPS</p>
+            <p class="secondary">@DummyDamageText.PerSecondLabel</p>
             <p class="dummy-amount number">@(new DummyDamageModel(Record).PerSecondText)</p>
         </div>
         @if (doping.Text(Record.PerSecond) is { } text)
