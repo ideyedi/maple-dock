@@ -133,29 +133,40 @@
                              IsVisible="{Binding HuntingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
                              Text="{Binding DopingText}" />
-                  <Border Container.Name="potions" Container.Sizing="Width" Background="{StaticResource BackgroundBrush}" CornerRadius="8" Padding="12,8" Margin="0,4"
-                          IsVisible="{Binding HasPotions}">
-                    <StackPanel Spacing="4">
-                      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
-                        <TextBlock Classes="number" FontSize="12" FontWeight="SemiBold" Text="{Binding PotionText}" TextWrapping="Wrap" VerticalAlignment="Center"
-                                   AutomationProperties.LiveSetting="Polite" />
-                        <Button Grid.Column="1" Classes="choice" Content="흙도핑" Click="OnPickCheap" ToolTip.Tip="세이람의 영약, 익스트림 레드·블루, 반짝이는 빨간별만 켭니다" />
-                        <Button Grid.Column="2" Classes="choice" Content="모두 끄기" Click="OnPickNone" />
-                      </Grid>
-                      <TextBlock Classes="secondary" FontSize="11" Text="{Binding Cut.GainNote}" TextWrapping="Wrap" />
-                      <TextBlock Classes="secondary" FontSize="11" Text="{Binding Cut.AttackPercentText}" TextWrapping="Wrap" />
-                      <TextBlock Classes="secondary" FontSize="11" Text="{Binding Cut.GearHint}" TextWrapping="Wrap"
-                                 IsVisible="{Binding Cut.GearHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                      <TextBlock Classes="secondary" FontSize="11" Text="따로 쓰는 것" Margin="0,4,0,0" />
-                      <ItemsControl ItemsSource="{Binding FreePotions}" ItemsPanel="{StaticResource PotionPanel}" ItemTemplate="{StaticResource PotionCell}" SizeChanged="OnPotionsSized" />
-                      <TextBlock Classes="secondary" FontSize="11" Text="별 물약 · 비약 · 무기 제련 (합쳐서 둘까지)" Margin="0,4,0,0" />
-                      <ItemsControl ItemsSource="{Binding SlotPotions}" ItemsPanel="{StaticResource PotionPanel}" ItemTemplate="{StaticResource PotionCell}" SizeChanged="OnPotionsSized" />
-                      <TextBlock Classes="secondary" FontSize="11" Text="{Binding PotionNotice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
-                                 IsVisible="{Binding PotionNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                      <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{x:Static bosses:BossCutText.PotionRules}" />
-                      <TextBlock Classes="muted" FontSize="11" Text="물약 효과 계산 근거" HorizontalAlignment="Left" ToolTip.Tip="{x:Static bosses:BossCutText.PotionSource}" />
-                    </StackPanel>
-                  </Border>
+                  <!-- 펼쳐 두면 보스가 아래로 밀려난다. 접혀 있는 동안에는 칸과 그림도 만들지 않는다. -->
+                  <StackPanel Spacing="4" IsVisible="{Binding HasPotions}">
+                    <WrapPanel ItemSpacing="12">
+                      <TextBlock Classes="number" FontSize="12" FontWeight="SemiBold" Text="{Binding PotionText}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                 AutomationProperties.LiveSetting="Polite" />
+                      <ToggleButton x:Name="PotionToggle" Classes="disclosure" FontSize="12" IsChecked="{Binding ShowsPotions}" AutomationProperties.Name="물약 고르기">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <shared:LineIcon Data="{StaticResource ChevronRightIcon}" Width="14" Height="14" VerticalAlignment="Center" />
+                          <TextBlock Text="물약 고르기" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </ToggleButton>
+                    </WrapPanel>
+                    <Border Container.Name="potions" Container.Sizing="Width" Background="{StaticResource BackgroundBrush}" CornerRadius="8" Padding="12,8" Margin="0,0,0,4"
+                            IsVisible="{Binding #PotionToggle.IsChecked}">
+                      <StackPanel Spacing="4">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <Button Classes="choice" Content="흙도핑" Click="OnPickCheap" ToolTip.Tip="세이람의 영약, 익스트림 레드·블루, 반짝이는 빨간별만 켭니다" />
+                          <Button Classes="choice" Content="모두 끄기" Click="OnPickNone" />
+                        </StackPanel>
+                        <TextBlock Classes="secondary" FontSize="11" Text="{Binding Cut.GainNote}" TextWrapping="Wrap" />
+                        <TextBlock Classes="secondary" FontSize="11" Text="{Binding Cut.AttackPercentText}" TextWrapping="Wrap" />
+                        <TextBlock Classes="secondary" FontSize="11" Text="{Binding Cut.GearHint}" TextWrapping="Wrap"
+                                   IsVisible="{Binding Cut.GearHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Classes="secondary" FontSize="11" Text="따로 쓰는 것" Margin="0,4,0,0" />
+                        <ItemsControl ItemsSource="{Binding FreePotions}" ItemsPanel="{StaticResource PotionPanel}" ItemTemplate="{StaticResource PotionCell}" SizeChanged="OnPotionsSized" />
+                        <TextBlock Classes="secondary" FontSize="11" Text="별 물약 · 비약 · 무기 제련 (합쳐서 둘까지)" Margin="0,4,0,0" />
+                        <ItemsControl ItemsSource="{Binding SlotPotions}" ItemsPanel="{StaticResource PotionPanel}" ItemTemplate="{StaticResource PotionCell}" SizeChanged="OnPotionsSized" />
+                        <TextBlock Classes="secondary" FontSize="11" Text="{Binding PotionNotice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                   IsVisible="{Binding PotionNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{x:Static bosses:BossCutText.PotionRules}" />
+                        <TextBlock Classes="muted" FontSize="11" Text="물약 효과 계산 근거" HorizontalAlignment="Left" ToolTip.Tip="{x:Static bosses:BossCutText.PotionSource}" />
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
                   <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
                              Text="{x:Static bosses:BossCutText.Rate}" />
                   <WrapPanel ItemSpacing="10" LineSpacing="2">

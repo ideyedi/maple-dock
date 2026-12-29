@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -408,10 +411,76 @@ public class SchedulerModelTests
     }
 
     [AvaloniaTheory]
+    [InlineData(400), InlineData(1000)]
+    public void 물약_칸은_접혀_있고_펼치면_눌러도_새로_받아도_펼친_채로_남는다(int width)
+    {
+        var scheduler = Bosses with { Boss = [.. Enumerable.Range(0, 40).Select(index => Boss($"시험 보스 {index}"))] };
+        var model = new SchedulerModel(scheduler, Cut(Dosed), new AppSettings());
+        var window = Open();
+        // 접혀 있으면 칸을 만들지 않아 그림도 받지 않는다. 합계는 보인다.
+        Assert.Empty(window.GetVisualDescendants().OfType<RemoteImage>());
+        Assert.True(Total().IsEffectivelyVisible);
+        Assert.InRange(Total().TranslatePoint(new(Total().Bounds.Width, 0), window)!.Value.X, 0, width);
+        Press();
+        Assert.Equal(Potion.All.Count, Potions().Count);
+
+        var before = Total().Text;
+        Potions().Single(check => check.DataContext is PotionCheck { Name: "명예의 영약" }).IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotEqual(before, Total().Text);
+        Assert.Equal(Potion.All.Count, Potions().Count);
+        var old = Toggle();
+        model.Update(scheduler, Cut(Dosed));
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotSame(old, Toggle());
+        Assert.Equal(Potion.All.Count, Potions().Count);
+        window.Close();
+        window = Open();
+        Assert.Equal(Potion.All.Count, Potions().Count);
+
+        // 접어도 단추의 자리와 초점이 그대로다.
+        var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().First();
+        scroller.Offset = new Vector(0, 100);
+        Dispatcher.UIThread.RunJobs();
+        var top = Top();
+        Press();
+        Assert.Empty(Potions());
+        Assert.Equal(new Vector(0, 100), scroller.Offset);
+        // 누른 단추는 살짝 줄었다가 돌아온다.
+        Assert.Equal(top, Top(), tolerance: 0.5);
+        Assert.Same(Toggle(), window.FocusManager?.GetFocusedElement());
+        model.Update(scheduler, Cut(Dosed));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Empty(Potions());
+        window.Close();
+
+        Window Open()
+        {
+            var opened = new Window { Width = width, Height = 700, Content = new SchedulerView { DataContext = model } };
+            opened.Show();
+            Dispatcher.UIThread.RunJobs();
+            return opened;
+        }
+
+        ToggleButton Toggle() => window.GetVisualDescendants().OfType<ToggleButton>().Single(button => button.Name == "PotionToggle");
+        double Top() => Toggle().TranslatePoint(default, window)!.Value.Y;
+        TextBlock Total() => window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text?.StartsWith("내 도핑:", StringComparison.Ordinal) == true);
+        List<CheckBox> Potions() => [.. window.GetVisualDescendants().OfType<CheckBox>().Where(check => check.IsEffectivelyVisible && check.DataContext is PotionCheck)];
+
+        void Press()
+        {
+            var point = Toggle().TranslatePoint(new(5, 5), window)!.Value;
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaTheory]
     [InlineData(460), InlineData(1000)]
     public void 물약의_체크_상자를_누르면_칸의_글이_바뀌고_폭을_벗어나지_않는다(int width)
     {
-        var window = new Window { Width = width, Height = 900, Content = new SchedulerView { DataContext = new SchedulerModel(Bosses, Cut(Dosed), new AppSettings()) } };
+        var window = new Window { Width = width, Height = 900, Content = new SchedulerView { DataContext = Unfolded() } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var checks = window.GetVisualDescendants().OfType<CheckBox>().Where(check => check.DataContext is PotionCheck).ToList();
@@ -438,7 +507,7 @@ public class SchedulerModelTests
     [AvaloniaFact]
     public void 장비가_없어_공격력_퍼센트를_가정했으면_읽는_법을_알린다()
     {
-        var model = new SchedulerModel(Bosses, Cut(Dosed), new AppSettings());
+        var model = Unfolded();
         var window = new Window { Width = 1000, Height = 900, Content = new SchedulerView { DataContext = model } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -456,7 +525,7 @@ public class SchedulerModelTests
     [InlineData(400, 2), InlineData(1000, 5)]
     public void 물약의_칸은_폭을_고르게_나눠_쓴다(int width, int columns)
     {
-        var window = new Window { Width = width, Height = 900, Content = new SchedulerView { DataContext = new SchedulerModel(Bosses, Cut(Dosed), new AppSettings()) } };
+        var window = new Window { Width = width, Height = 900, Content = new SchedulerView { DataContext = Unfolded() } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var cells = window.GetVisualDescendants().OfType<CheckBox>().Where(check => check.DataContext is PotionCheck).ToList();
@@ -469,7 +538,7 @@ public class SchedulerModelTests
     [AvaloniaFact]
     public void 물약의_그림을_받지_못하면_첫_글자가_보이고_파일로_둔_것은_그림이_보인다()
     {
-        var window = new Window { Width = 1000, Height = 900, Content = new SchedulerView { DataContext = new SchedulerModel(Bosses, Cut(Dosed), new AppSettings()) } };
+        var window = new Window { Width = 1000, Height = 900, Content = new SchedulerView { DataContext = Unfolded() } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var cells = window.GetVisualDescendants().OfType<CheckBox>().Where(check => check.DataContext is PotionCheck).ToList();
@@ -640,6 +709,14 @@ public class SchedulerModelTests
     private static SchedulerEntry Boss(string name) => new(name, null, "hard", "bossWeekly", null, true, null, null, null, false);
 
     private static SchedulerModel New(CharacterScheduler scheduler, BossCutModel? cut = null) => new(scheduler, cut, new AppSettings());
+
+    /// <summary>물약 칸을 펼쳐 둔 일정.</summary>
+    private static SchedulerModel Unfolded()
+    {
+        var model = New(Bosses, Cut(Dosed));
+        model.Sections.Single().ShowsPotions = true;
+        return model;
+    }
 
     private static BossCutModel Cut(CombatState state) => new(BossTable.Current, state, "비숍", default, default);
 

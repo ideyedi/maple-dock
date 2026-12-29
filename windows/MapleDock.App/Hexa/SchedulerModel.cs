@@ -132,6 +132,8 @@ internal sealed partial class SchedulerSectionModel : ObservableObject
     public IEnumerable<PotionCheck> FreePotions => Potions.Where(potion => !potion.TakesSlot);
     public IEnumerable<PotionCheck> SlotPotions => Potions.Where(potion => potion.TakesSlot);
     public bool HasPotions => Potions.Count > 0;
+    /// <summary>물약을 고르는 칸을 펼쳐 두었다. 새로 받아도 남는다.</summary>
+    public bool ShowsPotions { get; set; }
     public string DopingText => HasPotions ? BossCutText.PickedDoping : BossCutText.Doping;
 
     [ObservableProperty]
@@ -252,6 +254,7 @@ internal sealed partial class SchedulerModel : ObservableObject
             {
                 Title = "보스", Cells = Cells(scheduler.Boss, cut), ShowsBossFilters = true, Cut = cut, HuntingText = huntingText,
                 Potions = cut is { CanPickPotions: true } ? potions : [], PotionText = cut?.PotionText,
+                ShowsPotions = sections.Any(section => section.ShowsPotions),
             },
         ];
         Filter();
