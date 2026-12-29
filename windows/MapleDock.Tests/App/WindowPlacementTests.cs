@@ -20,17 +20,19 @@ public class WindowPlacementTests : StoreTests
     public void 처음_켜도_다시_켜도_창이_제목_표시줄까지_화면_안에_든다(int width, int height, double scaling)
     {
         var app = new TestApp(Open(), new MemoryKeyStore(), Server.Fixtures());
-        AssertFits(null);
-        AssertFits(app.Main.Placement);
+        AssertFits(null, app.Main);
+        AssertFits(app.Main.Placement, app.Main);
         // 더 큰 화면에서 쓰던 크기도 줄인다.
-        AssertFits(new WindowPlacement(0, 0, 2400, 1300, false));
+        AssertFits(new WindowPlacement(0, 0, 2400, 1300, false), app.Main);
+        // 저장소를 열지 못하면 창에 안내만 준다.
+        AssertFits(null, AppServices.CannotOpen(new IOException(), File));
 
-        void AssertFits(WindowPlacement? saved)
+        void AssertFits(WindowPlacement? saved, object content)
         {
             app.Main.Placement = saved;
             var window = new MainWindow();
             SetScreen(window, new PixelRect(0, 0, width, height), scaling);
-            window.DataContext = app.Main;
+            window.DataContext = content;
             window.Show();
             Dispatcher.UIThread.RunJobs();
             Assert.True(window.Position.X >= 0 && window.Position.Y >= 0, $"{window.Position}");
@@ -49,6 +51,22 @@ public class WindowPlacementTests : StoreTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         Assert.Equal((new PixelPoint(100, 80), new Size(1300, 900)), (window.Position, window.ClientSize));
+        window.Close();
+    }
+
+    /// <summary>제목 표시줄이 31 인 윈도우와 28 인 Mac 에서 세로를 꽉 채운 창.</summary>
+    [AvaloniaTheory]
+    [InlineData(1032, 1001), InlineData(1050, 1022)]
+    public void 세로를_꽉_채웠던_창은_줄이지_않는다(int height, double saved)
+    {
+        var app = new TestApp(Open(), new MemoryKeyStore(), Server.Fixtures());
+        app.Main.Placement = new WindowPlacement(0, 0, 1040, saved, false);
+        var window = new MainWindow();
+        SetScreen(window, new PixelRect(0, 0, 1920, height), 1);
+        window.DataContext = app.Main;
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(new Size(1040, saved), window.ClientSize);
         window.Close();
     }
 

@@ -26,6 +26,9 @@ public sealed partial class MainWindow : Window
     // 제목 표시줄과 테두리의 몫. 창의 크기에는 들지 않는다. 윈도우 11 의 제목 표시줄은 31쯤이고 조금 넉넉히 둔다.
     private const double TitleBarHeight = 40;
 
+    // 가장 낮은 제목 표시줄(Mac). 세로를 꽉 채웠던 창을 되살릴 때는 이만큼만 남아도 화면에 들어 있던 것으로 본다.
+    private const double LowestTitleBarHeight = 28;
+
     // 되살릴 크기. 창이 보통 상태로 화면에 놓인 뒤 한 번 더 맞춘다.
     private Size? pendingSize;
 
@@ -68,9 +71,9 @@ public sealed partial class MainWindow : Window
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (DataContext is not MainModel model) return;
-        if (model.Placement is { } saved) Restore(saved);
-        else FitTo(StartScreen);
+        if (DataContext is MainModel { Placement: { } saved }) Restore(saved);
+        // 저장소를 열지 못했을 때의 안내도 화면 안에 띄운다.
+        else if (DataContext is not null) FitTo(StartScreen);
     }
 
     protected override async void OnLoaded(RoutedEventArgs e)
@@ -114,11 +117,11 @@ public sealed partial class MainWindow : Window
         {
             WindowStartupLocation = WindowStartupLocation.Manual;
             Position = new PixelPoint(saved.X, saved.Y);
-            FitTo(Screens.ScreenFromBounds(new PixelRect(saved.X, saved.Y, (int)Width, (int)Height)));
+            FitTo(Screens.ScreenFromBounds(new PixelRect(saved.X, saved.Y, (int)Width, (int)Height)), LowestTitleBarHeight);
         }
         else
         {
-            FitTo(StartScreen);
+            FitTo(StartScreen, LowestTitleBarHeight);
         }
         pendingSize = new Size(Width, Height);
         if (saved.IsMaximized) WindowState = WindowState.Maximized;
@@ -128,7 +131,8 @@ public sealed partial class MainWindow : Window
     /// 창을 보이기 전에 부른다. 화면보다 크면 Avalonia 가 가운데에 놓으며 제목 표시줄을 화면 위로 밀어, 끌거나 닫을 수 없다.
     /// 배율을 크게 써 가장 작은 크기도 들어가지 않으면 그 화면만큼 더 줄인다.
     /// </summary>
-    private void FitTo(Screen? screen)
+    /// <param name="lowestTitleBar">높이에 이것을 더해도 화면에 들면 줄이지 않는다.</param>
+    private void FitTo(Screen? screen, double lowestTitleBar = TitleBarHeight)
     {
         if (screen is null) return;
         var area = screen.WorkingArea.Size.ToSize(screen.Scaling);
@@ -136,7 +140,7 @@ public sealed partial class MainWindow : Window
         MinWidth = Math.Min(MinWidth, room.Width);
         MinHeight = Math.Min(MinHeight, room.Height);
         Width = Math.Min(Width, room.Width);
-        Height = Math.Min(Height, room.Height);
+        if (Height + lowestTitleBar > area.Height) Height = Math.Min(Height, room.Height);
     }
 
     /// <summary>
