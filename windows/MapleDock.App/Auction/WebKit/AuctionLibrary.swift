@@ -9,12 +9,19 @@ private final class AuctionLibrary {
     static var shared: AuctionLibrary!
 
     private let session: AuctionSession
-    private let moved: @convention(c) (UnsafePointer<CChar>) -> Void
     private var isOpened = false
 
-    init(cookieService: String, moved: @escaping @convention(c) (UnsafePointer<CChar>) -> Void) {
-        session = AuctionSession(cookieStore: AuctionCookieStore(service: cookieService))
-        self.moved = moved
+    init(
+        cookieService: String,
+        moved: @escaping @convention(c) (UnsafePointer<CChar>) -> Void,
+        unreachable: @escaping @convention(c) (Bool) -> Void,
+        leftover: @escaping @convention(c) (Bool) -> Void
+    ) {
+        let session = AuctionSession(cookieStore: AuctionCookieStore(service: cookieService))
+        self.session = session
+        Self.watch({ session.host }, report: { moved($0.map { "https://\($0)/" } ?? "about:blank") })
+        Self.watch({ session.isUnreachable }, report: { unreachable($0) })
+        Self.watch({ session.hasLeftover }, report: { leftover($0) })
     }
 
     var view: NSView { session.webView }
@@ -24,7 +31,6 @@ private final class AuctionLibrary {
         guard isOpened else {
             isOpened = true
             _ = session.webView
-            watchHost()
             passEditingKeys()
             return
         }
@@ -42,16 +48,14 @@ private final class AuctionLibrary {
 
     func clear() async -> Bool { (try? await session.clearLogin()) != nil }
 
-    private func watchHost() {
-        withObservationTracking { _ = session.host } onChange: { [weak self] in
+    private static func watch<Value>(_ value: @escaping @MainActor () -> Value, report: @escaping @MainActor (Value) -> Void) {
+        withObservationTracking { _ = value() } onChange: {
             // 바뀌기 직전에 불리므로 바뀐 뒤에 읽는다.
-            Task { @MainActor in self?.report() }
+            Task { @MainActor in
+                report(value())
+                watch(value, report: report)
+            }
         }
-    }
-
-    private func report() {
-        moved(session.host.map { "https://\($0)/" } ?? "about:blank")
-        watchHost()
     }
 
     /// Avalonia 앱에는 편집 메뉴가 없어 ⌘C, ⌘V 같은 단축키가 웹뷰에 닿지 않는다. 메뉴가 하던 일만 대신한다.
@@ -84,9 +88,18 @@ private final class AuctionLibrary {
     }
 }
 
+/// - Parameters:
+///   - unreachable: 연결하지 못해 보일 페이지가 없으면 true, 페이지가 열리면 false.
+///   - leftover: 로그인 유지를 껐지만 보관한 것을 지우지 못했으면 true, 풀리면 false.
 @_cdecl("auction_start")
-public func auctionStart(cookieService: UnsafePointer<CChar>, moved: @escaping @convention(c) (UnsafePointer<CChar>) -> Void) {
-    AuctionLibrary.shared = AuctionLibrary(cookieService: String(cString: cookieService), moved: moved)
+public func auctionStart(
+    cookieService: UnsafePointer<CChar>,
+    moved: @escaping @convention(c) (UnsafePointer<CChar>) -> Void,
+    unreachable: @escaping @convention(c) (Bool) -> Void,
+    leftover: @escaping @convention(c) (Bool) -> Void
+) {
+    AuctionLibrary.shared = AuctionLibrary(
+        cookieService: String(cString: cookieService), moved: moved, unreachable: unreachable, leftover: leftover)
 }
 
 /// 돌려준 뷰는 이 라이브러리가 계속 갖고 있다.

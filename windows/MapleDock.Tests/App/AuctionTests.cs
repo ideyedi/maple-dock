@@ -1,5 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using MapleDock.App;
 using MapleDock.App.Auction;
 using MapleDock.App.Characters;
 using MapleDock.App.Settings;
@@ -48,7 +51,7 @@ public class AuctionTests : StoreTests
         var form = Assert.IsType<SettingsModel>(app.Main.Detail).Key;
         form.Text = "dummy";
         await form.SaveCommand.ExecuteAsync(null);
-        for (var i = 0; i < 300 && !app.Names.Any(); i++) await Task.Delay(10, Cancellation);
+        await Until(() => app.Names.Any());
         Assert.Equal(3, app.Names.Count());
     }
 
@@ -147,6 +150,50 @@ public class AuctionTests : StoreTests
 
         browser.Fail();
         Assert.Equal((false, true), (place.IsVisible, failure.IsVisible));
+    }
+
+    [AvaloniaFact]
+    public void 연결하지_못하면_빈_웹뷰_대신_안내하고_다시_열리면_거둔다()
+    {
+        var browser = new FakeBrowser();
+        var app = new TestApp(Open(), new MemoryKeyStore(), Server.Fixtures());
+        var window = new MainWindow { DataContext = app.Main, Content = new AuctionModel(new FakeBrowsers(browser)) };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(browser.View.IsEffectivelyVisible);
+        Assert.Null(Retry());
+
+        browser.Reach(false);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(browser.View.IsEffectivelyVisible);
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), text => text is { Text: "연결하지 못했습니다", IsEffectivelyVisible: true });
+        Retry()!.Command!.Execute(null);
+        Assert.Equal(1, browser.Reloads);
+
+        browser.Reach(true);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(browser.View.IsEffectivelyVisible);
+        Assert.Null(Retry());
+        window.Close();
+
+        Button? Retry() => window.GetVisualDescendants().OfType<Button>().SingleOrDefault(button => button is { Content: "다시 받기", IsEffectivelyVisible: true });
+    }
+
+    [AvaloniaFact]
+    public void 로그인_유지를_껐는데_지우지_못했으면_설정에서_알린다()
+    {
+        var browsers = new FakeBrowsers { CanKeepLogin = true };
+        var access = new ApiAccess(new MemoryKeyStore(), new MemoryUsageStore(), new AppSettings());
+        var view = new SettingsView { DataContext = new SettingsModel(access, new AuctionModel(browsers), TestApp.NoUpdate()) };
+        var window = new Window { Content = view };
+        window.Show();
+        var notice = view.FindControl<TextBlock>("LoginLeftover")!;
+        Assert.False(notice.IsEffectivelyVisible);
+        browsers.Leave(true);
+        Assert.True(notice.IsEffectivelyVisible);
+        browsers.Leave(false);
+        Assert.False(notice.IsEffectivelyVisible);
+        window.Close();
     }
 
     [Fact]

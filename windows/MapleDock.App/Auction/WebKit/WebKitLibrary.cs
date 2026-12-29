@@ -11,6 +11,8 @@ internal sealed class WebKitLibrary
 
     // 라이브러리가 계속 부르므로 앱이 떠 있는 동안 붙잡아 둔다.
     private readonly MovedCallback moved;
+    private readonly ChangedCallback unreachable;
+    private readonly ChangedCallback leftover;
     private readonly ClearedCallback cleared = OnCleared;
 
     /// <param name="cookieService">로그인 쿠키를 보관할 키체인 이름.</param>
@@ -21,14 +23,23 @@ internal sealed class WebKitLibrary
             // Swift 가 부르는 자리라 여기서 예외가 나면 앱이 꺼진다.
             if (Uri.TryCreate(address, UriKind.Absolute, out var parsed)) Moved?.Invoke(parsed);
         };
-        Start(cookieService, moved);
+        unreachable = value => UnreachableChanged?.Invoke(value);
+        leftover = value => LeftoverChanged?.Invoke(value);
+        Start(cookieService, moved, unreachable, leftover);
     }
 
     private delegate void MovedCallback([MarshalAs(UnmanagedType.LPUTF8Str)] string address);
+    private delegate void ChangedCallback([MarshalAs(UnmanagedType.U1)] bool value);
     private delegate void ClearedCallback(nint request, [MarshalAs(UnmanagedType.U1)] bool succeeded);
 
     /// <summary>열린 페이지의 서버가 바뀌었다. 주소에는 로그인 정보가 실릴 수 있어 서버 이름까지만 온다.</summary>
     public event Action<Uri>? Moved;
+
+    /// <summary>연결하지 못해 보일 페이지가 없거나, 페이지가 다시 열렸다.</summary>
+    public event Action<bool>? UnreachableChanged;
+
+    /// <summary>로그인 유지를 껐지만 보관한 것이 키체인에 남았거나, 풀렸다.</summary>
+    public event Action<bool>? LeftoverChanged;
 
     /// <summary>넥슨 세션 쿠키를 키체인에 보관할지. 끄면 보관한 것도 지운다.</summary>
     public bool KeepsLogin
@@ -75,7 +86,7 @@ internal sealed class WebKitLibrary
     private static extern void KeepLogin([MarshalAs(UnmanagedType.U1)] bool keeps);
 
     [DllImport(Library, EntryPoint = "auction_start")]
-    private static extern void Start([MarshalAs(UnmanagedType.LPUTF8Str)] string cookieService, MovedCallback moved);
+    private static extern void Start([MarshalAs(UnmanagedType.LPUTF8Str)] string cookieService, MovedCallback moved, ChangedCallback unreachable, ChangedCallback leftover);
 
     [DllImport(Library, EntryPoint = "auction_clear")]
     private static extern void Clear(nint request, ClearedCallback done);

@@ -68,7 +68,11 @@
     </Border>
 
     <Panel>
-      <Panel x:Name="Browser" />
+      <!-- 웹뷰는 늘 맨 위에 그려져 안내로 덮을 수 없으므로 감춘다. -->
+      <Panel IsVisible="{Binding Offline, Converter={x:Static ObjectConverters.IsNull}}">
+        <Panel x:Name="Browser" />
+      </Panel>
+      <ContentControl x:Name="Offline" Content="{Binding Offline}" />
       <StackPanel x:Name="Failure" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Spacing="8">
         <TextBlock Text="웹 옥션을 열지 못했습니다" FontFamily="{StaticResource MapleFont}" FontSize="20" FontWeight="Bold" TextAlignment="Center" />
         <!-- WebView2 는 윈도우에만 있다. -->
