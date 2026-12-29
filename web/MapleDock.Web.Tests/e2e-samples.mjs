@@ -76,7 +76,7 @@ const SAMPLES = {
     "link-skill": () => ({ character_link_skill: each(12, n => skill(`시험 링크 ${n + 1}`, n % 3 + 1)), character_owned_link_skill: skill("시험 내 링크", 2) }),
 };
 
-const star = (before, result, character) => ({ item_upgrade_result: result, before_starforce_count: before, after_starforce_count: result === "성공" ? before + 1 : result === "파괴" ? 12 : before, upgrade_item: "", character_name: character });
+const star = (before, result, character) => ({ target_item: "시험 모자", item_upgrade_result: result, before_starforce_count: before, after_starforce_count: result === "성공" ? before + 1 : result === "파괴" ? 12 : before, upgrade_item: "", character_name: character });
 const cube = (name, before, after, character, item, stack, side = "") => ({ cube_type: name, target_item: item, upgrade_guarantee_count: stack, character_name: character, [`before_${side}potential_option`]: [{ value: "a", grade: before }], [`after_${side}potential_option`]: [{ value: "b", grade: after }] });
 const soul = (result, before, after, stack) => ({ item_upgrade_result: result, target_item: "시험 무기", upgrade_guarantee_count: stack, character_name: "시험하나", before_soul_potential_option: [{ value: "a", grade: before }], after_soul_potential_option: [{ value: "b", grade: after }] });
 /** 강화 이력. 이름 뒤의 수는 마지막 날에서 며칠 앞인지다. 데스크톱 그림과 견주려고 ScreenCaptures.cs 의 SeedEnhancements 와 같게 두고, 30일부터 보이는 하루만 더했다. */
