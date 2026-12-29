@@ -25,6 +25,7 @@ public sealed record SavedCharacter(
 public sealed partial class SnapshotStore
 {
     // 계정 목록을 새로 받으면 character 가 통째로 바뀌므로 숨긴 표시는 따로 둔다.
+    // origin 은 account, manual, both(닉네임으로 추가했는데 지금 계정의 목록에도 있음) 가운데 하나다.
     private const string CharacterTables = """
         CREATE TABLE IF NOT EXISTS character (
             ocid TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, world TEXT NOT NULL,
@@ -41,7 +42,7 @@ public sealed partial class SnapshotStore
         """,
         row => new SavedCharacter(
             row.GetString(0), row.GetString(1), row.GetString(2), row.GetString(3), row.GetInt32(4),
-            row.GetString(5) == "account" ? CharacterOrigin.Account : CharacterOrigin.Manual,
+            row.GetString(5) == "manual" ? CharacterOrigin.Manual : CharacterOrigin.Account,
             row.GetBoolean(6))));
 
     public Task SaveCharacterAsync(SavedCharacter character) => Run(() => Insert(character));
@@ -50,6 +51,7 @@ public sealed partial class SnapshotStore
     public Task ReplaceAccountCharactersAsync(IReadOnlyCollection<SavedCharacter> characters) => Run(() => database.InTransaction(() =>
     {
         database.Execute("DELETE FROM character WHERE origin = 'account'");
+        database.Execute("UPDATE character SET origin = 'manual' WHERE origin = 'both'");
         foreach (var character in characters) Insert(character);
     }));
 
@@ -82,7 +84,11 @@ public sealed partial class SnapshotStore
     }
 
     private void Insert(SavedCharacter character) => database.Execute(
-        "INSERT OR REPLACE INTO character (ocid, name, world, job, level, origin) VALUES ($ocid, $name, $world, $job, $level, $origin)",
+        """
+        INSERT INTO character (ocid, name, world, job, level, origin) VALUES ($ocid, $name, $world, $job, $level, $origin)
+        ON CONFLICT (ocid) DO UPDATE SET name = excluded.name, world = excluded.world, job = excluded.job, level = excluded.level,
+            origin = CASE WHEN excluded.origin = 'account' AND origin <> 'account' THEN 'both' ELSE excluded.origin END
+        """,
         ("$ocid", character.Ocid), ("$name", character.Name), ("$world", character.World), ("$job", character.Job),
         ("$level", character.Level), ("$origin", character.Origin == CharacterOrigin.Account ? "account" : "manual"));
 }

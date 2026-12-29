@@ -109,7 +109,7 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     {
         var at = now ?? DateTimeOffset.UtcNow;
         // 읽는 사이에 쓴 기록은 다음에 열 때 읽도록, 읽기 전의 수를 적어 둔다.
-        var current = (store.RecordRevision, Today: GameDate.Containing(at), Last: GameDate.LatestRecorded(at));
+        var current = (store.RecordRevision(ocid), Today: GameDate.Containing(at), Last: GameDate.LatestRecorded(at));
         asked = current;
         if (loaded == current) return;
         try

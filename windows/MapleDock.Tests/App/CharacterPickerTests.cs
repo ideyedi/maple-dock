@@ -113,10 +113,4 @@ public class CharacterPickerTests : StoreTests
         await Until(() => app.Names.Any() && !app.Library.IsLoading);
         return app;
     }
-
-    private static async Task Until(Func<bool> condition)
-    {
-        for (var i = 0; i < 300 && !condition(); i++) await Task.Delay(10, Cancellation);
-        Assert.True(condition());
-    }
 }

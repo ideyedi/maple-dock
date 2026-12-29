@@ -44,11 +44,12 @@ internal static class AppServices
     public static object OpenMain(IPlatform platform)
     {
         var folder = Folder;
+        var file = Path.Combine(folder, "snapshots.sqlite");
         try
         {
             var settings = AppSettings.Load(Path.Combine(folder, "settings.json"));
             var access = new ApiAccess(platform.CreateKeyStore(folder), new FileCallUsageStore(Path.Combine(folder, "usage.json")), settings);
-            var store = new SnapshotStore(Path.Combine(folder, "snapshots.sqlite"));
+            var store = new SnapshotStore(file);
             var version = typeof(AppServices).Assembly.GetName().Version!;
             var update = new UpdateModel(new Version(version.Major, version.Minor, version.Build), settings, new ReleaseChecker(platform.ReleaseAssetPrefix).LatestAsync);
             return new MainModel(
@@ -64,7 +65,12 @@ internal static class AppServices
         }
         catch (Exception error) when (error is SqliteException or IOException or UnauthorizedAccessException)
         {
-            return new Guide("저장소를 열지 못했습니다", "디스크 공간을 확인하고 앱을 다시 켜 주세요.");
+            return CannotOpen(error, file);
         }
     }
+
+    /// <summary>11 은 내용이 깨진 파일, 26 은 앞부분이 깨져 SQLite 파일로 보이지 않는 파일이다. 공간을 비워도 열리지 않는다.</summary>
+    internal static Guide CannotOpen(Exception error, string file) => error is SqliteException { SqliteErrorCode: 11 or 26 }
+        ? new("기록 파일이 깨져 열지 못했습니다", $"파일은 그대로 두었습니다.\n{file}")
+        : new("저장소를 열지 못했습니다", "디스크 공간을 확인하고 앱을 다시 켜 주세요.");
 }

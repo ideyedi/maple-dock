@@ -439,10 +439,11 @@ public class MainModelTests : StoreTests
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Equipment);
         Assert.Same(page, model.PageContent);
 
-        // 새로 받은 값이 오면 그 값으로 다시 만든다.
-        await store.SaveLatestAsync(Stub.Utf8(Stub.FixtureText("item-equipment")), Core.Models.CharacterResource.ItemEquipment, model.Ocid, DateTimeOffset.UtcNow.AddMinutes(1));
+        // 새로 받은 값이 오면 같은 화면이 그 값을 보인다.
+        await store.SaveLatestAsync(Stub.Utf8("""{"preset_no":3,"item_equipment":[]}"""), Core.Models.CharacterResource.ItemEquipment, model.Ocid, DateTimeOffset.UtcNow.AddMinutes(1));
         await model.ReloadAsync();
-        Assert.NotSame(page, Assert.IsType<EquipmentModel>(model.PageContent));
+        Assert.Same(page, model.PageContent);
+        Assert.Equal((3, 0), (page.Preset, page.Slots.Count(slot => slot.HasItem)));
     }
 
     [Fact]
@@ -560,11 +561,5 @@ public class MainModelTests : StoreTests
         var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server);
         await app.Main.OpenAsync();
         return (app, server);
-    }
-
-    private static async Task Until(Func<bool> condition)
-    {
-        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(10, Cancellation);
-        Assert.True(condition());
     }
 }

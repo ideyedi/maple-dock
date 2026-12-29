@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using MapleDock.Core.Sync;
 using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
@@ -99,6 +100,55 @@ public class BackfillTests : StoreTests
             .LoadRecordAsync(CharacterResource.Stat, "a", Last, cancellation: new CancellationToken(canceled: true)));
         await Task.Delay(50, Cancellation);
         Assert.Empty(server.Requests);
+    }
+
+    [Fact]
+    public async Task 멈춘_뒤에_받던_것이_실패해도_처리하지_못한_오류로_남지_않는다()
+    {
+        var reason = Guid.NewGuid().ToString();
+        var unobserved = 0;
+        // 다른 시험의 오류도 여기로 온다.
+        void Count(object? sender, UnobservedTaskExceptionEventArgs e)
+        {
+            if (e.Exception.ToString().Contains(reason)) Interlocked.Increment(ref unobserved);
+        }
+        TaskScheduler.UnobservedTaskException += Count;
+        try
+        {
+            await StopThenFail(Open(), reason);
+            for (var round = 0; round < 20 && Volatile.Read(ref unobserved) == 0; round++)
+            {
+                await Task.Delay(10, Cancellation);
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+            Assert.Equal(0, Volatile.Read(ref unobserved));
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= Count;
+        }
+    }
+
+    /// <summary>따로 두어야 끝난 뒤에 받던 Task 를 붙잡은 것이 없다.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task StopThenFail(SnapshotStore store, string reason)
+    {
+        using var asked = new SemaphoreSlim(0);
+        using var release = new ManualResetEventSlim();
+        using var stop = new CancellationTokenSource();
+        var loader = Loader(new StubTransport(_ =>
+        {
+            asked.Release();
+            release.Wait(Cancellation);
+            throw new InvalidOperationException(reason);
+        }), store);
+        var loading = loader.LoadRecordAsync(CharacterResource.Stat, "a", Last, cancellation: stop.Token);
+        await asked.WaitAsync(Cancellation);
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => loading);
+        release.Set();
+        await Task.Delay(100, Cancellation);
     }
 
     [Fact]
