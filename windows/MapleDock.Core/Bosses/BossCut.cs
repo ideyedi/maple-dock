@@ -22,16 +22,17 @@ public sealed record CombatState(int Level, double IgnoreDefence, int Arcane, in
     public DamageStats? Damage { get; init; }
 
     /// <summary>하나라도 읽지 못하면 null. 모르는 스탯을 0 으로 보고 계산하지 않는다.</summary>
-    public static CombatState? From(CharacterBasic? basic, CharacterStat? stat) =>
+    /// <param name="gear">받아 둔 장비. 공격력% 를 읽는 데만 쓴다.</param>
+    public static CombatState? From(CharacterBasic? basic, CharacterStat? stat, ItemEquipment? gear = null) =>
         basic is not null && stat is { CombatPower: > 0 and var power }
         && Number(stat["방어율 무시"]) is { } ignore && Number(stat["아케인포스"]) is { } arcane && Number(stat["어센틱포스"]) is { } authentic
-            ? new CombatState(basic.Level, ignore, (int)arcane, (int)authentic, power) { Damage = DamageOf(stat) }
+            ? new CombatState(basic.Level, ignore, (int)arcane, (int)authentic, power) { Damage = DamageOf(stat, gear) }
             : null;
 
-    internal static DamageStats? DamageOf(CharacterStat stat) =>
+    internal static DamageStats? DamageOf(CharacterStat stat, ItemEquipment? gear) =>
         Number(stat["공격력"]) is { } attack && Number(stat["마력"]) is { } magic && Math.Max(attack, magic) is > 0 and var used
         && Number(stat["데미지"]) is { } damage && Number(stat["보스 몬스터 데미지"]) is { } boss && Number(stat["크리티컬 데미지"]) is { } critical
-            ? new DamageStats(used, damage + boss, critical)
+            ? new DamageStats(used, damage + boss, critical, GearAttackPercent.Read(gear, isMagic: magic > attack))
             : null;
 
     internal static double? Number(string? text) =>

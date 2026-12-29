@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace MapleDock.Core.Bosses;
 
 /// <summary>보스컷에서 하나씩 켜고 끄는 물약. 수치의 출처와 넣지 않은 것은 docs/design.md 의 "보스컷"에 있다.</summary>
@@ -79,12 +81,10 @@ public sealed record Potion(string Id, string Name, string Effect, int Minutes, 
         return total / limit;
     }
 
-    /// <summary>스탯창의 공격력에는 공격력% 가 이미 들어 있고 그 합은 응답에 없다. 보스 세팅에 흔한 값으로 둔다.</summary>
-    private const double AttackPercentOwned = 80;
-
+    /// <summary>스탯창의 공격력에는 공격력% 가 이미 들어 있어, 물약의 공마에도 같은 만큼 곱하고 물약의 공격력% 는 거기에 더한다.</summary>
     private static double Multiplier(IReadOnlyCollection<Potion> active, DamageStats stats) =>
-        (1 + active.Sum(potion => potion.Attack) * (1 + AttackPercentOwned / 100) / stats.Attack)
-        * (1 + active.Sum(potion => potion.AttackPercent) / (100 + AttackPercentOwned))
+        (1 + active.Sum(potion => potion.Attack) * (1 + stats.OwnedAttackPercent / 100) / stats.Attack)
+        * (1 + active.Sum(potion => potion.AttackPercent) / (100 + stats.OwnedAttackPercent))
         * (1 + active.Sum(potion => potion.Damage) / (100 + stats.Damage))
         * (1 + active.Sum(potion => potion.CriticalDamage) / (135 + stats.CriticalDamage));
 
@@ -96,4 +96,16 @@ public sealed record Potion(string Id, string Name, string Effect, int Minutes, 
 /// <summary>물약 하나가 데미지를 얼마나 늘리는지 셈할 때 쓰는 스탯. 스탯이 높을수록 같은 물약의 효과가 작다.</summary>
 /// <param name="Attack">공격력과 마력 가운데 큰 것. 직업이 쓰는 쪽이 늘 훨씬 크다.</param>
 /// <param name="Damage">데미지와 보스 몬스터 데미지의 합(%).</param>
-public sealed record DamageStats(double Attack, double Damage, double CriticalDamage);
+/// <param name="AttackPercent">Attack 에 이미 들어 있는 공격력%나 마력%. 장비를 받지 않았으면 null 이고 가정한 값으로 셈한다.</param>
+public sealed record DamageStats(double Attack, double Damage, double CriticalDamage, GearAttackPercent? AttackPercent = null)
+{
+    internal double OwnedAttackPercent => AttackPercent?.Value ?? GearAttackPercent.Assumed;
+}
+
+/// <summary>물약 하나만 먹었을 때 늘어나는 데미지를 칸에 적을 말.</summary>
+/// <param name="Text">"+4.0%"나, 셈하지 않은 까닭.</param>
+/// <param name="IsCounted">Text 가 늘어나는 정도다.</param>
+public sealed record PotionGain(string Text, bool IsCounted)
+{
+    internal static string Percent(double gain) => $"+{((gain - 1) * 100).ToString("0.0", CultureInfo.InvariantCulture)}%";
+}

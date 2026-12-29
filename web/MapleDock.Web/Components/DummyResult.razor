@@ -20,15 +20,6 @@
         {
             <p class="number">@text</p>
         }
-        @if (doping.Each is { Count: > 0 } gains)
-        {
-            <ul class="dummy-gains" aria-label="켠 물약마다 늘리는 정도">
-                @foreach (var (potion, gain, isCounted) in gains)
-                {
-                    <li><span class="secondary">@potion.Name</span><span class="@(isCounted ? "number" : "muted")">@gain</span></li>
-                }
-            </ul>
-        }
     }
     @foreach (var problem in new[]
     {
