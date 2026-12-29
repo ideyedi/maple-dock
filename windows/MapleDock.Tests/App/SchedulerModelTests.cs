@@ -435,6 +435,23 @@ public class SchedulerModelTests
         IEnumerable<string?> Texts() => window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text);
     }
 
+    [AvaloniaFact]
+    public void 장비가_없어_공격력_퍼센트를_가정했으면_읽는_법을_알린다()
+    {
+        var model = new SchedulerModel(Bosses, Cut(Dosed), new AppSettings());
+        var window = new Window { Width = 1000, Height = 900, Content = new SchedulerView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("장비 탭을 열면 장비에서 읽어 다시 계산합니다.", Texts());
+        model.Update(Bosses, Cut(Dosed with { Damage = Dosed.Damage! with { AttackPercent = new(30, false) } }));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("장비에서 읽은 공격력% 30%", Texts());
+        Assert.DoesNotContain("장비 탭을 열면 장비에서 읽어 다시 계산합니다.", Texts());
+        window.Close();
+
+        IEnumerable<string?> Texts() => window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text);
+    }
+
     [AvaloniaTheory]
     [InlineData(400, 2), InlineData(1000, 5)]
     public void 물약의_칸은_폭을_고르게_나눠_쓴다(int width, int columns)

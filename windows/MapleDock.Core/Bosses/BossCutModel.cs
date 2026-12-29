@@ -62,6 +62,9 @@ public sealed class BossCutModel(
     /// <summary>"장비에서 읽은 공격력% 95%"나 "공격력% 80%로 가정". 물약을 셈할 수 없으면 null.</summary>
     public string? AttackPercentText => state.Damage is { } stats ? GearAttackPercent.Text(stats.AttackPercent) : null;
 
+    /// <summary>공격력%를 가정했을 때 어떻게 하면 읽는지. 일정에서는 장비를 새로 부르지 않는다.</summary>
+    public string? GearHint => state.Damage is { AttackPercent: null } ? "장비 탭을 열면 장비에서 읽어 다시 계산합니다." : null;
+
     private string Percent(IReadOnlyCollection<Potion> active) =>
         PotionGain.Percent(BossCut.Gain(BossCut.Share(active, state.Damage!, table.Minutes), state.Power / 10_000d));
 

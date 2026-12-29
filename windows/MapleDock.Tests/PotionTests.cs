@@ -180,9 +180,12 @@ public class PotionTests
         Assert.Equal("장비에서 읽은 공격력% 0%", Text(Stats with { AttackPercent = new(0, false) }));
         Assert.Equal("장비에서 읽은 마력% 45%", Text(Stats with { AttackPercent = new(45, true) }));
         Assert.Null(Text(null));
-        Assert.Null(new BossCutModel(BossTable.Current, Strong with { Damage = null }, "비숍", default, default).GainOf(Potion.All[0]));
+        Assert.Null(Model(null).GainOf(Potion.All[0]));
+        // 가정했을 때만 어떻게 하면 읽는지 알린다.
+        Assert.Equal(("장비 탭을 열면 장비에서 읽어 다시 계산합니다.", null, null), (Model(Stats).GearHint, Model(Stats with { AttackPercent = new(0, false) }).GearHint, Model(null).GearHint));
 
-        static string? Text(DamageStats? stats) => new BossCutModel(BossTable.Current, Strong with { Damage = stats }, "비숍", default, default).AttackPercentText;
+        static BossCutModel Model(DamageStats? stats) => new(BossTable.Current, Strong with { Damage = stats }, "비숍", default, default);
+        static string? Text(DamageStats? stats) => Model(stats).AttackPercentText;
     }
 
     [Fact]

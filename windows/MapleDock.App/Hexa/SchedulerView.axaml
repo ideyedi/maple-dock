@@ -144,6 +144,8 @@
                       </Grid>
                       <TextBlock Classes="secondary" FontSize="11" Text="{Binding Cut.GainNote}" TextWrapping="Wrap" />
                       <TextBlock Classes="secondary" FontSize="11" Text="{Binding Cut.AttackPercentText}" TextWrapping="Wrap" />
+                      <TextBlock Classes="secondary" FontSize="11" Text="{Binding Cut.GearHint}" TextWrapping="Wrap"
+                                 IsVisible="{Binding Cut.GearHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
                       <TextBlock Classes="secondary" FontSize="11" Text="따로 쓰는 것" Margin="0,4,0,0" />
                       <ItemsControl ItemsSource="{Binding FreePotions}" ItemsPanel="{StaticResource PotionPanel}" ItemTemplate="{StaticResource PotionCell}" SizeChanged="OnPotionsSized" />
                       <TextBlock Classes="secondary" FontSize="11" Text="별 물약 · 비약 · 무기 제련 (합쳐서 둘까지)" Margin="0,4,0,0" />

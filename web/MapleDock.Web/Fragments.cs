@@ -224,7 +224,6 @@ internal static class Fragments
                 responses.IsAdded,
                 Cut = picked is null ? cut : cut?.With(picked),
                 Picked = picked,
-                HasGear = gear is not null,
                 HuntingText = DecodeReadable(CharacterResource.Ability, responses.Ability, "ability", [])?.HuntingText,
                 Unreadable = Join(unreadable),
             });
