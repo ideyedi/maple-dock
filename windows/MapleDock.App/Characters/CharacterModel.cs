@@ -37,7 +37,7 @@ internal sealed record CharacterPageTab(CharacterPage Page, string Title, bool I
 {
     public bool HasBadge => Badge.Length > 0;
     public IImage Icon => AppAssets.Menu(Page.ToString().ToLowerInvariant());
-    public string AccessibleName => HasBadge ? $"{Title}, 곧 만료 {Badge}건" : Title;
+    public string AccessibleName => Title + (HasBadge ? $", 곧 만료 {Badge}건" : "") + (IsSelected ? ", 선택됨" : "");
     public IBrush Foreground => IsSelected ? ThemeBrushes.Primary : ThemeBrushes.Secondary;
     public IBrush Background => IsSelected ? ThemeBrushes.Raised : Brushes.Transparent;
     public IBrush IndicatorBrush => IsSelected ? ThemeBrushes.Maple : Brushes.Transparent;
@@ -76,6 +76,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private readonly Dictionary<CharacterPage, (object Key, object Content)> pages = [];
     private GrowthModel? growthModel;
     private HistoryModel? historyModel;
+    private EquipmentModel? equipmentModel;
+    private ExpirationModel? expirationModel;
     private List<string?>? heldChanges;
 
     public CharacterModel(string ocid, ApiAccess access, SnapshotStore store, BackfillRunner? backfill = null)
@@ -241,7 +243,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 Basic?.Value, Equipment?.Value, Symbols?.Value, HexaMatrix?.Value, ExpirationItems, TodayScheduler?.Value,
                 DiagnosticItem.Missing(Equipment?.Value, Pets?.Value, Cash?.Value, Symbols?.Value, HexaMatrix?.Value, TodayScheduler?.Value, hasSchedule: !IsManual),
                 countedAt) : null,
-            Day is null ? CharacterSummaryText.Make(basic, stat, Equipment?.Value, Symbols?.Value, TodayScheduler?.Value) : null)
+            Day is null ? CharacterSummaryText.Make(basic, stat, Equipment?.Value, TodayScheduler?.Value) : null)
         : EmptyGuide;
 
     /// <summary>오늘 받은 일정. 일정은 날마다 새로 시작해, 지난 것으로는 남은 횟수를 말할 수 없다.</summary>
@@ -296,7 +298,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     {
         CharacterPage.Overview => Overview,
         CharacterPage.Equipment => (Day is { } day ? day.Equipment : Equipment?.Value) is { } gear
-            ? new EquipmentModel(gear)
+            ? ShowEquipment(gear)
             : EmptyGuide,
         CharacterPage.Skills => Skills is { Count: > 0 } groups
             ? ShowSkills(groups)
@@ -318,7 +320,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             : IsRefreshing ? new Guide(Loadout.LoadingText) : Missing(Loadout.NotLoadedText),
         // 장비만 있어도 목록은 만들어진다. 펫과 캐시를 받기 전에는 비었다고 말하지 않는다.
         CharacterPage.Expiration => ExpirationItems is { Count: > 0 } items
-            ? new ExpirationModel(items, countedAt)
+            ? ShowExpiration(items)
             : IsRefreshing
                 ? new Guide("만료일 정보를 불러오는 중")
                 : ExpirationItems is null || Pets is null || Cash is null ? Missing("아직 불러온 만료일 정보가 없습니다") : new Guide("기간제 항목이 없습니다"),
@@ -332,6 +334,22 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.History => EnsureHistoryModel(),
         _ => Overview,
     };
+
+    /// <summary>장비가 비어 온 날을 지나 옮겨 가도 고른 칸과 프리셋이 남게, pages 와 따로 하나를 두고 내용만 바꾼다.</summary>
+    private EquipmentModel ShowEquipment(ItemEquipment gear)
+    {
+        if (equipmentModel is null) return equipmentModel = new EquipmentModel(gear);
+        equipmentModel.Update(gear);
+        return equipmentModel;
+    }
+
+    /// <summary>새 값이 와도 고른 종류가 남게 내용만 바꾼다.</summary>
+    private ExpirationModel ShowExpiration(IReadOnlyList<ExpirationItem> items)
+    {
+        if (expirationModel is null) return expirationModel = new ExpirationModel(items, countedAt);
+        expirationModel.Update(items, countedAt);
+        return expirationModel;
+    }
 
     /// <summary>차수가 하나씩 더해지는 동안 고른 스킬과 검색어가 남게, 보이던 화면이 있으면 내용만 바꾼다.</summary>
     private SkillsModel ShowSkills(IReadOnlyList<(string Title, IReadOnlyList<Skill> Skills)> groups)
@@ -473,11 +491,12 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         var data = DataOf(CharacterPage.Scheduler, isAutomatic: true);
         if (TodayScheduler is { } today)
         {
-            if (now - today.FetchedAt < SnapshotLoader.UpdateInterval) return;
+            // 앞선 시계로 적은 때도 시계를 바로잡은 뒤에 막지 않게 양쪽으로 잰다.
+            if ((now - today.FetchedAt).Duration() < SnapshotLoader.UpdateInterval) return;
             data = data with { Refresh = Tried(loader => loader.RefreshStaleSchedulerAsync(ocid, cancellation: closed, keepsContent: true)) };
         }
         // 자정에 새로 시작하므로 어제 불러 본 것은 세지 않는다.
-        if (now - scheduleTriedAt < SnapshotLoader.UpdateInterval && GameDate.Containing(scheduleTriedAt) == GameDate.Containing(now)) return;
+        if ((now - scheduleTriedAt).Duration() < SnapshotLoader.UpdateInterval && GameDate.Containing(scheduleTriedAt) == GameDate.Containing(now)) return;
         await FetchAsync(CharacterPage.Scheduler, data, isWanted: () => ActivePage == CharacterPage.Scheduler);
     }
 
@@ -643,7 +662,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     private async Task<DayValues> LoadDayValues(GameDate date)
     {
-        if (readyDays.TryGetValue(date, out var ready)) return ready;
+        // 덜 받은 날은 그사이 마저 받았을 수 있어 다시 읽는다.
+        if (readyDays.TryGetValue(date, out var ready) && ready is { Basic: not null, Stat: not null, Equipment: not null }) return ready;
         return new DayValues(
             date,
             await store.RecordIfCompleteAsync(CharacterResource.Basic, ocid, date),

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -9,7 +10,9 @@ namespace MapleDock.App.Equipment;
 
 internal sealed partial class EquipmentModel : ObservableObject
 {
-    private readonly ItemEquipment equipment;
+    private ItemEquipment equipment;
+    /// <summary>사용자가 고른 프리셋. 고르지 않았으면 적용 중인 것을 따른다.</summary>
+    private int? chosen;
 
     [ObservableProperty]
     public partial int Preset { get; private set; }
@@ -50,10 +53,15 @@ internal sealed partial class EquipmentModel : ObservableObject
     [ObservableProperty]
     public partial IReadOnlyList<PresetComparison> Comparisons { get; private set; } = [];
 
-    public EquipmentModel(ItemEquipment equipment)
+    public EquipmentModel(ItemEquipment equipment) => Update(equipment);
+
+    /// <summary>새 값이나 다른 날의 장비로 바꾼다. 고른 칸과 프리셋은 남긴다.</summary>
+    [MemberNotNull(nameof(equipment))]
+    public void Update(ItemEquipment equipment)
     {
         this.equipment = equipment;
-        Preset = equipment.ActivePreset ?? 1;
+        // 프리셋이 생기기 전의 날에는 고른 프리셋이 비어 있다. 그날만 적용 중인 것을 보인다.
+        Preset = chosen is { } number && equipment.Preset(number).Count > 0 ? number : equipment.ActivePreset ?? 1;
         Rebuild();
     }
 
@@ -62,6 +70,7 @@ internal sealed partial class EquipmentModel : ObservableObject
     {
         if (number == Preset || number is < 1 or > 3) return;
         Preset = number;
+        chosen = number;
         Rebuild();
     }
 
@@ -131,8 +140,8 @@ internal sealed partial class EquipmentModel : ObservableObject
         [
             .. stats.OptionTotals.Select(row => new OptionTotalRowModel(
                 row.Label,
-                $"+{row.Value}{row.Unit}",
-                row.Delta != 0 ? $"({(row.Delta > 0 ? "+" : "")}{row.Delta}{row.Unit})" : "",
+                row.ValueText,
+                row.DeltaText,
                 row.Delta > 0 ? ThemeBrushes.Maple : ThemeBrushes.Secondary)),
         ];
         HasOptionTotals = OptionTotalRows.Count > 0;

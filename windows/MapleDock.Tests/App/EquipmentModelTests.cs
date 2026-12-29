@@ -115,6 +115,20 @@ public class EquipmentModelTests
     }
 
     [Fact]
+    public void 옵션_합계의_방어율_무시는_곱해서_적는다()
+    {
+        static string Item(string slot, int ignore) => $$"""{"item_equipment_slot":"{{slot}}","item_name":"{{slot}}","item_total_option":{"ignore_monster_armor":"{{ignore}}"} }""";
+        var model = new EquipmentModel(Read($$"""
+            {"preset_no":1,"item_equipment":[],"item_equipment_preset_1":[{{Item("무기", 20)}},{{Item("모자", 15)}},{{Item("상의", 5)}},{{Item("하의", 5)}}],"item_equipment_preset_2":[{{Item("무기", 20)}}]}
+            """));
+        var total = Assert.Single(model.OptionTotalRows);
+        Assert.Equal(("방어율 무시", "+38.6%", false), (total.Label, total.Value, total.HasDelta));
+        model.SelectPresetCommand.Execute(2);
+        total = Assert.Single(model.OptionTotalRows);
+        Assert.Equal(("+20%", "(-18.6%)"), (total.Value, total.DeltaText));
+    }
+
+    [Fact]
     public void 장비_상세의_옵션_표는_붙은_옵션만_나누어_적는다()
     {
         var detail = new EquipmentModel(Read($$"""
