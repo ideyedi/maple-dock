@@ -148,7 +148,7 @@
                       <ItemsControl ItemsSource="{Binding FreePotions}" ItemsPanel="{StaticResource PotionPanel}" ItemTemplate="{StaticResource PotionCell}" SizeChanged="OnPotionsSized" />
                       <TextBlock Classes="secondary" FontSize="11" Text="별 물약 · 비약 · 무기 제련 (합쳐서 둘까지)" Margin="0,4,0,0" />
                       <ItemsControl ItemsSource="{Binding SlotPotions}" ItemsPanel="{StaticResource PotionPanel}" ItemTemplate="{StaticResource PotionCell}" SizeChanged="OnPotionsSized" />
-                      <TextBlock FontSize="11" Text="{Binding PotionNotice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                      <TextBlock Classes="secondary" FontSize="11" Text="{Binding PotionNotice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                                  IsVisible="{Binding PotionNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
                       <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{x:Static bosses:BossCutText.PotionRules}" />
                       <TextBlock Classes="muted" FontSize="11" Text="물약 효과 계산 근거" HorizontalAlignment="Left" ToolTip.Tip="{x:Static bosses:BossCutText.PotionSource}" />
