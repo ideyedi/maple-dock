@@ -168,7 +168,9 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 
 브라우저에서 값이 바뀌면 `.fill` 의 `width` 속성을 `setAttribute` 로 고친다.
 
-## 5. `app.css`
+## 5. `app.css` 와 `character.css`
+
+캐릭터 목록 없이도 보이는 화면(키, 안내, 소식, 강화 통계, 매물 추옵 계산, 고지)과 함께 쓰는 모양은 `app.css` 에, 목록이 와야 보이는 화면(고르기, 캐릭터의 탭, 주간 보스, 허수딜 기록)의 모양은 `character.css` 에 둔다. `character.css` 는 `app.js` 가 목록과 함께 받고, 다 받은 뒤에 그 화면을 연다.
 
 ```css
 /* 여럿 가운데 하나를 고르는 .choice 의 줄 */
@@ -180,7 +182,8 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 - `.presets` 를 `.choices` 로, `.range .track` 을 `.gauge .track` 으로 바꾼다. 경험치 바의 `.track`(`--raised`)은 그대로다.
 - 이미 쓰는 이름이 많다: `.grade`(잠재능력 등급의 색), `.stats`, `.statistics`, `.stars`, `.starforce`, `.range`, `.count`, `.total`, `.detail`, `.option`, `.panels`, `.card`. 탭의 것은 탭 이름을 앞에 붙이거나 `#panel-이름` 아래에 적는다.
 - 색은 `:root` 의 변수로만 적고 이름을 `Theme.axaml`, `ThemeBrushes.cs` 와 맞춘다. 데스크톱의 이름에 숫자가 든 것(`Preset2`)이 있어 시험 `색이_데스크톱과_같다` 의 변수 이름을 `[a-z0-9-]+` 로 넓힌다.
-- 휴대폰의 것은 파일 맨 뒤의 묶음 안에 넣는다. 순서로 이기므로 앞에 두면 안 된다.
+- 휴대폰의 것은 그 화면의 모양이 있는 파일의 맨 뒤 묶음 안에 넣는다. 순서로 이기므로 앞에 두면 안 된다.
+- `character.css` 는 늘 `app.css` 뒤에 온다. 특이성이 같으면 `app.css` 의 미디어 묶음도 `character.css` 의 규칙에 진다. 그런 규칙은 `character.css` 에 둔다.
 - 가로로 든 휴대폰(844×390)에서는 장비와 스킬의 목록이 거의 보이지 않아, 칸 대신 문서를 미는 700px 규칙을 높이 500px 까지의 화면에도 건다. 스크립트에서 같은 것을 가릴 때는 `equipment.js` 처럼 `matchMedia("(max-width: 700px), (max-height: 500px)")` 를 쓴다.
 
 ## 6. 탭 줄

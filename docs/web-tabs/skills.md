@@ -277,14 +277,14 @@ export function openSkills(page) {
 
 ## 화면
 
-치수와 색은 `SkillsView.axaml` 과 `app.css` 에 있다. axaml 만 봐서는 알기 어려운 것:
+치수와 색은 `SkillsView.axaml` 과 `character.css` 에 있다. axaml 만 봐서는 알기 어려운 것:
 
 - 고른 칸의 모양은 `SkillsModel.cs` 에 있다: 바탕 `--raised`, 테두리 1.5 `--primary`, 이름 `--primary`.
 - **효과와 설명은 같은 색(`--primary`)으로 보인다.** axaml 은 설명에 `secondary` 를 달았지만 데스크톱의 화면 그림(`ScreenCaptures`)에서 재면 둘이 같다. 스타일이 `TextBlock.secondary` 로만 적혀 있어 `SelectableTextBlock` 에는 듣지 않는 것으로 보인다(추측). 웹은 보이는 대로 맞춘다.
 - 데스크톱은 화면 폭 760 미만에서 두 칸을 위아래 절반으로 나눈다(`SkillsView.axaml.cs`). 컨테이너 쿼리는 좌우 여백 32 를 뺀 폭을 재므로 웹에서는 728 이 경계다.
 - 한 줄 5칸은 412 이고 목록은 428 이라 스크롤바에 줄 자리가 16 이다. 그래서 데스크톱의 오른쪽 여백 12 는 두지 않는다. 스크롤바가 더 굵으면 4칸이 된다. 윈도우의 Chrome 에서는 보지 못했다.
 
-`app.css` 에 한 덩어리로 넣는다. 색은 모두 변수로 쓴다. 시험이 `:root` 밖의 색을 막는다.
+`character.css` 에 한 덩어리로 넣는다. 색은 모두 변수로 쓴다. 시험이 `:root` 밖의 색을 막는다.
 
 ```css
 /* 스킬 */
@@ -365,7 +365,7 @@ export function openSkills(page) {
   - 받기는 `receive` 대신 따로 한다. `basic` 이 없으면 받아 `responses` 에 넣고, 처음이면 `render("skills", …)` 의 껍데기를 `show()` 로 붙인 뒤(배너의 자리를 잡는 `watchBanner` 가 거기 있다) `mine.skills = openSkills(page)` 로 둔다. 그다음 `mine.skills.receive((이름, stopping) => callNexon(주소, signal, { stopping, isYielding: true }), 응답들 => render("skill-groups", …, signal), 바뀜)`.
   - `update()` 가 `view.skills?.update(fetching.size > 0)` 를 부른다. 껍데기를 붙인 뒤, 묶음이 올 때마다, 끝난 뒤에 돌아야 한다. 끝은 지금 `fetchPage` 의 `finally` 가 한다. `바뀜` 은 `mine === view` 일 때만 `update()` 를 부른다. 키를 지운 뒤에는 `view` 가 없다.
   - 다시 받을지는 `isBehind` 대신 `isComplete()`, 조회 시각은 `fetchedAt()` 를 쓴다. `receive` 가 `false` 이고 사용자가 누른 새로고침이면 `tellNothingNew` 로 15분 알림을 띄운다.
-- `app.css`: 위의 스킬 묶음. `#key` 의 입력칸 모양(700px 아래의 높이 36px, 글자 16px 까지)에 `.skill-search input` 을 더해 함께 쓴다. `input` 으로 넓히면 일정과 기록의 체크 상자까지 바뀐다.
+- `character.css`: 위의 스킬 묶음. `#key` 의 입력칸 모양(700px 아래의 높이 36px, 글자 16px 까지)에 `.skill-search input` 을 더해 함께 쓴다. `input` 으로 넓히면 일정과 기록의 체크 상자까지 바뀐다.
 - `WebTests.cs`: 지문 시험의 기대 목록에 `skills`(`overview` 와 `thief` 사이). `조각에_스타일과_스크립트를_적지_않는다` 에도 스킬 조각을 넣는다.
 - `.github/workflows/web.yml` 의 paths 두 곳에 `windows/MapleDock.App/Skills/SkillsModel.cs`. `ported.test.mjs` 가 읽는다. 앱에는 넣지 않으므로 `Dockerfile.dockerignore` 에는 더하지 않는다.
 - 문서: `docs/design.md` 의 "웹"(탭 목록과 아래의 다른 점), `web/README.md` 의 첫 문장, `docs/status.md` 의 "앱을 맡은 쪽에". 마지막 것에는 가져다 쓰는 그림에 `skills`, 그리고 설명 글의 `secondary` 가 화면에 듣지 않는다는 것을 적는다.

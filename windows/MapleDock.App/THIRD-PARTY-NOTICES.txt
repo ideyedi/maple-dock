@@ -39,7 +39,7 @@ https://maplestorywiki.net
 https://creativecommons.org/licenses/by-nc-sa/3.0/
 
 옮기면서 반올림하고 표 하나로 모았으며, 익스트림 카링의 HP 는 넥슨 업데이트 공지의 감소 비율로 고쳤다.
-익스트림 선택받은 세렌 2페이즈의 HP 는 위키가 아니라 mitemprice.kr 에 적힌 이전 값에 공지의 감소 비율을 곱한 것이다. boss-table.json 은 같은 라이선스로 나눈다.
+익스트림 선택받은 세렌 2페이즈의 HP 는 위키가 아니라 mitemprice.kr 에 적힌 이전 값에 공지의 감소 비율을 곱한 것이다. 하드 루시드의 HP 는 mitemprice.kr 에 적힌 이전 값의 합에 공지의 감소 비율을 곱한 것이고, 하드 벨로나의 HP 는 인벤 유저가 재서 어림한 값이다. boss-table.json 은 같은 라이선스로 나눈다.
 
 ================================================================
 Lucide (선 그림, Shared/Icons.axaml)
