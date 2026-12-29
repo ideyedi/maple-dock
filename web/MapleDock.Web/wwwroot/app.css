@@ -337,6 +337,7 @@ a.news-row:focus-visible { outline-offset: -2px; }
 /* 숫자와 이름의 아랫줄. "보통"은 벗어나도 색을 바꾸지 않는다. */
 .usual, .from { display: block; margin-top: 2px; font-size: 12px; word-break: keep-all; }
 .usual { color: var(--secondary); }
+.usual span { display: inline-block; }
 /* 숫자 칸의 아래까지 한 줄로 쓴다. 화면과 카드의 안쪽 여백을 뺀 폭이고, 그만큼 당겨 이름 칸을 넓히지 않는다. */
 .gear-owner { display: block; width: calc(100cqw - 64px); margin: 2px calc(64px - 100cqw) 0 0; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .gear-table:not(.guarantee-table) .grade { margin-left: 4px; }

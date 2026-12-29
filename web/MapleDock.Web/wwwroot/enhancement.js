@@ -204,6 +204,7 @@ function showStatistics({ stars, sources, characters, perDay, scrollTries, unkno
         write(row, [`${star} → ${star + 1}성`, tries, successes, usualText(usualSuccesses), percent(successes, tries), destroyed, usualText(usualDestroyed)]);
         showRate(row, successes, tries);
         dimZero(row.lastElementChild, destroyed);
+        allowBreaks(row);
     });
     part("scroll-notice").textContent = scrollTries > 0 ? `주문서나 특수 재화를 쓴 ${scrollTries}회는 표에서 뺐습니다.` : "";
 
@@ -213,6 +214,7 @@ function showStatistics({ stars, sources, characters, perDay, scrollTries, unkno
         colorGrade(row, grade);
         row.querySelector(".rate-bar").hidden = !canRise;
         showRate(row, successes, tries);
+        allowBreaks(row);
     });
     part("usual-note").hidden = !stars.some(row => row.usualSuccesses ?? row.usualDestroyed) && !sources.some(row => row.usual);
 
@@ -295,6 +297,14 @@ function fill(name, items, show) {
 }
 
 const write = (box, texts) => box.querySelectorAll("[data-text]").forEach((slot, index) => slot.textContent = texts[index]);
+/** 범위가 한 줄에 들어가지 않을 때만 "~" 뒤에서 줄을 바꾼다. 막으면 글자를 키운 휴대폰에서 표가 화면을 넘는다. */
+const allowBreaks = row => row.querySelectorAll(".usual").forEach(slot => {
+    const [word, from, to] = slot.textContent.split(/[ ~]/);
+    if (!to) return;
+    const range = document.createElement("span");
+    range.append(`${from}~`, document.createElement("wbr"), to);
+    slot.replaceChildren(`${word} `, range);
+});
 const showRate = (row, count, total) => row.querySelector(".rate-bar span").style.width = `${RATE_WIDTH * count / total}px`;
 const colorGrade = (row, grade) => grade && row.querySelector(".grade").classList.add(GRADE_CLASSES[grade]);
 const dimZero = (cell, number) => cell.classList.toggle("secondary", number === 0);
