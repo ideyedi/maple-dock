@@ -1,3 +1,4 @@
+using Avalonia.Headless.XUnit;
 using MapleDock.App.Characters;
 using MapleDock.App.Equipment;
 using MapleDock.App.Hexa;
@@ -89,7 +90,7 @@ public class MainModelTests : StoreTests
     }
 
     /// <summary>닉네임으로 더하고 빼는 일의 성패는 계정이 비었는지와 관계가 없다.</summary>
-    [Fact]
+    [AvaloniaFact]
     public async Task 빈_계정과_목록을_받지_못한_것을_가려_알린다()
     {
         const string empty = """{"account_list":[]}""";
@@ -147,7 +148,7 @@ public class MainModelTests : StoreTests
     }
 
     /// <summary>02:00 이나 자정을 넘기면 조회할 수 있는 날이 늘고, 어제가 가리키는 날도 바뀐다.</summary>
-    [Fact]
+    [AvaloniaFact]
     public async Task 기록_탭을_연_채_날이_넘어가면_빠진_날을_다시_센다()
     {
         var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);

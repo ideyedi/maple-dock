@@ -27,6 +27,8 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     private int shown = PageSize;
     // 마지막으로 읽었을 때의 기록과 날짜. 없는 날로 적은 것을 믿는 기간이 있어 날짜가 바뀌어도, 새로 조회할 수 있는 날이 생겨도(02:00) 다시 읽는다.
     private (int Revision, GameDate Today, GameDate Last)? loaded;
+    /// <summary>마지막으로 읽기 시작한 것. 앞서 시작한 읽기가 늦게 끝나도 새 날짜의 것을 덮지 않는다.</summary>
+    private (int Revision, GameDate Today, GameDate Last)? asked;
     /// <summary>조회할 수 있는 가장 최근 날을 받는 계획. 받았거나 서버에 없는 날이거나 기록이 하나도 없으면 null.</summary>
     private BackfillPlan? lacking;
     /// <summary>받고 있지 않을 때 보일 알림.</summary>
@@ -108,6 +110,7 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
         var at = now ?? DateTimeOffset.UtcNow;
         // 읽는 사이에 쓴 기록은 다음에 열 때 읽도록, 읽기 전의 수를 적어 둔다.
         var current = (store.RecordRevision, Today: GameDate.Containing(at), Last: GameDate.LatestRecorded(at));
+        asked = current;
         if (loaded == current) return;
         try
         {
@@ -115,6 +118,7 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
             var days = await store.DayLogsAsync(ocid);
             var details = await store.PowerDetailDaysAsync(ocid, current.Today);
             var latest = await store.BackfillPlanAsync(ocid, current.Last, current.Last, current.Today);
+            if (asked != current) return;
             // 읽기가 겹쳐도 보이는 줄과 loaded 가 어긋나지 않게 기다린 뒤에 한꺼번에 바꾼다.
             (logs, missing) = (days, details);
             IsEmpty = logs.Count == 0;
