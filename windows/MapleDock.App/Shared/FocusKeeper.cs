@@ -54,27 +54,33 @@ internal sealed class FocusKeeper
         void OnLostFocus(object? sender, RoutedEventArgs e)
         {
             button.LostFocus -= OnLostFocus;
-            // 금방 실패하면 사라졌던 버튼이 곧 다시 나오므로, 사라졌는지는 지금 본다.
-            if (isByKeyboard && !Place.IsAvailable(button)) _ = RestoreAsync(place, place.IsShown ? null : place.Twin);
+            if (isByKeyboard && !Place.IsAvailable(button)) _ = RestoreAsync(place);
         }
     }
 
-    /// <param name="twin">버튼이 사라졌을 때 대신 갈, 같은 일을 하는 버튼.</param>
-    private async Task RestoreAsync(Place place, Button? twin)
+    private async Task RestoreAsync(Place place)
     {
+        // 꺼진 뒤에 사라졌다가 금방 다시 놓이는 버튼도 있어, 나중에 보이는지로는 가리지 못한다.
+        var isGone = !place.IsShown;
+        place.Detached += OnDetached;
         await SettleAsync();
-        // 받는 동안 꺼진 버튼은 다 받은 뒤에 본다. 숨은 버튼은 기다리지 않고 대신할 것으로 간다. 같은 일을 하는 버튼이 있으면 그것도 꺼져 있어 기다린다.
-        if ((place.IsShown || twin is not null) && place.Command is IAsyncRelayCommand { ExecutionTask: { } running })
+        isGone |= !place.IsShown;
+        // 받는 동안 꺼진 버튼은 다 받은 뒤에 본다. 사라진 버튼은 기다리지 않고 대신할 것으로 간다. 같은 일을 하는 버튼이 있으면 그것도 꺼져 있어 기다린다.
+        if ((!isGone || place.Twin is not null) && place.Command is IAsyncRelayCommand { ExecutionTask: { } running })
         {
             await Task.WhenAny(running);
             await SettleAsync();
+            isGone |= !place.IsShown;
         }
+        place.Detached -= OnDetached;
         // 그사이 다른 곳으로 옮겨 갔으면 빼앗지 않는다.
         if (place != last || !isByKeyboard || window.FocusManager?.GetFocusedElement() is not null) return;
         // 받는 동안 굴려 화면 밖으로 나갔으면 보던 자리를 지킨다. 초점을 주면 그 버튼까지 굴러간다.
-        if ((twin is not null && Place.IsAvailable(twin) ? twin : place.Find()) is not { } next || !IsInView(next)) return;
+        if ((isGone && place.Twin is { } twin && Place.IsAvailable(twin) ? twin : place.Find()) is not { } next || !IsInView(next)) return;
         // 그냥 부르면 초점 테두리가 보이지 않는다.
         next.Focus(NavigationMethod.Tab);
+
+        void OnDetached(object? sender, VisualTreeAttachmentEventArgs e) => isGone = true;
     }
 
     /// <summary>바뀐 값으로 버튼이 새로 놓일 때까지 기다린다.</summary>
@@ -101,6 +107,12 @@ internal sealed class FocusKeeper
                 .FirstOrDefault(item => item != button && item.IsEffectivelyVisible && item.Command == Command && Equals(item.CommandParameter, button.CommandParameter));
             ancestors = [.. button.GetVisualAncestors()];
             lists = [.. ancestors.OfType<ItemsControl>().Select(list => (list, Alike(list).IndexOf(button)))];
+        }
+
+        public event EventHandler<VisualTreeAttachmentEventArgs>? Detached
+        {
+            add => button.DetachedFromVisualTree += value;
+            remove => button.DetachedFromVisualTree -= value;
         }
 
         public ICommand? Command { get; }

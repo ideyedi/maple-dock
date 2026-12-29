@@ -284,6 +284,40 @@ public class FocusTests : StoreTests
         window.Close();
     }
 
+    /// <summary>목록을 받지 못한 안내의 다시 받기는 받는 동안 사라진다. 또 실패해도, 목록이 와도 같은 일을 하는 사이드바의 불러오기로 간다.</summary>
+    [AvaloniaFact]
+    public async Task 목록을_다시_받으면_불러오기로_간다()
+    {
+        using var answer = new ManualResetEventSlim(true);
+        var isDown = true;
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(address =>
+        {
+            answer.Wait(Cancellation);
+            return isDown ? (400, Stub.Error("OPENAPI00010")) : Server.Answer(address);
+        }));
+        var window = new MainWindow { DataContext = app.Main, Width = 1200, Height = 800 };
+        window.Show();
+        await Until(() => app.Library is { IsLoading: false, IsAccountFailed: true });
+        await PressAndAnswer();
+        Assert.Contains(Buttons(window), button => Name(button) == "다시 받기");
+        isDown = false;
+        await PressAndAnswer();
+        Assert.NotEmpty(app.Library.Characters);
+        window.Close();
+
+        async Task PressAndAnswer()
+        {
+            answer.Reset();
+            await Press(window, "다시 받기");
+            // 받는 중이라는 안내로 바뀐 뒤에 답한다.
+            await Until(() => Buttons(window).All(button => Name(button) != "다시 받기"));
+            answer.Set();
+            await Until(() => FocusedName(window) == "불러오기");
+            await Settle();
+            Assert.Equal("불러오기", FocusedName(window));
+        }
+    }
+
     /// <summary>받지 못하면 그 버튼으로 돌아오고, 받아서 버튼이 사라지면 그다음 칸으로 간다.</summary>
     [AvaloniaFact]
     public async Task 기록에서_빠진_하루를_받아도_초점을_잃지_않는다()
