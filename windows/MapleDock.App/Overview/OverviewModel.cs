@@ -9,6 +9,7 @@ public sealed record DiagnosticRowModel(string Title, string Detail, bool IsWarn
         new(item.Title, item.Detail, item.Severity == DiagnosticSeverity.Warning, item.Severity == DiagnosticSeverity.Ok);
 }
 
+/// <param name="fetchedText">배너에 적을 조회 시각. 지난 기록이면 비어 있다.</param>
 public sealed class OverviewModel(
     CharacterBasic basic,
     CharacterStat stat,
@@ -16,10 +17,7 @@ public sealed class OverviewModel(
     IReadOnlyList<DiagnosticItem>? diagnostics = null,
     string? summaryText = null)
 {
-    public BannerModel Banner { get; } = BannerModel.Full(basic, stat.CombatPower?.ToKoreanGrouped() ?? "-", summaryText);
-
-    /// <summary>조회 시각. 지난 기록이면 비어 있다.</summary>
-    public string FetchedText { get; } = fetchedText;
+    public BannerModel Banner { get; } = BannerModel.Full(basic, fetchedText, stat.CombatPower?.ToKoreanGrouped() ?? "-", summaryText);
     public IReadOnlyList<IReadOnlyList<StatGroup>> Columns { get; } = StatGroup.Columns(stat);
     public IReadOnlyList<DiagnosticRowModel> Diagnostics { get; } =
         diagnostics is { Count: > 0 } ? [.. diagnostics.Select(DiagnosticRowModel.From)] : [];

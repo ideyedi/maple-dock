@@ -67,6 +67,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private (DateTimeOffset? Oldest, DateTimeOffset? Newest) skillsFetchedAt;
     // 일정을 마지막으로 불러 본 때. 실패해도 창으로 돌아올 때마다 부르지 않게 한다.
     private DateTimeOffset scheduleTriedAt;
+    /// <summary>일정이 보이는 대로 보스로 내려간다. 그 전에 다른 탭으로 가면 그만둔다.</summary>
+    private bool isToBosses;
     /// <summary>저절로 받은 일정이 비어 와서 앞날의 것을 저장소에 둔 때.</summary>
     private DateTimeOffset emptyScheduleAt;
     /// <summary>만료까지 남은 날을 센 때.</summary>
@@ -195,10 +197,10 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string? Notice { get; private set; }
 
-    /// <summary>방금 받으려다 네트워크에 닿지 못했다.</summary>
+    /// <summary>방금 받지 못했고 다시 받아 볼 만할 때, 저장된 값이 하나도 없는 화면에 보일 안내.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Overview), nameof(PageContent), nameof(Banner))]
-    private partial bool IsOffline { get; set; }
+    private partial Guide? RetryGuide { get; set; }
 
     /// <summary>개요가 아닌 화면에 두는 얇은 배너. 개요는 제 배너가 있다.</summary>
     public BannerModel? Banner =>
@@ -374,8 +376,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     private Guide EmptyGuide => IsRefreshing ? new Guide(EmptyText) : Missing(EmptyText);
 
-    /// <summary>아직 받지 못한 자료의 안내. 네트워크에 닿지 못했고 저장된 값도 하나도 없으면 그 까닭과 다시 받는 버튼을 보인다.</summary>
-    private Guide Missing(string text) => IsOffline && HasNothing ? Guide.Offline(RefreshCommand) : new Guide(text);
+    /// <summary>아직 받지 못한 자료의 안내. 받지 못했고 저장된 값도 하나도 없으면 다시 받는 버튼을 보인다.</summary>
+    private Guide Missing(string text) => HasNothing && RetryGuide is { } retry ? retry : new Guide(text);
 
     private bool HasNothing =>
         (Basic, Stat, Equipment) is (null, null, null) && (Skills, Symbols, HexaMatrix, HexaStat) is (null, null, null, null)
@@ -414,6 +416,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private async Task SelectPage(CharacterPage page)
     {
         if (ActivePage == page) return;
+        if (page != CharacterPage.Scheduler) isToBosses = false;
         Notice = null;
         Recount(DateTimeOffset.UtcNow);
         ActivePage = page;
@@ -435,13 +438,24 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 await Capture(data.Read);
                 if (data.IsMissing()) await FetchAsync(page, data, isWanted: () => ActivePage == page);
                 else await RefreshOldScheduleAsync();
+                // 받아 보니 비었으면 그만둔다. 나중에 보스가 온 때에 화면을 끌어 내리지 않는다.
+                if (ShownScheduler?.Value.IsEmpty == true) isToBosses = false;
                 break;
         }
     }
 
-    /// <summary>날이 바뀌었으면 만료까지 남은 날과 탭의 배지를 다시 센다. 넥슨은 부르지 않는다.</summary>
+    /// <summary>일정을 보스부터 보이게 연다.</summary>
+    public Task ShowBossesAsync()
+    {
+        isToBosses = true;
+        return SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+    }
+
+    /// <summary>날이 바뀌었으면 만료까지 남은 날과 탭의 배지를, 보고 있는 기록의 빠진 날을 다시 센다. 넥슨은 부르지 않는다.</summary>
     public void Recount(DateTimeOffset now)
     {
+        // 조회할 수 있는 날은 자정이 아니라 02:00 에 늘어난다. 달라진 것이 없으면 읽지 않는다.
+        if (ActivePage == CharacterPage.History) _ = historyModel?.LoadAsync(now);
         if (GameDate.Containing(now) == GameDate.Containing(countedAt)) return;
         countedAt = now;
         BuildPageTabs();
@@ -742,7 +756,12 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>일정이나 스탯을 새로 받아도 보던 자리가 남게, 보이던 화면이 있으면 내용만 바꾼다.</summary>
     private SchedulerModel ShowScheduler(CharacterScheduler scheduler)
     {
-        if (!pages.TryGetValue(CharacterPage.Scheduler, out var kept) || kept.Content is not SchedulerModel shown) return new SchedulerModel(scheduler, BossCut(), Settings, Ability?.Value.HuntingText);
+        if (!pages.TryGetValue(CharacterPage.Scheduler, out var kept) || kept.Content is not SchedulerModel shown)
+        {
+            var opened = new SchedulerModel(scheduler, BossCut(), Settings, Ability?.Value.HuntingText) { IsToBosses = isToBosses };
+            isToBosses = false;
+            return opened;
+        }
         shown.Update(scheduler, BossCut(), Ability?.Value.HuntingText);
         return shown;
     }
@@ -887,7 +906,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private async Task Capture(Func<Task> action)
     {
         Notice = null;
-        IsOffline = false;
+        RetryGuide = null;
         try
         {
             await action();
@@ -898,7 +917,14 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         catch (Exception error)
         {
             Notice = ErrorMessage.For(error);
-            IsOffline = error is OpenApiException { Failure: OpenApiFailure.Network };
+            RetryGuide = error switch
+            {
+                OpenApiException { Failure: OpenApiFailure.Network } => Guide.Offline(RefreshCommand),
+                // 오래 접속하지 않았거나 없는 캐릭터, 거절된 키는 다시 받아도 같다.
+                OpenApiException { Failure: OpenApiFailure.InvalidKey } => null,
+                _ when SnapshotLoader.IsLimitedToCharacter(error) => null,
+                _ => Guide.Failed("정보를 불러오지 못했습니다", RefreshCommand),
+            };
         }
     }
 }

@@ -4,7 +4,7 @@ using MapleDock.Core.Models;
 
 namespace MapleDock.App.Characters;
 
-/// <summary>탭 줄 아래의 배너. 개요에서는 전투력과 내 캐릭터까지, 다른 탭에서는 이름과 조회 시각만 얇게 보인다.</summary>
+/// <summary>탭 줄 아래의 배너. 개요에서는 전투력과 내 캐릭터까지, 다른 탭에서는 이름만 얇게 보인다. 조회 시각은 어디서나 월드와 직업 옆에 둔다.</summary>
 public sealed record BannerModel
 {
     public required string Name { get; init; }
@@ -30,17 +30,17 @@ public sealed record BannerModel
     public IBrush? ShieldBrush => ThemeBrushes.Branch(MapleImage.Branch(Job));
     public bool HasShield => ShieldBrush is not null;
 
-    public static BannerModel Full(CharacterBasic basic, string combatPower, string? summaryText) =>
-        From(basic) with { CombatPower = combatPower, SummaryText = summaryText, CharacterImage = basic.Image };
+    public static BannerModel Full(CharacterBasic basic, string note, string combatPower, string? summaryText) =>
+        From(basic, note) with { CombatPower = combatPower, SummaryText = summaryText, CharacterImage = basic.Image };
 
-    public static BannerModel Thin(CharacterBasic basic, string note) =>
-        From(basic) with { Note = note.Length == 0 ? "" : $" · {note}" };
+    public static BannerModel Thin(CharacterBasic basic, string note) => From(basic, note);
 
-    private static BannerModel From(CharacterBasic basic) => new()
+    private static BannerModel From(CharacterBasic basic, string note) => new()
     {
         Name = basic.Name,
         Affiliation = string.Join(" · ", new[] { basic.World, basic.Job, basic.Guild is { } guild ? $"{guild} 길드" : null }.OfType<string>()),
         Job = basic.Job,
+        Note = note,
         WorldImage = MapleImage.World(basic.World),
     };
 }

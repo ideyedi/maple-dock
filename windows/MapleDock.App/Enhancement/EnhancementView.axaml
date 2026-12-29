@@ -5,6 +5,10 @@
              xmlns:storage="using:MapleDock.Core.Storage"
              x:Class="MapleDock.App.Enhancement.EnhancementView"
              x:DataType="enhancement:EnhancementModel">
+  <UserControl.Styles>
+    <!-- 좁으면(narrow 는 코드에서 폭을 보고 단다) 긴 설명을 접어 숫자 넷이 두 칸씩 놓이게 한다. -->
+    <Style Selector="enhancement|EnhancementView.narrow TextBlock.caption"><Setter Property="MaxWidth" Value="150" /></Style>
+  </UserControl.Styles>
   <DockPanel>
     <Border DockPanel.Dock="Top" Padding="16,16,16,0">
       <StackPanel Orientation="Horizontal" Spacing="12">
@@ -69,7 +73,7 @@
                 <StackPanel Spacing="2" MinWidth="150">
                   <TextBlock Classes="secondary" FontSize="12" Text="{Binding Label}" />
                   <TextBlock Classes="number" FontSize="24" FontWeight="SemiBold" Text="{Binding Value}" />
-                  <TextBlock Classes="muted number" FontSize="12" Text="{Binding Caption}" />
+                  <TextBlock Classes="caption muted number" FontSize="12" Text="{Binding Caption}" TextWrapping="Wrap" />
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -79,29 +83,40 @@
         <!-- 언제 강화했는지. 하루에 막대 하나. -->
         <Border x:Name="Days" Classes="panel" IsVisible="{Binding HasStatistics}">
           <StackPanel Spacing="10">
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="14">
+            <!-- 좁으면 범례가 아랫줄로 넘어간다. -->
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
               <TextBlock Classes="section" Text="날짜별 횟수" />
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <Border Width="8" Height="8" CornerRadius="2" Background="{StaticResource MapleBrush}" VerticalAlignment="Center" />
-                <TextBlock Classes="secondary" FontSize="12" Text="스타포스" />
-              </StackPanel>
-              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <Border Width="8" Height="8" CornerRadius="2" Background="{StaticResource Preset2Brush}" VerticalAlignment="Center" />
-                <TextBlock Classes="secondary" FontSize="12" Text="큐브·재설정" />
-              </StackPanel>
+              <WrapPanel x:Name="Legend" Grid.Column="1" ItemSpacing="14" LineSpacing="4" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Border Width="8" Height="8" CornerRadius="2" Background="{StaticResource MapleBrush}" VerticalAlignment="Center" />
+                  <TextBlock Classes="secondary" FontSize="12" Text="스타포스" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Border Width="8" Height="8" CornerRadius="2" Background="{StaticResource Preset2Brush}" VerticalAlignment="Center" />
+                  <TextBlock Classes="secondary" FontSize="12" Text="큐브·재설정" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding UnreceivedText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <Border Width="8" Height="8" CornerRadius="2" Background="{StaticResource DisabledBrush}" VerticalAlignment="Center" />
+                  <TextBlock Classes="secondary" FontSize="12" Text="{Binding UnreceivedText}" />
+                </StackPanel>
+              </WrapPanel>
             </Grid>
             <ItemsControl ItemsSource="{Binding DayBars}" Height="56">
+              <!-- 칸의 폭을 정수로 맞추면 90일일 때 모자란 폭이 쌓여 최근 며칠이 밀려나거나 잘린다. 자리만 칸마다 맞춘다. -->
               <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                <ItemsPanelTemplate><UniformGrid Rows="1" UseLayoutRounding="False" /></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="enhancement:DayBar">
                   <!-- 빈 날에도 풍선 도움말이 뜨도록 칸 전체가 마우스를 받는다. -->
-                  <Border Background="Transparent" ToolTip.Tip="{Binding Tip}">
-                    <StackPanel VerticalAlignment="Bottom" Margin="1,0" MaxWidth="28">
-                      <Border Height="{Binding PotentialHeight}" Background="{StaticResource Preset2Brush}" />
-                      <Border Height="{Binding StarforceHeight}" Background="{StaticResource MapleBrush}" />
-                    </StackPanel>
+                  <Border Background="Transparent" ToolTip.Tip="{Binding Tip}" UseLayoutRounding="True">
+                    <Panel>
+                      <Border Height="4" VerticalAlignment="Bottom" Background="{StaticResource DisabledBrush}" IsVisible="{Binding IsUnreceived}" />
+                      <StackPanel VerticalAlignment="Bottom" Margin="1,0" MaxWidth="28">
+                        <Border Height="{Binding PotentialHeight}" Background="{StaticResource Preset2Brush}" />
+                        <Border Height="{Binding StarforceHeight}" Background="{StaticResource MapleBrush}" />
+                      </StackPanel>
+                    </Panel>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>

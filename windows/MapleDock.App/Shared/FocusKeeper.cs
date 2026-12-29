@@ -10,7 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace MapleDock.App.Shared;
 
 /// <summary>
-/// 키보드로 쓰던 버튼이 꺼지거나 숨거나 새로 만들어져 초점이 사라지면, 그 버튼이나 대신할 버튼에 돌려준다.
+/// 키보드로 쓰던 버튼이 꺼지거나 숨거나 새로 만들어져 초점이 사라지면, 그 버튼이나 같은 일을 하는 버튼, 대신할 버튼에 돌려준다.
 /// 두지 않으면 다음 Tab 이 창의 맨 앞에서 시작한다. 마우스로 쓰는 동안에는 아무것도 하지 않는다.
 /// </summary>
 internal sealed class FocusKeeper
@@ -47,7 +47,7 @@ internal sealed class FocusKeeper
     {
         last = null;
         if (e.Source is not Button button) return;
-        var place = last = new Place(button);
+        var place = last = new Place(button, window);
         // 화면에서 떨어져 나간 버튼의 일은 창까지 올라오지 않아 버튼에서 듣는다.
         button.LostFocus += OnLostFocus;
 
@@ -60,19 +60,27 @@ internal sealed class FocusKeeper
 
     private async Task RestoreAsync(Place place)
     {
+        // 꺼진 뒤에 사라졌다가 금방 다시 놓이는 버튼도 있어, 나중에 보이는지로는 가리지 못한다.
+        var isGone = !place.IsShown;
+        place.Detached += OnDetached;
         await SettleAsync();
-        // 받는 동안 꺼진 버튼은 다 받은 뒤에 본다. 숨은 버튼은 기다리지 않고 대신할 것으로 간다.
-        if (place.IsShown && place.Command is IAsyncRelayCommand { ExecutionTask: { } running })
+        isGone |= !place.IsShown;
+        // 받는 동안 꺼진 버튼은 다 받은 뒤에 본다. 사라진 버튼은 기다리지 않고 대신할 것으로 간다. 같은 일을 하는 버튼이 있으면 그것도 꺼져 있어 기다린다.
+        if ((!isGone || place.Twin is not null) && place.Command is IAsyncRelayCommand { ExecutionTask: { } running })
         {
             await Task.WhenAny(running);
             await SettleAsync();
+            isGone |= !place.IsShown;
         }
+        place.Detached -= OnDetached;
         // 그사이 다른 곳으로 옮겨 갔으면 빼앗지 않는다.
         if (place != last || !isByKeyboard || window.FocusManager?.GetFocusedElement() is not null) return;
         // 받는 동안 굴려 화면 밖으로 나갔으면 보던 자리를 지킨다. 초점을 주면 그 버튼까지 굴러간다.
-        if (place.Find() is not { } next || !IsInView(next)) return;
+        if ((isGone && place.Twin is { } twin && Place.IsAvailable(twin) ? twin : place.Find()) is not { } next || !IsInView(next)) return;
         // 그냥 부르면 초점 테두리가 보이지 않는다.
         next.Focus(NavigationMethod.Tab);
+
+        void OnDetached(object? sender, VisualTreeAttachmentEventArgs e) => isGone = true;
     }
 
     /// <summary>바뀐 값으로 버튼이 새로 놓일 때까지 기다린다.</summary>
@@ -90,18 +98,29 @@ internal sealed class FocusKeeper
         /// <summary>버튼이 든 목록마다, Tag 가 같은 버튼 가운데 몇 번째인지. Tag 를 두지 않은 버튼끼리는 놓인 차례가 된다.</summary>
         private readonly List<(ItemsControl List, int Index)> lists;
 
-        public Place(Button button)
+        public Place(Button button, TopLevel window)
         {
             this.button = button;
             tag = button.Tag;
             Command = button.Command;
+            Twin = Command is null ? null : window.GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(item => item != button && item.IsEffectivelyVisible && item.Command == Command && Equals(item.CommandParameter, button.CommandParameter));
             ancestors = [.. button.GetVisualAncestors()];
             lists = [.. ancestors.OfType<ItemsControl>().Select(list => (list, Alike(list).IndexOf(button)))];
+        }
+
+        public event EventHandler<VisualTreeAttachmentEventArgs>? Detached
+        {
+            add => button.DetachedFromVisualTree += value;
+            remove => button.DetachedFromVisualTree -= value;
         }
 
         public ICommand? Command { get; }
 
         public bool IsPressed { get; set; }
+
+        /// <summary>같은 일을 하는 다른 버튼. 안내의 다시 받기라면 탭 줄의 새로고침이다. 또 실패하면 안내의 버튼이 다시 나와 섞이므로 누르기 전에 찾아 둔다.</summary>
+        public Button? Twin { get; }
 
         /// <summary>꺼졌더라도 화면에 있다.</summary>
         public bool IsShown => button.IsEffectivelyVisible && button.IsAttachedToVisualTree();

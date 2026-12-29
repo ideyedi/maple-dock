@@ -3,20 +3,24 @@ using Avalonia;
 namespace MapleDock.App.Characters;
 
 /// <summary>글자 크기 1 일 때의 폭. 폭은 크기에 비례한다.</summary>
-internal readonly record struct BannerText(double Name, double Affiliation, double CombatPower)
+/// <param name="Note">앞의 가운뎃점까지 센 조회 시각. 없으면 0.</param>
+internal readonly record struct BannerText(double Name, double Affiliation, double CombatPower, double Note = 0)
 {
     // 이름 앞의 방패와 월드 이름 앞의 아이콘이 차지하는 폭.
     private const double Shield = 43;
     private const double World = 20;
 
-    public double Width(double nameSize, double powerSize) =>
-        Math.Max(Shield + Name * nameSize, Math.Max(World + Affiliation * BannerLayout.AffiliationSize, CombatPower * powerSize));
+    public double Width(double nameSize, double powerSize, bool isNoteBelow = false)
+    {
+        var affiliation = isNoteBelow ? Math.Max(Affiliation, Note) : Affiliation + Note;
+        return Math.Max(Shield + Name * nameSize, Math.Max(World + affiliation * BannerLayout.AffiliationSize, CombatPower * powerSize));
+    }
 }
 
 /// <summary>
 /// 배너에서 글자, 직업 일러스트, 내 캐릭터의 자리. 배너 폭과 글자 폭, 두 그림의 모양으로 정한다.
 /// 글자는 아무것도 가리지 않고, 내 캐릭터는 일러스트 앞에 서되 얼굴은 가리지 않는다.
-/// 자리가 모자라면 일러스트를 오른쪽 밖으로 밀고, 그다음 내 캐릭터를 숨기고, 그래도 일러스트의 얼굴이 잘리면 위아래로 나눈다.
+/// 자리가 모자라면 일러스트를 오른쪽 밖으로 밀고, 그다음 조회 시각을 아랫줄로 내리고, 그다음 내 캐릭터를 숨기고, 그래도 일러스트의 얼굴이 잘리면 위아래로 나눈다.
 /// </summary>
 internal sealed record BannerLayout
 {
@@ -36,6 +40,8 @@ internal sealed record BannerLayout
     private const double Gap = 24;
     // 위아래로 나눌 때 얼굴이 이보다 낮으면 흰 막에 가려진다.
     private const double StackedFace = 64;
+    // 위아래로 나눈 배너는 글자 위에 얼굴이 있어, 조회 시각을 아랫줄에 두는 만큼 높인다.
+    private const double NoteLine = 20;
     // 내 캐릭터를 세우려고 일러스트를 오른쪽으로 밀 수 있는 폭.
     private const double MaxPush = 120;
 
@@ -56,14 +62,26 @@ internal sealed record BannerLayout
     /// <summary>일러스트는 위에, 글자는 아래에 두는가. 이때만 흰 막을 일러스트 위에 깐다.</summary>
     public bool IsStacked { get; init; }
 
+    /// <summary>조회 시각을 월드와 직업의 아랫줄에 두는가.</summary>
+    public bool IsNoteBelow { get; init; }
+
     /// <param name="face">일러스트에서 얼굴의 가운데(<see cref="Shared.MapleImage.JobFace"/>).</param>
     /// <param name="character">원본에서 내 캐릭터의 보이는 부분. 그림이 없으면 null.</param>
     public static BannerLayout Full(double width, BannerText text, Point face, PixelRect? character)
     {
+        if (width < 480) return Stacked(width, text, face);
+        var wide = Wide(width, text, face, character, isNoteBelow: false);
+        var below = text.Note > 0 ? Wide(width, text, face, character, isNoteBelow: true) : null;
+        return (wide?.Character is null && below?.Character is not null ? below : wide ?? below) ?? Stacked(width, text, face);
+    }
+
+    /// <summary>글자, 내 캐릭터, 일러스트를 옆으로 나란히 둔다. 일러스트의 얼굴이 잘리면 null.</summary>
+    private static BannerLayout? Wide(double width, BannerText text, Point face, PixelRect? character, bool isNoteBelow)
+    {
         var isNarrow = width < 600;
         var powerSize = isNarrow ? 34.0 : 44.0;
         const double textLeft = 28;
-        var textRight = textLeft + text.Width(30, powerSize);
+        var textRight = textLeft + text.Width(30, powerSize, isNoteBelow);
         var size = Picture(isNarrow ? 240 : 326);
         var rest = width - 26 - size.Width;
         var left = Math.Max(rest, textRight);
@@ -80,8 +98,8 @@ internal sealed record BannerLayout
                 place = new Rect(new Point(Math.Round(Math.Max(from, left - drawn.Width - Gap)), top), drawn);
             }
         }
-        return width < 480 || HidesFace(width, left, size, face)
-            ? Stacked(width, text, face)
+        return HidesFace(width, left, size, face)
+            ? null
             : new BannerLayout
             {
                 Height = FullHeight,
@@ -91,6 +109,7 @@ internal sealed record BannerLayout
                 Illustration = new Rect(new Point(left, isNarrow ? 10 : -22), size),
                 Character = place,
                 TextRight = textRight,
+                IsNoteBelow = isNoteBelow,
             };
     }
 
@@ -120,15 +139,17 @@ internal sealed record BannerLayout
     private static BannerLayout Stacked(double width, BannerText text, Point face)
     {
         var size = Picture(200);
+        var isNoteBelow = text.Note > 0;
         return new BannerLayout
         {
-            Height = FullHeight,
+            Height = isNoteBelow ? FullHeight + NoteLine : FullHeight,
             TextMargin = new Thickness(20, 0, 20, 14),
             NameSize = 26,
             PowerSize = Math.Min(34, Math.Max(24, (width - 40) / Math.Max(1, text.CombatPower))),
             Illustration = new Rect(new Point(width - size.Width + 10, Math.Min(-4, StackedFace - face.Y * size.Height)), size),
             TextRight = width,
             IsStacked = true,
+            IsNoteBelow = isNoteBelow,
         };
     }
 

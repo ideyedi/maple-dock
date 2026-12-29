@@ -41,16 +41,23 @@ public sealed partial class CharacterBanner : UserControl
     private void Arrange(double width)
     {
         if (DataContext is not BannerModel model) return;
-        // 폭을 알기 전에도 높이는 정해져 있어 아래 내용이 밀리지 않는다.
+        // 폭을 알기 전에도 높이를 정해 두어 아래 내용이 밀리지 않게 한다.
         Frame.Height = model.IsFull ? BannerLayout.FullHeight : BannerLayout.ThinHeight;
         if (width <= 0) return;
 
-        var text = new BannerText(UnitWidth(model.Name, NameText), UnitWidth(model.Affiliation + model.Note, AffiliationText), UnitWidth(model.CombatPower ?? "", CombatPowerText));
+        var text = new BannerText(UnitWidth(model.Name, NameText), UnitWidth(model.Affiliation, AffiliationText), UnitWidth(model.CombatPower ?? "", CombatPowerText),
+            model.Note.Length > 0 ? UnitWidth(Beside(model.Note), NoteText) : 0);
         var face = MapleImage.JobFace(model.Job);
         var layout = model.IsFull ? BannerLayout.Full(width, text, face, body) : BannerLayout.Thin(width, text, face);
+        Frame.Height = layout.Height;
         Words.Margin = layout.TextMargin;
         NameText.FontSize = layout.NameSize;
         AffiliationText.FontSize = NoteText.FontSize = BannerLayout.AffiliationSize;
+        NoteText.IsVisible = model.Note.Length > 0;
+        NoteText.Text = layout.IsNoteBelow ? model.Note : Beside(model.Note);
+        Grid.SetRow(NoteText, layout.IsNoteBelow ? 1 : 0);
+        Grid.SetColumn(NoteText, layout.IsNoteBelow ? 0 : 2);
+        Grid.SetColumnSpan(NoteText, layout.IsNoteBelow ? 3 : 1);
         if (model.IsFull) CombatPowerText.FontSize = layout.PowerSize;
 
         Illustration.IsVisible = layout.Illustration is not null;
@@ -71,6 +78,9 @@ public sealed partial class CharacterBanner : UserControl
         Veil.ZIndex = layout.IsStacked ? 1 : 0;
         IllustrationLayer.ZIndex = layout.IsStacked ? 0 : 1;
     }
+
+    /// <summary>월드와 직업의 바로 옆에 이어 쓸 때의 글.</summary>
+    private static string Beside(string note) => $" · {note}";
 
     private static void Place(Control control, Rect place)
     {

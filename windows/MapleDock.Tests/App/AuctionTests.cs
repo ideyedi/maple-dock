@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using MapleDock.App.Auction;
+using MapleDock.App.Characters;
+using MapleDock.App.Settings;
 
 namespace MapleDock.Tests.App;
 
@@ -27,6 +29,27 @@ public class AuctionTests : StoreTests
         await model.ClearCommand.ExecuteAsync(null);
         Assert.False(model.IsConfirmingClear);
         Assert.Equal((true, 3, "지웠습니다"), (browser.IsCleared, browser.Opened.Count, model.ClearResult));
+    }
+
+    /// <summary>옥션은 넥슨 API 를 쓰지 않아 키를 넣지 않고도 연다. 키는 설정에서 넣을 수 있다.</summary>
+    [Fact]
+    public async Task 키가_없어도_옥션을_열고_설정에서_키를_넣는다()
+    {
+        var server = Server.Fixtures();
+        var app = new TestApp(Open(), new MemoryKeyStore(), server);
+        await app.Main.OpenAsync();
+        app.Main.Selected = app.PageRow(Destination.Auction);
+        Assert.True(app.Main.IsAuctionOpen);
+        Assert.NotNull(app.Main.Auction);
+        Assert.False(app.Main.Auction.HasCharacter);
+        Assert.Empty(server.Requests);
+
+        app.Main.Selected = app.PageRow(Destination.Settings);
+        var form = Assert.IsType<SettingsModel>(app.Main.Detail).Key;
+        form.Text = "dummy";
+        await form.SaveCommand.ExecuteAsync(null);
+        for (var i = 0; i < 300 && !app.Names.Any(); i++) await Task.Delay(10, Cancellation);
+        Assert.Equal(3, app.Names.Count());
     }
 
     [Fact]

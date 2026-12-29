@@ -2,10 +2,17 @@ using MapleDock.Core.Models;
 
 namespace MapleDock.Core.Storage;
 
-/// <summary>강화 이력을 받지 않은 날. 받는 중에 키가 바뀌어도 다른 계정으로 저장하지 않게 계정을 함께 들고 다닌다.</summary>
+/// <summary>기간에서 강화 이력을 받지 않은 날. 받는 중에 키가 바뀌어도 다른 계정으로 저장하지 않게 계정을 함께 들고 다닌다.</summary>
 public sealed class EnhancementPlan
 {
-    internal EnhancementPlan(AccountId account, IReadOnlyList<(EnhancementKind Kind, GameDate Date)> items) => (Account, Items) = (account, items);
+    private readonly int dayCount;
+    private readonly ILookup<GameDate, EnhancementKind> missing;
+
+    internal EnhancementPlan(AccountId account, int dayCount, IReadOnlyList<(EnhancementKind Kind, GameDate Date)> items)
+    {
+        (Account, this.dayCount, Items) = (account, dayCount, items);
+        missing = items.ToLookup(item => item.Date, item => item.Kind);
+    }
 
     public AccountId Account { get; }
 
@@ -13,6 +20,31 @@ public sealed class EnhancementPlan
 
     /// <summary>적어도 드는 호출 횟수. 하루에 1,000건이 넘으면 더 든다.</summary>
     public int CallCount => Items.Count;
+
+    /// <summary>스타포스, 큐브, 재설정을 모두 받은 날 수. 소울 잠재능력은 고른 사람만 받아 여기서 세지 않는다.</summary>
+    public int ReceivedDays => dayCount - UnreceivedDays;
+
+    public int UnreceivedDays => missing.Count(day => !IsReceived(day.Key));
+
+    /// <summary>"90일 중 7일 받음". 다 받았으면 "90일 중" 이다.</summary>
+    public string PeriodText
+    {
+        get
+        {
+            // 소울 잠재능력을 고르지 않았으면 빠진 것으로 오지 않아 모두 받은 것으로 센다. 그때는 적지 않는다.
+            var soulDays = dayCount - missing.Count(day => day.Contains(EnhancementKind.SoulPotential));
+            return $"{dayCount}일 중{(UnreceivedDays > 0 ? $" {ReceivedDays}일 받음" : "")}{(soulDays < dayCount && soulDays != ReceivedDays ? $" · 소울 잠재능력은 {soulDays}일 받음" : "")}";
+        }
+    }
+
+    public bool IsReceived(GameDate date) => !missing[date].Intersect(EnhancementKinds.Always).Any();
+
+    /// <summary>그날 받지 않은 것. 다 받았으면 null.</summary>
+    public string? MissingText(GameDate date) => missing[date].Intersect(EnhancementKinds.Always).Count() switch
+    {
+        0 => missing[date].Any() ? "소울 잠재능력은 받지 않음" : null,
+        var count => count < EnhancementKinds.Always.Length ? "일부만 받음" : "받지 않음",
+    };
 }
 
 /// <summary>기간 안에 강화한 결과를 센 것.</summary>
@@ -106,7 +138,7 @@ public sealed partial class SnapshotStore
         var items = new List<(EnhancementKind, GameDate)>();
         Add(EnhancementKinds.Always);
         if (includesSoul) Add([EnhancementKind.SoulPotential]);
-        return new EnhancementPlan(account, items);
+        return new EnhancementPlan(account, Math.Max(last.Date.DayNumber - first.Date.DayNumber + 1, 0), items);
 
         void Add(EnhancementKind[] kinds)
         {

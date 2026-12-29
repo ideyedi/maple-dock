@@ -33,6 +33,8 @@ internal sealed partial class MainModel : ObservableObject
     private bool showsHidden;
     private bool isRebuilding;
     private string? lastOcid;
+    /// <summary>마지막으로 보던 캐릭터를 일정 탭에서 떠났다. 그사이 고르기나 다른 화면을 거쳐도 남는다.</summary>
+    private bool leftOnSchedule;
     /// <summary>하루 한 번 갱신이 실패하면 이만큼 뒤에 다시 해 본다. 하루에 해 보는 횟수도 묶어 호출을 아낀다.</summary>
     private static readonly TimeSpan RefreshRetryGap = TimeSpan.FromHours(1);
     private const int MaxDailyRefreshAttempts = 4;
@@ -370,12 +372,12 @@ internal sealed partial class MainModel : ObservableObject
         else Show(ocid);
     }
 
-    /// <summary>주간 보스에서 줄을 누르면 그 캐릭터의 일정 탭을 연다.</summary>
+    /// <summary>주간 보스에서 줄을 누르면 그 캐릭터의 일정을 보스부터 보이게 연다.</summary>
     [RelayCommand]
     private void ShowSchedule(string ocid)
     {
         PickCharacter(ocid);
-        if (Detail is CharacterModel model) _ = model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        if (Detail is CharacterModel model) _ = model.ShowBossesAsync();
     }
 
     [RelayCommand]
@@ -567,11 +569,14 @@ internal sealed partial class MainModel : ObservableObject
         };
         Detail = model;
         _ = model.OpenAsync();
+        // 여러 캐릭터의 일정을 이어 볼 때 탭을 다시 누르지 않게 한다. 닉네임으로 더한 캐릭터에는 볼 일정이 없다.
+        if (leftOnSchedule && !model.IsManual) _ = model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
     }
 
     private void Close()
     {
         picker.Stop();
+        if (Detail is CharacterModel { ActivePage: var page }) leftOnSchedule = page == CharacterPage.Scheduler;
         (Detail as IDisposable)?.Dispose();
         IsAuctionOpen = false;
         Detail = EmptyGuide();
@@ -588,6 +593,10 @@ internal sealed partial class MainModel : ObservableObject
         _ when Library.IsLoading => new Guide("캐릭터를 불러오는 중"),
         _ when Library.Failure == OpenApiFailure.Network => Guide.Offline(SyncCommand),
         _ when Library.Failure == OpenApiFailure.InvalidKey => Detail as KeyForm ?? new KeyForm(access, KeyForm.Rejected),
+        _ when Library.IsAccountFailed => Guide.Failed("캐릭터를 불러오지 못했습니다", SyncCommand),
+        _ when Library.IsAccountEmpty => new Guide(
+            "캐릭터가 없습니다", "키를 발급받은 넥슨 계정에 메이플스토리 캐릭터가 없습니다. 다른 계정에 있으면 그 계정에서 키를 발급받아 주세요.",
+            GuideArt.Character, new GuideAction("계정 캐릭터 불러오기", SyncCommand)),
         _ => new Guide(
             "캐릭터가 없습니다", "계정의 캐릭터를 불러오거나 왼쪽 위 추가 버튼에서 닉네임으로 더하세요.", GuideArt.Character, new GuideAction("계정 캐릭터 불러오기", SyncCommand)),
     };

@@ -1,3 +1,9 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MapleDock.App.Auction;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
@@ -42,6 +48,25 @@ public class SettingsTests : StoreTests
         await model.SaveCommand.ExecuteAsync(null);
         Assert.Equal("키를 저장하지 못했습니다.", model.Error);
         Assert.Equal("dummy", model.Text);
+    }
+
+    /// <summary>키를 어디에 두고 어디로 보내는지는 접지 않는다. 나머지는 눌러야 보인다.</summary>
+    [AvaloniaFact]
+    public void 키의_안내는_보관과_전송만_보이고_나머지는_접는다()
+    {
+        var window = new Window { Width = 400, Height = 680, Content = new KeySetupView { DataContext = new KeyForm(new ApiAccess(new MemoryKeyStore(), new MemoryUsageStore(), new AppSettings())) } };
+        window.Show();
+        var toggle = window.GetVisualDescendants().OfType<ToggleButton>().Single();
+        Assert.Equal("저장하는 것 자세히", AutomationProperties.GetName(toggle));
+        var before = Shown();
+        Assert.Contains(before, text => text.Contains("이 기기에만") && text.Contains("서버가 없어"));
+        Assert.DoesNotContain(before, text => text.Contains("다른 프로그램"));
+        toggle.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(Shown(), text => text.Contains("다른 프로그램"));
+        window.Close();
+
+        List<string> Shown() => [.. window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text ?? "")];
     }
 
     [Fact]

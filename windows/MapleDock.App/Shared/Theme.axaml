@@ -218,6 +218,22 @@
     <Setter Property="HorizontalContentAlignment" Value="Center" />
   </Style>
 
+  <!-- 누르면 아래를 펼치는 글자. 펼치면 화살표가 아래를 본다. -->
+  <Style Selector="ToggleButton.disclosure">
+    <Setter Property="Padding" Value="0,2" />
+  </Style>
+  <Style Selector="ToggleButton.disclosure /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource SecondaryBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.disclosure:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.disclosure:checked shared|LineIcon">
+    <Setter Property="RenderTransform" Value="rotate(90deg)" />
+  </Style>
+
   <Style Selector="HyperlinkButton"><Setter Property="Foreground" Value="{StaticResource MapleBrush}" /></Style>
   <Style Selector="ListBoxItem:selected TextBlock.secondary"><Setter Property="Foreground" Value="#D6D2CA" /></Style>
 

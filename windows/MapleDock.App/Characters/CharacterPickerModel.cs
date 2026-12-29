@@ -25,16 +25,21 @@ internal sealed partial class CharacterPickerModel(ApiAccess access, SnapshotSto
     [ObservableProperty]
     public partial IReadOnlyList<CharacterCard> HiddenCards { get; private set; } = [];
 
-    /// <summary>숨긴 캐릭터를 펼치거나 접는 줄. 숨긴 캐릭터가 없으면 null.</summary>
+    /// <summary>제목의 수 옆에서 숨긴 캐릭터를 펼치거나 접는 버튼. 숨긴 캐릭터가 없으면 null.</summary>
     [ObservableProperty]
     public partial string? HiddenTitle { get; private set; }
+
+    /// <summary>화면 읽기 프로그램에는 누르면 펼쳐지는지 접히는지까지 알린다.</summary>
+    [ObservableProperty]
+    public partial string? HiddenName { get; private set; }
 
     public void Update(WorldItem? world, IReadOnlyList<CharacterItem> shown, IReadOnlyList<CharacterItem> hidden, int hiddenCount, bool showsHidden, string? active)
     {
         World = world;
         Cards = [.. shown.Select(item => Card(item, active))];
         HiddenCards = [.. hidden.Select(item => Card(item, active))];
-        HiddenTitle = hiddenCount > 0 ? $"숨긴 캐릭터 {hiddenCount}명 {(showsHidden ? "접기" : "펼치기")}" : null;
+        HiddenTitle = hiddenCount > 0 ? $"숨김 {hiddenCount}명{(showsHidden ? " 접기" : "")}" : null;
+        HiddenName = hiddenCount > 0 ? $"숨긴 캐릭터 {hiddenCount}명 {(showsHidden ? "접기" : "펼치기")}" : null;
     }
 
     /// <summary>

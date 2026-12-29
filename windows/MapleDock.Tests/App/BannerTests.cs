@@ -9,6 +9,8 @@ public class BannerTests
     // 글자 크기 1 일 때의 폭. 전투력은 "1억 2345만 6780" 과 "9999억 9999만 9999" 쯤이다.
     private static readonly BannerText Short = new(5, 15, 7.6);
     private static readonly BannerText Long = new(10, 15, 9.6);
+    // " · 12월 23일 16:54 조회" 쯤이다.
+    private const double Note = 10;
     // 발은 300×300 원본의 200번째 줄에 있다.
     private static readonly PixelRect Body = new(120, 120, 60, 80);
     // 칼을 왼쪽 아래로 늘어뜨린 캐릭터. 칼끝이 발보다 아래에 있다.
@@ -47,7 +49,7 @@ public class BannerTests
     [InlineData(1300)]
     public void 일러스트는_글자와_겹치지_않거나_위아래로_나뉜다(double width)
     {
-        foreach (var text in new[] { Short, Long })
+        foreach (var text in new[] { Short, Long, Short with { Note = Note }, Long with { Note = Note } })
         {
             var layout = BannerLayout.Full(width, text, Face, Body);
             Assert.True(layout.IsStacked || layout.Illustration!.Value.Left >= layout.TextRight);
@@ -57,6 +59,21 @@ public class BannerTests
             var thin = BannerLayout.Thin(width, text, Face);
             Assert.True(thin.Illustration is not { } picture || picture.Left >= thin.TextRight);
         }
+    }
+
+    [Theory]
+    // 직업이나 길드가 길어 옆에 두면 내 캐릭터가 설 자리가 없는 폭에서는 아랫줄로 내린다.
+    [InlineData(1300, 26, false, 250), InlineData(768, 15, false, 250), InlineData(768, 26, true, 250), InlineData(368, 15, true, 270)]
+    public void 조회_시각은_옆에_두고_자리가_모자라면_아랫줄로_내린다(double width, double affiliation, bool isBelow, double height)
+    {
+        var text = Short with { Affiliation = affiliation };
+        var before = BannerLayout.Full(width, text, Face, Body);
+        var layout = BannerLayout.Full(width, text with { Note = Note }, Face, Body);
+
+        Assert.Equal((isBelow, height), (layout.IsNoteBelow, layout.Height));
+        // 시각을 적느라 내 캐릭터가 사라지거나 위아래로 나뉘지 않는다.
+        Assert.Equal((before.Character is null, before.IsStacked), (layout.Character is null, layout.IsStacked));
+        Assert.Equal((false, BannerLayout.FullHeight), (before.IsNoteBelow, before.Height));
     }
 
     [Fact]

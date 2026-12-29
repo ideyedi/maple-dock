@@ -12,6 +12,7 @@ using MapleDock.App.Characters;
 using MapleDock.App.Enhancement;
 using MapleDock.App.Growth;
 using MapleDock.App.News;
+using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Update;
@@ -254,6 +255,90 @@ public class FocusTests : StoreTests
             await Until(() => FocusedName(window) == ask);
         }
         window.Close();
+    }
+
+    /// <summary>안내의 다시 받기는 누르면 사라진다. 또 실패해도 바로 다시 누를 수 있게 같은 일을 하는 새로고침으로 간다.</summary>
+    [AvaloniaTheory]
+    [InlineData(true, 0), InlineData(false, 0), InlineData(false, 100)]
+    public async Task 안내의_다시_받기를_누르면_새로고침으로_간다(bool isOffline, int wait)
+    {
+        var isDown = true;
+        var (app, window) = await OpenWindow(new StubTransport(address =>
+        {
+            if (!isDown || address.Resource() == "list") return Server.Answer(address);
+            Thread.Sleep(wait);
+            return isOffline ? throw new HttpRequestException() : (400, Stub.Error("OPENAPI00010"));
+        }), hasRecords: false);
+        app.Main.Selected = app.Row("시험하나");
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => !model.IsRefreshing && model.Notice is not null);
+        await Press(window, "다시 받기");
+        await Until(() => !model.IsRefreshing && FocusedName(window) == "새로고침");
+        Assert.Contains(Buttons(window), button => Name(button) == "다시 받기");
+
+        isDown = false;
+        await Press(window, "다시 받기");
+        await Until(() => model.Overview is OverviewModel && !model.IsRefreshing && FocusedName(window) == "새로고침");
+        await Settle();
+        Assert.Equal("새로고침", FocusedName(window));
+        window.Close();
+    }
+
+    /// <summary>목록을 받지 못한 안내의 다시 받기는 받는 동안 사라진다. 또 실패해도, 목록이 와도 같은 일을 하는 사이드바의 불러오기로 간다.</summary>
+    [AvaloniaFact]
+    public async Task 목록을_다시_받으면_불러오기로_간다()
+    {
+        using var answer = new ManualResetEventSlim(true);
+        var isDown = true;
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(address =>
+        {
+            answer.Wait(Cancellation);
+            return isDown ? (400, Stub.Error("OPENAPI00010")) : Server.Answer(address);
+        }));
+        var window = new MainWindow { DataContext = app.Main, Width = 1200, Height = 800 };
+        window.Show();
+        await Until(() => app.Library is { IsLoading: false, IsAccountFailed: true });
+        await PressAndAnswer();
+        Assert.Contains(Buttons(window), button => Name(button) == "다시 받기");
+        isDown = false;
+        await PressAndAnswer();
+        Assert.NotEmpty(app.Library.Characters);
+        window.Close();
+
+        async Task PressAndAnswer()
+        {
+            answer.Reset();
+            await Press(window, "다시 받기");
+            // 받는 중이라는 안내로 바뀐 뒤에 답한다.
+            await Until(() => Buttons(window).All(button => Name(button) != "다시 받기"));
+            answer.Set();
+            await Until(() => FocusedName(window) == "불러오기");
+            await Settle();
+            Assert.Equal("불러오기", FocusedName(window));
+        }
+    }
+
+    /// <summary>받지 못하면 그 버튼으로 돌아오고, 받아서 버튼이 사라지면 그다음 칸으로 간다.</summary>
+    [AvaloniaFact]
+    public async Task 기록에서_빠진_하루를_받아도_초점을_잃지_않는다()
+    {
+        var isDown = true;
+        var (app, window) = await OpenWindow(new StubTransport(address => isDown && address.Query("date") is not null ? (400, Stub.Error("OPENAPI00010")) : Server.Answer(address)), hasRecords: false);
+        await Open().SaveRecordAsync(Stub.Fixture("basic"), CharacterResource.Basic, "ocid-1", Last.AddDays(-1));
+        app.Main.Selected = app.Row("시험하나");
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => !model.IsRefreshing && model.Basic is not null);
+        await PressAndKeep(window, "기록");
+        await PressAndKeep(window, IsReceive);
+        isDown = false;
+        Press(window, PhysicalKey.Enter);
+        await Until(() => FocusedName(window) == "달라진 날만 보기");
+        Assert.Contains(Buttons(window), button => Equals(button.Tag, Last));
+        Assert.DoesNotContain(Buttons(window), IsReceive);
+        Assert.Equal(CharacterPage.History, model.ActivePage);
+        window.Close();
+
+        static bool IsReceive(Button button) => Name(button).EndsWith(" 기록 받기 · 호출 3건 이상", StringComparison.Ordinal);
     }
 
     /// <summary>받기를 누르면 멈추기로, 멈추면 받기로, 다 받으면 고른 기간으로 간다. 받는 동안에는 받기를 누르라는 안내가 없다.</summary>

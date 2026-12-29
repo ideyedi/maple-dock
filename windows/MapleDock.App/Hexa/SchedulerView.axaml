@@ -33,7 +33,9 @@
             <Border Classes="panel">
               <StackPanel Spacing="12">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                  <TextBlock Classes="section" Text="{Binding Title}" VerticalAlignment="Center" />
+                  <!-- 보스로 내려가면 초점이 온다. Tab 으로는 멈추지 않는다. -->
+                  <TextBlock Classes="section" Text="{Binding Title}" VerticalAlignment="Center"
+                             Focusable="{Binding ShowsBossFilters}" IsTabStop="False" LostFocus="OnTitleLostFocus" />
                   <ItemsControl Grid.Column="1" ItemsSource="{Binding BossFilters}" IsVisible="{Binding ShowsBossFilters}" VerticalAlignment="Center">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate><WrapPanel ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate>

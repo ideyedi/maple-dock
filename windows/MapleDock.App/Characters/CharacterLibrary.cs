@@ -23,25 +23,33 @@ internal sealed partial class CharacterLibrary(ApiAccess access, SnapshotStore s
     /// <summary>마지막으로 부른 일이 실패한 까닭. 넥슨 API 의 오류가 아니면 null.</summary>
     public OpenApiFailure? Failure { get; private set; }
 
+    /// <summary>마지막으로 받은 계정 목록이 비어 있었다. 닉네임으로 더하고 빼는 일의 성패와는 따로다.</summary>
+    public bool IsAccountEmpty { get; private set; }
+
+    /// <summary>계정 목록을 받으려다 받지 못했다.</summary>
+    public bool IsAccountFailed { get; private set; }
+
     public Task LoadAsync() => Perform(() => Task.CompletedTask);
 
     /// <summary>키를 발급받은 계정의 캐릭터를 불러온다.</summary>
     public Task SyncAccountAsync() => Perform(async () =>
     {
+        (IsAccountEmpty, IsAccountFailed) = (false, false);
         if (access.Client is not { } client) return;
+        IsAccountFailed = true;
         var list = Endpoint.CharacterList.Decode(await client.GetAsync(Endpoint.CharacterList));
         await store.ReplaceAccountCharactersAsync([.. list.Accounts.SelectMany(account => account.Characters).Select(SavedCharacter.From)]);
+        (IsAccountEmpty, IsAccountFailed) = (list.Accounts.All(account => account.Characters.Count == 0), false);
     });
 
-    /// <summary>닉네임으로 찾아 목록에 넣고 ocid 를 돌려준다. 실패하면 null.</summary>
+    /// <summary>닉네임으로 찾아 목록에 넣고 ocid 를 돌려준다. 실패하면 null. 목록에 같은 이름이 하나뿐이면 넥슨에 묻지 않는다.</summary>
     public async Task<string?> AddAsync(string name)
     {
         string? added = null;
         await Perform(async () =>
         {
             if (access.Client is not { } client) return;
-            var endpoint = Endpoint.CharacterId(name);
-            var ocid = endpoint.Decode(await client.GetAsync(endpoint)).Ocid;
+            var ocid = Characters.Where(character => character.Name == name).Take(2).ToList() is [var listed] ? listed.Ocid : await FindAsync(client, name);
             // 이미 계정 캐릭터로 있으면 그대로 두고, 숨겨 두었으면 다시 보인다.
             await store.SetHiddenAsync(false, ocid);
             if ((await store.CharactersAsync()).All(character => character.Ocid != ocid))
@@ -72,6 +80,12 @@ internal sealed partial class CharacterLibrary(ApiAccess access, SnapshotStore s
     public Task RemoveAsync(SavedCharacter character) => Perform(() => store.RemoveCharacterAsync(character.Ocid));
 
     public Task SetHiddenAsync(bool isHidden, SavedCharacter character) => Perform(() => store.SetHiddenAsync(isHidden, character.Ocid));
+
+    private static async Task<string> FindAsync(OpenApiClient client, string name)
+    {
+        var endpoint = Endpoint.CharacterId(name);
+        return endpoint.Decode(await client.GetAsync(endpoint)).Ocid;
+    }
 
     private async Task Perform(Func<Task> action)
     {

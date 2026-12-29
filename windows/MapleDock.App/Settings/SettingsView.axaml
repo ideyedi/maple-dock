@@ -23,7 +23,7 @@
               <Button Grid.Column="2" Content="키 삭제" Command="{Binding DeleteCommand}" />
             </Grid>
           </StackPanel>
-          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="{Binding StorageNotice}" />
+          <settings:KeyNotice Foreground="{StaticResource SecondaryBrush}" />
           <HyperlinkButton Content="키 발급받기" NavigateUri="{Binding IssueAddress}" Padding="0" />
         </StackPanel>
       </Border>

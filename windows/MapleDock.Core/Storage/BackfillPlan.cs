@@ -8,6 +8,9 @@ namespace MapleDock.Core.Storage;
 public sealed record BackfillPlan(GameDate First, GameDate Last, IReadOnlyList<GameDate> Days, int DetailDays, int CallCount)
 {
     public bool IsEmpty => Days.Count == 0 && DetailDays == 0;
+
+    /// <summary>하루만 채우는 계획이면 그날.</summary>
+    public GameDate? OnlyDay => First == Last ? First : null;
 }
 
 public sealed partial class SnapshotStore

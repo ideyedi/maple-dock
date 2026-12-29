@@ -50,7 +50,7 @@
         <TextBlock Classes="title" Text="{x:Static models:WeeklyBossText.Title}" VerticalAlignment="Center" />
         <TextBlock Classes="muted" Text="{x:Static models:WeeklyBossText.Subtitle}" TextWrapping="Wrap" VerticalAlignment="Center" />
       </WrapPanel>
-      <Button x:Name="FetchButton" Grid.Column="1" Classes="primary number" Content="{Binding FetchText}" Command="{Binding FetchCommand}"
+      <Button x:Name="FetchButton" Grid.Column="1" Classes="number" Classes.primary="{Binding HasDue}" Content="{Binding FetchText}" Command="{Binding FetchCommand}"
               IsVisible="{Binding !IsFetching}" VerticalAlignment="Center" />
       <StackPanel Grid.Column="1" Classes="progress" Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsFetching}" VerticalAlignment="Center">
         <ProgressBar Minimum="0" Maximum="{Binding Total}" Value="{Binding Finished}" MinWidth="0" Height="8"
