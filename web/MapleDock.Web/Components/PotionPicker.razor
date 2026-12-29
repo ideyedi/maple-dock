@@ -1,11 +1,11 @@
 @using MapleDock.App.Shared
 @using MapleDock.Core.Bosses
-@* 물약을 켜고 끄는 칸. 동작은 scheduler.js 의 watchPicker 가 한다. 스탯에 따라 달라지는 곳에는 data-live 를 달아 dummy-damage.js 가 그곳만 바꾼다. *@
+@* 물약을 켜고 끄는 칸. 동작은 scheduler.js 의 watchPicker 가 한다. 스탯에 따라 달라지는 곳에는 data-live 를 달아 dummy-damage.js 가 그곳만 바꾸고, 셈하지 못하면 거기 적어 둔 글만 남긴다. *@
 <div class="choices">
     <button type="button" class="choice" data-pick="cheap" title="세이람의 영약, 익스트림 레드·블루, 반짝이는 빨간별만 켭니다">흙도핑</button>
     <button type="button" class="choice" data-pick="none">모두 끄기</button>
 </div>
-<div class="potion-note secondary" data-live>
+<div class="potion-note secondary" data-live="">
     <p>@Note</p>
     @if (Basis is not null)
     {
@@ -27,7 +27,7 @@
                     <span class="potion-art secondary"><span aria-hidden="true">@Letter(potion.Name)</span><img src="@(NexonImage.Address(MapleImage.Potion(potion.Id)) ?? Assets[$"potion/{potion.Id}.png"])" alt="" loading="lazy"><LineIcon Name="CheckIcon" /></span>
                     <span class="potion-text">
                         <span class="potion-name">@potion.Name</span>
-                        <span class="secondary" data-live>
+                        <span class="secondary" data-live="@potion.Effect">
                             @if (gain is { IsCounted: true })
                             {
                                 <strong class="number">@gain.Text</strong>

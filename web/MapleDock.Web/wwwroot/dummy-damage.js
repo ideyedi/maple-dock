@@ -145,6 +145,7 @@ function preview(pause = PAUSE) {
             result.replaceChildren(isBlank ? total.textContent && `켠 물약 합계 ${total.textContent}` : answer);
         } catch (error) {
             if (signal.aborted) return;
+            clearNumbers();
             result.classList.remove("visually-hidden");
             result.textContent = messageOf(error);
         }
@@ -171,6 +172,13 @@ function showPicker(fresh) {
         potions.check();
     }
     showWorking();
+}
+
+/** 셈하지 못했으면 앞의 숫자를 지운다. 두면 다른 캐릭터나 앞서 켠 물약의 것이 지금 것으로 읽힌다. */
+function clearNumbers() {
+    if (document.activeElement.matches("[data-act=receive]")) summary.focus();
+    total.textContent = "";
+    for (const part of slot.querySelectorAll("[data-live]")) part.textContent = part.dataset.live;
 }
 
 /** disabled 로 끄면 키보드로 누른 자리를 잃는다. */
