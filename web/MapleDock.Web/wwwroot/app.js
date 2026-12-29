@@ -123,8 +123,7 @@ function openCharacter(chosen, page, day, isToBosses) {
     picker.setActive(chosen);
     character.open(chosen, {
         page, day, isToBosses,
-        schedule: toolScreens["weekly-boss"].module?.scheduleOf(chosen),
-        stat: toolScreens["dummy-damage"].module?.statOf(chosen),
+        received: { scheduler: toolScreens["weekly-boss"].module?.scheduleOf(chosen), ...toolScreens["dummy-damage"].module?.receivedOf(chosen) },
         onPage: (page, day) => remember({ screen: "character", label: chosen.label, page, day }),
         onBasic: basic => {
             picker.setBasic(chosen, basic);

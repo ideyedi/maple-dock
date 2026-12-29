@@ -208,18 +208,36 @@ export function watchSchedule(schedule, previous, redraw) {
     };
 }
 
-/** 물약을 고르는 칸(PotionPicker.razor). 누르면 켠 것(read)에서 켜거나 꺼 pick 에 넘긴다. picked 는 함께 쓸 수 있는 것만 남긴 켠 것이고, check 는 그것을 칸에 맞춘다. */
+/** id 를 켜서 저절로 꺼진 것과 그 까닭. 겹치는 것이 꺼지면 자리가 나므로 까닭은 하나다. 꺼진 것이 없으면 없다. */
+export function turnedOff(before, id, potions) {
+    const after = togglePotion(before, id, potions), ids = before.filter(other => other !== id && !after.includes(other));
+    if (ids.length === 0) return undefined;
+    const isOverlapping = potions.get(ids[0]).kinds.some(kind => potions.get(id).kinds.includes(kind));
+    return { ids, reason: isOverlapping ? "함께 먹을 수 없어 꺼졌습니다" : "둘까지라 먼저 고른 것이 꺼졌습니다" };
+}
+
+/** 물약을 고르는 칸(PotionPicker.razor). 누르면 켠 것(read)에서 켜거나 꺼 pick 에 넘기고, 저절로 꺼진 것을 알린다. picked 는 함께 쓸 수 있는 것만 남긴 켠 것이고, check 는 그것을 칸에 맞춘다. */
 export function watchPicker(container, read, pick) {
-    const boxes = [...container.querySelectorAll("[data-potion]")];
+    const boxes = [...container.querySelectorAll("[data-potion]")], notice = container.querySelector(".potion-notice");
     const potions = new Map(boxes.map(({ dataset }) => [dataset.potion, { kinds: dataset.kinds.split(" ").filter(Boolean), takesSlot: "slot" in dataset }]));
+    const nameOf = id => boxes.find(({ dataset }) => dataset.potion === id).closest("label").querySelector(".potion-name").textContent;
     const picked = () => fitPotions(read(), potions);
-    for (const box of boxes) box.addEventListener("change", () => pick(togglePotion(picked(), box.dataset.potion, potions)));
+    for (const box of boxes) box.addEventListener("change", () => {
+        const before = picked(), id = box.dataset.potion, off = turnedOff(before, id, potions);
+        pick(togglePotion(before, id, potions));
+        if (off) notice.textContent = `${off.reason}: ${off.ids.map(nameOf).join(", ")}`;
+    });
     for (const button of container.querySelectorAll("[data-pick]")) button.addEventListener("click", () => pick(button.dataset.pick === "cheap" ? CHEAP : []));
+    // 그림의 오류는 위로 퍼지지 않아 내려올 때 듣는다. 빼면 이름의 첫 글자가 보인다.
+    container.addEventListener("error", ({ target }) => {
+        if (target.matches(".potion-art img")) target.remove();
+    }, { capture: true });
     return {
         picked,
         check() {
             const ids = picked();
             for (const box of boxes) box.checked = ids.includes(box.dataset.potion);
+            notice.textContent = "";
         },
     };
 }

@@ -430,7 +430,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .comparison li > :nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 매물 추옵 계산 */
-#listing .panel, #dummy-damage .panel { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+#listing .panel, #dummy-damage .panel { position: relative; display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 #listing canvas { max-width: 100%; max-height: 480px; }
 @container (width >= 700px) {
     #listing .tool-body { grid-template-rows: auto 1fr; }
@@ -444,10 +444,11 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .tool-fields input { width: 100%; }
 .tool-fields input[data-doubt] { border-color: var(--error); }
 #dummy-damage .tool-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-#dummy-damage summary + * { margin-top: 8px; }
+#dummy-damage summary ~ * { margin-top: 8px; }
+/* 휴대폰에서 아래쪽 물약을 눌러도 합계가 바뀌는 것이 보인다. */
+#dummy-potions > summary { position: sticky; top: 0; z-index: 1; width: 100%; min-height: 32px; border-radius: 0; background: var(--surface); }
+#dummy-potions summary .number { color: var(--primary); font-weight: 600; }
 .dummy-result { display: grid; gap: 8px; }
-.dummy-gains { display: grid; gap: 4px; font-size: 13px; }
-.dummy-gains li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
 .dummy-amount { font-size: 28px; font-weight: 600; }
 
 /* 심볼과 HEXA */
@@ -566,21 +567,38 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .cut-basis:hover { background: none; }
 .cut-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
 .cut-top [aria-expanded=true] { background: var(--raised); color: var(--primary); }
-.potions { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--background); font-size: 11px; }
+.potions { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; padding: 8px; border-radius: 8px; background: var(--background); font-size: 11px; container: potions / inline-size; }
 .potions > div { width: 100%; }
-.potions .choices { margin-left: -12px; }
 .potion-total { font-size: 12px; font-weight: 600; }
-.potion-list { display: flex; flex-wrap: wrap; gap: 0 14px; }
-.potion-list .check { gap: 6px; font-size: 12px; }
-.potion-list .check input { flex: none; }
-.potion-list .check span { font-size: 11px; }
+.potion-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.potion-note > :first-child { width: 100%; }
+.potion-notice:empty { display: none; }
+.potion-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(176px, 100%), 1fr)); gap: 4px; margin-top: 4px; }
+.potion { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 12px; padding: 8px; border-radius: 8px; font-size: 12px; cursor: pointer; }
+.potion:hover { background: var(--hover); }
+.potion:has(:checked) { background: var(--raised); }
+.potion:has(:focus-visible) { outline: 2px solid var(--primary); }
+/* 보이지 않게 칸을 덮어, 어디를 눌러도 켜지고 키보드와 화면 읽기는 체크 상자로 쓴다. */
+.potion input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.potion-art { position: relative; display: grid; place-items: center; height: 40px; border-radius: 8px; background: var(--surface); font-size: 16px; font-weight: 600; }
+.potion-art > * { grid-area: 1 / 1; }
+.potion-art img { image-rendering: pixelated; }
+.potion-art:has(img) > span, .potion :not(:checked) + .potion-art .line-icon { display: none; }
+.potion-text > * { display: block; }
+.potion strong { margin-right: 4px; color: var(--primary); }
+@container potions (width < 370px) {
+    .potion-list { grid-template-columns: repeat(auto-fill, minmax(min(132px, 100%), 1fr)); }
+    .potion { grid-template-columns: 36px minmax(0, 1fr); gap: 8px; padding: 6px; }
+    .potion-art { height: 36px; }
+    .potion strong { display: block; }
+}
 .bosses-empty { padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; }
 .boss { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 8px; width: 290px; padding: 10px; border-radius: 10px; }
 .boss-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .portrait { position: relative; display: grid; place-items: center; height: 44px; border-radius: 10px; background: var(--raised); font-size: 18px; font-weight: 600; }
 .boss[data-done] .portrait > .secondary { opacity: .45; }
 .portrait canvas { display: block; width: 44px; height: 44px; border-radius: 10px; }
-.portrait .line-icon { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; padding: 3px; border-radius: 9px; background: var(--maple); color: var(--on-maple); }
+.portrait .line-icon, .potion-art .line-icon { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; padding: 3px; border-radius: 9px; background: var(--maple); color: var(--on-maple); }
 .boss-text { display: grid; gap: 4px; }
 .boss-text .entry-name { font-weight: 600; }
 .boss-text .entry-detail { display: flex; align-items: center; gap: 6px; }
@@ -966,7 +984,7 @@ a.news-row:focus-visible { outline-offset: -2px; }
     .skill { height: 84px; }
     .skill-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
     /* 손에 들고 보는 화면에서는 배지와 칸 안의 수만 12px 보다 작다. */
-    footer, .tile-growth, .entry-detail, .entry-count, .verdict-notes, .cut-basis, .potions, .potion-list .check span, .skill-name, .urgency span { font-size: 12px; }
+    footer, .tile-growth, .entry-detail, .entry-count, .verdict-notes, .cut-basis, .potions, .skill-name, .urgency span { font-size: 12px; }
     .difficulty, .skill-level { font-size: 11px; }
 }
 /* 그림만으로는 어느 탭인지 알기 어렵다. 옆에 자리가 없으면 이름을 그림 아래에 적고 탭이 폭을 고루 나눈다. */
