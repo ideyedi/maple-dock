@@ -41,6 +41,10 @@
     </Style>
     <Style Selector="StackPanel.name"><Setter Property="Width" Value="170" /></Style>
     <Style Selector="weekly|WeeklyBossView.narrow StackPanel.name"><Setter Property="Width" Value="140" /></Style>
+    <!-- 좁아도 숫자가 두 칸씩 놓이고, "1마리 빠짐"까지 한 줄에 들어간다. -->
+    <Style Selector="WrapPanel.tiles"><Setter Property="ItemSpacing" Value="32" /></Style>
+    <Style Selector="weekly|WeeklyBossView.narrow WrapPanel.tiles"><Setter Property="ItemSpacing" Value="24" /></Style>
+    <Style Selector="weekly|WeeklyBossView.narrow TextBlock.caption"><Setter Property="MaxWidth" Value="160" /></Style>
     <Style Selector="StackPanel.progress ProgressBar"><Setter Property="Width" Value="160" /></Style>
     <Style Selector="weekly|WeeklyBossView.narrow StackPanel.progress ProgressBar"><Setter Property="IsVisible" Value="False" /></Style>
   </UserControl.Styles>
@@ -114,6 +118,27 @@
                 </ItemsControl>
                 <TextBlock Classes="secondary" FontSize="12" Text="{x:Static models:WeeklyBossText.ManualReason}" TextWrapping="Wrap" IsVisible="{Binding HasManual}" />
               </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <Border x:Name="Crystals" Classes="panel" IsVisible="{Binding Tiles.Count}">
+            <StackPanel Spacing="14">
+              <ItemsControl ItemsSource="{Binding Tiles}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel Classes="tiles" LineSpacing="14" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="shared:StatTile">
+                    <StackPanel Spacing="2" MinWidth="150">
+                      <TextBlock Classes="secondary" FontSize="12" Text="{Binding Label}" />
+                      <TextBlock Classes="number" FontSize="24" FontWeight="SemiBold" Text="{Binding Value}" />
+                      <TextBlock Classes="caption muted number" FontSize="12" Text="{Binding Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="secondary number" FontSize="12" Text="{Binding PartlyCountedText}" TextWrapping="Wrap"
+                         IsVisible="{Binding PartlyCountedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
             </StackPanel>
           </Border>
 

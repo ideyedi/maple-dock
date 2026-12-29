@@ -3,7 +3,8 @@
          data-still-recent="@NoticeList.StillRecent" data-stopped="@WeeklyBossText.Stopped" data-daily-limit="@WeeklyBossText.DailyLimit"
          data-stopped-by-error="@WeeklyBossText.StoppedByError" data-partly-failed-count="@WeeklyBossText.PartlyFailed(0)"
          data-picked="@WeeklyBossText.Picked(0)" data-fetch="@WeeklyBossText.Fetch(0)" data-progress="@WeeklyBossText.Progress(0, 0)"
-         data-pick-open="@WeeklyBossText.PickOpen" data-pick-close="@WeeklyBossText.PickClose">
+         data-pick-open="@WeeklyBossText.PickOpen" data-pick-close="@WeeklyBossText.PickClose"
+         data-partly-counted="@WeeklyBossText.PartlyCounted(0, 0)" data-missing="@WeeklyBossText.Missing(0)" data-no-weekly="@WeeklyBossText.NoWeekly">
     <header class="tool-head">
         <h2 id="weekly-boss-title" tabindex="-1">@WeeklyBossText.Title</h2>
         <p class="muted">@WeeklyBossText.Subtitle</p>
@@ -36,6 +37,14 @@
                 <ul class="weekly-choices" data-part="choices"></ul>
             </div>
         </section>
+        <div class="panel" data-part="crystals" hidden>
+            <dl class="enhancement-totals">
+                <div><dt class="secondary">@WeeklyBossText.ClearedTile</dt><dd class="total-value number"></dd><dd class="secondary number">@WeeklyBossText.ClearedNote</dd></div>
+                <div><dt class="secondary">@WeeklyBossText.MesoTile</dt><dd class="total-value number"></dd><dd class="secondary number">@WeeklyBossText.MesoNote</dd></div>
+                <div><dt class="secondary">@WeeklyBossText.LeftTile</dt><dd class="total-value number"></dd><dd class="secondary number">@WeeklyBossText.LeftNote</dd></div>
+            </dl>
+            <p class="enhancement-note secondary number" data-part="partly-counted" hidden></p>
+        </div>
         <ul class="panel weekly-rows" data-part="rows" hidden></ul>
         <p class="secondary weekly-caution">@WeeklyBossText.Caution</p>
     </div>

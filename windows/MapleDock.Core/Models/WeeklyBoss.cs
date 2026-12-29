@@ -1,3 +1,6 @@
+using System.Globalization;
+using MapleDock.Core.Bosses;
+
 namespace MapleDock.Core.Models;
 
 /// <summary>주간 보스 화면에서 한 캐릭터가 어떤 상태인지. 줄을 놓는 차례이기도 하다.</summary>
@@ -7,7 +10,7 @@ public enum WeeklyBossState
     Remaining,
     /// <summary>월간 보스만 남았다.</summary>
     MonthlyRemaining,
-    /// <summary>받지 않았거나, 지난주에 받았거나, 비어 와서 알 수 없다.</summary>
+    /// <summary>받지 않았거나, 지난주에 받았거나, 비거나 줄어 와서 알 수 없다.</summary>
     Unknown,
     /// <summary>등록한 보스가 없다.</summary>
     NotRegistered,
@@ -20,7 +23,7 @@ public enum WeeklyBossAttempt
 {
     None,
     Failed,
-    /// <summary>빈 응답이 와서 이번 주에 받아 둔 것을 그대로 두었다.</summary>
+    /// <summary>비거나 줄어든 응답이 와서 이번 주에 받아 둔 것을 그대로 두었다.</summary>
     Empty,
 }
 
@@ -42,6 +45,9 @@ public sealed record WeeklyBossStatus(
     string FetchedText,
     bool IsOld)
 {
+    /// <summary>이번 주에 잡은 것과 남은 것의 값. 이번 주의 보스를 알 수 없으면 null.</summary>
+    public WeeklyCrystals? Crystals { get; init; }
+
     /// <summary>받아 둔 일정에서 만든다. 게임의 스케줄러에 등록한 주간·월간 보스만 보고, 무엇이 남았는지는 일정 탭과 같다.</summary>
     /// <param name="scheduler">받은 적이 없으면 null.</param>
     public static WeeklyBossStatus From(CharacterScheduler? scheduler, DateTimeOffset fetchedAt, DateTimeOffset now, WeeklyBossAttempt attempt = WeeklyBossAttempt.None)
@@ -60,10 +66,12 @@ public sealed record WeeklyBossStatus(
         if (scheduler is null) return unknown with { Note = attempt == WeeklyBossAttempt.Failed ? null : WeeklyBossText.NotReceived };
         if (!IsThisWeek(fetchedAt, now)) return unknown with { Note = WeeklyBossText.BeforeThisWeek };
         if (scheduler.IsEmpty) return unknown with { Note = WeeklyBossText.EmptyResponse };
+        if (scheduler.IsReduced) return unknown with { Note = WeeklyBossText.ReducedResponse };
 
         var status = unknown with
         {
             CountText = scheduler is { WeeklyBossClearCount: { } cleared, WeeklyBossClearLimitCount: > 0 and var limit } ? $"{cleared} / {limit}" : null,
+            Crystals = WeeklyCrystals.From(scheduler, CrystalPrice.Current),
         };
         var names = SchedulerNames.Shorten(scheduler.Boss.Select(entry => entry.Name));
         var (weekly, monthly) = (Registered(scheduler.Boss, "bossWeekly"), Registered(scheduler.Boss, "bossMonthly"));
@@ -115,7 +123,22 @@ public static class WeeklyBossText
     public const string Subtitle = "고른 캐릭터에게 이번 주에 남은 보스";
     /// <summary>끝낸 수의 이름. 일정 탭과 같다. 줄에는 수만 적고 화면 읽기에만 붙인다.</summary>
     public const string CountName = "주간 보스 결정석";
-    public const string Caution = "이름 옆의 수는 이번 주에 끝낸 수와 상한입니다(일정 탭의 " + CountName + "). 게임의 스케줄러에 등록한 주간·월간 보스만 보입니다. 주간 보스는 목요일 0시에 새로 시작합니다. 서버 값은 평균 15분 뒤에 바뀝니다.";
+    public static string Caution { get; } = "이름 옆의 수는 이번 주에 끝낸 수와 상한입니다(일정 탭의 " + CountName + "). 게임의 스케줄러에 등록한 주간·월간 보스만 보입니다. 주간 보스는 목요일 0시에 새로 시작합니다. 서버 값은 평균 15분 뒤에 바뀝니다."
+        + $" 결정 값은 {CrystalPrice.Current.Date.ToString("yy.MM.dd", CultureInfo.InvariantCulture)} 업데이트까지의 넥슨 공지에서 옮겼습니다.";
+
+    public const string ClearedTile = "잡은 주간 보스";
+    public static string ClearedNote { get; } = $"판매 한도는 메이플ID마다 {CrystalPrice.Current.WeeklyLimit}개";
+    public const string MesoTile = "결정 값";
+    /// <summary>여럿이 잡으면 값을 나눠 받는데 몇 명이 잡았는지는 응답에 없다.</summary>
+    public const string MesoNote = "혼자 잡았을 때의 값";
+    public const string LeftTile = "남은 보스의 값";
+    public const string LeftNote = "게임에 등록한 보스만";
+    /// <summary>값을 모르는 보스가 있을 때 설명 뒤에 붙인다.</summary>
+    public static string Missing(int count) => $", {count}마리 빠짐";
+    /// <summary>모르는 것을 0 으로 보이지 않는다.</summary>
+    public static string MesoText(long? meso, int unknown) => meso is not { } known || known == 0 && unknown > 0 ? "-" : known.ToKoreanGrouped();
+    /// <summary>세지 못한 캐릭터가 있을 때 숫자 아래에 적는다.</summary>
+    public static string PartlyCounted(int picked, int counted) => $"{picked}명 가운데 이번 주 보스를 알 수 있는 {counted}명만 셌습니다.";
 
     public const string PickOpen = "캐릭터 고르기";
     public const string PickClose = "접기";
@@ -141,11 +164,12 @@ public static class WeeklyBossText
     internal const string BeforeThisWeek = "이번 주가 시작되기 전에 받은 것입니다. 다시 받아 주세요.";
     internal const string BeforeThisMonth = "월간 보스는 달이 바뀌어 다시 받아야 압니다";
     internal const string EmptyResponse = "빈 응답이 왔습니다. 그날 접속하지 않은 캐릭터는 비어 올 수 있습니다.";
-    internal const string EmptyKept = "다시 받은 것이 비어 있어 전에 받은 것을 보입니다";
+    internal const string ReducedResponse = "오래 접속하지 않아 보스 목록이 오지 않았습니다. 게임에 접속한 뒤 다시 받아 주세요.";
+    internal const string EmptyKept = "다시 받은 것에 보스가 없어 전에 받은 것을 보입니다";
     internal const string Failed = "받지 못했습니다";
     internal const string NoBoss = "응답에 주간·월간 보스가 없습니다";
     internal const string NotRegistered = "등록한 보스가 없습니다";
-    internal const string NoWeekly = "등록한 주간 보스가 없습니다";
+    public const string NoWeekly = "등록한 주간 보스가 없습니다";
     internal const string WeeklyCleared = "남은 주간 보스가 없습니다";
     internal const string Cleared = "남은 보스가 없습니다";
 }

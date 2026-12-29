@@ -293,6 +293,17 @@ public class Phase2ModelTests
         Assert.Equal(12, scheduler.WeeklyBossClearLimitCount);
     }
 
+    [Fact]
+    public void 이름이_없는_일정은_빼고_그것만_오면_빈_응답이다()
+    {
+        const string Nameless = """{"content_name":null,"type":"contents","now_count":0,"max_count":1},{"content_name":""}""";
+        var scheduler = Read($$"""{"daily_contents":[{{Nameless}},{"content_name":"몬스터파크"}],"weekly_contents":[{{Nameless}}],"boss_contents":[{{Nameless}}]}""");
+        Assert.Equal(("몬스터파크", 0, 0, false), (Assert.Single(scheduler.Daily).Name, scheduler.Weekly.Count, scheduler.Boss.Count, scheduler.IsEmpty));
+        Assert.True(Read($$"""{"daily_contents":[{{Nameless}}]}""").IsEmpty);
+
+        static CharacterScheduler Read(string json) => Endpoint.Character(CharacterResource.Scheduler, "test").Decode(Stub.Utf8(json));
+    }
+
     /// <summary>무릉도장과 지하 수로처럼 점수만 오는 것은 끝냈는지 알 수 없다.</summary>
     [Fact]
     public void 완료를_알_수_없는_항목은_점수만_보이고_끝낸_수와_전체에서_뺀다()

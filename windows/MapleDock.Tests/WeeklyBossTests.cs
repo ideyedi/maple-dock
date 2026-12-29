@@ -19,7 +19,7 @@ public class WeeklyBossTests
                 Boss("라", null), Boss("마", "extreme", "bossMonthly"), Boss("바", "easy", "bossDaily")),
             At("2026-12-25T09:05"), Now);
         // 한 난이도를 잡은 "나"는 다른 난이도도 뺀다. 되풀이되는 말머리는 일정 탭처럼 뗀다.
-        Assert.Equal(new WeeklyBossStatus(WeeklyBossState.Remaining, "7 / 12", "가 하드 · 라", "월간 마 익스트림", null, null, "오늘 09:05 조회", false), status);
+        Assert.Equal(new WeeklyBossStatus(WeeklyBossState.Remaining, "7 / 12", "가 하드 · 라", "월간 마 익스트림", null, null, "오늘 09:05 조회", false) { Crystals = new(1, 0, 1, 0, 2) }, status);
     }
 
     [Fact]
@@ -33,6 +33,9 @@ public class WeeklyBossTests
         Check(WeeklyBossState.MonthlyRemaining, "남은 주간 보스가 없습니다", "1 / 12", Scheduler(1, 12, Boss("가", clear: true), Boss("나", cycle: "bossMonthly")));
         Check(WeeklyBossState.MonthlyRemaining, "등록한 주간 보스가 없습니다", null, Scheduler(null, 12, Boss("나", cycle: "bossMonthly")));
         Check(WeeklyBossState.Unknown, "빈 응답이 왔습니다. 그날 접속하지 않은 캐릭터는 비어 올 수 있습니다.", null, Scheduler(0, 12));
+        // 보스가 월간뿐이어도 등록한 것이 있으면 줄어든 응답이 아니다.
+        Check(WeeklyBossState.MonthlyRemaining, "등록한 주간 보스가 없습니다", null, Scheduler(0, 0, Boss("나", "hard", "bossMonthly"), Boss("나", "extreme", "bossMonthly", registered: false)));
+        Check(WeeklyBossState.MonthlyRemaining, "등록한 주간 보스가 없습니다", "0 / 12", Scheduler(0, 12, Boss("가", registered: false), Boss("나", cycle: "bossMonthly")));
         Check(WeeklyBossState.Unknown, "아직 받지 않았습니다", null, null);
 
         static void Check(WeeklyBossState state, string note, string? count, CharacterScheduler? scheduler)
@@ -40,6 +43,24 @@ public class WeeklyBossTests
             var status = WeeklyBossStatus.From(scheduler, Now, Now);
             Assert.Equal((state, note, count, null), (status.State, status.Note, status.CountText, status.RemainingText));
         }
+    }
+
+    [Fact]
+    public void 오래_접속하지_않아_줄어든_응답은_등록한_보스가_없다고_하지_않는다()
+    {
+        CharacterScheduler[] reduced =
+        [
+            Scheduler(0, 0, Boss("검은 마법사", "hard", "bossMonthly", registered: false), Boss("검은 마법사", "extreme", "bossMonthly", registered: false)),
+            // 보스가 하나도 오지 않기도 한다.
+            Scheduler(0, 0) with { Weekly = [Boss("주간 콘텐츠", registered: false)] },
+            // 상한이 0 이면 등록하지 않은 주간 보스가 함께 와도 같다.
+            Scheduler(0, 0, Boss("가", registered: false)),
+        ];
+        Assert.All(reduced, scheduler => Assert.Equal(
+            new WeeklyBossStatus(WeeklyBossState.Unknown, null, null, null, "오래 접속하지 않아 보스 목록이 오지 않았습니다. 게임에 접속한 뒤 다시 받아 주세요.", null, "오늘 15:00 조회", false),
+            WeeklyBossStatus.From(scheduler, Now, Now)));
+        // 등록하지 않고 잡은 것이 있으면 접속한 것이다.
+        Assert.False(Scheduler(1, 0, Boss("가", registered: false, clear: true)).IsReduced);
     }
 
     [Fact]
@@ -73,7 +94,7 @@ public class WeeklyBossTests
     public void 이번에_받지_못했으면_받아_둔_것_곁에_적는다()
     {
         var kept = WeeklyBossStatus.From(Scheduler(7, 12, Boss("가")), At("2026-12-24T10:00"), Now, WeeklyBossAttempt.Empty);
-        Assert.Equal(("가", "다시 받은 것이 비어 있어 전에 받은 것을 보입니다"), (kept.RemainingText, kept.AttemptText));
+        Assert.Equal(("가", "다시 받은 것에 보스가 없어 전에 받은 것을 보입니다"), (kept.RemainingText, kept.AttemptText));
         var failed = WeeklyBossStatus.From(null, default, Now, WeeklyBossAttempt.Failed);
         Assert.Equal((WeeklyBossState.Unknown, null, "받지 못했습니다", ""), (failed.State, failed.Note, failed.AttemptText, failed.FetchedText));
     }

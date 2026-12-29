@@ -20,6 +20,8 @@ public class WeeklyBossModelTests : StoreTests
     private const string Two = """{"boss_contents":[{"content_name":"시험 보스 가","difficulty":"hard","cycle":"bossWeekly","complete_flag":"false"},{"content_name":"시험 보스 나","difficulty":"normal","cycle":"bossWeekly","complete_flag":"true"}],"weekly_boss_clear_count":1,"weekly_boss_clear_limit_count":12}""";
     private const string Done = """{"boss_contents":[{"content_name":"시험 보스 가","difficulty":"hard","cycle":"bossWeekly","complete_flag":"true"}],"weekly_boss_clear_count":2,"weekly_boss_clear_limit_count":12}""";
 
+    private const string Reduced = """{"boss_contents":[{"content_name":"검은 마법사","difficulty":"hard","cycle":"bossMonthly","registration_flag":"false","complete_flag":"false"}],"weekly_boss_clear_count":0,"weekly_boss_clear_limit_count":0}""";
+
     /// <summary>캐릭터마다 정한 답. 바꾸면 다음 호출부터 쓴다.</summary>
     private readonly Dictionary<string, (int, string)> answers = new() { ["ocid-1"] = (200, Done), ["ocid-2"] = (200, Two), ["ocid-3"] = (200, Two) };
     private readonly StubTransport server;
@@ -198,8 +200,9 @@ public class WeeklyBossModelTests : StoreTests
         Assert.Equal(("2 / 12", "받기 · 호출 0건"), (Assert.Single(model.Rows).Status.CountText, model.FetchText));
     }
 
-    [AvaloniaFact]
-    public async Task 일정_탭에서_새로고침한_것이_비었어도_이번_주에_받은_것을_보인다()
+    [AvaloniaTheory]
+    [InlineData("{}"), InlineData(Reduced)]
+    public async Task 일정_탭에서_새로고침한_것에_보스가_없어도_이번_주에_받은_것을_보인다(string body)
     {
         var store = Open();
         var now = DateTimeOffset.UtcNow;
@@ -207,15 +210,16 @@ public class WeeklyBossModelTests : StoreTests
         Assert.SkipWhen(now - thisWeek < TimeSpan.FromMinutes(16), "주간 초기화 직후");
         await store.SaveLatestAsync(Stub.Utf8(Two), CharacterResource.Scheduler, "ocid-1", thisWeek);
         settings.WeeklyBossPicks = ["ocid-1"];
-        answers["ocid-1"] = (200, "{}");
+        answers["ocid-1"] = (200, body);
         var (_, model) = await OpenPage(store);
-        await store.SaveLatestAsync(Stub.Utf8("{}"), CharacterResource.Scheduler, "ocid-1", now);
+        await store.SaveLatestAsync(Stub.Utf8(body), CharacterResource.Scheduler, "ocid-1", now);
         await model.LoadAsync();
-        Assert.Equal(("1 / 12", "다시 받은 것이 비어 있어 전에 받은 것을 보입니다", "받기 · 호출 0건"), (model.Rows[0].Status.CountText, model.Rows[0].Status.AttemptText, model.FetchText));
+        Assert.Equal(("1 / 12", "다시 받은 것에 보스가 없어 전에 받은 것을 보입니다", "받기 · 호출 0건"), (model.Rows[0].Status.CountText, model.Rows[0].Status.AttemptText, model.FetchText));
     }
 
-    [AvaloniaFact]
-    public async Task 빈_응답은_이번_주에_받아_둔_것을_지우지_않고_지난주의_것은_바꾼다()
+    [AvaloniaTheory]
+    [InlineData("{}", "빈 응답이 왔습니다"), InlineData(Reduced, "오래 접속하지 않아 보스 목록이 오지 않았습니다")]
+    public async Task 보스가_없는_응답은_이번_주에_받아_둔_것을_지우지_않고_지난주의_것은_바꾼다(string body, string note)
     {
         var store = Open();
         var now = DateTimeOffset.UtcNow;
@@ -225,15 +229,42 @@ public class WeeklyBossModelTests : StoreTests
         await store.SaveLatestAsync(Stub.Utf8(Two), CharacterResource.Scheduler, "ocid-1", thisWeek);
         await store.SaveLatestAsync(Stub.Utf8(Two), CharacterResource.Scheduler, "ocid-2", thisWeek.AddMinutes(-1));
         settings.WeeklyBossPicks = ["ocid-1", "ocid-2"];
-        (answers["ocid-1"], answers["ocid-2"]) = ((200, "{}"), (200, "{}"));
+        (answers["ocid-1"], answers["ocid-2"]) = ((200, body), (200, body));
         var (_, model) = await OpenPage(store);
         Assert.Equal([("시험하나", "1 / 12"), ("시험둘", null)], model.Rows.Select(row => (row.Character.Name, row.Status.CountText)));
 
         await model.FetchCommand.ExecuteAsync(null);
-        Assert.Equal(("시험 보스 가 하드", "다시 받은 것이 비어 있어 전에 받은 것을 보입니다"), (model.Rows[0].Status.RemainingText, model.Rows[0].Status.AttemptText));
-        Assert.StartsWith("빈 응답이 왔습니다", model.Rows[1].Status.Note);
+        Assert.Equal(("시험 보스 가 하드", "다시 받은 것에 보스가 없어 전에 받은 것을 보입니다"), (model.Rows[0].Status.RemainingText, model.Rows[0].Status.AttemptText));
+        Assert.StartsWith(note, model.Rows[1].Status.Note);
         // 둘 다 방금 받아 보았으니 15분 안에는 다시 부르지 않는다.
         Assert.Equal((2, "받기 · 호출 0건"), (Called.Count, model.FetchText));
+    }
+
+    [AvaloniaFact]
+    public async Task 이번_주의_보스를_아는_줄의_결정만_더한다()
+    {
+        const string Cleared = """{"boss_contents":[{"content_name":"스우","difficulty":"hard","cycle":"bossWeekly","complete_flag":"true"},{"content_name":"루시드","difficulty":"normal","cycle":"bossWeekly","complete_flag":"false"}],"weekly_boss_clear_count":1,"weekly_boss_clear_limit_count":12}""";
+        (answers["ocid-1"], answers["ocid-2"], answers["ocid-3"]) = ((200, Cleared), (200, Reduced), (200, Cleared));
+        var (_, model) = await OpenPage(Open());
+        model.PickAllCommand.Execute(true);
+        // 받지 않은 것을 0 으로 보이지 않는다.
+        Assert.Empty(model.Tiles);
+        List<string> during = [];
+        model.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(model.Tiles) && model.IsFetching && model.Tiles.Count > 0) during.Add(model.Tiles[0].Value);
+        };
+        await model.FetchCommand.ExecuteAsync(null);
+        Assert.Equal(["1", "2"], during.Distinct());
+        Assert.Equal(["2", "9780만", "3560만"], model.Tiles.Select(tile => tile.Value));
+        Assert.Equal("3명 가운데 이번 주 보스를 알 수 있는 2명만 셌습니다.", model.PartlyCountedText);
+
+        // 센 캐릭터만 남기면 알릴 것이 없고, 다 빼면 숫자도 사라진다.
+        model.TogglePickingCommand.Execute(null);
+        model.Choices.Single(choice => choice.Character.Ocid == "ocid-2").IsPicked = false;
+        Assert.Equal((3, null), (model.Tiles.Count, model.PartlyCountedText));
+        model.PickAllCommand.Execute(false);
+        Assert.Empty(model.Tiles);
     }
 
     [AvaloniaFact]

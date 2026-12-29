@@ -2,6 +2,7 @@
 // 줄의 글은 서버가 Core 로 적는다. 서버에는 일정만 보내고 이름은 여기서 채운다.
 import { addressOf, scheduleOf as scheduleInTab } from "./character.js";
 import { arrange, saveChoices } from "./choices.js";
+import { tilesOf } from "./crystals.js";
 import { render } from "./fragments.js";
 import { callNexon, isNewer, isRecent, koreanDay, messageOf, receiveEach } from "./nexon.js";
 import * as picker from "./picker.js";
@@ -21,12 +22,17 @@ const notice = element("weekly-boss-notice");
 const picking = element("weekly-boss-picking");
 const [fetchButton, stopButton, toggle, worldList, choiceList, list] = ["fetch", "stop", "toggle", "worlds", "choices", "rows"].map(part);
 const progress = screen.querySelector("progress");
+const crystals = part("crystals");
+/** 숫자 칸의 [값, 설명]을 적는 자리. 설명은 처음에 적혀 온 것이 바탕이다. */
+const tiles = [...crystals.querySelectorAll(".total-value")].map(value => [value, value.nextElementSibling]);
+const [cleared, meso, left] = tiles.map(([, note]) => note.textContent);
+const notes = { cleared, meso, left, noWeekly: texts.noWeekly, missing: texts.missing };
 
 /** 여기서 받은 일정 { body, time }. 캐릭터는 이름표로 찾는다. 이 창에만 두고, 새로고침하거나 키를 지우면 사라진다. */
 const schedules = new Map();
 /** 마지막으로 받아 보았지만 새것을 두지 못한 까닭 { result, time }. result 는 Core 의 WeeklyBossAttempt 다. */
 const attempts = new Map();
-/** 비었거나 풀리지 않아 앞의 것으로 되돌린 일정. 일정 탭에는 남아 있어도 다시 쓰지 않는다. */
+/** 비거나 줄었거나 풀리지 않아 앞의 것으로 되돌린 일정. 일정 탭에는 남아 있어도 다시 쓰지 않는다. */
 const reverted = new WeakSet();
 /** 그린 줄 { item, schedule, attempt, day }. 뒤의 셋이 그대로면 다시 그리지 않는다. */
 const rows = new Map();
@@ -79,6 +85,7 @@ export function clear() {
     opened = undefined;
     isPicking = false;
     for (const box of [worldList, choiceList, list]) box.replaceChildren();
+    showCrystals([]);
     tell("");
     update();
 }
@@ -215,7 +222,7 @@ function inputOf(character, now) {
     return { schedule, attempt: isPast ? undefined : attempt.result, day: schedule && koreanDay(now) };
 }
 
-/** 그린 줄을 둔다. 새로 받은 것이 풀리지 않거나, 이번 주에 받아 둔 것이 있는데 비어 왔으면 앞의 것으로 되돌리고 거짓을 돌려준다. */
+/** 그린 줄을 둔다. 새로 받은 것이 풀리지 않거나, 이번 주에 받아 둔 것이 있는데 비거나 줄어 왔으면 앞의 것으로 되돌리고 거짓을 돌려준다. */
 function keep(character, input, item, now) {
     const { label } = character;
     const last = rows.get(label);
@@ -265,9 +272,21 @@ function placeRows() {
     const focused = order[[...list.children].findIndex(item => item.contains(document.activeElement))];
     order = shown.map(({ label }) => label);
     list.hidden = items.length === 0;
+    showCrystals(items);
     if (items.length === list.children.length && items.every((item, index) => item === list.children[index])) return;
     list.replaceChildren(...items);
     items[order.indexOf(focused)]?.firstElementChild.focus({ preventScroll: true });
+}
+
+/** 놓인 줄의 결정을 더한다. 이번 주의 보스를 아는 줄이 없으면 숨긴다. */
+function showCrystals(items) {
+    const counted = items.map(item => item.dataset.crystals).filter(Boolean);
+    crystals.hidden = counted.length === 0;
+    if (crystals.hidden) return;
+    for (const [index, [value, note]] of tilesOf(counted, notes).entries()) [tiles[index][0].textContent, tiles[index][1].textContent] = [value, note];
+    const partly = part("partly-counted");
+    partly.hidden = counted.length === items.length;
+    partly.textContent = withNumbers(texts.partlyCounted, items.length, counted.length);
 }
 
 function fillChoices() {
