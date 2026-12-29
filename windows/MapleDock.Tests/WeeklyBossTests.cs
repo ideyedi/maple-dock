@@ -26,6 +26,8 @@ public class WeeklyBossTests
     public void 등록한_보스가_없는_것과_다_끝낸_것과_빈_응답을_가른다()
     {
         Check(WeeklyBossState.NotRegistered, "등록한 보스가 없습니다", "3 / 12", Scheduler(3, 12, Boss("가", registered: false), Boss("나", registered: false, clear: true)));
+        // 등록하지도 잡지도 않았어도 상한이 오면 접속한 것이다.
+        Check(WeeklyBossState.NotRegistered, "등록한 보스가 없습니다", "0 / 12", Scheduler(0, 12, Boss("가", registered: false)));
         Check(WeeklyBossState.NotRegistered, "응답에 주간·월간 보스가 없습니다", null, Scheduler(0, 0, Boss("가", cycle: "bossDaily")));
         Check(WeeklyBossState.Cleared, "남은 보스가 없습니다", "2 / 12", Scheduler(2, 12, Boss("가", clear: true), Boss("나", cycle: "bossMonthly", clear: true), Boss("다", registered: false)));
         // 열둘을 채우면 등록한 것이 남아도 그 주에는 더 잡을 수 없다.

@@ -456,6 +456,8 @@ public class EnhancementTests : StoreTests
                 [new("시험 무기", "나", false, "에픽", null, 1, Day), new("시험 무기", "나", false, "유니크", null, 5, Day, true), new("시험 무기", "가", false, "레어", 2, 1, Day, true)],
                 gear);
             Assert.Equal(["나 · 잠재", "나 · 소울", "가 · 소울"], gear.Select(item => item.Owner));
+            // 소울은 월드가 아니라 무기에 쌓여 월드의 표에 넣지 않는다.
+            Assert.Equal([new GuaranteeStack("나", "큐브", "에픽", 2, null, Day)], await store.GuaranteeStacksAsync(Mine, Day, Day));
         }
     }
 

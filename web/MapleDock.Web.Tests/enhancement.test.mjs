@@ -209,6 +209,8 @@ test("소울 잠재능력에서 모르는 결과는 세지 않고 온 글을 적
     assert.deepEqual(gearIn(received, [DAY]), [
         row("시험 무기", "나", false, "에픽", undefined, 1), row("시험 무기", "나", false, "유니크", undefined, 5, DAY, true), row("시험 무기", "가", false, "레어", 2, 1, DAY, true),
     ]);
+    // 소울은 월드가 아니라 무기에 쌓여 월드의 표에 넣지 않는다.
+    assert.deepEqual(guaranteesIn(received, [DAY], undefined, () => undefined, odds).map(({ source, stack }) => [source, stack]), [["큐브", 2]]);
 });
 
 /** 공용 자료의 줄여 적은 줄을 응답의 꼴로 펴서 받는다. */
