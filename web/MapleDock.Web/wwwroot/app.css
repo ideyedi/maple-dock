@@ -305,7 +305,10 @@ a.news-row:focus-visible { outline-offset: -2px; }
 /* 칸이 아주 좁으면(휴대폰의 90일) 사이를 줄여 막대를 남긴다. */
 .day-bars i { width: calc(100% - 2 * min(1px, 15%)); max-width: 28px; margin: 0 auto; }
 .day-axis { display: flex; justify-content: space-between; margin-top: 14px; }
-.enhancement-table { width: 100%; margin-top: 14px; border-spacing: 0; table-layout: fixed; }
+/* 숫자가 가운데서 꺾이면 다른 수로 읽힌다. 글자를 키우면 칸이 숫자만큼 넓어지게 폭을 못 박지 않는다. */
+.enhancement-table { width: 100%; margin-top: 14px; border-spacing: 0; }
+.enhancement-table td, .starforce-table tbody th { overflow-wrap: normal; }
+.owner-table { table-layout: fixed; }
 .enhancement-table :is(th, td) { padding: 0 0 8px; font-weight: 400; vertical-align: baseline; }
 .enhancement-table th { text-align: left; }
 .enhancement-table :is(th, td):not(:first-child) { padding-left: 8px; text-align: right; }
@@ -334,8 +337,8 @@ a.news-row:focus-visible { outline-offset: -2px; }
 /* 숫자와 이름의 아랫줄. "보통"은 벗어나도 색을 바꾸지 않는다. */
 .usual, .from { display: block; margin-top: 2px; font-size: 12px; word-break: keep-all; }
 .usual { color: var(--secondary); }
-/* 숫자 칸의 아래까지 한 줄로 쓴다. 화면과 카드의 안쪽 여백을 뺀 폭이다. */
-.gear-owner { display: block; width: calc(100cqw - 64px); margin-top: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+/* 숫자 칸의 아래까지 한 줄로 쓴다. 화면과 카드의 안쪽 여백을 뺀 폭이고, 그만큼 당겨 이름 칸을 넓히지 않는다. */
+.gear-owner { display: block; width: calc(100cqw - 64px); margin: 2px calc(64px - 100cqw) 0 0; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .gear-table:not(.guarantee-table) .grade { margin-left: 4px; }
 .more-gear { display: block; margin: 14px auto 0; }
 .enhancement-note { margin-top: 14px; font-size: 12px; }

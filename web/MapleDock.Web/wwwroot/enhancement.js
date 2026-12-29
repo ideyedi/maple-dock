@@ -267,10 +267,15 @@ function focusGear(name, index) {
 /** 창으로 돌아왔을 때 받을 수 있는 가장 최근 날이 바뀌었으면 다시 센다. 넥슨은 부르지 않는다. 게임 창에서 오면 focus 만, 휴대폰에서는 visibilitychange 만 올 수 있어 둘 다 듣는다. */
 function recount() {
     if (document.hidden || screen.hidden || fetching || lastDay === recentDays(1)[0]) return;
+    notice = "";
+    show();
+}
+
+/** 받은 이력으로 다시 그린다. 캐릭터 목록이 나중에 오면 이름으로 월드를 찾을 수 있다. */
+export function show() {
     const focused = document.activeElement;
     const list = focused.closest("[data-rows]"), row = [...list?.children ?? []].indexOf(focused);
     const hadFocus = screen.contains(focused);
-    notice = "";
     update();
     // 줄은 새로 놓이고, 기간에서 빠진 것이 있으면 더 보기 버튼이나 통계가 숨는다.
     if (hadFocus && !focused.checkVisibility()) focusGear(list?.dataset.rows, row);

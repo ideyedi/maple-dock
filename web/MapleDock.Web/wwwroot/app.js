@@ -178,7 +178,7 @@ async function sync() {
         if (picker.isEmpty()) showNoCharacters();
         else if (isFirst ? !isAtTool() : document.body.dataset.screen === "character" && !picker.openedCharacter()) goTo(history.state);
         else if (document.body.dataset.screen === "picker") looks.show(picker);
-        else if (["weekly-boss", "listing", "dummy-damage"].includes(document.body.dataset.screen)) toolScreens[document.body.dataset.screen].module?.show();
+        else if (["weekly-boss", "enhancement", "listing", "dummy-damage"].includes(document.body.dataset.screen)) toolScreens[document.body.dataset.screen].module?.show();
     } catch (error) {
         if (syncing !== mine) return;
         if (error.isKeyRejected) {
