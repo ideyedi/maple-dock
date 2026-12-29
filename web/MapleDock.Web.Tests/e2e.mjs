@@ -428,6 +428,10 @@ await loaded(); await shot("equipment-empty-1200");
 await gear.pick("새로 생긴 자리"); ok("모르는 자리도 나옴", await gear.detail() === "모르는 자리의 장비"); await gear.preset(3);
 ok("칸이 없는 자리를 고른 채 프리셋을 바꿈", await gear.empty() === "새로 생긴 자리 자리가 비어 있습니다." && await gear.chosen() === "" && await ev(`${gear.slot("반지4")}.tabIndex === 0`)); ok("같은 프리셋", await text(".preset:not([hidden]) .difference") === "프리셋 1과 같습니다.");
 await click("#switcher"); await gear.open(4); ok("적용 중인 프리셋을 모르면 1번부터", await text(".choice[aria-pressed=true]") === "프리셋 1" && await gear.detail() === "시험용 무기 1"); await gear.preset(2); ok("그때는 늘 같은 문구", await text(".preset:not([hidden]) .difference") === "지금 적용 중인 장비입니다."); await click("#switcher");
+// 빈 프리셋도 골라 볼 수 있다. 새 값이 올 때만 적용 중인 것으로 돌아간다.
+const shownPreset = () => text("#panel-equipment .choice[aria-pressed=true]");
+nexon.answers = { "item-equipment 5": { body: JSON.stringify({ ...gearOf(5), item_equipment_preset_3: [] }) } }; await gear.open(5); await settled(); await gear.preset(3); await click("#tab-overview"); await click("#tab-equipment"); ok("빈 프리셋을 고른 채 다른 탭에 다녀와도 남음", await shownPreset() === "프리셋 3", await shownPreset());
+await click("#switcher"); await gear.open(5); ok("고르기에 다녀와도 남음", await shownPreset() === "프리셋 3", await shownPreset()); await refresh(); await idle(); ok("새 값에서도 비었으면 적용 중인 것", await shownPreset() === "프리셋 1 적용 중", await shownPreset()); nexon.answers = {}; await click("#switcher");
 for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [608, 900], [360, 740], [320, 640]]) {
     await size(w, h); await gear.open(3); await gear.preset(1); await gear.pick("무기"); await loaded(); await sleep(400); await ev("scrollTo(0, 0)");
     if (w > 320) ok(`한계에 가까운 장비 ${w} 가로 스크롤 없음`, await noScroll());

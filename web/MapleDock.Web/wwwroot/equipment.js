@@ -37,10 +37,10 @@ function show(gear, preset, slot) {
     }
 }
 
-/** picks 의 프리셋과 칸을 보인다. 고른 적이 없으면 서버가 적어 준 것(적용 중인 프리셋의 무기)이고, 고른 프리셋이 비어 있으면 이번만 적용 중인 것이다. */
+/** picks 의 프리셋과 칸을 보인다. 고른 적이 없으면 서버가 적어 준 것(적용 중인 프리셋의 무기)이고, 고른 프리셋이 비어 있으면 이번만 적용 중인 것이다. 비어 있어도 이 화면에서 골라 보던 것이면 그대로 둔다. */
 export function showGear(gear, { preset, slot }) {
-    const hasItems = preset && gear.querySelector(`.preset[data-preset="${preset}"] [data-item]`);
-    show(gear, hasItems ? preset : gear.dataset.preset, slot ?? gear.dataset.slot);
+    const keeps = preset && (gear.dataset.shown === preset || gear.querySelector(`.preset[data-preset="${preset}"] [data-item]`));
+    show(gear, keeps ? preset : gear.dataset.preset, slot ?? gear.dataset.slot);
 }
 
 /** 고른 것을 picks { preset, slot } 에 적는다. 캐릭터마다 하나를 넘겨, 새로 받거나 날을 옮겨 다시 그려도 남는다. */
