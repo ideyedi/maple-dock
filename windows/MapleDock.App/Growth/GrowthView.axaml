@@ -76,6 +76,8 @@
               <TextBlock Grid.Column="1" Classes="secondary number" FontSize="12" Text="{Binding LevelSummary}" ToolTip.Tip="{Binding LevelSummary}"
                          HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </Grid>
+            <TextBlock Classes="muted number" FontSize="12" Text="{Binding LevelForecastText}" TextWrapping="Wrap"
+                       IsVisible="{Binding LevelForecastText, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <growth:GrowthChartCanvas Kind="level" Records="{Binding Records}" Height="180" />
           </StackPanel>
         </Border>
