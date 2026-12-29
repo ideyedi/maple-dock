@@ -15,7 +15,7 @@ public sealed record CharacterScheduler(
 
     /// <summary>
     /// 오래 접속하지 않아 줄어든 응답이다. 주간 보스의 상한이 0 이고 보스는 등록하지 않은 월간 보스만 오거나 하나도 오지 않는다(2026-12-29 실제 응답).
-    /// 등록한 보스가 없다는 뜻이 아니다.
+    /// 레벨이 낮은 캐릭터도 상한이 0 으로 와서 둘을 가르지 못한다. 등록한 보스가 없다는 뜻이 아니다.
     /// </summary>
     public bool IsReduced => WeeklyBossClearLimitCount == 0 && !Boss.Any(entry => entry.IsRegistered || entry.IsComplete);
 

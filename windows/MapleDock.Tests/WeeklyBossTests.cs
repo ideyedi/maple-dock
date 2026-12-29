@@ -57,7 +57,7 @@ public class WeeklyBossTests
             Scheduler(0, 0, Boss("가", registered: false)),
         ];
         Assert.All(reduced, scheduler => Assert.Equal(
-            new WeeklyBossStatus(WeeklyBossState.Unknown, null, null, null, "오래 접속하지 않아 보스 목록이 오지 않았습니다. 게임에 접속한 뒤 다시 받아 주세요.", null, "오늘 15:00 조회", false),
+            new WeeklyBossStatus(WeeklyBossState.Unknown, null, null, null, "이번 주의 보스를 알 수 없는 응답이 왔습니다. 오래 접속하지 않았다면 게임에 접속한 뒤 다시 받아 주세요.", null, "오늘 15:00 조회", false),
             WeeklyBossStatus.From(scheduler, Now, Now)));
         // 등록하지 않고 잡은 것이 있으면 접속한 것이다.
         Assert.False(Scheduler(1, 0, Boss("가", registered: false, clear: true)).IsReduced);

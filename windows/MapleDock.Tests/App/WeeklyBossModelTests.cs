@@ -218,7 +218,7 @@ public class WeeklyBossModelTests : StoreTests
     }
 
     [AvaloniaTheory]
-    [InlineData("{}", "빈 응답이 왔습니다"), InlineData(Reduced, "오래 접속하지 않아 보스 목록이 오지 않았습니다")]
+    [InlineData("{}", "빈 응답이 왔습니다"), InlineData(Reduced, "이번 주의 보스를 알 수 없는 응답이 왔습니다")]
     public async Task 보스가_없는_응답은_이번_주에_받아_둔_것을_지우지_않고_지난주의_것은_바꾼다(string body, string note)
     {
         var store = Open();

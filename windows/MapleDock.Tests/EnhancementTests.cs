@@ -697,6 +697,6 @@ public class EnhancementTests : StoreTests
     public void 확률의_근거를_확인한_날과_함께_적는다()
     {
         Assert.Contains("넥슨이 공개한 확률", OfficialOdds.Current.UsualNote);
-        Assert.EndsWith("26.12.29 에 확인한 확률입니다.", OfficialOdds.Current.UsualNote);
+        Assert.EndsWith("26.12.29에 확인한 확률입니다.", OfficialOdds.Current.UsualNote);
     }
 }

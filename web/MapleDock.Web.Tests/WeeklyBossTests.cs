@@ -53,7 +53,7 @@ public class WeeklyBossTests(WebApplicationFactory<Program> factory) : FragmentT
         var (_, html) = await Post("weekly-boss", Body(Schedule("2026-12-25T00:05:00Z", Reduced), Schedule("2026-12-25T00:05:00Z", Remaining)));
         var rows = html.Split("<li ")[1..];
         Assert.Equal([true, false], rows.Select(row => row.Contains("data-empty")));
-        Assert.Contains("오래 접속하지 않아 보스 목록이 오지 않았습니다", rows[0]);
+        Assert.Contains("이번 주의 보스를 알 수 없는 응답이 왔습니다", rows[0]);
         Assert.DoesNotContain("data-crystals", rows[0]);
     }
 

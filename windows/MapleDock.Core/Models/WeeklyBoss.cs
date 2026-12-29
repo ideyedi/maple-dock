@@ -164,7 +164,7 @@ public static class WeeklyBossText
     internal const string BeforeThisWeek = "이번 주가 시작되기 전에 받은 것입니다. 다시 받아 주세요.";
     internal const string BeforeThisMonth = "월간 보스는 달이 바뀌어 다시 받아야 압니다";
     internal const string EmptyResponse = "빈 응답이 왔습니다. 그날 접속하지 않은 캐릭터는 비어 올 수 있습니다.";
-    internal const string ReducedResponse = "오래 접속하지 않아 보스 목록이 오지 않았습니다. 게임에 접속한 뒤 다시 받아 주세요.";
+    internal const string ReducedResponse = "이번 주의 보스를 알 수 없는 응답이 왔습니다. 오래 접속하지 않았다면 게임에 접속한 뒤 다시 받아 주세요.";
     internal const string EmptyKept = "다시 받은 것에 보스가 없어 전에 받은 것을 보입니다";
     internal const string Failed = "받지 못했습니다";
     internal const string NoBoss = "응답에 주간·월간 보스가 없습니다";

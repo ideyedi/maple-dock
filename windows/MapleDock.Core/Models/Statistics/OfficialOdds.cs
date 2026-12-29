@@ -41,7 +41,7 @@ public sealed record OfficialOdds(DateOnly Date, StarforceOdds Starforce, IReadO
     /// <summary>"보통"의 뜻과 확률의 근거.</summary>
     public string UsualNote =>
         "보통은 넥슨이 공개한 확률로 같은 횟수를 했을 때 스무 번에 열아홉 번쯤 드는 범위입니다. 줄이 많으면 한두 줄은 벗어나기도 합니다. "
-        + $"스타포스는 늘 적용되는 스타캐치 상승분을 1.05배로 보고 셈했습니다. {Date:yy.M.d} 에 확인한 확률입니다.";
+        + $"스타포스는 늘 적용되는 스타캐치 상승분을 1.05배로 보고 셈했습니다. {Date:yy.M.d}에 확인한 확률입니다.";
 
     /// <summary>표에 없는 단계거나 표가 시작하기 전이면 null.</summary>
     public StarforceStage? Stage(int star, GameDate date) =>
