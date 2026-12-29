@@ -68,7 +68,8 @@ const SAMPLES = {
         ? each(40, n => cash(`자리 ${n}`, `${LONG} 캐시 ${n}`, n + 1)) : [cash("모자", "시험 캐시 모자", -2), cash("신발", "시험 캐시 신발", 100)] }),
     "scheduler": (isEmpty, isLong) => isEmpty ? { daily_contents: [], weekly_contents: [], boss_contents: [] } : {
         daily_contents: each(isLong ? 30 : 4, n => content(isLong && n % 3 === 0 ? `[일일 퀘스트] ${LONG} 지역 ${n}` : `[일일 퀘스트] 시험 지역 ${n}`, n % 2, 1, n % 4 !== 3)),
-        weekly_contents: each(3, n => content(`시험 주간 ${n}`, n, 3)),
+        // 무릉도장처럼 점수만 오는 것은 끝냈는지 알 수 없다.
+        weekly_contents: [...each(3, n => content(`시험 주간 ${n}`, n, 3)), content("시험 점수", 12500, 0)],
         boss_contents: [boss("자쿰", "chaos", "bossWeekly", true), boss("윌", "normal", "bossWeekly"), boss("윌", "hard", "bossWeekly", false, false), boss("검은 마법사", "hard", "bossMonthly"), ...isLong ? each(24, n => boss(`${LONG} 보스 ${n}`, "extreme", "bossWeekly")) : []],
         weekly_boss_clear_count: 1, weekly_boss_clear_limit_count: 12,
     },
