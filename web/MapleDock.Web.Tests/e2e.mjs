@@ -209,6 +209,13 @@ const names = selector => ev(`[...document.querySelectorAll("${selector} > .card
 const idle = () => until(`!document.querySelector("#refresh").ariaDisabled`, 20000);
 /** 뒤에서 다시 그리는 개요까지 보냈다. */
 const settled = async () => { await idle(); for (let before = -1; before !== ours.length; await sleep(300)) before = ours.length; };
+/** 목록 없이 여는 도구가 character.css 에 기대는 요소. 스크립트가 붙이는 이름과 id 로 고르는 규칙은 WebTests 가 보지 못한다. */
+const leaning = () => ev(`(() => {
+    const late = [...document.styleSheets].find(x => x.href.includes("/character.")), seen = [...document.getElementById(${screen}).querySelectorAll("*")].filter(x => x.checkVisibility());
+    const read = () => seen.map(x => ["", "::before", "::after"].map(part => { const style = getComputedStyle(x, part); return [...style].map(name => style.getPropertyValue(name)).join(); }).join());
+    const full = read(); late.disabled = true; const bare = read(); late.disabled = false;
+    return seen.length ? seen.filter((_, i) => full[i] !== bare[i]).map(x => x.localName + "." + x.className).join(" ") : "보이는 것이 없음";
+})()`);
 const loaded = () => until("[...document.images].filter(x => x.checkVisibility() && x.getBoundingClientRect().top < innerHeight && x.getBoundingClientRect().bottom > 0).every(x => x.complete && x.naturalWidth) && document.fonts.status === 'loaded'", 10000);
 const overlaps = () => ev(`(() => {
     const box = x => x.getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -1242,6 +1249,7 @@ await forced(true); ok("강제 색에서도 막대와 색 표시가 제 색", aw
 ok("날마다의 막대. 쉰 날은 0", await history.bars() === "0+0,0+56,0+0,18+0,0+23,46+0,0+41", await history.bars());
 for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 640]]) {
     await size(w, h); await ev(`document.querySelector("#enhancement .tool-body").scrollTop = 0; scrollTo(0, 0)`); ok(`강화 통계 ${w} 가로 스크롤 없음`, await noScroll()); if (w > 320) await shot(`enhancement-${w}`, w < 700);
+    if (w === 1200 || w === 360) { const late = await leaning(); ok(`강화 통계 ${w} 는 character.css 없이도 같음`, late === "", late); }
     ok(`강화 통계 ${w} 표를 나란히 둘지`, await ev(`(() => { const [a, b] = [...document.querySelectorAll(".enhancement-tables > section")].map(x => x.getBoundingClientRect().top); return a === b; })()`) === (w === 1200));
     if (w < 700) { const tiny = await smallTargets(); ok(`강화 통계 ${w} 누르는 곳 32px`, tiny === "" && await ev(`document.querySelector("#enhancement select").offsetHeight`) >= 32, tiny); }
     if (w < 700) { const broken = await ev(`(() => { const top = (node, at) => { const range = document.createRange(); range.setStart(node, at); range.setEnd(node, at + 1); return range.getBoundingClientRect().top; }; return [...[...document.querySelectorAll(".potential-table tbody th")].flatMap(({ firstChild }) => [...firstChild.data.matchAll(/\\S+/g)].filter(({ 0: word, index }) => top(firstChild, index) !== top(firstChild, index + word.length - 1)).map(([word]) => word)), ...[...document.querySelectorAll(".owner-table tbody th")].filter(x => x.scrollWidth > x.clientWidth).map(x => x.textContent)].join(); })()`); ok(`강화 통계 ${w} 이름이 끊기거나 잘리지 않음`, broken === "", broken); }
@@ -1351,6 +1359,7 @@ ok("조회 시각", /^\d+월 \d+일 \d\d:\d\d 조회$/.test(await text("#news-ti
 ok("우리 서버에 캐릭터와 계정을 보내지 않음", posted().filter(request => request.url.endsWith("/news")).every(request => Object.keys(JSON.parse(request.postData)).every(name => name.startsWith("notice"))));
 for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [352, 740], [320, 640]]) {
     await size(w, h); await ev(`document.querySelector("#news-cards").scrollTop = 0; scrollTo(0, 0)`); ok(`소식 ${w} 가로 스크롤 없음`, await noScroll()); await loaded(); if (w > 352) await shot(`news-${w}`, w < 700);
+    if (w === 1200 || w === 360) { const late = await leaning(); ok(`소식 ${w} 는 character.css 없이도 같음`, late === "", late); }
     ok(`소식 ${w} 카드 둘을 나란히 둘지`, await ev(`(() => { const [, a, b] = [...document.querySelectorAll("#news-cards section")].map(x => x.getBoundingClientRect().top); return a === b; })()`) === (w >= 1040));
     if (w < 700) { const tiny = await smallTargets(); ok(`소식 ${w} 누르는 곳 32px`, tiny === "", tiny); }
 }
@@ -1442,6 +1451,7 @@ await listing.paste("#listing h2", "tooltipImage"); await listing.shows("추가�
 const sentForListing = ours.slice(beforeListing); ok("캡처는 보내지 않고 숫자만 보냄", sentForListing.every(request => request.method === "GET" || (request.url.endsWith("/fragments/listing") && request.postData.length < 200)) && nexon.calls.length === callsBeforeListing, sentForListing.map(request => `${request.method} ${request.url}`).join("\n"));
 for (const [w, h] of [[1040, 680], [768, 1024], [360, 740], [320, 640]]) {
     await size(w, h); await ev(`document.querySelector("#listing .tool-body").scrollTop = 0; scrollTo(0, 0)`); ok(`매물 계산 ${w} 가로 스크롤 없음`, await noScroll()); if (w > 320) await shot(`listing-${w}`, w < 700);
+    if (w === 1040 || w === 360) { const late = await leaning(); ok(`매물 계산 ${w} 는 character.css 없이도 같음`, late === "", late); }
     if (w < 700) { const tiny = await smallTargets(); ok(`매물 계산 ${w} 누르는 곳 32px`, tiny === "", tiny); }
     if (w === 360) ok("좁으면 급이 캡처보다 먼저 첫 화면에 보임", await ev(`(() => { const [grade, capture] = [".listing-grade", "canvas"].map(x => document.querySelector("#listing " + x).getBoundingClientRect()); return grade.bottom <= innerHeight && grade.bottom < capture.top && capture.height <= 480; })()`));
 }
@@ -1781,6 +1791,15 @@ await click("#tab-growth"); await release(); await idle(); ok("모듈이 오면 
 await visit(); await until(at("overview", "시험30")); await idle(); await hold("growth.js"); await click("#tab-growth"); await isHeld(); await open("symbols"); await answer503(); await sleep(200); ok("옮겨 간 뒤에 실패한 성장의 모듈은 알리지 않음", await ev(at("symbols", "시험30")) && await notice() === "", await notice()); await open("overview");
 await hold("app.js"); await visit(); await isHeld(); ok("모듈이 오기 전에도 키 화면이 비치지 않음", await until(`document.querySelector("#loading")?.checkVisibility()`) && await ev(`!document.querySelector("#key-setup").checkVisibility()`)); await release(); await until(`${screen} === "character"`); await idle();
 await hold("character.js"); await visit(); await isHeld(); await until("document.querySelector('#forget-key').checkVisibility({ visibilityProperty: true })"); await forget(); await answer503(); await sleep(200); ok("키를 지운 뒤에 실패해도 키 화면", await ev(`${screen} === "key-setup"`));
+// 목록이 와야 보이는 화면의 모양은 따로 받는다. 늦으면 기다리고, 받지 못하면 모양 없이 보이는 대신 알린다. 키를 지워도 받은 모양은 남아 페이지부터 새로 연다.
+const STYLE = "character.*.css", waitsForStyle = async () => { await isHeld(); await until(`!document.querySelector("#sync").disabled`); await sleep(500); return ev(`${screen} === "loading" && !["#picker", "#character"].some(x => document.querySelector(x).checkVisibility())`); };
+const reopenWithoutKey = async () => { await visit(); await until(`"ready" in document.body.dataset && ${screen} === "key-setup"`); };
+await reopenWithoutKey(); await hold(STYLE); await submit(KEY); ok("모양이 늦으면 불러오는 중에 머묾", await waitsForStyle()); await release(); ok("모양이 오면 열림", await until(`${screen} === "character"`)); await idle();
+await hold(STYLE); await cdp("Page.reload"); ok("F5 에도 모양을 기다림", await waitsForStyle()); await release(); ok("F5 뒤에 모양이 오면 열림", await until(`${screen} === "character"`)); await idle(); await forget();
+const styleFrom = answered.length, styleAsked = () => answered.length - styleFrom; await reopenWithoutKey(); await block(STYLE); await submit(KEY); ok("모양을 받지 못하면 알림", await loadFailed() && styleAsked() === 1, styleAsked());
+await news.open(); ok("모양이 없어도 소식은 열림", await ev(`${screen} === "news"`) && await news.cards() === "6|10|4", await news.cards()); await ev("history.back()"); await loadFailed();
+await click("#sync"); ok("불러오기를 누르면 모양을 한 번 더 부름", await until(`!document.querySelector("#sync").ariaDisabled`) && await loadFailed() && styleAsked() === 2, styleAsked());
+await unblock(); await click("#sync"); ok("모양을 받으면 불러오기로 열림", await until(`${screen} === "character"`)); await idle(); await forget();
 // 확장 프로그램처럼 남의 스크립트가 낸 오류
 await hold("picker.js"); await visit(); await isHeld(); const own = problems.length; await until(`setTimeout(() => { throw new Error("남의 오류"); }), ${screen} === "load-failed"`);
 await release(); ok("남의 오류가 있어도 앱이 뜨면 키 화면", await until(`"ready" in document.body.dataset && ${screen} === "key-setup" && document.querySelector("#key").checkVisibility() && !document.querySelector("#load-failed").checkVisibility()`)); problems.splice(own); await submit(KEY); await until(`${screen} === "character"`); await idle();

@@ -66,7 +66,7 @@ return new RazorComponentResult<HexaPage>(new
 
 - `Components/SymbolsPage.razor`, `Components/HexaPage.razor`
 - `web/MapleDock.Web.Tests/SymbolsHexaTests.cs`
-- `app.css` 의 한 토막
+- `character.css` 의 한 토막
 
 두 탭만의 스크립트는 없다.
 

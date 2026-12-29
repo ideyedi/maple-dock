@@ -64,7 +64,7 @@ return new RazorComponentResult<ExpirationPage>(new
 - `web/MapleDock.Web/Components/ExpirationPage.razor`
 - `web/MapleDock.Web/wwwroot/expiration.js`
 - `web/MapleDock.Web.Tests/ExpirationTests.cs`
-- `app.css` 의 한 토막
+- `character.css` 의 한 토막
 
 ## 화면
 

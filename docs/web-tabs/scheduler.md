@@ -90,7 +90,7 @@ static DateTimeOffset KoreanTime(DateTimeOffset time) =>
 - `Components/SchedulerPage.razor`
 - `wwwroot/scheduler.js`, `wwwroot/faces.js`
 - `web/MapleDock.Web.Tests/` 의 `SchedulerTests.cs`, `scheduler.test.mjs`, `faces.test.mjs`
-- `wwwroot/app.css` 의 "일정" 토막
+- `wwwroot/character.css` 의 "일정" 토막
 
 ## 4. SchedulerPage.razor
 
@@ -316,7 +316,7 @@ export function dueResponses(times, triedAt, now, { isOpening }) {
 | `Components/OverviewPage.razor` | 일정을 받아 `DiagnosticItem.Evaluate` 와 `CharacterSummaryText.Make` 에 넘긴다. 문구는 Core 에 있다 |
 | `Components/Home.razor` | `Pages` 의 맨 끝에 `scheduler`(값은 [common.md](common.md) 4절). 바닥글을 "서체·아이콘·보스 표 고지"로 |
 | `Components/Notices.razor` | `Shown` 에 `"MapleStory Wiki"`. 보스 표는 CC BY-NC-SA 3.0 이라 출처를 반드시 보인다. 제목과 시험 `고지에_서체와_아이콘만_있다` 도 고친다 |
-| `wwwroot/app.css` | 색 다섯, 일정 토막 |
+| `wwwroot/app.css`, `wwwroot/character.css` | 색 다섯, 일정 토막 |
 | `MapleDock.Web.csproj` | `Menu/scheduler.png` |
 | `.github/workflows/web.yml` | paths 두 곳에 `Shared/BossArt.cs` |
 | `web/MapleDock.Web.Tests/WebTests.cs` | `그림과_서체와_스타일을_지문이_붙은_주소로_준다` 의 이름에 `"scheduler"` |
