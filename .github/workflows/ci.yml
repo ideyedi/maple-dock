@@ -9,9 +9,10 @@ on:
     - cron: "0 0 * * 1"
   workflow_dispatch:
 
+# push 는 커밋마다 끝까지 돌린다. 그 push 에서 바뀐 것만 보므로, 끊기면 뒤의 실행이 앱 시험과 키 검사를 이어받지 않는다.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -32,6 +33,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: 키 검사가 잡는지 시험
+        run: scripts/key-scan-test.sh
 
       - name: API 키 형태 검사
         run: scripts/key-scan.sh
@@ -68,6 +72,10 @@ jobs:
     if: needs.key-scan.outputs.app_changed == 'true'
     runs-on: windows-latest
     timeout-minutes: 25
+    # 기본 셸(pwsh)은 앞의 명령이 실패해도 마지막 명령이 성공하면 넘어간다.
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
