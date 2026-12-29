@@ -39,13 +39,20 @@ internal static class Fragments
     /// 본문이 4MiB 면 한꺼번에 넷을 그리다 메모리(512MB)가 모자랐다.</summary>
     public const int MaxRecordsBody = 2 * MaxBody, MaxRecordsObjects = 20_000, MaxRecordsEscapes = 60_000;
 
-    /// <summary>날짜별 기록은 풀고 그리는 동안 본문의 수십 배를 잠깐 쓴다. 넷이 겹치면 메모리(512MB)가 모자라 하나씩 한다. CPU 가 하나라 나눠 해도 빨라지지 않는다.</summary>
-    internal static readonly SemaphoreSlim RecordsGate = new(1);
+    /// <summary>넥슨ID 하나에 메이플ID 셋, 월드 열여덟, 월드마다 51명이면 2,754명이다. 넘으면 아무것도 열지 못하므로 그보다 넉넉히 둔다.</summary>
+    public const int MaxCharacters = 3000;
+
+    /// <summary>날짜별 기록은 풀고 그리는 동안 본문의 수십 배를 잠깐 쓰고, 본문을 가득 채운 캐릭터 목록은 8MB 의 HTML 이 된다. 넷이 겹치면 메모리(512MB)가 모자라 둘을 합쳐 하나씩 한다. CPU 가 하나라 나눠 해도 빨라지지 않는다.</summary>
+    internal static readonly SemaphoreSlim LargeGate = new(1);
 
     public static void MapFragments(this IEndpointRouteBuilder app)
     {
         app.MapPost("/fragments/characters", (HttpRequest request) => RenderAsync(request, body =>
-            new RazorComponentResult<CharacterPicker>(new { List = Endpoint.CharacterList.Decode(body) })));
+        {
+            var list = Endpoint.CharacterList.Decode(body);
+            if (list.Accounts.Sum(account => account.Characters.Count) > MaxCharacters) return RefuseTooLarge();
+            return new RazorComponentResult<CharacterPicker>(new { List = list });
+        }, gate: LargeGate));
 
         app.MapPost("/fragments/overview", (HttpRequest request) => RenderAsync(request, body =>
         {
@@ -244,7 +251,7 @@ internal static class Fragments
             var basic = Decode(CharacterResource.Basic, CharacterResponses.Read(body).Basic);
             if (HistoryModel.Read(body, GameDate.LatestRecorded(DateTimeOffset.UtcNow)) is not { } model) return RefuseTooLarge();
             return new RazorComponentResult<HistoryPage>(new { Basic = basic, Model = model });
-        }, MaxRecordsBody, MaxRecordsObjects, MaxRecordsEscapes, RecordsGate));
+        }, MaxRecordsBody, MaxRecordsObjects, MaxRecordsEscapes, LargeGate));
 
         app.MapSkillFragments();
     }

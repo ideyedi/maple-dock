@@ -235,7 +235,8 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 }
 .hidden-toggle { height: 32px; padding: 0 12px; }
 #hidden-part p { padding: 16px 0 8px; }
-.hidden-cards { opacity: .6; }
+/* 글자와 버튼까지 흐리면 대비가 모자라 그림만 흐린다. opacity 로 적으면 직업 그림에 이미 있는 것을 덮어쓴다. */
+.hidden-cards img { filter: opacity(.6); }
 
 .bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--bar); margin: 0 12px; }
 [role=tablist] { display: flex; gap: 2px; }
@@ -610,8 +611,10 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .extreme { background: var(--extreme); }
 .verdicts { display: grid; justify-items: end; font-size: 12px; }
 .cuts { display: grid; gap: 3px; font-size: 12px; line-height: 16px; }
-.cuts > div { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; }
+/* 자리가 모자라면 줄을 바꾸지 않는 가운데 숫자 대신 끝의 글이 줄을 바꾼다. */
+.cuts > div { display: grid; grid-template-columns: 44px minmax(max-content, 1fr) auto; gap: 10px; }
 .cuts .number { white-space: nowrap; }
+.cuts > div > :last-child { text-align: right; text-wrap: balance; }
 /* 칸을 덮어, 올리면 브라우저의 툴팁이, 누르면 같은 글의 팝오버가 나온다. */
 .boss .tip { position: absolute; inset: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; }
 .tooltip { max-width: min(480px, 100vw - 32px); max-height: calc(100dvh - 32px); margin: auto; padding: 8px 12px; border: 1px solid var(--strong-line); border-radius: 6px; background: var(--raised); color: var(--primary); font-size: 12px; white-space: pre-line; overflow-y: auto; }
@@ -708,7 +711,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .chart .bars { stroke: var(--maple); stroke-opacity: .55; }
 .chart .average-line { stroke: var(--primary); stroke-width: 1.8; }
 .chart span { position: absolute; top: calc(100% - 20px); left: 12px; white-space: nowrap; }
-.chart span + span { left: max(100% - 72px, 76px); }
+.chart span + span { left: auto; right: 12px; }
 
 /* 기록 */
 #panel-history { container-type: inline-size; }
@@ -896,6 +899,7 @@ a.news-row:focus-visible { outline-offset: -2px; }
 .notices main { max-width: 760px; margin: 0 auto; padding: 16px; gap: 12px; }
 .notices h1 { font-size: 14px; }
 .notices .panel { display: grid; gap: 12px; }
+.notices a { display: inline-flex; align-items: center; min-height: 32px; }
 .notice-text { white-space: pre-wrap; }
 
 /* 좁으면 카드를 세로로 쌓는다. 데스크톱은 양옆 여백 32px 까지 넣어 600px 로 잰다. */
@@ -916,11 +920,16 @@ a.news-row:focus-visible { outline-offset: -2px; }
     .skill-panes { grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr); gap: 0; }
 }
 
+/* 손가락으로 누르는 곳. 태블릿은 폭이 넓어도 손가락이다. */
+@media (max-width: 700px), (max-height: 500px), (pointer: coarse) {
+    button:not([data-summary], .help, #switcher), .button, footer a, summary { min-height: 32px; }
+    footer a { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; }
+}
+
 /* 휴대폰. 사이드바를 위쪽 줄로 접고, 창 대신 문서를 밀어 본다. 가로로 들면 높이가 모자란다. */
 @media (max-width: 700px), (max-height: 500px) {
     body { display: flex; flex-direction: column; height: auto; min-height: 100vh; min-height: 100dvh; }
     aside { display: contents; }
-    button:not([data-summary], .help, #switcher), .button, footer a, summary { min-height: 32px; }
     /* 보이는 것 가운데 맨 앞의 것이 남는 폭을 채운다. */
     .top { grid-auto-flow: column; grid-template-columns: minmax(0, 1fr); grid-auto-columns: auto; margin: 0; padding: 8px 12px; background: var(--sidebar); }
     #to-tools { display: inline-flex; }
@@ -937,7 +946,6 @@ a.news-row:focus-visible { outline-offset: -2px; }
     #library-error { order: -1; padding: 0 16px 8px; background: var(--sidebar); }
     .top { order: -2; }
     footer { order: 2; }
-    footer a { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; }
     .scroll, #key-setup { overflow: visible; }
     /* 문서를 밀어도 탭과 새로고침, 그 알림은 위에, 경험치 바는 아래에 남는다. 초점과 scrollIntoView 는 그 사이로 온다. */
     html { scroll-padding: var(--bar) 0 40px; }
@@ -994,7 +1002,8 @@ a.news-row:focus-visible { outline-offset: -2px; }
     [data-fit~=tab-icons] [role=tab] { flex: 1; flex-direction: column; gap: 2px; min-width: 0; height: 48px; padding: 0; }
     [data-fit~=tab-icons] #refresh { height: 48px; }
     [data-fit~=tab-icons] .tab-name { position: static; width: auto; height: auto; clip-path: none; font-size: 11px; line-height: 14px; }
-    [data-fit~=tab-icons] .badge { right: calc(50% - 20px); }
+    /* 탭이 좁으면 그림에 걸친 자리가 탭 밖이라 잘린다. */
+    [data-fit~=tab-icons] .badge { right: max(0px, 50% - 20px); }
     /* 얇은 배너에는 직업과 조회 시각이 먼저다. 길드는 개요에 있다. */
     .thin .guild { display: none; }
     .thin .note { font-size: 12px; }
@@ -1012,6 +1021,16 @@ a.news-row:focus-visible { outline-offset: -2px; }
 @media (max-width: 480px) { #switcher:not([hidden]) ~ #sync span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 /* 글꼴에 따라 HEXA 가 한 칸보다 넓다. 고루 나눌 자리가 없으면 이름의 폭을 먼저 준다. */
 @media (max-width: 351px) { [data-fit~=tab-icons] [role=tab] { flex-basis: auto; } }
+/* 숫자 칸을 줄여 이름의 폭을 남긴다. 그러지 않으면 큐브 이름이 낱말 가운데서 끊기고 캐릭터 이름이 잘린다. */
+@media (max-width: 351px) {
+    :is(.potential-table, .owner-table) :is(th, td):not(:first-child) { padding-left: 4px; }
+    .potential-table th:nth-child(n + 2), .owner-table th:nth-child(2) { width: 52px; }
+    .potential-table th:nth-child(4) { width: 64px; }
+    .owner-table th:nth-child(3) { width: 40px; }
+    .owner-table th:nth-child(4) { width: 68px; }
+    /* 글자를 키우면 날짜가 짧은 줄("기간 만료")의 이름이 세 글자씩 끊긴다. 날짜를 아래로 내린다. */
+    .expiration-text { flex-basis: 7.5em; }
+}
 /* 가로로 들어 옆에 둘 자리가 있으면 설명을 목록 옆에 붙여 둔다. 아래에 붙이면 목록을 거의 가린다. */
 @media (max-height: 500px) {
     @container (width >= 728px) {
