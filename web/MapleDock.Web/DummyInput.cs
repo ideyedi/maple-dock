@@ -40,7 +40,7 @@ public sealed class DummyInput
         var received = Stat is null ? null
             : Fragments.DecodeReadable(CharacterResource.Stat, Stat, "stat", []) is { } stat ? DummyState.From(stat, Fragments.DecodeReadable(CharacterResource.ItemEquipment, Gear, "item-equipment", []))
             : new DummyState(null, null, null);
-        return State is { Damage: { AttackPercent: null } damage } ? State with { Damage = damage with { AttackPercent = received?.Damage?.AttackPercent } } : State ?? received;
+        return State?.Fill(received?.Damage?.AttackPercent) ?? received;
     }
 
     /// <summary>적은 것이 모두 읽혔을 때만 있다.</summary>

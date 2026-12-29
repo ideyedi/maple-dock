@@ -151,6 +151,22 @@ public sealed class DummyDamageTests(WebApplicationFactory<Program> factory) : F
         Assert.Contains("잰 값은 1,000억이고, 그 뒤 전투력이 달라져(1000만 → 1234만 5678) 그만큼 고쳤습니다. 20% 이상 달라졌으니", help);
     }
 
+    /// <summary>개요는 장비를 부르지 않는다. 기록에 읽어 둔 공격력%가 있으면 허수딜 기록과 같은 값이 나와야 한다.</summary>
+    [Theory]
+    [InlineData("""{"value":30,"isMagic":true}""", "장비에서 읽은 마력% 30%"), InlineData("""{"value":0,"isMagic":false}""", "장비에서 읽은 공격력% 0%"), InlineData("null", "공격력% 80%로 가정")]
+    public async Task 개요도_기록에_저장한_공격력_퍼센트로_셈한다(string percent, string expected)
+    {
+        var saved = $$"""{"damage":"12조","time":"2분","potions":["honor"],"date":"{{Today}}","state":{"power":12345678,"ignoreDefence":90,"damage":{"attack":1500,"damage":250,"criticalDamage":40,"attackPercent":{{percent}}} } }""";
+        var lines = Lines((await Draw(saved)).Text);
+        Assert.Equal(expected, lines[^1]);
+        var (_, help, _) = await Overview(saved, Fixture("stat"));
+        Assert.Contains($"\n{lines[^2]}\n{expected}\n", help);
+
+        // 받아 둔 장비가 있으면 그것이 새것이다.
+        var (_, text) = await Post("overview", Responses(("stat", Fixture("stat")), ("dummy", saved), ("item-equipment", Gear)));
+        Assert.Contains("\n장비에서 읽은 공격력% 10%\n", text);
+    }
+
     /// <summary>브라우저에 둔 것이 깨져도 개요는 열린다.</summary>
     [Theory]
     [InlineData("null"), InlineData("[]"), InlineData("{}"), InlineData("\"12조\""), InlineData("""{"damage":12}"""), InlineData("""{"damage":"12조","time":"2분"}"""), InlineData("""{"damage":"12조","time":"2분","date":"어제"}""")]
