@@ -33,8 +33,10 @@ let followed;
 let filledWith;
 /** 마지막으로 지운 기록 { label, record }. */
 let removed;
-/** 받지 못한 까닭을 붙인 상태 줄(text)과, 나중에 받으면 그 대신 남길 글(kept). */
+/** 받지 못한 까닭을 붙인 상태 줄(text)과, 받지 못한 것의 이름(name), 나중에 받으면 그 대신 남길 글(kept). */
 let lacked;
+/** 받기를 눌렀다가 받지 못한 것의 이름. */
+let failedName;
 let previewing, working, timer, handlers;
 
 /** onRejectedKey 는 넥슨이 키를 거절했을 때, onOpen 은 개요 보기를 눌렀을 때 그 캐릭터와 열 탭으로 부른다. */
@@ -74,11 +76,6 @@ export function receivedOf({ ocid, label }) {
         const [mine, other] = [received.get(label)?.[name], responseOf(name, ocid)];
         return [name, mine && !isNewer(other, mine) ? mine : other];
     }));
-}
-
-function hasBoth(character) {
-    const responses = receivedOf(character);
-    return Boolean(responses[STAT] && responses[GEAR]);
 }
 
 /** 고른 캐릭터의 기록을 칸에 채운다. 없으면 비운다. */
@@ -147,7 +144,9 @@ function preview(pause = PAUSE) {
     if (isBlank || !chosen) result.replaceChildren();
     if (!chosen) return;
     // 여기나 다른 화면에서 받았으면 까닭은 지난 일이다.
-    if (status.textContent === lacked?.text && hasBoth(chosen)) status.textContent = lacked.kept;
+    const responses = receivedOf(chosen);
+    if (status.textContent === lacked?.text && responses[lacked.name]) status.textContent = lacked.kept;
+    if (responses[failedName]) lack.textContent = "";
     const { signal } = previewing = new AbortController();
     timer = setTimeout(async () => {
         try {
@@ -235,11 +234,13 @@ async function receive({ ocid, label }, names, signal) {
 /** 저장하지 않고 칸마다의 숫자만 본다. */
 const receiveStats = () => work(lack, async (character, signal) => {
     lack.textContent = "";
+    failedName = undefined;
     const { lacking } = await draw(character, written(), signal);
     const failure = await receive(character, lacking, signal);
     // 그사이 다른 캐릭터를 골랐으면 그 화면을 둔다.
     if (character.label !== chosen.label) return;
-    if (failure) lack.textContent = `${failure.name === STAT ? "스탯을" : "장비를"} 받지 못했습니다. ${failure.reason}`;
+    failedName = failure?.name;
+    if (failure) lack.textContent = `${failedName === STAT ? "스탯을" : "장비를"} 받지 못했습니다. ${failure.reason}`;
     preview(0);
 });
 
@@ -264,8 +265,8 @@ const save = () => work(status, async (character, signal) => {
     const note = failure ? ` ${lost} ${failure.reason}` : "";
     const isEdited = JSON.stringify(written()) !== JSON.stringify(entry);
     status.textContent = !isSaved ? "브라우저가 저장을 막아 저장하지 못했습니다." : isEdited ? "저장하는 동안 고친 값은 저장하지 않았습니다. 다시 저장해 주세요." : `저장했습니다.${note}`;
-    // 둘 다 있으면 전에 받은 장비로 셈한 것이라, 다시 열어도 까닭이 그대로다.
-    lacked = isSaved && failure && !isEdited && !hasBoth(character) ? { text: status.textContent, kept: `저장했습니다.${content.state ? "" : ` ${lost}`}` } : undefined;
+    // 전에 받은 것이 있으면 새로 받지 못한 것이라, 다시 열어도 까닭이 그대로다.
+    lacked = isSaved && failure && !isEdited && !receivedOf(character)[failure.name] ? { text: status.textContent, name: failure.name, kept: `저장했습니다.${content.state ? "" : ` ${lost}`}` } : undefined;
     if (isSaved) {
         filledWith = JSON.stringify(record);
         showSaved(record);

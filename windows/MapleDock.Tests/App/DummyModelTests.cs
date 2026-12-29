@@ -221,6 +221,27 @@ public class DummyModelTests : StoreTests
         Assert.Equal((status, null), (screen.Model.Status, screen.Model.Picker.ReceiveText));
     }
 
+    /// <summary>장비가 아직 없어도 오른쪽은 받은 스탯으로 숫자를 보인다. 스탯을 받지 못했다는 까닭이 남으면 어긋난다.</summary>
+    [AvaloniaTheory]
+    [InlineData(true), InlineData(false)]
+    public async Task 받지_못한_스탯만_받아도_까닭을_지운다(bool isHere)
+    {
+        string[] failing = ["stat"];
+        var screen = await OpenScreen(address => Failing(failing)(address));
+        await screen.Show();
+        await screen.Save();
+        Assert.EndsWith(Down, screen.Model.Status);
+        failing = ["item-equipment"];
+        if (isHere) await screen.Model.ReceiveCommand.ExecuteAsync(null);
+        else
+        {
+            await Receive(screen, gear: null);
+            await screen.Show();
+        }
+        Assert.Equal(("저장했습니다. 전투력은 함께 저장하지 못했습니다.", "장비 받기 · 호출 1건"), (screen.Model.Status, screen.Model.Picker.ReceiveText));
+        Assert.Equal(isHere ? "장비를 받지 못했습니다. " + Down : null, screen.Model.Failure);
+    }
+
     [AvaloniaFact]
     public async Task 전에_받은_장비로_셈했으면_다시_열어도_까닭이_남는다()
     {

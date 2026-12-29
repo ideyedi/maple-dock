@@ -23,7 +23,7 @@ const PORTED = [
     ["windows/MapleDock.App/Characters/Shell.axaml", "3648b340c98b390a", "Components/Home.razor, wwwroot/app.css: 사이드바"],
     ["windows/MapleDock.App/Characters/SidebarItem.cs", "7ba0fc394568d6a9", "Components/CharacterPicker.razor, wwwroot/picker.js: 월드와 캐릭터의 이름"],
     ["windows/MapleDock.App/Characters/TabBarFit.cs", "3835669e897cfdd7", "wwwroot/tabs.js: 탭 줄이 줄어드는 차례"],
-    ["windows/MapleDock.App/Dummy/DummyModel.cs", "b39e1e0fe0e6158b", "wwwroot/dummy-damage.js: 받는 규칙과 상태 줄의 글"],
+    ["windows/MapleDock.App/Dummy/DummyModel.cs", "82c8e3922a754ad8", "wwwroot/dummy-damage.js: 받는 규칙과 상태 줄의 글"],
     ["windows/MapleDock.App/Dummy/DummyView.axaml", "3069ec35bcaee5de", "Components/DummyDamagePage.razor, Components/DummyResult.razor, wwwroot/app.css, wwwroot/character.css: 허수딜의 화면"],
     ["windows/MapleDock.App/Dummy/DummyView.axaml.cs", "eeec7f679c25718a", "wwwroot/app.css: 두 칸을 나란히 두는 폭(700)"],
     ["windows/MapleDock.App/Enhancement/EnhancementModel.cs", "7c753a099927c487", "wwwroot/enhancement.js: 강화 통계의 문구와 버튼"],
