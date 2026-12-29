@@ -34,6 +34,7 @@ public class NewsModelTests : StoreTests
 
         app.Main.Selected = app.PageRow(Destination.News);
         var model = Assert.IsType<NewsModel>(app.Main.Detail);
+        // 화면 스레드가 없어 모델과 나란히 돈다. 다 받았는지는 모델이 맨 끝에 적는 조회 시각으로 본다.
         await Until(() => model.FetchedText.Length > 0);
         Assert.Equal(["notice-event", "notice-update", "notice"], Called(server));
         Assert.Equal(["시험 이벤트", "주소 없는 이벤트"], model.Events!.Rows.Select(row => row.Title));
@@ -99,7 +100,7 @@ public class NewsModelTests : StoreTests
         using var isReady = new ManualResetEventSlim();
         var server = new StubTransport(address =>
         {
-            isReady.Wait(TimeSpan.FromSeconds(5), Cancellation);
+            isReady.Wait(Limit, Cancellation);
             return answers[address.Resource()];
         });
         var model = await Model(server);
@@ -216,11 +217,4 @@ public class NewsModelTests : StoreTests
 
     private static List<string> Called(StubTransport server) =>
         [.. server.Requests.Select(request => request.Address.Resource()).Where(name => name.StartsWith("notice", StringComparison.Ordinal))];
-
-    /// <summary>화면 스레드가 없어 모델과 나란히 돈다. 다 받기를 기다릴 때는 모델이 맨 끝에 적는 조회 시각을 본다.</summary>
-    private static async Task Until(Func<bool> condition)
-    {
-        for (var i = 0; i < 300 && !condition(); i++) await Task.Delay(10, Cancellation);
-        Assert.True(condition());
-    }
 }
