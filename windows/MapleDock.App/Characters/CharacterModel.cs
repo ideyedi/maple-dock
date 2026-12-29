@@ -43,7 +43,10 @@ internal sealed record CharacterPageTab(CharacterPage Page, string Title, bool I
     public IBrush IndicatorBrush => IsSelected ? ThemeBrushes.Maple : Brushes.Transparent;
 }
 
-internal sealed record DayValues(GameDate Date, CharacterBasic? Basic, CharacterStat? Stat, ItemEquipment? Equipment);
+internal sealed record DayValues(GameDate Date, CharacterBasic? Basic, CharacterStat? Stat, ItemEquipment? Equipment)
+{
+    public bool IsComplete => (Basic, Stat, Equipment) is (not null, not null, not null);
+}
 
 /// <summary>한 캐릭터의 최신 값과 탭 화면. 저장된 것을 먼저 보여 주고, 없을 때만 저절로 받아 온다(일정은 오래됐을 때도).</summary>
 internal sealed partial class CharacterModel : ObservableObject, IDisposable
@@ -63,6 +66,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private bool isFetchingUnion;
     private List<GameDate> recordedDays = [];
     private Dictionary<GameDate, DayValues> readyDays = [];
+    /// <summary>Day 를 읽은 때의 RecordRevision.</summary>
+    private int dayRevision;
     private bool hasAllSkills;
     private (DateTimeOffset? Oldest, DateTimeOffset? Newest) skillsFetchedAt;
     // 일정을 마지막으로 불러 본 때. 실패해도 창으로 돌아올 때마다 부르지 않게 한다.
@@ -441,6 +446,10 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         BuildPageTabs();
         switch (page)
         {
+            case CharacterPage.Overview or CharacterPage.Equipment when Day is { IsComplete: false } day && dayRevision != store.RecordRevision(ocid):
+                // 기록 탭에서 그날을 마저 받았을 수 있다.
+                await ShowDayAsync(day.Date);
+                break;
             case CharacterPage.Overview:
             case CharacterPage.Equipment when Day is not null:
             case CharacterPage.Scheduler when IsManual:
@@ -638,6 +647,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         }
         await Capture(async () =>
         {
+            dayRevision = store.RecordRevision(ocid);
             recordedDays = [.. (await store.HistoryAsync(ocid, GameDate.FirstRecorded)).Select(record => record.Date)];
             var current = await LoadDayValues(target);
             Day = current;
@@ -663,7 +673,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private async Task<DayValues> LoadDayValues(GameDate date)
     {
         // 덜 받은 날은 그사이 마저 받았을 수 있어 다시 읽는다.
-        if (readyDays.TryGetValue(date, out var ready) && ready is { Basic: not null, Stat: not null, Equipment: not null }) return ready;
+        if (readyDays.TryGetValue(date, out var ready) && ready.IsComplete) return ready;
         return new DayValues(
             date,
             await store.RecordIfCompleteAsync(CharacterResource.Basic, ocid, date),

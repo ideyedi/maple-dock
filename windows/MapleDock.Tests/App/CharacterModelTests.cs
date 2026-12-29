@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia.Headless.XUnit;
 using MapleDock.App.Characters;
 using MapleDock.App.Equipment;
@@ -872,6 +873,19 @@ public class CharacterModelTests : StoreTests
         Assert.Single(Calls(server), "character-state");
     }
 
+    [AvaloniaFact]
+    public async Task 앞선_시계로_불러_본_일정은_시계를_바로잡으면_다시_부른다()
+    {
+        var server = Replying(name => name == "character-state" ? (400, Stub.Error("OPENAPI00009")) : null);
+        var model = await Model(server, Open());
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        // 시계를 돌릴 길이 없어, 불러 본 때를 앞날로 적는다.
+        typeof(CharacterModel).GetField("scheduleTriedAt", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(model, DateTimeOffset.UtcNow.AddMinutes(20));
+        await model.RefreshOldScheduleAsync();
+        Assert.Equal(2, Calls(server).Count(name => name == "character-state"));
+    }
+
     /// <summary>개요와 일정을 몇 분 전에 받아 둔 것으로 한다. 그때가 오늘이 아니면(자정 앞뒤) 시험할 수 없어 null.</summary>
     private static async Task<DateTimeOffset?> SaveToday(SnapshotStore store, int minutesAgo)
     {
@@ -1107,6 +1121,23 @@ public class CharacterModelTests : StoreTests
         Assert.IsType<OverviewModel>(model.PageContent);
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Equipment);
         Assert.IsType<EquipmentModel>(model.PageContent);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(nameof(CharacterPage.Overview), typeof(OverviewModel)), InlineData(nameof(CharacterPage.Equipment), typeof(EquipmentModel))]
+    public async Task 덜_받은_날을_연_채_마저_받고_탭으로_돌아와도_보인다(string page, Type content)
+    {
+        var store = Open();
+        var day = GameDate.Containing(DateTimeOffset.UtcNow.AddDays(-10));
+        await store.SaveRecordAsync(Stub.Utf8(BasicOf(241)), CharacterResource.Basic, "a", day);
+        var model = await Model(Replying(), store);
+        await model.ShowDayAsync(day);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.History);
+        await store.SaveRecordAsync(Stub.Fixture("stat"), CharacterResource.Stat, "a", day);
+        await store.SaveRecordAsync(Stub.Utf8(FullGear), CharacterResource.ItemEquipment, "a", day);
+        await model.SelectPageCommand.ExecuteAsync(Enum.Parse<CharacterPage>(page));
+        Assert.IsType(content, model.PageContent);
+        Assert.True(model.ShowsDayBar);
     }
 
     [AvaloniaFact]
