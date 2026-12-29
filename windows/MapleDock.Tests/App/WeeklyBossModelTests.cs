@@ -255,8 +255,9 @@ public class WeeklyBossModelTests : StoreTests
     public async Task 줄을_누르면_그_캐릭터의_일정이_보스부터_보인다()
     {
         settings.WeeklyBossPicks = ["ocid-1", "ocid-2"];
-        // 일일 콘텐츠가 길어 보스가 첫 화면에 없는 캐릭터.
-        answers["ocid-2"] = (200, $$"""{"daily_contents":[{{string.Join(",", Enumerable.Range(0, 60).Select(index => $$"""{"content_name":"시험 {{index}}","now_count":0,"max_count":1}"""))}}],{{Two[1..]}}""");
+        // 일일 콘텐츠가 길어 보스가 첫 화면에 없고, 보스도 많아 제목이 위까지 올라오는 캐릭터.
+        var bosses = string.Concat(Enumerable.Repeat("""{"content_name":"시험 월간 보스","difficulty":"hard","cycle":"bossMonthly","complete_flag":"false"},""", 9));
+        answers["ocid-2"] = (200, $$"""{"daily_contents":[{{string.Join(",", Enumerable.Range(0, 60).Select(index => $$"""{"content_name":"시험 {{index}}","now_count":0,"max_count":1}"""))}}],{{Two.Replace("[", "[" + bosses)[1..]}}""");
         var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server, settings);
         var window = new MainWindow { DataContext = app.Main, Width = 1040, Height = 700 };
         window.Show();

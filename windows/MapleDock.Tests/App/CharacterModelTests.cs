@@ -105,6 +105,27 @@ public class CharacterModelTests : StoreTests
         Assert.Equal(!leaves, ((SchedulerModel)model.PageContent).IsToBosses);
     }
 
+    [AvaloniaFact]
+    public async Task 펼친_물약_칸은_새로고침하거나_다른_탭에_다녀와도_남는다()
+    {
+        var store = Open();
+        var model = await Model(Replying(name => name == "character-state" ? (200, Boss) : null), store);
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        var before = Section();
+        Assert.False(before.ShowsPotions);
+        before.ShowsPotions = true;
+        await store.SaveLatestAsync(Stub.Utf8(Boss), CharacterResource.Scheduler, "a", DateTimeOffset.UtcNow.AddMinutes(1));
+        await model.RefreshCommand.ExecuteAsync(null);
+        Assert.NotSame(before, Section());
+        Assert.True(Section().ShowsPotions);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Equipment);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        Assert.True(Section().ShowsPotions);
+
+        SchedulerSectionModel Section() => Assert.IsType<SchedulerModel>(model.PageContent).Sections.Single(section => section.ShowsBossFilters);
+    }
+
     /// <summary>저장된 빈 일정을 읽은 것만으로는 그만두지 않는다. 다시 받아도 비었을 때 그만둔다.</summary>
     [AvaloniaTheory]
     [InlineData(false), InlineData(true)]

@@ -86,6 +86,9 @@ public class ScreenCaptures : StoreTests
             app.Main.ShowScheduleCommand.Execute(model.Ocid);
             await Settle();
             Save(window, folder, $"{prefix}-bosses");
+            window.GetVisualDescendants().OfType<ToggleButton>().Single(toggle => toggle.IsEffectivelyVisible && toggle.Name == "PotionToggle").IsChecked = true;
+            await Settle();
+            Save(window, folder, $"{prefix}-bosses-potions");
         }
 
         // 유니온은 세팅의 맨 아래에 있고 버튼을 눌러야 받는다.

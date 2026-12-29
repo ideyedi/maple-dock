@@ -27,7 +27,7 @@
 웹을 맡은 쪽에 (2026-12-24):
 
 - **일정 탭이 바뀌었다:** 보스 칸이 얼굴 그림이 있는 프로필 모양이 되고(`Shared/BossArt.cs`, `SchedulerView.axaml`), "남은 보스" 필터가 생겼다.
-- **보스컷의 물약을 하나씩 고른다(2026-12-26):** 데스크톱과 웹의 일정 탭에 있다. 셈(`Potion`)과 문구(`BossCutText.PotionRules`, `PotionSource`)는 Core 에 있다. 웹의 켜고 끄는 규칙은 `scheduler.js` 에 옮겨 적었고, 물약의 그림은 데스크톱의 `Assets/Potion` 을 함께 싣는다([web-tabs/scheduler.md](web-tabs/scheduler.md#물약-고르기-2026-12-26)). 2026-12-29 부터 둘 다 그림 칸에 물약마다의 증가율을 적고, 저절로 꺼진 물약을 알린다. 알리는 글은 데스크톱의 `SchedulerModel` 과 웹의 `scheduler.js` 에 따로 있어 함께 고친다.
+- **보스컷의 물약을 하나씩 고른다(2026-12-26):** 데스크톱과 웹의 일정 탭에 있다. 셈(`Potion`)과 문구(`BossCutText.PotionRules`, `PotionSource`)는 Core 에 있다. 웹의 켜고 끄는 규칙은 `scheduler.js` 에 옮겨 적었고, 물약의 그림은 데스크톱의 `Assets/Potion` 을 함께 싣는다([web-tabs/scheduler.md](web-tabs/scheduler.md#물약-고르기-2026-12-26)). 2026-12-29 부터 둘 다 그림 칸에 물약마다의 증가율을 적고, 저절로 꺼진 물약을 알린다. 알리는 글은 데스크톱의 `SchedulerModel` 과 웹의 `scheduler.js` 에 따로 있어 함께 고친다. 고르는 칸은 데스크톱도 웹처럼 접어 둔다(2026-12-29 사용자 결정).
 - **보스컷의 물약 표를 고쳤다(2026-12-28):** 길드의 축복을 빼고 VIP 버프와 콜렉터의 영약을 더했다. 고급 보스 킬러, 고급 관통, 고급 대영웅은 셋 가운데 하나만 켜진다. Core 의 표라 데스크톱도 함께 바뀐다.
 - **비약 줄을 다시 봐야 한다:** 2027-01-21 에 전문기술 개편이 예고되어 있다. 별 물약과 비약을 둘까지 쓰는 규칙(`Potion.Slots`)과 비약의 값이 바뀔 수 있다.
 - **장비 상세에 추가옵션이 몇급인지 적는다(2026-12-27):** 셈과 문구는 Core 의 `AdditionalGrade` 에 있고 데스크톱과 웹에 함께 넣었다. 새 직업이 생기면 `MapleImage.Jobs` 와 함께 주스탯을 더한다. 빠지면 `AdditionalGradeTests` 가 알린다.
