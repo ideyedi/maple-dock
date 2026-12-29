@@ -250,11 +250,20 @@
                               </ItemsControl.ItemTemplate>
                             </ItemsControl>
                           </Grid>
-                          <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="10" IsVisible="{Binding Cut.Rate, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
-                            <TextBlock Classes="muted" FontSize="12" Text="배율" />
-                            <TextBlock Grid.Column="1" Classes="number" FontSize="12" Text="{Binding Cut.Rate}" />
-                            <TextBlock Grid.Column="2" Classes="muted" FontSize="11" Text="{Binding Cut.RateParts}" VerticalAlignment="Center" />
-                          </Grid>
+                          <ItemsControl ItemsSource="{Binding Cut.Rates}" IsVisible="{Binding Cut.HasRates, FallbackValue=False}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate><StackPanel Spacing="3" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="bosses:BossCutRate">
+                                <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="10">
+                                  <TextBlock Classes="muted" FontSize="12" Text="{Binding Label}" />
+                                  <TextBlock Grid.Column="1" Classes="number" FontSize="12" Text="{Binding Text}" />
+                                  <TextBlock Grid.Column="2" Classes="muted" FontSize="11" Text="{Binding Parts}" VerticalAlignment="Center" />
+                                </Grid>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
                           <ItemsControl ItemsSource="{Binding Cut.Rows}" IsVisible="{Binding Cut.HasRows, FallbackValue=False}">
                             <ItemsControl.ItemsPanel>
                               <ItemsPanelTemplate><StackPanel Spacing="3" /></ItemsPanelTemplate>

@@ -28,7 +28,7 @@ public enum BossCaution
 
 /// <param name="Name">스케줄러 응답에 오는 이름.</param>
 /// <param name="Difficulty">스케줄러 응답에 오는 영어 난이도.</param>
-/// <param name="Note">HP 로만 셈하면 실제보다 짧게 나오는 까닭. 없으면 null.</param>
+/// <param name="Note">셈한 값이 실제와 다를 수 있는 이 보스만의 까닭. 없으면 null.</param>
 /// <param name="Clears">식을 맞추는 데 쓴 솔로 클리어 기록의 수. 0 이면 식으로만 셈한 것이다.</param>
 /// <param name="Pace">실제 기록이 식보다 몇 배 걸렸는지.</param>
 public sealed record Boss(
