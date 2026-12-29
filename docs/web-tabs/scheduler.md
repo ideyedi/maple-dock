@@ -38,7 +38,7 @@
 `POST /fragments/scheduler`. 돌려주는 것은 `<div class="page-content" data-page="scheduler">` 다.
 
 ```json
-{ "basic": {}, "scheduler": {}, "stat": {}, "stat-fetched-at": "2026-12-24T08:30:00.000Z", "ability": {} }
+{ "basic": {}, "scheduler": {}, "stat": {}, "stat-fetched-at": "2026-12-24T08:30:00.000Z", "ability": {}, "item-equipment": {} }
 ```
 
 `stat-fetched-at` 은 브라우저가 스탯을 받은 시각이고, 나머지는 넥슨 응답 원문이다.
@@ -53,6 +53,7 @@
 | `stat` 이 없거나 풀리지 않음, `CombatState.From` 이 null | 보스컷 없이 일정만 그린다 |
 | `stat` 은 있는데 시각이 없거나 읽을 수 없음 | 400 |
 | `ability` 가 없거나 풀리지 않음 | 사냥 세팅 글 없이 그린다 |
+| `item-equipment` 가 없거나 풀리지 않음 | 물약을 공격력% 80% 로 가정해 셈하고 그렇게 적는다 |
 
 - `stat` 의 `{}` 는 Core 에서 `JsonException` 이다. 조각 전체를 400 으로 돌리면 접속하지 않은 캐릭터의 일정을 볼 수 없으므로 스탯만 버린다. 공용의 `DecodeReadable` 을 쓰고 이름을 `data-unreadable` 에 적는다.
 - `BossCutModel` 은 넘긴 시각을 시간대 그대로 적는다(`Basis`). **한국 시각으로 바꿔 넘긴다.** `ToOffset` 은 9999년 끝에서 오류를 던지므로 그런 값은 400 으로 막는다.
@@ -296,7 +297,7 @@ export function dueResponses(times, triedAt, now, { isOpening }) {
 
 ```js
     // 조회 시각은 일정을 받은 시각이다. 셋 가운데 가장 오래된 것이 아니다.
-    scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], extras: ["ability"], dated: ["scheduler"] },
+    scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], extras: ["ability", "item-equipment"], dated: ["scheduler"] },
 ```
 
 - `update` 는 조회 시각을 `dated` 에서, 없으면 `calls` 에서 센다.
@@ -389,5 +390,9 @@ export function dueResponses(times, triedAt, now, { isOpening }) {
 - 켠 물약의 이름은 `localStorage` 의 `potions` 에 켠 차례대로 두고 모든 캐릭터가 함께 쓴다. 없거나 깨졌으면 흙도핑이다. 저장하지 못하면 창을 닫을 때까지만 남는다. 다른 캐릭터에서 바꾸고 돌아오면 받아 둔 일정도 다시 셈한다. 키 지우기를 누르면 지운다.
 - 조각에 `potions` 로 함께 보내고 셈은 서버가 한다. 모르는 이름은 버린다. 보내지 않으면(앞 배포의 화면) 고르는 칸 없이 흙도핑으로 그린다. 공격력이나 크뎀을 읽지 못해도 같다.
 - 켜고 끄는 규칙(`fitPotions`, `togglePotion`)만 브라우저에 옮겨 적었다. 저장한 것을 읽을 때도 거쳐, 없어진 물약이나 지금은 함께 쓸 수 없는 것은 켜지지 않는다. 누르면 바로 표시가 바뀌고 숫자가 뒤따른다. 함께 쓸 수 없는 묶음과 자리는 서버가 `data-kinds`, `data-slot` 으로 준다. 처음 켜진 것과 자리의 수가 Core 와 같은지는 `SchedulerTests` 가 본다.
+- 물약마다 그림과, 그 물약 하나만 먹었을 때의 증가율(20분 평균)을 적는다. 방무만 올리는 것은 숫자 대신 "보스마다 다름"이다. 그림은 넥슨의 주소(`MapleImage.Potion`)이고, 주소가 없는 넷은 데스크톱의 `Assets/Potion` 을 함께 싣는다. 받지 못하면 이름의 첫 글자가 나온다.
+- 장비나 만료 탭에서 받아 둔 장비가 있으면 거기서 읽은 공격력%로 셈한다. 이 탭에서 새로 부르지는 않는다.
+- 함께 먹을 수 없거나 자리가 모자라 저절로 꺼진 물약은 이름과 까닭을 칸 아래에 적는다(`turnedOff`).
+- 고르는 칸(`PotionPicker.razor`)은 허수딜 기록과 함께 쓴다. 허수딜에서는 첫 화면이 커지지 않게 조각(`DummyResult.razor`)에 담아 준다.
 - 받은 조각에서 합계와 칸의 결과, 툴팁, "해볼 만"만 옮긴다. 얼굴과 초점, 스크롤, 고른 필터가 그대로다. 넥슨은 부르지 않는다.
 - 빠르게 여러 번 누르면 마지막 것만 쓴다. 서버에 닿지 못하면 켠 것을 앞으로 되돌리고 합계 자리에 까닭을 적는다.
