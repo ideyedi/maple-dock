@@ -1,5 +1,6 @@
 using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
 
 namespace MapleDock.Tests;
 
@@ -72,6 +73,14 @@ public class PotionTests
     [InlineData("", 1)]
     public void 물약_하나의_효과(string id, double expected) => Assert.Equal(expected, Potion.Gain(Potion.Of([id]), Stats, 20), 9);
 
+    [Theory]
+    [InlineData("honor", 25d, 1 + 60 * 1.25 / 8000), InlineData("honor", 0d, 1 + 60 / 8000d)]
+    [InlineData("seiram", 25d, 1 + 0.75 * ((1 + 30 * 1.25 / 8000) * (1 + 10 / 125d) * (1 + 10 / 540d) * (1 + 8 / 235d) - 1))]
+    // 공격력% 는 공마에만 걸린다.
+    [InlineData("red-star", 25d, 1 + 20 / 540d)]
+    public void 장비에서_읽은_공격력_퍼센트로_셈한다(string id, double percent, double expected) =>
+        Assert.Equal(expected, Potion.Gain(Potion.Of([id]), Stats with { AttackPercent = new(percent, false) }, 20), 9);
+
     [Fact]
     public void 짧은_물약이_끝난_뒤에는_나머지만_남는다()
     {
@@ -119,6 +128,73 @@ public class PotionTests
         var basic = new CharacterBasic("-", "-", "-", 285, null, null, null, null);
         Assert.Equal(Stats, CombatState.From(basic, new(stats))!.Damage);
         Assert.All(stats[4..], missing => Assert.Null(CombatState.From(basic, new([.. stats.Where(stat => stat != missing)]))!.Damage));
+    }
+
+    [Fact]
+    public void 장비의_잠재능력과_에디셔널과_소울에서_직업이_쓰는_쪽의_퍼센트만_더한다()
+    {
+        const string gear = """
+            {"item_equipment":[
+                {"item_equipment_slot":"무기","item_name":"가","potential_option_grade":"유니크","potential_option_1":"공격력 +5%","potential_option_2":"마력 +7%","potential_option_3":"몬스터 방어율 무시 +30%",
+                 "additional_potential_option_grade":"유니크","additional_potential_option_1":"공격력 +4%","additional_potential_option_2":"공격력 +11","additional_potential_option_3":"캐릭터 기준 9레벨 당 공격력 +1",
+                 "soul_name":"소울","soul_option":"공격력 +3%","soul_potential_grade":"레어","soul_potential_option_1":"공격력 +2%","soul_potential_option_2":"마력 +1%"},
+                {"item_equipment_slot":"모자","item_name":"나","potential_option_grade":"레어","potential_option_1":"보스 몬스터 데미지 +40%","potential_option_2":"공격력 +1%",
+                 "additional_potential_option_grade":"레어","additional_potential_option_1":"데미지 +12%","additional_potential_option_2":"올스탯 +6%"},
+                {"item_equipment_slot":"상의","item_name":"봉인","potential_option_flag":"true","potential_option_grade":"레어","potential_option_1":"공격력 +50%",
+                 "additional_potential_option_flag":"true","additional_potential_option_grade":"레어","additional_potential_option_1":"마력 +50%"}],
+             "item_equipment_preset_2":[{"item_equipment_slot":"무기","item_name":"다","potential_option_grade":"레어","potential_option_1":"공격력 +90%"}]}
+            """;
+        Assert.Equal(new GearAttackPercent(15, false), Read(gear, attack: 5000, magic: 1000));
+        Assert.Equal(new GearAttackPercent(8, true), Read(gear, attack: 1000, magic: 5000));
+
+        // 붙은 것이 없으면 0% 이고, 장비가 없거나 비어 왔으면 모르는 것이다.
+        Assert.Equal(new GearAttackPercent(0, false), Read("""{"item_equipment":[{"item_equipment_slot":"모자","item_name":"가"}]}""", 5000, 1000));
+        Assert.Null(Read("""{"item_equipment":[]}""", 5000, 1000));
+        Assert.Null(Read(null, 5000, 1000));
+
+        static GearAttackPercent? Read(string? gear, int attack, int magic)
+        {
+            var stat = new CharacterStat([new("공격력", $"{attack}"), new("마력", $"{magic}"), new("데미지", "0"), new("보스 몬스터 데미지", "0"), new("크리티컬 데미지", "0")]);
+            return DummyState.From(stat, gear is null ? null : Endpoint.Character(CharacterResource.ItemEquipment, "a").Decode(Stub.Utf8(gear))).Damage!.AttackPercent;
+        }
+    }
+
+    [Fact]
+    public void 물약_하나의_숫자는_그것만_켰을_때의_합계와_같다()
+    {
+        var model = new BossCutModel(BossTable.Current, Strong, "비숍", default, default);
+        Assert.All(Potion.All.Where(potion => !potion.OnlyIgnoresDefence), potion =>
+        {
+            var gain = model.With(Potion.Of(Potion.Cheap)).GainOf(potion)!;
+            Assert.True(gain.IsCounted);
+            Assert.StartsWith($"내 도핑: 데미지 약 {gain.Text} (20분 평균)", model.With([potion]).PotionText);
+        });
+        Assert.All(Potion.Of(["blue-star"]).Concat(Potion.Of(["penetration"])), potion => Assert.Equal(new PotionGain("보스마다 다름", false), model.GainOf(potion)));
+        Assert.Equal("숫자는 그 물약 하나만 먹었을 때 늘어나는 데미지의 20분 평균입니다. 방무는 보스마다 효과가 달라 보스 칸에만 반영합니다.", model.GainNote);
+    }
+
+    /// <summary>출처는 docs/design.md 의 "보스컷"에 물약마다 적어 두었다.</summary>
+    [Fact]
+    public void 넥슨_공식_글에서_수치를_찾지_못한_물약만_따로_밝힌다()
+    {
+        var line = Assert.Single(BossCutText.PotionSource.Split(". "), line => line.Contains("넥슨 공식 글에서 수치를 찾지 못해"));
+        Assert.Equal(["VIP 버프", "고급 무기 제련"], Potion.All.Select(potion => potion.Name).Where(line.Contains));
+        Assert.Contains(line, DummyDoping.PotionSource);
+    }
+
+    [Fact]
+    public void 보스컷에_쓴_공격력_퍼센트가_어디서_났는지_적는다()
+    {
+        Assert.Equal("공격력% 80%로 가정", Text(Stats));
+        Assert.Equal("장비에서 읽은 공격력% 0%", Text(Stats with { AttackPercent = new(0, false) }));
+        Assert.Equal("장비에서 읽은 마력% 45%", Text(Stats with { AttackPercent = new(45, true) }));
+        Assert.Null(Text(null));
+        Assert.Null(Model(null).GainOf(Potion.All[0]));
+        // 가정했을 때만 어떻게 하면 읽는지 알린다.
+        Assert.Equal(("장비 탭을 열면 장비에서 읽어 다시 계산합니다.", null, null), (Model(Stats).GearHint, Model(Stats with { AttackPercent = new(0, false) }).GearHint, Model(null).GearHint));
+
+        static BossCutModel Model(DamageStats? stats) => new(BossTable.Current, Strong with { Damage = stats }, "비숍", default, default);
+        static string? Text(DamageStats? stats) => Model(stats).AttackPercentText;
     }
 
     [Fact]

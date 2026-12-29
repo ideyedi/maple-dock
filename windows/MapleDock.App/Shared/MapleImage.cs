@@ -2,7 +2,7 @@ using Avalonia;
 
 namespace MapleDock.App.Shared;
 
-/// <summary>메이플스토리 홈페이지가 쓰는 월드·직업 그림. Open API 가 주지 않아 주소로만 불러오고, 파일은 앱에 넣지 않는다.</summary>
+/// <summary>메이플스토리 홈페이지가 쓰는 월드·직업 그림과 물약 그림. Open API 가 주지 않아 주소로 불러오고, 주소가 없는 물약만 앱에 파일로 둔다.</summary>
 internal static class MapleImage
 {
     private static readonly Dictionary<string, int> Worlds = new()
@@ -35,6 +35,17 @@ internal static class MapleImage
 
     /// <summary>홈페이지의 직업 소개와 4차 전직 이름이 다른 직업.</summary>
     private static readonly Dictionary<string, string> JobAliases = new() { ["듀얼블레이더"] = "듀얼블레이드", ["캐논마스터"] = "캐논슈터" };
+
+    /// <summary>익스트림은 레드와 블루 가운데 레드다.</summary>
+    private static readonly Dictionary<string, string> Potions = new()
+    {
+        ["extreme"] = "item/icon/KHPAIGME", ["union"] = "item/icon/KHPAIBIB", ["mashur"] = "item/icon/KAOAKHLG", ["mvp"] = "item/icon/KHPAICKF", ["vip"] = "item/icon/KHPAPGIC",
+        ["red-star"] = "item/icon/KHPCICGG", ["blue-star"] = "item/icon/KHPCICGH", ["gold-star"] = "item/icon/KHPCICGC", ["legend"] = "item/icon/KHPCICMH",
+        ["boss-killer"] = "item/icon/KHPCICHH", ["penetration"] = "item/icon/KHPCICHJ", ["great-hero"] = "item/icon/KHPCICHG", ["whetstone"] = "skill/icon/KFHCLHMCKD",
+    };
+
+    /// <summary>물약의 투명 그림(33×33 아래). 주소가 없으면 null 이고, 그 그림은 `Assets/Potion/{id}.png` 에 있다.</summary>
+    public static Uri? Potion(string id) => Potions.TryGetValue(id, out var path) ? new Uri($"https://open.api.nexon.com/static/maplestory/{path}") : null;
 
     /// <summary>모르는 월드면 null.</summary>
     public static Uri? World(string name)

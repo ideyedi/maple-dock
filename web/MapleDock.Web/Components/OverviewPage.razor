@@ -4,7 +4,7 @@
     var expirations = Gear is null && Pets is null && Cash is null ? null : ExpirationItem.Collect(Gear, Pets, Cash);
     var power = Stat?.CombatPower;
     var (dps, help) = IsPast ? default
-        : Dummy is { } dummy ? (dummy.Model.LineText(dummy.Day, power, GameDate.Containing(DateTimeOffset.UtcNow)), dummy.Model.Help(power, new DummyDoping(dummy.Potions, Stat is null ? null : DummyState.From(Stat))))
+        : Dummy is { } dummy ? (dummy.Model.LineText(dummy.Day, power, GameDate.Containing(DateTimeOffset.UtcNow)), dummy.Model.Help(power, new DummyDoping(dummy.Potions, Stat is null ? null : DummyState.From(Stat, Gear).Fill(dummy.AttackPercent))))
         : (BossCutModel.DpsText(power), BossCutText.Dps);
     var diagnostics = IsPast ? [] : DiagnosticItem.Evaluate(Basic, Gear, Symbols, HexaMatrix, expirations, Scheduler,
         DiagnosticItem.Missing(Gear, Pets, Cash, Symbols, HexaMatrix, Scheduler, hasSchedule: !IsAdded));
@@ -96,9 +96,9 @@
 
     /// <param name="Day">측정한 날.</param>
     /// <param name="Potions">지금 켠 물약.</param>
-    public sealed record Measured(DummyDamageModel Model, GameDate Day, IReadOnlyList<Potion> Potions);
+    public sealed record Measured(DummyDamageModel Model, GameDate Day, IReadOnlyList<Potion> Potions, GearAttackPercent? AttackPercent);
 
-    /// <summary>장비 탭을 열어 받은 것. 점검과 요약에만 쓴다.</summary>
+    /// <summary>장비 탭을 열어 받은 것. 점검과 요약, 도핑의 공격력%에만 쓴다.</summary>
     [Parameter]
     public ItemEquipment? Gear { get; set; }
 

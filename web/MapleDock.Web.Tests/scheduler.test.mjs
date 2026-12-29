@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { koreanDay } from "../MapleDock.Web/wwwroot/nexon.js";
-import { arrange, dueResponses, fitPotions, isSameBossWeek, readFilter, readPotions, saveFilter, togglePotion } from "../MapleDock.Web/wwwroot/scheduler.js";
+import { arrange, dueResponses, fitPotions, isSameBossWeek, readFilter, readPotions, saveFilter, togglePotion, turnedOff } from "../MapleDock.Web/wwwroot/scheduler.js";
 
 const entry = (name, change) => ({ name, cycle: "bossWeekly", isRegistered: true, isDone: false, isRemaining: true, isWorth: false, ...change });
 const entries = [
@@ -151,6 +151,15 @@ test("앞 배포에서 저장한 것도 지금 규칙에 맞는 것만 남는다
 test("자리는 둘이고 셋째를 켜면 먼저 켠 것이 꺼진다", () => {
     assert.deepEqual(toggled("red", "hero", "free", "stone"), ["hero", "free", "stone"]);
     assert.deepEqual(togglePotion(["없어진 물약", "free"], "red", potions), ["free", "red"]);
+});
+
+test("저절로 꺼진 물약과 까닭을 알린다", () => {
+    assert.deepEqual(turnedOff(["red", "legend"], "blue", potions), { ids: ["red"], reason: "함께 먹을 수 없어 꺼졌습니다" });
+    assert.deepEqual(turnedOff(["red", "hero"], "killer", potions), { ids: ["red", "hero"], reason: "함께 먹을 수 없어 꺼졌습니다" });
+    assert.deepEqual(turnedOff(["red", "hero"], "stone", potions), { ids: ["red"], reason: "둘까지라 먼저 고른 것이 꺼졌습니다" });
+    // 스스로 끈 것과 자리가 남은 것은 알리지 않는다.
+    assert.equal(turnedOff(["red", "hero"], "red", potions), undefined);
+    assert.equal(turnedOff(["red"], "hero", potions), undefined);
 });
 
 test("저장한 물약이 없거나 깨졌으면 흙도핑이다", () => {

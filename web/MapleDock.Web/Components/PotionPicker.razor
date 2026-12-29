@@ -1,8 +1,17 @@
+@using MapleDock.App.Shared
 @using MapleDock.Core.Bosses
-@* 물약을 켜고 끄는 칸. 동작은 scheduler.js 의 watchPicker 가 한다. *@
+@* 물약을 켜고 끄는 칸. 동작은 scheduler.js 의 watchPicker 가 한다. 스탯에 따라 달라지는 곳에는 data-live 를 달아 dummy-damage.js 가 그곳만 바꾸고, 셈하지 못하면 거기 적어 둔 글만 남긴다. *@
 <div class="choices">
     <button type="button" class="choice" data-pick="cheap" title="세이람의 영약, 익스트림 레드·블루, 반짝이는 빨간별만 켭니다">흙도핑</button>
     <button type="button" class="choice" data-pick="none">모두 끄기</button>
+</div>
+<div class="potion-note secondary" data-live="">
+    <p>@Note</p>
+    @if (Basis is not null)
+    {
+        <p class="number">@Basis</p>
+    }
+    @ChildContent
 </div>
 @foreach (var (title, takesSlot) in new[] { ("따로 쓰는 것", false), ("별 물약 · 비약 · 무기 제련 (합쳐서 둘까지)", true) })
 {
@@ -11,18 +20,53 @@
         <div class="potion-list">
             @foreach (var potion in Potion.All.Where(potion => potion.TakesSlot == takesSlot))
             {
-                <label class="check"><input type="checkbox" data-potion="@potion.Id" data-kinds="@string.Join(' ', potion.Kinds)" data-slot="@takesSlot" checked="@Picked.Contains(potion)">@potion.Name <span class="muted">@potion.Effect</span></label>
+                var gain = Gain(potion);
+                <label class="potion">
+                    <input type="checkbox" data-potion="@potion.Id" data-kinds="@string.Join(' ', potion.Kinds)" data-slot="@takesSlot" checked="@Picked.Contains(potion)">
+                    @* 그림을 받지 못하면 watchPicker 가 빼서 글자가 보인다. *@
+                    <span class="potion-art secondary"><span aria-hidden="true">@Letter(potion.Name)</span><img src="@(NexonImage.Address(MapleImage.Potion(potion.Id)) ?? Assets[$"potion/{potion.Id}.png"])" alt="" loading="lazy"><LineIcon Name="CheckIcon" /></span>
+                    <span class="potion-text">
+                        <span class="potion-name">@potion.Name</span>
+                        <span class="secondary" data-live="@potion.Effect">
+                            @if (gain is { IsCounted: true })
+                            {
+                                <strong class="number">@gain.Text</strong>
+                            }
+                            @potion.Effect@(gain is { IsCounted: false } ? $" · {gain.Text}" : "")
+                        </span>
+                    </span>
+                </label>
             }
         </div>
     </div>
 }
+<p class="potion-notice secondary" role="status"></p>
 <p class="muted">@Rules</p>
 
 @code {
+    /// <summary>칸마다의 숫자가 무엇인지, 없으면 왜 없는지.</summary>
+    [Parameter, EditorRequired]
+    public required string Note { get; set; }
+
+    /// <summary>셈에 쓴 공격력%. 스탯을 모르면 null.</summary>
+    [Parameter, EditorRequired]
+    public required string? Basis { get; set; }
+
+    /// <summary>그 물약 하나만 먹었을 때 늘어나는 정도. 스탯을 모르면 null 을 돌려준다.</summary>
+    [Parameter, EditorRequired]
+    public required Func<Potion, PotionGain?> Gain { get; set; }
+
     /// <summary>함께 고를 수 있는 것과 셈하는 법.</summary>
     [Parameter, EditorRequired]
     public required string Rules { get; set; }
 
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<Potion> Picked { get; set; }
+
+    /// <summary>공격력% 옆에 둘 것.</summary>
     [Parameter]
-    public IReadOnlyList<Potion> Picked { get; set; } = [];
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>앞말을 떼지 않으면 "반"과 "고"가 여럿이라 가리지 못한다.</summary>
+    private static string Letter(string name) => name.Replace("반짝이는 ", "").Replace("고급 ", "")[..1];
 }

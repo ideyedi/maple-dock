@@ -285,7 +285,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Hexa => (HexaMatrix?.FetchedAt, HexaStat?.FetchedAt),
         CharacterPage.Loadout => (HyperStat?.FetchedAt, Ability?.FetchedAt, SetEffect?.FetchedAt, Union?.FetchedAt, UnionRaider?.FetchedAt, UnionArtifact?.FetchedAt, UnionChampion?.FetchedAt, isFetchingUnion),
         CharacterPage.Expiration => ExpirationKey,
-        CharacterPage.Scheduler => (ShownScheduler?.FetchedAt, Basic?.FetchedAt, Stat?.FetchedAt, Ability?.FetchedAt),
+        CharacterPage.Scheduler => (ShownScheduler?.FetchedAt, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Ability?.FetchedAt),
         _ => ActivePage,
     };
 
@@ -661,8 +661,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     private Task ReadExpiration() => ReadTogether(ExpirationReads);
 
-    /// <summary>어빌리티는 보스컷에 한 줄 적는 데만 쓰므로 받아 둔 것만 읽는다.</summary>
-    private Task ReadSchedulerPage() => ReadTogether(SchedulerRead, AbilityRead, BasicRead, StatRead);
+    /// <summary>어빌리티는 보스컷에 한 줄 적는 데만, 장비는 물약에 쓰는 공격력% 에만 쓰므로 받아 둔 것만 읽는다. 장비는 없어도 셈하므로 읽지 못해도 알리지 않는다.</summary>
+    private Task ReadSchedulerPage() => ReadTogether(SchedulerRead, AbilityRead, BasicRead, StatRead, Leniently(EquipmentRead));
 
     private SavedRead BasicRead => Read(CharacterResource.Basic, value => Basic = value);
     private SavedRead StatRead => Read(CharacterResource.Stat, value => Stat = value);
@@ -768,7 +768,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     /// <summary>지난 날짜를 골랐어도 일정은 오늘 것이라 최신 스탯으로 견준다.</summary>
     private BossCutModel? BossCut() =>
-        CombatState.From(Basic?.Value, Stat?.Value) is { } state ? new BossCutModel(BossTable.Current, state, Basic!.Value.Job, Stat!.FetchedAt.ToLocalTime(), GameDate.Containing(DateTimeOffset.UtcNow)) : null;
+        CombatState.From(Basic?.Value, Stat?.Value, Equipment?.Value) is { } state ? new BossCutModel(BossTable.Current, state, Basic!.Value.Job, Stat!.FetchedAt.ToLocalTime(), GameDate.Containing(DateTimeOffset.UtcNow)) : null;
 
     private async Task ReadSkills()
     {

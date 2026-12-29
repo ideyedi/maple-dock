@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Avalonia.Platform;
 using MapleDock.App.Characters;
 using MapleDock.App.Shared;
+using MapleDock.Core.Bosses;
 
 namespace MapleDock.Tests.App;
 
@@ -42,6 +44,11 @@ public class AssetTests
         Assert.Null(MapleImage.JobIllustration(job));
         Assert.Equal(JobBranch.Unknown, MapleImage.Branch(job));
     }
+
+    /// <summary>넥슨 주소가 있으면 주소로 부르고, 없는 것만 파일로 둔다.</summary>
+    [AvaloniaFact]
+    public void 물약마다_그림이_주소나_파일_하나로_있다() => Assert.All(Potion.All, potion =>
+        Assert.True(MapleImage.Potion(potion.Id) is null == AssetLoader.Exists(new Uri($"avares://MapleDock/Assets/Potion/{potion.Id}.png")), potion.Name));
 
     [AvaloniaFact]
     public void 앱에_넣은_메뉴_그림이_모두_읽힌다()

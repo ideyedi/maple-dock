@@ -4,12 +4,15 @@ using Avalonia.Platform;
 
 namespace MapleDock.App.Shared;
 
-/// <summary>앱에 넣은 그림(Assets). 게임 그림은 넣지 않고 주소로만 부른다(<see cref="MapleImage"/>).</summary>
+/// <summary>앱에 넣은 그림(Assets). 게임 그림은 주소로 부르고(<see cref="MapleImage"/>), 주소가 없는 물약만 넣는다.</summary>
 internal static class AppAssets
 {
     private static readonly ConcurrentDictionary<string, Bitmap> Loaded = new();
 
     public static Bitmap Menu(string name) => Load($"Menu/{name}.png");
+
+    /// <summary>주소가 없는 물약(<see cref="MapleImage.Potion"/> 이 null)의 그림.</summary>
+    public static Bitmap Potion(string id) => Load($"Potion/{id}.png");
 
     public static Bitmap? Empty(GuideArt art) => art switch
     {

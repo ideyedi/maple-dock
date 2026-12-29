@@ -1,5 +1,5 @@
-// 허수딜 기록 화면. 적은 것을 읽고 셈하는 것은 서버(DummyResult.razor)가 한다. 서버에는 적은 것과 스탯만 보내고 누구의 것인지는 보내지 않는다.
-import { addressOf, statOf as statInTab } from "./character.js";
+// 허수딜 기록 화면. 적은 것을 읽고 셈하는 것은 서버(DummyResult.razor)가 한다. 서버에는 적은 것과 스탯, 장비만 보내고 누구의 것인지는 보내지 않는다.
+import { addressOf, responseOf } from "./character.js";
 import { arrange } from "./choices.js";
 import { dummyOf, saveDummy, STORED } from "./dummies.js";
 import { render } from "./fragments.js";
@@ -9,22 +9,29 @@ import { POTIONS, readPotions, savePotions, watchPicker } from "./scheduler.js";
 
 /** 적는 동안 서버를 부르지 않는다. */
 const PAUSE = 250;
+/** 도핑을 셈하는 데 쓰는 응답. 부르는 차례다. */
+const [STAT, GEAR] = ["stat", "item-equipment"];
 
 const screen = document.getElementById("dummy-damage");
 const part = name => screen.querySelector(`[data-part=${name}]`);
-const [select, empty, result, gains, saveButton, overviewButton, removeButton, status] = ["character", "empty", "result", "gains", "save", "overview", "remove", "status"].map(part);
+const [select, empty, result, saveButton, overviewButton, removeButton, status, total, lack, slot] = ["character", "empty", "result", "save", "overview", "remove", "status", "total", "lack", "picker"].map(part);
 const form = screen.querySelector("form");
 const inputs = [...form.querySelectorAll("[data-name]")];
+const summary = screen.querySelector("#dummy-potions summary");
 
-/** 여기서 받은 스탯 { body, time }. 캐릭터는 이름표로 찾는다. 이 창에만 둔다. */
-const stats = new Map();
+/** 여기서 받은 응답. 이름마다 { body, time } 이고 캐릭터는 이름표로 찾는다. 이 창에만 둔다. */
+const received = new Map();
+/** 마지막으로 보낸 { base, stat, gear } 와 서버가 그것을 풀어 준 스탯(state). 장비의 응답은 커서, 같은 것이면 state 만 보낸다. */
+let solved;
+/** 물약을 고르는 칸을 받은 뒤의 watchPicker. */
+let potions;
 /** 고른 캐릭터. */
 let chosen;
 /** 마지막으로 따라간, 보던 캐릭터의 이름표. */
 let followed;
 /** 칸을 채운 기록. 다른 창에서 바꿨는지 견준다. */
 let filledWith;
-let previewing, saving, timer, handlers;
+let previewing, working, timer, handlers;
 
 /** onRejectedKey 는 넥슨이 키를 거절했을 때, onOpen 은 개요 보기를 눌렀을 때 그 캐릭터와 열 탭으로 부른다. */
 export function open(given) {
@@ -50,17 +57,19 @@ export function show() {
 
 /** 키를 지웠을 때. 받던 것도 끊는다. */
 export function clear() {
-    saving?.abort();
-    saving = chosen = followed = undefined;
-    stats.clear();
-    select.replaceChildren();
+    working?.abort();
+    working = chosen = followed = solved = potions = undefined;
+    received.clear();
+    for (const holder of [select, slot, total]) holder.replaceChildren();
     fill();
 }
 
-/** 이 창에서 받은 가장 새 스탯. */
-export function statOf({ ocid, label }) {
-    const [mine, other] = [stats.get(label), statInTab(ocid)];
-    return mine && !(other?.time > mine.time) ? mine : other;
+/** 이 창에서 받은 가장 새 스탯과 장비. 받지 않은 것은 값이 없다. */
+export function receivedOf({ ocid, label }) {
+    return Object.fromEntries([STAT, GEAR].map(name => {
+        const [mine, other] = [received.get(label)?.[name], responseOf(name, ocid)];
+        return [name, mine && !(other?.time > mine.time) ? mine : other];
+    }));
 }
 
 /** 고른 캐릭터의 기록을 칸에 채운다. 없으면 비운다. */
@@ -69,6 +78,7 @@ function fill() {
     filledWith = JSON.stringify(record);
     for (const input of inputs) input.value = record?.[input.dataset.name] ?? "";
     status.textContent = record ? savedText(record) : "";
+    lack.textContent = "";
     showSaved(record);
     refresh();
 }
@@ -79,7 +89,7 @@ function showSaved(record) {
 
 /** 물약은 일정 탭이나 다른 창에서도 고른다. */
 function refresh() {
-    check();
+    potions?.check();
     preview(0);
 }
 
@@ -93,83 +103,155 @@ function measured({ label }, { damage, time }) {
     return record?.state && record.damage === damage && record.time === time ? record : undefined;
 }
 
-/** 서버가 읽고 셈한 결과. */
+/** 공격력%까지 풀려 있어 응답을 다시 보내지 않아도 되는 스탯. */
+const isWhole = state => Boolean(state?.damage?.attackPercent);
+
+/** 서버가 읽고 셈한 결과와 고르는 칸, 더 받을 것의 이름. */
 async function draw(character, entry, signal) {
-    const state = measured(character, entry)?.state, stat = statOf(character);
-    const parts = [JSON.stringify({ ...entry, potions: readPotions() }).slice(1, -1), ...(state ? [`"state":${JSON.stringify(state)}`] : stat ? [`"stat":${stat.body}`] : [])];
-    return (await render("dummy-damage", `{${parts}}`, signal)).querySelector(".dummy-result");
+    const base = measured(character, entry)?.state, { [STAT]: stat, [GEAR]: gear } = receivedOf(character);
+    const isSame = solved && solved.stat === stat && solved.gear === gear && JSON.stringify(solved.base) === JSON.stringify(base);
+    const state = isSame ? solved.state : base, needsResponses = !isWhole(state);
+    const parts = [JSON.stringify({ ...entry, potions: readPotions(), state }).slice(1, -1)];
+    // 장비는 스탯이 있어야 풀린다.
+    if (stat && needsResponses) parts.push(`"${STAT}":${stat.body}`, ...gear ? [`"${GEAR}":${gear.body}`] : []);
+    const content = await render("dummy-damage", `{${parts}}`, signal);
+    const [answer, picker] = [".dummy-result", ".potions"].map(selector => content.querySelector(selector));
+    const given = answer.dataset.state && JSON.parse(answer.dataset.state);
+    if (needsResponses && isWhole(given)) solved = { base, stat, gear, state: given };
+    // 이 버튼은 스탯이나 공격력%가 없을 때만 온다.
+    const button = picker.querySelector("[data-act=receive]"), lacking = button ? [...stat ? [] : [STAT], ...gear ? [] : [GEAR]] : [];
+    if (lacking.length > 0) {
+        button.textContent = `${stat ? "장비" : "스탯"} 받기 · 호출 ${lacking.length}건`;
+        button.hidden = false;
+    }
+    return { answer, picker, state: given, isReady: "ready" in answer.dataset, lacking };
 }
 
 function preview(pause = PAUSE) {
     clearTimeout(timer);
     previewing?.abort();
-    const entry = written();
-    empty.hidden = Boolean(chosen && (entry.damage || entry.time));
-    if (!empty.hidden) {
-        result.replaceChildren();
-        gains.replaceChildren();
-        return;
-    }
+    const entry = written(), isBlank = !entry.damage && !entry.time;
+    empty.hidden = Boolean(chosen && !isBlank);
+    if (isBlank || !chosen) result.replaceChildren();
+    if (!chosen) return;
     const { signal } = previewing = new AbortController();
     timer = setTimeout(async () => {
         try {
-            const content = await draw(chosen, entry, signal);
+            const { answer, picker } = await draw(chosen, entry, signal);
             if (signal.aborted) return;
-            gains.replaceChildren(...content.querySelectorAll("ul"));
-            result.replaceChildren(content);
+            showPicker(picker);
+            // 접는 줄의 합계는 바뀌어도 읽히지 않아, 결과가 없으면 여기에 숨겨 적는다.
+            result.classList.toggle("visually-hidden", isBlank);
+            result.replaceChildren(isBlank ? total.textContent && `켠 물약 합계 ${total.textContent}` : answer);
         } catch (error) {
             if (signal.aborted) return;
-            gains.replaceChildren();
+            clearNumbers();
+            result.classList.remove("visually-hidden");
             result.textContent = messageOf(error);
         }
     }, pause);
 }
 
-/** 읽히는 것을 확인한 뒤에, 받아 둔 스탯이 없을 때만 한 건을 부른다. */
-async function save() {
-    if (saving) return;
-    const { signal } = saving = new AbortController();
-    const character = chosen, entry = written();
-    saveButton.ariaDisabled = "true";
-    status.textContent = "저장하는 중";
-    try {
-        let content = await draw(character, entry, signal);
-        if (!("ready" in content.dataset)) {
-            status.textContent = entry.damage && entry.time ? "적은 것을 확인해 주세요." : "총 피해량과 측정 시간을 적어 주세요.";
-            return;
+/** 고르는 칸은 처음 한 번만 넣는다. 그 뒤에는 초점과 그림이 남게 달라진 글만 옮긴다. */
+function showPicker(fresh) {
+    const button = "[data-act=receive]:not([hidden])", wasOnButton = document.activeElement.matches(button);
+    total.textContent = fresh.dataset.total ?? "";
+    if (potions) {
+        const parts = fresh.querySelectorAll("[data-live]");
+        for (const [index, part] of slot.querySelectorAll("[data-live]").entries()) {
+            if (part.innerHTML !== parts[index].innerHTML) part.replaceChildren(...parts[index].childNodes);
         }
-        let lack = "";
-        const kept = measured(character, entry);
-        if (!kept && !statOf(character)) {
-            try {
-                stats.set(character.label, { body: await callNexon(addressOf("stat", character.ocid), signal), time: new Date() });
-                content = await draw(character, entry, signal);
-            } catch (error) {
-                if (signal.aborted) return;
-                if (error.isKeyRejected) {
-                    handlers.onRejectedKey(error.message);
-                    return;
-                }
-                lack = ` 전투력은 함께 저장하지 못했습니다. ${messageOf(error)}`;
-            }
-        }
-        const { state } = content.dataset;
-        const record = { ...entry, date: kept?.date ?? koreanDay(new Date()), state: state && JSON.parse(state) };
-        const isSaved = saveDummy(character.label, record);
-        // 그사이 다른 캐릭터를 골랐으면 그 화면을 둔다.
-        if (character.label !== chosen.label) return;
-        status.textContent = isSaved ? `저장했습니다.${lack}` : "브라우저가 저장을 막아 저장하지 못했습니다.";
-        if (!isSaved) return;
-        filledWith = JSON.stringify(record);
-        showSaved(record);
-        preview(0);
-    } catch (error) {
-        if (!signal.aborted) status.textContent = messageOf(error);
-    } finally {
-        if (saving?.signal === signal) saving = undefined;
-        saveButton.ariaDisabled = null;
+        // 받고 나면 누른 버튼이 사라지거나 글이 바뀐다.
+        if (wasOnButton) (slot.querySelector(button) ?? summary).focus();
+    } else {
+        slot.replaceChildren(fresh);
+        potions = watchPicker(fresh, readPotions, ids => {
+            savePotions(ids);
+            refresh();
+        });
+        potions.check();
+    }
+    showWorking();
+}
+
+/** 셈하지 못했으면 앞의 숫자를 지운다. 두면 다른 캐릭터나 앞서 켠 물약의 것이 지금 것으로 읽힌다. */
+function clearNumbers() {
+    if (document.activeElement.matches("[data-act=receive]")) summary.focus();
+    total.textContent = "";
+    for (const part of slot.querySelectorAll("[data-live]")) part.textContent = part.dataset.live;
+}
+
+/** disabled 로 끄면 키보드로 누른 자리를 잃는다. */
+function showWorking() {
+    for (const button of [saveButton, slot.querySelector("[data-act=receive]")]) {
+        if (button) button.ariaDisabled = working ? "true" : null;
     }
 }
+
+/** 저장하기와 스탯 받기는 한 번에 하나만 한다. 오류는 누른 버튼 가까이(notice)에 적는다. */
+async function work(notice, run) {
+    if (working) return;
+    const { signal } = working = new AbortController();
+    showWorking();
+    try {
+        await run(chosen, signal);
+    } catch (error) {
+        if (signal.aborted) return;
+        if (error.isKeyRejected) handlers.onRejectedKey(error.message);
+        else notice.textContent = messageOf(error);
+    } finally {
+        if (working?.signal === signal) working = undefined;
+        showWorking();
+    }
+}
+
+/** 없는 것만 부른다. 스탯을 받지 못하면 장비는 부르지 않는다. 받지 못한 것이 있으면 그 이름과 까닭을 돌려준다. */
+async function receive({ ocid, label }, names, signal) {
+    for (const name of names) {
+        try {
+            const body = await callNexon(addressOf(name, ocid), signal);
+            received.set(label, { ...received.get(label), [name]: { body, time: new Date() } });
+        } catch (error) {
+            if (signal.aborted || error.isKeyRejected) throw error;
+            return { name, reason: messageOf(error) };
+        }
+    }
+}
+
+/** 저장하지 않고 칸마다의 숫자만 본다. */
+const receiveStats = () => work(lack, async (character, signal) => {
+    lack.textContent = "";
+    const { lacking } = await draw(character, written(), signal);
+    const failure = await receive(character, lacking, signal);
+    // 그사이 다른 캐릭터를 골랐으면 그 화면을 둔다.
+    if (character.label !== chosen.label) return;
+    if (failure) lack.textContent = `${failure.name === STAT ? "스탯을" : "장비를"} 받지 못했습니다. ${failure.reason}`;
+    preview(0);
+});
+
+/** 읽히는 것을 확인한 뒤에, 스탯과 장비 가운데 없는 것만 부른다. 받지 못해도 저장한다. */
+const save = () => work(status, async (character, signal) => {
+    const entry = written();
+    status.textContent = "저장하는 중";
+    let content = await draw(character, entry, signal);
+    if (!content.isReady) {
+        status.textContent = entry.damage && entry.time ? "적은 것을 확인해 주세요." : "총 피해량과 측정 시간을 적어 주세요.";
+        return;
+    }
+    const kept = measured(character, entry), failure = await receive(character, content.lacking, signal);
+    if (content.lacking.length > 0) content = await draw(character, entry, signal);
+    const record = { ...entry, date: kept?.date ?? koreanDay(new Date()), state: content.state };
+    const isSaved = saveDummy(character.label, record);
+    // 그사이 다른 캐릭터를 골랐으면 그 화면을 둔다.
+    if (character.label !== chosen.label) return;
+    const note = !failure ? "" : content.state ? ` 장비의 공격력%는 받지 못해 가정한 값으로 계산했습니다. ${failure.reason}` : ` 전투력은 함께 저장하지 못했습니다. ${failure.reason}`;
+    status.textContent = isSaved ? `저장했습니다.${note}` : "브라우저가 저장을 막아 저장하지 못했습니다.";
+    if (isSaved) {
+        filledWith = JSON.stringify(record);
+        showSaved(record);
+    }
+    preview(0);
+});
 
 /** 칸에 적힌 것은 남겨, 잘못 눌렀으면 다시 저장할 수 있다. */
 function remove() {
@@ -182,9 +264,8 @@ function remove() {
     preview(0);
 }
 
-const { check } = watchPicker(screen, readPotions, ids => {
-    savePotions(ids);
-    refresh();
+slot.addEventListener("click", event => {
+    if (event.target.closest("[data-act=receive]")) receiveStats();
 });
 select.addEventListener("change", () => {
     chosen = picker.find(select.value);

@@ -339,6 +339,59 @@ public class SchedulerModelTests
         IEnumerable<string> On() => model.Sections.Single().Potions.Where(potion => potion.IsOn).Select(potion => potion.Name);
     }
 
+    [Theory]
+    [InlineData("red-star,legend", "blue-star", "함께 먹을 수 없어 꺼졌습니다: 반짝이는 빨간별")]
+    // 하나가 둘을 밀어내기도 한다.
+    [InlineData("red-star,great-hero", "boss-killer", "함께 먹을 수 없어 꺼졌습니다: 반짝이는 빨간별, 고급 대영웅")]
+    [InlineData("red-star,great-hero", "whetstone", "둘까지라 먼저 고른 것이 꺼졌습니다: 반짝이는 빨간별")]
+    // 스스로 끈 것과 자리가 남은 것은 알리지 않는다.
+    [InlineData("red-star,great-hero", "red-star", null)]
+    [InlineData("red-star", "great-hero", null)]
+    public void 저절로_꺼진_물약과_까닭을_알린다(string picked, string id, string? expected)
+    {
+        var model = new SchedulerModel(Bosses, Cut(Dosed), new AppSettings { Potions = [.. picked.Split(',')] });
+        var section = model.Sections.Single();
+        Press(id);
+        Assert.Equal(expected, section.PotionNotice);
+        // 다음에 누르면 지난 알림은 지운다.
+        Press("honor");
+        Assert.Null(section.PotionNotice);
+        Press(id);
+        Press("gold-star");
+        Press("red-star");
+        Assert.NotNull(section.PotionNotice);
+        model.PickNoneCommand.Execute(null);
+        Assert.Null(section.PotionNotice);
+
+        void Press(string id)
+        {
+            var check = section.Potions.Single(potion => potion.Name == Potion.All.Single(potion => potion.Id == id).Name);
+            check.IsOn = !check.IsOn;
+        }
+    }
+
+    [Fact]
+    public void 칸의_증가율은_켠_것과_상관없고_스탯이_바뀌면_따라_바뀐다()
+    {
+        var model = new SchedulerModel(Bosses, Cut(Dosed), new AppSettings());
+        var before = Gains();
+        Assert.Equal(Potion.All.Select(potion => Cut(Dosed).GainOf(potion)!).Select(gain => gain.IsCounted ? gain.Text : null), before);
+        var blue = model.Sections.Single().Potions.Single(potion => potion.Name == "반짝이는 파란별");
+        Assert.Equal((null, "방무 20% · 보스마다 다름", "방무 20% · 보스마다 다름"), (blue.GainText, blue.Detail, blue.HelpText));
+        var honor = model.Sections.Single().Potions.Single(potion => potion.Name == "명예의 영약");
+        Assert.Equal(("공마 60", $"{honor.GainText} 공마 60"), (honor.Detail, honor.HelpText));
+
+        model.PickNoneCommand.Execute(null);
+        Assert.Equal(before, Gains());
+        List<string?> changed = [];
+        honor.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        model.Update(Bosses, Cut(Dosed with { Damage = Dosed.Damage! with { Attack = Dosed.Damage.Attack * 2 } }));
+        Assert.NotEqual(before, Gains());
+        Assert.Equal(["GainText", "Detail", "HelpText"], changed);
+
+        IReadOnlyList<string?> Gains() => [.. model.Sections.Single().Potions.Select(potion => potion.GainText)];
+    }
+
     [Fact]
     public void 해볼_만은_고른_물약으로_가린다()
     {
@@ -370,6 +423,7 @@ public class SchedulerModelTests
         blue.IsChecked = true;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal((false, true), (red.IsChecked, blue.IsChecked));
+        Assert.Contains("함께 먹을 수 없어 꺼졌습니다: 반짝이는 빨간별", Texts());
         // 끈 것을 다시 눌러도 이어진다.
         red.IsChecked = true;
         Dispatcher.UIThread.RunJobs();
@@ -379,6 +433,53 @@ public class SchedulerModelTests
         window.Close();
 
         IEnumerable<string?> Texts() => window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text);
+    }
+
+    [AvaloniaFact]
+    public void 장비가_없어_공격력_퍼센트를_가정했으면_읽는_법을_알린다()
+    {
+        var model = new SchedulerModel(Bosses, Cut(Dosed), new AppSettings());
+        var window = new Window { Width = 1000, Height = 900, Content = new SchedulerView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("장비 탭을 열면 장비에서 읽어 다시 계산합니다.", Texts());
+        model.Update(Bosses, Cut(Dosed with { Damage = Dosed.Damage! with { AttackPercent = new(30, false) } }));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("장비에서 읽은 공격력% 30%", Texts());
+        Assert.DoesNotContain("장비 탭을 열면 장비에서 읽어 다시 계산합니다.", Texts());
+        window.Close();
+
+        IEnumerable<string?> Texts() => window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(400, 2), InlineData(1000, 5)]
+    public void 물약의_칸은_폭을_고르게_나눠_쓴다(int width, int columns)
+    {
+        var window = new Window { Width = width, Height = 900, Content = new SchedulerView { DataContext = new SchedulerModel(Bosses, Cut(Dosed), new AppSettings()) } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var cells = window.GetVisualDescendants().OfType<CheckBox>().Where(check => check.DataContext is PotionCheck).ToList();
+        Assert.Equal(columns, cells.Select(cell => cell.TranslatePoint(default, window)!.Value.X).Distinct().Count());
+        Assert.Single(cells.Select(cell => cell.Bounds.Width).Distinct());
+        window.Close();
+    }
+
+    /// <summary>시험에서는 그림을 받지 못한다(<see cref="NoNetwork"/>).</summary>
+    [AvaloniaFact]
+    public void 물약의_그림을_받지_못하면_첫_글자가_보이고_파일로_둔_것은_그림이_보인다()
+    {
+        var window = new Window { Width = 1000, Height = 900, Content = new SchedulerView { DataContext = new SchedulerModel(Bosses, Cut(Dosed), new AppSettings()) } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var cells = window.GetVisualDescendants().OfType<CheckBox>().Where(check => check.DataContext is PotionCheck).ToList();
+        Assert.Equal(["익", "유", "마", "M", "V", "빨", "파", "황", "전", "보", "관", "대", "무"], cells.Where(cell => !HasPicture(cell)).Select(Initial));
+        Assert.Equal(["세이람의 영약", "명예의 영약", "달콤한 붕어빵(붕뿌)", "콜렉터의 영약"], cells.Where(HasPicture).Select(cell => ((PotionCheck)cell.DataContext!).Name));
+        Assert.All(cells.Where(HasPicture), cell => Assert.Null(Initial(cell)));
+        window.Close();
+
+        static bool HasPicture(CheckBox cell) => cell.GetVisualDescendants().OfType<Image>().Any(image => image.IsEffectivelyVisible && image.Source is not null);
+        static string? Initial(CheckBox cell) => cell.GetVisualDescendants().OfType<TextBlock>().SingleOrDefault(text => text.IsEffectivelyVisible && text.Text?.Length == 1)?.Text;
     }
 
     [AvaloniaFact]

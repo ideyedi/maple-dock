@@ -9,8 +9,13 @@ namespace MapleDock.Core.Bosses;
 /// <param name="IgnoreDefence">방어율 무시(%).</param>
 public sealed record DummyState(long? Power, double? IgnoreDefence, DamageStats? Damage)
 {
-    public static DummyState From(CharacterStat stat) =>
-        new(stat.CombatPower is > 0 and var power ? power : null, CombatState.Number(stat["방어율 무시"]), CombatState.DamageOf(stat));
+    /// <param name="gear">받아 둔 장비. 공격력% 를 읽는 데만 쓴다.</param>
+    public static DummyState From(CharacterStat stat, ItemEquipment? gear = null) =>
+        new(stat.CombatPower is > 0 and var power ? power : null, CombatState.Number(stat["방어율 무시"]), CombatState.DamageOf(stat, gear));
+
+    /// <summary>공격력% 가 없으면 그것만 채운다.</summary>
+    public DummyState Fill(GearAttackPercent? percent) =>
+        Damage is { AttackPercent: null } damage ? this with { Damage = damage with { AttackPercent = percent } } : this;
 }
 
 /// <summary>노도핑으로 허수아비를 친 전투 분석 결과. 사람이 적은 것이다.</summary>

@@ -48,9 +48,25 @@ public sealed class BossCutModel(
         null => null,
         [] => "켠 물약이 없어 노도핑만 보입니다",
         _ when potions.All(potion => potion.OnlyIgnoresDefence) => $"내 도핑: {IgnoreText}",
-        _ => $"내 도핑: 데미지 약 +{((BossCut.Gain(BossCut.Share(potions, state.Damage!, table.Minutes), state.Power / 10_000d) - 1) * 100).ToString("0.0", CultureInfo.InvariantCulture)}% ({table.Minutes}분 평균)"
+        _ => $"내 도핑: 데미지 약 {Percent(potions)} ({table.Minutes}분 평균)"
             + (potions.Any(potion => potion.IgnoreDefence > 0) ? $" · {IgnoreText}" : ""),
     };
+
+    /// <summary>고른 것과 상관없이 이 물약 하나만 먹었을 때. 합계(<see cref="PotionText"/>)와 같은 식이다. 물약을 셈할 수 없으면 null.</summary>
+    public PotionGain? GainOf(Potion potion) =>
+        !CanPickPotions ? null : potion.OnlyIgnoresDefence ? new("보스마다 다름", false) : new(Percent([potion]), true);
+
+    /// <summary>물약마다의 숫자가 무엇인지. 고르는 칸의 맨 위에 둔다.</summary>
+    public string GainNote => $"숫자는 그 물약 하나만 먹었을 때 늘어나는 데미지의 {table.Minutes}분 평균입니다. {IgnoreText}.";
+
+    /// <summary>"장비에서 읽은 공격력% 95%"나 "공격력% 80%로 가정". 물약을 셈할 수 없으면 null.</summary>
+    public string? AttackPercentText => state.Damage is { } stats ? GearAttackPercent.Text(stats.AttackPercent) : null;
+
+    /// <summary>공격력%를 가정했을 때 어떻게 하면 읽는지. 일정에서는 장비를 새로 부르지 않는다.</summary>
+    public string? GearHint => state.Damage is { AttackPercent: null } ? "장비 탭을 열면 장비에서 읽어 다시 계산합니다." : null;
+
+    private string Percent(IReadOnlyCollection<Potion> active) =>
+        PotionGain.Percent(BossCut.Gain(BossCut.Share(active, state.Damage!, table.Minutes), state.Power / 10_000d));
 
     public string PowerText { get; } = $"내 전투력 {PowerLabel(state.Power, 4, MidpointRounding.ToNegativeInfinity)}";
 

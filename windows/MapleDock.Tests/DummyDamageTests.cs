@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 
@@ -34,17 +35,39 @@ public sealed class DummyDamageTests
         // 데미지 10% 는 500 에 더해져 1.02 배, 공마 30 은 1.8 배로 늘어 5000 의 1.0108 배다.
         Assert.Equal("도핑 적용 1,020억 (노도핑보다 +2.0%)", Doping("great-hero").Text(1e11));
         Assert.Equal("도핑 적용 1,031억 (노도핑보다 +3.1%)", Doping("great-hero", "extreme").Text(1e11));
-        Assert.Equal(["+2.0%", "+1.1%"], Doping("great-hero", "extreme").Each.Select(item => item.Gain));
         Assert.Equal($"도핑 적용 {DummyDamageModel.Label(1e11 * Potion.Gain(Potion.Of(["seiram"]), State.Damage!, 15))}", Doping("seiram").Text(1e11)!.Split(" (")[0]);
         Assert.Null(Doping().Text(1e11));
-        Assert.Empty(Doping().Each);
+        Assert.Equal(("+3.1%", null), (Doping("great-hero", "extreme").TotalText, Doping().TotalText));
+    }
+
+    /// <summary>공마 30 은 공격력% 가 100 이면 두 배로 늘어 5000 의 1.012 배다.</summary>
+    [Fact]
+    public void 장비에서_읽은_공격력_퍼센트로_셈하고_어디서_났는지_적는다()
+    {
+        var doping = new DummyDoping(Potion.Of(["extreme"]), State with { Damage = State.Damage! with { AttackPercent = new(100, true) } });
+        Assert.Equal(("+1.2%", "장비에서 읽은 마력% 100%"), (doping.TotalText, doping.AttackPercentText));
+        Assert.Equal(("+1.1%", "공격력% 80%로 가정"), (Doping("extreme").TotalText, Doping("extreme").AttackPercentText));
+        Assert.Contains("\n장비에서 읽은 마력% 100%\n", new DummyDamageModel(Record).Help(100_000_000, doping));
+    }
+
+    /// <summary>예전에 저장한 기록에는 공격력% 가 없다.</summary>
+    [Fact]
+    public void 저장한_스탯을_그대로_읽는다()
+    {
+        const string old = """{"power":100000000,"ignoreDefence":90,"damage":{"attack":5000,"damage":400,"criticalDamage":100}}""";
+        Assert.Equal(State, JsonSerializer.Deserialize<DummyState>(old, JsonSerializerOptions.Web));
+        var read = State with { Damage = State.Damage! with { AttackPercent = new(0, true) } };
+        Assert.Equal(read, JsonSerializer.Deserialize<DummyState>(JsonSerializer.Serialize(read, JsonSerializerOptions.Web), JsonSerializerOptions.Web));
     }
 
     [Fact]
-    public void 함께_켠_만큼_물약_하나의_효과가_준다()
+    public void 물약_하나의_숫자는_켠_것과_상관없다()
     {
-        var (alone, both) = (Doping("red-star").Each[0].Gain, Doping("red-star", "great-hero").Each[0].Gain);
-        Assert.Equal(("+4.0%", "+3.9%"), (alone, both));
+        Assert.Equal(["+4.0%", "+2.0%", "+1.1%", "+12.3%"], Gains(Doping()));
+        Assert.Equal(Gains(Doping()), Gains(Doping("red-star", "great-hero", "honor")));
+        Assert.Equal("숫자는 그 물약 하나만 먹었을 때 늘어나는 데미지입니다. 켜져 있는 동안의 값이고, 방무는 방어율 380%로 계산했습니다.", Doping().GainNote);
+
+        static IEnumerable<string> Gains(DummyDoping doping) => new[] { "red-star", "great-hero", "extreme", "blue-star" }.Select(id => doping.GainOf(Potion.Of([id])[0])!.Text);
     }
 
     /// <summary>방어율 380% 에 방어율 무시가 90% 에서 92% 로 늘면 0.696 ÷ 0.62 = 1.1226 배다.</summary>
@@ -52,7 +75,6 @@ public sealed class DummyDamageTests
     public void 방무_물약은_수련장의_방어율로_셈한다()
     {
         Assert.Equal("도핑 적용 1,123억 (노도핑보다 +12.3%)", Doping("blue-star").Text(1e11));
-        Assert.Equal(["+2.0%", "+12.3%"], Doping("great-hero", "blue-star").Each.Select(item => item.Gain));
         Assert.Null(Doping("great-hero", "blue-star").ExcludedText);
         Assert.Contains("방어율\u00a0380%", DummyDoping.Settings);
     }
@@ -66,9 +88,10 @@ public sealed class DummyDamageTests
         var state = State with { IgnoreDefence = ignored };
         var mixed = new DummyDoping(Potion.Of(["great-hero", "blue-star"]), state);
         Assert.Equal(("도핑 적용 1,020억 (노도핑보다 +2.0%)", $"반짝이는 파란별: {excluded}"), (mixed.Text(1e11), mixed.ExcludedText));
-        Assert.Equal([("+2.0%", true), (excluded, false)], mixed.Each.Select(item => (item.Gain, item.IsCounted)));
+        Assert.Equal(["vip", "blue-star", "penetration"], Potion.All.Where(potion => mixed.GainOf(potion) == new PotionGain("계산 제외", false)).Select(potion => potion.Id));
+        Assert.EndsWith("켜져 있는 동안의 값입니다. 방무가 붙은 물약은 스탯창의 방어율 무시가 낮아 계산에서 뺐습니다.", mixed.GainNote);
         var only = new DummyDoping(Potion.Of(["penetration"]), state);
-        Assert.Equal(($"켠 물약: {excluded}", null), (only.Text(1e11), only.ExcludedText));
+        Assert.Equal(($"켠 물약: {excluded}", null, null), (only.Text(1e11), only.ExcludedText, only.TotalText));
     }
 
     [Fact]
@@ -77,7 +100,9 @@ public sealed class DummyDamageTests
         var potions = Potion.Of(["extreme"]);
         Assert.Equal("스탯이 없어 도핑을 계산하지 못했습니다. 저장하면 스탯을 받아 계산합니다.", new DummyDoping(potions, null).Text(1e11));
         Assert.Equal("스탯을 읽지 못해 도핑을 계산하지 못했습니다.", new DummyDoping(potions, new(null, null, null)).Text(1e11));
-        Assert.Empty(new DummyDoping(potions, null).Each);
+        Assert.Equal("스탯을 받으면 물약마다 얼마나 늘어나는지 나옵니다.", new DummyDoping(potions, null).GainNote);
+        Assert.Equal("스탯을 읽지 못해 물약마다 얼마나 늘어나는지 계산하지 못했습니다.", new DummyDoping(potions, new(null, null, null)).GainNote);
+        Assert.All([null, new DummyState(null, null, null)], state => Assert.Equal((null, null, null), (new DummyDoping(potions, state).TotalText, new DummyDoping(potions, state).GainOf(potions[0]), new DummyDoping(potions, state).AttackPercentText)));
     }
 
     private static DummyDoping Doping(params string[] ids) => new(Potion.Of(ids), State);
@@ -95,7 +120,7 @@ public sealed class DummyDamageTests
         var model = new DummyDamageModel(Record);
         Assert.Equal("내 허수딜 1,000억 · 12월 28일 측정", model.LineText(Day, 100_000_000, Day));
         Assert.Equal("내 허수딜 1,000억 · 2026년 12월 28일 측정", model.LineText(Day, 100_000_000, Day.AddDays(10)));
-        Assert.Equal($"{DummyDamageModel.Explanation}\n도핑 적용 1,145억 (노도핑보다 +14.5%)\n실전 예상 DPS 약 1,500억~1,900억 (혼자 잡은 기록에 맞춘 어림값)", model.Help(100_000_000, Doping("great-hero", "blue-star")));
+        Assert.Equal($"{DummyDamageModel.Explanation}\n도핑 적용 1,145억 (노도핑보다 +14.5%)\n공격력% 80%로 가정\n실전 예상 DPS 약 1,500억~1,900억 (혼자 잡은 기록에 맞춘 어림값)", model.Help(100_000_000, Doping("great-hero", "blue-star")));
     }
 
     /// <summary>1.1^1.1648 = 1.1174, 1.2^1.1648 = 1.2366</summary>

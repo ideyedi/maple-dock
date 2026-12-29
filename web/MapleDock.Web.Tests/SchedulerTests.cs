@@ -204,6 +204,26 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
         Assert.Equal(HttpStatusCode.BadRequest, (await Post("scheduler", WithPotions(schedule, "[1]"))).Response.StatusCode);
     }
 
+    /// <summary>장비는 장비나 만료 탭을 본 뒤에만 온다.</summary>
+    [Fact]
+    public async Task 물약마다_증가율과_셈에_쓴_공격력_퍼센트를_적는다()
+    {
+        var schedule = Bosses(Boss("윌", "normal", "bossWeekly"));
+        var assumed = await Draw(WithPotions(schedule, "[]"));
+        Assert.Contains("공격력% 80%로 가정", assumed);
+        Assert.Contains("장비 탭을 열면", assumed);
+        // 방무만 올리는 것은 보스마다 달라 숫자가 없다.
+        Assert.Equal(Potion.All.Count - 2, Values(assumed, "(<strong class=\"number\">\\+\\d+\\.\\d%</strong>)").Count);
+        Assert.Equal(2, Values(assumed, "( · 보스마다 다름)").Count);
+
+        const string gear = """{"item_equipment":[{"item_equipment_slot":"모자","item_name":"가","potential_option_grade":"레어","potential_option_1":"공격력 +10%"}]}""";
+        var read = await Draw(Responses(("scheduler", schedule), ("stat", Fixture("stat")), ("stat-fetched-at", FetchedAt), ("potions", "[]"), ("item-equipment", gear)));
+        Assert.Contains("장비에서 읽은 공격력% 10%", read);
+        Assert.DoesNotContain("장비 탭을 열면", read);
+        // 풀리지 않는 장비는 없는 것으로 친다.
+        Assert.Contains("공격력% 80%로 가정", await Draw(Responses(("scheduler", schedule), ("stat", Fixture("stat")), ("stat-fetched-at", FetchedAt), ("potions", "[]"), ("item-equipment", "[]"))));
+    }
+
     /// <summary>앞 배포의 화면은 물약을 보내지 않는다. 눌러도 듣지 않는 칸을 보이지 않는다.</summary>
     [Fact]
     public async Task 물약을_고를_수_없으면_흙도핑으로_보인다()

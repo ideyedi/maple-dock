@@ -19,8 +19,8 @@ public sealed class DummyDamageModel(DummyDamage record)
     public string LineText(GameDate measuredOn, long? power, GameDate today) =>
         $"내 허수딜 {Label(record.At(power))} · {(measuredOn.Date.Year == today.Date.Year ? "" : $"{measuredOn.Date.Year}년 ")}{measuredOn.Date.Month}월 {measuredOn.Date.Day}일 측정";
 
-    /// <summary>한 줄 옆의 도움말. 도핑을 적용한 값과 실전 예상 DPS 를 함께 적는다.</summary>
-    public string Help(long? power, DummyDoping doping) => string.Join('\n', new[] { Explanation, ChangeText(power), doping.Text(record.At(power)), doping.ExcludedText, BossCutModel.DpsText(power) is { } expected ? $"{expected} (혼자 잡은 기록에 맞춘 어림값)" : null }.OfType<string>());
+    /// <summary>한 줄 옆의 도움말. 도핑을 적용한 값과 거기에 쓴 공격력%, 실전 예상 DPS 를 함께 적는다.</summary>
+    public string Help(long? power, DummyDoping doping) => string.Join('\n', new[] { Explanation, ChangeText(power), doping.Text(record.At(power)), doping.TotalText is null ? null : doping.AttackPercentText, doping.ExcludedText, BossCutModel.DpsText(power) is { } expected ? $"{expected} (혼자 잡은 기록에 맞춘 어림값)" : null }.OfType<string>());
 
     private string? ChangeText(long? power)
     {

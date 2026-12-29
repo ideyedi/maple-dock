@@ -135,7 +135,12 @@
                         {
                             @* 펼쳐 두면 보스가 첫 화면에서 밀려난다. *@
                             <div id="potion-picker" class="potions" hidden>
-                                <PotionPicker Picked="Picked" Rules="@BossCutText.PotionRules" />
+                                <PotionPicker Picked="Picked" Note="@Cut.GainNote" Basis="@Cut.AttackPercentText" Gain="Cut.GainOf" Rules="@BossCutText.PotionRules">
+                                    @if (Cut.GearHint is not null)
+                                    {
+                                        <p>@Cut.GearHint</p>
+                                    }
+                                </PotionPicker>
                                 <button type="button" class="cut-basis" popovertarget="scheduler-tip" title="@BossCutText.PotionSource">물약 효과 계산 근거</button>
                             </div>
                         }

@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MapleDock.App.Settings;
@@ -80,14 +81,24 @@ internal sealed partial class SchedulerCell(SchedulerEntry entry, SchedulerEntry
     public partial bool IsShown { get; set; }
 }
 
-/// <summary>물약 하나의 체크 상자. 하나를 켜면 다른 것이 꺼지기도 하므로 켜졌는지는 모델이 정한다.</summary>
+/// <summary>물약 하나의 칸. 하나를 켜면 다른 것이 꺼지기도 하므로 켜졌는지는 모델이 정한다.</summary>
 internal sealed class PotionCheck(Potion potion, Action<string> toggle) : ObservableObject
 {
     private bool isOn;
+    private PotionGain? gain;
 
     public string Name => potion.Name;
-    public string Effect => potion.Effect;
     public bool TakesSlot => potion.TakesSlot;
+    /// <summary>"+4.0%". 셈하지 않은 것이면 null 이고, 까닭은 <see cref="Detail"/> 에 있다.</summary>
+    public string? GainText => gain is { IsCounted: true } ? gain.Text : null;
+    /// <summary>효과. 셈하지 않은 것이면 까닭을 붙인다.</summary>
+    public string Detail => gain is { IsCounted: false } ? $"{potion.Effect} · {gain.Text}" : potion.Effect;
+    public string HelpText => GainText is { } text ? $"{text} {Detail}" : Detail;
+    public Uri? Address => MapleImage.Potion(potion.Id);
+    /// <summary>주소가 없는 물약의 그림.</summary>
+    public Bitmap? Picture => Address is null ? AppAssets.Potion(potion.Id) : null;
+    /// <summary>그림을 받지 못하면 대신 둔다. 앞말을 떼지 않으면 "반"과 "고"가 여럿이라 가리지 못한다.</summary>
+    public string Initial => Name.Replace("반짝이는 ", "").Replace("고급 ", "")[..1];
 
     public bool IsOn
     {
@@ -98,7 +109,14 @@ internal sealed class PotionCheck(Potion potion, Action<string> toggle) : Observ
         }
     }
 
-    public void Show(IReadOnlyList<string> picked) => SetProperty(ref isOn, picked.Contains(potion.Id), nameof(IsOn));
+    /// <param name="cut">증가율을 셈하는 스탯. 없으면 효과만 보인다.</param>
+    public void Show(IReadOnlyList<string> picked, BossCutModel? cut)
+    {
+        SetProperty(ref isOn, picked.Contains(potion.Id), nameof(IsOn));
+        if (!SetProperty(ref gain, cut?.GainOf(potion), nameof(GainText))) return;
+        OnPropertyChanged(nameof(Detail));
+        OnPropertyChanged(nameof(HelpText));
+    }
 }
 
 internal sealed partial class SchedulerSectionModel : ObservableObject
@@ -118,6 +136,10 @@ internal sealed partial class SchedulerSectionModel : ObservableObject
 
     [ObservableProperty]
     public partial string? PotionText { get; set; }
+
+    /// <summary>방금 누른 물약 때문에 저절로 꺼진 것과 그 까닭. 없으면 null.</summary>
+    [ObservableProperty]
+    public partial string? PotionNotice { get; set; }
 
     [ObservableProperty]
     public partial IReadOnlyList<BossFilterTab> BossFilters { get; set; } = [];
@@ -206,7 +228,7 @@ internal sealed partial class SchedulerModel : ObservableObject
     public SchedulerModel(CharacterScheduler scheduler, BossCutModel? cut, AppSettings settings, string? huntingText = null)
     {
         this.settings = settings;
-        potions = [.. Potion.All.Select(potion => new PotionCheck(potion, id => Pick(Potion.Toggle(Picked, id))))];
+        potions = [.. Potion.All.Select(potion => new PotionCheck(potion, Toggle))];
         Update(scheduler, cut, huntingText);
     }
 
@@ -217,7 +239,7 @@ internal sealed partial class SchedulerModel : ObservableObject
         this.scheduler = scheduler;
         cut = cut?.With(Potion.Of(Picked));
         this.cut = cut;
-        foreach (var potion in potions) potion.Show(Picked);
+        foreach (var potion in potions) potion.Show(Picked, cut);
         OnPropertyChanged(nameof(HasBossCut));
         CrystalSummary = scheduler.WeeklyBossClearCount is { } cleared && scheduler.WeeklyBossClearLimitCount is { } limit and > 0
             ? $"주간 보스 결정석 {cleared} / {limit}"
@@ -244,14 +266,34 @@ internal sealed partial class SchedulerModel : ObservableObject
     [RelayCommand]
     private void PickNone() => Pick([]);
 
-    private void Pick(IReadOnlyList<string> ids)
+    private void Toggle(string id)
+    {
+        var before = Picked;
+        var after = Potion.Toggle(before, id);
+        Pick(after, TurnedOff(id, before.Except(after)));
+    }
+
+    /// <summary>겹치는 것이 꺼지면 자리가 나므로 까닭은 하나다. 스스로 끈 것은 알리지 않는다.</summary>
+    /// <param name="off">누른 뒤 꺼진 것.</param>
+    private static string? TurnedOff(string id, IEnumerable<string> off)
+    {
+        List<Potion> others = [.. off.Where(other => other != id).Select(Find)];
+        if (others.Count == 0) return null;
+        var isOverlapping = others[0].Kinds.Intersect(Find(id).Kinds).Any();
+        return $"{(isOverlapping ? "함께 먹을 수 없어 꺼졌습니다" : "둘까지라 먼저 고른 것이 꺼졌습니다")}: {string.Join(", ", others.Select(potion => potion.Name))}";
+
+        static Potion Find(string id) => Potion.All.Single(potion => potion.Id == id);
+    }
+
+    private void Pick(IReadOnlyList<string> ids, string? notice = null)
     {
         settings.Potions = [.. ids];
         settings.Save();
         cut = cut?.With(Potion.Of(ids));
-        foreach (var potion in potions) potion.Show(ids);
+        foreach (var potion in potions) potion.Show(ids, cut);
         var boss = sections.Single(section => section.ShowsBossFilters);
         boss.PotionText = cut?.PotionText;
+        boss.PotionNotice = notice;
         var names = SchedulerNames.Shorten(boss.Cells.Select(cell => cell.Entry.Name));
         foreach (var cell in boss.Cells) cell.Row = SchedulerEntryRow.From(cell.Entry, names, cut?.Cell(cell.Entry));
         Filter();

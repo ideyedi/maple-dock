@@ -29,10 +29,10 @@ const PAGES = {
     growth: { calls: ["basic", "days"], dated: [] },
     history: { calls: ["basic", "records"], dated: [] },
     expiration: { calls: EXPIRING, optional: EXPIRING, countsDays: true },
-    scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], extras: ["ability"], dated: ["scheduler"] },
+    scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], extras: ["ability", "item-equipment"], dated: ["scheduler"] },
 };
 /** 닉네임으로 추가한 캐릭터의 일정 탭. 일정은 키를 발급받은 계정의 캐릭터만 와서 부르지 않고 보스컷만 본다. */
-const BOSS_CUT = { calls: ["basic", "stat"], optional: ["stat"], extras: ["ability"] };
+const BOSS_CUT = { calls: ["basic", "stat"], optional: ["stat"], extras: ["ability", "item-equipment"] };
 const pageOf = ({ isAdded }, page) => isAdded && page === "scheduler" ? BOSS_CUT : PAGES[page];
 /** 날짜별 기록을 쓰는 탭의 모듈. 첫 화면을 늦추지 않게 처음 열 때 받는다. */
 const MODULES = { growth: () => import("./growth.js"), history: () => import("./history.js") };
@@ -65,8 +65,8 @@ const schedules = new Map();
 /** 받아 두었던 유니온. ocid 로 찾는다. 저절로 다시 받지 않으므로 seen 에서 밀려나거나 이름과 레벨이 달라져도 남긴다. */
 const unions = new Map();
 
-/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. 처음 여는 캐릭터는 개요인데, 일정을 보다 열면 일정이다. isToBosses 면 일정을 보스가 보이는 자리로 연다. day 가 있으면 개요와 장비는 그날의 것을 보인다. schedule 은 주간 보스에서 받은 일정, stat 은 허수딜 기록에서 받은 스탯이고, 더 새것이면 쓴다. onDummy 는 도움말에서 허수딜 적기를 눌렀을 때 부른다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
-export function open({ ocid, label, name, level, isAdded }, { page, day, isToBosses, schedule, stat, onPage, onBasic, onDummy, onRejectedKey }) {
+/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. 처음 여는 캐릭터는 개요인데, 일정을 보다 열면 일정이다. isToBosses 면 일정을 보스가 보이는 자리로 연다. day 가 있으면 개요와 장비는 그날의 것을 보인다. received 는 주간 보스와 허수딜 기록에서 받은 응답이고, 더 새것이면 쓴다. onDummy 는 도움말에서 허수딜 적기를 눌렀을 때 부른다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
+export function open({ ocid, label, name, level, isAdded }, { page, day, isToBosses, received, onPage, onBasic, onDummy, onRejectedKey }) {
     if (view?.ocid !== ocid || !matches(view, name, level)) {
         const first = view?.page === "scheduler" ? "scheduler" : "overview";
         leave();
@@ -88,7 +88,7 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
         // 배너의 자리는 다시 붙은 것을 banner.js 의 ResizeObserver 가 보고 정한다.
         for (const [name, content] of Object.entries(panels)) panel(name).append(content);
     }
-    for (const [name, given] of Object.entries({ scheduler: schedule, stat })) {
+    for (const [name, given] of Object.entries(received)) {
         if (given && !(view.responses[name]?.time >= given.time)) view.responses = { ...view.responses, [name]: given };
     }
     view.day = day;
@@ -137,8 +137,8 @@ export function keepOnly(ocids) {
 /** 일정 탭에서 받아 둔 일정 { body, time }. 받지 않았으면 없다. */
 export const scheduleOf = ocid => (view?.ocid === ocid ? view.responses.scheduler : undefined) ?? schedules.get(ocid);
 
-/** 받아 둔 스탯 { body, time }. 받지 않았으면 없다. */
-export const statOf = ocid => (view?.ocid === ocid ? view : seen.get(ocid))?.responses.stat;
+/** 받아 둔 응답 { body, time }. 받지 않았으면 없다. */
+export const responseOf = (name, ocid) => (view?.ocid === ocid ? view : seen.get(ocid))?.responses[name];
 
 /** 다른 캐릭터로 옮겨 간다. 하나라도 그렸으면 화면을 떼어 남겨 둔다. */
 function leave() {
