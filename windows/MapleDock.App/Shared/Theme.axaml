@@ -210,6 +210,14 @@
     <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
     <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
   </Style>
+  <!-- 색으로만 보이는 선택을 화면 읽기에도 알린다. 글자가 아닌 것을 담은 버튼은 이름을 따로 준다. -->
+  <Style Selector="Button.choice.selected">
+    <Setter Property="AutomationProperties.Name" Value="{Binding $self.Content, StringFormat='{}{0}, 선택됨'}" />
+  </Style>
+  <!-- 초점은 안쪽 글자 칸으로 가므로 이름을 그리로 넘긴다. -->
+  <Style Selector="NumericUpDown /template/ TextBox#PART_TextBox">
+    <Setter Property="AutomationProperties.Name" Value="{Binding $parent[NumericUpDown].(AutomationProperties.Name)}" />
+  </Style>
   <!-- 선 그림 하나만 든 정사각형 버튼. -->
   <Style Selector="Button.icon">
     <Setter Property="Padding" Value="0" />

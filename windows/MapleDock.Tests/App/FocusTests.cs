@@ -109,13 +109,13 @@ public class FocusTests : StoreTests
         await Settle();
         await Until(() => FocusedName(window) is not null && IsTab((Button)Focused(window)!));
 
-        // 창으로 돌아오면 지금에 맞춰 다시 센다. 고른 종류는 전체로 돌아가도 초점은 누른 버튼에 남는다.
+        // 창으로 돌아오면 지금에 맞춰 다시 센다. 고른 종류와 초점은 누른 버튼에 남는다.
         await PressAndKeep(window, "펫 (1)");
         await app.Main.RefreshOldScheduleAsync();
         Assert.Equal(badge, Badge());
         await Settle();
         await Until(() => FocusedName(window) == "펫 (1)");
-        Assert.DoesNotContain("selected", ((Button)Focused(window)!).Classes);
+        Assert.Contains("selected", ((Button)Focused(window)!).Classes);
 
         app.Main.Selected = app.PageRow(Destination.Enhancement);
         var enhancement = Assert.IsType<EnhancementModel>(app.Main.Detail);
@@ -378,7 +378,7 @@ public class FocusTests : StoreTests
         Volatile.Write(ref isHeld, false);
         answer.Release(1000);
         Press(window, PhysicalKey.Enter);
-        await Until(() => FocusedName(window) == period, 1500);
+        await Until(() => FocusedName(window) == period);
         Assert.DoesNotContain(Buttons(window), button => Name(button) == fetch);
         window.Close();
 
@@ -469,7 +469,8 @@ public class FocusTests : StoreTests
 
     private static List<Button> Buttons(Window window) => [.. window.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible)];
 
-    private static string Name(Button button) => AutomationProperties.GetName(button) ?? button.Content as string ?? "";
+    // 누르면 고른 것이 되어 이름에 ", 선택됨"이 붙는다.
+    private static string Name(Button button) => (AutomationProperties.GetName(button) ?? button.Content as string ?? "").Replace(", 선택됨", "");
 
     private static object? Focused(Window window) => window.FocusManager?.GetFocusedElement();
 
@@ -513,15 +514,5 @@ public class FocusTests : StoreTests
             await Task.Delay(10, Cancellation);
             Dispatcher.UIThread.RunJobs();
         }
-    }
-
-    private static async Task Until(Func<bool> condition, int tries = 300, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string? text = null, [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
-    {
-        for (var i = 0; i < tries && !condition(); i++)
-        {
-            await Task.Delay(10, Cancellation);
-            Dispatcher.UIThread.RunJobs();
-        }
-        Assert.True(condition(), $"{line}: {text}");
     }
 }

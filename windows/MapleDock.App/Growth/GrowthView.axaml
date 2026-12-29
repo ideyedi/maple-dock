@@ -22,7 +22,7 @@
         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" shared:FocusKeeper.IsGroup="True">
           <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsBackfillingThis}">
             <ProgressBar Minimum="0" Maximum="{Binding ProgressMaximum}" Value="{Binding ProgressValue}"
-                         Width="160" Height="8" Foreground="{StaticResource MapleBrush}"
+                         MinWidth="0" Width="100" Height="8" Foreground="{StaticResource MapleBrush}"
                          Background="{StaticResource LineBrush}" VerticalAlignment="Center" />
             <TextBlock Classes="number" Text="{Binding ProgressText}" VerticalAlignment="Center" />
             <Button Content="멈추기" Command="{Binding StopBackfillCommand}" />

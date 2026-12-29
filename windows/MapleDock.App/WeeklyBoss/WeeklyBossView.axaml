@@ -83,7 +83,7 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="weekly:WeeklyBossWorldTab">
                         <Button Classes="choice number" Classes.selected="{Binding IsSelected}" Tag="{Binding World.Name}" Click="OnSelectWorld"
-                                AutomationProperties.Name="{Binding World.AccessibleName}">
+                                AutomationProperties.Name="{Binding AccessibleName}">
                           <StackPanel Orientation="Horizontal" Spacing="6">
                             <TextBlock Text="{Binding World.Title}" />
                             <TextBlock Classes="number" Text="{Binding World.Count}" />

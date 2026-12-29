@@ -55,7 +55,7 @@
                               BorderBrush="{Binding BorderBrush}"
                               BorderThickness="{Binding BorderThickness}"
                               CornerRadius="8"
-                              ToolTip.Tip="{Binding Name}"
+                              ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding AccessibleName}"
                               Tag="{Binding Skill}"
                               Click="OnSelectSkill">
                         <Grid RowDefinitions="34,*" RowSpacing="4">
@@ -85,18 +85,18 @@
       <ScrollViewer x:Name="DetailPane" Grid.Column="1">
         <Border Classes="panel" Margin="0,4,0,16" IsVisible="{Binding HasSelected}">
           <StackPanel Spacing="16">
-            <StackPanel Orientation="Horizontal" Spacing="16">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
               <Border Width="64" Height="64" Padding="8" CornerRadius="8"
                       Background="{StaticResource BackgroundBrush}"
                       BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
                 <shared:RemoteImage Address="{Binding Selected?.Icon}" Width="48" Height="48"
                                     RenderOptions.BitmapInterpolationMode="None" />
               </Border>
-              <StackPanel VerticalAlignment="Center" Spacing="4">
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                 <TextBlock Text="{Binding Selected?.Name}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap" />
                 <TextBlock Classes="secondary number" Text="{Binding SelectedLevelText}" />
               </StackPanel>
-            </StackPanel>
+            </Grid>
             <StackPanel Spacing="12" IsVisible="{Binding HasEffect}">
               <Border Height="1" Background="{StaticResource LineBrush}" />
               <SelectableTextBlock Text="{Binding Selected?.Effect}" TextWrapping="Wrap" />
