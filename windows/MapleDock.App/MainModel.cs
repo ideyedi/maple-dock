@@ -3,13 +3,16 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MapleDock.App.Auction;
 using MapleDock.App.Characters;
+using MapleDock.App.Dummy;
 using MapleDock.App.Enhancement;
 using MapleDock.App.Growth;
+using MapleDock.App.Listing;
 using MapleDock.App.News;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Update;
 using MapleDock.App.WeeklyBoss;
+using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
@@ -25,7 +28,9 @@ internal sealed partial class MainModel : ObservableObject
     private readonly AppSettings settings;
     private readonly AuctionModel auction;
     private readonly BackfillRunner backfill;
+    private readonly DummyModel dummy;
     private readonly EnhancementModel enhancement;
+    private readonly ListingModel listing = new();
     private readonly NewsModel news;
     private readonly WeeklyBossModel weeklyBoss;
     private readonly CharacterPickerModel picker;
@@ -66,6 +71,7 @@ internal sealed partial class MainModel : ObservableObject
         this.enhancement = enhancement ?? new EnhancementModel(access, store, settings);
         news = new NewsModel(access);
         weeklyBoss = new WeeklyBossModel(access, store, settings);
+        dummy = new DummyModel(access, store, settings) { OpenOverview = ShowOverview, Changed = ReloadShown };
         Library = library;
         picker = new CharacterPickerModel(access, store, library);
         Update = update;
@@ -110,6 +116,8 @@ internal sealed partial class MainModel : ObservableObject
         new(Destination.News, "소식"),
         new(Destination.WeeklyBoss, WeeklyBossText.Title),
         new(Destination.Enhancement, "강화 통계"),
+        new(Destination.Listing, ListingText.Title),
+        new(Destination.DummyDamage, DummyDamageText.Title),
         new(Destination.Auction, "웹 옥션"),
         new(Destination.Settings, "설정"),
     ];
@@ -293,10 +301,7 @@ internal sealed partial class MainModel : ObservableObject
         (attemptedOn, attemptedAt) = (today, now);
         isRefreshingOutdated = true;
         // 받은 소식은 화면 밖 스레드에서 온다. Progress 가 만든 곳인 화면 스레드로 넘긴다.
-        var refreshed = new Progress<string>(ocid =>
-        {
-            if (Detail is CharacterModel model && model.Ocid == ocid) _ = model.ReloadAsync();
-        });
+        var refreshed = new Progress<string>(ReloadShown);
         try
         {
             await new SnapshotLoader(client, store).RefreshOutdatedAsync(refreshed, today);
@@ -312,6 +317,12 @@ internal sealed partial class MainModel : ObservableObject
         }
         // 보고 있지 않은 캐릭터의 레벨도 새로 받은 값으로 맞춘다.
         await Library.ReloadQuietlyAsync();
+    }
+
+    /// <summary>보고 있는 캐릭터의 저장된 값이 뒤에서 바뀌었으면 다시 읽는다.</summary>
+    private void ReloadShown(string ocid)
+    {
+        if (Detail is CharacterModel model && model.Ocid == ocid) _ = model.ReloadAsync();
     }
 
     [RelayCommand(CanExecute = nameof(CanFetch))]
@@ -379,6 +390,17 @@ internal sealed partial class MainModel : ObservableObject
         PickCharacter(ocid);
         if (Detail is CharacterModel model) _ = model.ShowBossesAsync();
     }
+
+    /// <summary>허수딜 기록에서 개요를 연다. 앞서 일정 탭에서 떠났어도 일정으로 가지 않는다.</summary>
+    private void ShowOverview(string ocid)
+    {
+        leftOnSchedule = false;
+        PickCharacter(ocid);
+    }
+
+    /// <summary>개요의 도움말에서 허수딜 기록을 연다. 보던 캐릭터를 고른 채 열린다.</summary>
+    [RelayCommand]
+    private void ShowDummy() => Selected = Pages.First(page => page.Destination == Destination.DummyDamage);
 
     [RelayCommand]
     private void ToggleMainCharacter(string ocid)
@@ -470,6 +492,16 @@ internal sealed partial class MainModel : ObservableObject
         OnPropertyChanged(nameof(HasCharacters));
         OnPropertyChanged(nameof(MainCharacterOcid));
         auction.Character = ActiveCharacter is { } active ? new AuctionCharacter(active.Name, active.World, active.Level) : null;
+        FollowSeen();
+    }
+
+    /// <summary>도구가 보던 캐릭터를 따라가게 한다. 열어 보던 것이면 숨긴 캐릭터도 따라간다.</summary>
+    private void FollowSeen()
+    {
+        if (Detail != listing && Detail != dummy) return;
+        var seen = Library.Characters.FirstOrDefault(character => character.Ocid == lastOcid) ?? ActiveCharacter;
+        if (Detail == listing) listing.Follow(seen);
+        else _ = dummy.ShowAsync([.. SortedVisible(), .. Library.Characters.Where(character => character.IsHidden)], seen?.Ocid);
     }
 
     private void Rebuild()
@@ -552,6 +584,14 @@ internal sealed partial class MainModel : ObservableObject
             Detail = enhancement;
             _ = enhancement.LoadAsync();
         }
+        else if (item is PageItem { Destination: Destination.Listing })
+        {
+            Detail = listing;
+        }
+        else if (item is PageItem { Destination: Destination.DummyDamage })
+        {
+            Detail = dummy;
+        }
         else
         {
             Detail = new SettingsModel(access, auction, Update, Errors);
@@ -562,7 +602,7 @@ internal sealed partial class MainModel : ObservableObject
     {
         Close();
         lastOcid = ocid;
-        var model = new CharacterModel(ocid, access, store, backfill) { AuctionCommand = ToggleAuctionSplitCommand, Settings = settings, IsManual = IsManual(ocid) };
+        var model = new CharacterModel(ocid, access, store, backfill) { AuctionCommand = ToggleAuctionSplitCommand, DummyCommand = ShowDummyCommand, Settings = settings, IsManual = IsManual(ocid) };
         // 기본 정보를 새로 받으면 사이드바의 레벨·이름도 따라간다.
         model.PropertyChanged += (_, change) =>
         {

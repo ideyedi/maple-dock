@@ -1,0 +1,8 @@
+namespace MapleDock.Core.Models;
+
+/// <summary>매물 추옵 계산에서 데스크톱과 웹이 함께 쓰는 글.</summary>
+public static class ListingText
+{
+    public const string Title = "매물 추옵 계산";
+    public const string Subtitle = "경매장 매물의 추가옵션이 몇 급인지 계산합니다";
+}

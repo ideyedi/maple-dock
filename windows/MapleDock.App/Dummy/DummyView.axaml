@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:bosses="using:MapleDock.Core.Bosses"
+             xmlns:dummy="using:MapleDock.App.Dummy"
+             x:Class="MapleDock.App.Dummy.DummyView"
+             x:DataType="dummy:DummyModel">
+  <DockPanel>
+    <!-- 도구를 넘겨도 제목이 움직이지 않게, 버튼이 있는 다른 도구의 머리와 높이를 맞춘다. -->
+    <Panel DockPanel.Dock="Top" Margin="16,16,16,0" MinHeight="32">
+      <WrapPanel ItemSpacing="12" VerticalAlignment="Center">
+        <TextBlock Classes="title" Text="{x:Static bosses:DummyDamageText.Title}" VerticalAlignment="Center" />
+        <TextBlock Classes="muted" Text="{x:Static bosses:DummyDamageText.Subtitle}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </WrapPanel>
+    </Panel>
+    <ScrollViewer />
+  </DockPanel>
+</UserControl>

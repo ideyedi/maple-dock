@@ -8,8 +8,10 @@ using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using MapleDock.App;
 using MapleDock.App.Characters;
+using MapleDock.App.Dummy;
 using MapleDock.App.Enhancement;
 using MapleDock.App.Hexa;
+using MapleDock.App.Listing;
 using MapleDock.App.News;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
@@ -85,7 +87,7 @@ public class WindowTests : StoreTests
 
         // 화면 줄은 월드 목록과 따로 아래에 있다. 고르면 월드 쪽 표시는 지워진다.
         var pages = Find<ListBox>(window, "PageList")!;
-        Assert.Equal(5, pages.ItemCount);
+        Assert.Equal(7, pages.ItemCount);
         Assert.Equal(app.PageRow(Destination.Settings), pages.SelectedItem);
         Assert.Null(Find<ListBox>(window, "List")!.SelectedItem);
 
@@ -98,6 +100,16 @@ public class WindowTests : StoreTests
         Assert.Equal(app.PageRow(Destination.Enhancement), app.Main.Selected);
         Assert.Single(window.GetVisualDescendants().OfType<EnhancementView>());
 
+        pages.SelectedItem = app.PageRow(Destination.Listing);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Single(window.GetVisualDescendants().OfType<ListingView>());
+
+        // 개요의 도움말에서도 사이드바의 같은 줄로 간다.
+        app.Main.ShowDummyCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(app.PageRow(Destination.DummyDamage), pages.SelectedItem);
+        Assert.Single(window.GetVisualDescendants().OfType<DummyView>());
+
         Find<ListBox>(window, "List")!.SelectedItem = app.Main.Worlds.Single(world => world.Name == "크로아");
         Dispatcher.UIThread.RunJobs();
         var card = window.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("card"));
@@ -106,6 +118,27 @@ public class WindowTests : StoreTests
         Assert.Equal(app.Row("시험하나"), app.Main.Selected);
         Assert.Null(pages.SelectedItem);
         Assert.StartsWith("시험하나, 크로아 비숍, 레벨 ", app.Row("시험하나").AccessibleName);
+        window.Close();
+    }
+
+    /// <summary>도구가 아래에서 자리를 다 차지하면 월드를 고를 수 없다. 넘치는 월드는 굴려서 본다.</summary>
+    [AvaloniaFact]
+    public async Task 가장_낮은_창에서_알림이_모두_떠도_월드_목록에_온전한_줄이_남는다()
+    {
+        var update = new UpdateModel(new Version(1, 0, 0), new AppSettings(), () => Task.FromResult(AppRelease.Parse("v1.1.0", "https://github.com/ideyedi/maple-dock/releases/tag/v1.1.0")));
+        var log = new ErrorLog(Path.Combine(Path.GetDirectoryName(File)!, "error.log"));
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures(), update: update, errors: new ErrorNotice(log));
+        var window = new MainWindow { DataContext = app.Main };
+        window.Height = window.MinHeight;
+        window.Show();
+        await Until(() => app.Names.Any() && !app.Library.IsLoading);
+        log.Write("화면", new InvalidOperationException());
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Find<HyperlinkButton>(window, "UpdateLink")!.IsEffectivelyVisible);
+        Assert.True(Find<Button>(window, "ErrorNoticeButton")!.IsEffectivelyVisible);
+        var list = Find<ListBox>(window, "List")!;
+        var row = list.GetVisualDescendants().OfType<ListBoxItem>().First();
+        Assert.True(row.TranslatePoint(new(0, row.Bounds.Height), list)!.Value.Y <= list.Bounds.Height, $"목록 높이 {list.Bounds.Height}");
         window.Close();
     }
 

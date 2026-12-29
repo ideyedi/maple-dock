@@ -102,6 +102,9 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     public bool HasAuction => AuctionCommand is not null;
 
+    /// <summary>허수딜 기록을 연다.</summary>
+    public System.Windows.Input.ICommand? DummyCommand { get; init; }
+
     /// <summary>일정 탭에서 고른 필터를 두는 곳.</summary>
     public AppSettings Settings { get; init; } = new();
 
