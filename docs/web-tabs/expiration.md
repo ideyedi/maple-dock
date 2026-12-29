@@ -116,22 +116,28 @@ return new RazorComponentResult<ExpirationPage>(new
 
 ## 조작
 
-종류는 브라우저에서만 거르고 서버를 부르지 않는다. 장비 탭의 `watchGear` 처럼, 조각을 붙일 때 `character.js` 의 `show` 가 `watchKinds(content)` 를 부른다.
+종류는 브라우저에서만 거르고 서버를 부르지 않는다. 장비 탭의 `watchGear` 처럼, 조각을 붙일 때 `character.js` 의 `show` 가 `watchKinds(content, picks)` 를 부른다. `picks` 는 캐릭터마다 하나라, 새로 그려도 고른 종류가 남는다.
 
 ```js
-export function watchKinds(content) {
+export function watchKinds(content, picks) {
     const kinds = [...content.querySelectorAll("[data-filter]")];
     const rows = [...content.querySelectorAll("[data-category]")];
     content.addEventListener("click", event => {
         const chosen = event.target.closest("[data-filter]");
         if (!chosen) return;
-        const { filter } = chosen.dataset;
-        for (const kind of kinds) kind.ariaPressed = kind === chosen;
+        picks.kind = chosen.dataset.filter;
+        show(picks.kind);
+    });
+    // 항목이 없으면 버튼도 목록도 없다.
+    if (picks.kind && kinds.length > 0) show(picks.kind);
+
+    function show(filter) {
+        for (const kind of kinds) kind.ariaPressed = kind.dataset.filter === filter;
         for (const row of rows) row.hidden = filter !== "" && row.dataset.category !== filter;
         const isEmpty = rows.every(row => row.hidden);
         content.querySelector(".scroll").hidden = isEmpty;
         content.querySelector(".no-match").hidden = !isEmpty;
-    });
+    }
 }
 ```
 

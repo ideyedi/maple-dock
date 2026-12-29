@@ -121,7 +121,7 @@ return new RazorComponentResult<HexaPage>(new
     {
         <div class="scroll" tabindex="0" role="group" aria-label="HEXA">
             <div class="sections">
-                @StatSection("적용 중인 HEXA 스탯", Stat?.ActiveCores)
+                @StatSection("적용 중인 HEXA 스탯", Stat?.ActiveCores, core => core.Title)
                 @foreach (var group in Matrix?.GroupCores() ?? [])
                 {
                     <section>
@@ -140,7 +140,7 @@ return new RazorComponentResult<HexaPage>(new
                         </ul>
                     </section>
                 }
-                @StatSection("프리셋 HEXA 스탯", Stat?.PresetCores)
+                @StatSection("프리셋 HEXA 스탯", Stat?.PresetCores, core => core.PresetTitle)
             </div>
         </div>
     }
@@ -313,7 +313,7 @@ return new RazorComponentResult<HexaPage>(new
 8. `{}`, `{"symbol":null}`, `{"symbol":[]}` 은 200 이고 안내와 배너와 경험치 바가 있다
 9. `basic` 이 없거나, 심볼이 없거나, `symbol` 이 글자이거나, 수치가 10억을 넘으면 400. 300개를 넘으면 413
 10. 이름의 HTML 이 `title` 에서도 글자로 나온다
-11. 개요에 심볼과 `hexamatrix` 를 함께 보내면 "성장 중인 심볼 N개", "HEXA 코어 x / y 만렙", 요약의 포스 줄이 나온다
+11. 개요에 심볼과 `hexamatrix` 를 함께 보내면 "성장 중인 심볼 N개", "HEXA 코어 x / y 만렙"이 나온다. 요약의 포스 줄은 심볼이 아니라 `stat` 의 아케인포스와 어센틱포스에서 온다
 
 `WebTests.cs` 에서는 지문 붙은 주소의 이름 목록에 `hexa`, `symbols` 를, `조각에_스타일과_스크립트를_적지_않는다` 에 두 조각을 더한다.
 

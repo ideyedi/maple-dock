@@ -34,7 +34,7 @@
 /** 서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다. */
 const UPDATE_INTERVAL = 15 * 60 * 1000;
 
-export const isRecent = (time, now = Date.now()) => now - time < UPDATE_INTERVAL;
+export const isRecent = (time, now = Date.now()) => Math.abs(now - time) < UPDATE_INTERVAL;
 
 /**
  * 한꺼번에 부르고(보내는 때는 callNexon 이 정한다) 결과는 names 의 차례로 하나씩 take 에 넘긴다.
