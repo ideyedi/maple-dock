@@ -4,7 +4,7 @@ import { dummyOf } from "./dummies.js";
 import { showGear, watchGear } from "./equipment.js";
 import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
-import { callNexon, fetchedText, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable } from "./nexon.js";
+import { callNexon, fetchedText, isNewer, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable } from "./nexon.js";
 import { POTIONS, dueResponses, isToday, readPotions, showBosses, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
 import { UNION, isUnion, trim } from "./union.js";
@@ -89,7 +89,7 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
         for (const [name, content] of Object.entries(panels)) panel(name).append(content);
     }
     for (const [name, given] of Object.entries(received)) {
-        if (given && !(view.responses[name]?.time >= given.time)) view.responses = { ...view.responses, [name]: given };
+        if (isNewer(given, view.responses[name])) view.responses = { ...view.responses, [name]: given };
     }
     view.day = day;
     view.isAdded = isAdded;

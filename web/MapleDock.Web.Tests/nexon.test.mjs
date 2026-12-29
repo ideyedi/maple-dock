@@ -24,7 +24,7 @@ const storage = () => {
     };
 };
 
-const { callNexon, hasKey, isRecent, labelOfKey, limitText, messageOf, receiveEach, removeKey, saveKey } = await import("../MapleDock.Web/wwwroot/nexon.js");
+const { callNexon, hasKey, isNewer, isRecent, labelOfKey, limitText, messageOf, receiveEach, removeKey, saveKey } = await import("../MapleDock.Web/wwwroot/nexon.js");
 const { render } = await import("../MapleDock.Web/wwwroot/fragments.js");
 const { labelOf, saveChoices } = await import("../MapleDock.Web/wwwroot/choices.js");
 
@@ -685,6 +685,16 @@ test("받은 지 15분이 안 됐는지 가린다", () => {
     assert.equal(isRecent(new Date(0), new Date(minutes(15))), false);
     assert.equal(isRecent(new Date(minutes(15)), new Date(0)), false, "앞선 시계로 받은 것은 막지 않는다");
     assert.equal(isRecent(undefined, new Date(0)), false);
+});
+
+test("앞선 시계로 받은 것은 더 오래된 것으로 친다", () => {
+    const now = new Date(60), [old, fresh, ahead, further] = [10, 50, 70, 80].map(time => ({ time: new Date(time) }));
+    const newer = (one, other) => [isNewer(one, other, now), isNewer(other, one, now)];
+    assert.deepEqual(newer(fresh, old), [true, false]);
+    assert.deepEqual(newer(old, ahead), [true, false]);
+    assert.deepEqual(newer(further, ahead), [true, false]);
+    assert.deepEqual(newer(old, undefined), [true, false]);
+    assert.deepEqual([isNewer(old, old, now), isNewer(undefined, undefined, now)], [false, false]);
 });
 
 test("우리 서버의 오류는 받은 자료 탓인 것만 그 자료의 오류다", async () => {

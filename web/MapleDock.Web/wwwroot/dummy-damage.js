@@ -3,7 +3,7 @@ import { addressOf, responseOf } from "./character.js";
 import { arrange } from "./choices.js";
 import { dummyOf, saveDummy, STORED } from "./dummies.js";
 import { render } from "./fragments.js";
-import { callNexon, isRecent, koreanDay, messageOf } from "./nexon.js";
+import { callNexon, isNewer, isRecent, koreanDay, messageOf } from "./nexon.js";
 import * as picker from "./picker.js";
 import { POTIONS, readPotions, savePotions, watchPicker } from "./scheduler.js";
 
@@ -70,7 +70,7 @@ export function clear() {
 export function receivedOf({ ocid, label }) {
     return Object.fromEntries([STAT, GEAR].map(name => {
         const [mine, other] = [received.get(label)?.[name], responseOf(name, ocid)];
-        return [name, mine && !(other?.time > mine.time) ? mine : other];
+        return [name, mine && !isNewer(other, mine) ? mine : other];
     }));
 }
 

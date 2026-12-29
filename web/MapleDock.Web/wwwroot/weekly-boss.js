@@ -3,7 +3,7 @@
 import { addressOf, scheduleOf as scheduleInTab } from "./character.js";
 import { arrange, saveChoices } from "./choices.js";
 import { render } from "./fragments.js";
-import { callNexon, isRecent, koreanDay, messageOf, receiveEach } from "./nexon.js";
+import { callNexon, isNewer, isRecent, koreanDay, messageOf, receiveEach } from "./nexon.js";
 import * as picker from "./picker.js";
 import { isSameBossWeek, isToday } from "./scheduler.js";
 
@@ -83,10 +83,10 @@ export function clear() {
     update();
 }
 
-/** 이 창에서 받은 가장 새 일정. 앞선 시계로 받아 시각이 앞날인 것은 새것으로 치지 않는다. */
+/** 이 창에서 받은 가장 새 일정. */
 export function scheduleOf({ ocid, label }) {
     const [mine, other] = [schedules.get(label), scheduleInTab(ocid)];
-    return mine && !(other?.time > mine.time && other.time <= new Date()) || reverted.has(other) ? mine : other;
+    return mine && !isNewer(other, mine) || reverted.has(other) ? mine : other;
 }
 
 /** 고를 수 있는 월드와 그 월드의 캐릭터. 이름이 비면 전체다. 고르기 화면의 월드는 바꾸지 않는다. 닉네임으로 추가한 캐릭터는 일정이 오지 않아 뺀다. */
@@ -211,7 +211,7 @@ async function drawRows(signal) {
 function inputOf(character, now) {
     const schedule = scheduleOf(character), attempt = attempts.get(character.label);
     // 날이 바뀌었거나 일정 탭에서 그 뒤에 새로 받았으면 지난 일이다.
-    const isPast = !attempt || !isToday(attempt.time, now) || schedule?.time > attempt.time;
+    const isPast = !attempt || !isToday(attempt.time, now) || isNewer(schedule, attempt, now);
     return { schedule, attempt: isPast ? undefined : attempt.result, day: schedule && koreanDay(now) };
 }
 

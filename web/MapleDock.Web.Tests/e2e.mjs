@@ -1635,6 +1635,10 @@ await ev(`(() => { const other = window.open("/notices"); other.localStorage.set
 await later(9 * 60); nexon.answers = { "scheduler 9": scheduleOf(7, bossOf("앞선 보스", "bossWeekly", false)) }; await ev(`${weekly.row(9)}.click()`); await until(`document.querySelector("#panel-scheduler").textContent.includes("앞선 보스")`); await idle(); await later(-9 * 60); nexon.answers = { "scheduler 9": scheduleOf(8, bossOf("바로잡은 보스", "bossWeekly", false)) }; await weekly.open(); await weekly.fetch(); nexon.answers = {};
 ok("앞선 시계로 받은 일정보다 새로 받은 것을 보임", await weekly.line(9) === "8 / 12|바로잡은 보스 하드" && await weekly.button() === "받기 · 호출 0건", `${await weekly.line(9)} ${await weekly.button()}`);
 
+// 거꾸로 여기서 앞선 시계로 받았으면, 시계를 바로잡고 일정 탭에서 받은 것을 덮지 않는다.
+await later(60); nexon.answers = { "scheduler 9": scheduleOf(3, bossOf("앞선 보스", "bossWeekly", false)) }; await weekly.fetch(); await later(-30); nexon.answers = { "scheduler 9": scheduleOf(7, bossOf("탭의 보스", "bossWeekly", false)) }; await ev(`${weekly.row(9)}.click()`); await until(`document.querySelector("#panel-scheduler").textContent.includes("탭의 보스")`); await idle(); nexon.answers = {};
+await weekly.open(); ok("앞선 시계로 받은 줄보다 일정 탭에서 새로 받은 것을 보임", await weekly.line(9) === "7 / 12|탭의 보스 하드", await weekly.line(9));
+await ev(`${weekly.row(9)}.click()`); await until(at("scheduler", "시험9")); await idle(); ok("그 줄을 눌러도 일정 탭이 옛것으로 돌아가지 않음", await ev(`document.querySelector("#panel-scheduler").textContent.includes("탭의 보스")`)); await later(60);
 // 우리 서버가 그리지 못했다. 받은 것은 두었다가 다시 열 때 그린다.
 await later(); await click("#switcher"); await hold("fragments/weekly-boss"); answering = ["Fetch.fulfillRequest", { responseCode: 500 }]; await weekly.open(); await weekly.fetch(); ok("그리지 못하면 있던 줄을 두고 알림", (await weekly.notice()).startsWith("화면을 그리지 못했습니다.") && await weekly.line(5) !== "없음", await weekly.notice());
 await unblock(); await click("#switcher"); cost = await spent(weekly.open); ok("다시 열면 그리기만 함(비어 온 줄은 앞의 것으로 한 번 더)", cost === "0 2" && await weekly.line(5) === KEPT_LINE, `${cost} ${await weekly.line(5)}`);
