@@ -10,7 +10,74 @@
     <Style Selector="ItemsControl.cells > ContentPresenter">
       <Setter Property="IsVisible" Value="{Binding $self.((hexa:SchedulerCell)Content).IsShown}" />
     </Style>
+    <!-- 그림의 오른쪽 아래에 겹치는 체크. -->
+    <Style Selector="Border.badge">
+      <Setter Property="Width" Value="18" />
+      <Setter Property="Height" Value="18" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Background" Value="{StaticResource MapleBrush}" />
+      <Setter Property="Margin" Value="0,0,-4,-4" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+    </Style>
+    <!-- 체크 상자 대신 칸 전체를 누른다. 켠 칸은 한 단 올라온다. -->
+    <Style Selector="CheckBox.potion">
+      <Setter Property="Padding" Value="8" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Template">
+        <ControlTemplate TargetType="CheckBox">
+          <ContentPresenter x:Name="PART_ContentPresenter" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}"
+                            Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" VerticalContentAlignment="Center" />
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="CheckBox.potion:pointerover"><Setter Property="Background" Value="{StaticResource HoverBrush}" /></Style>
+    <Style Selector="CheckBox.potion:checked"><Setter Property="Background" Value="{StaticResource RaisedBrush}" /></Style>
+    <Style Selector="Border.potion">
+      <Setter Property="Width" Value="40" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="Margin" Value="0,0,12,0" />
+    </Style>
+    <!-- 옥션을 옆에 열면 칸이 좁아 그림의 둘레를 줄인다. -->
+    <ContainerQuery Name="potions" Query="max-width:370">
+      <Style Selector="CheckBox.potion"><Setter Property="Padding" Value="6" /></Style>
+      <Style Selector="Border.potion">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+      </Style>
+    </ContainerQuery>
   </UserControl.Styles>
+  <UserControl.Resources>
+    <ItemsPanelTemplate x:Key="PotionPanel">
+      <WrapPanel ItemSpacing="4" LineSpacing="4" />
+    </ItemsPanelTemplate>
+    <DataTemplate x:Key="PotionCell" x:DataType="hexa:PotionCheck">
+      <CheckBox Classes="potion" IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding HelpText}">
+        <Grid ColumnDefinitions="Auto,*">
+          <Border Classes="potion" CornerRadius="8" Background="{StaticResource SurfaceBrush}">
+            <Panel>
+              <Panel IsVisible="{Binding Picture, Converter={x:Static ObjectConverters.IsNull}}">
+                <TextBlock Classes="secondary" Text="{Binding Initial}" FontSize="16" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding #Art.IsMissing}" />
+                <shared:RemoteImage x:Name="Art" Address="{Binding Address}" Stretch="None" RenderOptions.BitmapInterpolationMode="None" />
+              </Panel>
+              <Image Source="{Binding Picture}" Stretch="None" RenderOptions.BitmapInterpolationMode="None" />
+              <Border Classes="badge" IsVisible="{Binding IsOn}">
+                <shared:LineIcon Data="{StaticResource CheckIcon}" Width="12" Height="12" Foreground="{StaticResource OnMapleBrush}" HorizontalAlignment="Center" />
+              </Border>
+            </Panel>
+          </Border>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <TextBlock FontSize="12" Text="{Binding Name}" TextWrapping="Wrap" />
+            <TextBlock Classes="secondary" FontSize="11" TextWrapping="Wrap"><Run FontFamily="{StaticResource NumberFont}" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}" Text="{Binding GainText, StringFormat='{}{0} ', TargetNullValue=''}" /><Run Text="{Binding Detail}" /></TextBlock>
+          </StackPanel>
+        </Grid>
+      </CheckBox>
+    </DataTemplate>
+  </UserControl.Resources>
   <ScrollViewer x:Name="Scroller">
     <StackPanel Margin="16" Spacing="12">
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
@@ -66,46 +133,25 @@
                              IsVisible="{Binding HuntingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
                              Text="{Binding DopingText}" />
-                  <Border Background="{StaticResource BackgroundBrush}" CornerRadius="8" Padding="12,8" Margin="0,4" IsVisible="{Binding HasPotions}">
+                  <Border Container.Name="potions" Container.Sizing="Width" Background="{StaticResource BackgroundBrush}" CornerRadius="8" Padding="12,8" Margin="0,4"
+                          IsVisible="{Binding HasPotions}">
                     <StackPanel Spacing="4">
                       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
-                        <TextBlock Classes="number" FontSize="12" FontWeight="SemiBold" Text="{Binding PotionText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <TextBlock Classes="number" FontSize="12" FontWeight="SemiBold" Text="{Binding PotionText}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   AutomationProperties.LiveSetting="Polite" />
                         <Button Grid.Column="1" Classes="choice" Content="흙도핑" Click="OnPickCheap" ToolTip.Tip="세이람의 영약, 익스트림 레드·블루, 반짝이는 빨간별만 켭니다" />
                         <Button Grid.Column="2" Classes="choice" Content="모두 끄기" Click="OnPickNone" />
                       </Grid>
-                      <TextBlock Classes="secondary" FontSize="11" Text="따로 쓰는 것" />
-                      <ItemsControl ItemsSource="{Binding FreePotions}">
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><WrapPanel ItemSpacing="14" LineSpacing="2" /></ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="hexa:PotionCheck">
-                          <CheckBox IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Name}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                              <TextBlock FontSize="12" Text="{Binding Name}" VerticalAlignment="Center" />
-                              <TextBlock Classes="muted" FontSize="11" Text="{Binding Effect}" VerticalAlignment="Center" />
-                            </StackPanel>
-                          </CheckBox>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                      <TextBlock Classes="secondary" FontSize="11" Text="{Binding Cut.GainNote}" TextWrapping="Wrap" />
+                      <TextBlock Classes="secondary" FontSize="11" Text="{Binding Cut.AttackPercentText}" TextWrapping="Wrap" />
+                      <TextBlock Classes="secondary" FontSize="11" Text="따로 쓰는 것" Margin="0,4,0,0" />
+                      <ItemsControl ItemsSource="{Binding FreePotions}" ItemsPanel="{StaticResource PotionPanel}" ItemTemplate="{StaticResource PotionCell}" SizeChanged="OnPotionsSized" />
                       <TextBlock Classes="secondary" FontSize="11" Text="별 물약 · 비약 · 무기 제련 (합쳐서 둘까지)" Margin="0,4,0,0" />
-                      <ItemsControl ItemsSource="{Binding SlotPotions}">
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><WrapPanel ItemSpacing="14" LineSpacing="2" /></ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="hexa:PotionCheck">
-                          <CheckBox IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Name}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                              <TextBlock FontSize="12" Text="{Binding Name}" VerticalAlignment="Center" />
-                              <TextBlock Classes="muted" FontSize="11" Text="{Binding Effect}" VerticalAlignment="Center" />
-                            </StackPanel>
-                          </CheckBox>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                      <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{x:Static bosses:BossCutText.PotionRules}" ToolTip.Tip="{x:Static bosses:BossCutText.PotionSource}" />
+                      <ItemsControl ItemsSource="{Binding SlotPotions}" ItemsPanel="{StaticResource PotionPanel}" ItemTemplate="{StaticResource PotionCell}" SizeChanged="OnPotionsSized" />
+                      <TextBlock FontSize="11" Text="{Binding PotionNotice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                 IsVisible="{Binding PotionNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{x:Static bosses:BossCutText.PotionRules}" />
+                      <TextBlock Classes="muted" FontSize="11" Text="물약 효과 계산 근거" HorizontalAlignment="Left" ToolTip.Tip="{x:Static bosses:BossCutText.PotionSource}" />
                     </StackPanel>
                   </Border>
                   <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
@@ -169,8 +215,7 @@
                                                        RenderOptions.BitmapInterpolationMode="HighQuality" />
                                 </Panel>
                               </Border>
-                              <Border Width="18" Height="18" CornerRadius="9" Background="{StaticResource MapleBrush}" Margin="0,0,-4,-4"
-                                      HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding IsComplete}">
+                              <Border Classes="badge" IsVisible="{Binding IsComplete}">
                                 <shared:LineIcon Data="{StaticResource CheckIcon}" Width="12" Height="12" Foreground="{StaticResource OnMapleBrush}" HorizontalAlignment="Center" />
                               </Border>
                             </Panel>
