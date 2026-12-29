@@ -41,7 +41,7 @@ const PORTED = [
     ["windows/MapleDock.App/Hexa/LoadoutView.axaml", "72f5b3133b77d7c6", "Components/LoadoutPage.razor, wwwroot/app.css: 세팅의 화면"],
     ["windows/MapleDock.App/Hexa/LoadoutView.axaml.cs", "7fe183c1c42950b9", "wwwroot/app.css: 상승량을 이름 아래로 내리는 폭"],
     ["windows/MapleDock.App/Hexa/SchedulerModel.cs", "e99a6649767bcc02", "wwwroot/scheduler.js, Components/SchedulerPage.razor: 거르기와 끝낸 수"],
-    ["windows/MapleDock.App/Hexa/SchedulerView.axaml", "a3b2cebb3c810d54", "Components/SchedulerPage.razor, wwwroot/app.css: 일정의 화면"],
+    ["windows/MapleDock.App/Hexa/SchedulerView.axaml", "f19cf0f912f251a6", "Components/SchedulerPage.razor, wwwroot/app.css: 일정의 화면"],
     ["windows/MapleDock.App/Hexa/SymbolsView.axaml", "e0fcd455dd972256", "Components/SymbolsPage.razor, wwwroot/app.css: 심볼의 화면"],
     ["windows/MapleDock.App/Hexa/UnionView.axaml", "5c4bc52831d8c391", "Components/UnionSection.razor, Components/UnionPresetCards.razor, wwwroot/app.css: 유니온의 화면"],
     ["windows/MapleDock.App/History/HistoryModel.cs", "17474a68684cadd7", "HistoryModel.cs, wwwroot/history.js: 기록의 거르기와 줄 수"],

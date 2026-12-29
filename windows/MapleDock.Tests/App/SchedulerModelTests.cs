@@ -449,6 +449,11 @@ public class SchedulerModelTests
         // 누른 단추는 살짝 줄었다가 돌아온다.
         Assert.Equal(top, Top(), tolerance: 0.5);
         Assert.Same(Toggle(), window.FocusManager?.GetFocusedElement());
+        Space();
+        Assert.Equal(Potion.All.Count, Potions().Count);
+        Space();
+        Assert.Empty(Potions());
+        Assert.Equal(new Vector(0, 100), scroller.Offset);
         model.Update(scheduler, Cut(Dosed));
         Dispatcher.UIThread.RunJobs();
         Assert.Empty(Potions());
@@ -472,6 +477,13 @@ public class SchedulerModelTests
             var point = Toggle().TranslatePoint(new(5, 5), window)!.Value;
             window.MouseDown(point, MouseButton.Left);
             window.MouseUp(point, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        void Space()
+        {
+            window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
         }
     }

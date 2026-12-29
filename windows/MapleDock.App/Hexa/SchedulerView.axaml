@@ -133,7 +133,7 @@
                              IsVisible="{Binding HuntingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap"
                              Text="{Binding DopingText}" />
-                  <!-- 펼쳐 두면 보스가 아래로 밀려난다. 접혀 있는 동안에는 칸과 그림도 만들지 않는다. -->
+                  <!-- 펼쳐 두면 보스가 아래로 밀려난다. 펼치기 전에는 칸과 그림도 만들지 않는다. -->
                   <StackPanel Spacing="4" IsVisible="{Binding HasPotions}">
                     <WrapPanel ItemSpacing="12">
                       <TextBlock Classes="number" FontSize="12" FontWeight="SemiBold" Text="{Binding PotionText}" TextWrapping="Wrap" VerticalAlignment="Center"
