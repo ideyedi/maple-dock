@@ -1,4 +1,6 @@
+using System.Windows.Input;
 using MapleDock.App.Characters;
+using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 
 namespace MapleDock.App.Overview;
@@ -10,14 +12,17 @@ public sealed record DiagnosticRowModel(string Title, string Detail, bool IsWarn
 }
 
 /// <param name="fetchedText">배너에 적을 조회 시각. 지난 기록이면 비어 있다.</param>
+/// <param name="dps">배너의 전투력 아래에 둘 한 줄. 지난 기록이면 null.</param>
 public sealed class OverviewModel(
     CharacterBasic basic,
     CharacterStat stat,
     string fetchedText,
     IReadOnlyList<DiagnosticItem>? diagnostics = null,
-    string? summaryText = null)
+    string? summaryText = null,
+    DpsLine? dps = null,
+    ICommand? dummyCommand = null)
 {
-    public BannerModel Banner { get; } = BannerModel.Full(basic, fetchedText, stat.CombatPower?.ToKoreanGrouped() ?? "-", summaryText);
+    public BannerModel Banner { get; } = BannerModel.Full(basic, fetchedText, stat.CombatPower?.ToKoreanGrouped() ?? "-", summaryText, dps, dummyCommand);
     public IReadOnlyList<IReadOnlyList<StatGroup>> Columns { get; } = StatGroup.Columns(stat);
     public IReadOnlyList<DiagnosticRowModel> Diagnostics { get; } =
         diagnostics is { Count: > 0 } ? [.. diagnostics.Select(DiagnosticRowModel.From)] : [];

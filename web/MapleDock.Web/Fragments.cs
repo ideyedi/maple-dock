@@ -262,7 +262,7 @@ internal static class Fragments
         try
         {
             return json is { } value && DummyInput.Read(JsonMarshal.GetRawUtf8Value(value)) is var input && GameDate.Parse(input.Date ?? "") is { } day && input.Record(input.ReadState()) is { } record
-                ? new(new DummyDamageModel(record), day, input.PickedPotions, record.State?.Damage?.AttackPercent)
+                ? new(record, day, input.PickedPotions)
                 : null;
         }
         catch (JsonException)

@@ -4,16 +4,20 @@ namespace MapleDock.App.Characters;
 
 /// <summary>글자 크기 1 일 때의 폭. 폭은 크기에 비례한다.</summary>
 /// <param name="Note">앞의 가운뎃점까지 센 조회 시각. 없으면 0.</param>
-internal readonly record struct BannerText(double Name, double Affiliation, double CombatPower, double Note = 0)
+/// <param name="Dps">전투력 아래의 한 줄. 없으면 0.</param>
+internal readonly record struct BannerText(double Name, double Affiliation, double CombatPower, double Note = 0, double Dps = 0)
 {
     // 이름 앞의 방패와 월드 이름 앞의 아이콘이 차지하는 폭.
     private const double Shield = 43;
     private const double World = 20;
+    // 예상 DPS 옆의 물음표가 차지하는 폭.
+    private const double Help = 26;
 
     public double Width(double nameSize, double powerSize, bool isNoteBelow = false)
     {
         var affiliation = isNoteBelow ? Math.Max(Affiliation, Note) : Affiliation + Note;
-        return Math.Max(Shield + Name * nameSize, Math.Max(World + affiliation * BannerLayout.AffiliationSize, CombatPower * powerSize));
+        var dps = Dps > 0 ? Dps * BannerLayout.DpsSize + Help : 0;
+        return new[] { Shield + Name * nameSize, World + affiliation * BannerLayout.AffiliationSize, CombatPower * powerSize, dps }.Max();
     }
 }
 
@@ -27,6 +31,7 @@ internal sealed record BannerLayout
     public const double FullHeight = 250;
     public const double ThinHeight = 84;
     public const double AffiliationSize = 14;
+    public const double DpsSize = 14;
 
     /// <summary>내 캐릭터의 발이 닿는 높이. 배경의 풀밭이다.</summary>
     public const double Ground = 232;
@@ -40,8 +45,9 @@ internal sealed record BannerLayout
     private const double Gap = 24;
     // 위아래로 나눌 때 얼굴이 이보다 낮으면 흰 막에 가려진다.
     private const double StackedFace = 64;
-    // 위아래로 나눈 배너는 글자 위에 얼굴이 있어, 조회 시각을 아랫줄에 두는 만큼 높인다.
+    // 위아래로 나눈 배너는 글자 위에 얼굴이 있어, 아랫줄에 둔 조회 시각과 DPS 한 줄만큼 높인다.
     private const double NoteLine = 20;
+    private const double DpsLineHeight = 22;
     // 내 캐릭터를 세우려고 일러스트를 오른쪽으로 밀 수 있는 폭.
     private const double MaxPush = 120;
 
@@ -142,7 +148,7 @@ internal sealed record BannerLayout
         var isNoteBelow = text.Note > 0;
         return new BannerLayout
         {
-            Height = isNoteBelow ? FullHeight + NoteLine : FullHeight,
+            Height = FullHeight + (isNoteBelow ? NoteLine : 0) + (text.Dps > 0 ? DpsLineHeight : 0),
             TextMargin = new Thickness(20, 0, 20, 14),
             NameSize = 26,
             PowerSize = Math.Min(34, Math.Max(24, (width - 40) / Math.Max(1, text.CombatPower))),

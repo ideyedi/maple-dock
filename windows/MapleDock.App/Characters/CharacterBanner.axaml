@@ -4,6 +4,32 @@
              xmlns:shared="using:MapleDock.App.Shared"
              x:Class="MapleDock.App.Characters.CharacterBanner"
              x:DataType="characters:BannerModel">
+  <UserControl.Styles>
+    <!-- 글 옆의 작은 물음표. -->
+    <Style Selector="Button.help">
+      <Setter Property="Width" Value="18" />
+      <Setter Property="Height" Value="18" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.help /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource BannerSecondaryBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource BannerSecondaryBrush}" />
+    </Style>
+    <Style Selector="Button.help:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource BannerTextBrush}" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <!-- 아래의 카드와 바탕이 같으면 묻혀 한 단 올린다. 가로로 굴리게 두면 글이 줄을 바꾸지 않는다. -->
+    <Style Selector="FlyoutPresenter.help">
+      <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    </Style>
+  </UserControl.Styles>
   <!-- 자리와 크기는 폭을 보고 코드에서 정한다(BannerLayout). -->
   <Border x:Name="Frame" CornerRadius="14" ClipToBounds="True" Background="{StaticResource BannerBrush}">
     <Panel>
@@ -46,6 +72,22 @@
         </StackPanel>
         <SelectableTextBlock x:Name="CombatPowerText" Text="{Binding CombatPower}" IsVisible="{Binding IsFull}" HorizontalAlignment="Left"
                              FontFamily="{StaticResource MapleFont}" FontWeight="Bold" Foreground="{StaticResource BannerTextBrush}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Dps, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock x:Name="DpsText" Text="{Binding Dps.Text}" FontWeight="SemiBold" Foreground="{StaticResource BannerSecondaryBrush}" VerticalAlignment="Center" />
+          <Button x:Name="DpsHelpButton" Classes="help" Content="?" AutomationProperties.Name="DPS 설명"
+                  AutomationProperties.HelpText="{Binding Dps.Help}" ToolTip.Tip="{Binding Dps.Help}">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="help">
+                <StackPanel Spacing="8">
+                  <TextBlock FontSize="12" Text="{Binding Dps.Help}" TextWrapping="Wrap" />
+                  <!-- 누르면 닫고 나서 연다. 순서는 코드에서 정한다. -->
+                  <Button Content="{Binding Dps.ActionText}" Background="{StaticResource SurfaceBrush}" Click="OnWriteDummy"
+                          IsVisible="{Binding DummyCommand, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
       </StackPanel>
     </Panel>
   </Border>
