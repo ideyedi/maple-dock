@@ -66,6 +66,7 @@ public sealed partial class SnapshotStore : IDisposable
         // 소울 잠재능력에서 뜻을 모르는 결과. 앞서 받은 이력에는 없어 다시 뽑지 않는다.
         AddColumnIfMissing("potential_try", "result", "TEXT");
         database.Execute(PendingTable);
+        database.Execute(DummyTable);
     }
 
     public void Dispose()
@@ -92,6 +93,8 @@ public sealed partial class SnapshotStore : IDisposable
         internal LatestReader(SnapshotStore store, string ocid) => (this.store, this.ocid) = (store, ocid);
 
         public LatestSnapshot<T>? Latest<T>(CharacterResource<T> resource) => store.Latest(resource, ocid);
+
+        public SavedDummy? Dummy() => store.Dummy(ocid);
     }
 
     private LatestSnapshot<T>? Latest<T>(CharacterResource<T> resource, string ocid)

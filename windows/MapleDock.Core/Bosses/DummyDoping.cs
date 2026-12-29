@@ -16,6 +16,9 @@ public sealed class DummyDoping(IReadOnlyList<Potion> potions, DummyState? state
     public static string PotionSource { get; } =
         $"{BossCutText.PotionBasis}\n방무는 수련장 방어율 {Defence}%로 계산했습니다. 공식 기준이 아니라 유저들이 많이 쓰는 설정입니다.";
 
+    /// <summary>스탯이 없을 때. 받을 수도 없으면 이것만 보인다.</summary>
+    public const string NoState = "스탯이 없어 도핑을 계산하지 못했습니다.";
+
     /// <summary>가장 짧은 물약보다 짧아 모두 켜져 있다.</summary>
     private const int Minutes = 1;
 
@@ -30,7 +33,7 @@ public sealed class DummyDoping(IReadOnlyList<Potion> potions, DummyState? state
     /// <param name="perSecond">노도핑의 초당 데미지.</param>
     public string? Text(double perSecond) =>
         potions.Count == 0 ? null
-        : state is null ? "스탯이 없어 도핑을 계산하지 못했습니다. 저장하면 스탯을 받아 계산합니다."
+        : state is null ? $"{NoState} 저장하면 스탯을 받아 계산합니다."
         : state.Damage is not { } stats ? "스탯을 읽지 못해 도핑을 계산하지 못했습니다."
         : TotalText is not { } total ? $"켠 물약: {Excluded}"
         : $"도핑 적용 {DummyDamageModel.Label(perSecond * Gain(Counted, stats))} (노도핑보다 {total})";
