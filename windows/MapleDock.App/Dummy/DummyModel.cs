@@ -31,6 +31,8 @@ internal sealed partial class DummyModel : ObservableObject
     private Received received = new(null, null);
     /// <summary>받다가 실패한 것이 스탯인지. 다른 화면에서 받으면 까닭을 지운다.</summary>
     private bool isStatFailed;
+    /// <summary>받지 못한 까닭을 붙인 상태 줄(Text)과, 나중에 받으면 그 대신 남길 글(Kept).</summary>
+    private (string Text, string Kept)? lacking;
     /// <summary>물약 칸에 마지막으로 넣은 것. 그대로면 다시 넣지 않아 방금 뜬 꺼짐 알림이 남는다.</summary>
     private (DummyState? State, string? Receive, string? Hint)? pickerShown;
     /// <summary>저장소를 읽을 때마다 오른다. 늦게 온 앞의 답을 버린다.</summary>
@@ -191,6 +193,7 @@ internal sealed partial class DummyModel : ObservableObject
         if (IsReading || saved != record) Fill(saved);
         // 다른 화면에서 받았으면 지난 일이다.
         if (isStatFailed ? received.Stat is not null : received.Gear is not null) Failure = null;
+        if (lacking is { } noted && Status == noted.Text && received is { Stat: not null, Gear: not null }) Status = noted.Kept;
         // 켠 물약은 다른 화면에서도 바뀌고, 다시 열었으면 지난 알림을 지운다.
         pickerShown = null;
         Show();
@@ -203,7 +206,7 @@ internal sealed partial class DummyModel : ObservableObject
         isFilling = true;
         (Damage, Time) = (saved?.Entry.Damage, saved?.Entry.Time);
         isFilling = false;
-        Status = saved is null ? null : $"{saved.Date.Date.Month}월 {saved.Date.Date.Day}일에 측정한 기록이 저장되어 있습니다.";
+        Status = saved is null ? null : $"{DummyDamageModel.DayText(saved.Date, GameDate.Containing(DateTimeOffset.UtcNow))}에 측정한 기록이 저장되어 있습니다.";
         Failure = null;
     }
 
@@ -391,6 +394,9 @@ internal sealed partial class DummyModel : ObservableObject
         Status = !isSaved ? "이 기기에 저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요."
             : Entry != entry ? "저장하는 동안 고친 값은 저장하지 않았습니다. 다시 저장해 주세요."
             : string.Join(' ', new[] { "저장했습니다.", LackText(lack, saved.State), lack?.Reason }.OfType<string>());
+        // 받기 버튼이 없으면 전에 받은 장비로 셈한 것이라, 다시 열어도 까닭이 그대로다.
+        lacking = isSaved && lack is not null && Entry == entry && Picker.ReceiveText is not null
+            ? (Status, saved.State is null ? $"저장했습니다. {LackText(lack, null)}" : "저장했습니다.") : null;
 
         async Task<Received> UsableAsync()
         {

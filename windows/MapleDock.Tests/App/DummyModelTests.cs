@@ -28,6 +28,7 @@ public class DummyModelTests : StoreTests
     private static readonly GameDate Today = GameDate.Containing(DateTimeOffset.UtcNow);
     private static readonly DummyState Then = new(10_000_000, 90, new DamageStats(5_000, 400, 100, new GearAttackPercent(95, false)));
     private static readonly SavedDummy Saved = new(new DummyEntry("12조", "2분"), Stub.Day("2026-12-01"), Then);
+    private static readonly string SavedText = $"{DummyDamageModel.DayText(Saved.Date, Today)}에 측정한 기록이 저장되어 있습니다.";
     private static readonly SavedCharacter[] Characters = [Character("a"), Character("b", CharacterOrigin.Manual), Character("c", isHidden: true)];
 
     private static SavedCharacter Character(string ocid, CharacterOrigin origin = CharacterOrigin.Account, bool isHidden = false) =>
@@ -198,6 +199,48 @@ public class DummyModelTests : StoreTests
         Assert.Null(screen.Model.Failure);
     }
 
+    /// <summary>오른쪽이 받은 것으로 다시 셈하므로, 받지 못했다는 말이 남으면 서로 어긋난다. 기록에 없는 전투력은 받아도 없다.</summary>
+    [AvaloniaTheory]
+    [InlineData("stat", true, "저장했습니다. 전투력은 함께 저장하지 못했습니다."), InlineData("stat", false, "저장했습니다. 전투력은 함께 저장하지 못했습니다.")]
+    [InlineData("item-equipment", true, "저장했습니다."), InlineData("item-equipment", false, "저장했습니다.")]
+    public async Task 저장한_뒤에_여기나_다른_화면에서_받으면_받지_못한_까닭을_지운다(string failing, bool isHere, string status)
+    {
+        var isDown = true;
+        var screen = await OpenScreen(address => isDown && address.Resource() == failing ? (400, Stub.Error("OPENAPI00010")) : Server.Answer(address));
+        await screen.Show();
+        await screen.Save();
+        await screen.Show();
+        Assert.EndsWith(Down, screen.Model.Status);
+        isDown = false;
+        if (isHere) await screen.Model.ReceiveCommand.ExecuteAsync(null);
+        else
+        {
+            await Receive(screen);
+            await screen.Show();
+        }
+        Assert.Equal((status, null), (screen.Model.Status, screen.Model.Picker.ReceiveText));
+    }
+
+    [AvaloniaFact]
+    public async Task 전에_받은_장비로_셈했으면_다시_열어도_까닭이_남는다()
+    {
+        var screen = await OpenScreen(Failing("item-equipment"));
+        await Receive(screen, stat: 20, gear: 20);
+        await screen.Show();
+        await screen.Save();
+        await screen.Show();
+        Assert.Equal("저장했습니다. 장비를 새로 받지 못해 전에 받은 공격력%로 계산했습니다. " + Down, screen.Model.Status);
+    }
+
+    [AvaloniaFact]
+    public async Task 지난해에_측정한_기록에는_해를_적는다()
+    {
+        var screen = await OpenScreen();
+        await screen.Store.SaveDummyAsync("a", Saved with { Date = Stub.Day("2025-12-28") });
+        await screen.Show();
+        Assert.Equal("2025년 12월 28일에 측정한 기록이 저장되어 있습니다.", screen.Model.Status);
+    }
+
     [AvaloniaTheory]
     [InlineData("", "", "총 피해량과 측정 시간을 적어 주세요.", null)]
     [InlineData("12조", " ", "총 피해량과 측정 시간을 적어 주세요.", null)]
@@ -357,7 +400,7 @@ public class DummyModelTests : StoreTests
         await screen.Store.SaveDummyAsync("a", Saved);
         await Receive(screen);
         await screen.Show();
-        Assert.Equal(("12조", "2분", "12월 1일에 측정한 기록이 저장되어 있습니다."), (screen.Model.Damage, screen.Model.Time, screen.Model.Status));
+        Assert.Equal(("12조", "2분", SavedText), (screen.Model.Damage, screen.Model.Time, screen.Model.Status));
         Assert.Equal(("12조 · 2분", "1,000억", "장비에서 읽은 공격력% 95%"), (screen.Model.ReadText, screen.Model.PerSecondText, screen.Model.BasisText));
         var then = screen.Model.DopingText;
         screen.Type("12.0조");
@@ -431,7 +474,7 @@ public class DummyModelTests : StoreTests
         await saving;
         Assert.Equal("13조", (await screen.Store.DummyAsync("a"))!.Entry.Damage);
         Assert.Equal(Saved, await screen.Store.DummyAsync("b"));
-        Assert.Equal(("12조", "12월 1일에 측정한 기록이 저장되어 있습니다."), (screen.Model.Damage, screen.Model.Status));
+        Assert.Equal(("12조", SavedText), (screen.Model.Damage, screen.Model.Status));
         Assert.Equal(["a"], screen.Changed);
     }
 

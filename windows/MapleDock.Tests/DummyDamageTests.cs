@@ -148,6 +148,13 @@ public sealed class DummyDamageTests
         Assert.Equal($"{DummyDamageModel.Explanation}\n도핑 적용 1,145억 (노도핑보다 +14.5%)\n공격력% 80%로 가정\n실전 예상 DPS 약 1,500억~1,900억 (혼자 잡은 기록에 맞춘 어림값)", model.Help(100_000_000, Doping("great-hero", "blue-star")));
     }
 
+    [Fact]
+    public void 올해가_아니면_해를_적는다()
+    {
+        Assert.Equal("12월 28일", DummyDamageModel.DayText(Day, Day));
+        Assert.Equal("2026년 12월 28일", DummyDamageModel.DayText(Day, Stub.Day("2027-01-01")));
+    }
+
     /// <summary>1.1^1.1648 = 1.1174, 1.2^1.1648 = 1.2366</summary>
     [Theory]
     [InlineData(110_000_000, "1,117억", false), InlineData(120_000_000, "1,237억", true), InlineData(119_999_999, "1,237억", false), InlineData(80_000_000, "771.1억", true)]

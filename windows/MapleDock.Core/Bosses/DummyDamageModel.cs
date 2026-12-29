@@ -17,7 +17,11 @@ public sealed class DummyDamageModel(DummyDamage record)
     /// <summary>개요의 전투력 아래에 적을 한 줄. "내 허수딜 1,500억 · 12월 28일 측정"</summary>
     /// <param name="power">지금 전투력.</param>
     public string LineText(GameDate measuredOn, long? power, GameDate today) =>
-        $"내 허수딜 {Label(record.At(power))} · {(measuredOn.Date.Year == today.Date.Year ? "" : $"{measuredOn.Date.Year}년 ")}{measuredOn.Date.Month}월 {measuredOn.Date.Day}일 측정";
+        $"내 허수딜 {Label(record.At(power))} · {DayText(measuredOn, today)} 측정";
+
+    /// <summary>"12월 28일". 올해가 아니면 해도 적는다. 웹의 dummy-damage.js 와 같다.</summary>
+    public static string DayText(GameDate measuredOn, GameDate today) =>
+        $"{(measuredOn.Date.Year == today.Date.Year ? "" : $"{measuredOn.Date.Year}년 ")}{measuredOn.Date.Month}월 {measuredOn.Date.Day}일";
 
     /// <summary>한 줄 옆의 도움말. 도핑을 적용한 값과 거기에 쓴 공격력%, 실전 예상 DPS 를 함께 적는다.</summary>
     public string Help(long? power, DummyDoping doping) => string.Join('\n', new[] { Explanation, ChangeText(power), doping.Text(record.At(power)), doping.TotalText is null ? null : doping.AttackPercentText, doping.ExcludedText, BossCutModel.DpsText(power) is { } expected ? $"{expected} (혼자 잡은 기록에 맞춘 어림값)" : null }.OfType<string>());
