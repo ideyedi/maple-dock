@@ -35,6 +35,14 @@ public sealed class ListingTests(WebApplicationFactory<Program> factory) : Fragm
         Assert.Equal(["attack", "attack", "magic", "attack"], Values(html, "data-attack=\"([^\"]*)\""));
     }
 
+    /// <summary>급과 추는 게임에 없는 말이라 누구의 기준인지 함께 보인다.</summary>
+    [Fact]
+    public async Task 유저들이_쓰는_기준이라고_적는다()
+    {
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/", Cancellation));
+        Assert.Contains("유저들이 쓰는 기준", html[html.IndexOf("id=\"listing\"", StringComparison.Ordinal)..]);
+    }
+
     /// <summary>보던 캐릭터의 주스탯을 먼저 고르게 카드에 적는다.</summary>
     [Theory]
     [InlineData("비숍", "int"), InlineData("나이트로드", "luk"), InlineData("제논", null), InlineData("데몬어벤져", null), InlineData("모르는직업", null)]

@@ -231,6 +231,14 @@ public class BossCutTests
     public void 페이즈를_합친_배율은_HP_로_무게를_둔_조화평균이다(string name, string difficulty, int level, double ignore, int authentic, double expected) =>
         Assert.Equal(expected, BossCut.Landed(Table.Find(name, difficulty)!, new(level, ignore, 1320, authentic, 1)), 3);
 
+    /// <summary>시간으로 무게를 둔 평균은 위의 조화평균과 같다. HP 로 무게를 둔 평균으로 읽히면 포스가 모자란 하드 세렌에서 0.05 가 아니라 0.13 이어야 한다.</summary>
+    [Fact]
+    public void 배율의_설명은_실제_셈을_말한다()
+    {
+        Assert.Contains("오래 걸리는 페이즈일수록 크게 반영한 평균", BossCutText.Rate);
+        Assert.DoesNotContain("HP가 많은", BossCutText.Rate);
+    }
+
     [Fact]
     public void 필요_전투력은_합친_배율_하나로_셈한_것과_같다()
     {
