@@ -24,7 +24,7 @@ public sealed class ExpirationTests(WebApplicationFactory<Program> factory) : Fr
         return text;
     }
 
-    private static List<string> Names(string text) => Values(text, "class=\"expiration-name\">([^<]*)<");
+    private static List<string> Names(string text) => Values(text, "class=\"expiration-name\" title=\"[^\"]*\">([^<]*)<");
     private static List<string> Kinds(string text) => Values(text, "class=\"choice\"[^>]*>([^<]*)<");
     private static string? Urgent(string text) => Values(text, "data-urgent=\"([^\"]*)\"").SingleOrDefault();
 
@@ -75,6 +75,15 @@ public sealed class ExpirationTests(WebApplicationFactory<Program> factory) : Fr
             $$"""{"cash_item_equipment_base":[{{CashItems([hat])}}],"cash_item_equipment_preset_1":[{{CashItems([hat, ("신발", "나", Day(4), "")])}}]}"""));
         Assert.Equal(["가", "나"], Names(text));
         Assert.Equal(["전체 (2)", "장비 (0)", "펫 (0)", "캐시 (2)"], Kinds(text));
+    }
+
+    [Fact]
+    public async Task 적용_중이_아닌_프리셋에만_있는_장비도_그리고_배지에_센다()
+    {
+        var pendant = $$"""{"item_equipment_slot":"펜던트","item_name":"가","date_expire":"{{Day(2)}}"}""";
+        var text = await Expiration(("item-equipment", $$"""{"preset_no":1,"item_equipment":[],"item_equipment_preset_2":[{{pendant}}],"item_equipment_preset_3":[{{pendant}}]}"""));
+        Assert.Equal(["장비 · 프리셋 2 펜던트"], Values(text, "class=\"secondary\">([^<]* · [^<]*)<"));
+        Assert.Equal("1", Urgent(text));
     }
 
     [Fact]

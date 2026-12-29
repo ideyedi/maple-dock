@@ -381,7 +381,7 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
     [Fact]
     public async Task 기록은_하나씩_그린다()
     {
-        await Fragments.RecordsGate.WaitAsync(Cancellation);
+        await Fragments.LargeGate.WaitAsync(Cancellation);
         var drawing = Post("history", Responses(("records", Pack([Day(0)]))));
         try
         {
@@ -392,7 +392,7 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         }
         finally
         {
-            Fragments.RecordsGate.Release();
+            Fragments.LargeGate.Release();
         }
         Assert.Equal(HttpStatusCode.OK, (await drawing).Response.StatusCode);
     }

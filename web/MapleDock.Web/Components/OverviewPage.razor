@@ -20,7 +20,7 @@
     {
         <div class="scroll">
             <CharacterBanner Basic="Basic" CombatPower="@(power?.ToKoreanGrouped() ?? "-")" IsPast="IsPast" Dps="@dps" DpsHelp="@help" IsMeasured="@(Dummy is not null)"
-                             Summary="@(IsPast ? null : CharacterSummaryText.Make(Basic, Stat, Gear, Symbols, Scheduler))" />
+                             Summary="@(IsPast ? null : CharacterSummaryText.Make(Basic, Stat, Gear, Scheduler))" />
             <div class="panels">
                 @foreach (var column in StatGroup.Columns(Stat))
                 {
@@ -102,7 +102,7 @@
     [Parameter]
     public ItemEquipment? Gear { get; set; }
 
-    /// <summary>심볼 탭을 열어 받은 것. 점검과 요약에만 쓴다.</summary>
+    /// <summary>심볼 탭을 열어 받은 것. 점검에만 쓴다.</summary>
     [Parameter]
     public SymbolEquipment? Symbols { get; set; }
 

@@ -683,6 +683,7 @@ test("받은 지 15분이 안 됐는지 가린다", () => {
     const minutes = count => count * 60 * 1000;
     assert.equal(isRecent(new Date(0), new Date(minutes(15) - 1)), true);
     assert.equal(isRecent(new Date(0), new Date(minutes(15))), false);
+    assert.equal(isRecent(new Date(minutes(15)), new Date(0)), false, "앞선 시계로 받은 것은 막지 않는다");
     assert.equal(isRecent(undefined, new Date(0)), false);
 });
 

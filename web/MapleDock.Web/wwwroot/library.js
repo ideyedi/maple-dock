@@ -14,8 +14,8 @@ const AWAY = 5 * 60 * 1000;
 export let form;
 /** 마지막으로 받은 계정의 목록. */
 let account = NO_ACCOUNT;
-/** 저장소가 막혔을 때 이 창에만 두는 것. */
-let unsaved = [];
+/** 저장소가 막혔거나 가득 차 쓰지 못한 것. 창을 닫을 때까지 남는다. */
+let unsaved;
 /** 앞의 그리기. 늦게 온 옛 목록이 새것을 덮지 않게 차례로 그린다. */
 let turn = Promise.resolve();
 /** 키를 지우면 찾던 것을 끊는다. */
@@ -23,18 +23,20 @@ let closing = new AbortController();
 
 /** 넥슨의 이름 그대로 { ocid, character_name, world_name, character_class, character_level } 이다. */
 function readAdded() {
+    if (unsaved) return unsaved;
     try {
         const saved = JSON.parse(localStorage.getItem(STORED));
         if (Array.isArray(saved)) return saved.filter(item => typeof item?.ocid === "string");
     } catch {
         // 저장소가 막혔거나 값이 깨졌다.
     }
-    return unsaved;
+    return [];
 }
 
 function saveAdded(added) {
     try {
         localStorage.setItem(STORED, JSON.stringify(added));
+        unsaved = undefined;
     } catch {
         unsaved = added;
     }
@@ -165,5 +167,5 @@ export function forget() {
     form?.remove();
     form = undefined;
     account = NO_ACCOUNT;
-    unsaved = [];
+    unsaved = undefined;
 }

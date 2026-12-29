@@ -48,7 +48,7 @@ export function full(width, text, face, body) {
     const lift = text.dps ? DPS_LINE : 0;
     const narrow = beside(width, text, face, body, { powerSize: 34, height: 240, y: 10 + lift, lift });
     if (width < 480 || hidesFace(width, narrow.illustration.x, narrow.illustration, face)) return stacked(width, text, face, body);
-    narrow.character ??= above(28, 80, narrow.illustration, face, body);
+    narrow.character ??= above(28, 88, narrow.illustration, face, body);
     return narrow;
 }
 

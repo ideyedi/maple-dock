@@ -12,10 +12,10 @@ const FILTERS = {
     bossDaily: entry => entry.cycle === "bossDaily",
 };
 
-/** 묶음 하나에서 보일 항목과 끝낸 수. fixed 는 서버가 준 주간 보스의 수이고, 있으면 세지 않고 그것을 쓴다. */
+/** 묶음 하나에서 보일 항목과 끝낸 수. 끝냈는지 알 수 없는 항목은 보이되 세지 않는다. fixed 는 서버가 준 주간 보스의 수이고, 있으면 세지 않고 그것을 쓴다. */
 export function arrange(entries, { filter, registeredOnly }, fixed = {}) {
     const shown = entries.filter(entry => (!registeredOnly || entry.isRegistered) && FILTERS[filter](entry));
-    return { shown, done: fixed.done ?? shown.filter(entry => entry.isDone).length, total: fixed.total ?? shown.length };
+    return { shown, done: fixed.done ?? shown.filter(entry => entry.isDone).length, total: fixed.total ?? shown.filter(entry => !entry.isUnknown).length };
 }
 
 /** 받은 적이 없으면(undefined) 거짓이다. */
@@ -247,25 +247,35 @@ function watchPotions(schedule, redraw, apply) {
     const total = schedule.querySelector(".potion-total");
     if (!total) return;
     const { picked, check } = watchPicker(schedule, readPotions, pick);
-    /** 화면의 숫자를 셈한 물약. */
-    let drawn = [...schedule.querySelectorAll("[data-potion]")].filter(box => box.defaultChecked).map(box => box.dataset.potion);
+    /** 화면의 숫자를 셈한 물약과, 마지막으로 셈하게 한 물약. */
+    let drawn = [...schedule.querySelectorAll("[data-potion]")].filter(box => box.defaultChecked).map(box => box.dataset.potion), asked = drawn;
+    /** 누른 것을 셈하지 못하면 되돌릴 물약. 마지막으로 셈한 것이거나, 셈하지 못했어도 다른 데서 고른 것이다. */
+    let kept = drawn;
     let latest;
 
-    async function pick(ids) {
+    function pick(ids) {
         savePotions(ids);
+        count(ids, () => {
+            // 앞의 것으로 되돌린다. 그사이 다른 데서 고른 것은 지우지 않는다.
+            if (String(readPotions()) === String(ids)) savePotions(kept);
+        });
+    }
+
+    async function count(ids, undo) {
+        asked = ids;
         check();
         const mine = latest = {};
         try {
             const fresh = await redraw();
             // 그사이 또 눌렀거나 새 화면으로 바뀌었으면 버린다.
             if (mine !== latest || !schedule.isConnected) return;
-            drawn = ids;
+            drawn = kept = ids;
             total.textContent = fresh.querySelector(".potion-total").textContent;
             apply(fresh);
         } catch (error) {
             if (mine !== latest || !schedule.isConnected) return;
-            // 숫자와 어긋나지 않게 앞의 것으로 되돌린다.
-            savePotions(drawn);
+            asked = drawn;
+            undo?.();
             check();
             total.textContent = error.message;
         }
@@ -273,7 +283,7 @@ function watchPotions(schedule, redraw, apply) {
 
     return () => {
         const ids = picked();
-        if (ids.length !== drawn.length || ids.some(id => !drawn.includes(id))) pick(ids);
+        if (ids.length !== asked.length || ids.some(id => !asked.includes(id))) count(kept = ids);
     };
 }
 
@@ -288,6 +298,7 @@ const entryOf = item => ({
     cycle: item.dataset.cycle,
     isRegistered: "registered" in item.dataset,
     isDone: "done" in item.dataset,
+    isUnknown: "unknown" in item.dataset,
     isRemaining: "remaining" in item.dataset,
     isWorth: "worth" in item.dataset,
 });

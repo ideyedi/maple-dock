@@ -49,11 +49,16 @@
                     <ul class="entries">
                         @foreach (var entry in entries)
                         {
-                            <li class="entry" data-registered="@entry.IsRegistered" data-done="@entry.IsComplete">
+                            <li class="entry" data-registered="@entry.IsRegistered" data-done="@entry.IsComplete" data-unknown="@entry.IsUnknown">
                                 @if (entry.IsComplete)
                                 {
                                     <LineIcon Name="CheckIcon" Class="warning" />
                                     <span class="visually-hidden">완료</span>
+                                }
+                                else if (entry.IsUnknown)
+                                {
+                                    @* 이름이 표시의 자리로 당겨지지 않게 자리는 둔다. *@
+                                    <span></span>
                                 }
                                 else
                                 {
@@ -151,7 +156,7 @@
                         {
                             var cell = Cut?.Cell(entry);
                             var detail = string.Join(" · ", new[] { entry.CycleLabel, cell?.Shortage }.OfType<string>());
-                            <li class="boss" data-cycle="@entry.Cycle" data-registered="@entry.IsRegistered" data-done="@entry.IsComplete"
+                            <li class="boss" data-cycle="@entry.Cycle" data-registered="@entry.IsRegistered" data-done="@entry.IsComplete" data-unknown="@entry.IsUnknown"
                                 data-remaining="@remaining.Contains(entry)" data-worth="@(remaining.Contains(entry) && cell is { IsWorthTrying: true })">
                                 <div class="boss-top">
                                     <div class="portrait">

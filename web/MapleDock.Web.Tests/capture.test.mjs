@@ -42,6 +42,24 @@ test("괄호가 없는 줄은 추가옵션이 없다", () => {
     assert.deepEqual(read("공격력 +58 C5 y+42 g+7)", "DEX +6 %").options, {});
 });
 
+test("닫는 괄호가 잘려도 추가옵션을 0 으로 보지 않는다", () => {
+    const { luk, str, attack } = read("STR +85 (40 y+45)", "LUK +168 (40 y+45 p+35 g+48", "공격력 +19 (10 p+4 g+").options;
+    assert.deepEqual([luk, str.isSure, attack.isSure], [{ total: 168, base: 40, added: 48, isSure: true }, true, false]);
+    assert.equal(read("LUK +168 (40 y+45 p+35").options.luk.isSure, false);
+    assert.deepEqual(read("LUK +168 C40 y+45 p+35 g+48").options, {}, "여는 괄호까지 잘못 읽으면 찾지 못한 것으로 둔다");
+});
+
+test("추가옵션의 초록색을 놓치면 합이 맞아도 믿지 않는다", () => {
+    const luk = (...lines) => read("STR +85 (40 y+45)", ...lines).options.luk;
+    assert.equal(luk("LUK +168 (40 y+45 p+35 +48)").isSure, false);
+    assert.equal(luk("LUK +168 (40 y+45 p+35 y+48)").isSure, false, "넷이면 하나는 초록이다");
+    assert.equal(luk("LUK +88 (40 +48)").isSure, false);
+    const half = line("LUK +88 (40 g+48)");
+    half.find(({ char, color }) => char === "4" && color === "added").color = "plain";
+    assert.equal(readTooltip([line("STR +85 (40 y+45)"), half]).options.luk.isSure, false, "숫자 하나만 초록이다");
+    assert.deepEqual(luk("LUK +168 (40 y+45 p+35 g+48)"), { total: 168, base: 40, added: 48, isSure: true });
+});
+
 test("이름을 읽지 못한 추가옵션은 따로 알린다", () => {
     assert.deepEqual(read("뷁뷁뷁 +50 (20 g+30)", "뷁뷁뷁 +2400 (0 g+2400)").unnamed, [30]);
     assert.deepEqual(read("뷁뷁뷁 +6 (2 g+4)", "방매력 +170 (100 y+70)", "DISSE +4 (0 g+4)", "SAE +6% (0% g+6%)", "뷁뷁뷁뷁뷁 +9% (0% g+9%)"), { options: { allStat: { total: 6, base: 0, added: 6, isSure: true } }, unnamed: [4, 9], level: undefined, rows: [0, 1, 2, 3, 4] });

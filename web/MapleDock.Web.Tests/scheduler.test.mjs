@@ -35,6 +35,13 @@ test("끝낸 수는 남은 것으로 세고, 서버가 준 수가 있으면 그�
     assert.deepEqual(count({ done: 0, total: 0 }), [0, 0]);
 });
 
+test("끝냈는지 알 수 없는 항목은 보이되 세지 않는다", () => {
+    const unknown = entry("바", { isUnknown: true });
+    const { shown, done, total } = arrange([...entries, unknown], { filter: "all", registeredOnly: true });
+    assert.deepEqual([shown.includes(unknown), done, total], [true, 1, 3]);
+    assert.equal(arrange([unknown], { filter: "all", registeredOnly: false }).total, 0);
+});
+
 test("저장한 거르기가 없거나 깨졌으면 모두 보인다", () => {
     const read = value => {
         globalThis.localStorage = { getItem: () => value };

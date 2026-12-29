@@ -283,8 +283,8 @@ async function pause(milliseconds, signals) {
     check();
 }
 
-/** 받은 적이 없으면(undefined) 거짓이다. */
-export const isRecent = (time, now = Date.now()) => now - time < UPDATE_INTERVAL;
+/** 받은 적이 없으면(undefined) 거짓이다. 앞선 시계로 받은 것이 시계를 바로잡은 뒤의 새로고침을 막지 않게 양쪽으로 잰다. */
+export const isRecent = (time, now = Date.now()) => Math.abs(now - time) < UPDATE_INTERVAL;
 
 /** 화면에 적는 조회 시각. */
 export const fetchedText = time => `${time.getMonth() + 1}월 ${time.getDate()}일 ${[time.getHours(), time.getMinutes()].map(number => String(number).padStart(2, "0")).join(":")} 조회`;

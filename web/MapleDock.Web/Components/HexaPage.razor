@@ -31,7 +31,7 @@
                         </div>
                     </section>
                 }
-                @StatSection("적용 중인 HEXA 스탯", Stat?.ActiveCores)
+                @StatSection("적용 중인 HEXA 스탯", Stat?.ActiveCores, core => core.Title)
                 @foreach (var group in Matrix?.GroupCores() ?? [])
                 {
                     <section>
@@ -50,7 +50,7 @@
                         </ul>
                     </section>
                 }
-                @StatSection("프리셋 HEXA 스탯", Stat?.PresetCores)
+                @StatSection("프리셋 HEXA 스탯", Stat?.PresetCores, core => core.PresetTitle)
             </div>
         </div>
     }
@@ -77,7 +77,7 @@
     [Parameter]
     public string? Unreadable { get; set; }
 
-    private static RenderFragment? StatSection(string title, IReadOnlyList<HexaStatCore>? cores) => cores is not { Count: > 0 } ? null :
+    private static RenderFragment? StatSection(string title, IReadOnlyList<HexaStatCore>? cores, Func<HexaStatCore, string> titleOf) => cores is not { Count: > 0 } ? null :
         @<section>
             <h3>@title</h3>
             <ul class="tile-list">
@@ -85,7 +85,7 @@
                 {
                     <li class="panel tile hexa-stat">
                         <div class="tile-line">
-                            <h4>슬롯 @core.SlotId</h4>
+                            <h4>@titleOf(core)</h4>
                             @if (core.StatGrade > 0)
                             {
                                 <span class="stat-grade secondary">등급 @core.StatGrade</span>
