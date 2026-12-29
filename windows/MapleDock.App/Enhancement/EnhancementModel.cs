@@ -22,16 +22,24 @@ internal sealed record EnhancementPeriodTab(EnhancementPeriod Period, string Tit
 internal sealed record CharacterFilterChoice(string? Name, string Label);
 
 /// <param name="RateWidth">성공률을 막대로 그릴 너비. 가득 차면 <see cref="EnhancementModel.RateBarWidth"/>.</param>
-internal sealed record StarforceStatRow(string Stage, int Tries, int Successes, string Rate, int Destroyed, IBrush DestroyedBrush, double RateWidth);
+/// <param name="UsualSuccesses">같은 횟수를 했을 때의 보통 범위. 견줄 수 없으면 null.</param>
+internal sealed record StarforceStatRow(
+    string Stage, int Tries, int Successes, string? UsualSuccesses, string Rate, int Destroyed, string? UsualDestroyed, IBrush DestroyedBrush, double RateWidth);
 
-internal sealed record PotentialStatRow(string Source, int Tries, int GradeUps, string Rate, double RateWidth);
-
-/// <summary>기간의 숫자 하나.</summary>
-internal sealed record StatTile(string Label, string Value, string Caption);
+/// <param name="Grade">쓰기 전의 등급. 글의 색을 고른다.</param>
+/// <param name="From">"유니크에서". 더 오를 수 없는 등급이면 등급만 적는다.</param>
+internal sealed record PotentialStatRow(
+    string Source, string Grade, string From, int Tries, string GradeUps, string? Usual, string Rate, bool CanRise, double RateWidth);
 
 internal sealed record CharacterStatRow(string Name, int StarforceTries, int Destroyed, IBrush DestroyedBrush, int PotentialTries);
 
-internal sealed record GearStatRow(string Item, string Owner, string Grade, int? Stack, int Tries, string LastUsed);
+/// <param name="LastTry">마지막 시도 뒤의 별과 날.</param>
+internal sealed record StarforceGearRow(string Item, string Character, int Tries, int Destroyed, IBrush DestroyedBrush, string LastTry);
+
+internal sealed record GuaranteeRow(string Source, string Place, string Grade, string From, int Stack, string Guarantee, string LastUsed);
+
+/// <param name="Stack">소울을 재설정한 무기에 쌓인 횟수. 없으면 null.</param>
+internal sealed record GearStatRow(string Item, string Owner, string Grade, string? Stack, int Tries, string LastUsed);
 
 /// <summary>하루의 강화 횟수를 세운 막대. 스타포스 위에 큐브를 쌓는다.</summary>
 /// <param name="IsUnreceived">다 받지 않은 날. 비어 있는 막대가 강화하지 않은 날로 보이지 않게 바닥에 띠를 둔다.</param>
@@ -53,7 +61,9 @@ internal sealed partial class EnhancementModel : ObservableObject
     private CancellationTokenSource? cancellation;
     private bool isUpdatingChoices;
     private IReadOnlyList<GearEnhancement> gear = [];
+    private IReadOnlyList<StarforceGear> starforceGear = [];
     private int shownGear = GearPageSize;
+    private int shownStarforceGear = GearPageSize;
     /// <summary>마지막으로 셀 때 이력을 받을 수 있던 가장 최근 날.</summary>
     private GameDate lastDay;
 
@@ -78,7 +88,7 @@ internal sealed partial class EnhancementModel : ObservableObject
         {
             if (isUpdatingChoices || value is null || value.Name == selectedCharacter) return;
             selectedCharacter = value.Name;
-            shownGear = GearPageSize;
+            shownGear = shownStarforceGear = GearPageSize;
             Notice = null;
             OnPropertyChanged();
             _ = LoadAsync();
@@ -164,6 +174,10 @@ internal sealed partial class EnhancementModel : ObservableObject
     [ObservableProperty]
     public partial string? UnknownNotice { get; private set; }
 
+    /// <summary>"보통"의 뜻과 근거. 견준 줄이 하나도 없으면 null.</summary>
+    [ObservableProperty]
+    public partial string? UsualNote { get; private set; }
+
     [ObservableProperty]
     public partial IReadOnlyList<StatTile> Tiles { get; private set; } = [];
 
@@ -173,6 +187,17 @@ internal sealed partial class EnhancementModel : ObservableObject
 
     [ObservableProperty]
     public partial bool ShowsCharacterRows { get; private set; }
+
+    /// <summary>스타포스를 올린 장비. 마지막으로 올린 것이 가까운 차례다.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<StarforceGearRow> StarforceGearRows { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string? MoreStarforceGearText { get; private set; }
+
+    /// <summary>등급 상승 보장에 쌓은 횟수. 쌓인 것이 없으면 비어 있다.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<GuaranteeRow> GuaranteeRows { get; private set; } = [];
 
     /// <summary>큐브나 재설정을 쓴 장비. 마지막으로 쓴 것이 가까운 차례다.</summary>
     [ObservableProperty]
@@ -251,6 +276,8 @@ internal sealed partial class EnhancementModel : ObservableObject
             var stats = await store.EnhancementStatisticsAsync(account, first, last, character);
             var breakdown = await store.EnhancementBreakdownAsync(account, first, last, character);
             var gear = await store.GearEnhancementsAsync(account, first, last, character);
+            var starforceGear = await store.StarforceGearAsync(account, first, last, character);
+            var stacks = await store.GuaranteeStacksAsync(account, first, last, character);
             if (account != access.Account || includesSoul != IncludesSoulPotential) return;
             // 읽는 동안 기간이나 캐릭터를 바꿨으면 늦게 온 앞의 것을 보이지 않는다. 바꾼 쪽이 다시 읽는다.
             if (period != Period || character != selectedCharacter) return;
@@ -269,7 +296,12 @@ internal sealed partial class EnhancementModel : ObservableObject
 
             Plan = plan;
             ApplyStatistics(stats, breakdown, first, last, plan);
-            this.gear = gear;
+            GuaranteeRows =
+            [
+                .. stacks.Select(row => new GuaranteeRow(
+                    row.Source, $"{row.Place} ·", row.Grade, $"{row.Grade}에서", row.Stack, row.Guarantee?.ToString() ?? "-", row.LastUsed.ShortText())),
+            ];
+            (this.gear, this.starforceGear) = (gear, starforceGear);
             ApplyGear();
         }
         catch (Exception error)
@@ -288,7 +320,7 @@ internal sealed partial class EnhancementModel : ObservableObject
     {
         if (Period == period) return;
         Period = period;
-        shownGear = GearPageSize;
+        shownGear = shownStarforceGear = GearPageSize;
         Notice = null;
         BuildPeriodTabs();
         await LoadAsync();
@@ -298,6 +330,13 @@ internal sealed partial class EnhancementModel : ObservableObject
     private void ShowMoreGear()
     {
         shownGear += GearPageSize * 2;
+        ApplyGear();
+    }
+
+    [RelayCommand]
+    private void ShowMoreStarforceGear()
+    {
+        shownStarforceGear += GearPageSize * 2;
         ApplyGear();
     }
 
@@ -385,7 +424,9 @@ internal sealed partial class EnhancementModel : ObservableObject
         DayBars = [];
         ScrollNotice = null;
         UnknownNotice = null;
-        gear = [];
+        UsualNote = null;
+        GuaranteeRows = [];
+        (gear, starforceGear) = ([], []);
         ApplyGear();
     }
 
@@ -401,7 +442,7 @@ internal sealed partial class EnhancementModel : ObservableObject
         if (empty)
         {
             // 앞서 보던 기간의 표가 빈 안내 옆에 남지 않게 한다.
-            (Tiles, CharacterRows, DayBars, ShowsCharacterRows) = ([], [], [], false);
+            (Tiles, CharacterRows, DayBars, ShowsCharacterRows, UsualNote) = ([], [], [], false, null);
             return;
         }
 
@@ -414,8 +455,10 @@ internal sealed partial class EnhancementModel : ObservableObject
                 $"{row.Star} → {row.Star + 1}성",
                 row.Tries,
                 row.Successes,
+                row.UsualSuccesses?.Text,
                 GameDateText.PercentText(row.Successes, row.Tries),
                 row.Destroyed,
+                row.UsualDestroyed?.Text,
                 ThemeBrushes.CountBrush(row.Destroyed),
                 RateBarWidth * row.Successes / Math.Max(row.Tries, 1))),
         ];
@@ -429,12 +472,19 @@ internal sealed partial class EnhancementModel : ObservableObject
         PotentialRows =
         [
             .. stats.Potential.Select(row => new PotentialStatRow(
-                row.Source,
+                row.Name,
+                row.Grade,
+                row.CanRise ? $"{row.Grade}에서" : row.Grade,
                 row.Tries,
-                row.GradeUps,
-                GameDateText.PercentText(row.GradeUps, row.Tries),
+                row.CanRise ? $"{row.GradeUps}" : "-",
+                row.Usual?.Text,
+                row.CanRise ? GameDateText.PercentText(row.GradeUps, row.Tries) : "-",
+                row.CanRise,
                 RateBarWidth * row.GradeUps / Math.Max(row.Tries, 1))),
         ];
+        UsualNote = stats.Starforce.Any(row => (row.UsualSuccesses ?? row.UsualDestroyed) is not null) || stats.Potential.Any(row => row.Usual is not null)
+            ? OfficialOdds.Current.UsualNote
+            : null;
 
         var sfSuccesses = stats.Starforce.Sum(row => row.Successes);
         var cubeTries = stats.Potential.Sum(row => row.Tries);
@@ -443,7 +493,7 @@ internal sealed partial class EnhancementModel : ObservableObject
         [
             new StatTile("스타포스 시도", $"{sfTries:N0}", sfTries > 0 ? $"성공 {sfSuccesses:N0}회 · {GameDateText.PercentText(sfSuccesses, sfTries)}" : "-"),
             new StatTile("파괴", $"{sfDestroyed:N0}", sfTries > 0 ? $"시도의 {GameDateText.PercentText(sfDestroyed, sfTries)}" : "-"),
-            new StatTile("큐브·재설정", $"{cubeTries:N0}", cubeTries > 0 ? $"등급 상승 {gradeUps:N0}회 · {GameDateText.PercentText(gradeUps, cubeTries)}" : "-"),
+            new StatTile("큐브·재설정", $"{cubeTries:N0}", cubeTries > 0 ? $"등급 상승 {gradeUps:N0}회" : "-"),
             new StatTile("강화한 날", $"{breakdown.Days.Count:N0}", plan.PeriodText),
         ];
 
@@ -480,9 +530,17 @@ internal sealed partial class EnhancementModel : ObservableObject
         GearRows =
         [
             .. gear.Take(shownGear).Select(row => new GearStatRow(
-                row.Item, row.Owner, row.Grade, row.Stack, row.Tries, row.LastUsed.ShortText())),
+                row.Item, row.Owner, row.Grade, row.Stack is { } stack ? $"· {stack}번 쌓음" : null, row.Tries, row.LastUsed.ShortText())),
         ];
-        MoreGearText = gear.Count > shownGear ? $"장비 더 보기 ({gear.Count - shownGear}개 남음)" : null;
+        MoreGearText = MoreText(gear.Count - shownGear);
+        StarforceGearRows =
+        [
+            .. starforceGear.Take(shownStarforceGear).Select(row => new StarforceGearRow(
+                row.Item, row.Character, row.Tries, row.Destroyed, ThemeBrushes.CountBrush(row.Destroyed), $"{row.LastStar}성 · {row.LastUsed.ShortText()}")),
+        ];
+        MoreStarforceGearText = MoreText(starforceGear.Count - shownStarforceGear);
+
+        static string? MoreText(int left) => left > 0 ? $"장비 더 보기 ({left}개 남음)" : null;
     }
 
     private void BuildPeriodTabs()

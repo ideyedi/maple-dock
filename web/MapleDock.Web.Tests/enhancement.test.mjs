@@ -1,9 +1,17 @@
 // 강화 이력을 세는 규칙. 자료와 기대값은 데스크톱의 EnhancementTests.cs 와 같다. 한쪽을 바꾸면 다른 쪽도 고친다.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { count, dayText, gearIn, keyOf, missing, namesIn, percent, periodText, receivedDays, receiveDay, recentDays, shortDay, SOUL, takeDay } from "../MapleDock.Web/wwwroot/enhancement-history.js";
+import {
+    count, dayText, gearIn, guaranteesIn, keyOf, missing, namesIn, percent, periodText, receivedDays, receiveDay, recentDays, shortDay, SOUL, starforceOdds, starGearIn, takeDay,
+    usualRange, usualText,
+} from "../MapleDock.Web/wwwroot/enhancement-history.js";
 
 const DAY = "2026-12-21";
+const read = path => JSON.parse(readFileSync(new URL(`../../windows/${path}`, import.meta.url)));
+/** 확률과 쌓은 횟수의 자료와 기대값. 데스크톱의 시험과 함께 쓴다. */
+const samples = read("MapleDock.Tests/Fixtures/enhancement-odds.json");
+const odds = read("MapleDock.Core/Models/Statistics/official-odds.json");
 
 const star = (id, before, after, { result = "성공", date = DAY, scroll = "", character = "가" } = {}) => ({
     id, item_upgrade_result: result, before_starforce_count: before, after_starforce_count: after,
@@ -16,6 +24,9 @@ const cube = (id, name, before, after) => ({
 const page = (kind, items, next = null) => JSON.stringify({ count: items.length, next_cursor: next, [`${kind.replace("-", "_")}_history`]: items });
 const cursorOf = path => new URLSearchParams(path.split("?")[1]).get("cursor");
 const stepOf = path => Number(cursorOf(path)?.slice(1) ?? 0);
+
+const numbers = ({ star, tries, successes, destroyed }) => [star, tries, successes, destroyed];
+const uses = ({ source, grade, tries, successes }) => [source, grade, tries, successes];
 
 /** 하루를 모두 받는다. reply 는 종류와 cursor 로 응답을 만든다. */
 async function load(reply, includesSoul = false) {
@@ -36,9 +47,9 @@ test("단계와 종류별로 세고 받은 것은 계획에서 빠진다", async
         potential: [],
     }[kind]));
     const all = count(received, [DAY]);
-    assert.deepEqual(all.stars, [{ star: 18, tries: 1, successes: 0, destroyed: 1 }, { star: 17, tries: 2, successes: 1, destroyed: 0 }]);
+    assert.deepEqual(all.stars.map(numbers), [[18, 1, 0, 1], [17, 2, 1, 0]]);
     assert.equal(all.scrollTries, 1);
-    assert.deepEqual(all.sources, [{ source: "블랙 큐브", tries: 2, successes: 1 }]);
+    assert.deepEqual(all.sources.map(uses), [["블랙 큐브", "유니크", 2, 1]]);
     assert.deepEqual([...all.perDay], [[DAY, { starforce: 3, potential: 2 }]]);
     assert.deepEqual(namesIn(received), ["가", "나"]);
 
@@ -79,8 +90,8 @@ test("결과 문구가 말하는 것을 먼저 따른다", async () => {
         potential: [],
     }[kind]));
     const all = count(received, [DAY]);
-    assert.deepEqual(all.stars, [{ star: 17, tries: 2, successes: 0, destroyed: 1 }]);
-    assert.deepEqual(all.sources, [{ source: "큐브", tries: 3, successes: 1 }, { source: "알 수 없음", tries: 1, successes: 1 }]);
+    assert.deepEqual(all.stars.map(numbers), [[17, 2, 0, 1]]);
+    assert.deepEqual(all.sources.map(uses), [["큐브", "에픽", 3, 1], ["알 수 없음", "에픽", 1, 1]]);
 });
 
 /** 장비별 표의 자료. 응답처럼 나중에 쓴 것부터 적는다. */
@@ -91,7 +102,7 @@ const gear = (id, item, stack, time, { name = "큐브", grade = "에픽", charac
 });
 const row = (item, character, isAdditional, grade, stack, tries, lastUsed = DAY, isSoul = false) => ({ item, character, isAdditional, isSoul, grade, stack, tries, lastUsed });
 
-test("장비마다 마지막 이력의 스택과 횟수를 낸다", async () => {
+test("장비마다 마지막 이력의 등급과 횟수를 낸다", async () => {
     const EVE = "2026-12-20", side = "additional_";
     const pages = {
         [`cube ${DAY}`]: [
@@ -117,16 +128,15 @@ test("장비마다 마지막 이력의 스택과 횟수를 낸다", async () => 
         received.set(keyOf(kind, day), await receiveDay(kind, day, async () => page(kind, pages[`${kind} ${day}`] ?? [])));
     }
     const today = [
-        row("모자", "나", true, "에픽", 7, 5),
-        // 스택이 없는 큐브를 마지막에 썼으면 앞의 스택을 이어 적지 않는다.
+        row("모자", "나", true, "에픽", undefined, 5),
         row("반지", "나", false, "유니크", undefined, 2),
         row("모자", "나", false, "레전드리", undefined, 1),
         row("모자", "가", false, "에픽", undefined, 1),
-        row("망토", "나", false, "", 1, 1),
+        row("망토", "나", false, "", undefined, 1),
     ];
     assert.deepEqual(gearIn(received, [DAY]), today);
     assert.deepEqual(gearIn(received, [DAY], "가"), [today[3]]);
-    assert.deepEqual(gearIn(received, [EVE, DAY]), [...today.slice(0, 4), { ...today[4], tries: 2 }, row("신발", "나", false, "에픽", 8, 1, EVE)]);
+    assert.deepEqual(gearIn(received, [EVE, DAY]), [...today.slice(0, 4), { ...today[4], tries: 2 }, row("신발", "나", false, "에픽", undefined, 1, EVE)]);
 });
 
 test("시각이 같은 세 줄은 응답에 먼저 적힌 것이 마지막이다", async () => {
@@ -134,7 +144,7 @@ test("시각이 같은 세 줄은 응답에 먼저 적힌 것이 마지막이다
     const { received } = await load((kind, cursor) => kind !== "cube" ? page(kind, []) : !cursor
         ? page(kind, [gear("1", "모자", 0, "09:00:00.000", { grade: "유니크" }), gear("6", "반지", 6, "09:00:00.000")], "c1")
         : page(kind, [gear("3", "모자", 41, "09:00:00.000"), gear("2", "모자", 40, "09:00:00.000"), gear("5", "반지", 5, "09:00:00.000"), gear("4", "반지", 4, "09:00:00.000")]));
-    assert.deepEqual(gearIn(received, [DAY]), [row("모자", "나", false, "유니크", undefined, 3), row("반지", "나", false, "에픽", 6, 3)]);
+    assert.deepEqual(gearIn(received, [DAY]), [row("모자", "나", false, "유니크", undefined, 3), row("반지", "나", false, "에픽", undefined, 3)]);
 });
 
 test("재설정은 잠재능력의 종류로 이름을 짓는다", async () => {
@@ -145,7 +155,7 @@ test("재설정은 잠재능력의 종류로 이름을 짓는다", async () => {
 
 /** 소울 잠재능력. 명세만 보고 지어냈다. */
 const soul = (id, result, before, after, stack, time, character = "나") => ({
-    id, character_name: character, date_create: `${DAY}T${time}+09:00`, item_upgrade_result: result, miracle_time_flag: "미적용",
+    id, character_name: character, date_create: `${DAY}T${time}+09:00`, item_upgrade_result: result, miracle_time_flag: "이벤트 적용되지 않음",
     soul_potential_amplified_grade: 1, target_item: "시험 무기", soul_potential_grade: after, upgrade_guarantee: false, upgrade_guarantee_count: stack,
     before_soul_potential_option: [{ value: "a", grade: before }], after_soul_potential_option: [{ value: "b", grade: after }],
 });
@@ -191,14 +201,87 @@ test("소울 잠재능력에서 모르는 결과는 세지 않고 온 글을 적
         cube: [gear("1", "시험 무기", 2, "13:00:00.000")],
     }[kind] ?? []), true);
     const all = count(received, [DAY]);
-    assert.deepEqual(all.sources, [{ source: "소울 잠재능력 재설정", tries: 6, successes: 1 }, { source: "큐브", tries: 1, successes: 0 }]);
+    assert.deepEqual(all.sources.map(uses), [["소울 잠재능력 재설정", "에픽", 2, 1], ["소울 잠재능력 재설정", "레어", 4, 0], ["큐브", "에픽", 1, 0]]);
     assert.deepEqual(all.unknownResults, [{ result: "모르는 결과", tries: 2 }, { result: "빈 글", tries: 1 }, { result: "성공", tries: 1 }]);
     assert.deepEqual(count(received, [DAY], "가").unknownResults, [{ result: "모르는 결과", tries: 1 }]);
     assert.deepEqual(count(received, ["2026-12-20"]).unknownResults, []);
     // 같은 무기의 잠재능력과 따로 묶는다.
     assert.deepEqual(gearIn(received, [DAY]), [
-        row("시험 무기", "나", false, "에픽", 2, 1), row("시험 무기", "나", false, "유니크", undefined, 5, DAY, true), row("시험 무기", "가", false, "레어", 2, 1, DAY, true),
+        row("시험 무기", "나", false, "에픽", undefined, 1), row("시험 무기", "나", false, "유니크", undefined, 5, DAY, true), row("시험 무기", "가", false, "레어", 2, 1, DAY, true),
     ]);
+});
+
+/** 공용 자료의 줄여 적은 줄을 응답의 꼴로 펴서 받는다. */
+async function received(kind, tries) {
+    const items = tries.flatMap(({ times = 1, date = DAY, time = "12:00:00.000", before, after, side = "", ...item }) => Array.from({ length: times }, () => ({
+        character_name: "가", ...item, date_create: `${date}T${time}+09:00`,
+        ...(before === undefined ? {} : { [`before_${side}potential_option`]: [{ value: "a", grade: before }], [`after_${side}potential_option`]: [{ value: "a", grade: after }] }),
+    }))).map((item, id) => ({ ...item, id: `${id}` }));
+    const days = [...new Set(items.map(item => item.date_create.slice(0, 10)))].sort();
+    const all = new Map();
+    for (const day of days) all.set(keyOf(kind, day), await receiveDay(kind, day, async () => page(kind, items.filter(item => item.date_create.startsWith(day)))));
+    return [all, days];
+}
+
+test("확률이 섞여도 보통 범위를 낸다", () => {
+    for (const [tries, expected] of samples.ranges) {
+        const chances = tries.flatMap(([chance, times]) => Array(times).fill(chance ?? undefined));
+        assert.deepEqual([usualRange(chances), usualRange(chances.toReversed())], [expected ?? undefined, expected ?? undefined], JSON.stringify(tries));
+    }
+    assert.deepEqual([usualText([9, 23]), usualText([0, 0]), usualText(undefined)], ["보통 9~23", "보통 0", ""]);
+});
+
+test("스타포스마다 확률을 바꾸는 것을 읽는다", () => {
+    for (const { name, star, fields, cut, odds } of samples.starforceReads) assert.deepEqual(starforceOdds(fields, star), { destroyCut: cut, odds }, name);
+});
+
+test("스타포스의 단계마다 보통 범위를 낸다", async () => {
+    for (const { name, tries, rows } of samples.starforce) {
+        const { stars } = count(...await received("starforce", tries), undefined, odds);
+        assert.deepEqual(stars.map(row => [...numbers(row), row.usualSuccesses ?? null, row.usualDestroyed ?? null]), rows, name);
+    }
+});
+
+test("큐브와 재설정을 등급마다 나누고 보통 범위를 낸다", async () => {
+    for (const { name, kind = "cube", tries, rows } of samples.cubes) {
+        const { sources } = count(...await received(kind, tries), undefined, odds);
+        assert.deepEqual(sources.map(row => [row.source, row.grade, row.isMiracle, row.canRise, row.tries, row.successes, row.usual ?? null]), rows, name);
+    }
+});
+
+test("보장에 쌓은 횟수를 월드마다 낸다", async () => {
+    const worldOf = name => samples.worlds[name]?.length === 1 ? samples.worlds[name][0] : undefined;
+    for (const { name, tries, character, rows } of samples.stacks) {
+        const guarantees = guaranteesIn(...await received("cube", tries), character, worldOf, odds);
+        assert.deepEqual(guarantees.map(row => [row.place, row.source, row.grade, row.stack, row.guarantee ?? null]), rows, name);
+        assert.ok(guarantees.every(row => row.lastUsed === DAY));
+    }
+});
+
+test("확률표가 없으면 횟수만 세고 보통 범위와 보장을 비운다", async () => {
+    const [stars, cubes] = [await received("starforce", samples.starforce[0].tries), await received("cube", samples.stacks[0].tries)];
+    const [row] = count(...stars).stars;
+    assert.deepEqual([row.tries, row.usualSuccesses, row.usualDestroyed], [100, undefined, undefined]);
+    assert.deepEqual(count(...cubes).sources.map(row => [row.canRise, row.usual]), [[true, undefined]]);
+    assert.equal(guaranteesIn(...cubes, undefined, () => undefined)[0].guarantee, undefined);
+});
+
+test("장비마다 스타포스의 횟수와 마지막 별을 낸다", async () => {
+    const EVE = "2026-12-20", of = (item, star) => ({ ...star, target_item: item });
+    const pages = {
+        [DAY]: [
+            of("모자", star("1", 17, 18)), of("모자", star("2", 17, 12, { result: "파괴" })), of("장갑", star("3", 5, 6, { character: "나" })),
+            of("모자", star("4", 0, 17, { scroll: "17성 강화권" })), star("5", 1, 2),
+        ],
+        [EVE]: [of("장갑", star("6", 9, 9, { result: "실패(유지)", date: EVE })), of("모자", star("7", 16, 17, { date: EVE }))],
+    };
+    const received = new Map();
+    for (const day of [EVE, DAY]) received.set(keyOf("starforce", day), await receiveDay("starforce", day, async () => page("starforce", pages[day])));
+    const row = (item, character, tries, destroyed, lastStar, lastUsed) => ({ item, character, tries, destroyed, lastStar, lastUsed });
+    const all = [row("모자", "가", 3, 1, 18, DAY), row("장갑", "나", 1, 0, 6, DAY), row("장갑", "가", 1, 0, 9, EVE)];
+    assert.deepEqual(starGearIn(received, [EVE, DAY]), all);
+    assert.deepEqual(starGearIn(received, [EVE, DAY], "나"), [all[1]]);
+    assert.deepEqual(starGearIn(received, [DAY]), [{ ...all[0], tries: 2 }, all[1]]);
 });
 
 test("읽을 수 없는 응답은 0건으로 세지 않는다", async () => {

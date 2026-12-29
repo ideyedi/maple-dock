@@ -1,5 +1,6 @@
+@using MapleDock.Core.Models
 @using MapleDock.Core.Storage
-<section id="enhancement" aria-labelledby="enhancement-title" hidden>
+<section id="enhancement" data-odds="@Assets["official-odds.json"]" aria-labelledby="enhancement-title" hidden>
     <header class="tool-head">
         <h2 id="enhancement-title" tabindex="-1">강화 통계</h2>
         <p class="muted">계정 전체의 스타포스, 큐브, 잠재능력 재설정</p>
@@ -56,7 +57,7 @@
                         <thead><tr><th scope="col">단계</th><th scope="col">시도</th><th scope="col">성공</th><th scope="col">성공률</th><th scope="col">파괴</th></tr></thead>
                         <tbody class="number" data-rows="starforce"></tbody>
                     </table>
-                    <template data-row="starforce"><tr><th scope="row" data-text></th><td data-text></td><td data-text></td><td><span data-text></span><span class="rate-bar"><span></span></span></td><td data-text></td></tr></template>
+                    <template data-row="starforce"><tr><th scope="row" data-text></th><td data-text></td><td><span data-text></span><span class="usual" data-text></span></td><td><span data-text></span><span class="rate-bar"><span></span></span></td><td><span data-text></span><span class="usual" data-text></span></td></tr></template>
                     <p class="enhancement-note secondary" data-part="scroll-notice"></p>
                 </section>
                 <section class="panel">
@@ -68,10 +69,11 @@
                         <thead><tr><th scope="col">종류</th><th scope="col">사용</th><th scope="col">등급 상승</th><th scope="col">상승률</th></tr></thead>
                         <tbody class="number" data-rows="potential"></tbody>
                     </table>
-                    <template data-row="potential"><tr><th scope="row" data-text></th><td data-text></td><td data-text></td><td><span data-text></span><span class="rate-bar"><span></span></span></td></tr></template>
+                    <template data-row="potential"><tr><th scope="row"><span data-text></span><span class="from grade" data-text></span></th><td data-text></td><td><span data-text></span><span class="usual" data-text></span></td><td><span data-text></span><span class="rate-bar"><span></span></span></td></tr></template>
                     <p class="enhancement-note secondary" data-part="unknown" hidden>@EnhancementStatistics.UnknownNote <span data-part="unknown-results"></span></p>
                 </section>
             </div>
+            <p class="muted" data-part="usual-note">@OfficialOdds.Current.UsualNote</p>
             <section class="panel" data-part="characters" hidden>
                 <h3 id="owners-title">캐릭터별</h3>
                 <table class="enhancement-table owner-table" aria-labelledby="owners-title">
@@ -80,14 +82,33 @@
                 </table>
                 <template data-row="characters"><tr><th scope="row" data-text></th><td data-text></td><td data-text></td><td data-text></td></tr></template>
             </section>
+            <section class="panel" data-part="star-gear" hidden>
+                <h3 id="star-gear-title">장비별 스타포스</h3>
+                <table class="enhancement-table gear-table star-gear-table" aria-labelledby="star-gear-title">
+                    <thead><tr><th scope="col">장비</th><th scope="col">시도</th><th scope="col">파괴</th><th scope="col">마지막 시도</th></tr></thead>
+                    <tbody class="number" data-rows="star-gear"></tbody>
+                </table>
+                <template data-row="star-gear"><tr><th scope="row"><span data-text></span><span class="gear-owner secondary" data-text></span></th><td data-text></td><td data-text></td><td data-text></td></tr></template>
+                <button type="button" class="more-gear" data-more="star-gear"></button>
+                <p class="enhancement-note secondary">@GearEnhancement.Note</p>
+            </section>
+            <section class="panel" data-part="guarantees" hidden>
+                <h3 id="guarantees-title">등급 상승 보장</h3>
+                <table class="enhancement-table gear-table guarantee-table" aria-labelledby="guarantees-title">
+                    <thead><tr><th scope="col">종류</th><th scope="col">쌓은 횟수</th><th scope="col">보장</th><th scope="col">마지막 사용</th></tr></thead>
+                    <tbody class="number" data-rows="guarantees"></tbody>
+                </table>
+                <template data-row="guarantees"><tr><th scope="row"><span data-text></span><span class="gear-owner secondary"><span data-text></span> <span class="grade" data-text></span></span></th><td data-text></td><td data-text></td><td data-text></td></tr></template>
+                <p class="enhancement-note secondary">@GuaranteeStack.Note</p>
+            </section>
             <section class="panel" data-part="gear" hidden>
-                <h3 id="gear-title">장비별</h3>
+                <h3 id="gear-title">장비별 큐브·재설정</h3>
                 <table class="enhancement-table gear-table" aria-labelledby="gear-title">
-                    <thead><tr><th scope="col">장비</th><th scope="col">스택</th><th scope="col">큐브·재설정</th><th scope="col">마지막 사용</th></tr></thead>
+                    <thead><tr><th scope="col">장비</th><th scope="col">큐브·재설정</th><th scope="col">마지막 사용</th></tr></thead>
                     <tbody class="number" data-rows="gear"></tbody>
                 </table>
-                <template data-row="gear"><tr><th scope="row"><span data-text></span><span class="gear-owner secondary"><span data-text></span> <span class="grade" data-text></span></span></th><td data-text></td><td data-text></td><td data-text></td></tr></template>
-                <button type="button" class="more-gear" data-part="more-gear"></button>
+                <template data-row="gear"><tr><th scope="row"><span data-text></span><span class="gear-owner secondary"><span data-text></span> <span class="grade" data-text></span> <span class="number" data-text></span></span></th><td data-text></td><td data-text></td></tr></template>
+                <button type="button" class="more-gear" data-more="gear"></button>
                 <p class="enhancement-note secondary">@GearEnhancement.Note</p>
             </section>
             <p class="muted">강화 이력에 남은 것만 셉니다. 보상이나 이벤트로 오른 별과 잠재능력 등급은 이력이 없어, 기록 탭의 장비 변화와 다를 수 있습니다.</p>

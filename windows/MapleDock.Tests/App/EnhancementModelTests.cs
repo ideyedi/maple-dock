@@ -182,7 +182,7 @@ public class EnhancementModelTests : StoreTests
         await loading;
         Assert.Null(model.EmptyGuide);
         Assert.Equal(EnhancementModel.GearPageSize, model.GearRows.Count);
-        Assert.Equal(new GearStatRow("장비 1", "가 · 에디셔널", "에픽", 1, 1, last.ShortText()), model.GearRows[1]);
+        Assert.Equal(new GearStatRow("장비 1", "가 · 에디셔널", "에픽", null, 1, last.ShortText()), model.GearRows[1]);
         Assert.Equal("장비 더 보기 (140개 남음)", model.MoreGearText);
         model.ShowMoreGearCommand.Execute(null);
         Assert.Equal((180, "장비 더 보기 (20개 남음)"), (model.GearRows.Count, model.MoreGearText));
@@ -191,6 +191,55 @@ public class EnhancementModelTests : StoreTests
 
         await model.SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Month);
         Assert.Equal(EnhancementModel.GearPageSize, model.GearRows.Count);
+    }
+
+    [Fact]
+    public async Task 보통_범위와_장비별_스타포스와_쌓은_횟수를_적고_강화가_없으면_비운다()
+    {
+        var store = Open();
+        var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
+        var day = last.AddDays(-15);
+        // 보름 전에 17성을 100번, 유니크에서 블랙 큐브를 100번, 레전드리에서 다른 큐브를 했고 그날 장비가 예순둘이다.
+        var seed = new StubTransport(address =>
+        {
+            var kind = address.Resource();
+            var items = address.Query("date") != day.ToString() ? [] : kind switch
+            {
+                "starforce" => Enumerable.Range(0, 100).Select(n =>
+                    $$"""{"id":"{{n}}","target_item":"장비 {{n % 62}}","item_upgrade_result":"{{(n == 0 ? "파괴" : "실패(유지)")}}","before_starforce_count":17,"after_starforce_count":{{(n == 0 ? 12 : 17)}},"character_name":"가","date_create":"{{day}}T12:00:00.000+09:00"}"""),
+                "cube" => Enumerable.Range(0, 102).Select(n =>
+                {
+                    var (name, grade) = n < 100 ? ("블랙 큐브", "유니크") : ("큐브", "레전드리");
+                    return $$"""{"id":"{{n}}","cube_type":"{{name}}","target_item":"모자","upgrade_guarantee_count":{{(n < 100 ? 100 - n : 0)}},"character_name":"가","date_create":"{{day}}T12:00:00.000+09:00","before_potential_option":[{"grade":"{{grade}}"}],"after_potential_option":[{"grade":"{{grade}}"}]}""";
+                }),
+                _ => Enumerable.Empty<string>(),
+            };
+            return (200, $$"""{"count":0,"next_cursor":null,"{{kind}}_history":[{{string.Join(",", items)}}]}""");
+        });
+        await Loader(seed, store).LoadEnhancementsAsync(await store.EnhancementPlanAsync(AccountId.Parse("account")!, day, day), cancellation: Cancellation);
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures(), new AppSettings { Account = "account" });
+        await app.Access.LoadAsync();
+        var model = new EnhancementModel(app.Access, store, new AppSettings());
+        await model.SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Month);
+        await model.LoadAsync();
+
+        var stage = Assert.Single(model.StarforceRows);
+        Assert.Equal((0, "보통 9~23", 1, "보통 2~12"), (stage.Successes, stage.UsualSuccesses, stage.Destroyed, stage.UsualDestroyed));
+        Assert.Equal(
+            [new PotentialStatRow("블랙 큐브", "유니크", "유니크에서", 100, "0", "보통 0~4", "0.0%", true, 0), new PotentialStatRow("큐브", "레전드리", "레전드리", 2, "-", null, "-", false, 0)],
+            model.PotentialRows);
+        Assert.Equal(OfficialOdds.Current.UsualNote, model.UsualNote);
+        Assert.Equal([new GuaranteeRow("블랙 큐브", "가 ·", "유니크", "유니크에서", 100, "107", day.ShortText())], model.GuaranteeRows);
+        var gear = model.StarforceGearRows[0];
+        Assert.Equal(("장비 0", "가", 2, 1, $"12성 · {day.ShortText()}"), (gear.Item, gear.Character, gear.Tries, gear.Destroyed, gear.LastTry));
+        Assert.Equal((EnhancementModel.GearPageSize, "장비 더 보기 (2개 남음)"), (model.StarforceGearRows.Count, model.MoreStarforceGearText));
+        model.ShowMoreStarforceGearCommand.Execute(null);
+        Assert.Equal((62, null), (model.StarforceGearRows.Count, model.MoreStarforceGearText));
+
+        await model.SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Week);
+        Assert.Empty(model.StarforceGearRows);
+        Assert.Empty(model.GuaranteeRows);
+        Assert.Null(model.UsualNote);
     }
 
     [Fact]
@@ -310,7 +359,7 @@ public class EnhancementModelTests : StoreTests
         await Fetch();
         Assert.All(server.Requests.Skip(before), request => Assert.Equal("soul-potential", request.Address.Resource()));
         Assert.Equal(7, server.Requests.Count - before);
-        Assert.Equal([new PotentialStatRow("소울 잠재능력 재설정", 7, 0, "0.0%", 0)], model.PotentialRows);
+        Assert.Equal([new PotentialStatRow("소울 잠재능력 재설정", "", "", 7, "-", null, "-", false, 0)], model.PotentialRows);
         Assert.EndsWith("모르는 결과 7회", model.UnknownNotice);
         Assert.Equal("가 · 소울", Assert.Single(model.GearRows).Owner);
 

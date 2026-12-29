@@ -252,7 +252,7 @@ progress::-moz-progress-bar { background: var(--maple); }
 
 /* 도구의 화면 */
 #news, #weekly-boss, #enhancement, #listing, #dummy-damage { display: flex; flex-direction: column; container-type: inline-size; }
-#enhancement [data-part]:empty:not([role=status], input) { display: none; }
+#enhancement :is([data-part], [data-more], .usual, .from):empty:not([role=status], input) { display: none; }
 #enhancement .guide { margin: 24px auto; }
 .tool-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 16px 16px 0; }
 .tool-head h2 { font-size: 22px; }
@@ -313,24 +313,30 @@ a.news-row:focus-visible { outline-offset: -2px; }
 .enhancement-table tbody tr:first-child > * { padding-top: 14px; }
 .enhancement-table tbody tr:last-child > * { padding-bottom: 0; }
 /* 데스크톱의 칸 폭에 칸 사이 8 을 더한 값이다. */
-.starforce-table th:nth-child(n + 2) { width: 52px; }
+.starforce-table th:nth-child(2) { width: 40px; }
+.starforce-table th:nth-child(n + 3) { width: 80px; }
 .starforce-table th:nth-child(4), .potential-table th:nth-child(2) { width: 68px; }
 .potential-table th:nth-child(3) { width: 80px; }
 .potential-table th:nth-child(4) { width: 76px; }
 .owner-table th:nth-child(2) { width: 86px; }
 .owner-table th:nth-child(3) { width: 48px; }
 .owner-table th:nth-child(4) { width: 74px; }
-.gear-table th:nth-child(2) { width: 48px; }
-.gear-table th:nth-child(n + 3) { width: 74px; }
+.gear-table th:nth-child(n + 2) { width: 74px; }
+.star-gear-table th:nth-child(-n + 3):not(:first-child), .guarantee-table th:nth-child(3) { width: 48px; }
+.star-gear-table th:nth-child(4) { width: 116px; }
+.guarantee-table th:nth-child(2) { width: 66px; }
 .potential-table tbody th, .owner-table tbody th, .gear-table tbody th { font-family: var(--body-font); font-variant-numeric: normal; }
 .owner-table tbody th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rate-bar, .rate-bar span { display: block; height: 3px; border-radius: 1.5px; }
 .rate-bar { width: 56px; margin: 3px 0 0 auto; background: var(--line); }
 .rate-bar span { background: var(--maple); }
 .gear-table tbody th { overflow-wrap: anywhere; }
+/* 숫자와 이름의 아랫줄. "보통"은 벗어나도 색을 바꾸지 않는다. */
+.usual, .from { display: block; margin-top: 2px; font-size: 12px; word-break: keep-all; }
+.usual { color: var(--secondary); }
 /* 숫자 칸의 아래까지 한 줄로 쓴다. 화면과 카드의 안쪽 여백을 뺀 폭이다. */
 .gear-owner { display: block; width: calc(100cqw - 64px); margin-top: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.gear-owner .grade { margin-left: 4px; }
+.gear-table:not(.guarantee-table) .grade { margin-left: 4px; }
 .more-gear { display: block; margin: 14px auto 0; }
 .enhancement-note { margin-top: 14px; font-size: 12px; }
 /* 표 둘을 나란히 둘 폭이 있을 때(EnhancementView.axaml.cs) */
@@ -389,11 +395,24 @@ a.news-row:focus-visible { outline-offset: -2px; }
 }
 /* 캐릭터의 이름이 먼저다. 가끔 쓰는 불러오기는 그림만 남긴다. */
 @media (max-width: 480px) { #switcher:not([hidden]) ~ #sync span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
-/* 숫자 칸을 줄여 이름의 폭을 남긴다. 그러지 않으면 큐브 이름이 낱말 가운데서 끊기고 캐릭터 이름이 잘린다. */
-@media (max-width: 351px) {
-    :is(.potential-table, .owner-table) :is(th, td):not(:first-child) { padding-left: 4px; }
-    .potential-table th:nth-child(n + 2), .owner-table th:nth-child(2) { width: 52px; }
+/* 숫자 칸을 줄여 이름의 폭을 남긴다. 그러지 않으면 큐브 이름이 낱말 가운데서 끊긴다. */
+@media (max-width: 399px) {
+    :is(.starforce-table, .potential-table, .guarantee-table) :is(th, td):not(:first-child) { padding-left: 4px; }
+    .starforce-table th:nth-child(2) { width: 34px; }
+    .starforce-table th:nth-child(n + 3) { width: 64px; }
+    .starforce-table th:nth-child(4) { width: 60px; }
+    .potential-table th:nth-child(n + 2) { width: 52px; }
     .potential-table th:nth-child(4) { width: 64px; }
+    .star-gear-table th:nth-child(4) { width: 66px; }
+    .guarantee-table th:nth-child(2) { width: 54px; }
+    .guarantee-table th:nth-child(3) { width: 36px; }
+    .guarantee-table th:nth-child(4) { width: 64px; }
+}
+/* "보통"과 범위가 두 줄이 된다. 캐릭터 이름이 잘리지 않게 그 표도 줄인다. */
+@media (max-width: 351px) {
+    .starforce-table th:is(:nth-child(3), :nth-child(5)) { width: 48px; }
+    .owner-table :is(th, td):not(:first-child) { padding-left: 4px; }
+    .owner-table th:nth-child(2) { width: 52px; }
     .owner-table th:nth-child(3) { width: 40px; }
     .owner-table th:nth-child(4) { width: 68px; }
 }

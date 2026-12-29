@@ -61,7 +61,10 @@ public class StoreOpeningTests : StoreTests
     [
         "ALTER TABLE latest DROP COLUMN failed",
         "ALTER TABLE absent DROP COLUMN checked",
-        .. new[] { "time", "item", "additional", "grade", "stack", "result" }.Select(column => $"ALTER TABLE potential_try DROP COLUMN {column}"),
+        "DROP INDEX starforce_by_day",
+        "DROP INDEX potential_by_day",
+        .. new[] { "item", "destroy_cut", "odds" }.Select(column => $"ALTER TABLE starforce_try DROP COLUMN {column}"),
+        .. new[] { "time", "item", "additional", "grade", "stack", "grade_before", "odds", "result" }.Select(column => $"ALTER TABLE potential_try DROP COLUMN {column}"),
         "DROP TABLE summary_pending",
         "DROP TABLE daily",
         "CREATE TABLE daily (ocid TEXT NOT NULL, date TEXT NOT NULL, level INTEGER, experience_rate REAL, combat_power INTEGER, preset INTEGER, gear BLOB, PRIMARY KEY (ocid, date))",
