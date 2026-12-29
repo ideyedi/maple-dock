@@ -35,12 +35,11 @@
         <section class="panel" aria-label="결과">
             <p class="muted" data-part="empty">피해량과 시간을 적으면 DPS가 나옵니다.</p>
             <div data-part="result" role="status"></div>
-            @* 물약을 켤 때마다 다 읽지 않게 role="status" 밖에 둔다. *@
-            <div data-part="gains"></div>
-            @* 펼쳐 두면 휴대폰에서 메뉴가 한참 아래로 밀려난다. *@
-            <details>
-                <summary>물약 고르기</summary>
-                <div class="potions"><PotionPicker Rules="@DummyDoping.PotionRules" /></div>
+            @* 펼쳐 두면 휴대폰에서 메뉴가 한참 아래로 밀려난다. 고르는 칸은 첫 화면이 커지지 않게 DummyResult 가 준다. *@
+            <details id="dummy-potions">
+                <summary>물약 고르기 <span class="number" data-part="total"></span></summary>
+                <p class="error" data-part="lack" role="status"></p>
+                <div data-part="picker"></div>
             </details>
         </section>
     </div>

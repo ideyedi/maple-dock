@@ -2,16 +2,16 @@
 @using MapleDock.Core.Bosses
 @{
     var (total, seconds) = (DummyDamage.ReadTotal(Input.Damage), DummyDamage.ReadSeconds(Input.Time));
+    var doping = new DummyDoping(Input.PickedPotions, State);
 }
 @* dummy-damage.js 가 data-ready 를 보고 저장하고, data-state 를 기록에 함께 둔다. *@
-<div class="dummy-result" data-ready="@(Record is not null)" data-state="@(Record?.State is { } state ? JsonSerializer.Serialize(state, JsonSerializerOptions.Web) : null)">
+<div class="dummy-result" data-ready="@(Record is not null)" data-state="@(State is null ? null : JsonSerializer.Serialize(State, JsonSerializerOptions.Web))">
     @if (total is not null || seconds is not null)
     {
         <p class="secondary number">@string.Join(" · ", new[] { total?.ToKoreanGrouped(), seconds is { } time ? DummyDamageModel.TimeText(time) : null }.OfType<string>())</p>
     }
     @if (Record is not null)
     {
-        var doping = new DummyDoping(Input.PickedPotions, Record.State);
         <div>
             <p class="secondary">노도핑 DPS</p>
             <p class="dummy-amount number">@(new DummyDamageModel(Record).PerSecondText)</p>
@@ -19,6 +19,10 @@
         @if (doping.Text(Record.PerSecond) is { } text)
         {
             <p class="number">@text</p>
+        }
+        @foreach (var note in new[] { doping.TotalText is null ? null : doping.AttackPercentText, doping.ExcludedText }.OfType<string>())
+        {
+            <p class="secondary number">@note</p>
         }
     }
     @foreach (var problem in new[]
@@ -31,10 +35,26 @@
         <p class="error">@problem</p>
     }
 </div>
+@* 처음 받은 것을 접는 칸에 넣고, 그 뒤로는 달라진 곳만 옮긴다. *@
+<div class="potions" data-total="@doping.TotalText">
+    <PotionPicker Picked="Input.PickedPotions" Note="@doping.GainNote" Basis="@doping.AttackPercentText" Gain="doping.GainOf" Rules="@DummyDoping.PotionRules">
+        @if (State is null or { Damage.AttackPercent: null })
+        {
+            @* 무엇을 몇 건 부르는지는 받아 둔 것을 아는 브라우저가 적는다. 다 받아 두었으면 숨긴 채로 둔다. *@
+            <button type="button" data-act="receive" hidden></button>
+        }
+    </PotionPicker>
+    <button type="button" class="cut-basis" popovertarget="dummy-tip">물약 효과 계산 근거</button>
+    <div id="dummy-tip" class="tooltip" popover>@DummyDoping.PotionSource</div>
+</div>
 
 @code {
     [Parameter, EditorRequired]
     public required DummyInput Input { get; set; }
+
+    /// <summary>받은 적이 없으면 null.</summary>
+    [Parameter, EditorRequired]
+    public required DummyState? State { get; set; }
 
     /// <summary>다 읽히지 않았으면 null.</summary>
     [Parameter, EditorRequired]

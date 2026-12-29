@@ -135,7 +135,12 @@
                         {
                             @* 펼쳐 두면 보스가 첫 화면에서 밀려난다. *@
                             <div id="potion-picker" class="potions" hidden>
-                                <PotionPicker Picked="Picked" Rules="@BossCutText.PotionRules" />
+                                <PotionPicker Picked="Picked" Note="@Cut.GainNote" Basis="@Cut.AttackPercentText" Gain="Cut.GainOf" Rules="@BossCutText.PotionRules">
+                                    @if (!HasGear)
+                                    {
+                                        <p>장비 탭을 열면 장비에서 읽어 다시 계산합니다.</p>
+                                    }
+                                </PotionPicker>
                                 <button type="button" class="cut-basis" popovertarget="scheduler-tip" title="@BossCutText.PotionSource">물약 효과 계산 근거</button>
                             </div>
                         }
@@ -236,6 +241,10 @@
     /// <summary>켠 물약. 물약을 고를 수 없으면 null 이고, 고르는 칸 없이 흙도핑으로 보인다.</summary>
     [Parameter]
     public IReadOnlyList<Potion>? Picked { get; set; }
+
+    /// <summary>다른 탭에서 받아 둔 장비가 있다. 없으면 공격력%를 가정한 값으로 셈한다.</summary>
+    [Parameter]
+    public bool HasGear { get; set; }
 
     /// <summary>적용 중인 어빌리티에 사냥 옵션이 있을 때 보스컷에 적는 글. 없거나 어빌리티를 받지 않았으면 null.</summary>
     [Parameter]

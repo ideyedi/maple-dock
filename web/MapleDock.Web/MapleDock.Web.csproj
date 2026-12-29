@@ -53,6 +53,7 @@
     <DesktopAsset Include="$(DesktopAssets)Menu/weekly-boss.png" RelativePath="menu/weekly-boss.png" />
     <DesktopAsset Include="$(DesktopAssets)Menu/enhancement.png" RelativePath="menu/enhancement.png" />
     <DesktopAsset Include="$(DesktopAssets)Menu/auction.png" RelativePath="menu/auction.png" />
+    <DesktopAsset Include="$(DesktopAssets)Potion/*.png" RelativePath="potion/%(Filename)%(Extension)" />
     <DesktopAsset Include="$(DesktopAssets)Fonts/Maplestory Bold.ttf" RelativePath="maplestory-bold.ttf" />
   </ItemGroup>
   <!-- wwwroot 밖의 파일은 Content 의 Link 로 이으면 로컬 실행에서 빈 응답이 나와, 리포를 뿌리로 삼아 정적 자산에 더한다. -->

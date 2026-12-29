@@ -16,7 +16,21 @@ public sealed class DummyDamageTests(WebApplicationFactory<Program> factory) : F
 
     private Task<(HttpResponseMessage Response, string Text)> Draw(string entry) => Post("dummy-damage", new StringContent(entry, Encoding.UTF8, "application/json"));
 
-    private static List<string> Lines(string text) => Values(text, "<p[^>]*>([^<]*)</p>");
+    /// <summary>공격력 +10% 잠재 하나뿐인 장비.</summary>
+    private const string Gear = """{"item_equipment":[{"item_equipment_slot":"모자","item_name":"가","potential_option_grade":"레어","potential_option_1":"공격력 +10%"}]}""";
+
+    /// <summary>고르는 칸 앞까지, 결과의 줄.</summary>
+    private static List<string> Lines(string text) => Values(text[..text.IndexOf("class=\"potions\"", StringComparison.Ordinal)], "<p[^>]*>([^<]*)</p>");
+
+    /// <summary>칸에 적은 것. 태그를 빼고 빈칸을 하나로 줄인다.</summary>
+    private static string Cell(string text, string id) =>
+        Regex.Replace(Regex.Replace(Assert.Single(Values(text, $"(?s)data-potion=\"{id}\".*?class=\"potion-text\">(.*?)</label>")), "<[^>]*>", " "), @"\s+", " ").Trim();
+
+    private static string? Total(string text) => Values(text, "class=\"potions\" data-total=\"([^\"]*)\"").SingleOrDefault();
+
+    private static bool AsksToReceive(string text) => text.Contains("data-act=\"receive\"");
+
+    private static DummyState? StateOf(string text) => Values(text, "data-state=\"({.*})\"").SingleOrDefault() is { } json ? JsonSerializer.Deserialize<DummyState>(json, JsonSerializerOptions.Web) : null;
 
     private static bool IsReady(string text) => Values(text, "class=\"dummy-result\"([^>]*)>").Single().Contains("data-ready");
 
@@ -26,8 +40,9 @@ public sealed class DummyDamageTests(WebApplicationFactory<Program> factory) : F
         var (response, text) = await Draw($$"""{"damage":"12조","time":"2분","potions":["great-hero","모르는 물약",null,"blue-star"],"state":{{State}}}""");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         // 데미지 10% 는 500 에 더해져 1.02 배다.
-        Assert.Equal(["12조 · 2분", "노도핑 DPS", "1,000억", "도핑 적용 1,145억 (노도핑보다 +14.5%)"], Lines(text));
-        Assert.Equal(["고급 대영웅|+2.0%", "반짝이는 파란별|+12.3%"], Regex.Matches(text, "<li><span[^>]*>([^<]*)</span><span[^>]*>([^<]*)</span></li>").Select(match => $"{match.Groups[1]}|{match.Groups[2]}"));
+        Assert.Equal(["12조 · 2분", "노도핑 DPS", "1,000억", "도핑 적용 1,145억 (노도핑보다 +14.5%)", "공격력% 80%로 가정"], Lines(text));
+        Assert.Equal(("고급 대영웅 +2.0% 데미지 10%", "반짝이는 파란별 +12.3% 방무 20%"), (Cell(text, "great-hero"), Cell(text, "blue-star")));
+        Assert.Equal("+14.5%", Total(text));
         Assert.True(IsReady(text));
         Assert.DoesNotMatch(InlineCode, text);
     }
@@ -43,6 +58,56 @@ public sealed class DummyDamageTests(WebApplicationFactory<Program> factory) : F
         Assert.Equal(received, (await Draw($$"""{{entry}}"state":{{state}}}""")).Text);
     }
 
+    [Fact]
+    public async Task 장비를_함께_보내면_공격력_퍼센트도_풀어_돌려준다()
+    {
+        var (_, received) = await Draw($$"""{"damage":"12조","time":"2분","potions":["honor"],"stat":{{Fixture("stat")}},"item-equipment":{{Gear}}}""");
+        Assert.Equal(new DummyState(12_345_678, 90, new DamageStats(1_500, 250, 40, new GearAttackPercent(10, false))), StateOf(received));
+        Assert.Contains("장비에서 읽은 공격력% 10%", Lines(received));
+        Assert.False(AsksToReceive(received));
+        // 0% 는 읽은 값이지 없는 것이 아니다.
+        var (_, none) = await Draw($$"""{"stat":{{Fixture("stat")}},"item-equipment":{{Gear.Replace("공격력 +10%", "점프력 +10%")}}}""");
+        Assert.Equal(0, StateOf(none)?.Damage?.AttackPercent?.Value);
+        Assert.Contains("장비에서 읽은 공격력% 0%", none);
+        Assert.False(AsksToReceive(none));
+        // 전에 저장한 기록에는 공격력%만 채우고 그때의 스탯은 둔다.
+        var (_, filled) = await Draw($$"""{"state":{{State}},"stat":{{Fixture("stat")}},"item-equipment":{{Gear}}}""");
+        Assert.Equal(new DummyState(10_000_000, 90, new DamageStats(5_000, 400, 100, new GearAttackPercent(10, false))), StateOf(filled));
+    }
+
+    [Fact]
+    public async Task 피해량이_없어도_칸마다_증가율을_보인다()
+    {
+        var (response, text) = await Draw($$"""{"potions":["great-hero"],"stat":{{Fixture("stat")}}}""");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(Lines(text));
+        Assert.False(IsReady(text));
+        Assert.Equal("+2.9%", Total(text));
+        Assert.All(Potion.All, potion => Assert.Matches(@" \+\d+\.\d%| · 계산 제외$", Cell(text, potion.Id)));
+        // 장비가 없으면 가정했다고 밝히고, 받을 수 있게 한다.
+        Assert.Contains("공격력% 80%로 가정", text);
+        Assert.True(AsksToReceive(text));
+        Assert.Contains(DummyDoping.PotionSource, WebUtility.HtmlDecode(text));
+    }
+
+    [Fact]
+    public async Task 스탯이_없으면_숫자_없이_받는_버튼을_둔다()
+    {
+        var (_, text) = await Draw("""{"potions":["honor"]}""");
+        Assert.Null(StateOf(text));
+        Assert.True(AsksToReceive(text));
+        Assert.True(string.IsNullOrEmpty(Total(text)));
+        Assert.All(Potion.All, potion => Assert.DoesNotMatch(@"\+\d+\.\d%", Cell(text, potion.Id)));
+        // 그림이 없는 물약이 없고, 그림은 우리 것이거나 CSP 가 허락한 곳의 것이다.
+        var addresses = Values(text, "<img src=\"([^\"]*)\"");
+        Assert.Equal(Potion.All.Count, addresses.Count);
+        foreach (var address in addresses.Where(address => !address.StartsWith("https://open.api.nexon.com/static/maplestory/", StringComparison.Ordinal)))
+        {
+            using var picture = await client.GetAsync($"/{address.TrimStart('/')}", Cancellation);
+            Assert.Equal((HttpStatusCode.OK, "image/png"), (picture.StatusCode, picture.Content.Headers.ContentType?.MediaType));
+        }
+    }
+
     [Theory]
     [InlineData("""{"damage":"12조"}""", "12조"), InlineData("""{"time":"90초"}""", "1분 30초"), InlineData("{}")]
     [InlineData("""{"damage":"많이","time":"잠깐"}""", DummyDamageModel.TotalHelp, DummyDamageModel.TimeHelp)]
@@ -54,6 +119,11 @@ public sealed class DummyDamageTests(WebApplicationFactory<Program> factory) : F
         Assert.Equal(lines, Lines(text));
         Assert.False(IsReady(text));
     }
+
+    [Theory]
+    [InlineData("-1"), InlineData("1001"), InlineData("1e999"), InlineData("\"NaN\"")]
+    public async Task 터무니없는_공격력_퍼센트는_거절한다(string percent) =>
+        Assert.Equal(HttpStatusCode.BadRequest, (await Draw(State.Insert(State.Length - 2, $$""","attackPercent":{"value":{{percent}},"isMagic":false}""").Insert(0, "{\"state\":") + "}")).Response.StatusCode);
 
     [Theory]
     [InlineData(""), InlineData("null"), InlineData("[]"), InlineData("""{"damage":12}"""), InlineData("""{"potions":"seiram"}"""), InlineData("""{"state":{"power":0}}"""), InlineData("""{"state":{"damage":{"attack":0}}}""")]
@@ -73,7 +143,7 @@ public sealed class DummyDamageTests(WebApplicationFactory<Program> factory) : F
         var saved = $$"""{"damage":"12조","time":"2분","potions":["great-hero"],"date":"{{Today}}","state":{"power":12345678} }""";
         var (line, help, action) = await Overview(saved, Fixture("stat"));
         Assert.Equal(($"내 허수딜 1,000억 · {Today.Date.Month}월 {Today.Date.Day}일 측정", "허수딜 고치기"), (line, action));
-        Assert.Equal($"{DummyDamageModel.Explanation}\n도핑 적용 1,029억 (노도핑보다 +2.9%)\n실전 예상 DPS 약 130억~170억 (혼자 잡은 기록에 맞춘 어림값)", help);
+        Assert.Equal($"{DummyDamageModel.Explanation}\n도핑 적용 1,029억 (노도핑보다 +2.9%)\n공격력% 80%로 가정\n실전 예상 DPS 약 130억~170억 (혼자 잡은 기록에 맞춘 어림값)", help);
 
         // 1234만 5678 ÷ 1000만 의 1.1648 제곱은 1.278 이다.
         (line, help, _) = await Overview(saved.Replace("12345678", "10000000"), Fixture("stat"));
@@ -91,11 +161,13 @@ public sealed class DummyDamageTests(WebApplicationFactory<Program> factory) : F
         Assert.Equal(("실전 예상 DPS 약 130억~170억", BossCutText.Dps, "허수딜 적기"), (line, help, action));
     }
 
+    /// <summary>첫 화면에 실으면 압축해 45KB 라는 한도를 넘는다.</summary>
     [Fact]
-    public async Task 처음에는_켠_도핑이_없다()
+    public async Task 물약_칸은_첫_화면에_싣지_않고_조각에_모두_둔다()
     {
-        var html = await client.GetStringAsync("/", Cancellation);
-        Assert.Equal(Potion.All.Select(potion => potion.Id).Order(), Values(html, "data-potion=\"([^\"]*)\"").Order());
-        Assert.DoesNotMatch("<input[^>]*data-potion[^>]* checked", html);
+        Assert.DoesNotContain("data-potion", await client.GetStringAsync("/", Cancellation));
+        var (_, text) = await Draw("{}");
+        Assert.Equal(Potion.All.Select(potion => potion.Id).Order(), Values(text, "data-potion=\"([^\"]*)\"").Order());
+        Assert.DoesNotMatch("<input[^>]*data-potion[^>]* checked", text);
     }
 }

@@ -91,11 +91,12 @@ internal static class Fragments
             return new RazorComponentResult<ListingGrade>(new { Grade = listing.Grade() });
         }));
 
-        // 적은 글자와 켠 도핑, 스탯만 온다. 누구의 것인지는 오지 않는다.
+        // 적은 글자와 켠 도핑, 스탯과 장비만 온다. 누구의 것인지는 오지 않는다.
         app.MapPost("/fragments/dummy-damage", (HttpRequest request) => RenderAsync(request, body =>
         {
             var input = DummyInput.Read(body);
-            return new RazorComponentResult<DummyResult>(new { Input = input, Record = input.Record() });
+            var state = input.ReadState();
+            return new RazorComponentResult<DummyResult>(new { Input = input, State = state, Record = input.Record(state) });
         }));
 
         app.MapPost("/fragments/symbols", (HttpRequest request) => RenderAsync(request, body =>
@@ -212,7 +213,9 @@ internal static class Fragments
             // 접속하지 않은 캐릭터는 스탯이 비어 온다. 보스컷만 빼고 일정은 그린다.
             var stat = DecodeReadable(CharacterResource.Stat, responses.Stat, "stat", unreadable);
             var fetchedAt = responses.Stat is null ? default : KoreanTime(responses.StatFetchedAt ?? throw new JsonException());
-            var cut = CombatState.From(basic, stat) is { } state ? new BossCutModel(BossTable.Current, state, basic.Job, fetchedAt, GameDate.Containing(DateTimeOffset.UtcNow)) : null;
+            // 장비와 어빌리티는 다른 탭에서 받아 두었을 때만 온다. 풀리지 않는다는 것은 그 탭이 이미 알렸다.
+            var gear = DecodeReadable(CharacterResource.ItemEquipment, responses.ItemEquipment, "item-equipment", []);
+            var cut = CombatState.From(basic, stat, gear) is { } state ? new BossCutModel(BossTable.Current, state, basic.Job, fetchedAt, GameDate.Containing(DateTimeOffset.UtcNow)) : null;
             var picked = cut is { CanPickPotions: true } && responses.Potions is { } ids ? Potion.Of(ids.OfType<string>()) : null;
             return new RazorComponentResult<SchedulerPage>(new
             {
@@ -221,7 +224,7 @@ internal static class Fragments
                 responses.IsAdded,
                 Cut = picked is null ? cut : cut?.With(picked),
                 Picked = picked,
-                // 세팅 탭에서 받아 두었을 때만 온다. 풀리지 않는다는 것은 그 탭이 이미 알렸다.
+                HasGear = gear is not null,
                 HuntingText = DecodeReadable(CharacterResource.Ability, responses.Ability, "ability", [])?.HuntingText,
                 Unreadable = Join(unreadable),
             });
@@ -252,7 +255,7 @@ internal static class Fragments
     {
         try
         {
-            return json is { } value && DummyInput.Read(JsonMarshal.GetRawUtf8Value(value)) is var input && GameDate.Parse(input.Date ?? "") is { } day && input.Record() is { } record
+            return json is { } value && DummyInput.Read(JsonMarshal.GetRawUtf8Value(value)) is var input && GameDate.Parse(input.Date ?? "") is { } day && input.Record(input.ReadState()) is { } record
                 ? new(new DummyDamageModel(record), day, input.PickedPotions)
                 : null;
         }
