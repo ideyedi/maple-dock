@@ -24,13 +24,19 @@ public sealed record AdditionalGrade(string Title, string Basis)
             ["나이트로드", "섀도어", "듀얼블레이드", "듀얼블레이더", "나이트워커", "팬텀", "카데나", "칼리", "호영"],
     };
 
-    private static readonly Dictionary<string, ItemOption> MainStats =
+    private static readonly Dictionary<string, ItemOption> MainStatByJob =
         JobsByMainStat.SelectMany(entry => entry.Value.Select(job => (job, entry.Key))).ToDictionary(entry => entry.job, entry => entry.Key);
 
+    /// <summary>급을 셀 수 있는 주스탯.</summary>
+    public static IReadOnlyList<ItemOption> MainStats { get; } = [ItemOption.Str, ItemOption.Dex, ItemOption.Int, ItemOption.Luk];
+
+    /// <summary>화면에 적는 주스탯의 이름. "LUK".</summary>
+    public static string StatName(ItemOption main) => main.ToString().ToUpperInvariant();
+
     /// <summary>직업의 주스탯. 모르는 직업과, 급을 세는 기준을 찾지 못한 제논(셋)과 데몬어벤져(HP)는 null.</summary>
-    internal static ItemOption? MainStat(string? job) =>
+    public static ItemOption? MainStat(string? job) =>
         // 응답은 띄어쓰기가 있을 때가 있다.
-        job is not null && MainStats.TryGetValue(job.Replace(" ", ""), out var stat) ? stat : null;
+        job is not null && MainStatByJob.TryGetValue(job.Replace(" ", ""), out var stat) ? stat : null;
 
     /// <summary>추가옵션이 없거나 셀 기준이 없으면 null.</summary>
     internal static AdditionalGrade? Of(EquippedItem item, string? job)
@@ -44,20 +50,20 @@ public sealed record AdditionalGrade(string Title, string Basis)
     }
 
     /// <summary>직업이 쓰는 공격력. 주스탯이 INT 면 마력이다.</summary>
-    internal static (ItemOption Option, string Name) AttackOf(ItemOption main) =>
+    public static (ItemOption Option, string Name) AttackOf(ItemOption main) =>
         main == ItemOption.Int ? (ItemOption.MagicPower, "마력") : (ItemOption.AttackPower, "공격력");
 
     /// <summary>방어구와 장신구.</summary>
     /// <param name="stat">추가옵션의 주스탯.</param>
     /// <param name="attack">추가옵션의 공격력이나 마력.</param>
-    internal static AdditionalGrade OfGear(ItemOption main, int stat, int attack, int allStat)
+    public static AdditionalGrade OfGear(ItemOption main, int stat, int attack, int allStat)
     {
         var score = stat + ((long)attack * PerAttack) + ((long)allStat * PerAllStat);
-        return new($"추가옵션 {score}급", $"{main.ToString().ToUpperInvariant()} 1 = 1급, {AttackOf(main).Name} 1 = {PerAttack}급, 올스탯 1% = {PerAllStat}급");
+        return new($"추가옵션 {score}급", $"{StatName(main)} 1 = 1급, {AttackOf(main).Name} 1 = {PerAttack}급, 올스탯 1% = {PerAllStat}급");
     }
 
     /// <summary>무기. 표에 없는 값이면 null.</summary>
-    internal static AdditionalGrade? OfWeapon(ItemOption main, int level, int basic, int added) =>
+    public static AdditionalGrade? OfWeapon(ItemOption main, int level, int basic, int added) =>
         WeaponRank(level, basic, added) is { } rank
             ? new($"추가옵션 {rank}추", $"{AttackOf(main).Name} +{added} 기준, 1추가 가장 높음")
             : null;

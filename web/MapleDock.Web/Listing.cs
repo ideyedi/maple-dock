@@ -7,9 +7,6 @@ namespace MapleDock.Web;
 /// <summary>매물의 추가옵션. 브라우저가 캡처에서 읽거나 사람이 적은 숫자만 온다. 캡처는 오지 않는다.</summary>
 internal sealed class Listing
 {
-    /// <summary>고를 수 있는 주스탯.</summary>
-    public static readonly ItemOption[] MainStats = [ItemOption.Str, ItemOption.Dex, ItemOption.Int, ItemOption.Luk];
-
     /// <summary>고른 주스탯. NameOf 의 이름이다.</summary>
     public string? Main { get; init; }
 
@@ -35,8 +32,10 @@ internal sealed class Listing
     /// <exception cref="JsonException">모르는 주스탯이다.</exception>
     public AdditionalGrade? Grade()
     {
-        var index = Array.FindIndex(MainStats, main => NameOf(main) == Main);
-        if (index < 0) throw new JsonException();
-        return IsWeapon ? AdditionalGrade.OfWeapon(MainStats[index], Level, Basic, Added) : AdditionalGrade.OfGear(MainStats[index], Stat, Power, AllStat);
+        foreach (var main in AdditionalGrade.MainStats)
+        {
+            if (NameOf(main) == Main) return IsWeapon ? AdditionalGrade.OfWeapon(main, Level, Basic, Added) : AdditionalGrade.OfGear(main, Stat, Power, AllStat);
+        }
+        throw new JsonException();
     }
 }

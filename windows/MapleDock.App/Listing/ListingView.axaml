@@ -4,6 +4,14 @@
              xmlns:models="using:MapleDock.Core.Models"
              x:Class="MapleDock.App.Listing.ListingView"
              x:DataType="listing:ListingModel">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="listing:ListingField">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="muted" Text="{Binding Label}" />
+        <TextBox Text="{Binding Text}" MaxLength="4" AutomationProperties.Name="{Binding Label}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
   <DockPanel>
     <!-- 도구를 넘겨도 제목이 움직이지 않게, 버튼이 있는 다른 도구의 머리와 높이를 맞춘다. -->
     <Panel DockPanel.Dock="Top" Margin="16,16,16,0" MinHeight="32">
@@ -12,6 +20,46 @@
         <TextBlock Classes="muted" Text="{x:Static models:ListingText.Subtitle}" TextWrapping="Wrap" VerticalAlignment="Center" />
       </WrapPanel>
     </Panel>
-    <ScrollViewer />
+    <ScrollViewer>
+      <!-- 급이 나오거나 글이 길어져도 폭이 그대로이게 칸으로 묶는다. -->
+      <Grid Margin="16">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="460" /></Grid.ColumnDefinitions>
+        <Border Classes="panel" VerticalAlignment="Top">
+          <StackPanel Spacing="12">
+            <ItemsControl ItemsSource="{Binding MainStats}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="listing:MainStatTab">
+                  <Button Classes="choice" Classes.selected="{Binding IsSelected}" Content="{Binding Title}" Tag="{Binding Stat}" Click="OnSelectMain" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding Kinds}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="listing:GearKindTab">
+                  <Button Classes="choice" Classes.selected="{Binding IsSelected}" Content="{Binding Title}" Tag="{Binding IsWeapon}" Click="OnSelectKind" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+              <ContentControl Content="{Binding Fields[0]}" />
+              <ContentControl Grid.Column="1" Content="{Binding Fields[1]}" />
+              <ContentControl Grid.Column="2" Content="{Binding Fields[2]}" />
+            </Grid>
+            <StackPanel IsVisible="{Binding Grade, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Classes="number" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource AdditionalOptionBrush}"
+                         Text="{Binding Grade.Title}" AutomationProperties.LiveSetting="Polite" />
+              <TextBlock Classes="muted" Text="{Binding Grade.Basis}" TextWrapping="Wrap" />
+            </StackPanel>
+            <TextBlock Text="{Binding Wrong}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding Wrong, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Classes="secondary" Text="{Binding NotInTable}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding NotInTable, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Classes="muted" Text="{x:Static models:ListingText.Excluded}" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+      </Grid>
+    </ScrollViewer>
   </DockPanel>
 </UserControl>

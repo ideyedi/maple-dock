@@ -5,4 +5,8 @@ public static class ListingText
 {
     public const string Title = "매물 추옵 계산";
     public const string Subtitle = "경매장 매물의 추가옵션이 몇 급인지 계산합니다";
+    public const string Gear = "방어구·장신구";
+    public const string Weapon = "무기";
+    public const string Excluded = "제논과 데몬어벤져의 장비, 제로의 무기는 계산할 수 없습니다.";
+    public const string NotInTable = "160제와 200제 무기의 표에 없는 값입니다. 요구 레벨, 기본 수치, 추가옵션을 확인해 주세요.";
 }
