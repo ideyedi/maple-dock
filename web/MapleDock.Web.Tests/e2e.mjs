@@ -291,8 +291,10 @@ ok("우리 서버 재호출 없음", ours.filter(request => request.method === "
 
 // 캐릭터
 nexon.calls.length = 0;
+// 잠깐 보이는 것을 읽기 전에 지나가지 않게 늦춘다.
+nexon.delays[characters[30].ocid] = 500;
 await click(`${card(30)} .pick`);
-ok("받는 동안 안내", await ev(`!document.querySelector("#page-loading").hidden`));
+ok("받는 동안 안내", await ev(`!document.querySelector("#page-loading").hidden`)); delete nexon.delays[characters[30].ocid];
 ok("개요가 뜸", await until(`document.querySelector("#panel-overview h2")?.textContent === "시험30" && !document.querySelector("#panel-overview").hidden`));
 ok("개요에 드는 호출만", nexon.calls.map(call => call.name).sort().join() === "basic,stat");
 await loaded(); await sleep(200); await shot("overview-1200");
@@ -319,9 +321,9 @@ await click("#tab-overview"); await until(`document.querySelector("[data-summary
 ok("장비를 받으면 요약이 자세해짐", await ev("window.copied") !== before && (await ev("window.copied")).includes("스타포스"), await ev("window.copied"));
 await click("#tab-equipment"); ok("오가도 다시 부르지 않음", nexon.calls.length === 3);
 ok("End·Home", await (async () => { await ev(`document.querySelector("#tab-equipment").focus()`); await press("Home", "Home", 36); return ev(`document.activeElement.id === "tab-overview"`); })());
-await refresh(); ok("새로고침 글자", await text("#refresh") === "불러오는 중");
+nexon.delays[characters[30].ocid] = 500; await refresh(); ok("새로고침 글자", await text("#refresh") === "불러오는 중"); delete nexon.delays[characters[30].ocid];
 ok("새로고침은 그 탭의 것", await until(`document.querySelector("#refresh").textContent.trim() === "새로고침"`) && nexon.calls.slice(3).map(call => call.name).join() === "item-equipment");
-await click("#switcher"); ok("전환 버튼은 그 월드의 고르기", await text("#world-title") === "루나" && await ev(`document.querySelector('${card(30)}').getAttribute("aria-current") === "true" && !document.querySelector('${card(30)} .look').hidden`));
+await click("#switcher"); ok("전환 버튼은 그 월드의 고르기", await text("#world-title") === "루나" && await ev(`document.querySelector('${card(30)}').getAttribute("aria-current") === "true"`) && await until(`!document.querySelector('${card(30)} .look').hidden`));
 await loaded(); await shot("picker-active-1200");
 const spot = await ev(`(() => { const r = document.querySelector('${card(25)}').getBoundingClientRect(); return { x: r.left + 60, y: r.top + 80 }; })()`);
 await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...spot }); await sleep(150); ok("마우스를 올리면 숨기기가 보임", await ev(`getComputedStyle(document.querySelector('${card(25)} .hide')).opacity === "1" && getComputedStyle(document.querySelector('${card(28)} .hide')).opacity === "0"`)); await shot("picker-hover-1200");
@@ -605,7 +607,8 @@ await refresh(); await idle(); ok("새로 받아도 펼친 채이고 켠 것이 
 await click("#panel-scheduler [data-pick=cheap]"); ok("흙도핑으로 돌아옴", await until(`document.querySelector(".potion-total").textContent === ${JSON.stringify(cheapTotal)}`), await potionTotal());
 const potionNote = () => text("#panel-scheduler .potion-note"); ok("장비를 받지 않았으면 공격력%를 가정했다고 적음", (await potionNote()).includes("공격력% 80%로 가정") && (await potionNote()).includes("장비 탭을 열면"), await potionNote());
 await click("#panel-scheduler [data-potion=blue-star]"); ok("일정에서도 꺼진 물약을 알리고 방무는 보스마다 다름", await text("#panel-scheduler .potion-notice") === "함께 먹을 수 없어 꺼졌습니다: 반짝이는 빨간별" && (await text("#panel-scheduler .potion:has([data-potion=blue-star])")).endsWith("보스마다 다름"), await text("#panel-scheduler .potion-notice")); await click("#panel-scheduler [data-pick=cheap]");
-await open("equipment"); cost = await spent(() => open("scheduler")); ok("장비를 본 뒤에는 부르지 않고 장비에서 읽은 공격력%로 셈함", cost === "0 1" && (await potionNote()).includes("장비에서 읽은 공격력%") && !(await potionNote()).includes("장비 탭을 열면") && "item-equipment" in JSON.parse(sentToScheduler()), `${cost} ${await potionNote()}`);
+// 장비를 받으면 개요도 뒤에서 다시 그린다. 그 요청까지 나간 뒤에 센다.
+await open("equipment"); await settled(); cost = await spent(() => open("scheduler")); ok("장비를 본 뒤에는 부르지 않고 장비에서 읽은 공격력%로 셈함", cost === "0 1" && (await potionNote()).includes("장비에서 읽은 공격력%") && !(await potionNote()).includes("장비 탭을 열면") && "item-equipment" in JSON.parse(sentToScheduler()), `${cost} ${await potionNote()}`);
 await ev(`localStorage.potions = '["guild","boss-killer","vip","penetration"]'`); await refresh(); await idle(); ok("앞 배포에서 저장한 물약은 함께 쓸 수 있는 것만 켜져 있음", await ev(`[...document.querySelectorAll("#panel-scheduler [data-potion]:checked")].map(x => x.dataset.potion).join()`) === "vip,penetration" && /%/.test(await potionTotal()), await potionTotal()); await click("[data-fold]"); await ev(`localStorage.removeItem("potions")`);
 await ev(`document.querySelector("#tab-hexa").focus()`); await press("ArrowRight", "ArrowRight", 39); cost = await spent(async () => { await press("Enter", "Enter", 13, "\r"); await idle(); }); ok("HEXA 의 오른쪽이 세팅", cost === "0 0" && await ev(`document.activeElement.id === "tab-loadout" && !document.querySelector("#panel-loadout").hidden`), cost);
 await press("ArrowRight", "ArrowRight", 39); ok("세팅의 오른쪽이 성장", await ev(`document.activeElement.id === "tab-growth"`)); await later(); await open("loadout"); calledNames = await calledBy(async () => { await refresh(); await idle(); }); ok("세팅의 새로고침은 셋", calledNames === LOADOUT, calledNames); await ev(`document.querySelector("#panel-loadout .scroll").scrollTop = 9999`); await shot("loadout-1200-down");
