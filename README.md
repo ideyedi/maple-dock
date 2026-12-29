@@ -150,6 +150,8 @@ Mac 에서 직접 묶을 수도 있습니다. Microsoft 가 배포하는 .NET SD
 - [진행 상황 (docs/status.md)](docs/status.md): 지금 하는 일과 서로 전할 말. 작업하기 전에 먼저 봅니다
 - [기획 (docs/plan.md)](docs/plan.md)
 - [설계 (docs/design.md)](docs/design.md)
+- [기술을 고른 까닭 (docs/tech-choices.md)](docs/tech-choices.md)
+- [화면 확인 목록 (docs/qa-checklist.md)](docs/qa-checklist.md)
 - [웹 버전 (web/README.md)](web/README.md)
 - [웹의 남은 탭 설계 (docs/web-tabs/)](docs/web-tabs/README.md)
 - [윈도우 앱 점검 기록 (docs/windows-review-2026-12-23.md)](docs/windows-review-2026-12-23.md)
