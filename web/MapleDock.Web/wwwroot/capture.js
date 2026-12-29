@@ -15,7 +15,11 @@ let opening;
 
 function open() {
     opening ??= import("/ocr/tesseract.esm.min.js")
-        .then(({ default: tesseract }) => tesseract.createWorker("kor+eng", 1, { workerPath: "/ocr/worker.min.js", corePath: "/ocr/tesseract-core-simd-lstm.js", langPath: "/ocr", workerBlobURL: false, cacheMethod: "none" }))
+        .then(({ default: tesseract }) => new Promise((resolve, reject) => {
+            // 글자 자료를 받지 못하면 createWorker 의 약속은 끝나지 않고 errorHandler 만 불린다.
+            const errorHandler = message => reject(new Error(message));
+            tesseract.createWorker("kor+eng", 1, { workerPath: "/ocr/worker.min.js", corePath: "/ocr/tesseract-core-simd-lstm.js", langPath: "/ocr", workerBlobURL: false, cacheMethod: "none", errorHandler }).then(resolve, reject);
+        }))
         .catch(error => {
             opening = undefined;
             throw error;

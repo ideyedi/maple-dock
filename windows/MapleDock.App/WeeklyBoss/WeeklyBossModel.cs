@@ -38,7 +38,10 @@ internal sealed partial class WeeklyBossChoice(SavedCharacter character, bool is
     } = isPicked;
 }
 
-internal sealed record WeeklyBossWorldTab(WorldItem World, bool IsSelected);
+internal sealed record WeeklyBossWorldTab(WorldItem World, bool IsSelected)
+{
+    public string AccessibleName => World.AccessibleName + (IsSelected ? ", 선택됨" : "");
+}
 
 /// <summary>고른 캐릭터들에게 이번 주에 남은 보스. 다른 화면으로 옮겨 가도 받기가 이어지도록 앱에서 하나만 둔다.</summary>
 internal sealed partial class WeeklyBossModel : ObservableObject
@@ -281,13 +284,14 @@ internal sealed partial class WeeklyBossModel : ObservableObject
         return !(schedules.TryGetValue(ocid, out var saved) && IsRecent(saved.FetchedAt))
             && !(attempts.TryGetValue(ocid, out var attempt) && attempt.Result == WeeklyBossAttempt.Empty && IsRecent(attempt.At));
 
-        bool IsRecent(DateTimeOffset at) => now - at < SnapshotLoader.UpdateInterval && GameDate.Containing(at) == GameDate.Containing(now);
+        bool IsRecent(DateTimeOffset at) => (now - at).Duration() < SnapshotLoader.UpdateInterval && GameDate.Containing(at) == GameDate.Containing(now);
     }
 
     /// <summary>일정 탭이나 하루 한 번 갱신이 더 새것을 받았을 수 있어, 새것만 들고 있는다. 일정 탭에서 새로고침한 것이 비었어도 이번 주에 받아 둔 것은 지우지 않는다.</summary>
     private void Keep(string ocid, LatestSnapshot<CharacterScheduler> saved)
     {
-        if (schedules.TryGetValue(ocid, out var known) && known.FetchedAt >= saved.FetchedAt) return;
+        // 앞선 시계로 받아 시각이 앞날인 것은 견줄 수 없어 저장된 것으로 바꾼다.
+        if (schedules.TryGetValue(ocid, out var known) && known.FetchedAt >= saved.FetchedAt && known.FetchedAt <= DateTimeOffset.UtcNow) return;
         if (known is { Value.IsEmpty: false } && saved.Value.IsEmpty && WeeklyBossStatus.IsThisWeek(known.FetchedAt, saved.FetchedAt))
         {
             if (attempts.GetValueOrDefault(ocid).At < saved.FetchedAt) attempts[ocid] = (WeeklyBossAttempt.Empty, saved.FetchedAt);

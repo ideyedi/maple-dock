@@ -1,11 +1,11 @@
 import { arrange as arrangeBanner, watchBanner } from "./banner.js";
 import { recentDays } from "./enhancement-history.js";
 import { dummyOf } from "./dummies.js";
-import { watchGear } from "./equipment.js";
+import { showGear, watchGear } from "./equipment.js";
 import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
-import { callNexon, fetchedText, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable } from "./nexon.js";
-import { dueResponses, isToday, readPotions, showBosses, watchSchedule } from "./scheduler.js";
+import { callNexon, fetchedText, isNewer, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable } from "./nexon.js";
+import { POTIONS, dueResponses, isToday, readPotions, showBosses, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
 import { UNION, isUnion, trim } from "./union.js";
 
@@ -71,7 +71,7 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
         const first = view?.page === "scheduler" ? "scheduler" : "overview";
         leave();
         const last = seen.get(ocid);
-        const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: first, responses: { ...unions.get(ocid) }, drawn: {}, urgent: 0, scrolled: {} };
+        const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: first, responses: { ...unions.get(ocid) }, drawn: {}, picks: {}, urgent: 0, scrolled: {} };
         seen.delete(ocid);
         if (seen.size === MAX_SEEN) seen.delete(seen.keys().next().value);
         view = {
@@ -89,7 +89,7 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
         for (const [name, content] of Object.entries(panels)) panel(name).append(content);
     }
     for (const [name, given] of Object.entries(received)) {
-        if (given && !(view.responses[name]?.time >= given.time)) view.responses = { ...view.responses, [name]: given };
+        if (isNewer(given, view.responses[name])) view.responses = { ...view.responses, [name]: given };
     }
     view.day = day;
     view.isAdded = isAdded;
@@ -143,7 +143,7 @@ export const responseOf = (name, ocid) => (view?.ocid === ocid ? view : seen.get
 /** 다른 캐릭터로 옮겨 간다. 하나라도 그렸으면 화면을 떼어 남겨 둔다. */
 function leave() {
     if (!view) return;
-    const { ocid, page, responses, drawn, skills, refilter, fetching, urgent, scrolled } = view;
+    const { ocid, page, responses, drawn, picks, skills, refilter, fetching, urgent, scrolled } = view;
     if (responses.scheduler) schedules.set(ocid, responses.scheduler);
     unions.set(ocid, Object.fromEntries(Object.entries(responses).filter(([name]) => isUnion(name))));
     // 우리가 끊은 일정은 불러 본 것으로 치지 않는다. 그러지 않으면 돌아와도 15분 동안 옛 일정이 남는다.
@@ -154,7 +154,7 @@ function leave() {
             panels[name] = new DocumentFragment();
             panels[name].append(...panel(name).childNodes);
         }
-        seen.set(ocid, { page, responses, drawn, skills, refilter, scheduleTriedAt, urgent, scrolled, panels });
+        seen.set(ocid, { page, responses, drawn, picks, skills, refilter, scheduleTriedAt, urgent, scrolled, panels });
     }
     drop();
 }
@@ -178,6 +178,9 @@ function select(page) {
     view.isToBosses = false;
     // 거르기와 물약은 함께 쓴다. 그사이 다른 캐릭터에서 바꿨을 수 있다.
     if (page === "scheduler") view.refilter?.();
+    // 지난 하루의 장비에서 바꿨을 수 있다.
+    const gear = page === "equipment" && panel(page).querySelector(".gear");
+    if (gear) showGear(gear, view.picks);
     if (isPast(view)) fetchDay();
     else if (isBehind(view, page)) fetchPage(page);
     update();
@@ -218,7 +221,7 @@ async function fetchDay() {
             throw notLoaded(error);
         });
         if (!isShown()) return;
-        await loaded.day.showDay(mine.ocid, day, page, PAGES[page].past);
+        await loaded.day.showDay(mine.ocid, day, page, PAGES[page].past, mine.picks);
         past.isDrawn = true;
     } catch (error) {
         // 다른 탭으로 옮겨 갔으면 알리지 않는다. 돌아오면 다시 받는다.
@@ -469,8 +472,8 @@ async function redrawBehind(mine, page) {
 function show(content) {
     const { page } = content.dataset;
     const gear = content.querySelector(".gear");
-    if (gear) watchGear(gear);
-    if (page === "expiration") watchKinds(content);
+    if (gear) watchGear(gear, view.picks);
+    if (page === "expiration") watchKinds(content, view.picks);
     const schedule = content.querySelector(".schedule");
     if (schedule) {
         // 화면에 보이는 것을 그린 응답으로 셈해야 보스의 차례가 같다. 다른 캐릭터에 다녀오면 view 가 새것이라, 누를 때의 것을 쓴다.
@@ -642,6 +645,10 @@ function refreshOld() {
 }
 window.addEventListener("focus", refreshOld);
 document.addEventListener("visibilitychange", refreshOld);
+// 다른 창에서 켠 물약을 따라간다. 그러지 않으면 꺼져 보이는 것을 눌렀을 때 꺼진다. 다른 탭은 일정을 열 때 맞춘다.
+window.addEventListener("storage", ({ key }) => {
+    if (key === POTIONS && view?.page === "scheduler" && !screen.hidden) view.refilter?.();
+});
 
 async function copySummary(button) {
     try {

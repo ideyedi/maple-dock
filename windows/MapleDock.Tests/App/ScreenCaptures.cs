@@ -27,10 +27,11 @@ namespace MapleDock.Tests.App;
 /// </summary>
 public class ScreenCaptures : StoreTests
 {
-    /// <summary>처음 켤 때의 크기와 가장 작은 크기.</summary>
+    /// <summary>처음 켤 때의 크기, 좁은 창, 가장 작은 창.</summary>
     [AvaloniaTheory]
     [InlineData(1200, 800)]
     [InlineData(1040, 680)]
+    [InlineData(1040, 600)]
     public async Task 화면_캡처(int width, int height)
     {
         if (Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is not { Length: > 0 } root) return;
@@ -277,6 +278,11 @@ public class ScreenCaptures : StoreTests
         await Capture("enhancement", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), destination: Destination.Enhancement);
         await Capture("enhancement-key", new TestApp(Open(), new MemoryKeyStore(null), noCharacter), destination: Destination.Enhancement);
         await Capture("enhancement-failed", new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(400, Stub.Error("OPENAPI00010"))), destination: Destination.Enhancement);
+        var unopened = new MainWindow { DataContext = AppServices.CannotOpen(new Microsoft.Data.Sqlite.SqliteException("", 26), "/Users/someone/Library/Application Support/MapleDock/snapshots.sqlite"), Width = 1040, Height = 680 };
+        unopened.Show();
+        await Settle();
+        Save(unopened, folder, "empty-broken-store");
+        unopened.Close();
         // 같은 저장소를 쓰므로 닉네임으로 더한 캐릭터는 맨 끝에 둔다.
         var manual = Open();
         await manual.SaveCharacterAsync(new SavedCharacter("ocid-1", "시험하나", "크로아", "비숍", 251, CharacterOrigin.Manual));
@@ -557,7 +563,7 @@ public class ScreenCaptures : StoreTests
             "character/link-skill" => $$"""{"character_link_skill":[{{Each(12, n => Skill($"시험 링크 {n + 1}", n % 3 + 1))}}],"character_owned_link_skill":{{Skill("시험 내 링크", 2)}} }""",
             "character/symbol-equipment" => $$"""{"symbol":[{{Each(9, n => $$"""{"symbol_name":"{{(n < 6 ? "아케인심볼" : "어센틱심볼")}} : 시험 지역 {{n + 1}}","symbol_icon":"{{icon}}","symbol_force":"{{(n < 6 ? 220 : 70)}}","symbol_level":{{(n < 5 ? 20 : n == 5 ? 14 : n + 3)}},"symbol_other_effect_description":{{(n < 6 ? "null" : "\"성장 레벨 11 이상: 시험 보스 공격 시 데미지 +20%, 추가 경험치 획득 +10%\"")}},"symbol_int":"{{(n < 6 ? 2200 : 1700)}}","symbol_growth_count":{{(n == 5 ? 373 : n < 8 ? 60 * n : 0)}},"symbol_require_growth_count":{{(n == 5 ? 207 : n is 6 or 7 ? 900 : 0)}} }""")}}]}""",
             "character/hexamatrix" => $$"""{"character_hexa_core_equipment":[{{Each(9, n => $$"""{"hexa_core_name":"시험 코어 {{n + 1}}","hexa_core_level":{{(n == 8 ? 0 : n * 3 + 1)}},"hexa_core_event_level":{{(n < 7 ? 0 : 30)}},"hexa_core_type":"{{(n < 2 ? "스킬 코어" : n < 5 ? "마스터리 코어" : n < 8 ? "강화 코어" : "공용 코어")}}","linked_skill":["시험 스킬 {{n + 1}}","시험 스킬 {{n + 2}}"]}""")}}]}""",
-            "character/hexamatrix-stat" => $$"""{"character_hexa_stat_core":[{{Stat(0, "크리티컬 데미지 증가", 8)}}],"character_hexa_stat_core_2":[{{Stat(1, "방어율 무시", 5)}}],"preset_hexa_stat_core":[{{Stat(0, "공격력 증가", 6)}}]}""",
+            "character/hexamatrix-stat" => $$"""{"character_hexa_stat_core":[{{Stat(0, "크리티컬 데미지 증가", 8)}}],"character_hexa_stat_core_2":[{{Stat(0, "방어율 무시", 5)}}],"preset_hexa_stat_core":[{{Stat(0, "크리티컬 데미지 증가", 8)}},{{Stat(1, "공격력 증가", 6)}}],"preset_hexa_stat_core_2":[{{Stat(0, "방어율 무시", 5)}},{"slot_id":"1","main_stat_name":null,"main_stat_level":0}]}""",
             "character/hyper-stat" => $$"""{"use_preset_no":"2","hyper_stat_preset_1":[{{HyperStats(0)}}],"hyper_stat_preset_1_remain_point":1234,"hyper_stat_preset_2":[{{HyperStats(1)}}],"hyper_stat_preset_2_remain_point":15,"hyper_stat_preset_3":[{{HyperStats(2)}}],"hyper_stat_preset_3_remain_point":0}""",
             "character/ability" => $$"""{"preset_no":1,"ability_info":[],"remain_fame":1234567,"ability_preset_1":{{Ability("레전드리", "메소 획득량 20% 증가", "아이템 드롭률 15% 증가", "버프 스킬의 지속 시간 30% 증가")}},"ability_preset_2":{{Ability("유니크", "보스 몬스터 공격 시 데미지 10% 증가", "크리티컬 확률 20% 증가", "모든 능력치 10 증가, 최대 HP 300 증가")}},"ability_preset_3":null}""",
             "character/set-effect" => $$"""{"set_effect":[{{Set("시험 주화 세트", 1, 0)}},{{Set("시험 방어구 세트(마법사)", 4, 4)}},{{Set("이름이 아주 길어서 한 줄에 들어가지 않는 시험 장신구 세트", 7, 6)}},{{Set("시험 무기 세트", 2, 3)}}]}""",
@@ -570,7 +576,7 @@ public class ScreenCaptures : StoreTests
             "character/cashitem-equipment" => $$"""{"cash_item_equipment_base":[{"cash_item_equipment_part":"모자","cash_item_equipment_slot":"모자","cash_item_name":"시험 캐시 모자","cash_item_icon":"{{icon}}","date_expire":"expired"},{"cash_item_equipment_part":"망토","cash_item_equipment_slot":"망토","cash_item_name":"시험 캐시 망토","cash_item_icon":"{{icon}}","date_option_expire":"{{Day(2)}}"}]}""",
             "scheduler/character-state" => $$"""
                 {"daily_contents":[{{Content("시험 사냥터", 2, 7)}},{{Content("시험 일일 퀘스트", 1, 1)}},{{Content("이름이 꽤 긴 시험 지역의 일일 퀘스트", 0, 1)}}],
-                 "weekly_contents":[{{Content("시험 던전", 1, 1)}},{{Content("시험 주간 퀘스트", 1, 3)}}],
+                 "weekly_contents":[{{Content("시험 던전", 1, 1)}},{{Content("시험 주간 퀘스트", 1, 3)}},{{Content("시험 수로", 12500, 0)}},{{Content("시험 도장", 0, 0)}}],
                  "boss_contents":[{{Boss(1, "시험 보스 가", "hard", "bossWeekly", true)}},{{Boss(2, "시험 보스 나", "chaos", "bossWeekly", false)}},{{Boss(3, "이름이 긴 시험 보스 다", "normal", "bossWeekly", false)}},{{Boss(4, "시험 보스 라", "extreme", "bossMonthly", false)}},{{Boss(5, "시험 보스 마", "easy", "bossDaily", true)}},{{Boss(6, "스우", "hard", "bossWeekly", true)}},{{Boss(7, "가디언 엔젤 슬라임", "chaos", "bossWeekly", false)}},{{Boss(8, "루시드", "hard", "bossWeekly", false)}},{{Boss(9, "진 힐라", "normal", "bossWeekly", false)}},{{Boss(10, "검은 마법사", "hard", "bossMonthly", false)}},{{Boss(11, "윌", "normal", "bossWeekly", false)}},{{Boss(12, "카링", "easy", "bossWeekly", false)}},{{Boss(13, "림보", "normal", "bossWeekly", false)}},{{Boss(14, "벨로나", "easy", "bossWeekly", false)}},{{Boss(15, "자쿰", "easy", "bossDaily", true)}}],
                  "weekly_boss_clear_count":1,"weekly_boss_clear_limit_count":12}
                 """,

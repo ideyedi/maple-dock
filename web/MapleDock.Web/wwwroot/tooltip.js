@@ -29,7 +29,9 @@ export function optionOf(label) {
     return far <= 1 && far < next ? LABELS[known] : undefined;
 }
 
-/** 이어진 숫자마다 값과 색. 읽지 못한 글자가 끼면 값이 NaN 이다. */
+const isAdded = colors => colors.filter(color => color === "added").length * 2 > colors.length;
+
+/** 이어진 숫자마다 값과 색. 읽지 못한 글자가 끼면 값이 NaN 이다. 일부만 초록이면 어느 색인지 모르는 것으로 본다. */
 function numbersIn(chars) {
     const numbers = [];
     let open;
@@ -44,7 +46,7 @@ function numbersIn(chars) {
         open.text += digit;
         open.colors.push(color);
     }
-    return numbers.map(({ text, colors }) => ({ value: Number(text), isAdded: colors.filter(color => color === "added").length * 2 > colors.length, isColored: colors.some(color => color === "added" || color === "other") }));
+    return numbers.map(({ text, colors }) => ({ value: Number(text), isAdded: isAdded(colors), isColored: colors.includes("added") ? isAdded(colors) : colors.includes("other") }));
 }
 
 /** % 를 숫자 두 개로 읽을 때가 있다. 올스탯은 두 자리가 되지 않는다. */
@@ -63,7 +65,8 @@ export function readTooltip(lines) {
         level ??= Number(text.match(/(?:Lv|레벨)\D{0,8}(\d{3})(?!\d)/i)?.[1]) || undefined;
         // 능력치 아래의 잠재능력에도 "DEX +12" 같은 줄이 있다. 줄 끝에는 창의 테두리나 옆 창의 글자가 딸려 오기도 한다.
         isPast ||= /스타포스|주문서|잠재/.test(text);
-        const [, plain, whole] = (!isPast && text.match(/^(.*?)\s*[+＋]\s*(\d+)(?:\s[^\d+()%]*)?$/)) || [];
+        // 괄호가 열려 있으면 닫는 괄호가 잘린 것이라 여기서 다루지 않는다.
+        const [, plain, whole] = (!isPast && text.match(/^([^(+＋]*)[+＋]\s*(\d+)(?:\s[^\d+()%]*)?$/)) || [];
         if (plain && optionOf(plain)) {
             // 괄호가 없으면 기본 수치뿐이고 추가옵션은 없다.
             rows.push({ row, option: optionOf(plain), total: Number(whole), parts: [{ value: Number(whole), isAdded: false, isColored: false }] });
@@ -88,7 +91,8 @@ export function readTooltip(lines) {
         const values = parts.map(part => fix(part.value));
         const sum = numbers => numbers.reduce((all, value) => all + value, 0);
         // 색이 없는 캡처는 넷이 다 있을 때만 마지막이 추가옵션이다.
-        const isFound = hasColors || parts.length === 4 || parts.length === 1;
+        // 색이 있으면 기본 뒤의 숫자에는 모두 색이 있고, 넷이면 하나는 초록이다. 아니면 무엇이 가려 색을 놓친 것이다.
+        const isFound = hasColors ? parts.slice(1).every(part => part.isColored) && (parts.length < 4 || parts.some(part => part.isAdded)) : parts.length === 4 || parts.length === 1;
         const added = hasColors ? sum(values.filter((_, i) => parts[i].isAdded)) : parts.length === 4 ? values[3] : 0;
         // 이보다 큰 추가옵션은 최대 HP 와 최대 MP 뿐이다.
         if (option === undefined && added > 0 && added < 300) unnamed.push(added);

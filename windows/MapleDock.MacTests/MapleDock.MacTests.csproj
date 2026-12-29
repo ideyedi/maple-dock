@@ -8,4 +8,14 @@
     <ProjectReference Include="../MapleDock.App/MapleDock.App.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
+  <!-- 옥션 웹뷰의 Swift 시험. 키체인만 메모리의 가짜로 바꾸고, 앱의 라이브러리와 같은 설정으로 컴파일한다. -->
+  <ItemGroup>
+    <SessionSource Include="../MapleDock.App/Auction/WebKit/AuctionSession.swift" />
+    <SessionSource Include="../MapleDock.App/Auction/WebKit/AuctionCookieStore.swift" />
+    <SessionSource Include="AuctionSessionCases.swift" />
+  </ItemGroup>
+  <Target Name="BuildSessionCases" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('OSX'))"
+          Inputs="@(SessionSource);$(MSBuildProjectFullPath)" Outputs="$(OutDir)AuctionSessionCases">
+    <Exec Command="xcrun swiftc -swift-version 6 -default-isolation MainActor -enable-upcoming-feature NonisolatedNonsendingByDefault -enable-upcoming-feature InferIsolatedConformances -parse-as-library -target arm64-apple-macos26.0 -o &quot;$(OutDir)AuctionSessionCases&quot; @(SessionSource->'&quot;%(FullPath)&quot;', ' ')" />
+  </Target>
 </Project>

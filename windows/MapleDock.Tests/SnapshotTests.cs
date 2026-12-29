@@ -67,6 +67,18 @@ public class SnapshotTests : StoreTests
     }
 
     [Fact]
+    public async Task 앞선_시계로_받은_값은_시계를_바로잡으면_다시_받는다()
+    {
+        var store = Open();
+        var now = DateTimeOffset.UtcNow;
+        var loader = Loader(new StubTransport(200, "{}"), store);
+        await store.SaveLatestAsync(Stub.Utf8("{}"), CharacterResource.SymbolEquipment, "a", now.AddMinutes(14));
+        Assert.False(await loader.RefreshStaleSymbolsAsync("a", now, Cancellation));
+        await store.SaveLatestAsync(Stub.Utf8("{}"), CharacterResource.SymbolEquipment, "a", now.AddHours(5));
+        Assert.True(await loader.RefreshStaleSymbolsAsync("a", now, Cancellation));
+    }
+
+    [Fact]
     public async Task 일정은_날짜가_바뀌면_방금_받았어도_다시_받는다()
     {
         var store = Open();
@@ -146,6 +158,29 @@ public class SnapshotTests : StoreTests
         await store.SetHiddenAsync(false, "a");
         await store.RemoveCharacterAsync("c");
         Assert.Equal([("b", false), ("a", false)], (await store.CharactersAsync()).Select(item => (item.Ocid, item.IsHidden)));
+    }
+
+    [Fact]
+    public async Task 닉네임으로_더한_캐릭터는_다른_계정의_목록에_있다가_없어져도_남는다()
+    {
+        var store = Open();
+        SavedCharacter mine = new("a", "가", "스카니아", "비숍", 280, CharacterOrigin.Account);
+        SavedCharacter added = new("b", "나", "루나", "은월", 270, CharacterOrigin.Manual);
+        await store.ReplaceAccountCharactersAsync([mine]);
+        await store.SaveCharacterAsync(added);
+        // 그 캐릭터가 있는 계정의 키로 바꾸면 일정도 받을 수 있는 계정 캐릭터가 된다. 목록을 거듭 받아도 같다.
+        var other = added with { Level = 271, Origin = CharacterOrigin.Account };
+        await store.ReplaceAccountCharactersAsync([other]);
+        await store.ReplaceAccountCharactersAsync([other]);
+        Assert.Equal([other], await store.CharactersAsync());
+        await store.ReplaceAccountCharactersAsync([mine]);
+        Assert.Equal([mine, added with { Level = 271 }], await store.CharactersAsync());
+
+        // 목록에서 빼면 더한 것도 잊는다.
+        await store.RemoveCharacterAsync("b");
+        await store.ReplaceAccountCharactersAsync([other]);
+        await store.ReplaceAccountCharactersAsync([mine]);
+        Assert.Equal([mine], await store.CharactersAsync());
     }
 
     [Fact]

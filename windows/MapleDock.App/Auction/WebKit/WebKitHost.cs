@@ -16,6 +16,12 @@ internal sealed class WebKitHost(WebKitLibrary library) : NativeControlHost, IAu
         remove => library.Moved -= value;
     }
 
+    public event Action<bool>? UnreachableChanged
+    {
+        add => library.UnreachableChanged += value;
+        remove => library.UnreachableChanged -= value;
+    }
+
     /// <summary>웹킷은 운영체제에 들어 있어 띄우지 못하는 일이 없다.</summary>
     public event Action<Exception>? Failed { add { } remove { } }
 

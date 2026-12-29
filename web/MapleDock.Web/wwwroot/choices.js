@@ -1,6 +1,6 @@
 // 즐겨찾기와 숨기거나 다시 보이게 한 캐릭터, 고른 월드, 주간 보스와 강화 통계에서 고른 것. 이 브라우저에만 두고 서버로 보내지 않는다.
 
-const STORED = "choices";
+export const STORED = "choices";
 /** 이보다 레벨이 낮은 캐릭터는 처음부터 숨긴다. */
 const LOW = 250;
 

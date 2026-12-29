@@ -283,8 +283,15 @@ async function pause(milliseconds, signals) {
     check();
 }
 
-/** 받은 적이 없으면(undefined) 거짓이다. */
-export const isRecent = (time, now = Date.now()) => now - time < UPDATE_INTERVAL;
+/** 받은 적이 없으면(undefined) 거짓이다. 앞선 시계로 받은 것이 시계를 바로잡은 뒤의 새로고침을 막지 않게 양쪽으로 잰다. */
+export const isRecent = (time, now = Date.now()) => Math.abs(now - time) < UPDATE_INTERVAL;
+
+/** 받아 둔 것 { time } 둘 가운데 앞의 것이 새것인가. 앞선 시계로 받아 시각이 앞날인 것은 더 오래된 것으로 친다. 없는 것은 새것이 아니다. */
+export function isNewer(one, other, now = Date.now()) {
+    if (!one || !other) return Boolean(one);
+    const [isAhead, isOtherAhead] = [one, other].map(({ time }) => time > now);
+    return isAhead === isOtherAhead ? one.time > other.time : isOtherAhead;
+}
 
 /** 화면에 적는 조회 시각. */
 export const fetchedText = time => `${time.getMonth() + 1}월 ${time.getDate()}일 ${[time.getHours(), time.getMinutes()].map(number => String(number).padStart(2, "0")).join(":")} 조회`;

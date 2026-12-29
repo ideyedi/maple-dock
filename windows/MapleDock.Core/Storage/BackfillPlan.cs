@@ -37,7 +37,7 @@ public sealed partial class SnapshotStore
         database.Execute(
             "INSERT OR REPLACE INTO absent (ocid, date, checked) VALUES ($ocid, $date, $checked)",
             ("$ocid", ocid), ("$date", date.ToString()), ("$checked", today.ToString()));
-        Interlocked.Increment(ref recordRevision);
+        RaiseRecordRevision(ocid);
     });
 
     public Task<BackfillPlan> BackfillPlanAsync(string ocid, GameDate first, GameDate last, GameDate? today = null) => RunSummarized(Records, ocid, () =>

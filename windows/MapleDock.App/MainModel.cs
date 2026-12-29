@@ -398,18 +398,18 @@ internal sealed partial class MainModel : ObservableObject
         PickCharacter(ocid);
     }
 
-    /// <summary>계정 캐릭터는 숨기거나 다시 보이고, 닉네임으로 추가한 캐릭터는 목록에서 뺀다.</summary>
+    /// <summary>계정 캐릭터는 숨기고, 닉네임으로 추가한 캐릭터는 목록에서 뺀다. 숨긴 것은 다시 보인다. 다른 키의 계정에서 숨긴 캐릭터는 닉네임으로 추가한 것으로 돌아와도 숨은 채다.</summary>
     [RelayCommand]
     private Task ToggleListed(CharacterItem item)
     {
-        if (item.Character.Ocid == settings.MainCharacterOcid && (!item.Character.IsHidden || item.Character.Origin == CharacterOrigin.Manual))
+        var character = item.Character;
+        if (character.IsHidden) return Library.SetHiddenAsync(false, character);
+        if (character.Ocid == settings.MainCharacterOcid)
         {
             settings.MainCharacterOcid = "";
             settings.Save();
         }
-        return item.Character.Origin == CharacterOrigin.Manual
-            ? Library.RemoveAsync(item.Character)
-            : Library.SetHiddenAsync(!item.Character.IsHidden, item.Character);
+        return character.Origin == CharacterOrigin.Manual ? Library.RemoveAsync(character) : Library.SetHiddenAsync(true, character);
     }
 
     private List<SavedCharacter> SortedVisible() =>
@@ -442,6 +442,7 @@ internal sealed partial class MainModel : ObservableObject
             character.RefreshCommand.NotifyCanExecuteChanged();
             character.FetchUnionCommand.NotifyCanExecuteChanged();
         }
+        if (Detail is SettingsModel settings) settings.Key.ShowKeyState();
         // 설정에서 키를 지웠는데 볼 캐릭터도 없으면 키를 넣는 첫 화면으로 간다. 켜는 중에 연 설정은 닫지 않는다.
         if (isOpened && change.PropertyName == nameof(ApiAccess.KeyState) && NeedsKey && Detail is SettingsModel)
         {

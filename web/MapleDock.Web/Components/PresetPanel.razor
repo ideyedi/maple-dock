@@ -75,10 +75,10 @@
                         <div class="total">
                             <dt class="secondary">@total.Label</dt>
                             <dd class="number">
-                                +@total.Value@total.Unit
+                                @total.ValueText
                                 @if (total.Delta != 0)
                                 {
-                                    <span class="@(total.Delta > 0 ? "more" : "secondary")">(@(total.Delta > 0 ? "+" : "")@total.Delta@total.Unit)</span>
+                                    <span class="@(total.Delta > 0 ? "more" : "secondary")">@total.DeltaText</span>
                                 }
                             </dd>
                         </div>

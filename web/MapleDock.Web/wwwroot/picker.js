@@ -1,4 +1,4 @@
-import { arrange, hiddenOf, readChoices, saveChoices } from "./choices.js";
+import { STORED, arrange, hiddenOf, readChoices, saveChoices } from "./choices.js";
 
 const element = id => document.getElementById(id);
 const switcher = element("switcher");
@@ -276,7 +276,9 @@ function showWorldIcon(image, source) {
 }
 
 // 다른 탭에서 바꾼 즐겨찾기와 숨김을 따라간다. 그러지 않으면 여기서 저장할 때 지워진다. 보고 있는 월드는 탭마다 다르다.
-window.addEventListener("storage", () => {
+window.addEventListener("storage", ({ key }) => {
+    // 넥슨을 부를 때마다 횟수도 저장된다. 그때마다 카드를 다시 놓으면 누르던 클릭이 사라진다. 저장소를 통째로 비우면 이름이 없다.
+    if (key !== STORED && key !== null) return;
     Object.assign(choices, readChoices(), { world: choices.world });
     update();
 });

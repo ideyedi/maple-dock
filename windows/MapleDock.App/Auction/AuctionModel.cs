@@ -14,6 +14,9 @@ internal interface IAuctionBrowser
     /// <summary>열린 페이지가 바뀌었다.</summary>
     event Action<Uri>? Moved;
 
+    /// <summary>연결하지 못해 보일 페이지가 없으면 true, 페이지가 열리면 false.</summary>
+    event Action<bool>? UnreachableChanged;
+
     /// <summary>브라우저를 띄우지 못했다.</summary>
     event Action<Exception>? Failed;
 
@@ -32,6 +35,9 @@ internal interface IAuctionBrowserSource
     /// <summary>로그인할 때 따로 체크하지 않아도 앱을 껐다 켠 뒤 로그인이 남는다. 끄면 보관한 것도 지운다.</summary>
     bool KeepsLogin { get; set; }
 
+    /// <summary>로그인 유지를 껐지만 보관한 것을 지우지 못했으면 true, 풀리면 false.</summary>
+    event Action<bool>? LeftoverChanged;
+
     IAuctionBrowser Create();
 
     /// <summary>브라우저를 만들지 않은 채 남아 있는 로그인과 사이트 자료를 지운다.</summary>
@@ -49,14 +55,21 @@ internal sealed record AuctionCharacter(string Name, string World, int Level)
     public Uri? WorldImage => MapleImage.World(World);
 }
 
-internal sealed partial class AuctionModel(IAuctionBrowserSource browsers) : ObservableObject
+internal sealed partial class AuctionModel : ObservableObject
 {
     private static readonly Uri Home = new("https://auction.maplestory.nexon.com/");
     // 옥션이 캐릭터를 고르게 하는 화면. 로그인할 때마다 옥션이 골라 둔 캐릭터를 지운다.
     private static readonly Uri CharacterSelect = new(Home, "character-select");
     private static readonly HashSet<string> SignInHosts = ["nxlogin.nexon.com", "signin.nexon.com"];
 
+    private readonly IAuctionBrowserSource browsers;
     private IAuctionBrowser? browser;
+
+    public AuctionModel(IAuctionBrowserSource browsers)
+    {
+        this.browsers = browsers;
+        browsers.LeftoverChanged += value => HasLeftover = value;
+    }
 
     /// <summary>지금 열린 페이지의 서버 이름. 로그인하기 전에 어느 사이트인지 볼 수 있게 한다.</summary>
     [ObservableProperty]
@@ -81,6 +94,14 @@ internal sealed partial class AuctionModel(IAuctionBrowserSource browsers) : Obs
             OnPropertyChanged(nameof(NeedsSignInTip));
         }
     }
+
+    /// <summary>로그인 유지를 껐는데 보관한 로그인이 남아 있다.</summary>
+    [ObservableProperty]
+    public partial bool HasLeftover { get; private set; }
+
+    /// <summary>연결하지 못해 페이지 대신 보이는 안내.</summary>
+    [ObservableProperty]
+    public partial Guide? Offline { get; private set; }
 
     [ObservableProperty]
     public partial string? ClearResult { get; private set; }
@@ -114,6 +135,7 @@ internal sealed partial class AuctionModel(IAuctionBrowserSource browsers) : Obs
     {
         this.browser = browser;
         browser.Moved += address => CurrentHost = HostText(address);
+        browser.UnreachableChanged += value => Offline = value ? Guide.Offline(ReloadCommand) : null;
         browser.Open(Home);
     }
 

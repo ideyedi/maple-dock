@@ -16,7 +16,7 @@ public sealed partial class SnapshotLoader
     public async Task RefreshOutdatedAsync(IProgress<string>? refreshed = null, GameDate? today = null, CancellationToken cancellation = default)
     {
         var now = today ?? GameDate.Containing(DateTimeOffset.UtcNow);
-        await store.DiscardOldOnRequestAsync(now).ConfigureAwait(false);
+        await store.DiscardUnrefreshedAsync(now).ConfigureAwait(false);
         var unknown = new HashSet<string>();
         foreach (var item in await store.OutdatedLatestAsync(now).ConfigureAwait(false))
         {

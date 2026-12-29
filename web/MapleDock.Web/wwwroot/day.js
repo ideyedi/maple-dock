@@ -1,6 +1,6 @@
 // 기록의 "이날 보기". 지난 하루의 개요와 장비를 보인다. 최신 값과 섞이지 않게 받은 응답과 화면을 여기에만 두고, 캐릭터를 옮기면 버린다.
 import { watchBanner } from "./banner.js";
-import { watchGear } from "./equipment.js";
+import { showGear, watchGear } from "./equipment.js";
 import { render } from "./fragments.js";
 import { callNexon, receiveEach } from "./nexon.js";
 import { recordedDates } from "./records.js";
@@ -23,8 +23,8 @@ let shown;
 /** 마지막으로 연 것. */
 let wanted;
 
-/** 그날의 한 탭을 받아 붙인다. 저장한 기록은 필드를 줄인 것이라 그날의 응답(names)을 다시 받는다. 다른 날을 열면 받던 것을 끊고, 같은 날이면 받던 것을 기다려 거듭 부르지 않는다. */
-export function showDay(ocid, date, page, names) {
+/** 그날의 한 탭을 받아 붙인다. 저장한 기록은 필드를 줄인 것이라 그날의 응답(names)을 다시 받는다. 다른 날을 열면 받던 것을 끊고, 같은 날이면 받던 것을 기다려 거듭 부르지 않는다. picks 는 장비에서 고른 것이고 최신 값의 화면과 함께 쓴다. */
+export function showDay(ocid, date, page, names, picks) {
     if (shown?.date !== date) {
         shown?.closing.abort();
         shown = { ocid, date, closing: new AbortController(), turn: Promise.resolve() };
@@ -37,12 +37,16 @@ export function showDay(ocid, date, page, names) {
     return shown.turn = shown.turn.catch(() => {}).then(async () => {
         // 기다리는 사이 다른 탭이나 다른 날을 열었으면 부르지 않는다.
         if (mine !== wanted) return;
-        contents[page] ??= await receive(responses, { ocid, date, page, names }, signal);
-        if (mine === wanted) panel.replaceChildren(contents[page]);
+        contents[page] ??= await receive(responses, { ocid, date, page, names, picks }, signal);
+        if (mine !== wanted) return;
+        // 받아 둔 날은 그사이 다른 날에서 고른 것을 모른다.
+        const gear = contents[page].querySelector(".gear");
+        if (gear) showGear(gear, picks);
+        panel.replaceChildren(contents[page]);
     });
 }
 
-async function receive(responses, { ocid, date, page, names }, signal) {
+async function receive(responses, { ocid, date, page, names, picks }, signal) {
     const { received, failure } = await receiveEach(names.filter(name => !(name in responses)), (name, stopping) =>
         callNexon(`character/${name}?${new URLSearchParams({ ocid, date })}`, signal, { stopping }).catch(error => {
             // 서버에 그날의 것이 없으면 비어 온 것과 같다.
@@ -56,7 +60,7 @@ async function receive(responses, { ocid, date, page, names }, signal) {
     // 지난 하루에는 조회 시각이 없다.
     content.querySelector(".note")?.remove();
     const gear = content.querySelector(".gear");
-    if (gear) watchGear(gear);
+    if (gear) watchGear(gear, picks);
     const banner = content.querySelector(".banner");
     if (banner) watchBanner(banner);
     return content;

@@ -93,6 +93,12 @@ public class HistoryModelTests : StoreTests
         await model.LoadAsync();
         Assert.Same(rows, model.Rows);
 
+        // 다른 캐릭터를 채우는 동안에도 그대로다. 새로 만들면 펼쳐 둔 것이 접힌다.
+        await store.SaveRecordAsync(Stub.Utf8("{}"), CharacterResource.Basic, "b", First);
+        await store.MarkAbsentAsync("b", First, GameDate.Containing(DateTimeOffset.UtcNow));
+        await model.LoadAsync();
+        Assert.Same(rows, model.Rows);
+
         await store.SaveRecordAsync(Stub.Utf8("{}"), CharacterResource.Basic, "a", First.AddDays(2));
         await model.LoadAsync();
         Assert.Equal(3, model.Rows?.Count);
@@ -302,7 +308,7 @@ public class HistoryModelTests : StoreTests
         var store = Open();
         var app = new TestApp(store, new MemoryKeyStore("dummy"), new StubTransport(address =>
         {
-            Assert.True(answer.Wait(TimeSpan.FromSeconds(5), Cancellation));
+            Assert.True(answer.Wait(Limit, Cancellation));
             return Server.Answer(address);
         }));
         await app.Access.LoadAsync();
@@ -314,7 +320,7 @@ public class HistoryModelTests : StoreTests
         Assert.Equal((false, true), (model.IsEmpty, model.IsBackfillingOther));
         runner.Stop();
         answer.Set();
-        for (var i = 0; i < 300 && !model.IsEmpty; i++) await Task.Delay(10, Cancellation);
+        await Until(() => model.IsEmpty);
         Assert.Equal((true, true), (model.IsEmpty, model.ShowsStartButton));
     }
 
@@ -462,7 +468,7 @@ public class HistoryModelTests : StoreTests
             if (address.Resource() == "stat")
             {
                 asked.Set();
-                Assert.True(answer.Wait(TimeSpan.FromSeconds(5), Cancellation));
+                Assert.True(answer.Wait(Limit, Cancellation));
             }
             return Day(address);
         }));
@@ -472,7 +478,7 @@ public class HistoryModelTests : StoreTests
         await model.LoadAsync(now);
         var receiving = model.ReceiveCommand.ExecuteAsync(null);
         Assert.Equal(("기록을 받는 중입니다", false), (model.LackingText, model.ReceiveCommand.CanExecute(null)));
-        Assert.True(await Task.Run(() => asked.Wait(TimeSpan.FromSeconds(5), Cancellation), Cancellation));
+        Assert.True(await Task.Run(() => asked.Wait(Limit, Cancellation), Cancellation));
         await app.Access.DeleteKeyAsync();
         answer.Set();
         await receiving;
@@ -493,7 +499,7 @@ public class HistoryModelTests : StoreTests
         await store.SaveRecordAsync(Stub.Utf8("{}"), CharacterResource.Basic, "b", last.AddDays(-1));
         var app = new TestApp(store, new MemoryKeyStore("dummy"), new StubTransport(address =>
         {
-            Assert.True(answer.Wait(TimeSpan.FromSeconds(5), Cancellation));
+            Assert.True(answer.Wait(Limit, Cancellation));
             return Day(address);
         }));
         await app.Access.LoadAsync();
@@ -507,7 +513,8 @@ public class HistoryModelTests : StoreTests
         Assert.Equal(("다른 기록을 채우는 중입니다", false), (model.LackingText, model.ReceiveCommand.CanExecute(null)));
         answer.Set();
         await receiving;
-        for (var i = 0; i < 300 && model.LackingText != "어제 기록이 없습니다"; i++) await Task.Delay(10, Cancellation);
+        // 02:00 전에는 마지막 기록 날짜가 어제가 아니다.
+        await Until(() => model.LackingText?.EndsWith(" 기록이 없습니다", StringComparison.Ordinal) == true);
         Assert.True(model.ReceiveCommand.CanExecute(null));
         Assert.Equal((0, 3), ((await store.BackfillPlanAsync("a", last, last)).Days.Count, (await store.BackfillPlanAsync("b", last, last)).CallCount));
     }

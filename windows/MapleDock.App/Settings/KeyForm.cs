@@ -67,6 +67,12 @@ internal sealed partial class KeyForm(ApiAccess access, string? error = null) : 
         {
             Error = failure;
         }
+        ShowKeyState();
+    }
+
+    /// <summary>키가 있는지를 다시 보인다. 키를 읽는 동안 연 설정은 다 읽은 뒤에 바뀐다.</summary>
+    public void ShowKeyState()
+    {
         OnPropertyChanged(nameof(HasKey));
         OnPropertyChanged(nameof(Prompt));
     }

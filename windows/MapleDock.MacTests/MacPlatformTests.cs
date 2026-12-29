@@ -27,7 +27,7 @@ public sealed class MacPlatformTests : IDisposable
     public void 웹뷰_라이브러리가_앱_옆에_있고_부를_함수가_모두_있다()
     {
         var library = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, "libMapleDockWeb.dylib"));
-        foreach (var name in new[] { "start", "view", "open", "back", "reload", "clear" })
+        foreach (var name in new[] { "start", "view", "open", "back", "reload", "keeps_login", "keep_login", "clear" })
         {
             Assert.True(NativeLibrary.TryGetExport(library, $"auction_{name}", out _), name);
         }

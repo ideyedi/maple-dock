@@ -37,6 +37,7 @@
       <Setter Property="VerticalAlignment" Value="Top" />
     </Style>
     <Style Selector="Grid.tight Border.tab Grid.face"><Setter Property="Margin" Value="4,0" /></Style>
+    <Style Selector="Grid.tight Button.action"><Setter Property="Padding" Value="6,0" /></Style>
     <Style Selector="Grid.tight StackPanel.tabs"><Setter Property="Spacing" Value="0" /></Style>
   </UserControl.Styles>
   <DockPanel shared:FocusKeeper.IsGroup="True">

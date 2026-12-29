@@ -56,6 +56,19 @@ public class WeeklyBossModelTests : StoreTests
     }
 
     [AvaloniaFact]
+    public async Task 월드_버튼은_고른_것을_화면_읽기에_알린다()
+    {
+        var (_, model) = await OpenPage(Open());
+        var window = new Window { Width = 1000, Height = 700, Content = new WeeklyBossView { DataContext = model } };
+        window.Show();
+        model.SelectWorldCommand.Execute("스카니아");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(model.Worlds.Select(tab => tab.World.AccessibleName + (tab.World.Name == "스카니아" ? ", 선택됨" : "")),
+            window.GetVisualDescendants().OfType<Button>().Where(button => button.DataContext is WeeklyBossWorldTab).Select(AccessibleNameTests.Name));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task 월드로_고르고_고른_것은_남으며_받아_둔_일정은_부르지_않고_보인다()
     {
         var store = Open();
@@ -168,7 +181,21 @@ public class WeeklyBossModelTests : StoreTests
         {
             model.Show();
             return model.FetchText == "받기 · 호출 1건";
-        }, 800);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task 앞선_시계로_받은_일정은_시계를_바로잡으면_다시_받아_바꾼다()
+    {
+        var store = Open();
+        settings.WeeklyBossPicks = ["ocid-1"];
+        var ahead = DateTimeOffset.UtcNow.AddMinutes(30);
+        Assert.SkipWhen(GameDate.Containing(ahead) != GameDate.Containing(DateTimeOffset.UtcNow), "자정 직전");
+        await store.SaveLatestAsync(Stub.Utf8(Two), CharacterResource.Scheduler, "ocid-1", ahead);
+        var (_, model) = await OpenPage(store);
+        Assert.Equal("받기 · 호출 1건", model.FetchText);
+        await model.FetchCommand.ExecuteAsync(null);
+        Assert.Equal(("2 / 12", "받기 · 호출 0건"), (Assert.Single(model.Rows).Status.CountText, model.FetchText));
     }
 
     [AvaloniaFact]
@@ -326,7 +353,7 @@ public class WeeklyBossModelTests : StoreTests
         window.KeyPress(Avalonia.Input.Key.Enter, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Enter, null);
         await Until(() => Focused() is Button { Name: "StopButton" });
         release.Set();
-        await Until(() => !model.IsFetching && Focused() is Button { Name: "FetchButton" }, 2000);
+        await Until(() => !model.IsFetching && Focused() is Button { Name: "FetchButton" });
 
         var row = window.GetVisualDescendants().OfType<Button>().Single(button => button.DataContext is WeeklyBossRow { Character.Name: "시험32" });
         row.Focus();
@@ -352,15 +379,5 @@ public class WeeklyBossModelTests : StoreTests
         var model = Assert.IsType<WeeklyBossModel>(app.Main.Detail);
         await model.LoadAsync();
         return (app, model);
-    }
-
-    private static async Task Until(Func<bool> condition, int tries = 300)
-    {
-        for (var i = 0; i < tries && !condition(); i++)
-        {
-            await Task.Delay(10);
-            Dispatcher.UIThread.RunJobs();
-        }
-        Assert.True(condition());
     }
 }

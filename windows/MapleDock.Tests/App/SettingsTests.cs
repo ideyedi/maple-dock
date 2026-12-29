@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App.Auction;
+using MapleDock.App.Characters;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.Core.Models;
@@ -36,6 +37,24 @@ public class SettingsTests : StoreTests
         await model.DeleteCommand.ExecuteAsync(null);
         Assert.False(model.HasKey);
         Assert.Null(access.Client);
+    }
+
+    [AvaloniaFact]
+    public async Task 키를_읽는_동안_연_설정에도_다_읽으면_키가_있다고_보인다()
+    {
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures());
+        app.Main.Selected = app.PageRow(Destination.Settings);
+        var settings = Assert.IsType<SettingsModel>(app.Main.Detail);
+        var window = new Window { Width = 800, Height = 700, Content = new SettingsView { DataContext = settings } };
+        window.Show();
+        Assert.False(IsShown("키가 저장되어 있습니다"));
+        await app.Access.LoadAsync();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Same(settings, app.Main.Detail);
+        Assert.True(IsShown("키가 저장되어 있습니다"));
+        window.Close();
+
+        bool IsShown(string text) => window.GetVisualDescendants().OfType<TextBlock>().Any(block => block.IsEffectivelyVisible && block.Text?.StartsWith(text, StringComparison.Ordinal) == true);
     }
 
     [Fact]

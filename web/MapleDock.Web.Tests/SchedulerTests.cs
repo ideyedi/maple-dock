@@ -100,6 +100,16 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
         Assert.Equal(["주간 콘텐츠"], Values(await Draw(Responses(("scheduler", Schedule([], [Content("가", 0, 1)], [])))), "<h3[^>]*>([^<]*)<"));
     }
 
+    /// <summary>끝낸 수에서 빼는 것은 scheduler.js 가 data-unknown 을 보고 한다.</summary>
+    [Fact]
+    public async Task 완료를_알_수_없는_항목은_표시_없이_점수만_적는다()
+    {
+        var text = await Draw(Responses(("scheduler", Schedule([], [Content("가", 12500, 0), Content("나", 0, 1), Content("다", 1, 1)], []))));
+        Assert.Equal([" data-registered data-unknown", " data-registered", " data-registered data-done"], Values(text, "<li class=\"entry\"([^>]*)>"));
+        Assert.Equal(["12,500", "0 / 1", "1 / 1"], Values(text, "class=\"entry-count number\">([^<]*)<"));
+        Assert.Single(Values(text, "(class=\"undone\")"));
+    }
+
     [Fact]
     public async Task 한_난이도를_잡은_보스는_남은_보스가_아니다()
     {

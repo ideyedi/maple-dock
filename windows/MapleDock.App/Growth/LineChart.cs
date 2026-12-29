@@ -235,9 +235,11 @@ public sealed class GrowthChartCanvas : Canvas
         Children.Add(startLabel);
 
         var endLabel = new TextBlock { Text = end.ShortText(), FontSize = 11, Foreground = ThemeBrushes.Secondary };
-        SetLeft(endLabel, Math.Max(left + w - 60, left + 64));
         SetTop(endLabel, y);
         Children.Add(endLabel);
+        // 화면의 글꼴은 놓은 뒤에야 물려받으므로 그다음에 잰다.
+        endLabel.Measure(Size.Infinity);
+        SetLeft(endLabel, left + w - endLabel.DesiredSize.Width);
     }
 }
 

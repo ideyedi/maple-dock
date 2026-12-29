@@ -21,8 +21,8 @@ public sealed class SymbolsHexaTests(WebApplicationFactory<Program> factory) : F
 
     private const string Stat = """
         {"character_hexa_stat_core":[{"slot_id":"0","main_stat_name":"가","main_stat_level":8,"sub_stat_name_1":"나","sub_stat_level_1":6,"sub_stat_name_2":"다","sub_stat_level_2":7,"stat_grade":21}],
-         "character_hexa_stat_core_3":[{"slot_id":"2","main_stat_name":"라","main_stat_level":1,"sub_stat_name_1":"","sub_stat_level_1":0,"sub_stat_name_2":null,"stat_grade":0}],
-         "preset_hexa_stat_core":[{"slot_id":"0","main_stat_name":"마","main_stat_level":5,"stat_grade":5}]}
+         "character_hexa_stat_core_3":[{"slot_id":"0","main_stat_name":"라","main_stat_level":1,"sub_stat_name_1":"","sub_stat_level_1":0,"sub_stat_name_2":null,"stat_grade":0}],
+         "preset_hexa_stat_core":[{"slot_id":"0","main_stat_name":"마","main_stat_level":5,"stat_grade":5},{"slot_id":"1","main_stat_name":null,"main_stat_level":0,"stat_grade":0}]}
         """;
 
     private async Task<string> SymbolsPage(string symbols)
@@ -154,7 +154,7 @@ public sealed class SymbolsHexaTests(WebApplicationFactory<Program> factory) : F
     public async Task HEXA_스탯은_없는_등급과_이름을_적지_않는다()
     {
         var text = await HexaPage(("hexamatrix-stat", Stat));
-        Assert.Equal(["슬롯 0", "슬롯 2", "슬롯 0"], Values(text, "<h4>([^<]*)<"));
+        Assert.Equal(["HEXA 스탯 I", "HEXA 스탯 III", "HEXA 스탯 I · 프리셋 1"], Values(text, "<h4>([^<]*)<"));
         Assert.Equal(["등급 21", "등급 5"], Values(text, "class=\"stat-grade secondary\">([^<]*)<"));
         Assert.Equal(["메인 · 가", "부가 · 나", "부가 · 다", "메인 · 라", "메인 · 마"], Values(text, "<dt[^>]*>([^<]*)<"));
         Assert.Equal(["Lv. 8", "Lv. 6", "Lv. 7", "Lv. 1", "Lv. 5"], Values(text, "<dd[^>]*>([^<]*)<"));
@@ -209,7 +209,7 @@ public sealed class SymbolsHexaTests(WebApplicationFactory<Program> factory) : F
         // 코어와 두 가지 스탯을 더해 센다.
         Assert.Equal(expected, (await Post("hexa", Responses(
             ("hexamatrix", $$"""{"character_hexa_core_equipment":[{{Empty(count - 200)}}]}"""),
-            ("hexamatrix-stat", $$"""{"character_hexa_stat_core":[{{Empty(100)}}],"preset_hexa_stat_core":[{{Empty(100)}}]}""")))).Response.StatusCode);
+            ("hexamatrix-stat", $$"""{"character_hexa_stat_core":[{{Empty(100)}}],"preset_hexa_stat_core":[{{string.Join(',', Enumerable.Repeat("""{"main_stat_name":"가"}""", 100))}}]}""")))).Response.StatusCode);
     }
 
     [Fact]
@@ -240,8 +240,10 @@ public sealed class SymbolsHexaTests(WebApplicationFactory<Program> factory) : F
             ("symbol-equipment", Symbols(new { symbol_name = "아케인심볼 : 가", symbol_force = "220", symbol_require_growth_count = 900 }, Symbol("어센틱심볼 : 나", 70))),
             ("hexamatrix", Matrix(("가", 30, "스킬 코어"), ("나", 1, "스킬 코어")))));
         Assert.Contains("성장 중인 심볼 1개", text);
+        Assert.Contains("아케인포스 +220 · 어센틱포스 +70", text);
         Assert.Contains("HEXA 코어 1 / 2 만렙", text);
-        Assert.Contains("아케인포스 +220 / 어센틱포스 +70", Assert.Single(Values(text, "data-summary=\"([^\"]*)\"")));
+        // 심볼 밖에서 오르는 몫이 있어 요약에는 스탯창의 값을 적는다.
+        Assert.Contains("아케인포스 900 / 어센틱포스 100", Assert.Single(Values(text, "data-summary=\"([^\"]*)\"")));
     }
 
     [Fact]

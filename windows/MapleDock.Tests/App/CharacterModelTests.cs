@@ -1,5 +1,7 @@
+using System.Reflection;
 using Avalonia.Headless.XUnit;
 using MapleDock.App.Characters;
+using MapleDock.App.Equipment;
 using MapleDock.App.Growth;
 using MapleDock.App.Hexa;
 using MapleDock.App.Overview;
@@ -59,7 +61,7 @@ public class CharacterModelTests : StoreTests
         {
             if (name != resource) return null;
             asked.Set();
-            Assert.True(answer.Wait(TimeSpan.FromSeconds(5), Cancellation));
+            Assert.True(answer.Wait(Limit, Cancellation));
             return null;
         }
 
@@ -773,7 +775,8 @@ public class CharacterModelTests : StoreTests
     }
 
     [AvaloniaTheory]
-    [InlineData(20, true), InlineData(5, false)]
+    // 앞선 시계로 받은 뒤 시계를 바로잡으면 받은 때가 앞날로 남는다.
+    [InlineData(20, true), InlineData(5, false), InlineData(-20, true)]
     public async Task 일정_탭을_열거나_창으로_돌아오면_오래된_일정만_다시_받는다(int minutesAgo, bool isOld)
     {
         var store = Open();
@@ -870,7 +873,20 @@ public class CharacterModelTests : StoreTests
         Assert.Single(Calls(server), "character-state");
     }
 
-    /// <summary>개요와 일정을 몇 분 전에 받아 둔 것으로 한다. 그때가 어제면(자정 직후) 시험할 수 없어 null.</summary>
+    [AvaloniaFact]
+    public async Task 앞선_시계로_불러_본_일정은_시계를_바로잡으면_다시_부른다()
+    {
+        var server = Replying(name => name == "character-state" ? (400, Stub.Error("OPENAPI00009")) : null);
+        var model = await Model(server, Open());
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        // 시계를 돌릴 길이 없어, 불러 본 때를 앞날로 적는다.
+        typeof(CharacterModel).GetField("scheduleTriedAt", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(model, DateTimeOffset.UtcNow.AddMinutes(20));
+        await model.RefreshOldScheduleAsync();
+        Assert.Equal(2, Calls(server).Count(name => name == "character-state"));
+    }
+
+    /// <summary>개요와 일정을 몇 분 전에 받아 둔 것으로 한다. 그때가 오늘이 아니면(자정 앞뒤) 시험할 수 없어 null.</summary>
     private static async Task<DateTimeOffset?> SaveToday(SnapshotStore store, int minutesAgo)
     {
         var savedAt = DateTimeOffset.UtcNow.AddMinutes(-minutesAgo);
@@ -1026,7 +1042,7 @@ public class CharacterModelTests : StoreTests
         model.IsManual = !isManual;
         if (isReloading) await model.OpenAsync();
         using var release = new ManualResetEventSlim();
-        var busy = store.ReadLatestAsync("a", _ => release.Wait(TimeSpan.FromSeconds(5)));
+        var busy = store.ReadLatestAsync("a", _ => release.Wait(Limit));
         var reading = isReloading ? model.ReloadAsync() : model.OpenAsync();
         model.IsManual = isManual;
         release.Set();
@@ -1082,12 +1098,118 @@ public class CharacterModelTests : StoreTests
         Assert.Equal(240, Level(model));
     }
 
+    [AvaloniaFact]
+    public async Task 덜_받은_날을_열어_본_뒤_마저_받으면_그날과_옆_날이_다_보인다()
+    {
+        var store = Open();
+        var (day, before) = (GameDate.Containing(DateTimeOffset.UtcNow.AddDays(-10)), GameDate.Containing(DateTimeOffset.UtcNow.AddDays(-11)));
+        await store.SaveRecordAsync(Stub.Utf8(BasicOf(241)), CharacterResource.Basic, "a", day);
+        await store.SaveRecordAsync(Stub.Utf8(BasicOf(240)), CharacterResource.Basic, "a", before);
+        var model = await Model(Replying(), store);
+        await model.ShowDayAsync(day);
+        Assert.IsType<Guide>(model.PageContent);
+
+        foreach (var date in new[] { day, before })
+        {
+            await store.SaveRecordAsync(Stub.Fixture("stat"), CharacterResource.Stat, "a", date);
+            await store.SaveRecordAsync(Stub.Utf8(FullGear), CharacterResource.ItemEquipment, "a", date);
+        }
+        await model.ShowEarlierDayCommand.ExecuteAsync(null);
+        Assert.IsType<OverviewModel>(model.PageContent);
+        await model.ShowDayAsync(null);
+        await model.ShowDayAsync(day);
+        Assert.IsType<OverviewModel>(model.PageContent);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Equipment);
+        Assert.IsType<EquipmentModel>(model.PageContent);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(nameof(CharacterPage.Overview), typeof(OverviewModel)), InlineData(nameof(CharacterPage.Equipment), typeof(EquipmentModel))]
+    public async Task 덜_받은_날을_연_채_마저_받고_탭으로_돌아와도_보인다(string page, Type content)
+    {
+        var store = Open();
+        var day = GameDate.Containing(DateTimeOffset.UtcNow.AddDays(-10));
+        await store.SaveRecordAsync(Stub.Utf8(BasicOf(241)), CharacterResource.Basic, "a", day);
+        var model = await Model(Replying(), store);
+        await model.ShowDayAsync(day);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.History);
+        await store.SaveRecordAsync(Stub.Fixture("stat"), CharacterResource.Stat, "a", day);
+        await store.SaveRecordAsync(Stub.Utf8(FullGear), CharacterResource.ItemEquipment, "a", day);
+        await model.SelectPageCommand.ExecuteAsync(Enum.Parse<CharacterPage>(page));
+        Assert.IsType(content, model.PageContent);
+        Assert.True(model.ShowsDayBar);
+    }
+
+    [AvaloniaFact]
+    public async Task 새_값이_오거나_날을_옮겨도_고른_장비_칸과_프리셋이_남는다()
+    {
+        static string Presets(int active, string second = "모자") =>
+            $$"""{"preset_no":{{active}},"item_equipment":[],"item_equipment_preset_1":[{{Item("모자")}}],"item_equipment_preset_2":[{{Item(second)}}],"item_equipment_preset_3":[{{Item("모자")}}]}""";
+        static string Item(string slot) => $$"""{"item_equipment_slot":"{{slot}}","item_name":"{{slot}}"}""";
+        // 가운데 날의 장비는 비어 왔고, 첫날에는 프리셋이 없었다.
+        var store = Open();
+        var today = GameDate.Containing(DateTimeOffset.UtcNow);
+        foreach (var (daysAgo, gear) in new[] { (3, $$"""{"item_equipment":[{{Item("모자")}}]}"""), (2, """{"item_equipment":null}"""), (1, Presets(1)) })
+        {
+            await store.SaveRecordAsync(Stub.Utf8(BasicOf(240)), CharacterResource.Basic, "a", today.AddDays(-daysAgo));
+            await store.SaveRecordAsync(Stub.Utf8(gear), CharacterResource.ItemEquipment, "a", today.AddDays(-daysAgo));
+        }
+        await Receive(Presets(1), minutesAgo: 9);
+        var model = await Model(Replying(), store);
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Equipment);
+        Shown().SelectSlotCommand.Execute("모자");
+        // 프리셋을 고르지 않았으면 적용 중인 것을 따른다.
+        await Receive(Presets(3), minutesAgo: 8);
+        await model.ReloadAsync();
+        Assert.Equal((3, "모자"), (Shown().Preset, Shown().SelectedSlot));
+        Shown().SelectPresetCommand.Execute(2);
+        await Receive(Presets(1, second: "벨트"), minutesAgo: 7);
+        await model.ReloadAsync();
+        Assert.Equal((2, "모자", "모자 자리가 비어 있습니다."), (Shown().Preset, Shown().SelectedSlot, Shown().EmptyDetailText));
+
+        await model.ShowDayAsync(today.AddDays(-1));
+        Assert.Equal((2, "모자"), (Shown().Preset, Shown().SelectedDetail?.Name));
+        await model.ShowEarlierDayCommand.ExecuteAsync(null);
+        Assert.IsType<Guide>(model.PageContent);
+        await model.ShowEarlierDayCommand.ExecuteAsync(null);
+        Assert.Equal((1, "모자"), (Shown().Preset, Shown().SelectedDetail?.Name));
+        await model.ShowDayAsync(null);
+        Assert.Equal((2, "모자"), (Shown().Preset, Shown().SelectedSlot));
+
+        EquipmentModel Shown() => Assert.IsType<EquipmentModel>(model.PageContent);
+        async Task Receive(string gear, int minutesAgo)
+        {
+            await SaveAll(store, DateTimeOffset.UtcNow.AddMinutes(-minutesAgo));
+            await store.SaveLatestAsync(Stub.Utf8(gear), CharacterResource.ItemEquipment, "a", DateTimeOffset.UtcNow.AddMinutes(-minutesAgo));
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task 새_값이_와도_고른_만료_종류가_남는다()
+    {
+        var store = Open();
+        await Receive(1, minutesAgo: 9);
+        var model = await Model(Replying(), store);
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Expiration);
+        Shown().SelectCategoryCommand.Execute(ExpirationCategory.Pet);
+        Assert.Equal(["펫 1"], Shown().Rows.Select(row => row.Name));
+        await Receive(2, minutesAgo: 8);
+        await model.ReloadAsync();
+        Assert.Equal((ExpirationCategory.Pet, "펫 (1)"), (Shown().Category, Assert.Single(Shown().FilterTabs, tab => tab.IsSelected).Title));
+        Assert.Equal(["펫 2"], Shown().Rows.Select(row => row.Name));
+
+        ExpirationModel Shown() => Assert.IsType<ExpirationModel>(model.PageContent);
+        async Task Receive(int number, int minutesAgo)
+        {
+            var at = DateTimeOffset.UtcNow.AddMinutes(-minutesAgo);
+            await SaveAll(store, at);
+            await store.SaveLatestAsync(Stub.Utf8(Gear(",\"date_expire\":\"expired\"")), CharacterResource.ItemEquipment, "a", at);
+            await store.SaveLatestAsync(Stub.Utf8($$"""{"pet_1_name":"펫 {{number}}","pet_1_date_expire":"2030-01-02T23:59+09:00"}"""), CharacterResource.PetEquipment, "a", at);
+        }
+    }
+
     private static IEnumerable<string> Diagnostics(CharacterModel model) =>
         Assert.IsType<OverviewModel>(model.Overview).Diagnostics.Select(row => row.Title);
-
-    private static async Task Until(Func<bool> condition)
-    {
-        for (var i = 0; i < 300 && !condition(); i++) await Task.Delay(10, Cancellation);
-        Assert.True(condition());
-    }
 }

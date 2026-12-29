@@ -1,10 +1,20 @@
+using System.Globalization;
+
 namespace MapleDock.Core.Models;
 
 public sealed record StarforceRange(string Label, int Count);
 
 public sealed record GradeCount(string Name, int Potential, int AdditionalPotential);
 
-public sealed record OptionTotal(string Label, long Value, string Unit, long Delta);
+public sealed record OptionTotal(string Label, decimal Value, string Unit, decimal Delta)
+{
+    public string ValueText => Signed(Value);
+
+    /// <summary>견준 것과 같으면 빈 글자.</summary>
+    public string DeltaText => Delta == 0 ? "" : $"({Signed(Delta)})";
+
+    private string Signed(decimal value) => value.ToString("+0.#;-0.#;+0", CultureInfo.InvariantCulture) + Unit;
+}
 
 /// <summary>한 벌의 장비를 스타포스 구간, 잠재능력 등급, 주요 옵션 총합으로 센 것.</summary>
 public sealed record EquipmentStatistics(
@@ -35,8 +45,13 @@ public sealed record EquipmentStatistics(
             items.Count(item => item.AdditionalPotential?.Grade == name)))],
         [.. OptionKeys.Select(entry =>
         {
-            var current = items.Sum(item => (long)item.Total[entry.Key]);
-            var baseline = comparingWith?.Sum(item => (long)item.Total[entry.Key]) ?? current;
+            var current = Total(items, entry.Key);
+            var baseline = comparingWith is null ? current : Total(comparingWith, entry.Key);
             return new OptionTotal(entry.Label, current, entry.Unit, current - baseline);
         }).Where(total => total.Value != 0 || total.Delta != 0)]);
+
+    /// <summary>방어율 무시는 더하지 않고 남은 방어율에 차례로 곱한다. 증감이 보이는 값의 차이와 맞게 여기서 반올림한다.</summary>
+    private static decimal Total(IReadOnlyCollection<EquippedItem> items, ItemOption key) => key == ItemOption.IgnoreArmor
+        ? Math.Round(100 - items.Aggregate(100m, (left, item) => left * (1 - Math.Clamp(item.Total[key], 0, 100) / 100m)), 1, MidpointRounding.AwayFromZero)
+        : items.Sum(item => (decimal)item.Total[key]);
 }

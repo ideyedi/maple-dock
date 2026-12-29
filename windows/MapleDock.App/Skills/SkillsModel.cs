@@ -35,6 +35,7 @@ internal sealed record SkillCellModel(Skill Skill, bool IsSelected)
     public IBrush NameBrush => IsSelected ? ThemeBrushes.Primary : ThemeBrushes.Secondary;
     public string Name => Skill.Name;
     public int Level => Skill.Level;
+    public string AccessibleName => $"{Name}, 레벨 {Level}{(IsSelected ? ", 선택됨" : "")}";
     public Uri? Icon => Skill.Icon;
 }
 

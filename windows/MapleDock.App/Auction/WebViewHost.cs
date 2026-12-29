@@ -31,6 +31,9 @@ internal sealed class WebViewHost(string dataFolder) : NativeControlHost, IAucti
 
     public event Action<Uri>? Moved;
 
+    /// <summary>연결하지 못하면 WebView2 의 기본 오류 페이지가 보이므로 알리지 않는다.</summary>
+    public event Action<bool>? UnreachableChanged { add { } remove { } }
+
     /// <summary>WebView2 를 만들지 못했거나, 되살려도 거듭 멈춘다.</summary>
     public event Action<Exception>? Failed;
 

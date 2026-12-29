@@ -3,7 +3,7 @@ import { addressOf, responseOf } from "./character.js";
 import { arrange } from "./choices.js";
 import { dummyOf, saveDummy, STORED } from "./dummies.js";
 import { render } from "./fragments.js";
-import { callNexon, koreanDay, messageOf } from "./nexon.js";
+import { callNexon, isNewer, isRecent, koreanDay, messageOf } from "./nexon.js";
 import * as picker from "./picker.js";
 import { POTIONS, readPotions, savePotions, watchPicker } from "./scheduler.js";
 
@@ -31,6 +31,8 @@ let chosen;
 let followed;
 /** 칸을 채운 기록. 다른 창에서 바꿨는지 견준다. */
 let filledWith;
+/** 마지막으로 지운 기록 { label, record }. */
+let removed;
 let previewing, working, timer, handlers;
 
 /** onRejectedKey 는 넥슨이 키를 거절했을 때, onOpen 은 개요 보기를 눌렀을 때 그 캐릭터와 열 탭으로 부른다. */
@@ -58,7 +60,7 @@ export function show() {
 /** 키를 지웠을 때. 받던 것도 끊는다. */
 export function clear() {
     working?.abort();
-    working = chosen = followed = solved = potions = undefined;
+    working = chosen = followed = solved = potions = removed = undefined;
     received.clear();
     for (const holder of [select, slot, total]) holder.replaceChildren();
     fill();
@@ -68,7 +70,7 @@ export function clear() {
 export function receivedOf({ ocid, label }) {
     return Object.fromEntries([STAT, GEAR].map(name => {
         const [mine, other] = [received.get(label)?.[name], responseOf(name, ocid)];
-        return [name, mine && !(other?.time > mine.time) ? mine : other];
+        return [name, mine && !isNewer(other, mine) ? mine : other];
     }));
 }
 
@@ -97,18 +99,19 @@ const savedText = ({ date }) => `${Number(date.slice(5, 7))}월 ${Number(date.sl
 
 const written = () => Object.fromEntries(inputs.map(({ dataset, value }) => [dataset.name, value.trim()]));
 
-/** 피해량과 시간이 그대로면 같은 측정이라, 다시 저장해도 측정한 날과 그때의 스탯은 그대로 둔다. */
+/** 피해량과 시간이 그대로면 같은 측정이라, 다시 저장해도 측정한 날과 그때의 스탯은 그대로 둔다. 방금 지운 것도 같다. */
 function measured({ label }, { damage, time }) {
-    const record = dummyOf(label);
+    const record = dummyOf(label) ?? (removed?.label === label ? removed.record : undefined);
     return record?.state && record.damage === damage && record.time === time ? record : undefined;
 }
 
 /** 공격력%까지 풀려 있어 응답을 다시 보내지 않아도 되는 스탯. */
 const isWhole = state => Boolean(state?.damage?.attackPercent);
 
-/** 서버가 읽고 셈한 결과와 고르는 칸, 더 받을 것의 이름. */
-async function draw(character, entry, signal) {
-    const base = measured(character, entry)?.state, { [STAT]: stat, [GEAR]: gear } = receivedOf(character);
+/** 서버가 읽고 셈한 결과와 고르는 칸, 더 받을 것의 이름. isNew 면 새로 잰 값을 저장하는 것이라, 받은 지 15분이 지난 스탯과 장비는 없는 것으로 친다. 그대로 쓰면 그사이 장비를 올렸을 때 옛 전투력이 잰 때의 것으로 남는다. */
+async function draw(character, entry, signal, isNew = false) {
+    const base = measured(character, entry)?.state, responses = receivedOf(character);
+    const [stat, gear] = [STAT, GEAR].map(name => isNew && !isRecent(responses[name]?.time) ? undefined : responses[name]);
     const isSame = solved && solved.stat === stat && solved.gear === gear && JSON.stringify(solved.base) === JSON.stringify(base);
     const state = isSame ? solved.state : base, needsResponses = !isWhole(state);
     const parts = [JSON.stringify({ ...entry, potions: readPotions(), state }).slice(1, -1)];
@@ -229,23 +232,25 @@ const receiveStats = () => work(lack, async (character, signal) => {
     preview(0);
 });
 
-/** 읽히는 것을 확인한 뒤에, 스탯과 장비 가운데 없는 것만 부른다. 받지 못해도 저장한다. */
+/** 읽히는 것을 확인한 뒤에, 스탯과 장비 가운데 없는 것만 부른다. 새로 잰 값이면 오래된 것도 다시 부른다. 받지 못해도 저장한다. */
 const save = () => work(status, async (character, signal) => {
-    const entry = written();
+    const entry = written(), kept = measured(character, entry);
     status.textContent = "저장하는 중";
-    let content = await draw(character, entry, signal);
+    let content = await draw(character, entry, signal, !kept);
     if (!content.isReady) {
         status.textContent = entry.damage && entry.time ? "적은 것을 확인해 주세요." : "총 피해량과 측정 시간을 적어 주세요.";
         return;
     }
-    const kept = measured(character, entry), failure = await receive(character, content.lacking, signal);
-    if (content.lacking.length > 0) content = await draw(character, entry, signal);
+    const failure = await receive(character, content.lacking, signal);
+    if (content.lacking.length > 0) content = await draw(character, entry, signal, !kept);
     const record = { ...entry, date: kept?.date ?? koreanDay(new Date()), state: content.state };
     const isSaved = saveDummy(character.label, record);
+    if (isSaved) removed = undefined;
     // 그사이 다른 캐릭터를 골랐으면 그 화면을 둔다.
     if (character.label !== chosen.label) return;
     const note = !failure ? "" : content.state ? ` 장비의 공격력%는 받지 못해 가정한 값으로 계산했습니다. ${failure.reason}` : ` 전투력은 함께 저장하지 못했습니다. ${failure.reason}`;
-    status.textContent = isSaved ? `저장했습니다.${note}` : "브라우저가 저장을 막아 저장하지 못했습니다.";
+    const isEdited = JSON.stringify(written()) !== JSON.stringify(entry);
+    status.textContent = !isSaved ? "브라우저가 저장을 막아 저장하지 못했습니다." : isEdited ? "저장하는 동안 고친 값은 저장하지 않았습니다. 다시 저장해 주세요." : `저장했습니다.${note}`;
     if (isSaved) {
         filledWith = JSON.stringify(record);
         showSaved(record);
@@ -253,11 +258,13 @@ const save = () => work(status, async (character, signal) => {
     preview(0);
 });
 
-/** 칸에 적힌 것은 남겨, 잘못 눌렀으면 다시 저장할 수 있다. */
+/** 칸에 적힌 것과 지운 기록을 남겨, 잘못 눌렀으면 다시 저장할 수 있다. */
 function remove() {
+    const record = dummyOf(chosen.label);
     const isRemoved = saveDummy(chosen.label, undefined);
     status.textContent = isRemoved ? "기록을 지웠습니다." : "브라우저가 저장을 막아 지우지 못했습니다.";
     if (!isRemoved) return;
+    removed = { label: chosen.label, record };
     filledWith = undefined;
     showSaved();
     saveButton.focus();

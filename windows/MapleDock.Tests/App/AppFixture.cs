@@ -76,18 +76,21 @@ internal sealed class MemoryKeyStore(string? key = null) : IApiKeyStore
 internal sealed class FakeBrowser : IAuctionBrowser
 {
     public event Action<Uri>? Moved;
+    public event Action<bool>? UnreachableChanged;
     public event Action<Exception>? Failed;
 
     public Control View => field ??= new Panel();
     public List<string> Opened { get; } = [];
+    public int Reloads { get; private set; }
     public bool IsCleared { get; private set; }
     public bool IsBroken { get; init; }
 
     public void Move(string address) => Moved?.Invoke(new Uri(address));
+    public void Reach(bool succeeds) => UnreachableChanged?.Invoke(!succeeds);
     public void Fail() => Failed?.Invoke(new InvalidOperationException());
     public void Open(Uri address) => Opened.Add(address.AbsoluteUri);
     public void Back() { }
-    public void Reload() { }
+    public void Reload() => Reloads++;
     public Task ClearDataAsync()
     {
         IsCleared = !IsBroken;
@@ -99,6 +102,8 @@ internal sealed class FakeBrowsers(FakeBrowser? browser = null) : IAuctionBrowse
 {
     public bool CanKeepLogin { get; init; }
     public bool KeepsLogin { get; set; }
+    public event Action<bool>? LeftoverChanged;
+    public void Leave(bool leftover) => LeftoverChanged?.Invoke(leftover);
     public IAuctionBrowser Create() => browser ?? new FakeBrowser();
     public Task ClearDataAsync() => Task.CompletedTask;
 }

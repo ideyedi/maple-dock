@@ -73,7 +73,7 @@ public class RemoteImageTests
         static async Task Show(string kind, int count)
         {
             RemoteImage[] images = [.. Enumerable.Range(0, count).Select(number => new RemoteImage { Address = new Uri($"https://open.api.nexon.com/{kind}/{number}.png") })];
-            await Settle(() => images.All(image => image.Source is not null));
+            await Until(() => images.All(image => image.Source is not null));
             Assert.All(images, image => Assert.NotNull(image.Source));
         }
     }
@@ -102,17 +102,8 @@ public class RemoteImageTests
         {
             RemoteImage[] images = [.. Enumerable.Range(0, 3).Select(_ => new RemoteImage { Address = new Uri("https://open.api.nexon.com/together.png") })];
             Assert.All(images, image => Assert.False(image.IsMissing));
-            await Settle(() => images.All(image => image.IsMissing || image.Source is not null));
+            await Until(() => images.All(image => image.IsMissing || image.Source is not null));
             Assert.All(images, image => Assert.Equal(isMissing, image.IsMissing));
-        }
-    }
-
-    private static async Task Settle(Func<bool> isDone)
-    {
-        for (var i = 0; i < 500 && !isDone(); i++)
-        {
-            await Task.Delay(10, TestContext.Current.CancellationToken);
-            Dispatcher.UIThread.RunJobs();
         }
     }
 
@@ -207,12 +198,7 @@ public class RemoteImageTests
         try
         {
             window.Show();
-            for (var i = 0; i < 100 && Shown() != expected; i++)
-            {
-                await Task.Delay(10, TestContext.Current.CancellationToken);
-                Dispatcher.UIThread.RunJobs();
-            }
-            Assert.Equal(expected, Shown());
+            await Until(() => Shown() == expected);
         }
         finally
         {

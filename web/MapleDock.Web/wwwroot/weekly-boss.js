@@ -3,7 +3,7 @@
 import { addressOf, scheduleOf as scheduleInTab } from "./character.js";
 import { arrange, saveChoices } from "./choices.js";
 import { render } from "./fragments.js";
-import { callNexon, isRecent, koreanDay, messageOf, receiveEach } from "./nexon.js";
+import { callNexon, isNewer, isRecent, koreanDay, messageOf, receiveEach } from "./nexon.js";
 import * as picker from "./picker.js";
 import { isSameBossWeek, isToday } from "./scheduler.js";
 
@@ -39,6 +39,8 @@ let isPicking = false;
 let filledWith = "";
 /** 줄을 눌러 연 캐릭터의 이름표. 돌아오면 그 줄에 초점을 둔다. */
 let opened;
+/** 마지막으로 그리지 못해 알린 글. */
+let undrawn;
 /** 받는 중이면 멈추는 데 쓰는 것. */
 let fetching;
 /** 앞의 그리기. 늦게 온 옛 줄이 새 줄을 덮지 않게 차례로 그린다. */
@@ -84,7 +86,7 @@ export function clear() {
 /** 이 창에서 받은 가장 새 일정. */
 export function scheduleOf({ ocid, label }) {
     const [mine, other] = [schedules.get(label), scheduleInTab(ocid)];
-    return mine && !(other?.time > mine.time) || reverted.has(other) ? mine : other;
+    return mine && !isNewer(other, mine) || reverted.has(other) ? mine : other;
 }
 
 /** 고를 수 있는 월드와 그 월드의 캐릭터. 이름이 비면 전체다. 고르기 화면의 월드는 바꾸지 않는다. 닉네임으로 추가한 캐릭터는 일정이 오지 않아 뺀다. */
@@ -162,7 +164,10 @@ async function receiveOne({ ocid }, signal, stopping) {
 
 async function redraw() {
     const failure = await draw();
-    if (failure && !fetching) tell(messageOf(failure));
+    if (fetching) return;
+    if (failure) tell(undrawn = messageOf(failure));
+    // 다시 이어져 그렸으면 지운다. 받기에 관한 알림은 둔다.
+    else if (notice.textContent === undrawn) tell("");
 }
 
 /** 앞의 그리기가 끝나면 달라진 줄을 그려 놓는다. 그리지 못한 까닭을 돌려준다. 받은 일정은 두어, 다시 열면 그리기만 한다. */
@@ -206,7 +211,7 @@ async function drawRows(signal) {
 function inputOf(character, now) {
     const schedule = scheduleOf(character), attempt = attempts.get(character.label);
     // 날이 바뀌었거나 일정 탭에서 그 뒤에 새로 받았으면 지난 일이다.
-    const isPast = !attempt || !isToday(attempt.time, now) || schedule?.time > attempt.time;
+    const isPast = !attempt || !isToday(attempt.time, now) || isNewer(schedule, attempt, now);
     return { schedule, attempt: isPast ? undefined : attempt.result, day: schedule && koreanDay(now) };
 }
 

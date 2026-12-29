@@ -37,6 +37,7 @@ internal sealed record SchedulerEntryRow(
     string? Detail,
     string? CountText,
     bool IsComplete,
+    bool IsUnknown,
     IBrush NameBrush,
     IBrush CountBrush,
     BossCutCell? Cut = null)
@@ -48,6 +49,8 @@ internal sealed record SchedulerEntryRow(
     /// <summary>끝낸 보스는 이름처럼 얼굴도 흐리게 한다.</summary>
     public double PortraitOpacity => IsComplete ? 0.45 : 1;
     public bool HasCount => CountText is not null;
+    /// <summary>빈 동그라미를 둔다. 끝냈는지 모르는 것에는 두지 않는다.</summary>
+    public bool IsUndone => !IsComplete && !IsUnknown;
 
     public static SchedulerEntryRow From(SchedulerEntry entry, IReadOnlyDictionary<string, string> names, BossCutCell? cut)
     {
@@ -62,6 +65,7 @@ internal sealed record SchedulerEntryRow(
             detailParts.Count > 0 ? string.Join(" · ", detailParts) : null,
             entry.CountText,
             entry.IsComplete,
+            entry.IsUnknown,
             entry.IsComplete ? ThemeBrushes.Secondary : ThemeBrushes.Primary,
             entry.IsComplete ? ThemeBrushes.Maple : ThemeBrushes.Secondary,
             cut);
@@ -167,12 +171,12 @@ internal sealed partial class SchedulerSectionModel : ObservableObject
     /// <summary>지금 보이는 칸.</summary>
     public IEnumerable<SchedulerEntryRow> Entries => Cells.Where(cell => cell.IsShown).Select(cell => cell.Row);
 
-    /// <summary>조건에 맞는 칸만 보인다. 서버가 센 수(done, total)가 없으면 보이는 칸을 센다.</summary>
+    /// <summary>조건에 맞는 칸만 보인다. 서버가 센 수(done, total)가 없으면 보이는 칸을 세고, 끝냈는지 모르는 칸은 뺀다.</summary>
     public void Show(Func<SchedulerCell, bool> isWanted, int? done = null, int? total = null)
     {
         foreach (var cell in Cells) cell.IsShown = isWanted(cell);
         Done = done ?? Entries.Count(row => row.IsComplete);
-        Total = total ?? Entries.Count();
+        Total = total ?? Entries.Count(row => !row.IsUnknown);
         IsEmpty = !Entries.Any();
     }
 }

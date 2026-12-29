@@ -10,6 +10,8 @@ internal sealed class WebView2Source(string dataFolder) : IAuctionBrowserSource
 
     public bool KeepsLogin { get => false; set { } }
 
+    public event Action<bool>? LeftoverChanged { add { } remove { } }
+
     [SupportedOSPlatform("windows")]
     public IAuctionBrowser Create() => new WebViewHost(dataFolder);
 

@@ -195,7 +195,7 @@
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                           <Panel Width="16" VerticalAlignment="Center">
                             <shared:LineIcon Data="{StaticResource CheckIcon}" Foreground="{StaticResource MapleBrush}" IsVisible="{Binding IsComplete}" />
-                            <Ellipse Width="10" Height="10" Stroke="{StaticResource SecondaryBrush}" StrokeThickness="1.5" IsVisible="{Binding !IsComplete}" />
+                            <Ellipse Width="10" Height="10" Stroke="{StaticResource SecondaryBrush}" StrokeThickness="1.5" IsVisible="{Binding IsUndone}" />
                           </Panel>
                           <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FullName}" />

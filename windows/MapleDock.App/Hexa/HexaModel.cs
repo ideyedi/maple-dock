@@ -29,10 +29,10 @@ internal sealed class HexaModel
     {
         Spending = HexaSpending.Of(matrix);
         ActiveStatSections = stat is { ActiveCores.Count: > 0 }
-            ? [new HexaStatSectionModel("적용 중인 HEXA 스탯", [.. stat.ActiveCores.Select(ToStatCard)])]
+            ? [new HexaStatSectionModel("적용 중인 HEXA 스탯", [.. stat.ActiveCores.Select(core => ToStatCard(core, core.Title))])]
             : [];
         PresetStatSections = stat is { PresetCores.Count: > 0 }
-            ? [new HexaStatSectionModel("프리셋 HEXA 스탯", [.. stat.PresetCores.Select(ToStatCard)])]
+            ? [new HexaStatSectionModel("프리셋 HEXA 스탯", [.. stat.PresetCores.Select(core => ToStatCard(core, core.PresetTitle))])]
             : [];
 
         CoreGroups = matrix is null ? [] : [.. matrix.GroupCores().Select(group => ToCoreGroup(group.Title, group.Cores))];
@@ -49,13 +49,13 @@ internal sealed class HexaModel
                 core.IsMaxed ? ThemeBrushes.Star : ThemeBrushes.Maple)),
         ]);
 
-    private static HexaStatCardModel ToStatCard(HexaStatCore core)
+    private static HexaStatCardModel ToStatCard(HexaStatCore core, string title)
     {
         var lines = new List<HexaStatLineModel> { new($"메인 · {core.MainStatName}", $"Lv. {core.MainStatLevel}") };
         if (core.SubStatName1.Length > 0) lines.Add(new($"부가 · {core.SubStatName1}", $"Lv. {core.SubStatLevel1}"));
         if (core.SubStatName2.Length > 0) lines.Add(new($"부가 · {core.SubStatName2}", $"Lv. {core.SubStatLevel2}"));
         return new HexaStatCardModel(
-            $"슬롯 {core.SlotId}",
+            title,
             core.StatGrade > 0 ? $"등급 {core.StatGrade}" : null,
             lines);
     }

@@ -66,7 +66,13 @@ node --test MapleDock.Web.Tests/*.test.mjs
 ASPNETCORE_ENVIRONMENT=Development dotnet run --no-build --project MapleDock.Web  # http://localhost:5000
 ```
 
-띄워 둔 웹을 창 없는 Chrome 으로 써 본다. 넥슨은 가짜 서버로 대신해 키가 필요 없다. 탭 문서의 "브라우저로 볼 것"은 이 파일에 더한다. Chrome 과 `openssl` 이 있어야 한다. CI 에서는 `web.yml` 이 만든 이미지를 띄워 돌린다. `느림` 으로 시작하는 줄은 기다린 것이 끝내 오지 않은 자리다. 실패로 치지는 않지만 엉뚱한 것을 기다리는지 본다.
+게시한 웹을 띄워 놓고, 다른 터미널에서 창 없는 Chrome 으로 써 본다. 위의 `Development` 로 띄운 웹에서는 첫 화면의 크기와 모듈의 캐시를 보는 두 건이 늘 실패한다. 넥슨은 가짜 서버로 대신해 키가 필요 없다. 탭 문서의 "브라우저로 볼 것"은 이 파일에 더한다. Chrome 과 `openssl` 이 있어야 한다. CI 에서는 `web.yml` 이 만든 이미지를 띄워 돌린다. `느림` 으로 시작하는 줄은 기다린 것이 끝내 오지 않은 자리다. 실패로 치지는 않지만 엉뚱한 것을 기다리는지 본다.
+
+```bash
+cd web
+dotnet publish MapleDock.Web -c Release -o ../dist/web
+(cd ../dist/web && dotnet MapleDock.Web.dll --urls http://localhost:5000)
+```
 
 ```bash
 node web/MapleDock.Web.Tests/e2e.mjs http://localhost:5000 "$HOME/mapledock-web-shots"
@@ -81,7 +87,7 @@ dotnet build MapleDock.slnx --no-restore
 MAPLEDOCK_SHOTS="$HOME/mapledock-shots" dotnet run --no-build --project MapleDock.Tests -- -method "*화면_캡처*"
 ```
 
-- `1200x800/`, `1040x680/` 에 `1-3-Symbols.png` 처럼 탭마다 한 장씩 생긴다. 소식과 강화 통계는 `3-` 으로 시작한다. 빈 화면의 안내도 함께 나온다.
+- `1200x800/`, `1040x680/`, 가장 작은 창인 `1040x600/` 에 `1-3-Symbols.png` 처럼 탭마다 한 장씩 생긴다. 소식과 강화 통계는 `3-` 으로 시작한다. 빈 화면의 안내도 함께 나온다.
 - 주소로 부르는 그림(장비, 스킬, 보스 얼굴)은 비어 있다.
 - 자료는 `windows/MapleDock.Tests/App/ScreenCaptures.cs` 의 `Sample` 이다. 웹에도 같은 값을 넣으면 바로 견줄 수 있다.
 - PowerShell 에서는 `$env:MAPLEDOCK_SHOTS = "…"` 로 먼저 정한다.

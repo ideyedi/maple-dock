@@ -116,6 +116,15 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     }
 
     [Fact]
+    public async Task 옵션_합계의_방어율_무시는_곱해서_적는다()
+    {
+        static string Item(string slot, int ignore) => $$"""{"item_equipment_slot":"{{slot}}","item_name":"{{slot}}","item_total_option":{"ignore_monster_armor":"{{ignore}}"} }""";
+        var (_, text) = await Post("equipment", Responses(("item-equipment",
+            $$"""{"preset_no":1,"item_equipment":[],"item_equipment_preset_1":[{{Item("무기", 20)}},{{Item("모자", 15)}},{{Item("상의", 5)}},{{Item("하의", 5)}}],"item_equipment_preset_2":[{{Item("무기", 20)}}]}""")));
+        Assert.Equal(["+38.6%", "+20%(-18.6%)", "+0%(-38.6%)"], Values(text, "(?s)방어율 무시</dt>\\s*<dd class=\"number\">(.*?)</dd>").Select(value => Regex.Replace(Regex.Replace(value, "<[^>]*>", ""), "\\s+", " ").Trim()));
+    }
+
+    [Fact]
     public async Task 장비를_받았으면_개요의_요약에도_적는다()
     {
         var (_, text) = await Post("overview", Responses(("stat", Fixture("stat")), ("item-equipment", Fixture("item-equipment"))));
@@ -415,6 +424,33 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         // 바깥 묶음까지 세어 count 개다.
         var accounts = string.Join(',', Enumerable.Repeat("{}", count - 1));
         Assert.Equal(expected, (await Post("characters", $$"""{"account_list":[{{accounts}}]}""")).Response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(Fragments.MaxCharacters, HttpStatusCode.OK), InlineData(Fragments.MaxCharacters + 1, HttpStatusCode.RequestEntityTooLarge)]
+    public async Task 캐릭터_수를_제한한다(int count, HttpStatusCode expected)
+    {
+        // 계정을 합쳐 센다.
+        static string Characters(int count) => $$"""{"character_list":[{{string.Join(',', Enumerable.Repeat("""{"ocid":"0","character_name":"가"}""", count))}}]}""";
+        Assert.Equal(expected, (await Post("characters", $$"""{"account_list":[{{Characters(1000)}},{{Characters(count - 1000)}}]}""")).Response.StatusCode);
+    }
+
+    /// <summary>한도 안에서도 이름을 길게 채운 목록 넷을 한꺼번에 그리면 메모리가 모자란다.</summary>
+    [Fact]
+    public async Task 캐릭터_목록은_하나씩_그린다()
+    {
+        await Fragments.LargeGate.WaitAsync(Cancellation);
+        var drawing = Post("characters", Fixture("character-list"));
+        try
+        {
+            await Task.Delay(200, Cancellation);
+            Assert.False(drawing.IsCompleted);
+        }
+        finally
+        {
+            Fragments.LargeGate.Release();
+        }
+        Assert.Equal(HttpStatusCode.OK, (await drawing).Response.StatusCode);
     }
 
     [Theory]

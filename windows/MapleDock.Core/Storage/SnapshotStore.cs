@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Text.Json;
 using MapleDock.Core.Models;
@@ -18,7 +19,8 @@ public sealed partial class SnapshotStore : IDisposable
     private readonly SqliteDatabase database;
     // 장비처럼 큰 응답은 푸는 데 시간이 걸려, 한 번 푼 최신 값을 들고 있는다.
     private readonly Dictionary<(string Ocid, string Resource), object> decodedLatest = [];
-    private int recordRevision;
+    // 화면은 저장소의 차례를 기다리지 않고 읽는다.
+    private readonly ConcurrentDictionary<string, int> recordRevisions = [];
 
     public SnapshotStore(string path)
     {
@@ -71,8 +73,10 @@ public sealed partial class SnapshotStore : IDisposable
         lock (gate) database.Dispose();
     }
 
-    /// <summary>날짜별 기록을 쓸 때마다 오른다. 읽은 뒤로 그대로면 다시 읽어도 같은 값이 나온다.</summary>
-    public int RecordRevision => Volatile.Read(ref recordRevision);
+    /// <summary>그 캐릭터의 날짜별 기록을 쓸 때마다 오른다. 읽은 뒤로 그대로면 다시 읽어도 같은 값이 나온다.</summary>
+    public int RecordRevision(string ocid) => recordRevisions.GetValueOrDefault(ocid);
+
+    private void RaiseRecordRevision(string ocid) => recordRevisions.AddOrUpdate(ocid, 1, (_, revision) => revision + 1);
 
     public Task<LatestSnapshot<T>?> LatestAsync<T>(CharacterResource<T> resource, string ocid) => Run(() => Latest(resource, ocid));
 
@@ -119,7 +123,7 @@ public sealed partial class SnapshotStore : IDisposable
         },
         ("$ocid", ocid), ("$resource", resource.Name)));
 
-    /// <summary>그날의 기록. 없거나 서버가 값을 비워 보냈으면 null.</summary>
+    /// <summary>그날의 기록. 없거나 서버가 값을 비워 보냈거나 저장한 것이 깨졌으면 null.</summary>
     public Task<T?> RecordIfCompleteAsync<T>(CharacterResource<T> resource, string ocid, GameDate date) where T : class => Run(() =>
     {
         try
@@ -129,7 +133,7 @@ public sealed partial class SnapshotStore : IDisposable
                 row => Decode(resource, row.Blob(0)),
                 ("$ocid", ocid), ("$resource", resource.Name), ("$date", date.ToString()));
         }
-        catch (JsonException)
+        catch (Exception error) when (error is JsonException or InvalidDataException)
         {
             return null;
         }
@@ -157,7 +161,7 @@ public sealed partial class SnapshotStore : IDisposable
                 ("$ocid", ocid), ("$resource", resource.Name), ("$date", date.ToString()), ("$body", compressed));
             UpdateDaily(ocid, date.ToString(), Summarize(body, resource.Name));
         });
-        Interlocked.Increment(ref recordRevision);
+        RaiseRecordRevision(ocid);
     });
 
     internal Task SaveLatestAsync<T>(byte[] body, CharacterResource<T> resource, string ocid, DateTimeOffset fetchedAt) => Run(() =>

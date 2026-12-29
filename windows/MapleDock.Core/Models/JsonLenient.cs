@@ -37,12 +37,12 @@ internal static class JsonLenient
         return Math.Abs(number) <= JsonReading.FlexibleLimit ? number : throw new JsonException($"{name}: 너무 큰 값");
     }
 
-    public static string StringOrInt(this JsonElement json, string name, string fallback = "")
+    public static string StringOrInt(this JsonElement json, string name)
     {
-        if (!json.TryGetProperty(name, out var value)) return fallback;
+        if (!json.TryGetProperty(name, out var value)) return "";
         if (value.ValueKind == JsonValueKind.String && value.GetString() is { } text) return text;
         if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var num)) return num.ToString(CultureInfo.InvariantCulture);
-        return fallback;
+        return "";
     }
 
     /// <summary>글자로도 숫자로도 오는 값을 온 그대로. 없으면 빈칸.</summary>

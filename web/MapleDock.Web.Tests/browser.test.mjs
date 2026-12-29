@@ -106,7 +106,7 @@ test("배너의 글자, 얼굴, 내 캐릭터가 겹치지 않는다", () => {
                         assert.equal(character.y + character.height, layout.isTall ? 258 : 232, "발이 풀밭에 닿는다");
                     } else {
                         // 글자는 이 아래에서 시작한다. e2e 가 브라우저에서 확인한다.
-                        assert.equal(character.y + character.height, layout.isStacked ? 96 : 80, "발이 글자 위에 있다");
+                        assert.equal(character.y + character.height, layout.isStacked ? 96 : 88, "발이 글자 위에 있다");
                         assert.equal(layout.isTall, dps > 0, `글자 위에 서면 한 줄만큼 높임 ${seen}`);
                     }
                 }
@@ -116,6 +116,14 @@ test("배너의 글자, 얼굴, 내 캐릭터가 겹치지 않는다", () => {
                 if (beside) assert.ok(beside.x + (face.x + .14) * beside.width <= width, `얇은 배너의 얼굴 ${seen}`);
             }
         }
+    }
+});
+
+test("글자 위에 선 캐릭터는 모자가 높아도 머리가 잘리지 않는다", () => {
+    const body = { x: 104, y: 112, width: 92, height: 88 };
+    for (let width = 330; width <= 1000; width += 5) {
+        const { character } = full(width, { name: 3, affiliation: 8, power: 6, dps: 14 }, { x: .42, y: .35 }, body);
+        if (character?.zoom === 1) assert.ok(character.y >= 0, `${width} ${character.y}`);
     }
 });
 
@@ -140,7 +148,7 @@ test("비었다는 말은 고른 프리셋의 칸을 따른다", () => {
     const message = { textContent: empty };
     const parts = { ".slot": cells, ".preset": presets, ".comparison": [{ dataset: { slot: "0" }, firstElementChild: message }] };
     let click;
-    watchGear({ dataset: { preset: "1", slot: "0" }, querySelectorAll: selector => parts[selector] ?? [], addEventListener: (type, listener) => { if (type === "click") click = listener; } });
+    watchGear({ dataset: { preset: "1", slot: "0" }, querySelectorAll: selector => parts[selector] ?? [], addEventListener: (type, listener) => { if (type === "click") click = listener; } }, {});
     const shown = () => message.hidden ? "" : message.textContent;
     const choose = preset => {
         const button = { dataset: { preset }, matches: () => false };
@@ -149,6 +157,49 @@ test("비었다는 말은 고른 프리셋의 칸을 따른다", () => {
     };
     assert.equal(shown(), covered);
     assert.deepEqual(["2", "3", "1"].map(choose), [empty, "", covered]);
+});
+
+test("장비를 다시 그려도 고른 칸과 프리셋이 남고, 고르지 않은 프리셋은 적용 중인 것을 따른다", () => {
+    /** 프리셋 셋에 칸 둘. filled 는 장비가 있는 프리셋이다. */
+    const draw = (active, filled, picks) => {
+        const presets = ["1", "2", "3"].map(preset => ({ dataset: { preset }, cells: ["0", "1"].map(slot => ({ dataset: { slot, ...filled.includes(preset) ? { item: slot } : {} }, matches: () => false })), querySelectorAll() { return this.cells; } }));
+        const cells = presets.flatMap(block => block.cells), listeners = {};
+        watchGear({
+            dataset: { preset: active, slot: "0" },
+            querySelectorAll: selector => ({ ".preset": presets, ".slot": cells })[selector] ?? [],
+            querySelector: selector => presets.find(block => selector.includes(`"${block.dataset.preset}"`)).cells.find(cell => cell.dataset.item),
+            addEventListener: (type, listener) => listeners[type] = listener,
+        }, picks);
+        const press = dataset => listeners.click({ target: { closest: () => ({ dataset, matches: () => false }) } });
+        const seen = () => presets.filter(block => !block.hidden).map(block => `${block.dataset.preset} ${block.cells.find(cell => cell.ariaChecked).dataset.slot}`).join();
+        return { press, seen };
+    };
+    const picks = {}, first = draw("1", "123", picks);
+    assert.equal(first.seen(), "1 0");
+    first.press({ slot: "1" });
+    assert.equal(draw("3", "123", picks).seen(), "3 1");
+    first.press({ preset: "2" });
+    assert.equal(draw("3", "123", picks).seen(), "2 1");
+    const without = draw("3", "13", picks);
+    assert.equal(without.seen(), "3 1", "고른 프리셋이 비었으면 이번만 적용 중인 것을 보인다");
+    without.press({ slot: "0" });
+    assert.equal(without.seen(), "3 0", "칸을 골라도 보던 프리셋이다");
+    assert.equal(draw("3", "123", picks).seen(), "2 0");
+});
+
+test("칸을 누르면 상세로 밀되, 움직임 줄이기를 켰으면 바로 옮긴다", () => {
+    const cell = { dataset: { slot: "0", item: "0" }, matches: selector => selector === ".slot" };
+    const parts = { ".slot": [cell], ".preset": [{ dataset: { preset: "1" }, querySelectorAll: () => [cell] }] };
+    let click, isReduced = false;
+    const scrolled = [];
+    globalThis.matchMedia = query => ({ matches: !query.includes("prefers-reduced-motion") || isReduced });
+    try {
+        watchGear({ dataset: { preset: "1", slot: "0" }, querySelector: () => ({ scrollIntoView: ({ behavior }) => scrolled.push(behavior) }), querySelectorAll: selector => parts[selector] ?? [], addEventListener: (type, listener) => { if (type === "click") click = listener; } }, {});
+        for (isReduced of [false, true]) click({ target: { closest: () => cell } });
+    } finally {
+        delete globalThis.matchMedia;
+    }
+    assert.deepEqual(scrolled, ["smooth", "auto"]);
 });
 
 test("탭 줄은 버튼, 탭, 여백 차례로 줄어든다", () => {

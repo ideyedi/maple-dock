@@ -62,25 +62,26 @@ public sealed record HexaCore(string Name, int Level, int EventLevel, string Typ
 }
 
 /// <summary>HEXA 매트릭스 설정 스탯 정보 (`character/hexamatrix-stat`).</summary>
+/// <param name="PresetCores">코어마다 갈아 끼울 수 있는 칸. 쓰지 않는 칸은 이름이 비어 와서 뺀다.</param>
 public sealed record HexaMatrixStat(IReadOnlyList<HexaStatCore> ActiveCores, IReadOnlyList<HexaStatCore> PresetCores)
 {
     internal static HexaMatrixStat Read(JsonElement json) => new(
-        ReadCores(json, "character_hexa_stat_core", "character_hexa_stat_core_2", "character_hexa_stat_core_3", "character_hexa_stat_core_4"),
-        ReadCores(json, "preset_hexa_stat_core", "preset_hexa_stat_core_2", "preset_hexa_stat_core_3", "preset_hexa_stat_core_4"));
+        ReadCores(json, "character_hexa_stat_core"),
+        [.. ReadCores(json, "preset_hexa_stat_core").Where(core => core.MainStatName.Length > 0)]);
 
-    private static List<HexaStatCore> ReadCores(JsonElement json, params string[] keys)
-    {
-        var cores = new List<HexaStatCore>();
-        foreach (var key in keys)
-        {
-            if (json.OptionalItems(key, HexaStatCore.Read) is { } list) cores.AddRange(list);
-        }
-        return cores;
-    }
+    /// <summary>첫 코어의 이름에만 번호가 없다.</summary>
+    private static List<HexaStatCore> ReadCores(JsonElement json, string name) =>
+    [
+        .. Enumerable.Range(1, 4).SelectMany(number =>
+            json.OptionalItems(number == 1 ? name : $"{name}_{number}", item => HexaStatCore.Read(item, number)) ?? []),
+    ];
 }
 
+/// <param name="Number">몇 번째 HEXA 스탯인지(1~4). 응답의 항목 이름에서 안다.</param>
+/// <param name="Slot">그 코어 안의 칸. 0 부터이고 코어마다 다시 센다.</param>
 public sealed record HexaStatCore(
-    string SlotId,
+    int Number,
+    int Slot,
     string MainStatName,
     int MainStatLevel,
     string SubStatName1,
@@ -89,8 +90,13 @@ public sealed record HexaStatCore(
     int SubStatLevel2,
     int StatGrade)
 {
-    internal static HexaStatCore Read(JsonElement json) => new(
-        json.StringOrInt("slot_id", "0"),
+    public string Title => $"HEXA 스탯 {(Number switch { 1 => "I", 2 => "II", 3 => "III", _ => "IV" })}";
+
+    public string PresetTitle => $"{Title} · 프리셋 {Slot + 1}";
+
+    internal static HexaStatCore Read(JsonElement json, int number) => new(
+        number,
+        json.LenientInt("slot_id"),
         json.OptionalText("main_stat_name") ?? "",
         json.FlexibleInteger("main_stat_level") ?? 0,
         json.OptionalText("sub_stat_name_1") ?? "",

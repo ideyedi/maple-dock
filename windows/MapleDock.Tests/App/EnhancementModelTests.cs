@@ -128,7 +128,7 @@ public class EnhancementModelTests : StoreTests
             if (isFirst)
             {
                 isFirst = false;
-                Assert.True(answer.Wait(TimeSpan.FromSeconds(5), Cancellation));
+                Assert.True(answer.Wait(Limit, Cancellation));
             }
             return Server.Answer(address);
         }));
@@ -201,11 +201,11 @@ public class EnhancementModelTests : StoreTests
         var model = await Model(new StubTransport(address =>
         {
             asked.Set();
-            Assert.True(answer.Wait(TimeSpan.FromSeconds(5), Cancellation));
+            Assert.True(answer.Wait(Limit, Cancellation));
             return Server.Answer(address);
         }));
         model.FetchCommand.Execute(null);
-        Assert.True(asked.Wait(TimeSpan.FromSeconds(5), Cancellation));
+        Assert.True(asked.Wait(Limit, Cancellation));
         model.StopCommand.Execute(null);
         answer.Set();
         // 받기 버튼은 다시 센 뒤에 돌아온다.
@@ -376,12 +376,12 @@ public class EnhancementModelTests : StoreTests
         var model = await Model(new StubTransport(address =>
         {
             asked.Set();
-            Assert.True(answer.Wait(TimeSpan.FromSeconds(5), Cancellation));
+            Assert.True(answer.Wait(Limit, Cancellation));
             return Server.Answer(address);
         }));
         var plan = model.Plan;
         model.FetchCommand.Execute(null);
-        Assert.True(asked.Wait(TimeSpan.FromSeconds(5), Cancellation));
+        Assert.True(asked.Wait(Limit, Cancellation));
         await model.RecountAsync(tomorrow);
         Assert.Same(plan, model.Plan);
         model.StopCommand.Execute(null);
@@ -407,11 +407,5 @@ public class EnhancementModelTests : StoreTests
         var model = new EnhancementModel(app.Access, store, new AppSettings());
         await model.LoadAsync();
         return model;
-    }
-
-    private static async Task Until(Func<bool> condition)
-    {
-        for (var i = 0; i < 300 && !condition(); i++) await Task.Delay(10, Cancellation);
-        Assert.True(condition());
     }
 }

@@ -131,7 +131,7 @@ public class WindowTests : StoreTests
         using var shown = new ManualResetEventSlim();
         var server = new StubTransport(address =>
         {
-            Assert.True(shown.Wait(TimeSpan.FromSeconds(5), Cancellation));
+            Assert.True(shown.Wait(Limit, Cancellation));
             return (200, Stub.FixtureText(address.Resource()));
         });
         var app = new TestApp(store, new MemoryKeyStore("dummy"), server);
@@ -340,6 +340,22 @@ public class WindowTests : StoreTests
         Assert.NotEqual(AppServices.InstanceNameFor(Folder("data")), AppServices.InstanceNameFor(Folder("other")));
     }
 
+    [Fact]
+    public void 기록_파일이_깨져_열리지_않으면_그렇다고_알리고_위치를_보인다()
+    {
+        Open().Dispose();
+        var bytes = System.IO.File.ReadAllBytes(File);
+        bytes.AsSpan(0, 4096).Clear();
+        System.IO.File.WriteAllBytes(File, bytes);
+        var broken = AppServices.CannotOpen(Assert.ThrowsAny<Microsoft.Data.Sqlite.SqliteException>(() => Open()), File);
+        Assert.Equal("기록 파일이 깨져 열지 못했습니다", broken.Title);
+        Assert.Contains(File, broken.Text);
+        Assert.Equal(bytes, System.IO.File.ReadAllBytes(File));
+
+        Assert.Equal("저장소를 열지 못했습니다", AppServices.CannotOpen(new IOException(), File).Title);
+        Assert.Equal("저장소를 열지 못했습니다", AppServices.CannotOpen(new Microsoft.Data.Sqlite.SqliteException("", 13), File).Title);
+    }
+
     [AvaloniaFact]
     public async Task 키가_없으면_켤_때_아무것도_부르지_않는다()
     {
@@ -422,7 +438,7 @@ public class WindowTests : StoreTests
         var bar = Find<Grid>(window, "Bar")!;
         var tabs = bar.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("tab")).ToList();
         Assert.Equal(Enum.GetValues<CharacterPage>().Length, tabs.Count);
-        Assert.True(Right(tabs[^1]) <= Find<Button>(window, "AuctionButton")!.TranslatePoint(default, bar)!.Value.X);
+        Assert.True(Right(tabs[^1]) <= Find<ItemsControl>(window, "Tabs")!.Bounds.Right);
         Assert.True(Right(Find<Button>(window, "RefreshButton")!) <= bar.Bounds.Width);
         window.Close();
 
@@ -521,14 +537,4 @@ public class WindowTests : StoreTests
 
     private static T? Find<T>(Window window, string name) where T : Control =>
         window.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name);
-
-    private static async Task Until(Func<bool> condition)
-    {
-        for (var i = 0; i < 300 && !condition(); i++)
-        {
-            await Task.Delay(10, Cancellation);
-            Dispatcher.UIThread.RunJobs();
-        }
-        Assert.True(condition());
-    }
 }

@@ -113,7 +113,14 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
         Task task;
         lock (gate)
         {
-            if (!loading.TryGetValue(key, out task!)) loading[key] = task = Task.Run(LoadAsync, CancellationToken.None);
+            if (!loading.TryGetValue(key, out task!))
+            {
+                loading[key] = task = Task.Run(LoadAsync, CancellationToken.None);
+                // 모두 기다리기를 멈춘 뒤에 실패하면 볼 쪽이 없다. 봐 두지 않으면 앱이 처리하지 못한 오류로 알린다.
+                task.ContinueWith(
+                    failed => _ = failed.Exception, CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            }
         }
         return task.WaitAsync(cancellation);
 
@@ -250,7 +257,8 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
     {
         var at = now ?? DateTimeOffset.UtcNow;
         if (await store.LatestFetchDateAsync(resource, ocid).ConfigureAwait(false) is { } fetchedAt
-            && at - fetchedAt < UpdateInterval
+            // 앞선 시계로 받은 것은 앞날의 시각으로 남는다. 시계를 바로잡은 뒤에도 막히지 않게 양쪽으로 잰다.
+            && (at - fetchedAt).Duration() < UpdateInterval
             && !(resetsDaily && GameDate.Containing(fetchedAt) != GameDate.Containing(at))) return false;
         await RefreshAsync(resource, ocid, cancellation, keepsContent: keepsContent).ConfigureAwait(false);
         return true;

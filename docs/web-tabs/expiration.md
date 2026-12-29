@@ -53,7 +53,7 @@ return new RazorComponentResult<ExpirationPage>(new
 
 그대로 쓰는 것:
 
-- Core: `ExpirationItem.Collect`(모으기, 프리셋에 겹친 캐시 빼기, 순서), `.Urgency`, `.CategoryLabel`, `ExpirationSummary.From`, `ItemExpiry.BadgeText`·`DateText`
+- Core: `ExpirationItem.Collect`(모으기, 장비와 캐시의 프리셋까지 모으고 겹친 것 빼기, 순서), `.Urgency`, `.CategoryLabel`, `ExpirationSummary.From`, `ItemExpiry.BadgeText`·`DateText`
 - 웹: `CharacterBanner`(얇은 것), `ExperienceBar`, `Guide`, `NexonImage.Address`, `app.css` 의 `.choice`·`.panel`·`.error`·`.warning`
 - 그림: `windows/MapleDock.App/Assets/Menu/expiration.png`
 
@@ -116,26 +116,32 @@ return new RazorComponentResult<ExpirationPage>(new
 
 ## 조작
 
-종류는 브라우저에서만 거르고 서버를 부르지 않는다. 장비 탭의 `watchGear` 처럼, 조각을 붙일 때 `character.js` 의 `show` 가 `watchKinds(content)` 를 부른다.
+종류는 브라우저에서만 거르고 서버를 부르지 않는다. 장비 탭의 `watchGear` 처럼, 조각을 붙일 때 `character.js` 의 `show` 가 `watchKinds(content, picks)` 를 부른다. `picks` 는 캐릭터마다 하나라, 새로 그려도 고른 종류가 남는다.
 
 ```js
-export function watchKinds(content) {
+export function watchKinds(content, picks) {
     const kinds = [...content.querySelectorAll("[data-filter]")];
     const rows = [...content.querySelectorAll("[data-category]")];
     content.addEventListener("click", event => {
         const chosen = event.target.closest("[data-filter]");
         if (!chosen) return;
-        const { filter } = chosen.dataset;
-        for (const kind of kinds) kind.ariaPressed = kind === chosen;
+        picks.kind = chosen.dataset.filter;
+        show(picks.kind);
+    });
+    // 항목이 없으면 버튼도 목록도 없다.
+    if (picks.kind && kinds.length > 0) show(picks.kind);
+
+    function show(filter) {
+        for (const kind of kinds) kind.ariaPressed = kind.dataset.filter === filter;
         for (const row of rows) row.hidden = filter !== "" && row.dataset.category !== filter;
         const isEmpty = rows.every(row => row.hidden);
         content.querySelector(".scroll").hidden = isEmpty;
         content.querySelector(".no-match").hidden = !isEmpty;
-    });
+    }
 }
 ```
 
-"전체"의 `data-filter` 는 빈 글자이고 나머지는 `Equipment`, `Pet`, `Cash` 다. 다른 탭에 다녀와도 고른 종류와 스크롤이 남고, 자료를 새로 받으면 "전체"로 돌아간다. 데스크톱도 그렇다.
+"전체"의 `data-filter` 는 빈 글자이고 나머지는 `Equipment`, `Pet`, `Cash` 다. 다른 탭에 다녀오거나 자료를 새로 받아도 고른 종류와 스크롤이 남는다. 데스크톱도 그렇다.
 
 ## 비었을 때와 일부 실패
 
@@ -198,7 +204,7 @@ export function watchKinds(content) {
 1. 장비·펫·펫 장비·캐시·캐시 옵션이 만료된 것부터 남은 기간 순으로 나온다. 이름과 둘째 줄
 2. 남은 날 −1, 0, 1, 7, 8, 30, 31 과 `expired` 의 글자와 색, 급한 수 셋(0 이면 없음), `data-urgent`
 3. `2030-01-02T00:30+09:00` 이 "2030년 1월 2일 00:30"으로 나온다. CI 는 UTC 라 서버 시간대로 세면 여기서 깨진다
-4. 종류별 수. 칭호와 칭호 옵션은 장비에 든다. 기본과 프리셋에 같은 캐시가 있으면 한 번만
+4. 종류별 수. 칭호와 칭호 옵션은 장비에 든다. 적용 중인 것과 프리셋에 같은 장비나 캐시가 있으면 한 번만
 5. 0개일 때의 두 안내
 6. 장비가 `{}`, 펫과 캐시도 `{}` 이면 200, `data-unreadable="item-equipment"`, "기간제 항목이 없습니다"
 7. `basic` 이 없으면 400, 펫만 있어도 200, 항목 500개는 200, 501개는 413
