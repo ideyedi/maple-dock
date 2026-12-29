@@ -74,6 +74,16 @@ public class BrokenResponseTests : StoreTests
         Assert.Equal([250], (await Open().HistoryAsync("a", Day.AddDays(-1))).Select(record => record.Level));
     }
 
+    [Theory]
+    [InlineData("FFFF"), InlineData("")]
+    public async Task 그날의_기록이_깨졌으면_없는_것으로_읽는다(string stored)
+    {
+        var store = Open();
+        await Loader(new StubTransport(200, "{}"), store).LoadRecordAsync(CharacterResource.ItemEquipment, "a", Day, cancellation: Cancellation);
+        using (var other = new SqliteDatabase(File)) other.Execute($"UPDATE record SET body = x'{stored}'");
+        Assert.Null(await store.RecordIfCompleteAsync(CharacterResource.ItemEquipment, "a", Day));
+    }
+
     [Fact]
     public void 지나치게_큰_수는_받지_않는다()
     {
@@ -90,7 +100,7 @@ public class BrokenResponseTests : StoreTests
         var strong = JsonReading.Parse(Stub.Utf8("""{"item_equipment_slot":"모자","item_equipment_part":"모자","item_name":"-","item_total_option":{"str":"1000000000"}}"""), EquippedItem.Read);
         Assert.Equal([new OptionTotal("STR", 60_000_000_000, "", 60_000_000_000)], EquipmentStatistics.From([.. Enumerable.Repeat(strong, 60)], []).OptionTotals);
         var basic = Endpoint.Character(CharacterResource.Basic, "a").Decode(Stub.Fixture("basic"));
-        Assert.Contains("★60000000000", CharacterSummaryText.Make(basic, new CharacterStat([]), new ItemEquipment(1, [.. Enumerable.Repeat(Item("1000000000"), 60)], [], null), null, null));
+        Assert.Contains("★60000000000", CharacterSummaryText.Make(basic, new CharacterStat([]), new ItemEquipment(1, [.. Enumerable.Repeat(Item("1000000000"), 60)], [], null), null));
     }
 
     /// <summary>그래프와 전날 비교에 쓰는 값은 셈이 넘치지 않는 것만 남긴다.</summary>

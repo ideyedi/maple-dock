@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -12,6 +13,7 @@ using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
 
 namespace MapleDock.Tests.App;
 
@@ -69,6 +71,20 @@ public class SchedulerModelTests
         Dispatcher.UIThread.RunJobs();
         var name = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "첫째 마을 돕기");
         Assert.Equal("[일일 퀘스트] 첫째 마을 돕기", ToolTip.GetTip(name));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void 끝냈는지_모르는_항목에는_동그라미를_두지_않는다()
+    {
+        var scheduler = Endpoint.Character(CharacterResource.Scheduler, "test").Decode(Stub.Utf8("""
+            {"weekly_contents":[{"content_name":"점수만 오는 것","now_count":12500,"max_count":0},{"content_name":"남은 것","now_count":0,"max_count":1}]}
+            """));
+        var window = new Window { Width = 500, Height = 600, Content = new SchedulerView { DataContext = New(scheduler) } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var circle = Assert.Single(window.GetVisualDescendants().OfType<Ellipse>(), circle => circle.IsEffectivelyVisible);
+        Assert.Equal("남은 것", ((SchedulerEntryRow)circle.DataContext!).Name);
         window.Close();
     }
 

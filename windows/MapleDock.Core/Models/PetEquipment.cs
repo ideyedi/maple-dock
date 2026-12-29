@@ -172,6 +172,16 @@ public sealed record ExpirationItem(
                 if (item.Expiry is not { } expiry) continue;
                 items.Add(new ExpirationItem($"eq:{item.Slot}:{item.Name}", ExpirationCategory.Equipment, item.Slot, item.Name, item.Icon, expiry));
             }
+            // 같은 반지나 펜던트가 프리셋마다 다른 자리에 있을 수 있어, 자리가 아니라 이름과 끝나는 때로 가린다.
+            var seen = equipment.Equipped.Select(item => (item.Name, item.Expiry)).ToHashSet();
+            foreach (var number in Enumerable.Range(1, 3))
+            {
+                foreach (var item in equipment.Preset(number))
+                {
+                    if (item.Expiry is not { } expiry || !seen.Add((item.Name, expiry))) continue;
+                    items.Add(new ExpirationItem($"eq-{number}:{item.Slot}:{item.Name}", ExpirationCategory.Equipment, $"프리셋 {number} {item.Slot}", item.Name, item.Icon, expiry));
+                }
+            }
             if (equipment.Title is { } title)
             {
                 if (title.Expiry is { } expiry) items.Add(new ExpirationItem("title", ExpirationCategory.Equipment, "칭호", title.Name, title.Icon, expiry));

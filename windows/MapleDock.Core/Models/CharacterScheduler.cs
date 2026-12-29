@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace MapleDock.Core.Models;
@@ -60,7 +61,16 @@ public sealed record SchedulerEntry(
     string? QuestState,
     bool IsComplete)
 {
-    public string? CountText => MaxCount is > 0 and var max ? $"{NowCount ?? 0} / {max}" : null;
+    /// <summary>끝냈는지 응답으로 알 수 없다. 무릉도장이나 지하 수로처럼 점수만 오고 최대 횟수가 0 인 것이 그렇다. 완료로도 미완료로도 세지 않는다.</summary>
+    public bool IsUnknown { get; init; }
+
+    /// <summary>최대 횟수가 없으면 받은 수가 점수라 그것만 적는다.</summary>
+    public string? CountText => (NowCount, MaxCount) switch
+    {
+        (_, > 0) => $"{NowCount ?? 0} / {MaxCount}",
+        ( > 0, 0) => NowCount.Value.ToString("N0", CultureInfo.InvariantCulture),
+        _ => null,
+    };
 
     public string? CycleLabel => Cycle switch
     {
@@ -95,9 +105,9 @@ public sealed record SchedulerEntry(
         var isRegistered = json.Flag("registration_flag") ?? true;
         var nowCount = json.FlexibleInteger("now_count");
         var maxCount = json.FlexibleInteger("max_count");
-        var questState = json.OptionalText("quest_state");
+        var questState = json.OptionalText("quest_state") is { Length: > 0 } state ? state : null;
 
-        bool isComplete;
+        bool isComplete, isUnknown = false;
         if ((json.Flag("complete_flag")
             ?? json.Flag("complete")
             ?? json.Flag("is_complete")
@@ -119,9 +129,9 @@ public sealed record SchedulerEntry(
         }
         else
         {
-            isComplete = false;
+            (isComplete, isUnknown) = (false, maxCount is not > 0);
         }
 
-        return new SchedulerEntry(name, type, difficulty, cycle, listOrderNo, isRegistered, nowCount, maxCount, questState, isComplete);
+        return new SchedulerEntry(name, type, difficulty, cycle, listOrderNo, isRegistered, nowCount, maxCount, questState, isComplete) { IsUnknown = isUnknown };
     }
 }

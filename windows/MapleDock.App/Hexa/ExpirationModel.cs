@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -37,7 +38,7 @@ internal sealed record UrgencyBadge(string Text, IBrush Foreground);
 
 internal sealed partial class ExpirationModel : ObservableObject
 {
-    private readonly IReadOnlyList<ExpirationItem> source;
+    private IReadOnlyList<ExpirationItem> source;
 
     [ObservableProperty]
     public partial ExpirationCategory? Category { get; private set; }
@@ -57,7 +58,11 @@ internal sealed partial class ExpirationModel : ObservableObject
     [ObservableProperty]
     public partial bool HasRows { get; private set; }
 
-    public ExpirationModel(IReadOnlyList<ExpirationItem> items, DateTimeOffset now)
+    public ExpirationModel(IReadOnlyList<ExpirationItem> items, DateTimeOffset now) => Update(items, now);
+
+    /// <summary>새 값으로 바꾼다. 고른 종류는 남긴다.</summary>
+    [MemberNotNull(nameof(source))]
+    public void Update(IReadOnlyList<ExpirationItem> items, DateTimeOffset now)
     {
         source = items;
         Rebuild(now);

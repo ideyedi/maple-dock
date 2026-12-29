@@ -68,6 +68,23 @@ public class StatisticsTests
         Assert.Equal([0, 0, 2, 0], statistics.Grades.Select(grade => grade.AdditionalPotential));
     }
 
+    /// <summary>게임은 남은 방어율에 차례로 곱한다.</summary>
+    [Fact]
+    public void 방어율_무시는_더하지_않고_곱해서_견준다()
+    {
+        static EquippedItem Item(int ignore) => JsonReading.Parse(Stub.Utf8($$"""
+            {"item_equipment_slot":"무기","item_equipment_part":"검","item_name":"검","item_total_option":{"ignore_monster_armor":"{{ignore}}","boss_damage":"30"} }
+            """), EquippedItem.Read);
+        static string Shown(int[] items, int[]? comparingWith = null) => string.Join(" ", EquipmentStatistics
+            .From([.. items.Select(Item)], comparingWith is null ? null : [.. comparingWith.Select(Item)])
+            .OptionTotals.Select(total => $"{total.Label} {total.ValueText}{total.DeltaText}"));
+        Assert.Equal("보스 데미지 +120% 방어율 무시 +38.6%", Shown([20, 15, 5, 5]));
+        Assert.Equal("보스 데미지 +60%(-60%) 방어율 무시 +32%(-6.6%)", Shown([20, 15], [20, 15, 5, 5]));
+        Assert.Equal("보스 데미지 +60%(+30%) 방어율 무시 +32%(+12%)", Shown([20, 15], [20]));
+        Assert.Equal("방어율 무시 +100%", Shown([150, 10]).Split("% ", 2)[1]);
+        Assert.Equal("보스 데미지 +0%(-30%) 방어율 무시 +0%(-20%)", Shown([], [20]));
+    }
+
     [Fact]
     public void 전투력은_프리셋마다_나눈다()
     {

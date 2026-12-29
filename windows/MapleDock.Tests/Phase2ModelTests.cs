@@ -85,8 +85,22 @@ public class Phase2ModelTests
         """);
         var stat = Endpoint.Character(CharacterResource.HexaMatrixStat, "test").Decode(statJson);
         Assert.Single(stat.ActiveCores);
-        Assert.Equal("3", stat.ActiveCores[0].SlotId);
+        Assert.Equal((4, 3), (stat.ActiveCores[0].Number, stat.ActiveCores[0].Slot));
         Assert.Equal(20, stat.ActiveCores[0].StatGrade);
+    }
+
+    /// <summary>`slot_id` 는 코어의 번호가 아니라 그 코어 안의 칸이라 코어마다 0 부터다. 쓰지 않는 칸은 이름이 null 이다.</summary>
+    [Fact]
+    public void HEXA_스탯은_코어의_번호로_부르고_쓰지_않는_칸은_뺀다()
+    {
+        const string first = """{"slot_id":"0","main_stat_name":"가","main_stat_level":5}""", second = """{"slot_id":"1","main_stat_name":"나","main_stat_level":3}""", unused = """{"slot_id":"1","main_stat_name":null,"main_stat_level":0}""";
+        var stat = Endpoint.Character(CharacterResource.HexaMatrixStat, "test").Decode(Stub.Utf8($$"""
+            {"character_hexa_stat_core":[{{first}}],"character_hexa_stat_core_2":[{{first}}],"character_hexa_stat_core_4":[{{first}}],
+             "preset_hexa_stat_core":[{{first}},{{unused}}],"preset_hexa_stat_core_2":[{{first}},{{second}}],"preset_hexa_stat_core_3":null}
+            """));
+        var model = new MapleDock.App.Hexa.HexaModel(null, stat);
+        Assert.Equal(["HEXA 스탯 I", "HEXA 스탯 II", "HEXA 스탯 IV"], Assert.Single(model.ActiveStatSections).Cores.Select(card => card.Title));
+        Assert.Equal(["HEXA 스탯 I · 프리셋 1", "HEXA 스탯 II · 프리셋 1", "HEXA 스탯 II · 프리셋 2"], Assert.Single(model.PresetStatSections).Cores.Select(card => card.Title));
     }
 
     [Fact]
@@ -182,6 +196,22 @@ public class Phase2ModelTests
         Assert.Equal(slots, ExpirationItem.Collect(null, pets, null).Select(item => item.Slot));
     }
 
+    [Fact]
+    public void 적용_중이_아닌_프리셋에만_있는_장비의_만료일도_모은다()
+    {
+        static string Item(string slot, string name, string expiry) => $$"""{"item_equipment_slot":"{{slot}}","item_name":"{{name}}","date_expire":{{expiry}}}""";
+        const string soon = "\"2026-12-25T17:00+09:00\"", later = "\"2027-01-10T17:00+09:00\"";
+        var gear = Endpoint.Character(CharacterResource.ItemEquipment, "test").Decode(Stub.Utf8($$"""
+            {"preset_no":1,"item_equipment":[{{Item("반지1", "가", soon)}}],"item_equipment_preset_1":[{{Item("반지1", "가", soon)}}],
+             "item_equipment_preset_2":[{{Item("반지2", "가", soon)}},{{Item("펜던트", "나", later)}},{{Item("모자", "다", "null")}}],
+             "item_equipment_preset_3":[{{Item("펜던트2", "나", later)}},{{Item("반지1", "가", "\"expired\"")}}]}
+            """));
+        var items = ExpirationItem.Collect(gear, null, null);
+        // 같은 장비는 프리셋마다 자리가 달라도 한 번만 센다.
+        Assert.Equal(["프리셋 3 반지1 기간 만료", "반지1 2026년 12월 25일 17:00", "프리셋 2 펜던트 2027년 1월 10일 17:00"], items.Select(item => $"{item.Slot} {item.Expiry.DateText}"));
+        Assert.Equal(3, items.Select(item => item.Id).Distinct().Count());
+    }
+
     [Theory]
     [InlineData("\"2027-01-10T17:28+09:00\"", "\"2026-12-25T17:00+09:00\"", "칭호 옵션 2026년 12월 25일 17:00, 칭호 2027년 1월 10일 17:28")]
     [InlineData("null", "\"expired\"", "칭호 옵션 기간 만료")]
@@ -263,6 +293,20 @@ public class Phase2ModelTests
         Assert.Equal(12, scheduler.WeeklyBossClearLimitCount);
     }
 
+    /// <summary>무릉도장과 지하 수로처럼 점수만 오는 것은 끝냈는지 알 수 없다.</summary>
+    [Fact]
+    public void 완료를_알_수_없는_항목은_점수만_보이고_끝낸_수와_전체에서_뺀다()
+    {
+        static string Content(string name, int? now, int max, string quest = "null") => $$"""{"content_name":"{{name}}","type":"contents","now_count":{{now?.ToString() ?? "null"}},"max_count":{{max}},"quest_state":{{quest}}}""";
+        var scheduler = Endpoint.Character(CharacterResource.Scheduler, "test").Decode(Stub.Utf8($$"""
+            {"weekly_contents":[{{Content("점수", 12500, 0)}},{{Content("빈 점수", 0, 0, "\"\"")}},{{Content("끝낸 것", 3, 3)}},{{Content("남은 것", 0, 1)}},{{Content("끝낸 퀘스트", 0, 0, "\"2\"")}},{{Content("횟수가 없는 것", null, 3)}}]}
+            """));
+        var section = Assert.Single(new MapleDock.App.Hexa.SchedulerModel(scheduler, null, new MapleDock.App.Settings.AppSettings()).Sections);
+        Assert.Equal("2 / 4 완료", section.Summary);
+        Assert.Equal(["12,500", null, "3 / 3", "0 / 1", null, "0 / 3"], section.Entries.Select(entry => entry.CountText));
+        Assert.Equal(["남은 것", "횟수가 없는 것"], section.Entries.Where(entry => entry.IsUndone).Select(entry => entry.Name));
+    }
+
     [Theory]
     [InlineData("easy", "이지"), InlineData("normal", "노멀"), InlineData("Hard", "하드"), InlineData("chaos", "카오스"), InlineData("extreme", "익스트림")]
     [InlineData("하드", "하드"), InlineData("Story", "Story"), InlineData("", "")]
@@ -308,11 +352,17 @@ public class Phase2ModelTests
         """));
         var item = Assert.Single(DiagnosticItem.Evaluate(basic, null, null, null, null, null, DiagnosticItem.Missing(null, null, null, null, null, null)));
         Assert.Equal(("받은 자료에서는 특이 사항 없음", "아직 받지 않은 자료: 장비, 펫, 캐시, 심볼, HEXA, 오늘 일정"), (item.Title, item.Detail));
-        var text = CharacterSummaryText.Make(basic, stat, null, null, null);
+        var text = CharacterSummaryText.Make(basic, stat, null, null);
         Assert.Contains("시험캐릭", text);
         Assert.Contains("1234만 5678", text);
         Assert.Contains("보공 300.00%", text);
+        Assert.DoesNotContain("포스", text);
     }
+
+    [Theory]
+    [InlineData(420, "47%"), InlineData(895, "99%"), InlineData(899, "99%"), InlineData(900, "지금 올릴 수 있음")]
+    public void 다_차지_않은_심볼은_100퍼센트로_적지_않는다(int count, string expected) => Assert.Equal(expected, MapleDock.App.Hexa.SymbolCardModel.From(
+        JsonReading.Parse(Stub.Utf8($$"""{"symbol_growth_count":{{count}},"symbol_require_growth_count":900}"""), EquippedSymbol.Read)).StateText);
 
     [Fact]
     public void 성장치를_다_채운_심볼은_지금_올릴_수_있다고_적는다()
@@ -369,7 +419,6 @@ public class Phase2ModelTests
     {
         var both = Symbols(("어센틱심볼 : 가", "10"), ("아케인심볼 : 나", "220"), ("그랜드 어센틱심볼 : 다", "\"20\""), ("아케인심볼 : 라", "200"));
         Assert.Equal("아케인포스 +420 · 어센틱포스 +30", Diagnose(both).Detail);
-        Assert.Contains("\n아케인포스 +420 / 어센틱포스 +30", Summarize(both));
         Assert.Equal("어센틱포스 +10", Diagnose(Symbols(("어센틱심볼 : 가", "10"))).Detail);
     }
 
@@ -378,15 +427,23 @@ public class Phase2ModelTests
     {
         var symbols = Symbols([.. Enumerable.Repeat(("아케인심볼 : 가", "1000000000"), 6)]);
         Assert.Equal("아케인포스 +6000000000", Diagnose(symbols).Detail);
-        Assert.Contains("아케인포스 +6000000000", Summarize(symbols));
         Assert.Equal("포스 +6000000000", Assert.Single(new MapleDock.App.Hexa.SymbolsModel(symbols).Sections).ForceText);
     }
 
     private static DiagnosticItem Diagnose(SymbolEquipment symbols) =>
         DiagnosticItem.Evaluate(null, null, symbols, null, null, null, []).Single(item => item.Id == "symbols");
 
-    private static string Summarize(SymbolEquipment symbols) =>
-        CharacterSummaryText.Make(Endpoint.Character(CharacterResource.Basic, "test").Decode(Stub.Fixture("basic")), new CharacterStat([]), null, symbols, null);
+    /// <summary>심볼 밖에서 오르는 몫이 있어 심볼의 합은 스탯창보다 작다.</summary>
+    [Theory]
+    [InlineData("1270", "430", "\n아케인포스 1270 / 어센틱포스 430"), InlineData("1270", "0", "\n아케인포스 1270"), InlineData("0", "", null)]
+    public void 요약에는_스탯창의_포스를_적는다(string arcane, string authentic, string? expected)
+    {
+        var stat = Endpoint.Character(CharacterResource.Stat, "test").Decode(Encoding.UTF8.GetBytes(
+            $$"""{"final_stat":[{"stat_name":"아케인포스","stat_value":"{{arcane}}"},{"stat_name":"어센틱포스","stat_value":"{{authentic}}"}]}"""));
+        var text = CharacterSummaryText.Make(Endpoint.Character(CharacterResource.Basic, "test").Decode(Stub.Fixture("basic")), stat, null, null);
+        if (expected is null) Assert.DoesNotContain("포스", text);
+        else Assert.EndsWith(expected, text);
+    }
 
     [Theory]
     [InlineData("1000000000", 1_000_000_000), InlineData("\"-1000000000\"", -1_000_000_000), InlineData("\"\"", 0), InlineData("null", 0), InlineData("\"없음\"", 0), InlineData("\"NaN\"", 0)]

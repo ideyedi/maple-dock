@@ -112,7 +112,6 @@ public static class CharacterSummaryText
         CharacterBasic basic,
         CharacterStat stat,
         ItemEquipment? equipment,
-        SymbolEquipment? symbols,
         CharacterScheduler? scheduler)
     {
         var lines = new List<string> { $"{basic.Name} ({basic.World} · {basic.Job} · Lv.{basic.Level})" };
@@ -124,7 +123,9 @@ public static class CharacterSummaryText
         }
         if (statParts.Count > 0) lines.Add(string.Join(" / ", statParts));
         if (equipment is not null) lines.Add($"스타포스 합계: ★{equipment.Equipped.Sum(item => (long)item.Starforce)}");
-        if (symbols is { Symbols.Count: > 0 }) lines.Add(string.Join(" / ", symbols.ForceTexts));
+        // 심볼 밖에서 오르는 몫이 있어 심볼의 합이 아니라 스탯창의 값을 적는다.
+        var forces = new[] { "아케인포스", "어센틱포스" }.Where(name => stat[name] is { Length: > 0 } and not "0").Select(name => $"{name} {stat[name]}").ToList();
+        if (forces.Count > 0) lines.Add(string.Join(" / ", forces));
         if (scheduler is { WeeklyBossClearCount: { } cleared, WeeklyBossClearLimitCount: { } limit })
         {
             lines.Add($"주간 보스 결정석: {cleared} / {limit}");
