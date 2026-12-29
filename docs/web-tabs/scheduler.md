@@ -112,8 +112,8 @@ static DateTimeOffset KoreanTime(DateTimeOffset time) =>
 
 | 자리 | 속성 |
 |---|---|
-| 콘텐츠와 보스 칸 | `data-registered`, `data-done` |
-| 보스 칸 | 위의 둘과 `data-cycle`(온 글자 그대로), `data-remaining`, `data-worth` |
+| 콘텐츠와 보스 칸 | `data-registered`, `data-done`, `data-unknown`(끝냈는지 알 수 없는 것. 줄은 보이되 끝낸 수와 전체에서 빼고, 묶음이 모두 그러면 수와 막대를 숨긴다) |
+| 보스 칸 | 위의 셋과 `data-cycle`(온 글자 그대로), `data-remaining`, `data-worth` |
 | 보스 묶음 | `data-done`, `data-total`: 서버가 준 주간 횟수. null 이면 빠진다 |
 | 거르는 버튼 | `data-filter` |
 | "보스컷" | `data-show` |
@@ -131,7 +131,7 @@ static DateTimeOffset KoreanTime(DateTimeOffset time) =>
 
 ```razor
 var cell = cut?.Cell(entry);
-<li class="boss" data-cycle="@entry.Cycle" data-registered="@entry.IsRegistered" data-done="@entry.IsComplete"
+<li class="boss" data-cycle="@entry.Cycle" data-registered="@entry.IsRegistered" data-done="@entry.IsComplete" data-unknown="@entry.IsUnknown"
     data-remaining="@remaining.Contains(entry)" data-worth="@(remaining.Contains(entry) && cell is { IsWorthTrying: true })">
     @* 얼굴, 이름, 난이도, 주기와 cell.Shortage *@
     @if (cell is { Lines.Count: > 0 })

@@ -21,10 +21,21 @@
 
 ```bash
 cd web
-ASPNETCORE_ENVIRONMENT=Development dotnet run --project MapleDock.Web  # http://localhost:5000
+ASPNETCORE_ENVIRONMENT=Development dotnet run --project MapleDock.Web  # http://localhost:5000, 화면을 고치며 볼 때
 dotnet run --project MapleDock.Web.Tests
 node --test MapleDock.Web.Tests/*.test.mjs
-node MapleDock.Web.Tests/e2e.mjs http://localhost:5000  # 띄워 둔 웹을 창 없는 Chrome 으로 써 본다
+```
+
+브라우저 시험(`e2e.mjs`)은 웹을 창 없는 Chrome 으로 써 봅니다. 배포할 때처럼 게시한 웹을 띄워 놓고 다른 터미널에서 돌립니다. 위의 `Development` 로 띄운 웹은 파일을 압축하거나 브라우저에 오래 두지 않아, 첫 화면의 크기와 모듈의 캐시를 보는 두 건이 늘 실패합니다.
+
+```bash
+cd web
+dotnet publish MapleDock.Web -c Release -o ../dist/web
+(cd ../dist/web && dotnet MapleDock.Web.dll --urls http://localhost:5000)
+```
+
+```bash
+node web/MapleDock.Web.Tests/e2e.mjs http://localhost:5000
 ```
 
 `e2e.mjs` 는 Chrome 과 `openssl` 이 있어야 합니다. CI 에서는 만든 이미지를 띄워 돌립니다. 넥슨 Open API 는 가짜 서버로 대신하므로 키가 필요 없습니다. 환경 변수 `CI` 가 있으면 홈페이지의 월드와 직업 그림도 부르지 않습니다. Chrome 이 macOS 의 기본 위치에 없으면 `CHROME` 에 실행 파일 경로를 적고, 스크린샷을 남기려면 주소 뒤에 폴더를 적습니다. 서버의 마지막 기록 날짜가 한국 시각 02:00 에 바뀌므로, 성장과 기록을 보는 사이에 02:00 이 지나겠으면 지날 때까지(6분 아래) 기다렸다가 봅니다.

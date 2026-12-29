@@ -77,7 +77,7 @@ return new RazorComponentResult<HexaPage>(new
 ### 심볼
 
 - 구역은 어센틱심볼, 아케인심볼 차례이고 없는 쪽은 구역째 뺀다. 개요의 요약은 아케인포스가 먼저라 차례가 반대다. 데스크톱도 그렇다.
-- 필요한 성장치가 0 이면 막대가 가득 차고 `최대 레벨` 만 적는다. 성장치를 다 채웠으면 퍼센트 대신 `지금 올릴 수 있음` 을 `--gain` 색으로 적는다.
+- 필요한 성장치가 0 이면 막대가 가득 차고 `최대 레벨` 만 적는다. 퍼센트는 반올림하되 다 차기 전에는 99% 까지만 적는다. 성장치를 다 채웠으면 퍼센트 대신 `지금 올릴 수 있음` 을 `--gain` 색으로 적는다.
 - 부가 효과는 글에 적힌 레벨에 닿았으면 본문 색, 아니면 `secondary` 다. 가리는 규칙은 Core 의 `EquippedSymbol.HasOtherEffect` 에 있다.
 - 그림을 못 받거나 넥슨 주소가 아니면 빈 칸이 남는다.
 - 막대 아래의 `성장 …` 은 axaml 에 `muted` 라고 적혀 있지만 카드 안에서는 `secondary` 색이다.
@@ -110,7 +110,7 @@ return new RazorComponentResult<HexaPage>(new
 - 차례는 지금까지 쓴 솔 에르다(2026-12-27), 적용 중인 HEXA 스탯, 코어 구역들, 프리셋 HEXA 스탯이다. 비어 있는 구역은 없다. 쓴 솔 에르다의 셈과 글은 Core 의 `HexaSpending` 에 있고 코어가 없으면 두지 않는다.
 - 코어 구역의 차례는 정해져 있고 모르는 종류는 맨 뒤 `기타` 에 모은다. 구역 안은 응답 차례다.
 - 30 이상이면 레벨 글자와 막대가 `--star`, 아니면 `--maple` 이다. 막대는 30 에서 가득 찬다. 이벤트 레벨(`hexa_core_event_level`)은 제 레벨과 더하지 않고 따로 적으며, 막대와 만렙은 높은 쪽을 본다. 이 규칙과 글은 Core 의 `HexaCore` 에 있다.
-- 슬롯 번호는 응답 값 그대로라 0부터다. 등급이 0 이면 적지 않고, 이름이 빈 부가 스탯은 줄을 두지 않는다.
+- HEXA 스탯의 제목은 응답의 항목 이름(`character_hexa_stat_core`, `_2`~`_4`)에서 읽은 번호로 `HEXA 스탯 I`~`IV` 이고, 프리셋은 `HEXA 스탯 I · 프리셋 1` 이다. `slot_id` 는 코어 안의 칸이라 코어마다 0부터다. 1 을 더해 프리셋 번호로 적는데, 게임의 번호와 같은지는 보지 못했다. 이름이 빈 프리셋은 뺀다. 글은 Core 의 `HexaStatCore` 에 있다. 등급이 0 이면 적지 않고, 이름이 빈 부가 스탯은 줄을 두지 않는다.
 - 연결된 스킬(`linked_skill`)은 데스크톱이 보이지 않으므로 두지 않는다.
 
 ```razor
@@ -167,7 +167,7 @@ return new RazorComponentResult<HexaPage>(new
     [Parameter]
     public string? Unreadable { get; set; }
 
-    private static RenderFragment? StatSection(string title, IReadOnlyList<HexaStatCore>? cores) => cores is not { Count: > 0 } ? null :
+    private static RenderFragment? StatSection(string title, IReadOnlyList<HexaStatCore>? cores, Func<HexaStatCore, string> titleOf) => cores is not { Count: > 0 } ? null :
         @<section>
             <h3>@title</h3>
             <ul class="tile-list">
@@ -175,7 +175,7 @@ return new RazorComponentResult<HexaPage>(new
                 {
                     <li class="panel tile hexa-stat">
                         <div class="tile-line">
-                            <h4>슬롯 @core.SlotId</h4>
+                            <h4>@titleOf(core)</h4>
                             @if (core.StatGrade > 0)
                             {
                                 <span class="stat-grade secondary">등급 @core.StatGrade</span>
@@ -296,7 +296,7 @@ return new RazorComponentResult<HexaPage>(new
 - 360 에서 카드는 한 칸 328 로 폭을 채운다. 700 바로 아래에서는 두 칸이다. 360, 699, 701, 1040, 1200 폭에서 가로로 넘치지 않았다.
 - 700 아래에서는 이름이 말줄임 대신 줄을 바꾼다. 손가락으로는 도구 설명을 볼 수 없다.
 - 누를 것이 없는 화면이라 스크롤 영역에 `tabindex="0"` 과 이름을 두어 키보드로 밀 수 있게 한다.
-- 제목은 캐릭터 이름(h2), 구역(h3), 슬롯(h4)이다. 카드는 목록이고 스탯은 `dl` 이다.
+- 제목은 캐릭터 이름(h2), 구역(h3), HEXA 스탯의 이름(h4)이다. 카드는 목록이고 스탯은 `dl` 이다.
 - 아이콘은 `alt=""`, 막대는 `aria-hidden` 이다. 같은 내용이 글자로 있고, 만렙도 색만이 아니라 "최대 레벨", "Lv. 30" 으로 안다.
 
 ## 8. 시험
