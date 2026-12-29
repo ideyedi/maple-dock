@@ -11,7 +11,7 @@ const PORTED = [
     ["windows/MapleDock.App/Characters/BannerModel.cs", "f9b88fbad3fa52bc", "Components/CharacterBanner.razor: 배너에 적는 글"],
     ["windows/MapleDock.App/Characters/CharacterBanner.axaml", "4c8ff137d21ae26b", "Components/CharacterBanner.razor, wwwroot/app.css: 배너의 화면"],
     ["windows/MapleDock.App/Characters/CharacterBanner.axaml.cs", "7c23feec5b85e9cd", "wwwroot/banner.js, wwwroot/app.css: 배너의 배경과 흰 막"],
-    ["windows/MapleDock.App/Characters/CharacterModel.cs", "f23fe90e8a1ca51a", "wwwroot/scheduler.js: 일정을 다시 받는 때, wwwroot/character.js 와 wwwroot/day.js: 이날 보기"],
+    ["windows/MapleDock.App/Characters/CharacterModel.cs", "67d056fe3d49bad9", "wwwroot/scheduler.js: 일정을 다시 받는 때, wwwroot/character.js 와 wwwroot/day.js: 이날 보기"],
     ["windows/MapleDock.App/Characters/CharacterPickerModel.cs", "27d1e5c41382f799", "wwwroot/looks.js: 카드의 그림을 받는 규칙"],
     ["windows/MapleDock.App/Characters/CharacterPickerView.axaml", "a7c748e2190b2722", "Components/CharacterPicker.razor, wwwroot/app.css: 고르기의 화면"],
     ["windows/MapleDock.App/Characters/CharacterPickerView.axaml.cs", "685d6ba266961969", "wwwroot/app.css: 한 줄에 놓는 카드의 수"],

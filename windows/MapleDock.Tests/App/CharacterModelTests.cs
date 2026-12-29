@@ -688,6 +688,30 @@ public class CharacterModelTests : StoreTests
     }
 
     [AvaloniaFact]
+    public async Task 받아_둔_장비가_있으면_보스컷이_거기서_공격력_퍼센트를_읽고_새로_부르지_않는다()
+    {
+        var store = Open();
+        await store.SaveLatestAsync(Stub.Utf8(Boss), CharacterResource.Scheduler, "a", DateTimeOffset.UtcNow);
+        await store.SaveLatestAsync(Stub.Fixture("basic"), CharacterResource.Basic, "a", DateTimeOffset.UtcNow);
+        await store.SaveLatestAsync(Stub.Fixture("stat"), CharacterResource.Stat, "a", DateTimeOffset.UtcNow);
+        var server = Replying();
+        var model = await Model(server, store);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        var content = Assert.IsType<SchedulerModel>(model.PageContent);
+        Assert.Equal("공격력% 80%로 가정", Text());
+        Assert.DoesNotContain("item-equipment", Calls(server));
+
+        await store.SaveLatestAsync(Stub.Utf8(Gear(",\"potential_option_1\":\"공격력 +5%\"")), CharacterResource.ItemEquipment, "a", DateTimeOffset.UtcNow);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Skills);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        Assert.Same(content, model.PageContent);
+        Assert.Equal("장비에서 읽은 공격력% 5%", Text());
+        Assert.DoesNotContain("item-equipment", Calls(server));
+
+        string? Text() => ((SchedulerModel)model.PageContent).Sections.Single().Cut?.AttackPercentText;
+    }
+
+    [AvaloniaFact]
     public async Task 사냥_어빌리티를_받아_두었으면_보스컷에_한_줄_적고_새로_부르지_않는다()
     {
         var store = Open();
