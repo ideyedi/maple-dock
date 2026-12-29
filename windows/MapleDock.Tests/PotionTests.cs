@@ -173,6 +173,15 @@ public class PotionTests
         Assert.Equal("숫자는 그 물약 하나만 먹었을 때 늘어나는 데미지의 20분 평균입니다. 방무는 보스마다 효과가 달라 보스 칸에만 반영합니다.", model.GainNote);
     }
 
+    /// <summary>출처는 docs/design.md 의 "보스컷"에 물약마다 적어 두었다.</summary>
+    [Fact]
+    public void 넥슨_공식_글에서_수치를_찾지_못한_물약만_따로_밝힌다()
+    {
+        var line = Assert.Single(BossCutText.PotionSource.Split(". "), line => line.Contains("넥슨 공식 글에서 수치를 찾지 못해"));
+        Assert.Equal(["VIP 버프", "고급 무기 제련"], Potion.All.Select(potion => potion.Name).Where(line.Contains));
+        Assert.Contains(line, DummyDoping.PotionSource);
+    }
+
     [Fact]
     public void 보스컷에_쓴_공격력_퍼센트가_어디서_났는지_적는다()
     {
