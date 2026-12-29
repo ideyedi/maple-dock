@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using MapleDock.Core.Models;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -8,6 +9,7 @@ namespace MapleDock.Web.Tests;
 public class WeeklyBossTests(WebApplicationFactory<Program> factory) : FragmentTests(factory)
 {
     private const string Remaining = """{"boss_contents":[{"content_name":"가","difficulty":"hard","cycle":"bossWeekly"},{"content_name":"나","difficulty":"extreme","cycle":"bossMonthly"}],"weekly_boss_clear_count":7,"weekly_boss_clear_limit_count":12}""";
+    private const string Reduced = """{"boss_contents":[{"content_name":"검은 마법사","difficulty":"hard","cycle":"bossMonthly","registration_flag":"false"}],"weekly_boss_clear_count":0,"weekly_boss_clear_limit_count":0}""";
     private const string Empty = """{"daily_contents":[],"weekly_contents":[],"boss_contents":[]}""";
 
     [Fact]
@@ -41,7 +43,33 @@ public class WeeklyBossTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.Equal([(true, false), (false, true), (false, false)], rows.Select(row => (row.Contains("data-empty"), row.Contains("data-unreadable"))));
         Assert.Contains("빈 응답이 왔습니다", rows[0]);
         Assert.Contains("받지 못했습니다", rows[1]);
-        Assert.Contains("다시 받은 것이 비어 있어 전에 받은 것을 보입니다", rows[2]);
+        Assert.Contains("다시 받은 것에 보스가 없어 전에 받은 것을 보입니다", rows[2]);
+    }
+
+    /// <summary>이번 주에 받아 둔 것이 있으면 브라우저가 빈 응답처럼 그것으로 되돌린다.</summary>
+    [Fact]
+    public async Task 줄어든_응답도_빈_응답처럼_표시한다()
+    {
+        var (_, html) = await Post("weekly-boss", Body(Schedule("2026-12-25T00:05:00Z", Reduced), Schedule("2026-12-25T00:05:00Z", Remaining)));
+        var rows = html.Split("<li ")[1..];
+        Assert.Equal([true, false], rows.Select(row => row.Contains("data-empty")));
+        Assert.Contains("이번 주의 보스를 알 수 없는 응답이 왔습니다", rows[0]);
+        Assert.DoesNotContain("data-crystals", rows[0]);
+    }
+
+    /// <summary>자료와 기대값은 데스크톱의 WeeklyCrystalsTests 와 같다.</summary>
+    [Fact]
+    public async Task 줄마다_결정의_수와_값을_적는다()
+    {
+        using var samples = JsonDocument.Parse(Fixture("weekly-crystals"));
+        var characters = samples.RootElement.GetProperty("characters").EnumerateObject().Select(character => character.Value).ToList();
+        var (_, html) = await Post("weekly-boss", Body([.. characters.Select(character => Schedule("2026-12-25T00:05:00Z", character.GetProperty("scheduler").GetRawText()))]));
+        Assert.Equal(
+            characters.Select(character => character.GetProperty("row").GetString()),
+            html.Split("<li ")[1..].Select(row => Values(row, "data-crystals=\"([^\"]*)\"").SingleOrDefault()));
+        // 지난주의 것은 적지 않는다.
+        (_, html) = await Post("weekly-boss", Body(Schedule("2026-12-23T14:59:00Z", Remaining)));
+        Assert.DoesNotContain("data-crystals", html);
     }
 
     [Fact]
@@ -75,6 +103,11 @@ public class WeeklyBossTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.Equal(WeeklyBossText.Picked(48), Text("picked").Replace("0", "48"));
         Assert.Equal(WeeklyBossText.PartlyFailed(48), Text("partly-failed-count").Replace("0", "48"));
         Assert.Equal(WeeklyBossText.Progress(48, 48), Text("progress").Replace("0", "48"));
+        Assert.Equal(WeeklyBossText.PartlyCounted(48, 48), Text("partly-counted").Replace("0", "48"));
+        Assert.Equal(WeeklyBossText.Missing(48), Text("missing").Replace("0", "48"));
+        // 브라우저가 처음에 적힌 것을 바탕으로 쓴다. crystals.test.mjs 와 같은 글이다.
+        Assert.Equal(["판매 한도는 메이플ID마다 90개", "혼자 잡았을 때의 값", "게임에 등록한 보스만"], Values(html, "total-value number\"></dd><dd class=\"secondary number\">([^<]+)<"));
+        Assert.Equal("등록한 주간 보스가 없습니다", Text("no-weekly"));
         Assert.Contains("아직 받지 않았습니다", html);
         Assert.Contains(WeeklyBossText.Caution, html);
     }

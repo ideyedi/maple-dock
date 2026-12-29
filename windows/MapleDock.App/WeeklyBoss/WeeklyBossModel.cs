@@ -81,6 +81,14 @@ internal sealed partial class WeeklyBossModel : ObservableObject
     /// <summary>고른 캐릭터의 줄. 받는 동안에는 받은 줄만 바꿔 끼운다.</summary>
     public AvaloniaList<WeeklyBossRow> Rows { get; } = [];
 
+    /// <summary>줄의 결정을 모두 더한 숫자 셋. 이번 주의 보스를 아는 캐릭터가 없으면 비운다.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<StatTile> Tiles { get; private set; } = [];
+
+    /// <summary>숫자에 들지 못한 캐릭터가 있을 때의 글. 없으면 null.</summary>
+    [ObservableProperty]
+    public partial string? PartlyCountedText { get; private set; }
+
     [ObservableProperty]
     public partial IReadOnlyList<WeeklyBossWorldTab> Worlds { get; private set; } = [];
 
@@ -287,12 +295,13 @@ internal sealed partial class WeeklyBossModel : ObservableObject
         bool IsRecent(DateTimeOffset at) => (now - at).Duration() < SnapshotLoader.UpdateInterval && GameDate.Containing(at) == GameDate.Containing(now);
     }
 
-    /// <summary>일정 탭이나 하루 한 번 갱신이 더 새것을 받았을 수 있어, 새것만 들고 있는다. 일정 탭에서 새로고침한 것이 비었어도 이번 주에 받아 둔 것은 지우지 않는다.</summary>
+    /// <summary>일정 탭이나 하루 한 번 갱신이 더 새것을 받았을 수 있어, 새것만 들고 있는다. 일정 탭에서 새로고침한 것이 비거나 줄었어도 이번 주에 받아 둔 것은 지우지 않는다.</summary>
     private void Keep(string ocid, LatestSnapshot<CharacterScheduler> saved)
     {
         // 앞선 시계로 받아 시각이 앞날인 것은 견줄 수 없어 저장된 것으로 바꾼다.
         if (schedules.TryGetValue(ocid, out var known) && known.FetchedAt >= saved.FetchedAt && known.FetchedAt <= DateTimeOffset.UtcNow) return;
-        if (known is { Value.IsEmpty: false } && saved.Value.IsEmpty && WeeklyBossStatus.IsThisWeek(known.FetchedAt, saved.FetchedAt))
+        if (known?.Value is { IsEmpty: false, IsReduced: false } && saved.Value is { IsEmpty: true } or { IsReduced: true }
+            && WeeklyBossStatus.IsThisWeek(known.FetchedAt, saved.FetchedAt))
         {
             if (attempts.GetValueOrDefault(ocid).At < saved.FetchedAt) attempts[ocid] = (WeeklyBossAttempt.Empty, saved.FetchedAt);
         }
@@ -343,6 +352,27 @@ internal sealed partial class WeeklyBossModel : ObservableObject
         {
             if (Rows[index].Character is { } character && character.Ocid == ocid) Rows[index] = Row(character, DateTimeOffset.UtcNow);
         }
+        ShowCrystals();
+    }
+
+    private void ShowCrystals()
+    {
+        List<WeeklyCrystals> counted = [.. Rows.Select(row => row.Status.Crystals).OfType<WeeklyCrystals>()];
+        Tiles = counted.Count == 0 ? [] : TilesOf(counted.Aggregate((one, other) => one + other));
+        PartlyCountedText = counted.Count < Rows.Count ? WeeklyBossText.PartlyCounted(Rows.Count, counted.Count) : null;
+    }
+
+    internal static IReadOnlyList<StatTile> TilesOf(WeeklyCrystals sum)
+    {
+        return
+        [
+            new(WeeklyBossText.ClearedTile, $"{sum.Cleared}", WeeklyBossText.ClearedNote),
+            new(WeeklyBossText.MesoTile, WeeklyBossText.MesoText(sum.Meso, sum.UnknownCleared), WeeklyBossText.MesoNote + Missing(sum.UnknownCleared)),
+            new(WeeklyBossText.LeftTile, WeeklyBossText.MesoText(sum.LeftMeso, sum.UnknownLeft),
+                sum.LeftMeso is null ? WeeklyBossText.NoWeekly : WeeklyBossText.LeftNote + Missing(sum.UnknownLeft)),
+        ];
+
+        static string Missing(int count) => count > 0 ? WeeklyBossText.Missing(count) : "";
     }
 
     /// <summary>줄과 버튼의 호출 수를 지금에 맞춘다. 저장소도 읽지 않아 보고 있는 동안 가끔 불러도 된다. 받는 동안에는 자리를 바꾸지 않고, 그사이 더 고른 것은 뒤에 붙인다.</summary>
@@ -361,6 +391,7 @@ internal sealed partial class WeeklyBossModel : ObservableObject
             Rows.Clear();
             Rows.AddRange(rows);
         }
+        ShowCrystals();
         PickedText = WeeklyBossText.Picked(rows.Count);
         var due = Due(now).Count;
         FetchText = WeeklyBossText.Fetch(due);

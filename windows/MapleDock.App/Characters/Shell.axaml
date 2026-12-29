@@ -131,7 +131,7 @@
 
     <!-- 감추기만 하고 떼지 않아야 옥션의 상태가 남는다. 분할 뷰에서도 같은 AuctionHost 를 재배치해 재사용한다. -->
     <Grid x:Name="PaneGrid" Grid.Column="1" ColumnDefinitions="*,*">
-      <ContentControl x:Name="DetailHost" Grid.Column="0" Grid.ColumnSpan="2" Content="{Binding Detail}"
+      <ContentControl x:Name="DetailHost" shared:FocusKeeper.IsGroup="True" Grid.Column="0" Grid.ColumnSpan="2" Content="{Binding Detail}"
                       IsVisible="{Binding !IsAuctionOpen}" />
       <Border x:Name="AuctionHost" Grid.Column="0" Grid.ColumnSpan="2"
               BorderBrush="{StaticResource LineBrush}" BorderThickness="0">

@@ -566,6 +566,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
     .weekly-time { grid-area: 3 / 1 / auto / -1; justify-self: start; margin-top: 4px; }
     .weekly-time:empty { display: none; }
     .weekly-choices { grid-template-columns: minmax(0, 1fr); }
+    #weekly-boss .enhancement-totals > div { width: 100%; }
 }
 
 /* 좁으면 카드를 세로로 쌓는다. 데스크톱은 양옆 여백 32px 까지 넣어 600px 로 잰다. */

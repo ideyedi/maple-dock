@@ -1,0 +1,65 @@
+{
+  "about": "주간 보스의 결정 통계. 데스크톱(WeeklyCrystalsTests.cs), 웹의 서버(WeeklyBossTests.cs), 브라우저(crystals.test.mjs)가 같은 것을 시험한다. row 는 웹의 data-crystals 이고, 없으면 세지 않는 응답이다.",
+  "characters": {
+    "셋을 잡고 둘이 남음": {"row": "3 181800000 0 646000000 0", "scheduler": {"weekly_boss_clear_count": 3, "weekly_boss_clear_limit_count": 12, "boss_contents": [
+      {"content_name": "스우", "difficulty": "hard", "cycle": "bossWeekly", "registration_flag": "true", "complete_flag": "true"},
+      {"content_name": "루시드", "difficulty": "hard", "cycle": "bossWeekly", "registration_flag": "true", "complete_flag": "true"},
+      {"content_name": "윌", "difficulty": "hard", "cycle": "bossWeekly", "registration_flag": "true", "complete_flag": "true"},
+      {"content_name": "선택받은 세렌", "difficulty": "normal", "cycle": "bossWeekly", "registration_flag": "true", "complete_flag": "false"},
+      {"content_name": "감시자 칼로스", "difficulty": "normal", "cycle": "bossWeekly", "registration_flag": "true", "complete_flag": "false"}
+    ]}},
+    "둘을 다 잡음": {"row": "2 1072000000 0 0 0", "scheduler": {"weekly_boss_clear_count": 2, "weekly_boss_clear_limit_count": 12, "boss_contents": [
+      {"content_name": "감시자 칼로스", "difficulty": "normal", "cycle": "bossWeekly", "registration_flag": "true", "complete_flag": "true"},
+      {"content_name": "카링", "difficulty": "normal", "cycle": "bossWeekly", "registration_flag": "true", "complete_flag": "true"}
+    ]}},
+    "값이 가장 큰 주간 보스": {"row": "1 5387000000 0 0 0", "scheduler": {"weekly_boss_clear_count": 1, "weekly_boss_clear_limit_count": 12, "boss_contents": [
+      {"content_name": "유피테르", "difficulty": "hard", "cycle": "bossWeekly", "registration_flag": "true", "complete_flag": "true"}
+    ]}},
+    "등록하지 않고 잡음": {"row": "1 48900000 0", "scheduler": {"weekly_boss_clear_count": 1, "weekly_boss_clear_limit_count": 12, "boss_contents": [
+      {"content_name": "스우", "difficulty": "hard", "cycle": "bossWeekly", "registration_flag": "false", "complete_flag": "true"}
+    ]}},
+    "값이 없는 보스를 잡음": {"row": "1 0 1 0 0", "scheduler": {"weekly_boss_clear_count": 1, "weekly_boss_clear_limit_count": 12, "boss_contents": [
+      {"content_name": "벨로나", "difficulty": "hard", "cycle": "bossWeekly", "registration_flag": "true", "complete_flag": "true"}
+    ]}},
+    "값이 없는 보스가 남음": {"row": "0 0 0 0 1", "scheduler": {"weekly_boss_clear_count": 0, "weekly_boss_clear_limit_count": 12, "boss_contents": [
+      {"content_name": "벨로나", "difficulty": "hard", "cycle": "bossWeekly", "registration_flag": "true", "complete_flag": "false"}
+    ]}},
+    "월간 보스는 세지 않음": {"row": "0 0 0", "scheduler": {"weekly_boss_clear_count": 0, "weekly_boss_clear_limit_count": 12, "boss_contents": [
+      {"content_name": "검은 마법사", "difficulty": "hard", "cycle": "bossMonthly", "registration_flag": "true", "complete_flag": "true"}
+    ]}},
+    "시즌 보스는 세지 않음": {"row": "0 0 0", "scheduler": {"weekly_boss_clear_count": 0, "weekly_boss_clear_limit_count": 12, "boss_contents": [
+      {"content_name": "시즌 보스 힐데", "difficulty": "normal", "cycle": "bossWeekly", "registration_flag": "true", "complete_flag": "true"}
+    ]}},
+    "두 난이도가 끝나 오고 하나만 등록": {"row": "1 48900000 0 0 0", "scheduler": {"weekly_boss_clear_count": 1, "weekly_boss_clear_limit_count": 12, "boss_contents": [
+      {"content_name": "스우", "difficulty": "normal", "cycle": "bossWeekly", "registration_flag": "false", "complete_flag": "true"},
+      {"content_name": "스우", "difficulty": "hard", "cycle": "bossWeekly", "registration_flag": "true", "complete_flag": "true"}
+    ]}},
+    "두 난이도가 끝나 오고 둘 다 등록": {"row": "1 0 1 0 0", "scheduler": {"weekly_boss_clear_count": 1, "weekly_boss_clear_limit_count": 12, "boss_contents": [
+      {"content_name": "스우", "difficulty": "normal", "cycle": "bossWeekly", "registration_flag": "true", "complete_flag": "true"},
+      {"content_name": "스우", "difficulty": "hard", "cycle": "bossWeekly", "registration_flag": "true", "complete_flag": "true"}
+    ]}},
+    "두 난이도를 등록하고 남으면 싼 것": {"row": "0 0 0 17800000 0", "scheduler": {"weekly_boss_clear_count": 0, "weekly_boss_clear_limit_count": 12, "boss_contents": [
+      {"content_name": "루시드", "difficulty": "hard", "cycle": "bossWeekly", "registration_flag": "true", "complete_flag": "false"},
+      {"content_name": "루시드", "difficulty": "normal", "cycle": "bossWeekly", "registration_flag": "true", "complete_flag": "false"}
+    ]}},
+    "상한을 채우면 남은 값이 없음": {"row": "0 0 0 0 0", "scheduler": {"weekly_boss_clear_count": 12, "weekly_boss_clear_limit_count": 12, "boss_contents": [
+      {"content_name": "스우", "difficulty": "hard", "cycle": "bossWeekly", "registration_flag": "true", "complete_flag": "false"}
+    ]}},
+    "줄어든 응답": {"row": null, "scheduler": {"weekly_boss_clear_count": 0, "weekly_boss_clear_limit_count": 0, "boss_contents": [
+      {"content_name": "검은 마법사", "difficulty": "hard", "cycle": "bossMonthly", "registration_flag": "false", "complete_flag": "false"},
+      {"content_name": "검은 마법사", "difficulty": "extreme", "cycle": "bossMonthly", "registration_flag": "false", "complete_flag": "false"}
+    ]}},
+    "빈 응답": {"row": null, "scheduler": {"weekly_boss_clear_count": null, "weekly_boss_clear_limit_count": null, "boss_contents": [
+    ]}}
+  },
+  "sums": [
+    {"of": ["셋을 잡고 둘이 남음"], "tiles": [["3", "판매 한도는 메이플ID마다 90개"], ["1억 8180만", "혼자 잡았을 때의 값"], ["6억 4600만", "게임에 등록한 보스만"]]},
+    {"of": ["셋을 잡고 둘이 남음", "둘을 다 잡음"], "tiles": [["5", "판매 한도는 메이플ID마다 90개"], ["12억 5380만", "혼자 잡았을 때의 값"], ["6억 4600만", "게임에 등록한 보스만"]]},
+    {"of": ["값이 가장 큰 주간 보스", "등록하지 않고 잡음"], "tiles": [["2", "판매 한도는 메이플ID마다 90개"], ["54억 3590만", "혼자 잡았을 때의 값"], ["0", "게임에 등록한 보스만"]]},
+    {"of": ["등록하지 않고 잡음", "셋을 잡고 둘이 남음"], "tiles": [["4", "판매 한도는 메이플ID마다 90개"], ["2억 3070만", "혼자 잡았을 때의 값"], ["6억 4600만", "게임에 등록한 보스만"]]},
+    {"of": ["등록하지 않고 잡음", "월간 보스는 세지 않음"], "tiles": [["1", "판매 한도는 메이플ID마다 90개"], ["4890만", "혼자 잡았을 때의 값"], ["-", "등록한 주간 보스가 없습니다"]]},
+    {"of": ["값이 없는 보스를 잡음", "두 난이도가 끝나 오고 둘 다 등록", "값이 없는 보스가 남음"], "tiles": [["2", "판매 한도는 메이플ID마다 90개"], ["-", "혼자 잡았을 때의 값, 2마리 빠짐"], ["-", "게임에 등록한 보스만, 1마리 빠짐"]]},
+    {"of": ["셋을 잡고 둘이 남음", "값이 없는 보스를 잡음", "값이 없는 보스가 남음"], "tiles": [["4", "판매 한도는 메이플ID마다 90개"], ["1억 8180만", "혼자 잡았을 때의 값, 1마리 빠짐"], ["6억 4600만", "게임에 등록한 보스만, 1마리 빠짐"]]},
+    {"of": ["월간 보스는 세지 않음"], "tiles": [["0", "판매 한도는 메이플ID마다 90개"], ["0", "혼자 잡았을 때의 값"], ["-", "등록한 주간 보스가 없습니다"]]}
+  ]
+}

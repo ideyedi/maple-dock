@@ -182,6 +182,23 @@ public sealed class GrowthTests(WebApplicationFactory<Program> factory) : Fragme
         Assert.Equal(new DailyRecord(Last, null, null, null, 3), record);
     }
 
+    /// <summary>자료와 기대하는 글은 데스크톱의 LevelForecastTests 와 같은 파일이다.</summary>
+    [Fact]
+    public void 다음_레벨_예상은_데스크톱과_같은_자료에서_같다()
+    {
+        using var file = JsonDocument.Parse(Fixture("level-forecast"));
+        Assert.All(file.RootElement.EnumerateArray(), item =>
+        {
+            GameDate Date(string name) => GameDate.Parse(item.GetProperty(name).GetString()!)!.Value;
+            var days = item.GetProperty("days").EnumerateArray().Index().Where(day => day.Item.ValueKind != JsonValueKind.Null).Select(day =>
+            {
+                var parts = day.Item.GetString()!.Split(' ');
+                return new { date = Date("first").AddDays(day.Index).ToString(), character_level = int.Parse(parts[0]), character_exp_rate = parts.ElementAtOrDefault(1) };
+            });
+            Assert.Equal(item.GetProperty("text").GetString(), GrowthModel.Read(Encoding.UTF8.GetBytes(Days(days)), null, Date("last")).Forecast);
+        });
+    }
+
     /// <summary>필드 하나라도 덜 남기면 그날은 저장된 30일 동안 모르는 날이 된다. day.json 의 row 는 records.test.mjs 가 브라우저의 것과 같은지 본다.</summary>
     [Fact]
     public void 줄여_저장한_하루가_원래_응답과_같은_기록을_낸다()
@@ -271,6 +288,17 @@ public sealed class GrowthTests(WebApplicationFactory<Program> factory) : Fragme
         Assert.Contains("프리셋 1</span><span class=\"growth-summary secondary number\" title=\"1010 → 1290 (최고 1290)\"", quarter);
         Assert.Equal(["전투력 추이", "레벨 · 경험치 추이", "하루 성장량"], Values(quarter, "<h3>([^<]*)</h3>"));
         Assert.Contains("aria-label=\"전투력 추이. 프리셋 1 1010 → 1290 (최고 1290), 프리셋 2 1050 → 1300 (최고 1300)\"", quarter);
+    }
+
+    [Fact]
+    public async Task 다음_레벨_예상은_어느_기간에서나_같고_예상할_수_없으면_줄이_없다()
+    {
+        // 하루 2% 씩 올라 70% 다.
+        var (_, text) = await PostDays(day => Day(day, 285, rate: $"{70 - day * 2}.000", last: Latest), count: 11);
+        Assert.Equal(Enumerable.Repeat("최근 속도면 15일쯤 뒤 Lv.286", 4), Values(text, "<p class=\"muted number\">([^<]*)</p>"));
+        (_, text) = await PostDays(day => Day(day, 285, rate: $"{70 - day * 2}.000", last: Latest), count: 7);
+        Assert.DoesNotContain("최근 속도면", text);
+        Assert.DoesNotContain("<p class=\"muted number\">", text);
     }
 
     [Fact]

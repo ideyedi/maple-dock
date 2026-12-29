@@ -1,4 +1,5 @@
 using MapleDock.Core.Models;
+using Microsoft.Data.Sqlite;
 
 namespace MapleDock.Core.Storage;
 
@@ -68,10 +69,19 @@ public sealed record EnhancementStatistics(
 }
 
 /// <param name="Star">시도하기 전의 스타포스.</param>
-public sealed record StarforceCount(int Star, int Tries, int Successes, int Destroyed);
+/// <param name="UsualSuccesses">공개된 확률로 같은 횟수를 했을 때의 성공. 확률을 모르는 시도가 섞였으면 null.</param>
+/// <param name="UsualDestroyed">공개된 확률로 같은 횟수를 했을 때의 파괴.</param>
+public sealed record StarforceCount(
+    int Star, int Tries, int Successes, int Destroyed, UsualRange? UsualSuccesses = null, UsualRange? UsualDestroyed = null);
 
 /// <param name="Source">큐브나 재설정의 종류.</param>
-public sealed record PotentialCount(string Source, int Tries, int GradeUps);
+/// <param name="Grade">쓰기 전의 등급. 모르면 빈 글자.</param>
+/// <param name="CanRise">이 등급에서 더 오를 수 있는지. 등급을 모르면 올랐는지도 알 수 없어 거짓이다.</param>
+/// <param name="Usual">공개된 확률로 같은 횟수를 했을 때의 등급 상승. 확률을 모르는 시도가 섞였으면 null.</param>
+public sealed record PotentialCount(string Source, string Grade, bool IsMiracle, bool CanRise, int Tries, int GradeUps, UsualRange? Usual = null)
+{
+    public string Name => IsMiracle ? $"{Source} · 미라클 타임" : Source;
+}
 
 /// <param name="Result">응답에 적힌 그대로.</param>
 public sealed record ResultCount(string Result, int Tries);
@@ -88,16 +98,29 @@ public sealed record DailyEnhancement(GameDate Date, int StarforceTries, int Pot
 
 /// <summary>큐브나 재설정을 쓴 장비. 캐릭터, 장비 이름, 잠재능력의 종류마다 하나다.</summary>
 /// <param name="Grade">마지막 이력의 등급. 모르면 빈 글자.</param>
-/// <param name="Stack">마지막 이력에 적힌 스택. 0 이면 스택이 없는 큐브인지 비워진 것인지 가를 수 없어 null.</param>
+/// <param name="Stack">소울을 재설정한 무기에 쌓인 횟수. 나머지는 월드에 쌓여 <see cref="GuaranteeStack"/> 에 있다. 쌓인 것이 없으면 null.</param>
 /// <param name="Tries">기간 안의 횟수.</param>
 /// <param name="LastUsed">기간 안에서 마지막으로 쓴 날.</param>
 public sealed record GearEnhancement(
     string Item, string Character, bool IsAdditional, string Grade, int? Stack, int Tries, GameDate LastUsed, bool IsSoul = false)
 {
-    public const string Note = "마지막 이력에 적힌 스택입니다. 받지 않은 날에 더 썼으면 다를 수 있습니다. 이름이 같은 장비는 가를 수 없습니다.";
+    public const string Note = "이름이 같은 장비는 가를 수 없습니다.";
 
     /// <summary>누구의 어느 잠재능력인지.</summary>
     public string Owner => $"{Character} · {(IsSoul ? "소울" : IsAdditional ? "에디셔널" : "잠재")}";
+}
+
+/// <summary>스타포스를 올린 장비. 캐릭터와 장비 이름마다 하나고, 주문서로 올린 것은 뺀다.</summary>
+/// <param name="LastStar">마지막 시도 뒤의 스타포스.</param>
+public sealed record StarforceGear(string Item, string Character, int Tries, int Destroyed, int LastStar, GameDate LastUsed);
+
+/// <summary>등급 상승 보장에 쌓은 횟수. 재설정의 종류와 등급마다 월드의 캐릭터가 함께 쌓는다.</summary>
+/// <param name="Place">월드. 캐릭터의 월드를 모르면 그 캐릭터의 이름.</param>
+/// <param name="Stack">기간 안의 마지막 이력에 적힌 횟수.</param>
+/// <param name="Guarantee">보장하는 횟수. 모르면 null.</param>
+public sealed record GuaranteeStack(string Place, string Source, string Grade, int Stack, int? Guarantee, GameDate LastUsed)
+{
+    public const string Note = "같은 월드의 캐릭터가 함께 쌓습니다. 받지 않은 날에 더 썼으면 다를 수 있습니다. 보장은 넥슨이 공개한 횟수입니다.";
 }
 
 public sealed partial class SnapshotStore
@@ -105,7 +128,6 @@ public sealed partial class SnapshotStore
     private static readonly string Soul = EnhancementKind.SoulPotential.Name();
 
     // enhancement_page 는 받은 원본이다. 하루를 다 받아야 넣으므로 0번 장이 있으면 그날은 끝난 것이다.
-    // 색인에는 셀 때 쓰는 값을 모두 넣어, 표를 읽지 않고 기간을 센다.
     private const string EnhancementTables = """
         CREATE TABLE IF NOT EXISTS enhancement_page (
             account TEXT NOT NULL, kind TEXT NOT NULL, date TEXT NOT NULL, page INTEGER NOT NULL, body BLOB NOT NULL,
@@ -114,18 +136,34 @@ public sealed partial class SnapshotStore
         CREATE TABLE IF NOT EXISTS starforce_try (
             account TEXT NOT NULL, id TEXT NOT NULL, date TEXT NOT NULL, character TEXT NOT NULL,
             before INTEGER NOT NULL, after INTEGER NOT NULL, destroyed INTEGER NOT NULL, scroll TEXT NOT NULL,
+            item TEXT, destroy_cut INTEGER, odds INTEGER,
             PRIMARY KEY (account, id)
         );
         CREATE TABLE IF NOT EXISTS potential_try (
             account TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, date TEXT NOT NULL, character TEXT NOT NULL,
             source TEXT NOT NULL, grade_up INTEGER NOT NULL,
-            time TEXT, item TEXT, additional INTEGER, grade TEXT, stack INTEGER,
+            time TEXT, item TEXT, additional INTEGER, grade TEXT, stack INTEGER, grade_before TEXT, odds INTEGER,
             PRIMARY KEY (account, kind, id)
         );
-        CREATE INDEX IF NOT EXISTS starforce_by_date ON starforce_try (account, date, character, scroll, before, after, destroyed);
         CREATE INDEX IF NOT EXISTS starforce_by_character ON starforce_try (account, character);
-        CREATE INDEX IF NOT EXISTS potential_by_date ON potential_try (account, date, character, source, grade_up);
         CREATE INDEX IF NOT EXISTS potential_by_character ON potential_try (account, character)
+        """;
+
+    /// <summary>뒤에 더한 열. 옛 파일에는 없어 요약을 다시 만들 때 더한다.</summary>
+    private static readonly (string Table, string Column, string Type)[] AddedTryColumns =
+    [
+        ("starforce_try", "item", "TEXT"), ("starforce_try", "destroy_cut", "INTEGER"), ("starforce_try", "odds", "INTEGER"),
+        ("potential_try", "time", "TEXT"), ("potential_try", "item", "TEXT"), ("potential_try", "additional", "INTEGER"), ("potential_try", "grade", "TEXT"),
+        ("potential_try", "stack", "INTEGER"), ("potential_try", "grade_before", "TEXT"), ("potential_try", "odds", "INTEGER"),
+    ];
+
+    // 셀 때 쓰는 값을 모두 넣어, 표를 읽지 않고 기간을 센다. 더한 열이 들어 있어 열보다 나중에 만든다.
+    // 이미 있는 색인에는 열을 더할 수 없어 이름을 바꿨고, 옛 이름의 것은 지운다.
+    private const string TryIndexes = """
+        DROP INDEX IF EXISTS starforce_by_date;
+        DROP INDEX IF EXISTS potential_by_date;
+        CREATE INDEX IF NOT EXISTS starforce_by_day ON starforce_try (account, date, character, scroll, before, destroy_cut, odds, after, destroyed);
+        CREATE INDEX IF NOT EXISTS potential_by_day ON potential_try (account, date, character, source, grade_before, additional, odds, grade_up)
         """;
 
     /// <param name="includesSoul">소울 잠재능력도 받는다. 본 적이 없는 응답이라, 거기서 멈춰도 나머지는 다 받도록 맨 뒤에 둔다.</param>
@@ -175,24 +213,77 @@ public sealed partial class SnapshotStore
         if (character is not null) scoped.Add(("$character", character));
         (string, object?)[] values = [.. scoped];
         return new EnhancementStatistics(
-            database.Rows(
-                $"""
-                SELECT before, COUNT(*), SUM(after > before), SUM(destroyed) FROM starforce_try
-                WHERE {scope} AND scroll = '' GROUP BY before ORDER BY before DESC
-                """,
-                row => new StarforceCount(row.GetInt32(0), row.GetInt32(1), row.GetInt32(2), row.GetInt32(3)),
-                values),
+            CountStarforce(scope, values),
             database.FirstRow($"SELECT COUNT(*) FROM starforce_try WHERE {scope} AND scroll <> ''", row => row.GetInt32(0), values),
-            database.Rows(
-                $"SELECT source, COUNT(*), SUM(grade_up) FROM potential_try WHERE {scope} GROUP BY source ORDER BY 2 DESC, source",
-                row => new PotentialCount(row.GetString(0), row.GetInt32(1), row.GetInt32(2)),
-                values),
+            CountPotential(scope, values),
             // 결과는 색인에 없다. 날짜에도 `+` 를 붙여 기본 키로 소울의 줄만 찾는다. 날짜로 찾으면 큐브의 줄까지 표에서 읽는다.
             database.Rows(
                 $"SELECT result, COUNT(*) FROM potential_try WHERE kind = '{Soul}' AND {scope.Replace("date", "+date")} AND result IS NOT NULL GROUP BY result ORDER BY 2 DESC, result",
                 row => new ResultCount(row.GetString(0), row.GetInt32(1)),
                 values));
     });
+
+    // 원본이 풀리지 않아 새 열이 빈 줄은 확률을 모르는 것으로 센다.
+    private static TryOdds OddsOf(SqliteDataReader row, int column) => (TryOdds)(row.Optional<int>(column) ?? (int)TryOdds.Unknown);
+
+    private List<StarforceCount> CountStarforce(string scope, (string, object?)[] values)
+    {
+        // 확률은 날짜와 이벤트마다 달라, 확률이 같은 것끼리 센 뒤 단계로 다시 모은다.
+        return
+        [
+            .. database.Rows(
+                $"""
+                SELECT before, date, destroy_cut, odds, COUNT(*), SUM(after > before), SUM(destroyed) FROM starforce_try
+                WHERE {scope} AND scroll = '' GROUP BY before, date, destroy_cut, odds ORDER BY before DESC
+                """,
+                row =>
+                {
+                    var (star, odds) = (row.GetInt32(0), OddsOf(row, 3));
+                    var stage = odds == TryOdds.Unknown ? null : OfficialOdds.Current.Stage(star, GameDate.Parse(row.GetString(1))!.Value);
+                    var isSure = odds == TryOdds.Sure;
+                    return (
+                        Star: star, Tries: row.GetInt32(4), Successes: row.GetInt32(5), Destroyed: row.GetInt32(6),
+                        Success: isSure && stage is not null ? 1 : stage?.Success / 100,
+                        Destruction: isSure && stage is not null ? 0 : stage?.Destroyed / 100 * (100 - row.Optional<int>(2)) / 100);
+                },
+                values)
+            .GroupBy(part => part.Star)
+            .Select(stage => new StarforceCount(
+                stage.Key, stage.Sum(part => part.Tries), stage.Sum(part => part.Successes), stage.Sum(part => part.Destroyed),
+                UsualRange.Of(stage.Select(part => (part.Success, part.Tries))), UsualRange.Of(stage.Select(part => (part.Destruction, part.Tries))))),
+        ];
+    }
+
+    private List<PotentialCount> CountPotential(string scope, (string, object?)[] values)
+    {
+        return
+        [
+            .. database.Rows(
+                $"""
+                SELECT source, date, grade_before, additional, odds, COUNT(*), SUM(grade_up) FROM potential_try
+                WHERE {scope} GROUP BY source, date, grade_before, additional, odds
+                """,
+                row =>
+                {
+                    var (source, grade, isAdditional, odds) = (row.GetString(0), row.IsDBNull(2) ? "" : row.GetString(2), row.Optional<bool>(3) ?? false, OddsOf(row, 4));
+                    var official = OfficialOdds.Current;
+                    return (
+                        Source: source, Grade: grade, IsMiracle: odds == TryOdds.Miracle, CanRise: official.CanRise(source, isAdditional, grade),
+                        Tries: row.GetInt32(5), GradeUps: row.GetInt32(6),
+                        Chance: odds is TryOdds.Unknown or TryOdds.Miracle || official.Rise(source, isAdditional, grade, GameDate.Parse(row.GetString(1))!.Value) is not { } rise
+                            ? (double?)null : odds == TryOdds.Sure ? 1 : rise);
+                },
+                values)
+            .GroupBy(part => part.Source)
+            .OrderByDescending(source => source.Sum(part => part.Tries)).ThenBy(source => source.Key, StringComparer.Ordinal)
+            .SelectMany(source => source
+                .GroupBy(part => (part.Grade, part.IsMiracle))
+                .OrderByDescending(row => Array.IndexOf(PotentialTry.Grades, row.Key.Grade)).ThenBy(row => row.Key.IsMiracle)
+                .Select(row => new PotentialCount(
+                    source.Key, row.Key.Grade, row.Key.IsMiracle, row.Any(part => part.CanRise), row.Sum(part => part.Tries), row.Sum(part => part.GradeUps),
+                    UsualRange.Of(row.Select(part => (part.Chance, part.Tries)))))),
+        ];
+    }
 
     /// <param name="character">null 이 아니면 날짜별 횟수는 그 캐릭터 것만 센다.</param>
     public Task<EnhancementBreakdown> EnhancementBreakdownAsync(
@@ -248,12 +339,60 @@ public sealed partial class SnapshotStore
             """,
             row => new GearEnhancement(
                 row.GetString(0), row.GetString(1), row.GetBoolean(2), row.GetString(3),
-                row.GetInt32(4) is > 0 and var stack ? stack : null, 0, GameDate.Parse(row.GetString(5))!.Value, row.GetBoolean(6)),
+                row.GetBoolean(6) && row.GetInt32(4) is > 0 and var stack ? stack : null, 0, GameDate.Parse(row.GetString(5))!.Value, row.GetBoolean(6)),
             [("$account", account.Ouid), ("$first", first.ToString()), ("$last", last.ToString()),
                 .. character is null ? Array.Empty<(string, object?)>() : [("$character", character)]])
             .GroupBy(gear => (gear.Item, gear.Character, gear.IsAdditional, gear.IsSoul))
             .Select(tries => tries.First() with { Tries = tries.Count() })
             .ToList();
+    });
+
+    /// <summary>마지막으로 올린 것이 가까운 장비부터.</summary>
+    /// <param name="character">null 이면 계정 전체.</param>
+    public Task<List<StarforceGear>> StarforceGearAsync(
+        AccountId account, GameDate first, GameDate last, string? character = null) => RunSummarized(Enhancements, account.Ouid, () => database.Rows(
+            // 응답은 나중에 한 것부터 오고 그 차례로 넣는다. 같은 날에서는 rowid 가 작은 것이 나중이다.
+            $"""
+            SELECT item, character, after, destroyed, date FROM starforce_try
+            WHERE account = $account AND date BETWEEN $first AND $last AND scroll = '' AND item <> ''{(character is null ? "" : " AND +character = $character")}
+            ORDER BY date DESC, rowid
+            """,
+            row => new StarforceGear(row.GetString(0), row.GetString(1), 0, row.GetInt32(3), row.GetInt32(2), GameDate.Parse(row.GetString(4))!.Value),
+            [("$account", account.Ouid), ("$first", first.ToString()), ("$last", last.ToString()),
+                .. character is null ? Array.Empty<(string, object?)>() : [("$character", character)]])
+        .GroupBy(gear => (gear.Item, gear.Character))
+        .Select(tries => tries.First() with { Tries = tries.Count(), Destroyed = tries.Sum(gear => gear.Destroyed) })
+        .ToList());
+
+    /// <summary>마지막으로 쓴 것이 가까운 것부터.</summary>
+    /// <param name="character">null 이 아니면 그 캐릭터의 월드에 쌓인 것만. 같은 월드의 다른 캐릭터가 쌓은 것도 든다.</param>
+    public Task<List<GuaranteeStack>> GuaranteeStacksAsync(
+        AccountId account, GameDate first, GameDate last, string? character = null) => RunSummarized(Enhancements, account.Ouid, () =>
+    {
+        // 이력에는 월드가 없어 목록의 이름으로 찾는다. 이름이 같은 캐릭터가 둘이면 어느 쪽인지 모른다.
+        var worlds = database.Rows("SELECT name, MIN(world) FROM character GROUP BY name HAVING COUNT(*) = 1", row => (row.GetString(0), row.GetString(1)))
+            .ToDictionary(item => item.Item1, item => item.Item2);
+        var chosen = character is null ? default : Place(character);
+        return database.Rows(
+            $"""
+            SELECT character, source, additional, grade_before, stack, grade_up, date FROM potential_try
+            WHERE account = $account AND date BETWEEN $first AND $last AND kind <> '{Soul}' AND grade_before <> ''
+            ORDER BY time DESC, rowid
+            """,
+            row => (
+                Place: Place(row.GetString(0)), Source: row.GetString(1), IsAdditional: row.GetBoolean(2), Grade: row.GetString(3),
+                Stack: row.GetInt32(4), IsGradeUp: row.GetBoolean(5), Date: GameDate.Parse(row.GetString(6))!.Value),
+            ("$account", account.Ouid), ("$first", first.ToString()), ("$last", last.ToString()))
+            .Where(use => !use.Source.Contains(OfficialOdds.PulseEnhancer) && (character is null || use.Place == chosen))
+            .GroupBy(use => (use.Place, use.Source, use.IsAdditional, use.Grade))
+            .Select(uses => uses.First())
+            // 오른 뒤에 얼마나 쌓였는지는 이력에 없다. 0 은 보장이 없는 큐브에도 온다.
+            .Where(use => !use.IsGradeUp && use.Stack > 0)
+            .Select(use => new GuaranteeStack(
+                use.Place.Name, use.Source, use.Grade, use.Stack, OfficialOdds.Current.Guarantee(use.Source, use.IsAdditional, use.Grade, use.Date), use.Date))
+            .ToList();
+
+        (string Name, bool IsWorld) Place(string name) => worlds.TryGetValue(name, out var world) ? (world, true) : (name, false);
     });
 
     internal Task SaveEnhancementsAsync(
@@ -275,7 +414,8 @@ public sealed partial class SnapshotStore
     /// </summary>
     private void CountOldTriesAgain() => database.Execute($"""
         INSERT INTO summary_pending
-        SELECT '{Enhancements}', account, date(MIN(date), '-1 day') FROM potential_try WHERE item IS NULL GROUP BY account
+        SELECT '{Enhancements}', account, date(MIN(date), '-1 day')
+        FROM (SELECT account, date FROM starforce_try WHERE item IS NULL UNION ALL SELECT account, date FROM potential_try WHERE item IS NULL) GROUP BY account
         ON CONFLICT DO UPDATE SET through = MIN(through, excluded.through)
         """);
 
@@ -291,9 +431,12 @@ public sealed partial class SnapshotStore
             SaveTries(page, AccountId.Parse(ouid)!, name, day);
         }
         // 원본에서도 장비를 알 수 없는 줄이다. 켤 때마다 다시 뽑지 않게 한다.
-        database.Execute(
-            "UPDATE potential_try SET item = '' WHERE account = $account AND item IS NULL AND date BETWEEN $first AND $last",
-            ("$account", ouid), ("$first", first), ("$last", last));
+        foreach (var table in new[] { "starforce_try", "potential_try" })
+        {
+            database.Execute(
+                $"UPDATE {table} SET item = '' WHERE account = $account AND item IS NULL AND date BETWEEN $first AND $last",
+                ("$account", ouid), ("$first", first), ("$last", last));
+        }
     }
 
     /// <summary>다음 장이 다른 날로 넘어갈 수 있어, 물어본 날의 것만 센다.</summary>
@@ -305,19 +448,20 @@ public sealed partial class SnapshotStore
 
     private void Insert(StarforceTry item, AccountId account) => database.Execute(
         """
-        INSERT OR REPLACE INTO starforce_try (account, id, date, character, before, after, destroyed, scroll)
-        VALUES ($account, $id, $date, $character, $before, $after, $destroyed, $scroll)
+        INSERT OR REPLACE INTO starforce_try (account, id, date, character, before, after, destroyed, scroll, item, destroy_cut, odds)
+        VALUES ($account, $id, $date, $character, $before, $after, $destroyed, $scroll, $item, $destroy_cut, $odds)
         """,
         ("$account", account.Ouid), ("$id", item.Id), ("$date", item.Date), ("$character", item.Character),
-        ("$before", item.Before), ("$after", item.After), ("$destroyed", item.IsDestroyed), ("$scroll", item.Scroll ?? ""));
+        ("$before", item.Before), ("$after", item.After), ("$destroyed", item.IsDestroyed), ("$scroll", item.Scroll ?? ""),
+        ("$item", item.Item), ("$destroy_cut", item.DestroyCut), ("$odds", (int)item.Odds));
 
     private void Insert(PotentialTry item, AccountId account, string kind) => database.Execute(
         """
-        INSERT OR REPLACE INTO potential_try (account, kind, id, date, character, source, grade_up, time, item, additional, grade, stack, result)
-        VALUES ($account, $kind, $id, $date, $character, $source, $grade_up, $time, $item, $additional, $grade, $stack, $result)
+        INSERT OR REPLACE INTO potential_try (account, kind, id, date, character, source, grade_up, time, item, additional, grade_before, grade, stack, odds, result)
+        VALUES ($account, $kind, $id, $date, $character, $source, $grade_up, $time, $item, $additional, $grade_before, $grade, $stack, $odds, $result)
         """,
         ("$account", account.Ouid), ("$kind", kind), ("$id", item.Id), ("$date", item.Date),
         ("$character", item.Character), ("$source", item.Source), ("$grade_up", item.IsGradeUp),
-        ("$time", item.Time), ("$item", item.Item), ("$additional", item.IsAdditional), ("$grade", item.Grade), ("$stack", item.Stack),
-        ("$result", item.UnknownResult));
+        ("$time", item.Time), ("$item", item.Item), ("$additional", item.IsAdditional), ("$grade_before", item.GradeBefore), ("$grade", item.Grade), ("$stack", item.Stack),
+        ("$odds", (int)item.Odds), ("$result", item.UnknownResult));
 }

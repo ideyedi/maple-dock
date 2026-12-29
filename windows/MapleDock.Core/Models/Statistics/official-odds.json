@@ -1,0 +1,26 @@
+{
+  "about": "공식 확률(%). 큐브와 재설정은 source 의 표 그대로다. 스타포스는 업데이트 767 의 표에, 799 에서 늘 적용된다고 한 스타캐치 상승분(성공 확률의 1.05배)을 우리가 곱한 값이고, 파괴는 성공하지 않은 몫 안의 비율을 그대로 두었다. 20성부터는 상승분을 곱한 값이 맞는지 확인하지 못해 뺐다. names 는 이름이 똑같은 것이고, contains 는 source 에 그 이름이 포함된 경우 같다고 적힌 것이다. except 가 든 이름은 견주지 않는다. since 앞의 시도는 견주지 않는다.",
+  "date": "2026-12-29",
+  "starforce": {
+    "since": "2026-03-20",
+    "source": "https://maplestory.nexon.com/News/Update/767",
+    "stages": [
+      {"star": 15, "success": 31.5, "destroyed": 2.055},
+      {"star": 16, "success": 31.5, "destroyed": 2.055},
+      {"star": 17, "success": 15.75, "destroyed": 6.74},
+      {"star": 18, "success": 15.75, "destroyed": 6.74},
+      {"star": 19, "success": 15.75, "destroyed": 8.425}
+    ]
+  },
+  "potential": [
+    {"names": ["수상한 에디셔널 큐브"], "contains": ["브론즈 에디셔널 큐브"], "since": "2026-03-20", "source": "https://maplestory.nexon.com/Guide/OtherProbability/cube/strangeAddi", "grades": [{"grade": "레어", "rise": 0.4}]},
+    {"names": ["에디셔널 큐브"], "contains": ["화이트 에디셔널 큐브"], "since": "2026-03-20", "source": "https://maplestory.nexon.com/Guide/OtherProbability/cube/addi", "grades": [{"grade": "레어", "rise": 4.7619, "guarantee": 31}, {"grade": "에픽", "rise": 1.9608, "guarantee": 76}, {"grade": "유니크", "rise": 0.7, "guarantee": 214}]},
+    {"names": ["에디셔널 잠재능력 재설정"], "since": "2026-03-20", "source": "https://maplestory.nexon.com/Guide/OtherProbability/cube/addi", "grades": [{"grade": "레어", "rise": 2.381, "guarantee": 62}, {"grade": "에픽", "rise": 0.9804, "guarantee": 152}, {"grade": "유니크", "rise": 0.7, "guarantee": 214}]},
+    {"names": ["소울 잠재능력 재설정"], "since": "2026-09-17", "source": "https://maplestory.nexon.com/Guide/OtherProbability/cube/Soulpotential", "grades": [{"grade": "레어", "rise": 1.5, "guarantee": 100}, {"grade": "에픽", "rise": 0.5875, "guarantee": 256}, {"grade": "유니크", "rise": 0.3322, "guarantee": 451}]},
+    {"names": ["잠재능력 재설정"], "contains": ["블랙 큐브"], "since": "2026-03-20", "source": "https://maplestory.nexon.com/Guide/OtherProbability/cube/black", "grades": [{"grade": "레어", "rise": 15.0000001275, "guarantee": 10}, {"grade": "에픽", "rise": 3.5, "guarantee": 42}, {"grade": "유니크", "rise": 1.4, "guarantee": 107}]},
+    {"names": ["레드 큐브"], "since": "2026-03-20", "source": "https://maplestory.nexon.com/Guide/OtherProbability/cube/red", "grades": [{"grade": "레어", "rise": 6.0000002444, "guarantee": 25}, {"grade": "에픽", "rise": 1.8, "guarantee": 83}, {"grade": "유니크", "rise": 0.3, "guarantee": 500}]},
+    {"contains": ["명장의 큐브", "골드 큐브"], "except": ["이벤트 링 전용"], "since": "2026-03-20", "source": "https://maplestory.nexon.com/Guide/OtherProbability/cube/artisan", "grades": [{"grade": "레어", "rise": 7.9994}, {"grade": "에픽", "rise": 1.6959}, {"grade": "유니크", "rise": 0.1996}]},
+    {"contains": ["장인의 큐브", "실버 큐브"], "since": "2026-03-20", "source": "https://maplestory.nexon.com/Guide/OtherProbability/cube/master", "grades": [{"grade": "레어", "rise": 4.7619}, {"grade": "에픽", "rise": 1.1858}]},
+    {"names": ["수상한 큐브"], "since": "2026-03-20", "source": "https://maplestory.nexon.com/Guide/OtherProbability/cube/strange", "grades": [{"grade": "레어", "rise": 0.9901}]}
+  ]
+}

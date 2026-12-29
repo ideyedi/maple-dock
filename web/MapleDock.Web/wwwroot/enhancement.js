@@ -1,13 +1,15 @@
 // 강화 통계 화면. 받은 이력을 브라우저가 세어, 서버가 감춰 그려 둔 표를 채운다.
 import { saveChoices } from "./choices.js";
-import { count, dayText, gearIn, grouped, keyOf, missing, namesIn, percent, periodText, receivedDays, receiveDay, recentDays, shortDay, SOUL, takeDay } from "./enhancement-history.js";
+import { count, dayText, gearIn, grouped, guaranteesIn, keyOf, missing, namesIn, percent, periodText, receivedDays, receiveDay, recentDays, shortDay, SOUL, starGearIn, takeDay, usualText } from "./enhancement-history.js";
 import { callNexon, labelOfKey, leftToday, limitText, messageOf, receiveEach } from "./nexon.js";
-import { choices } from "./picker.js";
+import { all, choices } from "./picker.js";
 
 const RATE_WIDTH = 56;
 const BAR_HEIGHT = 56;
 /** 장비별 표에서 한 번에 보이는 줄. 데스크톱의 EnhancementModel.GearPageSize 와 같다. */
 const GEAR_PAGE = 60;
+/** 줄이 많으면 끊어 보이는 표. */
+const GEAR_TABLES = ["star-gear", "gear"];
 const GRADE_CLASSES = { "레전드리": "legendary", "유니크": "unique", "에픽": "epic", "레어": "rare" };
 
 const screen = document.getElementById("enhancement");
@@ -16,7 +18,6 @@ const periods = [...screen.querySelectorAll("[data-days]")];
 const picker = part("character");
 const fetchButton = part("fetch");
 const stopButton = part("stop");
-const moreGear = part("more-gear");
 const soulChoice = part("soul");
 const progress = screen.querySelector("progress");
 
@@ -24,7 +25,9 @@ const progress = screen.querySelector("progress");
 let received = new Map();
 let period = 7;
 let character;
-let shownGear = GEAR_PAGE;
+const shownRows = {};
+/** 공식 확률표. 오기 전이나 받지 못하면 보통 범위와 보장 횟수를 비운다. */
+let odds;
 let notice = "";
 /** 마지막으로 셀 때 이력을 받을 수 있던 가장 최근 날. */
 let lastDay;
@@ -34,11 +37,34 @@ let onRejectedKey;
 
 export async function open(handlers) {
     ({ onRejectedKey } = handlers);
+    loadOdds();
     // 하루 횟수를 키마다 세어, 이름표를 알아야 오늘 어디까지 되는지 적는다.
     await labelOfKey();
     update();
     screen.querySelector("h2").focus({ preventScroll: true });
 }
+
+/** 표가 없어도 횟수는 볼 수 있어 기다리지 않는다. 받지 못했으면 다음에 열 때 다시 받는다. */
+async function loadOdds() {
+    if (odds) return;
+    try {
+        const response = await fetch(screen.dataset.odds);
+        if (!response.ok) return;
+        odds = await response.json();
+    } catch {
+        return;
+    }
+    update();
+}
+
+/** 이름이 같은 캐릭터가 둘이면 어느 쪽인지 모른다. */
+function worldOf(name) {
+    const [found, other] = all().filter(character => character.name === name);
+    return other ? undefined : found?.world;
+}
+
+const showFirstRows = () => GEAR_TABLES.forEach(name => shownRows[name] = GEAR_PAGE);
+showFirstRows();
 
 /** 키를 지웠다. 다음 키는 다른 계정일 수 있다. */
 export function clear() {
@@ -46,7 +72,7 @@ export function clear() {
     fetching = undefined;
     received = new Map();
     character = undefined;
-    shownGear = GEAR_PAGE;
+    showFirstRows();
     notice = "";
     for (const list of screen.querySelectorAll("[data-rows]")) list.replaceChildren();
     update();
@@ -98,7 +124,7 @@ function update() {
     const left = missing(received, days, choices.includesSoul);
     const names = namesIn(received);
     if (!names.includes(character)) character = undefined;
-    const stats = count(received, days, character);
+    const stats = count(received, days, character, odds);
     lastDay = days.at(-1);
 
     for (const button of periods) button.ariaPressed = Number(button.dataset.days) === period;
@@ -117,6 +143,8 @@ function update() {
     part("statistics").hidden = isEmpty;
     if (isEmpty) return;
     showStatistics(stats, days);
+    showStarGear(starGearIn(received, days, character));
+    showGuarantees(guaranteesIn(received, days, character, worldOf, odds));
     showGear(gearIn(received, days, character));
 }
 
@@ -148,7 +176,7 @@ function showStatistics({ stars, sources, characters, perDay, scrollTries, unkno
     const tiles = {
         starforce: [tries, tries > 0 ? `성공 ${grouped(successes)}회 · ${percent(successes, tries)}` : "-"],
         destroyed: [destroyed, tries > 0 ? `시도의 ${percent(destroyed, tries)}` : "-"],
-        potential: [cubes, cubes > 0 ? `등급 상승 ${grouped(gradeUps)}회 · ${percent(gradeUps, cubes)}` : "-"],
+        potential: [cubes, cubes > 0 ? `등급 상승 ${grouped(gradeUps)}회` : "-"],
         days: [perDay.size, periodText(received, days, choices.includesSoul)],
     };
     for (const [name, [value, caption]] of Object.entries(tiles)) write(screen.querySelector(`[data-tile=${name}]`), [grouped(value), caption]);
@@ -172,18 +200,23 @@ function showStatistics({ stars, sources, characters, perDay, scrollTries, unkno
     part("last-day").textContent = shortDay(days.at(-1));
 
     part("starforce-summary").textContent = `${tries}회 시도, 파괴 ${destroyed}회`;
-    fill("starforce", stars, (row, { star, tries, successes, destroyed }) => {
-        write(row, [`${star} → ${star + 1}성`, tries, successes, percent(successes, tries), destroyed]);
+    fill("starforce", stars, (row, { star, tries, successes, destroyed, usualSuccesses, usualDestroyed }) => {
+        write(row, [`${star} → ${star + 1}성`, tries, successes, usualText(usualSuccesses), percent(successes, tries), destroyed, usualText(usualDestroyed)]);
         showRate(row, successes, tries);
         dimZero(row.lastElementChild, destroyed);
+        allowBreaks(row);
     });
     part("scroll-notice").textContent = scrollTries > 0 ? `주문서나 특수 재화를 쓴 ${scrollTries}회는 표에서 뺐습니다.` : "";
 
     part("potential-summary").textContent = `${cubes}회`;
-    fill("potential", sources, (row, { source, tries, successes }) => {
-        write(row, [source, tries, successes, percent(successes, tries)]);
+    fill("potential", sources, (row, { source, grade, isMiracle, canRise, tries, successes, usual }) => {
+        write(row, [isMiracle ? `${source} · 미라클 타임` : source, canRise ? `${grade}에서` : grade, tries, canRise ? successes : "-", usualText(usual), canRise ? percent(successes, tries) : "-"]);
+        colorGrade(row, grade);
+        row.querySelector(".rate-bar").hidden = !canRise;
         showRate(row, successes, tries);
+        allowBreaks(row);
     });
+    part("usual-note").hidden = !stars.some(row => row.usualSuccesses ?? row.usualDestroyed) && !sources.some(row => row.usual);
 
     part("unknown").hidden = unknownResults.length === 0;
     part("unknown-results").textContent = unknownResults.map(({ result, tries }) => `${result} ${tries}회`).join(", ");
@@ -196,18 +229,38 @@ function showStatistics({ stars, sources, characters, perDay, scrollTries, unkno
     });
 }
 
-function showGear(gear) {
-    part("gear").hidden = gear.length === 0;
-    fill("gear", gear.slice(0, shownGear), (row, { item, character, isAdditional, isSoul, grade, stack, tries, lastUsed }) => {
-        write(row, [item, `${character} · ${isSoul ? "소울" : isAdditional ? "에디셔널" : "잠재"}`, grade, stack, tries, shortDay(lastUsed)]);
-        if (grade) row.querySelector(".grade").classList.add(GRADE_CLASSES[grade]);
+function showStarGear(gear) {
+    fillGear("star-gear", gear, (row, { item, character, tries, destroyed, lastStar, lastUsed }) => {
+        write(row, [item, character, tries, destroyed, `${lastStar}성 · ${shortDay(lastUsed)}`]);
+        dimZero(row.children[2], destroyed);
     });
-    moreGear.textContent = gear.length > shownGear ? `장비 더 보기 (${gear.length - shownGear}개 남음)` : "";
+}
+
+function showGuarantees(guarantees) {
+    part("guarantees").hidden = guarantees.length === 0;
+    fill("guarantees", guarantees, (row, { place, source, grade, stack, guarantee, lastUsed }) => {
+        write(row, [source, `${place} ·`, `${grade}에서`, stack, guarantee ?? "-", shortDay(lastUsed)]);
+        colorGrade(row, grade);
+    });
+}
+
+function showGear(gear) {
+    fillGear("gear", gear, (row, { item, character, isAdditional, isSoul, grade, stack, tries, lastUsed }) => {
+        write(row, [item, `${character} · ${isSoul ? "소울" : isAdditional ? "에디셔널" : "잠재"}`, grade, stack ? `· ${stack}번 쌓음` : "", tries, shortDay(lastUsed)]);
+        colorGrade(row, grade);
+    });
+}
+
+function fillGear(name, gear, show) {
+    const left = gear.length - shownRows[name];
+    part(name).hidden = gear.length === 0;
+    fill(name, gear.slice(0, shownRows[name]), show);
+    screen.querySelector(`[data-more=${name}]`).textContent = left > 0 ? `장비 더 보기 (${left}개 남음)` : "";
 }
 
 /** 장비별 표의 줄로 초점을 옮긴다. 그 줄이 없거나 표가 숨었으면 제목이다. */
-function focusGear(index) {
-    let row = screen.querySelector("[data-rows=gear]").children[index];
+function focusGear(name, index) {
+    let row = screen.querySelector(`[data-rows=${name}]`)?.children[index];
     if (!row?.checkVisibility()) row = screen.querySelector("h2");
     row.tabIndex = -1;
     row.focus({ preventScroll: true });
@@ -216,13 +269,18 @@ function focusGear(index) {
 /** 창으로 돌아왔을 때 받을 수 있는 가장 최근 날이 바뀌었으면 다시 센다. 넥슨은 부르지 않는다. 게임 창에서 오면 focus 만, 휴대폰에서는 visibilitychange 만 올 수 있어 둘 다 듣는다. */
 function recount() {
     if (document.hidden || screen.hidden || fetching || lastDay === recentDays(1)[0]) return;
-    const focused = document.activeElement;
-    const gearRow = [...screen.querySelector("[data-rows=gear]").children].indexOf(focused);
-    const hadFocus = screen.contains(focused);
     notice = "";
+    show();
+}
+
+/** 받은 이력으로 다시 그린다. 캐릭터 목록이 나중에 오면 이름으로 월드를 찾을 수 있다. */
+export function show() {
+    const focused = document.activeElement;
+    const list = focused.closest("[data-rows]"), row = [...list?.children ?? []].indexOf(focused);
+    const hadFocus = screen.contains(focused);
     update();
     // 줄은 새로 놓이고, 기간에서 빠진 것이 있으면 더 보기 버튼이나 통계가 숨는다.
-    if (hadFocus && !focused.checkVisibility()) focusGear(gearRow);
+    if (hadFocus && !focused.checkVisibility()) focusGear(list?.dataset.rows, row);
 }
 window.addEventListener("focus", recount);
 document.addEventListener("visibilitychange", recount);
@@ -239,28 +297,37 @@ function fill(name, items, show) {
 }
 
 const write = (box, texts) => box.querySelectorAll("[data-text]").forEach((slot, index) => slot.textContent = texts[index]);
+/** 범위가 한 줄에 들어가지 않을 때만 "~" 뒤에서 줄을 바꾼다. 막으면 글자를 키운 휴대폰에서 표가 화면을 넘는다. */
+const allowBreaks = row => row.querySelectorAll(".usual").forEach(slot => {
+    const [word, from, to] = slot.textContent.split(/[ ~]/);
+    if (!to) return;
+    const range = document.createElement("span");
+    range.append(`${from}~`, document.createElement("wbr"), to);
+    slot.replaceChildren(`${word} `, range);
+});
 const showRate = (row, count, total) => row.querySelector(".rate-bar span").style.width = `${RATE_WIDTH * count / total}px`;
+const colorGrade = (row, grade) => grade && row.querySelector(".grade").classList.add(GRADE_CLASSES[grade]);
 const dimZero = (cell, number) => cell.classList.toggle("secondary", number === 0);
 
 screen.addEventListener("click", ({ target }) => {
     if (target === fetchButton) receive();
     else if (target === stopButton) fetching?.abort();
-    else if (target === moreGear) {
-        const first = shownGear;
-        shownGear += GEAR_PAGE * 2;
+    else if (target.dataset.more) {
+        const name = target.dataset.more, first = shownRows[name];
+        shownRows[name] += GEAR_PAGE * 2;
         update();
         // 버튼이 없어지거나 저 아래로 밀리므로 새로 보인 첫 줄부터 이어 읽게 한다.
-        focusGear(first);
+        focusGear(name, first);
     } else if (target.dataset.days) {
         period = Number(target.dataset.days);
-        shownGear = GEAR_PAGE;
+        showFirstRows();
         notice = "";
         update();
     }
 });
 picker.addEventListener("change", () => {
     character = picker.selectedIndex === 0 ? undefined : picker.value;
-    shownGear = GEAR_PAGE;
+    showFirstRows();
     notice = "";
     update();
 });

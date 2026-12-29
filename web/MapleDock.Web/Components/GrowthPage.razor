@@ -34,6 +34,10 @@
                             <h3>레벨 · 경험치 추이</h3>
                             <p class="growth-summary secondary number" title="@range.LevelSummary">@range.LevelSummary</p>
                         </div>
+                        @if (Model.Forecast is { } forecast)
+                        {
+                            <p class="muted number">@forecast</p>
+                        }
                         <TrendChart Trend="Trend.Level(range.Records)" Label="@($"레벨 · 경험치 추이. {range.LevelSummary}")" />
                     </section>
                     @if (range.Growth.Count > 0)

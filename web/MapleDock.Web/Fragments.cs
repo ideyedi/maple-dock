@@ -335,7 +335,7 @@ internal static class Fragments
         var scheduler = DecodeReadable(CharacterResource.Scheduler, schedule.Scheduler, "scheduler", unreadable);
         var fetchedAt = scheduler is null ? default : KoreanTime(schedule.FetchedAt ?? throw new JsonException());
         var isUnreadable = unreadable.Count > 0;
-        return new(WeeklyBossStatus.From(scheduler, fetchedAt, now, isUnreadable ? WeeklyBossAttempt.Failed : schedule.Attempt), scheduler is { IsEmpty: true }, isUnreadable);
+        return new(WeeklyBossStatus.From(scheduler, fetchedAt, now, isUnreadable ? WeeklyBossAttempt.Failed : schedule.Attempt), scheduler is { IsEmpty: true } or { IsReduced: true }, isUnreadable);
     }
 
     /// <summary>보스컷은 넘긴 시간대 그대로 적는다. 달력의 양 끝은 시간대나 주의 시작으로 옮기면 넘친다.</summary>

@@ -107,6 +107,10 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string LevelSummary { get; private set; } = "";
 
+    /// <summary>다음 레벨까지의 예상. 고른 기간과 관계없이 모든 기록에서 셈한다.</summary>
+    [ObservableProperty]
+    public partial string? LevelForecastText { get; private set; }
+
     [ObservableProperty]
     public partial string GrowthSummary { get; private set; } = "";
 
@@ -137,6 +141,7 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
             Error = ErrorMessage.For(error);
         }
         IsRebuilding = false;
+        LevelForecastText = GrowthText.Forecast(LevelForecast.From(history, LastDay));
         ApplyRange();
         await UpdatePlanAsync();
         IsLoading = false;

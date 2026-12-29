@@ -55,6 +55,7 @@
     <DesktopAsset Include="$(DesktopAssets)Menu/auction.png" RelativePath="menu/auction.png" />
     <DesktopAsset Include="$(DesktopAssets)Potion/*.png" RelativePath="potion/%(Filename)%(Extension)" />
     <DesktopAsset Include="$(DesktopAssets)Fonts/Maplestory Bold.ttf" RelativePath="maplestory-bold.ttf" />
+    <DesktopAsset Include="$(RepositoryRoot)windows/MapleDock.Core/Models/Statistics/official-odds.json" RelativePath="official-odds.json" />
   </ItemGroup>
   <!-- wwwroot 밖의 파일은 Content 의 Link 로 이으면 로컬 실행에서 빈 응답이 나와, 리포를 뿌리로 삼아 정적 자산에 더한다. -->
   <Target Name="AddDesktopAssets" BeforeTargets="ResolveProjectStaticWebAssets" DependsOnTargets="ResolveStaticWebAssetsConfiguration">

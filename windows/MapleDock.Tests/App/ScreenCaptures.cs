@@ -229,6 +229,38 @@ public class ScreenCaptures : StoreTests
         }
     }
 
+    /// <summary>스무하루는 1%p, 마지막 이레는 2%p 씩 올라 다음 레벨을 예상하는 화면.</summary>
+    [AvaloniaTheory]
+    [InlineData(1200, 800)]
+    [InlineData(1040, 680)]
+    public async Task 다음_레벨_예상_캡처(int width, int height)
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is not { Length: > 0 } root) return;
+        var folder = Path.Combine(root, $"{width}x{height}");
+        Directory.CreateDirectory(folder);
+        var store = Open();
+        var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
+        for (var day = 0; day <= 28; day++)
+        {
+            var date = last.AddDays(day - 28);
+            await store.SaveRecordAsync(Stub.Utf8($$"""{"character_level":285,"character_exp_rate":"{{10 + day + Math.Max(day - 21, 0)}}.000"}"""), CharacterResource.Basic, "ocid-1", date);
+            await store.SaveRecordAsync(Stub.Utf8("""{"final_stat":[{"stat_name":"전투력","stat_value":"98000000"}]}"""), CharacterResource.Stat, "ocid-1", date);
+        }
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        var window = new MainWindow { DataContext = app.Main, Width = width, Height = height };
+        window.Show();
+        await Wait(() => app.Names.Any() && !app.Library.IsLoading);
+        app.Main.Selected = app.Row("시험하나");
+        var model = (CharacterModel)app.Main.Detail!;
+        await Wait(() => !model.IsRefreshing);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Growth);
+        await Settle();
+        foreach (var scroller in window.GetVisualDescendants().OfType<ScrollViewer>()) scroller.Offset = new Avalonia.Vector(0, 300);
+        await Settle();
+        Save(window, folder, "2-growth-forecast");
+        window.Close();
+    }
+
     /// <summary>보여 줄 내용이 없을 때의 안내.</summary>
     [AvaloniaFact]
     public async Task 빈_화면_캡처()
@@ -378,6 +410,8 @@ public class ScreenCaptures : StoreTests
         var folder = Path.Combine(root, $"{width}x{height}");
         Directory.CreateDirectory(folder);
         var now = DateTimeOffset.UtcNow;
+        // 오래 접속하지 않은 캐릭터에 줄어들어 오는 응답.
+        const string Reduced = """{"boss_contents":[{"content_name":"검은 마법사","difficulty":"hard","cycle":"bossMonthly","registration_flag":"false","complete_flag":"false"}],"weekly_boss_clear_count":0,"weekly_boss_clear_limit_count":0}""";
         var many = Json(7, Boss("스우", "hard"), Boss("가디언 엔젤 슬라임", "chaos"), Boss("루시드", "hard"), Boss("진 힐라", "normal"), Boss("윌", "normal"), Boss("이름이 긴 시험 보스 다", "extreme"), Boss("카링", "easy"), Boss("검은 마법사", "hard", "bossMonthly"));
         (string Name, string? Body, DateTimeOffset At)[] samples =
         [
@@ -385,6 +419,7 @@ public class ScreenCaptures : StoreTests
             ("WWWWWWWWWWWW", Json(3, Boss("루시드", "hard")), GameDate.Containing(now).BossWeekStart().Start), ("시험지난해", many, now.AddDays(-400)),
             ("시험월간만", Json(5, Boss("스우", "hard", clear: true), Boss("검은 마법사", "hard", "bossMonthly")), now), ("시험빈응답", "{}", now),
             ("시험등록없음", Json(0, Boss("스우", "hard", registered: false)), now), ("시험지난주", many, now.AddDays(-7)),
+            ("시험오래쉼", Reduced, now),
         ];
         var store = Open();
         foreach (var (index, sample) in samples.Index())
@@ -636,7 +671,7 @@ public class ScreenCaptures : StoreTests
         var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
         var id = 0;
         string Star(string date, int before, string result, string character) =>
-            $$"""{"id":"s{{id++}}","item_upgrade_result":"{{result}}","before_starforce_count":{{before}},"after_starforce_count":{{(result == "성공" ? before + 1 : result == "파괴" ? 12 : before)}},"upgrade_item":"","character_name":"{{character}}","date_create":"{{date}}T17:28:31.000+09:00"}""";
+            $$"""{"id":"s{{id++}}","target_item":"시험 모자","item_upgrade_result":"{{result}}","before_starforce_count":{{before}},"after_starforce_count":{{(result == "성공" ? before + 1 : result == "파괴" ? 12 : before)}},"upgrade_item":"","character_name":"{{character}}","date_create":"{{date}}T17:28:31.000+09:00"}""";
         string Cube(string date, string name, string old, string current, string character, string item, int stack, string side = "") =>
             $$"""{"id":"c{{id++}}","cube_type":"{{name}}","target_item":"{{item}}","upgrade_guarantee_count":{{stack}},"character_name":"{{character}}","date_create":"{{date}}T01:00:00.000+09:00","before_{{side}}potential_option":[{"value":"a","grade":"{{old}}"}],"after_{{side}}potential_option":[{"value":"b","grade":"{{current}}"}]}""";
         string Soul(string date, string result, string old, string current, int stack) =>

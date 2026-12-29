@@ -4,7 +4,7 @@ namespace MapleDock.Core.Models;
 public static class ListingText
 {
     public const string Title = "매물 추옵 계산";
-    public const string Subtitle = "경매장 매물의 추가옵션이 몇 급인지 계산합니다";
+    public const string Subtitle = "경매장 매물의 추가옵션이 몇 급인지 유저들이 쓰는 기준으로 계산합니다";
     public const string Gear = "방어구·장신구";
     public const string Weapon = "무기";
     public const string Excluded = "제논과 데몬어벤져의 장비, 제로의 무기는 계산할 수 없습니다.";

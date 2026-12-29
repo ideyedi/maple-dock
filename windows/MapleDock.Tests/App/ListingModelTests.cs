@@ -166,6 +166,9 @@ public class ListingModelTests : StoreTests
         var last = window.GetVisualDescendants().OfType<TextBox>().Last();
         Assert.Equal(card.Bounds.Width - card.Padding.Right, last.TranslatePoint(new Point(last.Bounds.Width, 0), card)!.Value.X);
 
+        // 급과 추는 게임에 없는 말이라 누구의 기준인지 함께 보인다.
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Text?.Contains("유저들이 쓰는 기준") == true);
+
         // 결과의 글이 길어져도 카드의 폭은 그대로다.
         var before = card.Bounds.Width;
         model.SelectKindCommand.Execute(true);

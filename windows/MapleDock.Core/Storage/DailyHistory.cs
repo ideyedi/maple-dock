@@ -11,7 +11,7 @@ namespace MapleDock.Core.Storage;
 /// </remarks>
 public sealed partial class SnapshotStore
 {
-    private const int SummaryVersion = 6;
+    private const int SummaryVersion = 7;
 
     private const string DailyTable = """
         CREATE TABLE IF NOT EXISTS daily (
@@ -97,10 +97,8 @@ public sealed partial class SnapshotStore
         if (database.FirstRow("PRAGMA user_version", row => row.GetInt32(0)) == SummaryVersion) return;
         database.InTransaction(() =>
         {
-            foreach (var (column, type) in new[] { ("time", "TEXT"), ("item", "TEXT"), ("additional", "INTEGER"), ("grade", "TEXT"), ("stack", "INTEGER") })
-            {
-                AddColumnIfMissing("potential_try", column, type);
-            }
+            foreach (var (table, column, type) in AddedTryColumns) AddColumnIfMissing(table, column, type);
+            database.Execute(TryIndexes);
             database.Execute("DROP TABLE daily");
             database.Execute(DailyTable);
             database.Execute("DELETE FROM summary_pending");

@@ -69,7 +69,7 @@
               <ItemsPanelTemplate><WrapPanel ItemSpacing="32" LineSpacing="14" /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="enhancement:StatTile">
+              <DataTemplate x:DataType="shared:StatTile">
                 <StackPanel Spacing="2" MinWidth="150">
                   <TextBlock Classes="secondary" FontSize="12" Text="{Binding Label}" />
                   <TextBlock Classes="number" FontSize="24" FontWeight="SemiBold" Text="{Binding Value}" />
@@ -137,7 +137,7 @@
                 <TextBlock Classes="section" Text="스타포스" />
                 <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding StarforceSummary}" />
               </shared:BaselineGrid>
-              <Grid ColumnDefinitions="*,44,44,60,44" ColumnSpacing="8">
+              <Grid ColumnDefinitions="*,32,72,60,72" ColumnSpacing="8">
                 <TextBlock Classes="secondary" FontSize="12" Text="단계" />
                 <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="시도" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="성공" HorizontalAlignment="Right" />
@@ -151,17 +151,21 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="enhancement:StarforceStatRow">
-                    <Grid ColumnDefinitions="*,44,44,60,44" ColumnSpacing="8">
+                    <Grid ColumnDefinitions="*,32,72,60,72" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="2">
                       <TextBlock Classes="number" Text="{Binding Stage}" />
                       <TextBlock Grid.Column="1" Classes="number" Text="{Binding Tries}" HorizontalAlignment="Right" />
                       <TextBlock Grid.Column="2" Classes="number" Text="{Binding Successes}" HorizontalAlignment="Right" />
-                      <StackPanel Grid.Column="3" Spacing="3">
+                      <TextBlock Grid.Row="1" Grid.Column="2" Classes="secondary number" FontSize="12" Text="{Binding UsualSuccesses}" HorizontalAlignment="Right"
+                                 IsVisible="{Binding UsualSuccesses, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <StackPanel Grid.Column="3" Grid.RowSpan="2" Spacing="3">
                         <TextBlock Classes="number" Text="{Binding Rate}" HorizontalAlignment="Right" />
                         <Border Width="56" Height="3" CornerRadius="1.5" Background="{StaticResource LineBrush}" HorizontalAlignment="Right">
                           <Border Width="{Binding RateWidth}" CornerRadius="1.5" Background="{StaticResource MapleBrush}" HorizontalAlignment="Left" />
                         </Border>
                       </StackPanel>
                       <TextBlock Grid.Column="4" Classes="number" Text="{Binding Destroyed}" Foreground="{Binding DestroyedBrush}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Row="1" Grid.Column="4" Classes="secondary number" FontSize="12" Text="{Binding UsualDestroyed}" HorizontalAlignment="Right"
+                                 IsVisible="{Binding UsualDestroyed, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -190,13 +194,22 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="enhancement:PotentialStatRow">
-                    <shared:BaselineGrid ColumnDefinitions="*,60,72,68" ColumnSpacing="8">
+                    <shared:BaselineGrid ColumnDefinitions="*,60,72,68" RowDefinitions="Auto,*" ColumnSpacing="8" RowSpacing="2">
                       <TextBlock Text="{Binding Source}" TextWrapping="Wrap" />
+                      <!-- 밑선은 첫 줄끼리만 맞춘다. 아랫줄의 글은 패널에 넣어 뺀다. -->
+                      <Panel Grid.Row="1" IsVisible="{Binding From, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <TextBlock FontSize="12" Text="{Binding From}" Foreground="{Binding Grade, Converter={x:Static shared:ThemeBrushes.GradeToText}}" />
+                      </Panel>
                       <TextBlock Grid.Column="1" Classes="number" Text="{Binding Tries}" HorizontalAlignment="Right" />
-                      <TextBlock Grid.Column="2" Classes="number" Text="{Binding GradeUps}" HorizontalAlignment="Right" />
-                      <StackPanel Grid.Column="3" Spacing="3">
+                      <!-- 종류의 이름이 두 줄이 되어도 "보통"은 횟수의 바로 아래에 둔다. -->
+                      <StackPanel Grid.Column="2" Grid.RowSpan="2" Spacing="2">
+                        <TextBlock Classes="number" Text="{Binding GradeUps}" HorizontalAlignment="Right" />
+                        <TextBlock Classes="secondary number" FontSize="12" Text="{Binding Usual}" HorizontalAlignment="Right"
+                                   IsVisible="{Binding Usual, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="3" Grid.RowSpan="2" Spacing="3">
                         <TextBlock Classes="number" Text="{Binding Rate}" HorizontalAlignment="Right" />
-                        <Border Width="56" Height="3" CornerRadius="1.5" Background="{StaticResource LineBrush}" HorizontalAlignment="Right">
+                        <Border Width="56" Height="3" CornerRadius="1.5" Background="{StaticResource LineBrush}" HorizontalAlignment="Right" IsVisible="{Binding CanRise}">
                           <Border Width="{Binding RateWidth}" CornerRadius="1.5" Background="{StaticResource MapleBrush}" HorizontalAlignment="Left" />
                         </Border>
                       </StackPanel>
@@ -209,6 +222,9 @@
             </StackPanel>
           </Border>
         </Grid>
+
+        <TextBlock x:Name="UsualNote" Classes="muted" TextWrapping="Wrap" Text="{Binding UsualNote}"
+                   IsVisible="{Binding UsualNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
         <!-- 누가 얼마나 강화했는지. 캐릭터를 골라 보아도 계정 전체를 보인다. -->
         <Border x:Name="Characters" Classes="panel" IsVisible="{Binding ShowsCharacterRows}">
@@ -239,15 +255,82 @@
           </StackPanel>
         </Border>
 
+        <Border x:Name="StarforceGear" Classes="panel" IsVisible="{Binding !!StarforceGearRows.Count}">
+          <StackPanel Spacing="14">
+            <TextBlock Classes="section" Text="장비별 스타포스" />
+            <shared:BaselineGrid ColumnDefinitions="*,40,40,108" ColumnSpacing="8">
+              <TextBlock Classes="secondary" FontSize="12" Text="장비" />
+              <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="시도" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="파괴" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="3" Classes="secondary" FontSize="12" Text="마지막 시도" HorizontalAlignment="Right" />
+            </shared:BaselineGrid>
+            <Border Height="1" Background="{StaticResource LineBrush}" />
+            <ItemsControl ItemsSource="{Binding StarforceGearRows}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="enhancement:StarforceGearRow">
+                  <shared:BaselineGrid ColumnDefinitions="*,40,40,108" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="2">
+                    <TextBlock Text="{Binding Item}" TextWrapping="Wrap" />
+                    <Panel Grid.Row="1" Grid.ColumnSpan="4">
+                      <TextBlock Classes="secondary" FontSize="12" Text="{Binding Character}" />
+                    </Panel>
+                    <TextBlock Grid.Column="1" Classes="number" Text="{Binding Tries}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="2" Classes="number" Text="{Binding Destroyed}" Foreground="{Binding DestroyedBrush}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="3" Classes="number" Text="{Binding LastTry}" HorizontalAlignment="Right" />
+                  </shared:BaselineGrid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="MoreStarforceGear" Content="{Binding MoreStarforceGearText}" Command="{Binding ShowMoreStarforceGearCommand}" HorizontalAlignment="Center"
+                    IsVisible="{Binding MoreStarforceGearText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap" Text="{x:Static storage:GearEnhancement.Note}" />
+          </StackPanel>
+        </Border>
+
+        <!-- 보장은 장비가 아니라 월드에 쌓인다. -->
+        <Border x:Name="Guarantees" Classes="panel" IsVisible="{Binding !!GuaranteeRows.Count}">
+          <StackPanel Spacing="14">
+            <TextBlock Classes="section" Text="등급 상승 보장" />
+            <shared:BaselineGrid ColumnDefinitions="*,58,40,66" ColumnSpacing="8">
+              <TextBlock Classes="secondary" FontSize="12" Text="종류" />
+              <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="쌓은 횟수" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="보장" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="3" Classes="secondary" FontSize="12" Text="마지막 사용" HorizontalAlignment="Right" />
+            </shared:BaselineGrid>
+            <Border Height="1" Background="{StaticResource LineBrush}" />
+            <ItemsControl ItemsSource="{Binding GuaranteeRows}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="enhancement:GuaranteeRow">
+                  <shared:BaselineGrid ColumnDefinitions="*,58,40,66" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="2">
+                    <TextBlock Text="{Binding Source}" TextWrapping="Wrap" />
+                    <StackPanel Grid.Row="1" Grid.ColumnSpan="4" Orientation="Horizontal" Spacing="4">
+                      <TextBlock Classes="secondary" FontSize="12" Text="{Binding Place}" />
+                      <TextBlock FontSize="12" Text="{Binding From}" Foreground="{Binding Grade, Converter={x:Static shared:ThemeBrushes.GradeToText}}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Classes="number" Text="{Binding Stack}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="2" Classes="number" Text="{Binding Guarantee}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="3" Classes="number" Text="{Binding LastUsed}" HorizontalAlignment="Right" />
+                  </shared:BaselineGrid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap" Text="{x:Static storage:GuaranteeStack.Note}" />
+          </StackPanel>
+        </Border>
+
         <!-- 어느 장비에 얼마나 썼는지. 누구의 것이고 등급이 무엇인지는 이름 아래에 적어 좁아도 칸이 모자라지 않게 한다. -->
         <Border x:Name="Gear" Classes="panel" IsVisible="{Binding !!GearRows.Count}">
           <StackPanel Spacing="14">
-            <TextBlock Classes="section" Text="장비별" />
-            <shared:BaselineGrid ColumnDefinitions="*,40,66,66" ColumnSpacing="8">
+            <TextBlock Classes="section" Text="장비별 큐브·재설정" />
+            <shared:BaselineGrid ColumnDefinitions="*,66,66" ColumnSpacing="8">
               <TextBlock Classes="secondary" FontSize="12" Text="장비" />
-              <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="스택" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="큐브·재설정" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="3" Classes="secondary" FontSize="12" Text="마지막 사용" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="큐브·재설정" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="마지막 사용" HorizontalAlignment="Right" />
             </shared:BaselineGrid>
             <Border Height="1" Background="{StaticResource LineBrush}" />
             <ItemsControl ItemsSource="{Binding GearRows}">
@@ -256,15 +339,15 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="enhancement:GearStatRow">
-                  <shared:BaselineGrid ColumnDefinitions="*,40,66,66" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="2">
+                  <shared:BaselineGrid ColumnDefinitions="*,66,66" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="2">
                     <TextBlock Text="{Binding Item}" TextWrapping="Wrap" />
-                    <StackPanel Grid.Row="1" Grid.ColumnSpan="4" Orientation="Horizontal" Spacing="8">
+                    <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="8">
                       <TextBlock Classes="secondary" FontSize="12" Text="{Binding Owner}" />
                       <TextBlock FontSize="12" Text="{Binding Grade}" Foreground="{Binding Grade, Converter={x:Static shared:ThemeBrushes.GradeToText}}" />
+                      <TextBlock Classes="secondary number" FontSize="12" Text="{Binding Stack}" IsVisible="{Binding Stack, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </StackPanel>
-                    <TextBlock Grid.Column="1" Classes="number" Text="{Binding Stack}" HorizontalAlignment="Right" />
-                    <TextBlock Grid.Column="2" Classes="number" Text="{Binding Tries}" HorizontalAlignment="Right" />
-                    <TextBlock Grid.Column="3" Classes="number" Text="{Binding LastUsed}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="1" Classes="number" Text="{Binding Tries}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="2" Classes="number" Text="{Binding LastUsed}" HorizontalAlignment="Right" />
                   </shared:BaselineGrid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
