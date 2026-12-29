@@ -253,6 +253,16 @@
   </Style>
   <!-- 흐린 글자는 카드 위에서 대비가 모자라 한 단계 밝게 쓴다. -->
   <Style Selector="Border.panel TextBlock.muted"><Setter Property="Foreground" Value="{StaticResource SecondaryBrush}" /></Style>
+  <!-- 그림의 오른쪽 아래에 겹치는 체크. -->
+  <Style Selector="Border.check">
+    <Setter Property="Width" Value="18" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Background" Value="{StaticResource MapleBrush}" />
+    <Setter Property="Margin" Value="0,0,-4,-4" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+  </Style>
   <!-- 화면 위쪽에 뜨는 알림 띠. -->
   <Style Selector="Border.banner">
     <Setter Property="Background" Value="{StaticResource MapleSoftBrush}" />

@@ -115,15 +115,15 @@ public class CharacterModelTests : StoreTests
         await model.OpenAsync();
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
         var before = Section();
-        Assert.False(before.ShowsPotions);
-        before.ShowsPotions = true;
+        Assert.False(before.Picker!.IsOpen);
+        before.Picker!.IsOpen = true;
         await store.SaveLatestAsync(Stub.Utf8(Boss), CharacterResource.Scheduler, "a", DateTimeOffset.UtcNow.AddMinutes(1));
         await model.RefreshCommand.ExecuteAsync(null);
         Assert.NotSame(before, Section());
-        Assert.True(Section().ShowsPotions);
+        Assert.True(Section().Picker!.IsOpen);
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Equipment);
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
-        Assert.True(Section().ShowsPotions);
+        Assert.True(Section().Picker!.IsOpen);
 
         SchedulerSectionModel Section() => Assert.IsType<SchedulerModel>(model.PageContent).Sections.Single(section => section.ShowsBossFilters);
     }
