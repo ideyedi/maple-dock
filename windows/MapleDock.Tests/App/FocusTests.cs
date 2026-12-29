@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App;
 using MapleDock.App.Characters;
+using MapleDock.App.Dummy;
 using MapleDock.App.Enhancement;
 using MapleDock.App.Growth;
 using MapleDock.App.News;
@@ -17,6 +18,7 @@ using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Update;
 using MapleDock.App.WeeklyBoss;
+using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 using MapleDock.Core.Storage;
 using MapleDock.Core.Update;
@@ -151,6 +153,30 @@ public class FocusTests : StoreTests
         await PressAndKeep(window, "뒤 기록");
         await Press(window, "최신 값 보기");
         await Until(() => FocusedName(window) == "개요" && !model.ShowsDayBar);
+        window.Close();
+    }
+
+    /// <summary>화면이 통째로 바뀌면 누른 버튼과 그 묶음이 함께 떨어져 나간다.</summary>
+    [AvaloniaFact]
+    public async Task 다른_화면을_여는_버튼을_누르면_열린_화면으로_초점이_간다()
+    {
+        var (app, window) = await OpenWindow();
+        await Open().SaveDummyAsync("ocid-1", new SavedDummy(new DummyEntry("12조", "2분"), Last, null));
+        app.Main.Selected = app.Main.Worlds[0];
+        await Press(window, button => button.Classes.Contains("card") && button.DataContext is CharacterCard { Item.Character.Name: "시험하나" });
+        await Until(() => app.Main.Detail is CharacterModel && FocusedName(window) == "개요");
+        var model = (CharacterModel)app.Main.Detail!;
+        await Until(() => !model.IsRefreshing && Buttons(window).Any(button => button.Name == "DpsHelpButton"));
+
+        var help = Buttons(window).Single(button => button.Name == "DpsHelpButton");
+        help.Focus(NavigationMethod.Tab);
+        Press(window, PhysicalKey.Enter);
+        await Until(() => help.Flyout!.IsOpen && Focused(window) is Button { Content: "허수딜 고치기" });
+        Press(window, PhysicalKey.Enter);
+        await Until(() => app.Main.Detail is DummyModel && FocusedName(window) == "저장");
+
+        await Press(window, "개요 보기");
+        await Until(() => app.Main.Detail is CharacterModel && FocusedName(window) == "개요");
         window.Close();
     }
 
