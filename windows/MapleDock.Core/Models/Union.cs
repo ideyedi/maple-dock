@@ -119,7 +119,8 @@ public sealed partial record UnionEffect(string Name, string Value)
 
     internal static string ReadText(JsonElement json) => json.ValueKind == JsonValueKind.String ? json.GetString()! : throw new JsonException("효과: 글자가 아닌 값");
 
-    [GeneratedRegex(@"(^|\s+)(?<value>[+-]?[0-9]+(,[0-9]{3})*(\.[0-9]+)?%?)(?=[\s,]|$)", RegexOptions.ExplicitCapture)]
+    // 공백은 이어진 것의 처음에서만 센다. 공백마다 다시 세면 긴 공백에서 제곱으로 느려진다.
+    [GeneratedRegex(@"(^|(?<!\s)\s+)(?<value>[+-]?[0-9]+(,[0-9]{3})*(\.[0-9]+)?%?)(?=[\s,]|$)", RegexOptions.ExplicitCapture)]
     private static partial Regex Number();
 }
 

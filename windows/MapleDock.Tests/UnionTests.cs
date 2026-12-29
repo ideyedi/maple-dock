@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
@@ -74,6 +75,15 @@ public class UnionTests : StoreTests
     {
         var raider = Read(CharacterResource.UnionRaider, $$"""{"union_state_stat":["{{text}}"],"union_raider_stat":[]}""");
         Assert.Equal(new UnionEffect(name, value), Assert.Single(Assert.Single(raider.Stats.Shown).Effects));
+    }
+
+    [Fact]
+    public void 공백이_길어도_금방_읽는다()
+    {
+        var body = JsonSerializer.Serialize(new { union_state_stat = new[] { $"STR{new string(' ', 300_000)}증가" }, union_raider_stat = Array.Empty<string>() });
+        var clock = Stopwatch.StartNew();
+        Assert.Single(Read(CharacterResource.UnionRaider, body).Stats.Shown);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"{clock.Elapsed}");
     }
 
     [Fact]
