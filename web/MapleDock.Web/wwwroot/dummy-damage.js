@@ -153,12 +153,15 @@ function preview(pause = PAUSE) {
 
 /** 고르는 칸은 처음 한 번만 넣는다. 그 뒤에는 초점과 그림이 남게 달라진 글만 옮긴다. */
 function showPicker(fresh) {
+    const button = "[data-act=receive]:not([hidden])", wasOnButton = document.activeElement.matches(button);
     total.textContent = fresh.dataset.total ?? "";
     if (potions) {
         const parts = fresh.querySelectorAll("[data-live]");
         for (const [index, part] of slot.querySelectorAll("[data-live]").entries()) {
             if (part.innerHTML !== parts[index].innerHTML) part.replaceChildren(...parts[index].childNodes);
         }
+        // 받고 나면 누른 버튼이 사라지거나 글이 바뀐다.
+        if (wasOnButton) (slot.querySelector(button) ?? summary).focus();
     } else {
         slot.replaceChildren(fresh);
         potions = watchPicker(fresh, readPotions, ids => {
@@ -215,8 +218,6 @@ const receiveStats = () => work(lack, async (character, signal) => {
     // 그사이 다른 캐릭터를 골랐으면 그 화면을 둔다.
     if (character.label !== chosen.label) return;
     if (failure) lack.textContent = `${failure.name === STAT ? "스탯을" : "장비를"} 받지 못했습니다. ${failure.reason}`;
-    // 다 받으면 누른 버튼이 사라진다.
-    else if (slot.contains(document.activeElement)) summary.focus();
     preview(0);
 });
 
@@ -235,7 +236,7 @@ const save = () => work(status, async (character, signal) => {
     const isSaved = saveDummy(character.label, record);
     // 그사이 다른 캐릭터를 골랐으면 그 화면을 둔다.
     if (character.label !== chosen.label) return;
-    const note = !failure ? "" : failure.name === STAT ? ` 전투력은 함께 저장하지 못했습니다. ${failure.reason}` : ` 장비를 받지 못해 공격력%는 가정한 값으로 계산했습니다. ${failure.reason}`;
+    const note = !failure ? "" : content.state ? ` 장비의 공격력%는 받지 못해 가정한 값으로 계산했습니다. ${failure.reason}` : ` 전투력은 함께 저장하지 못했습니다. ${failure.reason}`;
     status.textContent = isSaved ? `저장했습니다.${note}` : "브라우저가 저장을 막아 저장하지 못했습니다.";
     if (isSaved) {
         filledWith = JSON.stringify(record);
