@@ -2,14 +2,14 @@
 @* 노도핑으로 허수아비를 친 결과를 적어 캐릭터마다 하나 둔다. 동작은 dummy-damage.js, 셈은 DummyResult 가 한다. *@
 <section id="dummy-damage" aria-labelledby="dummy-damage-title" hidden>
     <header class="tool-head">
-        <h2 id="dummy-damage-title" tabindex="-1">허수딜 기록</h2>
-        <p class="muted">노도핑으로 잰 DPS와 도핑했을 때의 DPS</p>
+        <h2 id="dummy-damage-title" tabindex="-1">@DummyDamageText.Title</h2>
+        <p class="muted">@DummyDamageText.Subtitle</p>
     </header>
     <div class="tool-body scroll">
         <form class="panel" id="dummy-form" aria-label="전투 분석 결과" autocomplete="off">
-            <p class="secondary">무릉도장의 안개 숲 수련장에서 노도핑으로 잰 전투 분석 값을 적어 주세요. 물약과 무기 제련의 효과는 수련장에 들어가도 남습니다.</p>
+            <p class="secondary">@DummyDamageText.Guide</p>
             <div>
-                <p class="muted">수련장 설정</p>
+                <p class="muted">@DummyDamageText.SettingsLabel</p>
                 <p>@DummyDoping.Settings</p>
             </div>
             <div class="select">
@@ -17,8 +17,8 @@
                 <LineIcon Name="ChevronDownIcon" />
             </div>
             <div class="tool-fields">
-                <label class="muted"><span>총 피해량 (노도핑)</span><input class="field" data-name="damage" placeholder="1조 2345억" maxlength="40"></label>
-                <label class="muted"><span>측정 시간</span><input class="field" data-name="time" placeholder="5:40" maxlength="20"></label>
+                <label class="muted"><span>@DummyDamageText.DamageLabel</span><input class="field" data-name="damage" placeholder="@DummyDamageText.DamageExample" maxlength="@DummyDamageText.MaxDamageLength"></label>
+                <label class="muted"><span>@DummyDamageText.TimeLabel</span><input class="field" data-name="time" placeholder="@DummyDamageText.TimeExample" maxlength="@DummyDamageText.MaxTimeLength"></label>
             </div>
             <div class="tool-actions">
                 <button type="submit" class="primary" data-part="save">저장</button>
@@ -27,17 +27,17 @@
             </div>
             <p class="secondary" data-part="status" role="status"></p>
             <details>
-                <summary>설정이나 시간이 다르면</summary>
-                <p class="muted">도핑 적용 값은 이 설정에 맞춰 계산해, 다르게 쟀으면 맞지 않습니다. 시간은 흔히 5분&nbsp;40초를 잽니다. 시간이 다르면 극딜의 비중이 달라 서로 견줄 수 없습니다.</p>
+                <summary>@DummyDamageText.OtherSettings</summary>
+                <p class="muted">@DummyDamageText.OtherSettingsNote</p>
             </details>
-            <p class="muted">캐릭터마다 하나를 이 브라우저에만 저장합니다. 나중에 전투력이 달라지면 개요에서는 그만큼 고쳐 보입니다.</p>
+            <p class="muted">@DummyDamageText.Storage("이 브라우저")</p>
         </form>
         <section class="panel" aria-label="결과">
-            <p class="muted" data-part="empty">피해량과 시간을 적으면 DPS가 나옵니다.</p>
+            <p class="muted" data-part="empty">@DummyDamageText.Empty</p>
             <div data-part="result" role="status"></div>
             @* 펼쳐 두면 휴대폰에서 메뉴가 한참 아래로 밀려난다. 고르는 칸은 첫 화면이 커지지 않게 DummyResult 가 준다. *@
             <details id="dummy-potions">
-                <summary>물약 고르기 <span class="number" data-part="total"></span></summary>
+                <summary>@DummyDamageText.PotionChoice <span class="number" data-part="total"></span></summary>
                 <p class="error" data-part="lack" role="status"></p>
                 <div data-part="picker"></div>
             </details>

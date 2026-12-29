@@ -1,5 +1,7 @@
+using System.Windows.Input;
 using Avalonia.Media;
 using MapleDock.App.Shared;
+using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 
 namespace MapleDock.App.Characters;
@@ -20,6 +22,12 @@ public sealed record BannerModel
     public string? SummaryText { get; init; }
     public Uri? CharacterImage { get; init; }
 
+    /// <summary>전투력 아래의 한 줄. 최신 값에만 있다.</summary>
+    public DpsLine? Dps { get; init; }
+
+    /// <summary>그 줄의 도움말에서 허수딜 기록을 연다. 없으면 버튼을 보이지 않는다.</summary>
+    public ICommand? DummyCommand { get; init; }
+
     public bool IsFull => CombatPower is not null;
     public bool HasSummaryText => SummaryText is not null;
     public Uri? JobCard => MapleImage.JobCard(Job);
@@ -30,8 +38,8 @@ public sealed record BannerModel
     public IBrush? ShieldBrush => ThemeBrushes.Branch(MapleImage.Branch(Job));
     public bool HasShield => ShieldBrush is not null;
 
-    public static BannerModel Full(CharacterBasic basic, string note, string combatPower, string? summaryText) =>
-        From(basic, note) with { CombatPower = combatPower, SummaryText = summaryText, CharacterImage = basic.Image };
+    public static BannerModel Full(CharacterBasic basic, string note, string combatPower, string? summaryText, DpsLine? dps, ICommand? dummyCommand) =>
+        From(basic, note) with { CombatPower = combatPower, SummaryText = summaryText, CharacterImage = basic.Image, Dps = dps, DummyCommand = dummyCommand };
 
     public static BannerModel Thin(CharacterBasic basic, string note) => From(basic, note);
 

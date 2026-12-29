@@ -82,7 +82,10 @@ public class CharacterModelTests : StoreTests
             "stat" => """{"date":null,"character_class":null,"final_stat":null}""",
             _ => """{"preset_no":null,"item_equipment":null}""",
         }));
-        var model = await Model(server, Open());
+        var store = Open();
+        // 허수딜 기록이 있어도 스탯이 없으면 안내만 보인다.
+        await store.SaveDummyAsync("a", Dummy);
+        var model = await Model(server, store);
         await model.OpenAsync();
         Assert.Equal("오래 접속하지 않아 넥슨에 정보가 없는 캐릭터입니다.", model.Notice);
         Assert.Equal(new Guide("아직 불러온 정보가 없습니다"), model.PageContent);
@@ -115,15 +118,15 @@ public class CharacterModelTests : StoreTests
         await model.OpenAsync();
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
         var before = Section();
-        Assert.False(before.ShowsPotions);
-        before.ShowsPotions = true;
+        Assert.False(before.Picker!.IsOpen);
+        before.Picker!.IsOpen = true;
         await store.SaveLatestAsync(Stub.Utf8(Boss), CharacterResource.Scheduler, "a", DateTimeOffset.UtcNow.AddMinutes(1));
         await model.RefreshCommand.ExecuteAsync(null);
         Assert.NotSame(before, Section());
-        Assert.True(Section().ShowsPotions);
+        Assert.True(Section().Picker!.IsOpen);
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Equipment);
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
-        Assert.True(Section().ShowsPotions);
+        Assert.True(Section().Picker!.IsOpen);
 
         SchedulerSectionModel Section() => Assert.IsType<SchedulerModel>(model.PageContent).Sections.Single(section => section.ShowsBossFilters);
     }
@@ -1070,6 +1073,89 @@ public class CharacterModelTests : StoreTests
         Assert.Equal(260, Level(model));
     }
 
+    private static readonly SavedDummy Dummy = new(new DummyEntry("12조", "2분"), Stub.Day("2026-12-28"), new DummyState(12_345_678, 90, new DamageStats(1_500, 250, 40)));
+
+    private static DpsLine? Dps(CharacterModel model) => Assert.IsType<OverviewModel>(model.PageContent).Banner.Dps;
+
+    [AvaloniaTheory]
+    [InlineData(false), InlineData(true)]
+    public async Task 개요에_실전_예상_DPS_를_두고_허수딜_기록이_있으면_처음부터_그것을_둔다(bool isManual)
+    {
+        var store = Open();
+        await SaveAll(store, DateTimeOffset.UtcNow);
+        var server = Replying();
+        var model = await Model(server, store);
+        model.IsManual = isManual;
+        await model.OpenAsync();
+        Assert.Equal(DpsLine.Expected(12_345_678), Dps(model));
+
+        // 보는 사이에 저장하거나 지운 것은 다시 읽으면 바뀐다.
+        await store.SaveDummyAsync("a", Dummy);
+        await model.ReloadAsync();
+        Assert.StartsWith("내 허수딜 1,000억 · ", Dps(model)!.Text);
+        await store.RemoveDummyAsync("a");
+        await model.ReloadAsync();
+        Assert.StartsWith("실전 예상 DPS ", Dps(model)!.Text);
+
+        await store.SaveDummyAsync("a", Dummy);
+        var reopened = await Model(server, store);
+        reopened.IsManual = isManual;
+        var shown = Shown(reopened);
+        await reopened.OpenAsync();
+        Assert.StartsWith("내 허수딜 ", Assert.Single(shown).Banner.Dps!.Text);
+        Assert.Empty(server.Requests);
+    }
+
+    [AvaloniaTheory]
+    // 스탯만 깨졌으면 손으로 적은 값은 살린다.
+    [InlineData("state = '{'", "내 허수딜 1,000억 · "), InlineData("date = '어제'", "실전 예상 DPS "), InlineData("damage = '많이'", "실전 예상 DPS "), InlineData("time = x'FFFF'", "실전 예상 DPS ")]
+    public async Task 허수딜_기록을_읽지_못해도_개요는_열리고_알리지_않는다(string broken, string expected)
+    {
+        var store = Open();
+        await SaveAll(store, DateTimeOffset.UtcNow);
+        await store.SaveDummyAsync("a", Dummy);
+        using (var database = new SqliteDatabase(File)) database.Execute($"UPDATE dummy_damage SET {broken}");
+        var model = await Model(Replying(), store);
+        await model.OpenAsync();
+        Assert.StartsWith(expected, Dps(model)!.Text);
+        Assert.Equal(expected.StartsWith('내'), Dps(model)!.Help.Contains("잴 때의 전투력을 몰라"));
+        Assert.Null(model.Notice);
+    }
+
+    [AvaloniaFact]
+    public async Task 전투력을_읽지_못하면_허수딜_기록이_있을_때만_줄을_둔다()
+    {
+        var store = Open();
+        await SaveAll(store, DateTimeOffset.UtcNow.AddMinutes(-1));
+        await store.SaveLatestAsync(Stub.Utf8(Stub.FixtureText("stat").Replace("\"전투력\"", "\"모르는 스탯\"")), CharacterResource.Stat, "a", DateTimeOffset.UtcNow);
+        var model = await Model(Replying(), store);
+        await model.OpenAsync();
+        Assert.Null(Dps(model));
+        await store.SaveDummyAsync("a", Dummy);
+        await model.ReloadAsync();
+        Assert.StartsWith("내 허수딜 1,000억 · ", Dps(model)!.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task 다른_탭에서_물약을_바꾸면_개요의_도핑한_값도_바뀐다()
+    {
+        var store = Open();
+        await SaveAll(store, DateTimeOffset.UtcNow);
+        await store.SaveDummyAsync("a", Dummy);
+        var model = await Model(Replying(), store);
+        await model.OpenAsync();
+        var before = model.PageContent;
+        Assert.Contains("도핑 적용 ", Dps(model)!.Help);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Equipment);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        Assert.Same(before, model.PageContent);
+
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Equipment);
+        model.Settings.Potions = ["great-hero"];
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        Assert.Contains("\n도핑 적용 1,029억 (노도핑보다 +2.9%)\n", Dps(model)!.Help);
+    }
+
     [AvaloniaFact]
     public async Task 이날_보기를_오가도_옛_값이_남지_않는다()
     {
@@ -1079,12 +1165,14 @@ public class CharacterModelTests : StoreTests
         await store.SaveRecordAsync(Stub.Utf8(BasicOf(240)), CharacterResource.Basic, "a", day);
         await store.SaveRecordAsync(Stub.Fixture("stat"), CharacterResource.Stat, "a", day);
         await store.SaveRecordAsync(Stub.Utf8(FullGear), CharacterResource.ItemEquipment, "a", day);
+        await store.SaveDummyAsync("a", Dummy);
         var model = await Model(Replying(), store);
         await model.OpenAsync();
         var today = model.PageContent;
         await model.ShowDayAsync(day);
         var then = Assert.IsType<OverviewModel>(model.PageContent);
         Assert.Equal((240, false, ""), (Level(model), then.HasDiagnostics, then.Banner.Note));
+        Assert.Null(then.Banner.Dps);
 
         // 그날을 보는 사이에 온 새 값은 그날의 화면을 바꾸지 않고, 돌아오면 보인다.
         await SaveAll(store, DateTimeOffset.UtcNow.AddMinutes(-1), level: 251);
@@ -1094,6 +1182,7 @@ public class CharacterModelTests : StoreTests
         Assert.Equal(251, Level(model));
         Assert.NotSame(today, model.PageContent);
         Assert.True(Assert.IsType<OverviewModel>(model.PageContent).HasDiagnostics);
+        Assert.StartsWith("내 허수딜 ", Dps(model)!.Text);
         await model.ShowDayAsync(day);
         Assert.Equal(240, Level(model));
     }

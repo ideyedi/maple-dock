@@ -28,6 +28,31 @@ public sealed class DummyDamageTests
     [InlineData(null), InlineData(""), InlineData("0"), InlineData("0분"), InlineData("잠깐"), InlineData("1:75"), InlineData("1분 75초"), InlineData("1:5"), InlineData("-3"), InlineData("99999999999")]
     public void 못_읽는_시간은_없다(string? text) => Assert.Null(DummyDamage.ReadSeconds(text));
 
+    [Theory]
+    [InlineData("1조 2345억", "5:40", "1조 2345억 · 5분 40초"), InlineData("1조 2345억", "", "1조 2345억"), InlineData("많이", "90", "1분 30초"), InlineData("", "", null), InlineData("많이", "잠깐", null)]
+    public void 읽은_값만_한_줄로_적는다(string damage, string time, string? expected) => Assert.Equal(expected, new DummyEntry(damage, time).ReadText);
+
+    [Theory]
+    [InlineData("", "", null), InlineData(" ", " ", null), InlineData("1조", "", null), InlineData("", "2분", null), InlineData("1조", "2분", null)]
+    [InlineData("많이", "", DummyDamageModel.TotalHelp), InlineData("1조", "잠깐", DummyDamageModel.TimeHelp), InlineData("많이", "잠깐", $"{DummyDamageModel.TotalHelp}|{DummyDamageModel.TimeHelp}")]
+    // 초당 1만부터 받는다.
+    [InlineData("1199999", "2분", DummyDamageModel.TooSmall), InlineData("120만", "2분", null)]
+    public void 비우지_않은_칸만_틀린_까닭을_적는다(string damage, string time, string? expected)
+    {
+        var entry = new DummyEntry(damage, time);
+        Assert.Equal(expected?.Split('|') ?? [], entry.Problems);
+        Assert.Equal(damage.Trim().Length > 0 && time.Trim().Length > 0 && expected is null, entry.Record(State) is not null);
+        Assert.Equal(damage.Trim().Length == 0 && time.Trim().Length == 0, entry.IsBlank);
+    }
+
+    [Fact]
+    public void 앞뒤_빈칸만_다르면_같은_측정이다()
+    {
+        Assert.Equal(new DummyEntry("12조", "2분"), new DummyEntry(" 12조 ", "2분\n"));
+        Assert.NotEqual(new DummyEntry("12조", "2분"), new DummyEntry("12조", "120초"));
+        Assert.Equal(Record, new DummyEntry("12조", "2분").Record(State));
+    }
+
     /// <summary>켜져 있는 동안의 값이라, 15분짜리 세이람의 영약도 깎지 않는다.</summary>
     [Fact]
     public void 켠_물약을_노도핑에_곱한다()

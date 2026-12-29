@@ -102,6 +102,9 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     public bool HasAuction => AuctionCommand is not null;
 
+    /// <summary>허수딜 기록을 연다.</summary>
+    public System.Windows.Input.ICommand? DummyCommand { get; init; }
+
     /// <summary>일정 탭에서 고른 필터를 두는 곳.</summary>
     public AppSettings Settings { get; init; } = new();
 
@@ -209,6 +212,11 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(Overview), nameof(PageContent), nameof(Banner))]
     private partial Guide? RetryGuide { get; set; }
 
+    /// <summary>이 캐릭터의 허수딜 기록. 개요의 DPS 한 줄에만 쓴다.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Overview), nameof(PageContent))]
+    private partial SavedDummy? Dummy { get; set; }
+
     /// <summary>개요가 아닌 화면에 두는 얇은 배너. 개요는 제 배너가 있다.</summary>
     public BannerModel? Banner =>
         !HasOwnBanner && (ActiveBasic ?? Basic?.Value) is { } basic ? BannerModel.Thin(basic, Subtitle) : null;
@@ -248,8 +256,16 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 Basic?.Value, Equipment?.Value, Symbols?.Value, HexaMatrix?.Value, ExpirationItems, TodayScheduler?.Value,
                 DiagnosticItem.Missing(Equipment?.Value, Pets?.Value, Cash?.Value, Symbols?.Value, HexaMatrix?.Value, TodayScheduler?.Value, hasSchedule: !IsManual),
                 countedAt) : null,
-            Day is null ? CharacterSummaryText.Make(basic, stat, Equipment?.Value, TodayScheduler?.Value) : null)
+            Day is null ? CharacterSummaryText.Make(basic, stat, Equipment?.Value, TodayScheduler?.Value) : null,
+            Day is null ? Dps(stat) : null,
+            DummyCommand)
         : EmptyGuide;
+
+    /// <summary>허수딜 기록이 있으면 지금 전투력에 맞춘 그 값, 없으면 실전 예상 DPS.</summary>
+    private DpsLine? Dps(CharacterStat stat) =>
+        Dummy is { } dummy && dummy.Entry.Record(dummy.State) is { } record
+            ? DpsLine.Measured(record, dummy.Date, stat, Equipment?.Value, Settings.PickedPotions, GameDate.Containing(DateTimeOffset.UtcNow))
+            : DpsLine.Expected(stat.CombatPower);
 
     /// <summary>오늘 받은 일정. 일정은 날마다 새로 시작해, 지난 것으로는 남은 횟수를 말할 수 없다.</summary>
     private LatestSnapshot<CharacterScheduler>? TodayScheduler =>
@@ -285,7 +301,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>탭이 그리는 값이 언제 받은 것인지. 같으면 화면도 같다.</summary>
     private object PageKey => ActivePage switch
     {
-        CharacterPage.Overview => (Day, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Symbols?.FetchedAt, HexaMatrix?.FetchedAt, (IsManual, TodayScheduler?.FetchedAt, ExpirationKey)),
+        CharacterPage.Overview => (Day, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Symbols?.FetchedAt, HexaMatrix?.FetchedAt, (IsManual, TodayScheduler?.FetchedAt, ExpirationKey, Dummy, PotionKey)),
         CharacterPage.Equipment => (Day, Equipment?.FetchedAt),
         CharacterPage.Skills => (object?)skillsFetchedAt.Newest ?? ActivePage,
         CharacterPage.Symbols => (object?)Symbols?.FetchedAt ?? ActivePage,
@@ -295,6 +311,9 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Scheduler => (ShownScheduler?.FetchedAt, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Ability?.FetchedAt),
         _ => ActivePage,
     };
+
+    /// <summary>개요의 도움말에 쓴 켠 물약. 일정이나 허수딜에서 바꾼다. 기록이 없으면 쓰지 않는다.</summary>
+    private string? PotionKey => Dummy is null ? null : string.Join(',', Settings.PickedPotions.Select(potion => potion.Id));
 
     /// <summary>만료 목록을 만들 때 쓴 값들을 받은 시각과 남은 날을 센 날짜. 목록은 값이 올 때마다 새로 만들어져 그것만으로는 같은지 알 수 없다.</summary>
     private (DateTimeOffset?, DateTimeOffset?, DateTimeOffset?, GameDate) ExpirationKey => (Equipment?.FetchedAt, Pets?.FetchedAt, Cash?.FetchedAt, GameDate.Containing(countedAt));
@@ -697,6 +716,11 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private SavedRead BasicRead => Read(CharacterResource.Basic, value => Basic = value);
     private SavedRead StatRead => Read(CharacterResource.Stat, value => Stat = value);
     private SavedRead EquipmentRead => Read(CharacterResource.ItemEquipment, value => Equipment = value);
+    private SavedRead DummyRead => saved =>
+    {
+        var value = saved.Dummy();
+        return () => Dummy = value;
+    };
     private SavedRead SymbolsRead => Read(CharacterResource.SymbolEquipment, value => Symbols = value);
     private SavedRead AbilityRead => Read(CharacterResource.Ability, value => Ability = value);
     /// <summary>닉네임으로 추가한 캐릭터는 전에 받아 둔 것이 있어도 보이지 않는다. 읽는 사이에 계정의 캐릭터로 밝혀지기도 하므로 보일 때 가린다.</summary>
@@ -708,7 +732,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             return IsManual ? Leniently(read) : read;
         }
     }
-    private SavedRead[] SavedReads => [BasicRead, StatRead, EquipmentRead];
+    /// <summary>허수딜은 없어도 실전 예상 DPS 가 나오므로 읽지 못해도 알리지 않는다.</summary>
+    private SavedRead[] SavedReads => [BasicRead, StatRead, EquipmentRead, Leniently(DummyRead)];
     private SavedRead[] HexaReads => [Read(CharacterResource.HexaMatrix, value => HexaMatrix = value), Read(CharacterResource.HexaMatrixStat, value => HexaStat = value)];
     private SavedRead[] LoadoutReads => [Read(CharacterResource.HyperStat, value => HyperStat = value), AbilityRead, Read(CharacterResource.SetEffect, value => SetEffect = value)];
     private SavedRead[] UnionReads =>

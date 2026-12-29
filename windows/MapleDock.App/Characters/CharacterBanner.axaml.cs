@@ -46,7 +46,7 @@ public sealed partial class CharacterBanner : UserControl
         if (width <= 0) return;
 
         var text = new BannerText(UnitWidth(model.Name, NameText), UnitWidth(model.Affiliation, AffiliationText), UnitWidth(model.CombatPower ?? "", CombatPowerText),
-            model.Note.Length > 0 ? UnitWidth(Beside(model.Note), NoteText) : 0);
+            model.Note.Length > 0 ? UnitWidth(Beside(model.Note), NoteText) : 0, UnitWidth(model.Dps?.Text ?? "", DpsText));
         var face = MapleImage.JobFace(model.Job);
         var layout = model.IsFull ? BannerLayout.Full(width, text, face, body) : BannerLayout.Thin(width, text, face);
         Frame.Height = layout.Height;
@@ -58,6 +58,7 @@ public sealed partial class CharacterBanner : UserControl
         Grid.SetRow(NoteText, layout.IsNoteBelow ? 1 : 0);
         Grid.SetColumn(NoteText, layout.IsNoteBelow ? 0 : 2);
         Grid.SetColumnSpan(NoteText, layout.IsNoteBelow ? 3 : 1);
+        DpsText.FontSize = BannerLayout.DpsSize;
         if (model.IsFull) CombatPowerText.FontSize = layout.PowerSize;
 
         Illustration.IsVisible = layout.Illustration is not null;
@@ -108,6 +109,13 @@ public sealed partial class CharacterBanner : UserControl
         const double size = 100;
         var typeface = new Typeface(like.FontFamily, like.FontStyle, like.FontWeight);
         return new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, size, null).Width / size;
+    }
+
+    private void OnWriteDummy(object? sender, RoutedEventArgs e)
+    {
+        // 닫으면 버튼에 묶인 값이 비어, 명령은 배너의 것을 부른다.
+        DpsHelpButton.Flyout?.Hide();
+        (DataContext as BannerModel)?.DummyCommand?.Execute(null);
     }
 
     private async void OnCopySummary(object? sender, RoutedEventArgs e)

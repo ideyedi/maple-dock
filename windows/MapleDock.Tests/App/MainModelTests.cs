@@ -1,11 +1,15 @@
 using Avalonia.Headless.XUnit;
 using MapleDock.App.Characters;
+using MapleDock.App.Dummy;
 using MapleDock.App.Equipment;
 using MapleDock.App.Hexa;
 using MapleDock.App.History;
+using MapleDock.App.Listing;
 using MapleDock.App.Overview;
+using MapleDock.App.Potions;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
+using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 using MapleDock.Core.Storage;
 
@@ -568,6 +572,138 @@ public class MainModelTests : StoreTests
         Assert.False(settings.IsAuctionSplit);
     }
 
+    [AvaloniaFact]
+    public async Task 키가_없어도_매물의_급을_세고_넥슨을_부르지_않는다()
+    {
+        var server = Server.Fixtures();
+        var app = new TestApp(Open(), new MemoryKeyStore(), server);
+        await app.Main.OpenAsync();
+        var listing = Tool<ListingModel>(app, Destination.Listing);
+        listing.Fields[0].Text = "60";
+        Assert.NotNull(listing.Grade);
+
+        app.Main.Selected = app.PageRow(Destination.Settings);
+        Assert.Equal("60", Tool<ListingModel>(app, Destination.Listing).Fields[0].Text);
+        Assert.Empty(server.Requests);
+    }
+
+    [AvaloniaFact]
+    public async Task 도구는_숨겨_둔_캐릭터라도_보던_캐릭터를_따라간다()
+    {
+        var (app, _) = await Ready();
+        await app.Main.ToggleListedCommand.ExecuteAsync(app.Row("시험둘"));
+        app.Main.ToggleHiddenCommand.Execute(null);
+        await OpenCharacter(app, "시험둘");
+        // 은월은 STR, 먼저 열렸던 비숍은 INT 다.
+        Assert.Equal(ItemOption.Str, MainStat(Tool<ListingModel>(app, Destination.Listing)));
+        var dummy = await OpenDummy(app);
+        Assert.Equal("ocid-2", dummy.SelectedChoice?.Ocid);
+        Assert.Equal(["ocid-1", "ocid-3", "ocid-2"], dummy.Choices.Select(choice => choice.Ocid));
+    }
+
+    [AvaloniaFact]
+    public async Task 도구를_연_뒤에_목록이_와도_따라가고_고른_것은_남는다()
+    {
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures());
+        var listing = Tool<ListingModel>(app, Destination.Listing);
+        var before = MainStat(listing);
+        await app.Main.OpenAsync();
+        Assert.Equal((ItemOption.Str, ItemOption.Int), (before, MainStat(listing)));
+
+        listing.SelectMainCommand.Execute(ItemOption.Dex);
+        var dummy = await OpenDummy(app);
+        dummy.SelectedChoice = dummy.Choices.Single(choice => choice.Ocid == "ocid-3");
+        await Until(() => dummy.SaveCommand.CanExecute(null));
+        await app.Main.SyncCommand.ExecuteAsync(null);
+        await Until(() => dummy.SaveCommand.CanExecute(null));
+        Assert.Equal("ocid-3", dummy.SelectedChoice?.Ocid);
+        Assert.Equal(ItemOption.Dex, MainStat(Tool<ListingModel>(app, Destination.Listing)));
+    }
+
+    [AvaloniaFact]
+    public async Task 허수딜을_저장하고_개요를_열면_내_허수딜이고_지우면_예상으로_돌아간다()
+    {
+        var (app, _) = await Ready();
+        var model = await OpenCharacter(app, "시험하나");
+        Assert.StartsWith("실전 예상 DPS", Dps(model));
+        // 일정을 보다 떠났어도 개요 보기는 개요다.
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        var dummy = await OpenDummy(app);
+        (dummy.Damage, dummy.Time) = ("12조", "2분");
+        await dummy.SaveCommand.ExecuteAsync(null);
+        dummy.ShowOverviewCommand.Execute(null);
+        model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => Dps(model)?.StartsWith("내 허수딜", StringComparison.Ordinal) == true);
+        Assert.Equal(("ocid-1", CharacterPage.Overview), (model.Ocid, model.ActivePage));
+
+        dummy = await OpenDummy(app);
+        await dummy.RemoveCommand.ExecuteAsync(null);
+        model = await OpenCharacter(app, "시험하나");
+        await Until(() => Dps(model)?.StartsWith("실전 예상 DPS", StringComparison.Ordinal) == true);
+    }
+
+    [AvaloniaFact]
+    public async Task 허수딜을_저장하는_사이에_연_캐릭터도_저장이_끝나면_다시_읽는다()
+    {
+        using var gate = new ManualResetEventSlim();
+        var store = Open();
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), new StubTransport(address =>
+        {
+            if (address.Resource() == "item-equipment" && address.Query("ocid") == "ocid-2") gate.Wait(Cancellation);
+            return Server.Answer(address);
+        }));
+        await app.Main.OpenAsync();
+        // 받은 지 15분이 지난 것이라 저장하며 다시 받는다. 화면은 받는 동안 이것으로 열린다.
+        var yesterday = DateTimeOffset.UtcNow.AddDays(-1);
+        await store.SaveLatestAsync(Stub.Fixture("basic"), CharacterResource.Basic, "ocid-2", yesterday);
+        await store.SaveLatestAsync(Stub.Fixture("stat"), CharacterResource.Stat, "ocid-2", yesterday);
+        await store.SaveLatestAsync(Stub.Fixture("item-equipment"), CharacterResource.ItemEquipment, "ocid-2", yesterday);
+        var dummy = await OpenDummy(app);
+        dummy.SelectedChoice = dummy.Choices.Single(choice => choice.Ocid == "ocid-2");
+        await Until(() => dummy.SaveCommand.CanExecute(null));
+        (dummy.Damage, dummy.Time) = ("12조", "2분");
+        var saving = dummy.SaveCommand.ExecuteAsync(null);
+        app.Main.PickCharacterCommand.Execute("ocid-2");
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => Dps(model) is not null);
+        Assert.StartsWith("실전 예상 DPS", Dps(model));
+        Assert.False(saving.IsCompleted);
+
+        gate.Set();
+        await saving;
+        await Until(() => Dps(model)?.StartsWith("내 허수딜", StringComparison.Ordinal) == true);
+    }
+
+    [AvaloniaFact]
+    public async Task 켠_물약은_일정과_허수딜과_개요가_함께_쓴다()
+    {
+        const string boss = """{"boss_contents":[{"content_name":"스우","difficulty":"hard","cycle":"bossWeekly","registration_flag":"true"}]}""";
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(address => address.Resource() == "character-state" ? (200, boss) : Server.Answer(address)));
+        await app.Main.OpenAsync();
+        var dummy = await OpenDummy(app);
+        (dummy.Damage, dummy.Time) = ("12조", "2분");
+        await dummy.SaveCommand.ExecuteAsync(null);
+        var before = Help(await OpenCharacter(app, "시험하나"));
+
+        dummy = await OpenDummy(app);
+        dummy.Picker.PickNoneCommand.Execute(null);
+        var model = await OpenCharacter(app, "시험하나");
+        Assert.NotEqual(before, Help(model));
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        await Until(() => InSchedule(model) is not null);
+        Assert.DoesNotContain(InSchedule(model)!.Potions, potion => potion.IsOn);
+
+        InSchedule(model)!.PickCheapCommand.Execute(null);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        Assert.Equal(before, Help(model));
+        dummy = await OpenDummy(app);
+        await Until(() => dummy.Picker.Potions.Count(potion => potion.IsOn) == Potion.Cheap.Count);
+
+        static string? Help(CharacterModel model) => (model.Overview as OverviewModel)?.Banner.Dps?.Help;
+        static PotionPickerModel? InSchedule(CharacterModel model) =>
+            (model.PageContent as SchedulerModel)?.Sections.Select(section => section.Picker).FirstOrDefault(picker => picker is not null);
+    }
+
     [Theory]
     [InlineData(100, 80, true), InlineData(1800, 1000, true)]
     // 뗀 모니터에 있던 창, 제목 표시줄이 화면 위나 아래로 벗어난 창은 가운데에 다시 띄운다.
@@ -577,6 +713,32 @@ public class MainModelTests : StoreTests
         var placement = new WindowPlacement(x, y, 1200, 800, false);
         Assert.Equal(expected, placement.IsReachable([(0, 0, 1920, 1080)]));
     }
+
+    private static T Tool<T>(TestApp app, Destination destination) where T : class
+    {
+        app.Main.Selected = app.PageRow(destination);
+        return Assert.IsType<T>(app.Main.Detail);
+    }
+
+    private static async Task<DummyModel> OpenDummy(TestApp app)
+    {
+        var dummy = Tool<DummyModel>(app, Destination.DummyDamage);
+        await Until(() => dummy.SaveCommand.CanExecute(null));
+        return dummy;
+    }
+
+    private static async Task<CharacterModel> OpenCharacter(TestApp app, string name)
+    {
+        app.Main.Selected = app.Row(name);
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => model.Overview is OverviewModel && !model.IsRefreshing);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        return model;
+    }
+
+    private static ItemOption MainStat(ListingModel listing) => listing.MainStats.Single(tab => tab.IsSelected).Stat;
+
+    private static string? Dps(CharacterModel model) => (model.Overview as OverviewModel)?.Banner.Dps?.Text;
 
     private async Task<(TestApp App, StubTransport Server)> Ready()
     {

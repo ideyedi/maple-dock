@@ -32,11 +32,13 @@ public sealed class DummyInput
 
     public IReadOnlyList<Potion> PickedPotions => Potion.Of((Potions ?? []).OfType<string>());
 
+    public DummyEntry Entry => new(Damage ?? "", Time ?? "");
+
     /// <summary>셈에 쓸 스탯. 저장한 것에 공격력%가 없으면 받아 둔 장비에서 채운다. 받은 적이 없으면 null.</summary>
     /// <exception cref="JsonException">저장한 스탯이 우리가 준 것이 아니다.</exception>
     public DummyState? ReadState()
     {
-        if (State is { Power: <= 0 } or { Damage.Attack: <= 0 } or { Damage.AttackPercent.Value: not (>= 0 and <= GearAttackPercent.Most) }) throw new JsonException();
+        if (State is { IsBroken: true }) throw new JsonException();
         var received = Stat is null ? null
             : Fragments.DecodeReadable(CharacterResource.Stat, Stat, "stat", []) is { } stat ? DummyState.From(stat, Fragments.DecodeReadable(CharacterResource.ItemEquipment, Gear, "item-equipment", []))
             : new DummyState(null, null, null);
@@ -44,8 +46,5 @@ public sealed class DummyInput
     }
 
     /// <summary>적은 것이 모두 읽혔을 때만 있다.</summary>
-    public DummyDamage? Record(DummyState? state) =>
-        DummyDamage.ReadTotal(Damage) is { } total && DummyDamage.ReadSeconds(Time) is { } seconds && (double)total / seconds >= DummyDamage.LeastPerSecond
-            ? new DummyDamage(total, seconds, state)
-            : null;
+    public DummyDamage? Record(DummyState? state) => Entry.Record(state);
 }

@@ -1,8 +1,8 @@
 @* 경매장 매물의 추가옵션이 몇 급인지 계산한다. 동작은 listing.js, 셈은 ListingGrade 가 한다. *@
 <section id="listing" aria-labelledby="listing-title" hidden>
     <header class="tool-head">
-        <h2 id="listing-title" tabindex="-1">매물 추옵 계산</h2>
-        <p class="muted">경매장 매물의 추가옵션이 몇 급인지 계산합니다</p>
+        <h2 id="listing-title" tabindex="-1">@ListingText.Title</h2>
+        <p class="muted">@ListingText.Subtitle</p>
     </header>
     <div class="tool-body scroll">
         <section class="panel" aria-label="캡처">
@@ -16,15 +16,15 @@
         </section>
         <form class="panel" aria-label="추가옵션" autocomplete="off">
             <div class="choices" role="group" aria-label="주스탯">
-                @foreach (var main in Listing.MainStats)
+                @foreach (var main in AdditionalGrade.MainStats)
                 {
                     var (attack, attackName) = AdditionalGrade.AttackOf(main);
-                    <button type="button" class="choice" data-main="@Listing.NameOf(main)" data-attack="@(attack == ItemOption.MagicPower ? "magic" : "attack")" data-attack-name="@attackName">@main.ToString().ToUpperInvariant()</button>
+                    <button type="button" class="choice" data-main="@Listing.NameOf(main)" data-attack="@(attack == ItemOption.MagicPower ? "magic" : "attack")" data-attack-name="@attackName">@AdditionalGrade.StatName(main)</button>
                 }
             </div>
             <div class="choices" role="group" aria-label="장비 종류">
-                <button type="button" class="choice" data-kind="gear">방어구·장신구</button>
-                <button type="button" class="choice" data-kind="weapon">무기</button>
+                <button type="button" class="choice" data-kind="gear">@ListingText.Gear</button>
+                <button type="button" class="choice" data-kind="weapon">@ListingText.Weapon</button>
             </div>
             <div class="tool-fields" data-for="gear">
                 <label class="muted"><span>추가 <span data-main-name></span></span><input class="field" data-name="stat" inputmode="numeric" maxlength="4"></label>
@@ -37,7 +37,7 @@
                 <label class="muted"><span>추가 <span data-attack-name></span></span><input class="field" data-name="added" inputmode="numeric" maxlength="4"></label>
             </div>
             <div class="listing-result" role="status"></div>
-            <p class="muted">제논과 데몬어벤져의 장비, 제로의 무기는 계산할 수 없습니다.</p>
+            <p class="muted">@ListingText.Excluded</p>
         </form>
         @* 좁으면 급이 캡처에 밀리지 않게 칸 아래에 온다. *@
         <canvas role="img" aria-label="붙여넣은 캡처" hidden></canvas>

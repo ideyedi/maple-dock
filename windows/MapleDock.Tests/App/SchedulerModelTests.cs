@@ -9,6 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App.Hexa;
+using MapleDock.App.Potions;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.Core.Bosses;
@@ -317,7 +318,7 @@ public class SchedulerModelTests
         Assert.Equal(["세이람의 영약", "익스트림 레드·블루", "반짝이는 빨간별"], On());
         Assert.Null(settings.Potions);
 
-        section.Potions.Single(potion => potion.Name == "명예의 영약").IsOn = true;
+        section.Picker!.Potions.Single(potion => potion.Name == "명예의 영약").IsOn = true;
         Assert.Equal(["seiram", "extreme", "red-star", "honor"], settings.Potions);
         Assert.Same(section, model.Sections.Single());
         var after = Row(model, "진 힐라").Cut!.Rows;
@@ -325,19 +326,19 @@ public class SchedulerModelTests
         Assert.Contains($"필요한 전투력 {after[1].Range} (내 도핑)", Row(model, "진 힐라").Cut!.Tip);
 
         // 하나를 켜서 다른 것이 꺼지면 그 체크도 풀린다.
-        section.Potions.Single(potion => potion.Name == "반짝이는 파란별").IsOn = true;
+        section.Picker!.Potions.Single(potion => potion.Name == "반짝이는 파란별").IsOn = true;
         Assert.Equal(["세이람의 영약", "익스트림 레드·블루", "명예의 영약", "반짝이는 파란별"], On());
 
-        model.PickNoneCommand.Execute(null);
+        model.Sections.Single().Picker!.PickNoneCommand.Execute(null);
         Assert.Empty(On());
         Assert.Equal(["노도핑"], Row(model, "진 힐라").Cut!.Rows.Select(row => row.Doping));
         // 다른 캐릭터를 열어도 고른 그대로다.
-        Assert.DoesNotContain(new SchedulerModel(Bosses, Cut(Dosed), settings).Sections.Single().Potions, potion => potion.IsOn);
+        Assert.DoesNotContain(new SchedulerModel(Bosses, Cut(Dosed), settings).Sections.Single().Picker!.Potions, potion => potion.IsOn);
 
-        model.PickCheapCommand.Execute(null);
+        model.Sections.Single().Picker!.PickCheapCommand.Execute(null);
         Assert.Equal(before, Row(model, "진 힐라").Cut!.Rows);
 
-        IEnumerable<string> On() => section.Potions.Where(potion => potion.IsOn).Select(potion => potion.Name);
+        IEnumerable<string> On() => section.Picker!.Potions.Where(potion => potion.IsOn).Select(potion => potion.Name);
     }
 
     [Fact]
@@ -351,11 +352,11 @@ public class SchedulerModelTests
 
         // 저장한 것은 물약을 누를 때 고친다.
         Assert.Equal(5, settings.Potions.Count);
-        model.Sections.Single().Potions.Single(potion => potion.Name == "고급 대영웅").IsOn = false;
+        model.Sections.Single().Picker!.Potions.Single(potion => potion.Name == "고급 대영웅").IsOn = false;
         Assert.Equal(["seiram"], settings.Potions);
         Assert.Equal(["세이람의 영약"], On());
 
-        IEnumerable<string> On() => model.Sections.Single().Potions.Where(potion => potion.IsOn).Select(potion => potion.Name);
+        IEnumerable<string> On() => model.Sections.Single().Picker!.Potions.Where(potion => potion.IsOn).Select(potion => potion.Name);
     }
 
     [Theory]
@@ -371,21 +372,61 @@ public class SchedulerModelTests
         var model = new SchedulerModel(Bosses, Cut(Dosed), new AppSettings { Potions = [.. picked.Split(',')] });
         var section = model.Sections.Single();
         Press(id);
-        Assert.Equal(expected, section.PotionNotice);
+        Assert.Equal(expected, section.Picker!.Notice);
         // 다음에 누르면 지난 알림은 지운다.
         Press("honor");
-        Assert.Null(section.PotionNotice);
+        Assert.Null(section.Picker!.Notice);
         Press(id);
         Press("gold-star");
         Press("red-star");
-        Assert.NotNull(section.PotionNotice);
-        model.PickNoneCommand.Execute(null);
-        Assert.Null(section.PotionNotice);
+        Assert.NotNull(section.Picker!.Notice);
+        model.Sections.Single().Picker!.PickNoneCommand.Execute(null);
+        Assert.Null(section.Picker!.Notice);
 
         void Press(string id)
         {
-            var check = section.Potions.Single(potion => potion.Name == Potion.All.Single(potion => potion.Id == id).Name);
+            var check = section.Picker!.Potions.Single(potion => potion.Name == Potion.All.Single(potion => potion.Id == id).Name);
             check.IsOn = !check.IsOn;
+        }
+    }
+
+    [Fact]
+    public void 꺼진_알림은_누른_직후에_남고_일정을_다시_놓으면_지운다()
+    {
+        var model = new SchedulerModel(Bosses, Cut(Dosed), new AppSettings());
+        var picker = model.Sections.Single().Picker!;
+        picker.Potions.Single(potion => potion.Name == "반짝이는 파란별").IsOn = true;
+        Assert.NotNull(picker.Notice);
+        model.Update(Bosses, Cut(Dosed));
+        Assert.Same(picker, model.Sections.Single().Picker);
+        Assert.Null(picker.Notice);
+    }
+
+    [Fact]
+    public void 바뀐_것을_받은_쪽이_글을_다시_넣어도_꺼진_알림은_남는다()
+    {
+        PotionPickerModel? picker = null;
+        picker = new PotionPickerModel(new AppSettings(), "", "", () => picker!.Show(_ => null, "글", null));
+        picker.Potions.Single(potion => potion.Name == "반짝이는 파란별").IsOn = true;
+        Assert.Equal(("글", "함께 먹을 수 없어 꺼졌습니다: 반짝이는 빨간별"), (picker.Note, picker.Notice));
+    }
+
+    [Fact]
+    public void 켠_물약은_고른_차례만_저장하고_거른_것은_저장하지_않는다()
+    {
+        var file = System.IO.Path.GetTempFileName();
+        try
+        {
+            var settings = AppSettings.Load(file);
+            Assert.Equal(Potion.Cheap, settings.PickedPotions.Select(potion => potion.Id));
+            settings.Potions = ["honor", "없어진 물약"];
+            settings.Save();
+            Assert.Equal(["명예의 영약"], AppSettings.Load(file).PickedPotions.Select(potion => potion.Name));
+            Assert.DoesNotContain(nameof(AppSettings.PickedPotions), System.IO.File.ReadAllText(file));
+        }
+        finally
+        {
+            System.IO.File.Delete(file);
         }
     }
 
@@ -395,12 +436,12 @@ public class SchedulerModelTests
         var model = new SchedulerModel(Bosses, Cut(Dosed), new AppSettings());
         var before = Gains();
         Assert.Equal(Potion.All.Select(potion => Cut(Dosed).GainOf(potion)!).Select(gain => gain.IsCounted ? gain.Text : null), before);
-        var blue = model.Sections.Single().Potions.Single(potion => potion.Name == "반짝이는 파란별");
+        var blue = model.Sections.Single().Picker!.Potions.Single(potion => potion.Name == "반짝이는 파란별");
         Assert.Equal((null, "방무 20% · 보스마다 다름", "방무 20% · 보스마다 다름"), (blue.GainText, blue.Detail, blue.HelpText));
-        var honor = model.Sections.Single().Potions.Single(potion => potion.Name == "명예의 영약");
+        var honor = model.Sections.Single().Picker!.Potions.Single(potion => potion.Name == "명예의 영약");
         Assert.Equal(("공마 60", $"{honor.GainText} 공마 60"), (honor.Detail, honor.HelpText));
 
-        model.PickNoneCommand.Execute(null);
+        model.Sections.Single().Picker!.PickNoneCommand.Execute(null);
         Assert.Equal(before, Gains());
         List<string?> changed = [];
         honor.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
@@ -408,7 +449,7 @@ public class SchedulerModelTests
         Assert.NotEqual(before, Gains());
         Assert.Equal(["GainText", "Detail", "HelpText"], changed);
 
-        IReadOnlyList<string?> Gains() => [.. model.Sections.Single().Potions.Select(potion => potion.GainText)];
+        IReadOnlyList<string?> Gains() => [.. model.Sections.Single().Picker!.Potions.Select(potion => potion.GainText)];
     }
 
     [Fact]
@@ -420,7 +461,7 @@ public class SchedulerModelTests
         var model = new SchedulerModel(Bosses, Cut(state), new AppSettings());
         model.SelectBossFilterCommand.Execute(BossFilter.WorthTrying);
         Assert.Contains("진 힐라", Shown());
-        model.PickNoneCommand.Execute(null);
+        model.Sections.Single().Picker!.PickNoneCommand.Execute(null);
         Assert.DoesNotContain("진 힐라", Shown());
 
         IEnumerable<string> Shown() => model.Sections.Single().Entries.Select(row => row.FullName);
@@ -742,7 +783,7 @@ public class SchedulerModelTests
     private static SchedulerModel Unfolded()
     {
         var model = New(Bosses, Cut(Dosed));
-        model.Sections.Single().ShowsPotions = true;
+        model.Sections.Single().Picker!.IsOpen = true;
         return model;
     }
 

@@ -1,3 +1,4 @@
+@using MapleDock.Core.Bosses
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -43,8 +44,8 @@
             <button type="button" id="open-news" class="row"><img src="@Assets["menu/news.png"]" alt="" width="22" height="22" loading="lazy">소식</button>
             <button type="button" id="open-weekly-boss" class="row"><img src="@Assets["menu/weekly-boss.png"]" alt="" width="22" height="22" loading="lazy">@WeeklyBossText.Title</button>
             <button type="button" id="open-enhancement" class="row"><img src="@Assets["menu/enhancement.png"]" alt="" width="22" height="22" loading="lazy">강화 통계</button>
-            <button type="button" id="open-listing" class="row" data-keyless><img src="@Assets["menu/equipment.png"]" alt="" width="22" height="22" loading="lazy">매물 추옵 계산</button>
-            <button type="button" id="open-dummy-damage" class="row"><img src="@Assets["menu/skills.png"]" alt="" width="22" height="22" loading="lazy">허수딜 기록</button>
+            <button type="button" id="open-listing" class="row" data-keyless><img src="@Assets["menu/equipment.png"]" alt="" width="22" height="22" loading="lazy">@ListingText.Title</button>
+            <button type="button" id="open-dummy-damage" class="row"><img src="@Assets["menu/skills.png"]" alt="" width="22" height="22" loading="lazy">@DummyDamageText.Title</button>
             @* 다른 사이트 안에 띄울 수 없는 곳이라 새 탭으로 연다. *@
             <a class="button row" id="open-auction" data-keyless href="https://auction.maplestory.nexon.com/" target="_blank" rel="noopener noreferrer" title="새 탭에서 열립니다" aria-label="웹 옥션, 새 탭에서 열기"><img src="@Assets["menu/auction.png"]" alt="" width="22" height="22" loading="lazy">웹 옥션</a>
             <button type="button" id="forget-key" class="row"><LineIcon Name="LockIcon" />키 지우기</button>

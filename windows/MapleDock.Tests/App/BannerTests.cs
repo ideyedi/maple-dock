@@ -11,6 +11,9 @@ public class BannerTests
     private static readonly BannerText Long = new(10, 15, 9.6);
     // " · 12월 23일 16:54 조회" 쯤이다.
     private const double Note = 10;
+    // "실전 예상 DPS 약 130억~170억" 과 "내 허수딜 10.37조 · 2025년 12월 28일 측정" 쯤이다.
+    private const double Dps = 13;
+    private const double LongDps = 17.4;
     // 발은 300×300 원본의 200번째 줄에 있다.
     private static readonly PixelRect Body = new(120, 120, 60, 80);
     // 칼을 왼쪽 아래로 늘어뜨린 캐릭터. 칼끝이 발보다 아래에 있다.
@@ -49,7 +52,7 @@ public class BannerTests
     [InlineData(1300)]
     public void 일러스트는_글자와_겹치지_않거나_위아래로_나뉜다(double width)
     {
-        foreach (var text in new[] { Short, Long, Short with { Note = Note }, Long with { Note = Note } })
+        foreach (var text in new[] { Short, Long, Short with { Note = Note }, Long with { Note = Note }, Short with { Dps = LongDps }, Long with { Note = Note, Dps = LongDps } })
         {
             var layout = BannerLayout.Full(width, text, Face, Body);
             Assert.True(layout.IsStacked || layout.Illustration!.Value.Left >= layout.TextRight);
@@ -74,6 +77,30 @@ public class BannerTests
         // 시각을 적느라 내 캐릭터가 사라지거나 위아래로 나뉘지 않는다.
         Assert.Equal((before.Character is null, before.IsStacked), (layout.Character is null, layout.IsStacked));
         Assert.Equal((false, BannerLayout.FullHeight), (before.IsNoteBelow, before.Height));
+    }
+
+    /// <summary>위아래로 나뉘면 글자가 얼굴 아래에 쌓여, 높이지 않으면 얼굴에 붙는다.</summary>
+    [Theory]
+    [InlineData(368), InlineData(479), InlineData(520), InlineData(600), InlineData(768), InlineData(1300)]
+    public void DPS_한_줄은_위아래로_나뉠_때만_배너를_높인다(double width)
+    {
+        foreach (var note in new[] { 0, Note })
+        {
+            var layout = BannerLayout.Full(width, Short with { Note = note, Dps = Dps }, Face, Body);
+            Assert.Equal(width < 480, layout.IsStacked);
+            Assert.Equal(!layout.IsStacked ? 250 : note > 0 ? 292 : 272, layout.Height);
+        }
+    }
+
+    [Fact]
+    public void 전투력보다_긴_DPS_줄도_내_캐릭터와_겹치지_않는다()
+    {
+        var text = new BannerText(3, 10, 4, Dps: LongDps);
+        var layout = BannerLayout.Full(1000, text, Face, Body);
+
+        // 물음표까지 센 폭이다.
+        Assert.Equal(layout.TextMargin.Left + LongDps * BannerLayout.DpsSize + 26, layout.TextRight, 0.01);
+        Assert.True(layout.Character!.Value.Left > layout.TextRight);
     }
 
     [Fact]
@@ -136,9 +163,9 @@ public class BannerTests
             var thin = BannerLayout.Thin(width, Short, face);
             if (thin.Illustration is { } small) Assert.Equal(BannerLayout.ThinHeight / 2, small.Y + face.Y * small.Height, 0.01);
 
-            foreach (var body in new[] { Body, Sword })
+            foreach (var (body, text) in new[] { (Body, Short), (Sword, Short), (Body, Short with { Note = Note, Dps = Dps }), (Sword, Short with { Dps = LongDps }) })
             {
-                var layout = BannerLayout.Full(width, Short, face, body);
+                var layout = BannerLayout.Full(width, text, face, body);
                 var picture = layout.Illustration!.Value;
                 var center = picture.X + face.X * picture.Width;
                 Assert.InRange(center, 0, width - 0.1 * picture.Width);

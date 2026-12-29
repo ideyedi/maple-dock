@@ -1,19 +1,18 @@
 @using System.Text.Json
 @using MapleDock.Core.Bosses
 @{
-    var (total, seconds) = (DummyDamage.ReadTotal(Input.Damage), DummyDamage.ReadSeconds(Input.Time));
     var doping = new DummyDoping(Input.PickedPotions, State);
 }
 @* dummy-damage.js 가 data-ready 를 보고 저장하고, data-state 를 기록에 함께 둔다. *@
 <div class="dummy-result" data-ready="@(Record is not null)" data-state="@(State is null ? null : JsonSerializer.Serialize(State, JsonSerializerOptions.Web))">
-    @if (total is not null || seconds is not null)
+    @if (Input.Entry.ReadText is { } read)
     {
-        <p class="secondary number">@string.Join(" · ", new[] { total?.ToKoreanGrouped(), seconds is { } time ? DummyDamageModel.TimeText(time) : null }.OfType<string>())</p>
+        <p class="secondary number">@read</p>
     }
     @if (Record is not null)
     {
         <div>
-            <p class="secondary">노도핑 DPS</p>
+            <p class="secondary">@DummyDamageText.PerSecondLabel</p>
             <p class="dummy-amount number">@(new DummyDamageModel(Record).PerSecondText)</p>
         </div>
         @if (doping.Text(Record.PerSecond) is { } text)
@@ -25,12 +24,7 @@
             <p class="secondary number">@note</p>
         }
     }
-    @foreach (var problem in new[]
-    {
-        total is null && !string.IsNullOrWhiteSpace(Input.Damage) ? DummyDamageModel.TotalHelp : null,
-        seconds is null && !string.IsNullOrWhiteSpace(Input.Time) ? DummyDamageModel.TimeHelp : null,
-        total is not null && seconds is not null && Record is null ? DummyDamageModel.TooSmall : null,
-    }.OfType<string>())
+    @foreach (var problem in Input.Entry.Problems)
     {
         <p class="error">@problem</p>
     }

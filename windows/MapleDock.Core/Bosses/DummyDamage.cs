@@ -16,6 +16,9 @@ public sealed record DummyState(long? Power, double? IgnoreDefence, DamageStats?
     /// <summary>공격력% 가 없으면 그것만 채운다.</summary>
     public DummyState Fill(GearAttackPercent? percent) =>
         Damage is { AttackPercent: null } damage ? this with { Damage = damage with { AttackPercent = percent } } : this;
+
+    /// <summary>저장해 둔 것이 우리가 만든 값일 수 없다.</summary>
+    internal bool IsBroken => this is { Power: <= 0 } or { Damage.Attack: <= 0 } or { Damage.AttackPercent.Value: not (>= 0 and <= GearAttackPercent.Most) };
 }
 
 /// <summary>노도핑으로 허수아비를 친 전투 분석 결과. 사람이 적은 것이다.</summary>

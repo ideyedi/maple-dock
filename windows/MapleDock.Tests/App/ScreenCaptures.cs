@@ -661,7 +661,7 @@ public class ScreenCaptures : StoreTests
         await Loader(server, store, perDay: 1000).LoadEnhancementsAsync(await store.EnhancementPlanAsync(account, last.AddDays(-5), last, includesSoul: true));
     }
 
-    private static void Save(TopLevel window, string folder, string name)
+    internal static void Save(TopLevel window, string folder, string name)
     {
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -672,7 +672,7 @@ public class ScreenCaptures : StoreTests
 #pragma warning restore CS0618
     }
 
-    private static async Task Settle()
+    internal static async Task Settle()
     {
         for (var i = 0; i < 15; i++)
         {
