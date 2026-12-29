@@ -32,7 +32,7 @@ const PAGES = {
     scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], extras: ["ability", "item-equipment"], dated: ["scheduler"] },
 };
 /** 닉네임으로 추가한 캐릭터의 일정 탭. 일정은 키를 발급받은 계정의 캐릭터만 와서 부르지 않고 보스컷만 본다. */
-const BOSS_CUT = { calls: ["basic", "stat"], optional: ["stat"], extras: ["ability"] };
+const BOSS_CUT = { calls: ["basic", "stat"], optional: ["stat"], extras: ["ability", "item-equipment"] };
 const pageOf = ({ isAdded }, page) => isAdded && page === "scheduler" ? BOSS_CUT : PAGES[page];
 /** 날짜별 기록을 쓰는 탭의 모듈. 첫 화면을 늦추지 않게 처음 열 때 받는다. */
 const MODULES = { growth: () => import("./growth.js"), history: () => import("./history.js") };
