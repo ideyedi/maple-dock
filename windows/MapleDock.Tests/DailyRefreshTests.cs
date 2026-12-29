@@ -19,7 +19,7 @@ public class DailyRefreshTests : StoreTests
     // 자정 바로 앞뒤에서도 날짜만으로 갈리는지 보도록 그날의 끝에 가까운 시각을 쓴다. 캐릭터는 목록에 올려 둔다.
     private static async Task Save<T>(SnapshotStore store, CharacterResource<T> resource, string ocid, int daysAgo)
     {
-        await store.SaveCharacterAsync(new SavedCharacter(ocid, ocid, "-", "-", 1, CharacterOrigin.Manual));
+        await store.SaveCharacterAsync(new SavedCharacter(ocid, ocid, "-", "-", 1, CharacterOrigin.Account));
         await store.SaveLatestAsync(
             Stub.Utf8(Body(200)), resource, ocid, daysAgo == 0 ? Today.Start : Today.AddDays(1 - daysAgo).Start.AddSeconds(-1));
     }
@@ -225,6 +225,36 @@ public class DailyRefreshTests : StoreTests
         // 오래된 값은 다른 것처럼 한 번 새로 받는다.
         await Save(store, CharacterResource.Scheduler, "c", 40);
         Assert.Equal([new OutdatedLatest("c", "scheduler"), new OutdatedLatest("b", "scheduler")], await store.OutdatedLatestAsync(Today));
+    }
+
+    /// <summary>일정은 지금 키의 계정에 있는 캐릭터만 온다. 25일이 넘었거나 앞날에 받은 것도 마찬가지다.</summary>
+    [Theory]
+    [InlineData(1, true), InlineData(SnapshotStore.UnlistedRefreshDays, true), InlineData(-1, true), InlineData(SnapshotStore.UnlistedRefreshDays, false)]
+    public async Task 키를_바꿔_계정에_없는_캐릭터의_일정은_부르지_않고_나머지는_받는다(int daysAgo, bool isAdded)
+    {
+        var store = Open();
+        if (isAdded) await store.SaveCharacterAsync(new SavedCharacter("a", "a", "-", "-", 1, CharacterOrigin.Manual));
+        await Save(store, CharacterResource.Basic, "a", SnapshotStore.UnlistedRefreshDays);
+        await Save(store, CharacterResource.Stat, "a", SnapshotStore.UnlistedRefreshDays);
+        await Save(store, CharacterResource.Scheduler, "a", daysAgo);
+        await store.ReplaceAccountCharactersAsync([]);
+        var server = new StubTransport(address => address.Resource() == "character-state" ? (400, Stub.Error("OPENAPI00003")) : (200, Body(300)));
+        Assert.Equal(["a", "a"], await Run(server, store));
+        Assert.Equal(["a basic", "a stat"], Calls(server).Order());
+        Assert.NotNull(await store.LatestAsync(CharacterResource.Scheduler, "a"));
+    }
+
+    [Fact]
+    public async Task 계정에_없는_캐릭터의_일정은_갱신하지_않는_대신_30일이_지나면_지운다()
+    {
+        var store = Open();
+        await Save(store, CharacterResource.Scheduler, "mine", 31);
+        await Save(store, CharacterResource.Scheduler, "other", 31);
+        await store.RemoveCharacterAsync("other");
+        Assert.NotNull(await store.LatestAsync(CharacterResource.Scheduler, "other"));
+        await Run(Server(_ => (400, Stub.Error("OPENAPI00009"))), store);
+        Assert.NotNull(await store.LatestAsync(CharacterResource.Scheduler, "mine"));
+        Assert.Null(await store.LatestAsync(CharacterResource.Scheduler, "other"));
     }
 
     [Theory]
