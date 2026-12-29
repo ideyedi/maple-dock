@@ -575,7 +575,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     public async Task 그림과_서체와_스타일을_지문이_붙은_주소로_준다()
     {
         var html = await client.GetStringAsync("/", Cancellation) + (await Post("overview", Responses(("stat", Fixture("stat"))))).Text;
-        var addresses = Values(html, "(?:src|href|data-font)=\"([^\":]+[.](?:webp|png|ttf|css|svg|ico))\"");
+        var addresses = Values(html, "(?:src|href|data-font|data-style)=\"([^\":]+[.](?:webp|png|ttf|css|svg|ico))\"");
         Assert.Equal(["app", "auction", "character", "enhancement", "equipment", "expiration", "growth", "hexa", "history", "icon", "loadout", "maplestory-bold", "news", "offline", "overview", "scheduler", "skills", "symbols", "thief", "touch-icon", "weekly-boss"],
             addresses.Select(address => Path.GetFileName(address).Split('.')[0]).Distinct().Order(StringComparer.Ordinal));
         foreach (var address in addresses)
@@ -583,6 +583,30 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
             Assert.Matches(@"[.][0-9a-z]{10}[.]\w+$", address);
             Assert.NotEmpty(await client.GetByteArrayAsync(address, Cancellation));
         }
+    }
+
+    /// <summary>캐릭터 목록이 와야 보이는 화면의 모양은 첫 화면이 커지지 않게 따로 받는다. 목록 없이 여는 화면이 거기에만 있는 이름을 쓰면 모양 없이 보인다.</summary>
+    [Fact]
+    public async Task 목록_없이_여는_화면은_먼저_받는_모양만_쓴다()
+    {
+        var home = await client.GetStringAsync("/", Cancellation);
+        Assert.Equal(["app"], Values(home, "rel=\"(?:stylesheet|preload)\" href=\"([^.\"]*)"));
+        Assert.StartsWith("character.", Assert.Single(Values(home, "data-style=\"([^\"]*)\"")));
+
+        var needsList = "<section id=\"(?:character|weekly-boss|dummy-damage)\"(?s:.*?)(?=<section id=\"(?:news|listing|enhancement)\")";
+        Assert.Equal(3, Regex.Count(home, needsList));
+        var html = Regex.Replace(home, needsList, "") + await client.GetStringAsync("/notices", Cancellation)
+            + (await Post("news", """{"notice":{"notice":[{"title":"시험","url":"https://maplestory.nexon.com/News/1","date":"2026-01-02T10:00+09:00"}]}}""")).Text
+            + (await Post("listing", """{"main":"dex","stat":60}""")).Text;
+        var used = Values(html, " class=\"([^\"]*)\"").SelectMany(names => names.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("news-row", used);
+        Assert.Contains("listing-grade", used);
+
+        var late = await NamesIn("/character.css");
+        Assert.Contains("banner", late);
+        Assert.Empty(used.Intersect(late.Except(await NamesIn("/app.css"))));
+
+        async Task<List<string>> NamesIn(string address) => Values(Regex.Replace(await client.GetStringAsync(address, Cancellation), @"/[*](?s:.*?)[*]/", ""), "[.]([a-z][a-z0-9-]*)");
     }
 
     [Fact]
@@ -658,7 +682,9 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
             var name = string.Concat(color.Groups[1].Value.Split('-').Select(word => char.ToUpperInvariant(word[0]) + word[1..]));
             Assert.Equal(theme.GetValueOrDefault(name) ?? theme.GetValueOrDefault(name + "Brush"), AlphaFirst(color.Groups[2].Value));
         });
-        Assert.Equal(colors.Count, Regex.Count(css, "#[0-9a-fA-F]{3,8}\\b(?=[^{}]*;)"));
+        const string Color = "#[0-9a-fA-F]{3,8}\\b(?=[^{}]*;)";
+        Assert.Equal(colors.Count, Regex.Count(css, Color));
+        Assert.DoesNotMatch(Color, await client.GetStringAsync("/character.css", Cancellation));
 
         // CSS 는 투명도를 뒤에, axaml 은 앞에 적는다.
         static string AlphaFirst(string color) => color.Length == 9 ? $"#{color[7..]}{color[1..7]}" : color;

@@ -90,7 +90,7 @@ static DateTimeOffset KoreanTime(DateTimeOffset time) =>
 - `Components/SchedulerPage.razor`
 - `wwwroot/scheduler.js`, `wwwroot/faces.js`
 - `web/MapleDock.Web.Tests/` 의 `SchedulerTests.cs`, `scheduler.test.mjs`, `faces.test.mjs`
-- `wwwroot/app.css` 의 "일정" 토막
+- `wwwroot/character.css` 의 "일정" 토막
 
 ## 4. SchedulerPage.razor
 
@@ -138,9 +138,9 @@ var cell = cut?.Cell(entry);
     {
         <div class="verdicts">@foreach (var line in cell.Lines) { <span class="@Color(line.Verdict)">@line.Text</span> }</div>
     }
-    @if (cell is { Rate: not null })
+    @if (cell is { HasRates: true })
     {
-        <div class="cuts"><div><span class="secondary">배율</span><span class="number">@cell.Rate</span><span class="muted">@cell.RateParts</span></div>@foreach (var row in cell.Rows) { <div><span class="muted">@row.Doping</span><span class="number">@row.Range</span><strong class="@Color(row.Verdict)">@row.Text</strong></div> }</div>
+        <div class="cuts">@foreach (var rate in cell.Rates) { <div><span class="secondary">@rate.Label</span><span class="number">@rate.Text</span><span class="muted">@rate.Parts</span></div> }@foreach (var row in cell.Rows) { <div><span class="muted">@row.Doping</span><span class="number">@row.Range</span><strong class="@Color(row.Verdict)">@row.Text</strong></div> }</div>
     }
     @if (cell is not null)
     {
@@ -316,7 +316,7 @@ export function dueResponses(times, triedAt, now, { isOpening }) {
 | `Components/OverviewPage.razor` | 일정을 받아 `DiagnosticItem.Evaluate` 와 `CharacterSummaryText.Make` 에 넘긴다. 문구는 Core 에 있다 |
 | `Components/Home.razor` | `Pages` 의 맨 끝에 `scheduler`(값은 [common.md](common.md) 4절). 바닥글을 "서체·아이콘·보스 표 고지"로 |
 | `Components/Notices.razor` | `Shown` 에 `"MapleStory Wiki"`. 보스 표는 CC BY-NC-SA 3.0 이라 출처를 반드시 보인다. 제목과 시험 `고지에_서체와_아이콘만_있다` 도 고친다 |
-| `wwwroot/app.css` | 색 다섯, 일정 토막 |
+| `wwwroot/app.css`, `wwwroot/character.css` | 색 다섯, 일정 토막 |
 | `MapleDock.Web.csproj` | `Menu/scheduler.png` |
 | `.github/workflows/web.yml` | paths 두 곳에 `Shared/BossArt.cs` |
 | `web/MapleDock.Web.Tests/WebTests.cs` | `그림과_서체와_스타일을_지문이_붙은_주소로_준다` 의 이름에 `"scheduler"` |
@@ -330,7 +330,7 @@ export function dueResponses(times, triedAt, now, { isOpening }) {
 
 1. 세 묶음과 순서, 결정석, 줄인 이름과 `title` 의 온 이름, 완료·등록 속성
 2. 남은 보스: 한 난이도를 끝내면 다른 난이도도 빠진다. 일간과 주간은 따로 센다. 주간 열둘을 채우면 주간 보스는 시즌 보스만 남는다. `data-worth` 는 `data-remaining` 이 있는 칸에만 있다
-3. 보스컷: 배율과 내역, 필요 전투력 두 줄, 결과만 있는 칸, "입장 N", "포스 -N", 표에 없는 보스, 결과의 색 클래스, `BossCutText` 의 문구가 모두 있음
+3. 보스컷: 배율과 내역, 방무 물약을 켰을 때의 "물약 뒤"와 "노도핑 방무 부족", 필요 전투력 두 줄, 결과만 있는 칸, "입장 N", "포스 -N", 표에 없는 보스, 결과의 색 클래스, `BossCutText` 의 문구가 모두 있음
 4. 조회 시각이 한국 시각이다: `2026-12-24T15:30:00Z` 는 "12월 25일 00:30". 시각이 없거나 `9999-12-31T23:59:59Z` 이면 400
 5. `stat` 이 없음(시각도 없음), `{}`, 방어율 무시가 빠짐: 200 이고 보스컷과 "해볼 만"이 없다. `{}` 만 `data-unreadable="stat"`
 6. `scheduler` 가 `{}`, 없음, 풀리지 않음: 2장의 안내

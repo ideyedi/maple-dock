@@ -206,14 +206,14 @@ public class SchedulerModelTests
         Assert.Equal(("1.12배", "레벨 1.2 × 방어율 0.85 × 포스 1.1"), RateOf("진 힐라", "hard"));
         // 포스를 보지 않는 보스에는 포스를 적지 않는다.
         Assert.Equal(("1.02배", "레벨 1.2 × 방어율 0.85"), RateOf("스우", "hard"));
-        // 페이즈마다 다르면 범위만 적는다.
-        Assert.Equal(("0.87~1.17배", null), RateOf("선택받은 세렌", "hard"));
+        // 페이즈마다 다르면 필요 전투력을 셈하는 평균을 앞에, 범위를 내역에 적는다.
+        Assert.Equal(("0.94배", "페이즈마다 0.87~1.17배"), RateOf("선택받은 세렌", "hard"));
         Assert.DoesNotContain("배율", CellOf("선택받은 세렌", "hard").Tip);
         // 셈하지 않는 보스에도 왜 모자란지 보이게 배율은 적고, 들어갈 수 없는 보스에는 적지 않는다.
-        Assert.StartsWith("0.", Cut(state with { Arcane = 200 }).Cell(EntryOf("진 힐라", "hard"))!.Rate);
-        Assert.Null(CellOf("유피테르", "normal").Rate);
+        Assert.StartsWith("0.", Cut(state with { Arcane = 200 }).Cell(EntryOf("진 힐라", "hard"))!.Rates.Single().Text);
+        Assert.Empty(CellOf("유피테르", "normal").Rates);
 
-        (string?, string?) RateOf(string name, string difficulty) => (CellOf(name, difficulty).Rate, CellOf(name, difficulty).RateParts);
+        (string, string?) RateOf(string name, string difficulty) => CellOf(name, difficulty).Rates.Single() is var rate ? (rate.Text, rate.Parts) : default;
         BossCutCell CellOf(string name, string difficulty) => Cut(state).Cell(EntryOf(name, difficulty))!;
         SchedulerEntry EntryOf(string name, string difficulty) => new(name, null, difficulty, "bossWeekly", null, true, null, null, null, false);
     }

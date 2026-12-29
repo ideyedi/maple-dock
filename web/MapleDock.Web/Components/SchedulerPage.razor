@@ -188,14 +188,17 @@
                                         </div>
                                     }
                                 </div>
-                                @if (cell is { Rate: not null })
+                                @if (cell is { HasRates: true })
                                 {
                                     <div class="cuts">
-                                        <div>
-                                            <span class="secondary">배율</span>
-                                            <span class="number">@cell.Rate</span>
-                                            <span class="muted">@cell.RateParts</span>
-                                        </div>
+                                        @foreach (var rate in cell.Rates)
+                                        {
+                                            <div>
+                                                <span class="secondary">@rate.Label</span>
+                                                <span class="number">@rate.Text</span>
+                                                <span class="muted">@rate.Parts</span>
+                                            </div>
+                                        }
                                         @foreach (var row in cell.Rows)
                                         {
                                             <div>

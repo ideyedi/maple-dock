@@ -21,6 +21,9 @@ public sealed record CombatState(int Level, double IgnoreDefence, int Arcane, in
     /// <summary>물약을 하나씩 셈할 때만 쓴다. 읽지 못했으면 null 이고 물약을 고를 수 없다.</summary>
     public DamageStats? Damage { get; init; }
 
+    /// <summary>고른 물약의 방어율 무시까지 넣은 것.</summary>
+    internal CombatState With(IEnumerable<Potion> potions) => this with { IgnoreDefence = Potion.IgnoreWith(potions, IgnoreDefence) };
+
     /// <summary>하나라도 읽지 못하면 null. 모르는 스탯을 0 으로 보고 계산하지 않는다.</summary>
     /// <param name="gear">받아 둔 장비. 공격력% 를 읽는 데만 쓴다.</param>
     public static CombatState? From(CharacterBasic? basic, CharacterStat? stat, ItemEquipment? gear = null) =>
@@ -91,21 +94,20 @@ public sealed record BossCut(long Low, long High, BossVerdict Verdict)
 
     /// <summary>방어율이나 포스가 크게 모자라면 null.</summary>
     public static BossCut? Make(Boss boss, CombatState state, DopingKind doping, int limit) =>
-        Make(boss, state, state.IgnoreDefence, power => Gain(doping, power), limit);
+        Make(boss, state, power => Gain(doping, power), limit);
 
-    /// <summary>고른 물약으로 셈한다. 방어율이나 포스가 크게 모자란지는 물약 없이 본다.</summary>
+    /// <summary>고른 물약으로 셈한다. 방어율이나 포스가 크게 모자란지도 물약의 방어율 무시까지 넣고 본다.</summary>
     /// <param name="state"><see cref="CombatState.Damage"/> 가 있어야 한다.</param>
     public static BossCut? Make(Boss boss, CombatState state, IReadOnlyCollection<Potion> potions, int limit)
     {
         var share = Share(potions, state.Damage!, limit);
-        return Make(boss, state, Potion.IgnoreWith(potions, state.IgnoreDefence), power => Gain(share, power), limit);
+        return Make(boss, state.With(potions), power => Gain(share, power), limit);
     }
 
-    private static BossCut? Make(Boss boss, CombatState state, double ignoreDefence, Func<double, double> gain, int limit)
+    private static BossCut? Make(Boss boss, CombatState state, Func<double, double> gain, int limit)
     {
         if (Lacking(boss, state) is not null) return null;
-        state = state with { IgnoreDefence = ignoreDefence };
-        var load = boss.Pace * boss.Phases.Sum(phase => phase.Hp / Rate(boss.Force, phase, state).Total);
+        var load = boss.Pace * boss.Hp / Landed(boss, state);
         var minutes = Minutes(load, state.Power / 10_000d, gain, Clears);
         var ample = boss.Caution == BossCaution.None ? AmpleMinutes : limit / 6d;
         return new BossCut(
@@ -171,6 +173,9 @@ public sealed record BossCut(long Low, long High, BossVerdict Verdict)
 
         double Of((double Power, double Cheap, double Full) gain) => doping == DopingKind.Cheap ? gain.Cheap : gain.Full;
     }
+
+    /// <summary>모든 페이즈를 합친 배율. 페이즈마다 걸리는 시간을 더하므로 HP 로 무게를 둔 조화평균이고, 필요 전투력을 셈할 때 쓰는 값이다.</summary>
+    public static double Landed(Boss boss, CombatState state) => boss.Hp / boss.Phases.Sum(phase => phase.Hp / Rate(boss.Force, phase, state).Total);
 
     public static BossRate Rate(BossForce force, BossPhase phase, CombatState state) =>
         new(LevelFactor(state.Level, phase.Level), DefenceFactor(phase.Defence, state.IgnoreDefence), ForceFactor(force, phase, state));

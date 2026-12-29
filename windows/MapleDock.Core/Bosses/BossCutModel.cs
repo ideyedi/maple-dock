@@ -12,16 +12,22 @@ public sealed record BossCutLine(string Text, BossVerdict? Verdict);
 /// <param name="Text">"넉넉함"처럼 결과를 적은 말.</param>
 public sealed record BossCutRow(string Doping, string Range, string Text, BossVerdict Verdict);
 
+/// <summary>데미지가 들어가는 배율 한 줄.</summary>
+/// <param name="Label">"배율"이나, 고른 물약의 방어율 무시까지 넣은 "물약 뒤".</param>
+/// <param name="Text">"1.25배". 페이즈마다 다르면 필요 전투력을 셈할 때 쓰는 평균이다.</param>
+/// <param name="Parts">"레벨 1.2 × 방어율 0.85 × 포스 1.1"처럼 배율의 내역. 페이즈마다 다르면 "페이즈마다 0.81~0.88배".</param>
+public sealed record BossCutRate(string Label, string Text, string? Parts);
+
 /// <summary>보스 한 칸에 보일 보스컷.</summary>
 /// <param name="Rows">노도핑과, 흙도핑이나 고른 물약. 필요 전투력을 보이지 않는 보스면 비운다.</param>
-/// <param name="Lines">필요 전투력 없이 결과나 까닭만 말할 때. Rows 가 있으면 비운다. 노도핑과 흙도핑이 같으면 하나만 둔다.</param>
-/// <param name="Rate">"1.25배"처럼 데미지가 들어가는 배율. 페이즈마다 다르면 "0.81~0.88배". 들어갈 수 없는 보스면 null.</param>
-/// <param name="RateParts">"레벨 1.2 × 방어율 0.85 × 포스 1.1"처럼 배율의 내역. 페이즈마다 다르면 null 이다.</param>
+/// <param name="Lines">필요 전투력 없이 결과나 까닭만 말할 때. 노도핑과 흙도핑이 같으면 하나만 둔다. 노도핑만 셈할 수 없으면 그 까닭이 Rows 와 함께 있다.</param>
+/// <param name="Rates">들어갈 수 없는 보스면 비운다.</param>
 /// <param name="Shortage">"포스 -180"처럼 짧게. 모자라지 않으면 null.</param>
-public sealed record BossCutCell(IReadOnlyList<BossCutRow> Rows, IReadOnlyList<BossCutLine> Lines, string Tip, string? Shortage, bool IsWorthTrying,
-    string? Rate = null, string? RateParts = null)
+public sealed record BossCutCell(IReadOnlyList<BossCutRow> Rows, IReadOnlyList<BossCutLine> Lines, string Tip, string? Shortage, bool IsWorthTrying)
 {
+    public IReadOnlyList<BossCutRate> Rates { get; init; } = [];
     public bool HasRows => Rows.Count > 0;
+    public bool HasRates => Rates.Count > 0;
 }
 
 /// <summary>이 캐릭터의 스탯으로 보스마다 필요한 전투력을 셈해 화면에 적을 말로 바꾼다. 색은 화면이 정한다.</summary>
@@ -86,12 +92,16 @@ public sealed class BossCutModel(
     {
         if (table.Find(entry.Name, entry.Difficulty) is not { } boss) return null;
         if (state.Level < boss.EntryLevel) return Blocked($"입장 {boss.EntryLevel}", $"레벨 {boss.EntryLevel}부터 들어갈 수 있습니다", null);
+        var ignores = potions?.Any(potion => potion.IgnoreDefence > 0) ?? false;
+        return Judge(boss) with { Rates = [Rate("배율", boss, state), .. ignores ? [Rate("물약 뒤", boss, state.With(potions!))] : (BossCutRate[])[]] };
+    }
 
+    private static BossCutRate Rate(string label, Boss boss, CombatState state)
+    {
         var rates = boss.Phases.Select(phase => BossCut.Rate(boss.Force, phase, state)).ToList();
-        var parts = rates.Select(rate => Parts(boss.Force, rate)).ToList();
-        var isSame = parts.Distinct().Count() == 1;
+        var parts = rates.Select(rate => Parts(boss.Force, rate)).Distinct().ToList();
         var (least, most) = (Times(rates.Min(rate => rate.Total)), Times(rates.Max(rate => rate.Total)));
-        return Judge(boss) with { Rate = least == most ? $"{least}배" : $"{least}~{most}배", RateParts = isSame ? parts[0] : null };
+        return new(label, $"{Times(BossCut.Landed(boss, state))}배", parts.Count == 1 ? parts[0] : least == most ? null : $"페이즈마다 {least}~{most}배");
     }
 
     private BossCutCell Judge(Boss boss)
@@ -104,31 +114,29 @@ public sealed class BossCutModel(
             .. boss.Note is { } note ? [note] : (string[])[],
             .. shortage is not null ? [$"{(boss.Force == BossForce.Arcane ? "아케인포스" : "어센틱포스")}가 {required - owned} 모자랍니다 ({owned} / {required})"] : (string[])[],
         ];
-        if (BossCut.Lacking(boss, state) is { } lack)
+        if (BossCut.Lacking(boss, potions is null ? state : state.With(potions)) is { } lack)
         {
-            var (text, tip) = lack switch
-            {
-                BossLack.Level => ("레벨 부족", "레벨이 너무 낮아 데미지가 들어가지 않습니다"),
-                BossLack.Force => ("포스 부족", "포스가 모자라 데미지가 절반도 안 들어갑니다"),
-                _ => ("방무 부족", "방어율 무시가 모자라 데미지가 절반도 안 들어갑니다. 스킬에 붙은 방어율 무시는 빠져 있어 실제와 다를 수 있습니다"),
-            };
+            var (text, tip) = Lack(lack);
             return Blocked(text, string.Join('\n', [tip, .. facts]), shortage);
         }
 
-        var none = BossCut.Make(boss, state, DopingKind.None, table.Minutes)!;
+        // 물약의 방어율 무시로만 절반을 넘으면 노도핑과 풀도핑은 셈할 수 없다.
+        var bare = BossCut.Lacking(boss, state) is { } bareLack ? Lack(bareLack) : ((string Text, string Tip)?)null;
+        var none = BossCut.Make(boss, state, DopingKind.None, table.Minutes);
         var doped = potions is null ? BossCut.Make(boss, state, DopingKind.Cheap, table.Minutes)! : BossCut.Make(boss, state, potions, table.Minutes)!;
         var label = potions is null ? "흙도핑" : "내 도핑";
         var isDoped = potions is not [];
-        var full = BossCut.Make(boss, state, DopingKind.Full, table.Minutes)!;
+        var full = BossCut.Make(boss, state, DopingKind.Full, table.Minutes);
         var hasCut = boss.Caution != BossCaution.NoCut;
         // 식이 맞지 않는 보스는 노도핑으로도 아주 크게 남거나 도핑해도 아주 모자랄 때만 결과를 말한다.
-        var isUnknown = !hasCut && none.Verdict != BossVerdict.Ample && doped.Verdict != BossVerdict.Short;
+        var isUnknown = !hasCut && none?.Verdict != BossVerdict.Ample && doped.Verdict != BossVerdict.Short;
         // 결론을 먼저, 그다음에 견줄 숫자 둘을 둔다. 셈한 과정은 적지 않는다.
         List<string> tips =
         [
             .. isUnknown ? (string[])[] : [Conclusion(doped.Verdict)],
             .. hasCut
-                ? [PowerText, $"필요한 전투력 {Range(doped)} ({(isDoped ? label : "노도핑")})", $"{(isDoped ? $"노도핑 {Range(none)} · " : "")}풀도핑 {Range(full)}"]
+                ? [PowerText, $"필요한 전투력 {Range(doped)} ({(isDoped ? label : "노도핑")})",
+                    bare is { } why ? $"노도핑: {why.Tip}" : $"{(isDoped ? $"노도핑 {Range(none!)} · " : "")}풀도핑 {Range(full!)}"]
                 : (string[])["이 보스는 계산이 실제와 잘 맞지 않아 필요한 전투력을 적지 않았습니다"],
             .. hasCut && boss.Clears == 0 ? ["이 보스를 혼자 잡은 기록이 없어 덜 정확합니다"] : (string[])[],
             .. boss.Caution == BossCaution.Margin ? ["전투력이 남아도 실패할 수 있는 보스입니다"] : (string[])[],
@@ -136,10 +144,22 @@ public sealed class BossCutModel(
         ];
         if (isUnknown) return Blocked("어림 못 함", string.Join('\n', tips), shortage);
         return new BossCutCell(
-            hasCut ? [Row("노도핑", none), .. isDoped ? [Row(label, doped)] : (BossCutRow[])[]] : [],
-            hasCut ? [] : none.Verdict == doped.Verdict ? [Line("", none)] : [Line("노도핑 ", none), Line(label + " ", doped)],
+            hasCut ? [.. none is null ? (BossCutRow[])[] : [Row("노도핑", none)], .. isDoped ? [Row(label, doped)] : (BossCutRow[])[]] : [],
+            [
+                .. bare is null ? (BossCutLine[])[] : [new($"노도핑 {bare.Value.Text}", null)],
+                .. hasCut ? (BossCutLine[])[]
+                    : none is null ? [Line(label + " ", doped)]
+                    : none.Verdict == doped.Verdict ? [Line("", none)] : [Line("노도핑 ", none), Line(label + " ", doped)],
+            ],
             string.Join('\n', tips), shortage, doped.Verdict is BossVerdict.Ample or BossVerdict.Varies);
     }
+
+    private static (string Text, string Tip) Lack(BossLack lack) => lack switch
+    {
+        BossLack.Level => ("레벨 부족", "레벨이 너무 낮아 데미지가 들어가지 않습니다"),
+        BossLack.Force => ("포스 부족", "포스가 모자라 데미지가 절반도 안 들어갑니다"),
+        _ => ("방무 부족", "방어율 무시가 모자라 데미지가 절반도 안 들어갑니다. 스킬에 붙은 방어율 무시는 빠져 있어 실제와 다를 수 있습니다"),
+    };
 
     private static string Conclusion(BossVerdict verdict) => $"{Text(verdict)}: " + verdict switch
     {

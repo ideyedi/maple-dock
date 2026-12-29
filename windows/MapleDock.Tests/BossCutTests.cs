@@ -217,4 +217,85 @@ public class BossCutTests
         var boss = Table.Find(name, difficulty)!;
         return BossCut.Rate(boss.Force, boss.Phases[phase], state).Total;
     }
+
+    private static readonly DamageStats Damage = new(8000, 440, 100);
+
+    private static BossCutCell CellOf(string name, string difficulty, CombatState state, params string[] potions) =>
+        new BossCutModel(Table, state with { Damage = Damage }, "비숍", default, default, Potion.Of(potions))
+            .Cell(new(name, null, difficulty, "bossWeekly", null, true, null, null, null, false))!;
+
+    /// <summary>시간은 페이즈마다 더해지므로 HP 로 무게를 둔 조화평균이다. 익스트림 세렌은 산술평균(0.75)이나 범위의 가운데(0.87)가 아니다.</summary>
+    [Theory]
+    [InlineData("선택받은 세렌", "extreme", 275, 94, 200, 0.730), InlineData("선택받은 세렌", "hard", 275, 94, 200, 0.896)]
+    [InlineData("감시자 칼로스", "normal", 280, 94, 300, 0.937), InlineData("카링", "easy", 280, 90, 300, 0.930)]
+    public void 페이즈를_합친_배율은_HP_로_무게를_둔_조화평균이다(string name, string difficulty, int level, double ignore, int authentic, double expected) =>
+        Assert.Equal(expected, BossCut.Landed(Table.Find(name, difficulty)!, new(level, ignore, 1320, authentic, 1)), 3);
+
+    [Fact]
+    public void 필요_전투력은_합친_배율_하나로_셈한_것과_같다()
+    {
+        var state = new CombatState(275, 94, 1320, 200, 100_000_000);
+        var boss = Table.Find("선택받은 세렌", "extreme")!;
+        var one = boss with { Phases = [new(300, 0, boss.Hp / BossCut.Landed(boss, state))], Force = BossForce.None };
+        Assert.Equal(BossCut.Make(one, state, DopingKind.None, 20)!.Low / 1e4, BossCut.Make(boss, state, DopingKind.None, 20)!.Low / 1e4, 0);
+    }
+
+    [Theory]
+    [InlineData("진 힐라", "hard", 90, "1.09배", "blue-star", "1.19배", "레벨 1.2 × 방어율 0.76 × 포스 1.3")]
+    [InlineData("카링", "easy", 90, "0.93배", "blue-star", "1.04배", "레벨 1.2 × 방어율 0.7 × 포스 1.25")]
+    [InlineData("카링", "easy", 90, "0.93배", "blue-star,vip", "1.11배", "레벨 1.2 × 방어율 0.74 × 포스 1.25")]
+    [InlineData("카링", "easy", 94, "1.16배", "vip", "1.21배", "레벨 1.2 × 방어율 0.81 × 포스 1.25")]
+    public void 방무_물약을_켜면_그것까지_넣은_배율을_따로_적는다(string name, string difficulty, double ignore, string bare, string potions, string doped, string parts)
+    {
+        var rates = CellOf(name, difficulty, new(280, ignore, 1320, 300, 100_000_000), potions.Split(',')).Rates;
+        Assert.Equal([("배율", bare), ("물약 뒤", doped)], rates.Select(rate => (rate.Label, rate.Text)));
+        Assert.Equal(parts, rates[1].Parts);
+    }
+
+    [Fact]
+    public void 방무가_없는_물약만_켜면_배율은_한_줄이다()
+    {
+        var state = new CombatState(280, 90, 1320, 300, 100_000_000);
+        Assert.Single(CellOf("카링", "easy", state, [.. Potion.Cheap]).Rates);
+        Assert.Single(CellOf("카링", "easy", state).Rates);
+    }
+
+    [Fact]
+    public void 물약으로_절반을_넘으면_내_도핑만_셈하고_노도핑의_까닭을_적는다()
+    {
+        // 1 - 3.8 × 0.15 = 0.43 은 막히고, 파란별과 VIP 를 켜면 방무 89.8 에 0.6124 다.
+        var state = new CombatState(280, 85, 1320, 230, 400_000_000);
+        var blocked = CellOf("카링", "easy", state);
+        Assert.Equal((0, "방무 부족"), (blocked.Rows.Count, blocked.Lines.Single().Text));
+        Assert.Equal("방무 부족", CellOf("카링", "easy", state, "seiram").Lines.Single().Text);
+
+        var cell = CellOf("카링", "easy", state, "blue-star", "vip");
+        Assert.Equal(["0.52배", "0.73배"], cell.Rates.Select(rate => rate.Text));
+        Assert.Equal(["노도핑 방무 부족"], cell.Lines.Select(line => line.Text));
+        Assert.Equal("내 도핑", cell.Rows.Single().Doping);
+        Assert.True(cell.IsWorthTrying);
+        Assert.Equal("갈림: 전투력은 되지만 실패할 수도 있습니다\n내 전투력 4억\n필요한 전투력 2.7억~3.3억 (내 도핑)\n"
+            + "노도핑: 방어율 무시가 모자라 데미지가 절반도 안 들어갑니다. 스킬에 붙은 방어율 무시는 빠져 있어 실제와 다를 수 있습니다", cell.Tip);
+    }
+
+    [Theory]
+    [InlineData(86.84, true), InlineData(86.85, false)]
+    public void 물약이_없으면_방무_부족의_경계는_그대로다(double ignore, bool isBlocked) =>
+        Assert.Equal(isBlocked, CellOf("카링", "easy", new(280, ignore, 1320, 230, 100_000_000)).Rows.Count == 0);
+
+    [Fact]
+    public void 필요_전투력을_적지_않는_보스가_물약으로_풀리면_모자랄_때만_결과를_말한다()
+    {
+        // 1 - 3 × 0.3 = 0.1, 포스 1.5 → 0.15. 물약 뒤 1 - 3 × 0.204 = 0.388, 포스 1.5 → 0.582
+        var weak = new CombatState(280, 70, 1320, 0, 1_000_000);
+        Assert.Equal(["노도핑 방무 부족", "내 도핑 부족"], CellOf("루시드", "hard", weak, "blue-star", "vip").Lines.Select(line => line.Text));
+        Assert.Equal(["어림 못 함"], CellOf("루시드", "hard", weak with { Power = 900_000_000 }, "blue-star", "vip").Lines.Select(line => line.Text));
+    }
+
+    [Theory]
+    // 이전 HP 117.6조에서 공지 806 의 전체 감소율 28.5% 를 뺀 값.
+    [InlineData("루시드", "hard", 84.08)]
+    // 인벤 유저가 재서 어림한 범위의 가운데.
+    [InlineData("벨로나", "hard", 13967)]
+    public void 다시_확인해_고친_HP(string name, string difficulty, double expected) => Assert.Equal(expected, Table.Find(name, difficulty)!.Hp);
 }

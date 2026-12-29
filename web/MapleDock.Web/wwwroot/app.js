@@ -22,6 +22,8 @@ const toolScreens = {
 
 /** 첫 화면에는 쓰지 않는 모듈. 키가 있을 때 받는다. */
 let character, library, looks;
+/** 받았거나 받는 중인 character.css. */
+let style;
 /** 받는 중인 캐릭터 목록. 새로 부르면 앞의 것을 버린다. */
 let syncing;
 /** 목록이 없는 동안 고르기 대신 보일 화면. */
@@ -57,6 +59,22 @@ function showEmpty(id) {
 
 /** 받지 못하면 undefined 다. 그사이 다른 화면으로 옮겨 갔을 수 있어 알리는 것은 부른 쪽이 한다. */
 const load = module => module.catch(() => undefined);
+
+/** 캐릭터 목록이 와야 보이는 화면의 모양을 받는다. 그 화면을 열기 전에 기다려 모양 없이 비치지 않는다. 받지 못했으면 다음에 다시 부른다. */
+function loadStyle() {
+    return style ??= new Promise((resolve, reject) => {
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = document.body.dataset.style;
+        link.onload = resolve;
+        link.onerror = () => {
+            style = undefined;
+            link.remove();
+            reject();
+        };
+        document.head.append(link);
+    });
+}
 
 /** 뒤로 가기와 새로고침으로 돌아올 자리를 브라우저의 기록에 적는다. 캐릭터는 이름표로만 적는다. 이날 보기(day)에서 날을 옮기는 것과 저절로 처음 연 화면은 새 자리가 아니다. */
 function remember(place) {
@@ -145,7 +163,7 @@ async function sync() {
     libraryError.textContent = "";
     if (isFirst) showEmpty("loading");
     removals ??= openRemovals();
-    const loading = load(Promise.all([import("./character.js"), import("./library.js"), import("./looks.js")]));
+    const loading = load(Promise.all([import("./character.js"), import("./library.js"), import("./looks.js"), loadStyle()]));
     try {
         const list = await callNexon("character/list", mine.signal);
         [character, library, looks] = await loading ?? [];
