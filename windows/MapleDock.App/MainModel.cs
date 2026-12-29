@@ -398,18 +398,18 @@ internal sealed partial class MainModel : ObservableObject
         PickCharacter(ocid);
     }
 
-    /// <summary>계정 캐릭터는 숨기거나 다시 보이고, 닉네임으로 추가한 캐릭터는 목록에서 뺀다.</summary>
+    /// <summary>계정 캐릭터는 숨기고, 닉네임으로 추가한 캐릭터는 목록에서 뺀다. 숨긴 것은 다시 보인다. 다른 키의 계정에서 숨긴 캐릭터는 닉네임으로 추가한 것으로 돌아와도 숨은 채다.</summary>
     [RelayCommand]
     private Task ToggleListed(CharacterItem item)
     {
-        if (item.Character.Ocid == settings.MainCharacterOcid && (!item.Character.IsHidden || item.Character.Origin == CharacterOrigin.Manual))
+        var character = item.Character;
+        if (character.IsHidden) return Library.SetHiddenAsync(false, character);
+        if (character.Ocid == settings.MainCharacterOcid)
         {
             settings.MainCharacterOcid = "";
             settings.Save();
         }
-        return item.Character.Origin == CharacterOrigin.Manual
-            ? Library.RemoveAsync(item.Character)
-            : Library.SetHiddenAsync(!item.Character.IsHidden, item.Character);
+        return character.Origin == CharacterOrigin.Manual ? Library.RemoveAsync(character) : Library.SetHiddenAsync(true, character);
     }
 
     private List<SavedCharacter> SortedVisible() =>

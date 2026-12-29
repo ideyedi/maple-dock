@@ -7,6 +7,7 @@ using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.Core.Models;
+using MapleDock.Core.Storage;
 
 namespace MapleDock.Tests.App;
 
@@ -304,6 +305,28 @@ public class MainModelTests : StoreTests
         Assert.DoesNotContain("시험캐릭터", app.Names);
         app.Main.Selected = app.Row("시험하나");
         Assert.False(Assert.IsType<CharacterModel>(app.Main.Detail).IsManual);
+    }
+
+    [Fact]
+    public async Task 다른_키에서_숨긴_캐릭터는_키를_되돌려도_다시_보일_수_있다()
+    {
+        const string hers = """{"account_list":[{"account_id":"other","character_list":[{"ocid":"ocid-9","character_name":"시험캐릭터","world_name":"스카니아","character_class":"아란","character_level":280}]}]}""";
+        var isHers = false;
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(address => isHers && address.Resource() == "list" ? (200, hers) : Server.Answer(address)));
+        await app.Main.OpenAsync();
+        await Until(() => app.Names.Any());
+        app.Main.NewName = "시험캐릭터";
+        await app.Main.AddCommand.ExecuteAsync(null);
+        isHers = true;
+        await app.Library.SyncAccountAsync();
+        Assert.Equal("숨기기", app.Row("시험캐릭터").MenuText);
+        await app.Main.ToggleListedCommand.ExecuteAsync(app.Row("시험캐릭터"));
+        isHers = false;
+        await app.Library.SyncAccountAsync();
+        app.Main.ToggleHiddenCommand.Execute(null);
+        Assert.Equal((CharacterOrigin.Manual, "다시 보이기"), (app.Row("시험캐릭터").Character.Origin, app.Row("시험캐릭터").MenuText));
+        await app.Main.ToggleListedCommand.ExecuteAsync(app.Row("시험캐릭터"));
+        Assert.Equal((false, "목록에서 빼기"), (app.Row("시험캐릭터").Character.IsHidden, app.Row("시험캐릭터").MenuText));
     }
 
     [Fact]

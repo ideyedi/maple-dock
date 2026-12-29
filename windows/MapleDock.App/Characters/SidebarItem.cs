@@ -29,8 +29,8 @@ public sealed record CharacterItem(SavedCharacter Character, bool IsMain = false
     public string MainMenuText => IsMain ? "대표 캐릭터 해제" : "대표 캐릭터로 설정";
     public string MenuText => Character switch
     {
-        { Origin: CharacterOrigin.Manual } => "목록에서 빼기",
         { IsHidden: true } => "다시 보이기",
+        { Origin: CharacterOrigin.Manual } => "목록에서 빼기",
         _ => "숨기기",
     };
 }
