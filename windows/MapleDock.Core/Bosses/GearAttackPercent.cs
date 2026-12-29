@@ -24,7 +24,7 @@ public sealed partial record GearAttackPercent(double Value, bool IsMagic)
 
     private static string Label(double percent) => $"{percent.ToString("0.##", CultureInfo.InvariantCulture)}%";
 
-    /// <summary>봉인된 잠재능력은 효과가 없어 뺀다.</summary>
+    /// <summary>봉인된 잠재능력은 효과가 없다고 보고 뺀다. 봉인된 장비의 실제 응답은 보지 못했다.</summary>
     private static IEnumerable<string> Lines(EquippedItem item) =>
     [
         .. item.IsPotentialSealed ? [] : item.Potential?.Lines ?? [],
