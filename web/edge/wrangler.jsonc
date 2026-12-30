@@ -1,0 +1,8 @@
+{
+  "name": "maple-dock",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-17",
+  // files.mjs 가 만든다. 있는 파일은 worker.js 를 부르지 않고 바로 나간다.
+  "assets": { "directory": "dist", "html_handling": "none" },
+  "preview_urls": false
+}
