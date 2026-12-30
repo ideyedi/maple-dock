@@ -594,6 +594,46 @@ public sealed class LookupTests : IAsyncLifetime
         Assert.Single(received);
     }
 
+    /// <summary>앞단의 비밀값이 있으면 앞단이 적은 주소만 본다. 앞단이 적지 않았으면 Cloud Run 이 본 주소가 달라도 한 사람이다.</summary>
+    [Fact]
+    public async Task 앞단을_거치면_앞단이_적은_주소로_가른다()
+    {
+        const string Secret = "dummy-front-secret-0123456789abcdef";
+        var client = Open().WithWebHostBuilder(host => host.UseSetting("Front:Secret", Secret)).CreateClient();
+        client.DefaultRequestHeaders.Add(FrontGate.Secret, Secret);
+        var edge = 0;
+        async Task<HttpStatusCode> Ask(string? visitor)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, Basic);
+            request.Headers.Add("Sec-Fetch-Site", "same-origin");
+            request.Headers.Add("X-Forwarded-For", $"198.51.100.{++edge}");
+            if (visitor is not null) request.Headers.Add(FrontGate.Visitor, visitor);
+            return (await client.SendAsync(request, Cancellation)).StatusCode;
+        }
+        foreach (var (visitor, same, other) in new (string?, string?, string)[] { ("203.0.113.1", "::ffff:203.0.113.1", "203.0.113.2"), ("2001:db8:1:2::1", "2001:db8:1:2:ffff::1", "2001:db8:1:3::1"), (null, "nonsense", "198.51.100.1") })
+        {
+            for (var count = 0; count < LookupLimits.VisitorPerMinute; count++) Assert.Equal(HttpStatusCode.OK, await Ask(visitor));
+            Assert.Equal((HttpStatusCode.TooManyRequests, HttpStatusCode.OK), (await Ask(same), await Ask(other)));
+        }
+        Assert.NotEmpty(logs.Lines);
+        Assert.All(logs.Lines, line => Assert.DoesNotMatch($@"{Secret}|203\.0\.113\.|198\.51\.100\.|2001:db8", line));
+    }
+
+    /// <summary>비밀값이 없으면 앞단의 머리글은 누구나 꾸며 보낼 수 있다.</summary>
+    [Fact]
+    public async Task 앞단의_비밀값이_없으면_앞단의_머리글을_보지_않는다()
+    {
+        var client = Open().CreateClient();
+        for (var count = 0; count <= LookupLimits.VisitorPerMinute; count++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, Basic);
+            request.Headers.Add("Sec-Fetch-Site", "same-origin");
+            request.Headers.Add("X-Forwarded-For", "203.0.113.1");
+            request.Headers.Add(FrontGate.Visitor, $"198.51.100.{count}");
+            Assert.Equal(count < LookupLimits.VisitorPerMinute ? HttpStatusCode.OK : HttpStatusCode.TooManyRequests, (await client.SendAsync(request, Cancellation)).StatusCode);
+        }
+    }
+
     /// <summary>조각만 네 자리를 나눠 쓴다. 자리가 없어도 넥슨을 부르는 길과 첫 화면은 기다리지 않는다.</summary>
     [Fact]
     public async Task 조각은_한꺼번에_넷까지만_그린다()
