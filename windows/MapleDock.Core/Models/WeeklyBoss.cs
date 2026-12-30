@@ -102,7 +102,8 @@ public sealed record WeeklyBossStatus(
         static List<SchedulerEntry> Registered(IEnumerable<SchedulerEntry> entries, string cycle) =>
             [.. entries.Where(entry => entry.IsRegistered && entry.Cycle == cycle)];
 
-        string Names(IEnumerable<SchedulerEntry> entries) => string.Join(" · ", entries.Select(entry => $"{names[entry.Name]} {entry.DifficultyLabel}".TrimEnd()));
+        // 이름과 난이도가 다른 줄로 갈라지지 않게 한다.
+        string Names(IEnumerable<SchedulerEntry> entries) => string.Join("\u00a0· ", entries.Select(entry => $"{names[entry.Name]}\u00a0{entry.DifficultyLabel}".TrimEnd()));
     }
 
     /// <summary>이번 주에 받은 것인지. 아니면 지난주의 것이라 끝낸 수로 세지 않는다.</summary>

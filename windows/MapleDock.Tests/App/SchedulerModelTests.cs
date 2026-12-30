@@ -204,9 +204,9 @@ public class SchedulerModelTests
     {
         // 레벨은 5 이상 높고, 방어율은 1 - 3 × 0.05, 아케인포스는 요구치(900)의 110% 다.
         var state = new CombatState(280, 95, 990, 190, 45_000_000);
-        Assert.Equal(("1.12배", "레벨 1.2 × 방어율 0.85 × 포스 1.1"), RateOf("진 힐라", "hard"));
+        Assert.Equal(("1.12배", "레벨\u00a01.2 ×\u00a0방어율\u00a00.85 ×\u00a0포스\u00a01.1"), RateOf("진 힐라", "hard"));
         // 포스를 보지 않는 보스에는 포스를 적지 않는다.
-        Assert.Equal(("1.02배", "레벨 1.2 × 방어율 0.85"), RateOf("스우", "hard"));
+        Assert.Equal(("1.02배", "레벨\u00a01.2 ×\u00a0방어율\u00a00.85"), RateOf("스우", "hard"));
         // 페이즈마다 다르면 필요 전투력을 셈하는 평균을 앞에, 범위를 내역에 적는다.
         Assert.Equal(("0.94배", "페이즈마다 0.87~1.17배"), RateOf("선택받은 세렌", "hard"));
         Assert.DoesNotContain("배율", CellOf("선택받은 세렌", "hard").Tip);

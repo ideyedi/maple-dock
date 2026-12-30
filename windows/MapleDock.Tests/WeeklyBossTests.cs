@@ -19,7 +19,7 @@ public class WeeklyBossTests
                 Boss("라", null), Boss("마", "extreme", "bossMonthly"), Boss("바", "easy", "bossDaily")),
             At("2026-12-25T09:05"), Now);
         // 한 난이도를 잡은 "나"는 다른 난이도도 뺀다. 되풀이되는 말머리는 일정 탭처럼 뗀다.
-        Assert.Equal(new WeeklyBossStatus(WeeklyBossState.Remaining, "7 / 12", "가 하드 · 라", "월간 마 익스트림", null, null, "오늘 09:05 조회", false) { Crystals = new(1, 0, 1, 0, 2) }, status);
+        Assert.Equal(new WeeklyBossStatus(WeeklyBossState.Remaining, "7 / 12", "가\u00a0하드\u00a0· 라", "월간 마\u00a0익스트림", null, null, "오늘 09:05 조회", false) { Crystals = new(1, 0, 1, 0, 2) }, status);
     }
 
     [Fact]

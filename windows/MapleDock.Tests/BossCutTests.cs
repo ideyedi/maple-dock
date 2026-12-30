@@ -249,10 +249,10 @@ public class BossCutTests
     }
 
     [Theory]
-    [InlineData("진 힐라", "hard", 90, "1.09배", "blue-star", "1.19배", "레벨 1.2 × 방어율 0.76 × 포스 1.3")]
-    [InlineData("카링", "easy", 90, "0.93배", "blue-star", "1.04배", "레벨 1.2 × 방어율 0.7 × 포스 1.25")]
-    [InlineData("카링", "easy", 90, "0.93배", "blue-star,vip", "1.11배", "레벨 1.2 × 방어율 0.74 × 포스 1.25")]
-    [InlineData("카링", "easy", 94, "1.16배", "vip", "1.21배", "레벨 1.2 × 방어율 0.81 × 포스 1.25")]
+    [InlineData("진 힐라", "hard", 90, "1.09배", "blue-star", "1.19배", "레벨\u00a01.2 ×\u00a0방어율\u00a00.76 ×\u00a0포스\u00a01.3")]
+    [InlineData("카링", "easy", 90, "0.93배", "blue-star", "1.04배", "레벨\u00a01.2 ×\u00a0방어율\u00a00.7 ×\u00a0포스\u00a01.25")]
+    [InlineData("카링", "easy", 90, "0.93배", "blue-star,vip", "1.11배", "레벨\u00a01.2 ×\u00a0방어율\u00a00.74 ×\u00a0포스\u00a01.25")]
+    [InlineData("카링", "easy", 94, "1.16배", "vip", "1.21배", "레벨\u00a01.2 ×\u00a0방어율\u00a00.81 ×\u00a0포스\u00a01.25")]
     public void 방무_물약을_켜면_그것까지_넣은_배율을_따로_적는다(string name, string difficulty, double ignore, string bare, string potions, string doped, string parts)
     {
         var rates = CellOf(name, difficulty, new(280, ignore, 1320, 300, 100_000_000), potions.Split(',')).Rates;
