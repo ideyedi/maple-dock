@@ -96,6 +96,9 @@ export const hasKey = () => readKey() !== null;
 /** 우리 서버에 기본 키가 있어 키 없이도 닉네임으로 볼 수 있는가. 서버가 첫 화면에 적어 둔다. */
 export const canLookUp = () => "lookup" in document.body.dataset;
 
+/** 지금 넥슨을 부르는 길. 내 키로 바로(own), 키 없이 우리 서버를 거쳐(lookup), 부를 수 없음(none). 키는 다른 창에서도 바뀌므로 부를 때마다 본다. */
+export const callRoute = () => hasKey() ? "own" : canLookUp() ? "lookup" : "none";
+
 /** 지금 부를 수 있는 ocid 인가. 봉한 것은 그것을 준 우리 서버만, 나머지는 넥슨만 안다. 방문자의 키로 받은 ocid 에는 그 키의 뒷부분이 들어 있을 수 있어 우리 서버로 보내지 않는다. */
 export const isUsable = ocid => hasKey() ? !ocid.startsWith(SEALED) : ocid.startsWith(`${SEALED}${document.body.dataset.lookup}.`);
 

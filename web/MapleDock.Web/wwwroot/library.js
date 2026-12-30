@@ -4,7 +4,7 @@ import { labelOf } from "./choices.js";
 import { moveDummy } from "./dummies.js";
 import { render } from "./fragments.js";
 import { move as moveLook } from "./looks.js";
-import { callNexon, canLookUp, fetchNexon, hasKey, isUsable, messageOf, unreadable } from "./nexon.js";
+import { callNexon, callRoute, fetchNexon, isUsable, messageOf, unreadable } from "./nexon.js";
 import * as picker from "./picker.js";
 
 /** 추가한 캐릭터를 두는 곳. 키를 지울 때 app.js 가 함께 지운다. ocid 가 들어 있어 키처럼 이 브라우저에만 둔다. */
@@ -200,7 +200,7 @@ document.getElementById("worlds").addEventListener("keydown", event => {
 document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
         leftAt = Date.now();
-    } else if ((hasKey() || canLookUp()) && Date.now() - leftAt >= AWAY) {
+    } else if (callRoute() !== "none" && Date.now() - leftAt >= AWAY) {
         // 빈 목록을 그리게 해 서버만 깨운다. 실패해도 할 일이 없다.
         render("characters", NO_ACCOUNT).catch(() => {});
     }

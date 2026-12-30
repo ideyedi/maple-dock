@@ -1,4 +1,4 @@
-import { callNexon, canLookUp, hasKey, isUsable, labelOfKey, messageOf, notLoaded, removeKey, saveKey } from "./nexon.js";
+import { callNexon, callRoute, canLookUp, hasKey, isUsable, labelOfKey, messageOf, notLoaded, removeKey, saveKey } from "./nexon.js";
 import * as picker from "./picker.js";
 
 const element = id => document.getElementById(id);
@@ -72,7 +72,7 @@ function matchKey() {
     for (const { part, withKey, withoutKey } of variants) part.textContent = hasKey() ? withKey : withoutKey;
     // 키가 없는 동안에는 불러오기 자리에 키를 넣는 버튼을 둔다.
     enterButton.hidden = hasKey() || isSetup;
-    syncButton.hidden = !enterButton.hidden || canLookUp() && !hasKey();
+    syncButton.hidden = !enterButton.hidden || callRoute() === "lookup";
 }
 
 /** 목록이 없어도 도구는 쓰므로, 그 화면이면 돌아올 때 보인다. */
@@ -123,7 +123,7 @@ function remember(place) {
 /** 키를 지운 뒤 뒤로 가기로 온, 내 키가 있어야 볼 수 있는 자리인가. 기본 키도 없으면 goTo 가 키 화면을 연다. */
 function isLocked({ screen, page, day }) {
     const button = toolScreens[screen]?.button ?? element(`tab-${page}`);
-    return canLookUp() && !hasKey() && Boolean(day || button?.dataset.needsKey);
+    return callRoute() === "lookup" && Boolean(day || button?.dataset.needsKey);
 }
 
 /** 적어 둔 자리로 간다. 없으면 마지막에 본 즐겨찾기, 그것도 없으면 고르기다. 키도 기본 키도 없으면 키 없이 쓰는 도구 말고는 키 화면이다. */
@@ -133,7 +133,7 @@ function goTo(place) {
         goTo(place.label && { label: place.label });
         return;
     }
-    const tool = toolScreens[place?.screen], canCall = hasKey() || canLookUp();
+    const tool = toolScreens[place?.screen], canCall = callRoute() !== "none";
     if (tool && (canCall || "keyless" in tool.button.dataset)) {
         openTool(place.screen);
         return;
@@ -482,7 +482,7 @@ lookupForm.addEventListener("submit", event => {
 // 내 키가 있어야 되는 것을 키 없이 눌렀으면 그 버튼이 하던 일 대신 키 창을 띄운다. 그 버튼보다 먼저 들어야 한다.
 document.addEventListener("click", event => {
     const button = event.target.closest("[data-needs-key]");
-    if (!button || hasKey() || !canLookUp()) return;
+    if (!button || callRoute() !== "lookup") return;
     event.stopPropagation();
     askForKey(button);
 }, { capture: true });
