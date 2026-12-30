@@ -803,6 +803,16 @@ test("우리 서버의 줄이 밀려 온 429 는 넥슨의 것처럼 다시 부�
     assert.equal(requests.length, 2);
 });
 
+test("앞단이 막은 429 를 넥슨의 호출량이라고 하지 않는다", async () => {
+    removeKey();
+    replies = [refusal(429), refusal(429)];
+    let failure;
+    callNexon("notice").catch(error => failure = error);
+    await pass(5000);
+    assert.equal(messageOf(failure), "요청이 몰려 받지 못했습니다. 1분 뒤에 다시 시도해 주세요.");
+    assert.equal(requests.length, 2);
+});
+
 test("창을 열어 둔 사이에 기본 키를 뺐으면 새로 열라고 한다", async () => {
     removeKey();
     replies = [refusal(404)];

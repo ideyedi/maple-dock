@@ -411,7 +411,9 @@ async function callOnce(path, signal) {
     if (isOverLimit) refusedAt = performance.now();
     // 점검처럼 까닭을 아는 오류는 조금 기다려 풀리지 않는다.
     const isTransient = isOverLimit || response.status >= 500 && !NEXON_ERRORS[code];
-    const message = NEXON_ERRORS[code] ?? `넥슨 서버 오류입니다(${code ?? `HTTP ${response.status}`}).`;
+    // 코드가 없으면 넥슨까지 가지 못하고 앞단(web/edge)이나 실행 환경이 막은 것이다.
+    const isCrowded = isLookup && isOverLimit && !received;
+    const message = isCrowded ? "요청이 몰려 받지 못했습니다. 1분 뒤에 다시 시도해 주세요." : NEXON_ERRORS[code] ?? `넥슨 서버 오류입니다(${code ?? `HTTP ${response.status}`}).`;
     throw new Failure(message, { isKeyRejected: code === REJECTED_KEY, isOverLimit, isLimited: LIMITED.includes(code), isAbsent: LIMITED.includes(code), isTransient, isUnknownId: code === UNKNOWN_ID });
 }
 
