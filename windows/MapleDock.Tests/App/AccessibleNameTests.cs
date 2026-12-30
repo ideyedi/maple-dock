@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -7,7 +8,9 @@ using MapleDock.App.Characters;
 using MapleDock.App.Enhancement;
 using MapleDock.App.Hexa;
 using MapleDock.App.Settings;
+using MapleDock.App.Shared;
 using MapleDock.App.Skills;
+using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 
 namespace MapleDock.Tests.App;
@@ -67,6 +70,18 @@ public class AccessibleNameTests : StoreTests
     {
         var window = Show(new EnhancementView());
         Assert.Equal("캐릭터", Name(window.GetVisualDescendants().OfType<ComboBox>().Single()));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void 보스컷의_설명을_여는_자리를_이름으로_읽는다()
+    {
+        SchedulerEntry Boss(string? difficulty) => new("스우", null, difficulty, "bossWeekly", null, true, null, null, null, false);
+        var cut = new BossCutModel(BossTable.Current, new CombatState(275, 95.8, 1350, 300, 45_000_000), "비숍", default, default);
+        var window = Show(new SchedulerView { DataContext = new SchedulerModel(new CharacterScheduler([], [], [Boss("hard"), Boss("normal")], 0, 12), cut, new AppSettings()) });
+        var tips = window.GetVisualDescendants().OfType<TipButton>().Where(tip => tip.IsEffectivelyVisible).ToList();
+        Assert.Equal([cut.Basis, "스우 하드 보스컷 자세히", "스우 노멀 보스컷 자세히"], tips.Select(Name));
+        Assert.All(tips, tip => Assert.Equal(ToolTip.GetTip(tip), AutomationProperties.GetHelpText(tip)));
         window.Close();
     }
 

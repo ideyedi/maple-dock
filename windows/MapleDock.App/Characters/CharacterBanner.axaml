@@ -24,11 +24,6 @@
       <Setter Property="Background" Value="{StaticResource BannerTextBrush}" />
       <Setter Property="Foreground" Value="#FFFFFF" />
     </Style>
-    <!-- 아래의 카드와 바탕이 같으면 묻혀 한 단 올린다. 가로로 굴리게 두면 글이 줄을 바꾸지 않는다. -->
-    <Style Selector="FlyoutPresenter.help">
-      <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
-      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
-    </Style>
   </UserControl.Styles>
   <!-- 자리와 크기는 폭을 보고 코드에서 정한다(BannerLayout). -->
   <Border x:Name="Frame" CornerRadius="14" ClipToBounds="True" Background="{StaticResource BannerBrush}">
@@ -77,7 +72,7 @@
           <Button x:Name="DpsHelpButton" Classes="help" Content="?" AutomationProperties.Name="DPS 설명"
                   AutomationProperties.HelpText="{Binding Dps.Help}" ToolTip.Tip="{Binding Dps.Help}">
             <Button.Flyout>
-              <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="help">
+              <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="tip">
                 <StackPanel Spacing="8">
                   <TextBlock FontSize="12" Text="{Binding Dps.Help}" TextWrapping="Wrap" />
                   <!-- 누르면 닫고 나서 연다. 순서는 코드에서 정한다. -->

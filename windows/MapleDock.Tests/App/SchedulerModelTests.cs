@@ -308,6 +308,157 @@ public class SchedulerModelTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(460), InlineData(1000)]
+    public void 숫자_보는_법만_접혀_있고_펼치면_새로_받거나_다른_탭에_다녀와도_남는다(int width)
+    {
+        var old = new BossCutModel(BossTable.Current, Dosed, "비숍", default, GameDate.Parse($"{BossTable.Current.Date:yyyy-MM-dd}")!.Value.AddDays(64));
+        var model = new SchedulerModel(Bosses, old, new AppSettings(), "사냥 세팅일 수 있습니다");
+        var window = new Window { Width = width, Height = 900, Content = new SchedulerView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        string[] folded = [BossCutText.Explanation, BossCutText.PickedDoping, BossCutText.Rate, BossCutText.Ample, BossCutText.Varies, BossCutText.Tight, BossCutText.Short, BossCutText.Unknown, BossCutText.Limit];
+        Assert.Empty(Texts().Intersect(folded));
+        Assert.Empty(new[] { old.PowerText, old.OldTableText, "사냥 세팅일 수 있습니다", old.Basis }.Except(Texts()));
+
+        Toggle().IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(folded, Texts().Where(folded.Contains));
+        Assert.Empty(window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible && text.TranslatePoint(new(text.Bounds.Width, 0), window)!.Value.X > width).Select(text => text.Text));
+        var before = Toggle();
+        model.Update(Bosses, old);
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotSame(before, Toggle());
+        Assert.Equal(folded, Texts().Where(folded.Contains));
+        // 다른 탭에 다녀오면 화면이 새로 놓인다.
+        window.Content = null;
+        Dispatcher.UIThread.RunJobs();
+        window.Content = new SchedulerView { DataContext = model };
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(folded, Texts().Where(folded.Contains));
+        window.Close();
+
+        ToggleButton Toggle() => window.GetVisualDescendants().OfType<ToggleButton>().Single(button => button.Name == "HelpToggle");
+        IEnumerable<string?> Texts() => window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(460), InlineData(1000)]
+    public void 보스_칸과_계산_근거를_누르거나_키보드로_열어_본다(int width)
+    {
+        var model = Unfolded();
+        var window = new Window { Width = width, Height = 900, Content = new SchedulerView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var tips = window.GetVisualDescendants().OfType<TipButton>().Where(tip => tip.IsEffectivelyVisible).ToList();
+        // 표에 없는 보스는 설명이 없어 누를 자리도 없다.
+        string[] texts = [BossCutText.Source, BossCutText.PotionSource, .. model.Sections.Single().Entries.Select(row => row.Cut?.Tip).OfType<string>()];
+        Assert.Equal(texts, tips.Select(ToolTip.GetTip));
+        foreach (var (tip, text) in tips.Zip(texts))
+        {
+            tip.BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+            // 칸의 빈 곳을 눌러도 열린다.
+            var point = tip.TranslatePoint(new(tip.Bounds.Width - 3, tip.Bounds.Height - 3), window)!.Value;
+            window.MouseMove(point);
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            AssertShown(tip, text);
+            Press(PhysicalKey.Escape);
+            Assert.False(tip.Flyout!.IsOpen);
+
+            tip.Focus(NavigationMethod.Tab);
+            Press(PhysicalKey.Enter);
+            AssertShown(tip, text);
+            Press(PhysicalKey.Escape);
+            Assert.False(tip.Flyout!.IsOpen);
+            Assert.Same(tip, window.FocusManager?.GetFocusedElement());
+        }
+        window.Close();
+
+        static void AssertShown(TipButton tip, string text)
+        {
+            Assert.True(tip.Flyout!.IsOpen);
+            var shown = (TextBlock)((Flyout)tip.Flyout).Content!;
+            Assert.Equal(text, shown.Text);
+            // 가로로 굴리게 두면 긴 글이 한 줄로 남아 잘린다.
+            var scroller = shown.FindAncestorOfType<ScrollViewer>()!;
+            Assert.True(scroller.Extent.Width <= scroller.Viewport.Width);
+        }
+
+        void Press(PhysicalKey key)
+        {
+            window.KeyPressQwerty(key, RawInputModifiers.None);
+            window.KeyReleaseQwerty(key, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void 물약을_바꾸면_보스_칸의_설명도_바뀌고_새로_받으면_닫힌다()
+    {
+        var model = New(Bosses, Cut(Dosed));
+        var window = new Window { Width = 1000, Height = 900, Content = new SchedulerView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var tip = window.GetVisualDescendants().OfType<TipButton>().First(tip => tip.DataContext is SchedulerEntryRow { FullName: "진 힐라" });
+        var before = ToolTip.GetTip(tip);
+        model.Sections.Single().Picker!.PickNoneCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotEqual(before, ToolTip.GetTip(tip));
+        Assert.Equal(Row(model, "진 힐라").Cut!.Tip, ToolTip.GetTip(tip));
+
+        // 열어 둔 사이에 일정을 새로 받으면 칸이 새로 놓인다. 없어진 칸의 설명만 떠 있지 않는다.
+        tip.Flyout!.ShowAt(tip);
+        Dispatcher.UIThread.RunJobs();
+        model.Update(Bosses, Cut(Dosed));
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(tip.Flyout.IsOpen);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void 스탯이_없으면_보스_칸을_누르지_않는다()
+    {
+        var window = new Window { Width = 1000, Height = 900, Content = new SchedulerView { DataContext = New(Bosses) } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TipButton>(), tip => tip.IsEffectivelyVisible);
+        window.Close();
+    }
+
+    /// <summary>접은 것, 펼친 것, 누른 설명을 그린다. MAPLEDOCK_SHOTS 에 폴더를 주었을 때만 돈다(<see cref="ScreenCaptures"/>).</summary>
+    [AvaloniaTheory]
+    [InlineData(400, 600), InlineData(1000, 600)]
+    public async Task 보스컷_캡처(int width, int height)
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is not { Length: > 0 } root) return;
+        Directory.CreateDirectory(root);
+        var window = new Window { Width = width, Height = height, Content = new SchedulerView { DataContext = New(Bosses, Cut(Dosed)) } };
+        window.Show();
+        await Save("1-folded");
+        var tips = window.GetVisualDescendants().OfType<TipButton>().Where(tip => tip.IsEffectivelyVisible).ToList();
+        foreach (var (name, tip) in new[] { ("2-basis", tips[0]), ("3-boss", tips[1]) })
+        {
+            tip.Focus(NavigationMethod.Tab);
+            await Save($"{name}-focus");
+            tip.Flyout!.ShowAt(tip);
+            await Save(name);
+            tip.Flyout.Hide();
+        }
+        window.GetVisualDescendants().OfType<ToggleButton>().Single(button => button.Name == "HelpToggle").IsChecked = true;
+        window.GetVisualDescendants().OfType<ScrollViewer>().First().Offset = default;
+        await Save("4-help");
+        window.Close();
+
+        async Task Save(string name)
+        {
+            await ScreenCaptures.Settle();
+            ScreenCaptures.Save(window, root, $"bosscut-{width}-{name}");
+        }
+    }
+
     [Fact]
     public void 물약을_켜고_끄면_보스컷만_바뀌고_저장된다()
     {

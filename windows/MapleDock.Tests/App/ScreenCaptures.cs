@@ -110,9 +110,12 @@ public class ScreenCaptures : StoreTests
                 await model.SelectPageCommand.ExecuteAsync(page);
                 window.Height = 1500;
                 await Settle();
-                foreach (var toggle in window.GetVisualDescendants().OfType<ToggleButton>().Where(toggle => toggle.Classes.Contains("disclosure")).Take(3)) toggle.IsChecked = true;
+                var toggles = window.GetVisualDescendants().OfType<ToggleButton>().Where(toggle => toggle.IsEffectivelyVisible && toggle.Classes.Contains("disclosure")).Take(3).ToList();
+                foreach (var toggle in toggles) toggle.IsChecked = true;
                 await Settle();
                 Save(window, folder, $"{prefix}-{(int)page}-{page}-tall");
+                // 펼친 것은 모델에 남는다. 다음 그림은 접힌 채로 뜬다.
+                foreach (var toggle in toggles) toggle.IsChecked = false;
                 window.Height = height;
             }
         }
@@ -351,7 +354,8 @@ public class ScreenCaptures : StoreTests
         var folder = Path.Combine(root, $"{width}x{height}");
         Directory.CreateDirectory(folder);
         var store = Open();
-        var app = new TestApp(store, new MemoryKeyStore(), Server.Fixtures());
+        // 서른째부터 열은 직접 숨긴 것이고, 레벨 250 미만은 저절로 숨는다. 즐겨찾기 둘은 레벨이 낮아도 맨 앞에 모인다.
+        var app = new TestApp(store, new MemoryKeyStore(), Server.Fixtures(), new AppSettings { FavoriteOcids = ["many-3", "many-58"] });
         var window = new MainWindow { DataContext = app.Main, Width = width, Height = height };
         window.Show();
         await Settle();
@@ -366,7 +370,7 @@ public class ScreenCaptures : StoreTests
         for (var index = 0; index < 60; index++)
         {
             await store.SaveCharacterAsync(new SavedCharacter($"many-{index}", $"시험{index}", index % 6 == 5 ? "크로아" : "스카니아", "비숍", 290 - index, CharacterOrigin.Account));
-            if (index >= 40) await store.SetHiddenAsync(true, $"many-{index}");
+            if (index is >= 30 and < 40) await store.SetHiddenAsync(true, $"many-{index}");
         }
         await app.Library.LoadAsync();
         app.Main.Selected = app.Main.Worlds[0];

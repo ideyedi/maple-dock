@@ -1,0 +1,19 @@
+<!-- 설명은 ToolTip.Tip 에 넣는다. 누르면 같은 글이 뜬다. -->
+<Button xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shared="using:MapleDock.App.Shared"
+        x:Class="MapleDock.App.Shared.TipButton"
+        AutomationProperties.HelpText="{Binding $self.(ToolTip.Tip)}">
+  <!-- 바탕과 테두리가 없다. 비치는 바탕을 두어야 빈 곳도 눌린다. -->
+  <Button.Template>
+    <ControlTemplate TargetType="Button">
+      <ContentPresenter x:Name="PART_ContentPresenter" Background="Transparent" Content="{TemplateBinding Content}" />
+    </ControlTemplate>
+  </Button.Template>
+  <Button.Flyout>
+    <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="tip">
+      <!-- 초점을 받아야 Esc 로 닫히고 화면 읽기가 글을 읽는다. -->
+      <TextBlock FontSize="12" Text="{Binding $parent[shared:TipButton].(ToolTip.Tip)}" TextWrapping="Wrap" Focusable="True" FocusAdorner="{x:Null}" />
+    </Flyout>
+  </Button.Flyout>
+</Button>

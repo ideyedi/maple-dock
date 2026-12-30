@@ -178,6 +178,10 @@ internal sealed partial class SchedulerModel : ObservableObject
     [ObservableProperty]
     public partial bool IsEmpty { get; private set; }
 
+    /// <summary>숫자 보는 법을 펼쳐 두었다. 일정을 새로 받거나 다른 탭에 다녀와도 남는다.</summary>
+    [ObservableProperty]
+    public partial bool IsHelpOpen { get; set; }
+
     /// <summary>주간 보스에서 열었다. 화면이 보스로 내려간 뒤 지운다.</summary>
     internal bool IsToBosses { get; set; }
 
