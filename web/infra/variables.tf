@@ -37,3 +37,9 @@ variable "default_key_per_day" {
   type        = number
   default     = 1000
 }
+
+variable "front_secret_version" {
+  description = "앞단의 비밀값의 버전 번호. 있으면 웹이 그 값을 보내는 앞단의 요청만 받는다. 없으면 잠그지 않는다."
+  type        = number
+  default     = null
+}
