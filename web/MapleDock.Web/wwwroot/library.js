@@ -4,7 +4,7 @@ import { labelOf } from "./choices.js";
 import { moveDummy } from "./dummies.js";
 import { render } from "./fragments.js";
 import { move as moveLook } from "./looks.js";
-import { callNexon, callRoute, fetchNexon, isUsable, messageOf, unreadable } from "./nexon.js";
+import { Failure, callNexon, callRoute, fetchNexon, isUsable, messageOf, unreadable } from "./nexon.js";
 import * as picker from "./picker.js";
 
 /** 추가한 캐릭터를 두는 곳. 키를 지울 때 app.js 가 함께 지운다. ocid 가 들어 있어 키처럼 이 브라우저에만 둔다. */
@@ -136,12 +136,17 @@ export async function renew(character) {
     const { signal } = closing;
     const ocid = await searchId(character.name, signal), label = await labelOf(ocid);
     signal.throwIfAborted();
-    remove(ocid);
-    saveAdded(readAdded().map(item => item.ocid === character.ocid ? withLabel({ ...item, ocid }, character.label) : item));
+    const added = readAdded();
+    // 찾는 사이에 다른 창이나 다른 누르기가 먼저 바꿨으면 그것을 둔다. 여기서 또 지우면 하나도 남지 않는다.
+    if (added.some(item => item.ocid === character.ocid)) {
+        saveAdded(added.filter(item => item.ocid !== ocid).map(item => item.ocid === character.ocid ? withLabel({ ...item, ocid }, character.label) : item));
+    }
     rename(character.ocid, ocid);
     await fill(signal);
     signal.throwIfAborted();
-    return picker.find(label);
+    const renewed = picker.find(label);
+    if (!renewed) throw new Failure("다른 창에서 목록에서 뺀 캐릭터입니다.");
+    return renewed;
 }
 
 /** 폼에 적은 닉네임의 캐릭터를 목록에 더하고 연다. 첫 화면의 칸도 이것을 쓴다. 이미 목록에 있으면 그대로 두고, 숨겨 두었으면 다시 보인다. 목록에 같은 이름이 하나뿐이면 넥슨에 묻지 않는다. */
