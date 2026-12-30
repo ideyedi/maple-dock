@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { dummyOf, saveDummy, STORED } from "../MapleDock.Web/wwwroot/dummies.js";
+import { dummyOf, moveDummy, saveDummy, STORED } from "../MapleDock.Web/wwwroot/dummies.js";
 
 const RECORD = { damage: "12조", time: "2분", date: "2026-12-28", state: { power: 1 } };
 let saved;
@@ -18,6 +18,17 @@ test("이름표마다 하나를 두고 지운다", () => {
     saveDummy("a", undefined);
     assert.equal(dummyOf("a"), undefined);
     assert.equal(dummyOf("b").time, "3분");
+});
+
+test("이름표가 바뀌면 기록이 따라가고, 이미 있으면 둘 다 둔다", () => {
+    saveDummy("a", RECORD);
+    moveDummy("a", "b");
+    assert.deepEqual([dummyOf("a"), dummyOf("b")], [undefined, RECORD]);
+    const other = { ...RECORD, time: "3분" };
+    saveDummy("c", other);
+    moveDummy("c", "b");
+    moveDummy("x", "b");
+    assert.deepEqual([dummyOf("c"), dummyOf("b")], [other, RECORD]);
 });
 
 test("깨진 기록은 없는 것으로 친다", () => {

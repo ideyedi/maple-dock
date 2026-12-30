@@ -4,6 +4,9 @@ import { test } from "node:test";
 import { koreanDay } from "../MapleDock.Web/wwwroot/nexon.js";
 import { arrange, dueResponses, fitPotions, isSameBossWeek, readFilter, readPotions, saveFilter, togglePotion, turnedOff } from "../MapleDock.Web/wwwroot/scheduler.js";
 
+// 일정은 키가 있을 때만 받는다.
+globalThis.sessionStorage = { getItem: () => "test_dummy-key" };
+
 const entry = (name, change) => ({ name, cycle: "bossWeekly", isRegistered: true, isDone: false, isRemaining: true, isWorth: false, ...change });
 const entries = [
     entry("가", { isDone: true, isRemaining: false }),

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { full, thin } from "../MapleDock.Web/wwwroot/banner.js";
-import { arrange, labelOf, readChoices, saveChoices } from "../MapleDock.Web/wwwroot/choices.js";
+import { arrange, labelOf, moveChoices, readChoices, saveChoices } from "../MapleDock.Web/wwwroot/choices.js";
 import { neighbor, watchGear } from "../MapleDock.Web/wwwroot/equipment.js";
 import { fit } from "../MapleDock.Web/wwwroot/tabs.js";
 
@@ -67,6 +67,17 @@ test("골라 둔 것이 그대로 돌아온다", () => {
     const saved = choices({ world: "루나", main: "a", favorites: new Set("ad"), hidden: new Set("bc"), shown: new Set("d"), weeklyBoss: new Set("ac"), includesSoul: true });
     saveChoices(saved);
     assert.deepEqual(readChoices(), saved);
+});
+
+test("이름표가 바뀌면 고른 것이 따라간다", () => {
+    const moved = choices({ main: "a", favorites: new Set("ab"), hidden: new Set("z"), shown: new Set("a"), weeklyBoss: new Set("a") });
+    assert.equal(moveChoices(moved, "a", "z"), true);
+    assert.deepEqual(moved, choices({ main: "z", favorites: new Set("bz"), shown: new Set("z"), weeklyBoss: new Set("a") }));
+    assert.equal(moveChoices(moved, "a", "z"), false);
+    // 숨겨 둔 캐릭터를 다시 보이게 한 적이 없으면 숨긴 채 둔다.
+    const kept = choices({ hidden: new Set("z") });
+    assert.equal(moveChoices(kept, "a", "z"), false);
+    assert.deepEqual(kept, choices({ hidden: new Set("z") }));
 });
 
 test("하나만 고를 수 있던 때의 대표는 즐겨찾기가 되고, 모두 끈 뒤에는 되살아나지 않는다", () => {
