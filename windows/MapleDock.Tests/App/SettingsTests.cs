@@ -58,6 +58,31 @@ public class SettingsTests : StoreTests
     }
 
     [Fact]
+    public async Task 키를_바꾸거나_지우면_오늘_쓴_횟수도_그_키의_것으로_바뀐다()
+    {
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures());
+        await app.Main.OpenAsync();
+        await Until(() => app.Main.Detail is CharacterModel { IsRefreshing: false });
+        app.Main.Selected = app.PageRow(Destination.Settings);
+        var settings = Assert.IsType<SettingsModel>(app.Main.Detail);
+        // 화면이 마지막으로 읽은 값.
+        var shown = settings.UsedToday;
+        settings.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(SettingsModel.UsedToday)) shown = settings.UsedToday;
+        };
+        var before = app.Access.UsedToday;
+        settings.Key.Text = "other";
+        await settings.Key.SaveCommand.ExecuteAsync(null);
+        await Until(() => app.Access.UsedToday > 0 && !app.Library.IsLoading && shown == $"{app.Access.UsedToday}회");
+        Assert.True(app.Access.UsedToday < before);
+
+        await settings.Key.DeleteCommand.ExecuteAsync(null);
+        Assert.Same(settings, app.Main.Detail);
+        Assert.Equal("0회", shown);
+    }
+
+    [Fact]
     public async Task 저장소가_고장_나면_알린다()
     {
         var access = new ApiAccess(new MemoryKeyStore { IsBroken = true }, new MemoryUsageStore(), new AppSettings());
@@ -103,6 +128,29 @@ public class SettingsTests : StoreTests
 
         System.IO.File.WriteAllText(File, "{");
         Assert.Equal(1000, AppSettings.Load(File).PerDay);
+    }
+
+    [Theory]
+    // 앞의 둘은 대표 하나만 고르던 때(2026-12-30 전)의 설정이다.
+    [InlineData("""{"World":"루나","MainCharacterOcid":"a"}""", "a", new[] { "a" }), InlineData("""{"MainCharacterOcid":""}""", "", new string[0])]
+    [InlineData("""{"MainCharacterOcid":"b","FavoriteOcids":["a","b"]}""", "b", new[] { "a", "b" }), InlineData("""{"MainCharacterOcid":"","FavoriteOcids":["a"]}""", "", new[] { "a" })]
+    public void 하나만_고르던_대표는_즐겨찾기로_옮긴다(string saved, string main, string[] favorites)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(File)!);
+        System.IO.File.WriteAllText(File, saved);
+        var settings = AppSettings.Load(File);
+        AssertMoved(settings);
+        settings.ShownOcids.Add("c");
+        settings.Save();
+        var reopened = AppSettings.Load(File);
+        AssertMoved(reopened);
+        Assert.Equal(["c"], reopened.ShownOcids);
+
+        void AssertMoved(AppSettings settings)
+        {
+            Assert.Equal(main, settings.MainCharacterOcid);
+            Assert.Equal(favorites, settings.FavoriteOcids.Order());
+        }
     }
 
     [Theory]

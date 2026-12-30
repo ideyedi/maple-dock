@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 
@@ -37,9 +38,17 @@ public sealed partial class CharacterPickerView : UserControl
         if (sender is Control { DataContext: CharacterCard card }) Main?.PickCharacterCommand.Execute(card.Item.Character.Ocid);
     }
 
-    private void OnToggleMain(object? sender, RoutedEventArgs e)
+    private void OnToggleFavorite(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: CharacterCard card }) Main?.ToggleMainCharacterCommand.Execute(card.Item.Character.Ocid);
+        if (sender is not Control { DataContext: CharacterCard card } pressed) return;
+        var (ocid, isByKeyboard) = (card.Item.Character.Ocid, pressed is Button && pressed.Classes.Contains(":focus-visible"));
+        Main?.ToggleFavoriteCommand.Execute(ocid);
+        if (!isByKeyboard) return;
+        // 숨긴 카드는 별을 켜면 다른 목록으로 옮겨 가 FocusKeeper 가 찾지 못한다. 초점만 따라가고 보던 자리는 그대로 둔다.
+        UpdateLayout();
+        var offset = Scroller.Offset;
+        Body.GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("star") && Equals(button.Tag, ocid)).Focus(NavigationMethod.Tab);
+        Scroller.Offset = offset;
     }
 
     private void OnToggleListed(object? sender, RoutedEventArgs e)

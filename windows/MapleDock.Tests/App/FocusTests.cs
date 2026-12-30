@@ -189,8 +189,40 @@ public class FocusTests : StoreTests
         var ocid = app.Main.Items[^1].Character.Ocid;
         await PressAndKeep(window, button => button.Classes.Contains("star") && Equals(button.Tag, ocid));
         Assert.Equal(ocid, app.Main.Items[0].Character.Ocid);
-        Assert.Equal("대표 캐릭터 해제", FocusedName(window));
+        Assert.Equal("시험셋 즐겨찾기 해제", FocusedName(window));
         window.Close();
+    }
+
+    /// <summary>숨긴 카드는 별을 켜면 위의 목록으로 옮겨 간다. 카드가 많으면 옮겨 간 자리가 화면 밖이어도 보던 자리는 그대로다.</summary>
+    [AvaloniaTheory]
+    [InlineData(3), InlineData(60)]
+    public async Task 숨긴_카드의_별을_누르면_옮겨_간_카드의_별에_남는다(int count)
+    {
+        var store = Open();
+        for (var i = 0; i < count; i++) await store.SaveCharacterAsync(new SavedCharacter($"high-{i}", $"높음{i}", "스카니아", "비숍", 280, CharacterOrigin.Account));
+        for (var i = 0; i < 3; i++) await store.SaveCharacterAsync(new SavedCharacter($"low-{i}", $"낮음{i}", "스카니아", "비숍", 240 - i, CharacterOrigin.Account));
+        var app = new TestApp(store, new MemoryKeyStore(), Server.Fixtures());
+        await app.Library.LoadAsync();
+        app.Main.Selected = app.Main.Worlds[0];
+        app.Main.ToggleHiddenCommand.Execute(null);
+        var window = new MainWindow { DataContext = app.Main, Width = 1200, Height = 800 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().Single(scroller => scroller.Name == "Scroller");
+        var star = Buttons(window).Single(IsStar);
+        star.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        var offset = scroller.Offset;
+
+        await PressAndKeep(window, IsStar);
+        Assert.Equal("낮음1 즐겨찾기 해제", FocusedName(window));
+        Assert.Equal("low-1", app.Main.Items[0].Character.Ocid);
+        Assert.Equal((count > 3, offset), (offset.Y > 0, scroller.Offset));
+        await PressAndKeep(window, IsStar);
+        Assert.Equal("낮음1 즐겨찾기에 추가", FocusedName(window));
+        window.Close();
+
+        static bool IsStar(Button button) => button.Classes.Contains("star") && Equals(button.Tag, "low-1");
     }
 
     /// <summary>놓인 차례로 되돌리면 Enter 에 다른 캐릭터가 열린다.</summary>
@@ -230,7 +262,7 @@ public class FocusTests : StoreTests
         var ocid = app.Main.Items[^1].Character.Ocid;
         Press(window, PhysicalKey.Tab);
         Assert.True(Buttons(window).Last(button => button.Classes.Contains("card")).Focus(NavigationMethod.Tab));
-        app.Main.ToggleMainCharacterCommand.Execute(ocid);
+        app.Main.ToggleFavoriteCommand.Execute(ocid);
         Assert.Equal(ocid, app.Main.Items[0].Character.Ocid);
         await Settle();
         await Until(() => Focused(window) is Button { DataContext: CharacterCard card } button && button.Classes.Contains("card") && card.Item.Character.Ocid == ocid);

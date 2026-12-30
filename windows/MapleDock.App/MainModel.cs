@@ -43,6 +43,8 @@ internal sealed partial class MainModel : ObservableObject
     /// <summary>하루 한 번 갱신이 실패하면 이만큼 뒤에 다시 해 본다. 하루에 해 보는 횟수도 묶어 호출을 아낀다.</summary>
     private static readonly TimeSpan RefreshRetryGap = TimeSpan.FromHours(1);
     private const int MaxDailyRefreshAttempts = 4;
+    /// <summary>이보다 레벨이 낮은 캐릭터는 처음부터 숨긴다.</summary>
+    private const int LowLevel = 250;
 
     // 갱신을 끝낸 날, 그리고 마지막으로 해 본 때와 그날 해 본 횟수.
     private GameDate? refreshedOn;
@@ -140,8 +142,6 @@ internal sealed partial class MainModel : ObservableObject
 
     public bool IsSplitActive => IsAuctionSplit && !IsAuctionOpen;
 
-    public string MainCharacterOcid => settings.MainCharacterOcid;
-
     /// <summary>창을 닫을 때의 자리. 창이 읽고 쓴다.</summary>
     public WindowPlacement? Placement
     {
@@ -159,9 +159,9 @@ internal sealed partial class MainModel : ObservableObject
         get
         {
             if (selected is CharacterItem item) return item.Character;
-            // 옥션이나 설정을 보는 동안에는 마지막으로 보던 캐릭터를 이어 간다.
             var visible = SortedVisible();
-            return visible.FirstOrDefault(character => character.Ocid == lastOcid)
+            // 옥션이나 설정을 보는 동안에는 마지막으로 보던 캐릭터를 이어 간다. 고르기가 아니면 숨긴 캐릭터도 이어 간다.
+            return (Detail == picker ? visible : Characters).FirstOrDefault(character => character.Ocid == lastOcid)
                 ?? visible.FirstOrDefault(character => character.Ocid == settings.MainCharacterOcid)
                 ?? visible.FirstOrDefault();
         }
@@ -175,9 +175,10 @@ internal sealed partial class MainModel : ObservableObject
 
     public Uri? SwitcherWorldImage => ActiveCharacter is { } active ? MapleImage.World(active.World) : null;
 
-    public bool SwitcherIsMain => ActiveCharacter is { } active && active.Ocid == settings.MainCharacterOcid;
+    /// <summary>즐겨찾기인지. 이름 옆에 별을 둔다.</summary>
+    public bool SwitcherIsFavorite => ActiveCharacter is { } active && settings.FavoriteOcids.Contains(active.Ocid);
 
-    public bool HasCharacters => Library.Characters.Any(character => !character.IsHidden);
+    public bool HasCharacters => Characters.Any(character => !character.IsHidden);
 
     /// <summary>닉네임으로 추가를 마쳤다.</summary>
     public event Action? Added;
@@ -221,7 +222,11 @@ internal sealed partial class MainModel : ObservableObject
         _ = RebuildSummariesAsync();
         if (selected is null)
         {
-            Selected = RowFor(settings.MainCharacterOcid) is { Character.IsHidden: false } main ? main : Items.FirstOrDefault(item => !item.Character.IsHidden);
+            // 즐겨찾기 가운데 마지막에 본 것, 없으면 맨 앞의 즐겨찾기다.
+            var favorites = SortedVisible().Select(Row).Where(item => item.IsFavorite).ToList();
+            Selected = favorites.FirstOrDefault(item => item.Character.Ocid == settings.MainCharacterOcid)
+                ?? favorites.FirstOrDefault()
+                ?? Items.FirstOrDefault(item => !item.Character.IsHidden);
         }
         await RefreshOutdatedAsync(at);
     }
@@ -403,12 +408,30 @@ internal sealed partial class MainModel : ObservableObject
     private void ShowDummy() => Selected = Pages.First(page => page.Destination == Destination.DummyDamage);
 
     [RelayCommand]
-    private void ToggleMainCharacter(string ocid)
+    private void ToggleFavorite(string ocid)
     {
-        settings.MainCharacterOcid = settings.MainCharacterOcid == ocid ? "" : ocid;
+        if (settings.FavoriteOcids.Contains(ocid)) RemoveFavorite(ocid);
+        else settings.FavoriteOcids.Add(ocid);
+        // 보던 캐릭터에 별을 켰으면 다음에 그것을 연다.
+        if (ocid == lastOcid) KeepLast(ocid);
+        // 레벨이 낮은 캐릭터가 즐겨찾기에서 빠져도 사라지지 않게 한다.
+        settings.ShownOcids.Add(ocid);
         settings.Save();
         Rebuild();
-        NotifySwitcher();
+    }
+
+    private void RemoveFavorite(string ocid)
+    {
+        settings.FavoriteOcids.Remove(ocid);
+        if (settings.MainCharacterOcid == ocid) settings.MainCharacterOcid = "";
+    }
+
+    /// <summary>즐겨찾기를 보면 다음에 켤 때 그것을 연다.</summary>
+    private void KeepLast(string ocid)
+    {
+        if (settings.MainCharacterOcid == ocid || !settings.FavoriteOcids.Contains(ocid)) return;
+        settings.MainCharacterOcid = ocid;
+        settings.Save();
     }
 
     [RelayCommand(CanExecute = nameof(CanAdd))]
@@ -416,6 +439,12 @@ internal sealed partial class MainModel : ObservableObject
     {
         if (await Library.AddAsync(NewName!.Trim()) is not { } ocid) return;
         NewName = null;
+        // 레벨이 낮아 숨어 있던 캐릭터도 닉네임으로 찾았으면 다시 보인다.
+        if (settings.ShownOcids.Add(ocid))
+        {
+            settings.Save();
+            Rebuild();
+        }
         Added?.Invoke();
         PickCharacter(ocid);
     }
@@ -425,32 +454,56 @@ internal sealed partial class MainModel : ObservableObject
     private Task ToggleListed(CharacterItem item)
     {
         var character = item.Character;
-        if (character.IsHidden) return Library.SetHiddenAsync(false, character);
-        if (character.Ocid == settings.MainCharacterOcid)
+        if (character.IsHidden)
         {
-            settings.MainCharacterOcid = "";
+            settings.ShownOcids.Add(character.Ocid);
             settings.Save();
+            return Library.SetHiddenAsync(false, character);
         }
+        settings.ShownOcids.Remove(character.Ocid);
+        RemoveFavorite(character.Ocid);
+        settings.Save();
         return character.Origin == CharacterOrigin.Manual ? Library.RemoveAsync(character) : Library.SetHiddenAsync(true, character);
     }
 
+    /// <summary>
+    /// 목록의 캐릭터. 직접 숨기지 않았어도 레벨이 낮으면 숨긴 것으로 본다. 즐겨찾기와 다시 보이게 한 캐릭터, 닉네임으로 추가한 캐릭터는 그러지 않는다.
+    /// 계정에 낮은 것뿐이면 볼 것이 없어지므로 모두 보인다.
+    /// </summary>
+    private List<SavedCharacter> Characters
+    {
+        get
+        {
+            var hidesLow = Library.Characters.Any(character => character is { Origin: CharacterOrigin.Account, Level: >= LowLevel });
+            return [.. Library.Characters.Select(character => character with { IsHidden = character.IsHidden || hidesLow && IsLow(character) })];
+
+            bool IsLow(SavedCharacter character) => character is { Origin: CharacterOrigin.Account, IsAlsoAdded: false, Level: < LowLevel }
+                && !settings.FavoriteOcids.Contains(character.Ocid) && !settings.ShownOcids.Contains(character.Ocid);
+        }
+    }
+
+    /// <summary>즐겨찾기를 앞에 모은다. 그 안에서는 레벨 순서다.</summary>
     private List<SavedCharacter> SortedVisible() =>
     [
-        .. Library.Characters
+        .. Characters
             .Where(character => !character.IsHidden)
-            .OrderByDescending(character => character.Ocid == settings.MainCharacterOcid),
+            .OrderByDescending(character => settings.FavoriteOcids.Contains(character.Ocid)),
     ];
 
-    private CharacterItem? RowFor(string ocid) =>
-        Library.Characters.FirstOrDefault(character => character.Ocid == ocid) is { } character
-            ? new CharacterItem(character, ocid == settings.MainCharacterOcid)
-            : null;
+    private CharacterItem Row(SavedCharacter character) => new(character, settings.FavoriteOcids.Contains(character.Ocid));
+
+    private CharacterItem? RowFor(string ocid) => Characters.FirstOrDefault(character => character.Ocid == ocid) is { } character ? Row(character) : null;
 
     private bool IsManual(string ocid) => Library.Characters.Any(character => character.Ocid == ocid && character.Origin == CharacterOrigin.Manual);
 
     private void OnLibraryChanged(object? sender, PropertyChangedEventArgs change)
     {
-        if (change.PropertyName == nameof(CharacterLibrary.Characters)) Rebuild();
+        if (change.PropertyName == nameof(CharacterLibrary.Characters))
+        {
+            Rebuild();
+            // 받는 중이면 끝난 뒤에 스스로 다시 센다. 계정을 모르면 넥슨에 물어야 하므로 세지 않는다.
+            if (Detail == enhancement && access.Account is not null && !enhancement.IsFetching) _ = enhancement.LoadAsync();
+        }
         if (change.PropertyName != nameof(CharacterLibrary.IsLoading)) return;
         NotifyCommands();
         if (selected is null) Detail = EmptyGuide();
@@ -464,7 +517,7 @@ internal sealed partial class MainModel : ObservableObject
             character.RefreshCommand.NotifyCanExecuteChanged();
             character.FetchUnionCommand.NotifyCanExecuteChanged();
         }
-        if (Detail is SettingsModel settings) settings.Key.ShowKeyState();
+        if (Detail is SettingsModel settings) settings.ShowKey();
         // 설정에서 키를 지웠는데 볼 캐릭터도 없으면 키를 넣는 첫 화면으로 간다. 켜는 중에 연 설정은 닫지 않는다.
         if (isOpened && change.PropertyName == nameof(ApiAccess.KeyState) && NeedsKey && Detail is SettingsModel)
         {
@@ -473,7 +526,9 @@ internal sealed partial class MainModel : ObservableObject
         }
         if (selected is null) Detail = EmptyGuide();
         // 키를 넣거나 바꾸면 그 계정의 캐릭터로 다시 불러온다.
-        if (change.PropertyName == nameof(ApiAccess.KeyRevision)) await Library.SyncAccountAsync();
+        if (change.PropertyName != nameof(ApiAccess.KeyRevision)) return;
+        await Library.SyncAccountAsync();
+        (Detail as SettingsModel)?.ShowKey();
     }
 
     private void NotifyCommands()
@@ -488,20 +543,17 @@ internal sealed partial class MainModel : ObservableObject
         OnPropertyChanged(nameof(SwitcherName));
         OnPropertyChanged(nameof(SwitcherSubtitle));
         OnPropertyChanged(nameof(SwitcherWorldImage));
-        OnPropertyChanged(nameof(SwitcherIsMain));
+        OnPropertyChanged(nameof(SwitcherIsFavorite));
         OnPropertyChanged(nameof(HasCharacters));
-        OnPropertyChanged(nameof(MainCharacterOcid));
         auction.Character = ActiveCharacter is { } active ? new AuctionCharacter(active.Name, active.World, active.Level) : null;
         FollowSeen();
     }
 
-    /// <summary>도구가 보던 캐릭터를 따라가게 한다. 열어 보던 것이면 숨긴 캐릭터도 따라간다.</summary>
+    /// <summary>도구가 보던 캐릭터를 따라가게 한다.</summary>
     private void FollowSeen()
     {
-        if (Detail != listing && Detail != dummy) return;
-        var seen = Library.Characters.FirstOrDefault(character => character.Ocid == lastOcid) ?? ActiveCharacter;
-        if (Detail == listing) listing.Follow(seen);
-        else _ = dummy.ShowAsync([.. SortedVisible(), .. Library.Characters.Where(character => character.IsHidden)], seen?.Ocid);
+        if (Detail == listing) listing.Follow(ActiveCharacter);
+        else if (Detail == dummy) _ = dummy.ShowAsync([.. SortedVisible(), .. Characters.Where(character => character.IsHidden)], ActiveCharacter?.Ocid);
     }
 
     private void Rebuild()
@@ -518,8 +570,7 @@ internal sealed partial class MainModel : ObservableObject
         var world = World?.Name ?? "";
         bool InWorld(SavedCharacter character) => world.Length == 0 || character.World == world;
         // 숨긴 캐릭터만 남은 월드는 줄이 없다. 그 캐릭터는 전체에서 다시 보일 수 있다.
-        var hidden = Library.Characters.Where(character => character.IsHidden && InWorld(character)).ToList();
-        CharacterItem Row(SavedCharacter character) => new(character, character.Ocid == settings.MainCharacterOcid);
+        var hidden = Characters.Where(character => character.IsHidden && InWorld(character)).ToList();
         List<CharacterItem> shown = [.. visible.Where(InWorld).Select(Row)];
         List<CharacterItem> hiddenShown = showsHidden ? [.. hidden.Select(Row)] : [];
         Items = [.. shown, .. hiddenShown];
@@ -535,15 +586,13 @@ internal sealed partial class MainModel : ObservableObject
         NotifySwitcher();
     }
 
-    /// <summary>레벨이 바뀌어도 같은 캐릭터면 선택을 이어 간다. 숨기거나 뺀 캐릭터를 보고 있었으면 선택을 푼다.</summary>
+    /// <summary>레벨이 바뀌어도 같은 캐릭터면 선택을 이어 간다. 숨기거나 뺀 캐릭터를 보고 있었으면 선택을 푼다. 레벨 때문에 숨거나 나타난 것으로는 풀지 않는다.</summary>
     private void KeepSelection()
     {
         if (selected is CharacterItem { Character: var old })
         {
-            var current = Library.Characters.FirstOrDefault(character => character.Ocid == old.Ocid);
-            selected = current is null || current.IsHidden != old.IsHidden
-                ? null
-                : new CharacterItem(current, current.Ocid == settings.MainCharacterOcid);
+            var isHiddenNow = !old.IsHidden && Library.Characters.Any(character => character.Ocid == old.Ocid && character.IsHidden);
+            selected = isHiddenNow ? null : RowFor(old.Ocid);
         }
         // 캐릭터 수가 바뀌어도 같은 월드면 이어 간다.
         if (selected is WorldItem) selected = World;
@@ -602,6 +651,7 @@ internal sealed partial class MainModel : ObservableObject
     {
         Close();
         lastOcid = ocid;
+        KeepLast(ocid);
         var model = new CharacterModel(ocid, access, store, backfill) { AuctionCommand = ToggleAuctionSplitCommand, DummyCommand = ShowDummyCommand, Settings = settings, IsManual = IsManual(ocid) };
         // 기본 정보를 새로 받으면 사이드바의 레벨·이름도 따라간다.
         model.PropertyChanged += (_, change) =>

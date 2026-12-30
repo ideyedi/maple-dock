@@ -16,10 +16,11 @@ public class DailyRefreshTests : StoreTests
         {"character_name":"가","world_name":"나","character_class":"다","character_level":{{level}},"character_exp":1,"character_exp_rate":"1.0","final_stat":[],"item_equipment":[],"character_skill":[]}
         """;
 
-    // 자정 바로 앞뒤에서도 날짜만으로 갈리는지 보도록 그날의 끝에 가까운 시각을 쓴다. 캐릭터는 목록에 올려 둔다.
-    private static async Task Save<T>(SnapshotStore store, CharacterResource<T> resource, string ocid, int daysAgo)
+    // 자정 바로 앞뒤에서도 날짜만으로 갈리는지 보도록 그날의 끝에 가까운 시각을 쓴다. 캐릭터는 목록에 올려 두고, 열어 본 것이면 오늘 받은 스탯을 둔다.
+    private static async Task Save<T>(SnapshotStore store, CharacterResource<T> resource, string ocid, int daysAgo, bool isOpened = true)
     {
         await store.SaveCharacterAsync(new SavedCharacter(ocid, ocid, "-", "-", 1, CharacterOrigin.Account));
+        if (isOpened && await store.LatestAsync(CharacterResource.Stat, ocid) is null) await store.SaveLatestAsync(Stub.Utf8(Body(200)), CharacterResource.Stat, ocid, Today.Start);
         await store.SaveLatestAsync(
             Stub.Utf8(Body(200)), resource, ocid, daysAgo == 0 ? Today.Start : Today.AddDays(1 - daysAgo).Start.AddSeconds(-1));
     }
@@ -96,7 +97,7 @@ public class DailyRefreshTests : StoreTests
         Assert.Equal(200, (await store.LatestAsync(CharacterResource.Basic, "gone"))?.Value.Level);
         Assert.Empty(await Run(server, store));
         Assert.Equal(2, server.Requests.Count);
-        Assert.Equal(["gone", "a"], (await store.OutdatedLatestAsync(Today.AddDays(1))).Select(item => item.Ocid));
+        Assert.Equal(["gone", "a"], (await store.OutdatedLatestAsync(Today.AddDays(1))).Where(item => item.Resource == "basic").Select(item => item.Ocid));
     }
 
     [Fact]
@@ -197,8 +198,6 @@ public class DailyRefreshTests : StoreTests
         await Check(CharacterResource.SetEffect);
         await Check(CharacterResource.PetEquipment);
         await Check(CharacterResource.CashItemEquipment);
-        // 일정은 열어 본(스탯이 있는) 캐릭터의 것만 날마다 받는다.
-        await store.SaveLatestAsync(Stub.Utf8(Filled), CharacterResource.Stat, CharacterResource.Scheduler.Name, DateTimeOffset.UtcNow);
         await Check(CharacterResource.Scheduler);
 
         async Task Check<T>(CharacterResource<T> resource)
@@ -215,15 +214,27 @@ public class DailyRefreshTests : StoreTests
         }
     }
 
+    /// <summary>고르기의 카드에 그림을 채우느라 기본 정보만 받은 캐릭터.</summary>
+    [Fact]
+    public async Task 그림만_받은_캐릭터는_한_달이_다_돼_갈_때만_받는다()
+    {
+        var store = Open();
+        await Save(store, CharacterResource.Basic, "a", SnapshotStore.UnlistedRefreshDays - 1, isOpened: false);
+        await Save(store, CharacterResource.Basic, "b", SnapshotStore.UnlistedRefreshDays, isOpened: false);
+        await Save(store, CharacterResource.Basic, "c", 1);
+        var server = Server();
+        await Run(server, store);
+        Assert.Equal(["b basic", "c basic"], Calls(server));
+    }
+
     [Fact]
     public async Task 주간_보스에서_일정만_받은_캐릭터는_날마다_부르지_않는다()
     {
         var store = Open();
-        await Save(store, CharacterResource.Scheduler, "a", 1);
+        await Save(store, CharacterResource.Scheduler, "a", 1, isOpened: false);
         await Save(store, CharacterResource.Scheduler, "b", 1);
-        await Save(store, CharacterResource.Stat, "b", 0);
         // 오래된 값은 다른 것처럼 한 번 새로 받는다.
-        await Save(store, CharacterResource.Scheduler, "c", 40);
+        await Save(store, CharacterResource.Scheduler, "c", 40, isOpened: false);
         Assert.Equal([new OutdatedLatest("c", "scheduler"), new OutdatedLatest("b", "scheduler")], await store.OutdatedLatestAsync(Today));
     }
 
@@ -364,7 +375,7 @@ public class DailyRefreshTests : StoreTests
         foreach (var time in new[] { "2026-12-20T23:59:59+09:00", "2026-12-21T00:00:00+09:00", "2026-12-21T23:59:59+09:00", "2026-12-22T00:00:00+09:00" })
         {
             await store.SaveCharacterAsync(new SavedCharacter(time, time, "-", "-", 1, CharacterOrigin.Manual));
-            await store.SaveLatestAsync(Stub.Utf8(Body(200)), CharacterResource.Basic, time, DateTimeOffset.Parse(time, CultureInfo.InvariantCulture));
+            await store.SaveLatestAsync(Stub.Utf8(Body(200)), CharacterResource.Stat, time, DateTimeOffset.Parse(time, CultureInfo.InvariantCulture));
         }
         // 시계를 되돌려 앞날로 적힌 것도 다시 받는다.
         Assert.Equal(["2026-12-20T23:59:59+09:00", "2026-12-22T00:00:00+09:00"], (await store.OutdatedLatestAsync(day)).Select(item => item.Ocid));

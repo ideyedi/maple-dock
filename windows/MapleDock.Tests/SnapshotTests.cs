@@ -172,7 +172,7 @@ public class SnapshotTests : StoreTests
         var other = added with { Level = 271, Origin = CharacterOrigin.Account };
         await store.ReplaceAccountCharactersAsync([other]);
         await store.ReplaceAccountCharactersAsync([other]);
-        Assert.Equal([other], await store.CharactersAsync());
+        Assert.Equal([other with { IsAlsoAdded = true }], await store.CharactersAsync());
         await store.ReplaceAccountCharactersAsync([mine]);
         Assert.Equal([mine, added with { Level = 271 }], await store.CharactersAsync());
 

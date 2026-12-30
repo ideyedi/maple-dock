@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using MapleDock.App.Characters;
 using MapleDock.App.Dummy;
+using MapleDock.App.Enhancement;
 using MapleDock.App.Equipment;
 using MapleDock.App.Hexa;
 using MapleDock.App.History;
@@ -312,6 +313,92 @@ public class MainModelTests : StoreTests
     }
 
     [Fact]
+    public async Task 즐겨찾기는_앞에_모으고_켤_때_마지막에_본_것을_연다()
+    {
+        var (store, settings) = (Open(), new AppSettings { World = "크로아" });
+        var app = await Start();
+        // 즐겨찾기가 없으면 고른 월드의 첫 캐릭터를 연다.
+        Assert.Equal("ocid-1", Opened(app));
+        app.Main.Selected = app.Main.Worlds[0];
+        app.Main.ToggleFavoriteCommand.Execute("ocid-3");
+        app.Main.ToggleFavoriteCommand.Execute("ocid-2");
+        Assert.Equal([("시험둘", true), ("시험셋", true), ("시험하나", false)], app.Main.Items.Select(item => (item.Character.Name, item.IsFavorite)));
+        // 즐겨찾기를 아직 본 적이 없으면 맨 앞의 것이다.
+        Assert.Equal("ocid-2", Opened(await Start()));
+
+        app.Main.PickCharacterCommand.Execute("ocid-3");
+        Assert.True(app.Main.SwitcherIsFavorite);
+        app.Main.PickCharacterCommand.Execute("ocid-1");
+        Assert.False(app.Main.SwitcherIsFavorite);
+        Assert.Equal("ocid-3", Opened(await Start()));
+
+        // 보던 캐릭터에 별을 켜면 그것이 마지막에 본 즐겨찾기다. 끄면 남은 것을 연다.
+        app.Main.ToggleFavoriteCommand.Execute("ocid-1");
+        Assert.Equal("ocid-1", Opened(await Start()));
+        app.Main.ToggleFavoriteCommand.Execute("ocid-1");
+        Assert.Equal("ocid-2", Opened(await Start()));
+
+        // 숨기면 즐겨찾기에서도 빠지고, 다시 보여도 돌아오지 않는다.
+        app.Main.Selected = app.Main.Worlds[0];
+        await app.Main.ToggleListedCommand.ExecuteAsync(app.Row("시험둘"));
+        app.Main.ToggleHiddenCommand.Execute(null);
+        await app.Main.ToggleListedCommand.ExecuteAsync(app.Row("시험둘"));
+        Assert.Equal(["시험셋"], app.Main.Items.Where(item => item.IsFavorite).Select(item => item.Character.Name));
+
+        async Task<TestApp> Start()
+        {
+            var next = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures(), settings);
+            await next.Main.OpenAsync();
+            await Until(() => next.Main.Detail is CharacterModel { IsRefreshing: false });
+            return next;
+        }
+
+        static string Opened(TestApp app) => Assert.IsType<CharacterModel>(app.Main.Detail).Ocid;
+    }
+
+    [Fact]
+    public async Task 레벨이_바뀌어_숨거나_나타나도_보던_화면은_닫지_않는다()
+    {
+        var store = Open();
+        await Save("low", 249);
+        await Save("high", 249);
+        var app = new TestApp(store, new MemoryKeyStore(), Server.Fixtures());
+        await app.Library.LoadAsync();
+        app.Main.PickCharacterCommand.Execute("low");
+        var shown = app.Main.Detail;
+
+        await Save("high", 250);
+        await app.Library.ReloadQuietlyAsync();
+        Assert.Equal(["high"], app.Names);
+        AssertKept(isHidden: true);
+        await Save("low", 250);
+        await app.Library.ReloadQuietlyAsync();
+        Assert.Equal(["high", "low"], app.Names);
+        AssertKept(isHidden: false);
+
+        Task Save(string ocid, int level) => store.SaveCharacterAsync(new SavedCharacter(ocid, ocid, "스카니아", "비숍", level, CharacterOrigin.Account));
+
+        void AssertKept(bool isHidden)
+        {
+            Assert.Same(shown, app.Main.Detail);
+            Assert.Equal(isHidden, Assert.IsType<CharacterItem>(app.Main.Selected).Character.IsHidden);
+            Assert.Equal("low", app.Main.SwitcherName);
+        }
+    }
+
+    [Fact]
+    public async Task 목록이_새로_오면_열려_있는_강화_통계도_다시_읽는다()
+    {
+        var (app, server) = await Ready();
+        var enhancement = Tool<EnhancementModel>(app, Destination.Enhancement);
+        await Until(() => enhancement.Plan is not null);
+        var (plan, calls) = (enhancement.Plan, server.Requests.Count);
+        await app.Main.SyncCommand.ExecuteAsync(null);
+        await Until(() => !ReferenceEquals(plan, enhancement.Plan));
+        Assert.Equal(["list"], server.Requests.Skip(calls).Select(request => request.Address.Resource()));
+    }
+
+    [Fact]
     public async Task 다른_키에서_숨긴_캐릭터는_키를_되돌려도_다시_보일_수_있다()
     {
         const string hers = """{"account_list":[{"account_id":"other","character_list":[{"ocid":"ocid-9","character_name":"시험캐릭터","world_name":"스카니아","character_class":"아란","character_level":280}]}]}""";
@@ -439,13 +526,33 @@ public class MainModelTests : StoreTests
         app.Main.Selected = app.Row("시험둘");
         app.Main.Selected = app.PageRow(Destination.Auction);
         Assert.Equal("시험둘", app.Main.SwitcherName);
-        Assert.Equal("시험둘 · 스카니아 · Lv.240", app.Main.Auction?.Character?.Text);
+        Assert.Equal("시험둘 · 스카니아 · Lv.250", app.Main.Auction?.Character?.Text);
 
         app.Main.ToggleAuctionSplitCommand.Execute(null);
         Assert.Equal((false, true), (app.Main.IsAuctionOpen, app.Main.IsSplitActive));
         Assert.Equal(app.Row("시험둘"), app.Main.Selected);
         app.Main.Selected = app.Row("시험셋");
-        Assert.Equal("시험셋 · 스카니아 · Lv.200", app.Main.Auction?.Character?.Text);
+        Assert.Equal("시험셋 · 스카니아 · Lv.250", app.Main.Auction?.Character?.Text);
+    }
+
+    /// <summary>고르기에서는 숨긴 캐릭터를 빼고, 그 밖의 화면에서는 열었던 캐릭터를 이어 간다.</summary>
+    [Fact]
+    public async Task 숨은_캐릭터를_열었으면_옥션과_설정에서도_이어_간다()
+    {
+        var store = Open();
+        foreach (var (ocid, level) in new[] { ("high", 280), ("low", 210) }) await store.SaveCharacterAsync(new SavedCharacter(ocid, ocid, "스카니아", "비숍", level, CharacterOrigin.Account));
+        var app = new TestApp(store, new MemoryKeyStore(), Server.Fixtures());
+        await app.Library.LoadAsync();
+        app.Main.PickCharacterCommand.Execute("low");
+        app.Main.Selected = app.PageRow(Destination.Settings);
+        Assert.Equal("low", app.Main.SwitcherName);
+        app.Main.Selected = app.PageRow(Destination.Auction);
+        Assert.Equal(("low", "low · 스카니아 · Lv.210"), (app.Main.SwitcherName, app.Main.Auction?.Character?.Text));
+        app.Main.ToggleAuctionSplitCommand.Execute(null);
+        Assert.Equal("low", Assert.IsType<CharacterModel>(app.Main.Detail).Ocid);
+
+        app.Main.ShowPickerCommand.Execute(null);
+        Assert.Equal("high", app.Main.SwitcherName);
     }
 
     [Fact]
@@ -548,9 +655,9 @@ public class MainModelTests : StoreTests
         // 목록을 먼저 바꾸고 고른 줄을 뒤에 바꾸므로 둘 다 기다린다.
         await Until(() => app.Names.SequenceEqual(["시험둘"]) && app.Main.Selected is CharacterItem { Character.Name: "시험둘" });
         var row = Assert.IsType<CharacterItem>(app.Main.Selected);
-        Assert.Equal(("시험둘", 240), (row.Character.Name, row.Character.Level));
+        Assert.Equal(("시험둘", 250), (row.Character.Name, row.Character.Level));
         Assert.IsType<CharacterModel>(app.Main.Detail);
-        Assert.Equal("스카니아 · Lv.240", app.Main.SwitcherSubtitle);
+        Assert.Equal("스카니아 · Lv.250", app.Main.SwitcherSubtitle);
     }
 
     [Fact]

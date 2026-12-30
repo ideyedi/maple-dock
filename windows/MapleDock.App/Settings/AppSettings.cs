@@ -26,8 +26,14 @@ internal sealed partial class AppSettings
     /// <summary>사이드바에서 골라 둔 월드. 비어 있으면 전체.</summary>
     public string World { get; set; } = "";
 
-    /// <summary>대표 캐릭터의 ocid. 설정하지 않았으면 비어 있다.</summary>
+    /// <summary>즐겨찾기 가운데 마지막에 본 캐릭터의 ocid. 아직 없으면 비어 있다. 켤 때 이 캐릭터를 연다.</summary>
     public string MainCharacterOcid { get; set; } = "";
+
+    /// <summary>즐겨찾기에 넣은 캐릭터의 ocid.</summary>
+    public HashSet<string> FavoriteOcids { get; set; } = [];
+
+    /// <summary>레벨이 낮아도 다시 보이게 한 캐릭터의 ocid. 직접 숨긴 것은 저장소의 숨김 표에 있다.</summary>
+    public HashSet<string> ShownOcids { get; set; } = [];
 
     /// <summary>주간 보스에서 고른 캐릭터의 ocid. 키를 지우면 함께 지운다.</summary>
     public HashSet<string> WeeklyBossPicks { get; set; } = [];
@@ -64,6 +70,8 @@ internal sealed partial class AppSettings
     {
         var settings = Read(path) ?? new AppSettings();
         settings.path = path;
+        // 대표 하나만 고르던 때(2026-12-30 전)의 설정이면 그 대표를 즐겨찾기로 옮긴다. 그 뒤로는 언제나 즐겨찾기 안의 것이다.
+        if (settings.MainCharacterOcid.Length > 0) settings.FavoriteOcids.Add(settings.MainCharacterOcid);
         return settings;
     }
 

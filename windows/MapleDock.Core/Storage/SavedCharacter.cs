@@ -12,8 +12,9 @@ public enum CharacterOrigin
 
 /// <summary>목록에 올려 둔 캐릭터.</summary>
 /// <param name="IsHidden">목록에서 숨겨 둔 캐릭터인지.</param>
+/// <param name="IsAlsoAdded">계정의 캐릭터인데 닉네임으로도 추가했는지.</param>
 public sealed record SavedCharacter(
-    string Ocid, string Name, string World, string Job, int Level, CharacterOrigin Origin, bool IsHidden = false)
+    string Ocid, string Name, string World, string Job, int Level, CharacterOrigin Origin, bool IsHidden = false, bool IsAlsoAdded = false)
 {
     public static SavedCharacter From(CharacterList.Character character) =>
         new(character.Ocid, character.Name, character.World, character.Job, character.Level, CharacterOrigin.Account);
@@ -43,7 +44,7 @@ public sealed partial class SnapshotStore
         row => new SavedCharacter(
             row.GetString(0), row.GetString(1), row.GetString(2), row.GetString(3), row.GetInt32(4),
             row.GetString(5) == "manual" ? CharacterOrigin.Manual : CharacterOrigin.Account,
-            row.GetBoolean(6))));
+            row.GetBoolean(6), row.GetString(5) == "both")));
 
     public Task SaveCharacterAsync(SavedCharacter character) => Run(() => Insert(character));
 
