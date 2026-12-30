@@ -1,6 +1,11 @@
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Layout;
+using Avalonia.Threading;
 using MapleDock.App.Characters;
 using MapleDock.App.Shared;
+using MapleDock.Core.Bosses;
 
 namespace MapleDock.Tests.App;
 
@@ -33,14 +38,111 @@ public class BannerTests
     }
 
     [Fact]
-    public void 자리가_모자라면_일러스트를_민_뒤에야_내_캐릭터를_숨긴다()
+    public void 자리가_모자라면_일러스트를_민_뒤에야_줄이고_그래도_모자라면_글자_위에_작게_세운다()
     {
         var pushed = BannerLayout.Full(768, Short, Face, Sword);
-        var hidden = BannerLayout.Full(768, Long, Face, Sword);
+        var shrunk = BannerLayout.Full(768, Long, Face, Sword);
+        var above = BannerLayout.Full(600, Long, Face, Sword);
 
         Assert.True(pushed.Illustration!.Value.Right > 768 - 26);
         Assert.True(pushed.Character!.Value.Left > pushed.TextRight);
-        Assert.Null(hidden.Character);
+        Assert.Equal([(44, 326, 2), (34, 240, 2), (34, 240, 1)],
+            new[] { pushed, shrunk, above }.Select(layout => (layout.PowerSize, layout.Illustration!.Value.Height, layout.CharacterZoom)));
+        Assert.True(shrunk.Character!.Value.Left > shrunk.TextRight);
+        Assert.Equal((28, Sword.Size), (above.Character!.Value.Left, PixelSize.FromSize(above.Character.Value.Size, 1)));
+    }
+
+    /// <summary>웹의 배너 시험과 같은 폭과 글자다. 조회 시각은 웹에 없는 아랫줄까지 본다.</summary>
+    [Fact]
+    public void 어느_폭에서도_내_캐릭터가_서고_글자와_얼굴을_가리지_않는다()
+    {
+        // 무기까지 든 흔한 폭이다.
+        var body = new PixelRect(104, 120, 92, 80);
+        Point[] faces = [new(0.23, 0.58), new(0.42, 0.35), new(0.56, 0.36)];
+        for (var width = 328; width <= 1700; width += 4)
+        {
+            foreach (var face in faces)
+            foreach (var name in new[] { 2, 6, 12 })
+            foreach (var (note, dps) in new[] { (0, 0), (0, 14), (Note, 0), (Note, 14) })
+            {
+                var layout = BannerLayout.Full(width, new BannerText(name, 14, 6, note, dps), face, body);
+                var seen = $"{width} {face} {name} {note} {dps}";
+                var picture = layout.Illustration!.Value;
+                var faceLeft = picture.X + (face.X - 0.14) * picture.Width;
+                Assert.True(layout.IsStacked || (picture.X >= layout.TextRight && faceLeft + 0.28 * picture.Width <= width), $"일러스트 {seen}");
+                Assert.True(layout.Character is not null, $"내 캐릭터가 없음 {seen}");
+                var mine = layout.Character.Value;
+                Assert.True(mine.Right <= faceLeft + 1, $"얼굴을 가림 {seen}");
+                var isShrunk = layout.PowerSize < 44;
+                Assert.Equal(250 + (isShrunk && layout.IsNoteBelow ? 20 : 0) + (isShrunk && dps > 0 ? 26 : 0), layout.Height);
+                if (layout.CharacterZoom == 2)
+                {
+                    Assert.True(mine.Left >= layout.TextRight, $"글자를 가림 {seen}");
+                    Assert.Equal(layout.Height - 18, mine.Bottom);
+                }
+                else Assert.Equal(layout.IsStacked ? 96 : 88, mine.Bottom);
+            }
+        }
+    }
+
+    [Fact]
+    public void 글자_위에_세우면_얼굴을_가릴_만큼_넓은_그림은_숨긴다()
+    {
+        var wide = new PixelRect(20, 120, 250, 80);
+        Assert.Null(BannerLayout.Full(368, Short, Face, wide).Character);
+        Assert.NotNull(BannerLayout.Full(1300, Short, Face, wide).Character);
+    }
+
+    /// <summary>줄이 높거나 배너를 덜 높이면 글자 위에 선 발이 이름에 닿는다.</summary>
+    [AvaloniaTheory]
+    [InlineData(368, 96), InlineData(479, 96), InlineData(480, 88), InlineData(599, 88)]
+    public void 좁은_배너의_글자는_내_캐릭터의_발_아래에서_시작한다(double width, double feet)
+    {
+        foreach (var note in new[] { "", "12월 23일 16:54 조회" })
+        foreach (var dps in new[] { null, DpsLine.Expected(98_000_000) })
+        {
+            var banner = new CharacterBanner
+            {
+                VerticalAlignment = VerticalAlignment.Top,
+                DataContext = new BannerModel { Name = "시험캐릭터", Affiliation = "스카니아 · 비숍", Job = "비숍", CombatPower = "1억 2345만 6780", SummaryText = "", Note = note, Dps = dps },
+            };
+            var window = new Window { Width = width, Height = 400, Content = banner };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var words = banner.FindControl<StackPanel>("Words")!;
+            var top = words.TranslatePoint(default, banner)!.Value.Y;
+            Assert.True(top >= feet, $"{note} {dps?.Text}: {top}");
+            window.Close();
+        }
+    }
+
+    /// <summary>DPS 줄이 있는 배너를 폭마다 그린다. MAPLEDOCK_SHOTS 에 폴더를 주었을 때만 돈다(<see cref="ScreenCaptures"/>).</summary>
+    [AvaloniaFact]
+    public async Task 좁은_배너_캡처()
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is not { Length: > 0 } folder) return;
+        Directory.CreateDirectory(folder);
+        var rows = new StackPanel { Spacing = 10, Margin = new(10) };
+        foreach (var width in new[] { 368, 448, 480, 599, 600, 700, 768 })
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+            foreach (var (name, image) in new[] { ("시험캐릭터", "person"), ("아주긴이름의시험캐릭터", "person-wide") })
+            {
+                var banner = new BannerModel
+                {
+                    Name = name, Affiliation = "스카니아 · 비숍 · 시험길드 길드", Job = "비숍", CombatPower = "1억 2345만 6780", SummaryText = "",
+                    CharacterImage = new($"https://open.api.nexon.com/{image}.png"), Dps = DpsLine.Expected(123_456_780),
+                };
+                row.Children.Add(new CharacterBanner { Width = width, DataContext = banner });
+                row.Children.Add(new CharacterBanner { Width = width, DataContext = banner with { Note = "12월 23일 16:54 조회" } });
+            }
+            rows.Children.Add(row);
+        }
+        var window = new Window { Width = 3150, Height = 2150, Content = rows };
+        window.Show();
+        await ScreenCaptures.Settle();
+        ScreenCaptures.Save(window, folder, "banner-narrow");
+        window.Close();
     }
 
     [Theory]
@@ -56,7 +158,6 @@ public class BannerTests
         {
             var layout = BannerLayout.Full(width, text, Face, Body);
             Assert.True(layout.IsStacked || layout.Illustration!.Value.Left >= layout.TextRight);
-            Assert.True(!layout.IsStacked || layout.Character is null);
             Assert.True(text.CombatPower * layout.PowerSize <= width - layout.TextMargin.Left);
 
             var thin = BannerLayout.Thin(width, text, Face);
@@ -79,16 +180,16 @@ public class BannerTests
         Assert.Equal((false, BannerLayout.FullHeight), (before.IsNoteBelow, before.Height));
     }
 
-    /// <summary>위아래로 나뉘면 글자가 얼굴 아래에 쌓여, 높이지 않으면 얼굴에 붙는다.</summary>
+    /// <summary>좁으면 글자가 얼굴이나 내 캐릭터 아래에 쌓여, 높이지 않으면 거기에 붙는다.</summary>
     [Theory]
     [InlineData(368), InlineData(479), InlineData(520), InlineData(600), InlineData(768), InlineData(1300)]
-    public void DPS_한_줄은_위아래로_나뉠_때만_배너를_높인다(double width)
+    public void DPS_한_줄은_좁을_때만_배너를_높인다(double width)
     {
         foreach (var note in new[] { 0, Note })
         {
             var layout = BannerLayout.Full(width, Short with { Note = note, Dps = Dps }, Face, Body);
             Assert.Equal(width < 480, layout.IsStacked);
-            Assert.Equal(!layout.IsStacked ? 250 : note > 0 ? 292 : 272, layout.Height);
+            Assert.Equal(width >= 768 ? 250 : layout.IsNoteBelow ? 296 : 276, layout.Height);
         }
     }
 
@@ -120,7 +221,7 @@ public class BannerTests
         Assert.Equal(TabBarFit.Tight, TabBar.Fit(400, tabs, 1, actions));
     }
 
-    [Avalonia.Headless.XUnit.AvaloniaFact]
+    [AvaloniaFact]
     public void 모르는_직업이면_방패_없이_기본_배경을_쓴다()
     {
         var banner = new BannerModel { Name = "a", Affiliation = "b", Job = "없는직업" };
@@ -135,8 +236,8 @@ public class BannerTests
     {
         foreach (var body in new[] { Body, Sword })
         {
-            var place = BannerLayout.Full(928, Short, Face, body).Character!.Value;
-            Assert.Equal(BannerLayout.Ground, place.Top + (CharacterSprite.Feet - body.Y) * BannerLayout.CharacterZoom);
+            var layout = BannerLayout.Full(928, Short, Face, body);
+            Assert.Equal(BannerLayout.Ground, layout.Character!.Value.Top + (CharacterSprite.Feet - body.Y) * layout.CharacterZoom);
         }
     }
 
@@ -170,7 +271,7 @@ public class BannerTests
                 var center = picture.X + face.X * picture.Width;
                 Assert.InRange(center, 0, width - 0.1 * picture.Width);
                 Assert.InRange(picture.Y + face.Y * picture.Height, 0, layout.IsStacked ? 80 : 190);
-                Assert.True(layout.Character is not { } mine || (mine.Left > layout.TextRight && mine.Right < center - 0.1 * picture.Width));
+                Assert.True(layout.Character is not { } mine || (mine.Right < center - 0.1 * picture.Width && (layout.CharacterZoom == 1 || mine.Left > layout.TextRight)));
             }
         }
     }

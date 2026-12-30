@@ -24,7 +24,7 @@ internal readonly record struct BannerText(double Name, double Affiliation, doub
 /// <summary>
 /// 배너에서 글자, 직업 일러스트, 내 캐릭터의 자리. 배너 폭과 글자 폭, 두 그림의 모양으로 정한다.
 /// 글자는 아무것도 가리지 않고, 내 캐릭터는 일러스트 앞에 서되 얼굴은 가리지 않는다.
-/// 자리가 모자라면 일러스트를 오른쪽 밖으로 밀고, 그다음 조회 시각을 아랫줄로 내리고, 그다음 내 캐릭터를 숨기고, 그래도 일러스트의 얼굴이 잘리면 위아래로 나눈다.
+/// 자리가 모자라면 일러스트를 오른쪽 밖으로 밀고, 그다음 조회 시각을 아랫줄로 내리고, 그다음 일러스트와 전투력을 줄이고, 그다음 내 캐릭터를 글자 위에 작게 세운다. 그래도 일러스트의 얼굴이 잘리면 위아래로 나눈다.
 /// </summary>
 internal sealed record BannerLayout
 {
@@ -33,11 +33,8 @@ internal sealed record BannerLayout
     public const double AffiliationSize = 14;
     public const double DpsSize = 14;
 
-    /// <summary>내 캐릭터의 발이 닿는 높이. 배경의 풀밭이다.</summary>
+    /// <summary>글자 옆에 선 내 캐릭터의 발이 닿는 높이. 배경의 풀밭이다. 배너를 높이면 그만큼 내려간다.</summary>
     public const double Ground = 232;
-
-    /// <summary>내 캐릭터는 도트가 고르게 보이도록 원본의 정확히 2배로만 그린다.</summary>
-    public const int CharacterZoom = 2;
 
     private const double PictureRatio = 782 / 642.0;
     // 얼굴 가운데에서 머리 옆까지의 폭. 일러스트 폭에 대한 비율이다.
@@ -45,9 +42,9 @@ internal sealed record BannerLayout
     private const double Gap = 24;
     // 위아래로 나눌 때 얼굴이 이보다 낮으면 흰 막에 가려진다.
     private const double StackedFace = 64;
-    // 위아래로 나눈 배너는 글자 위에 얼굴이 있어, 아랫줄에 둔 조회 시각과 DPS 한 줄만큼 높인다.
+    // 좁은 배너는 글자 위에 얼굴이나 내 캐릭터가 있어, 아랫줄에 둔 조회 시각과 DPS 한 줄만큼 높인다.
     private const double NoteLine = 20;
-    private const double DpsLineHeight = 22;
+    private const double DpsLineHeight = 26;
     // 내 캐릭터를 세우려고 일러스트를 오른쪽으로 밀 수 있는 폭.
     private const double MaxPush = 120;
 
@@ -62,6 +59,9 @@ internal sealed record BannerLayout
     /// <summary>내 캐릭터의 보이는 부분이 놓이는 자리. 위아래는 배너를 조금 벗어날 수 있다. 자리가 없으면 null.</summary>
     public Rect? Character { get; init; }
 
+    /// <summary>내 캐릭터를 원본의 몇 배로 그리는가. 도트가 고르게 보이도록 정확히 2배이고, 글자 위에 세울 때만 1배다.</summary>
+    public int CharacterZoom { get; init; }
+
     /// <summary>글자가 끝나는 곳. 흰 막은 여기까지 짙다.</summary>
     public required double TextRight { get; init; }
 
@@ -75,32 +75,48 @@ internal sealed record BannerLayout
     /// <param name="character">원본에서 내 캐릭터의 보이는 부분. 그림이 없으면 null.</param>
     public static BannerLayout Full(double width, BannerText text, Point face, PixelRect? character)
     {
-        if (width < 480) return Stacked(width, text, face);
-        var wide = Wide(width, text, face, character, isNoteBelow: false);
-        var below = text.Note > 0 ? Wide(width, text, face, character, isNoteBelow: true) : null;
-        return (wide?.Character is null && below?.Character is not null ? below : wide ?? below) ?? Stacked(width, text, face);
+        if (width < 480) return Stacked(width, text, face, character);
+        if (width >= 600)
+        {
+            var wide = SideBySide(width, text, face, character, isNarrow: false);
+            if (wide?.Character is not null || character is null) return wide ?? Stacked(width, text, face, character);
+        }
+        return SideBySide(width, text, face, character, isNarrow: true) switch
+        {
+            null => Stacked(width, text, face, character),
+            { Character: null } narrow => narrow.WithCharacterAbove(28, 88, face, character),
+            var narrow => narrow,
+        };
     }
 
-    /// <summary>글자, 내 캐릭터, 일러스트를 옆으로 나란히 둔다. 일러스트의 얼굴이 잘리면 null.</summary>
-    private static BannerLayout? Wide(double width, BannerText text, Point face, PixelRect? character, bool isNoteBelow)
+    /// <summary>글자, 내 캐릭터, 일러스트를 옆으로 나란히 둔다. 조회 시각은 아랫줄로 내려야 내 캐릭터나 얼굴의 자리가 날 때만 내린다. 일러스트의 얼굴이 잘리면 null.</summary>
+    private static BannerLayout? SideBySide(double width, BannerText text, Point face, PixelRect? character, bool isNarrow)
     {
-        var isNarrow = width < 600;
+        var beside = SideBySide(width, text, face, character, isNarrow, isNoteBelow: false);
+        var below = text.Note > 0 ? SideBySide(width, text, face, character, isNarrow, isNoteBelow: true) : null;
+        return beside?.Character is null && below?.Character is not null ? below : beside ?? below;
+    }
+
+    private static BannerLayout? SideBySide(double width, BannerText text, Point face, PixelRect? character, bool isNarrow, bool isNoteBelow)
+    {
         var powerSize = isNarrow ? 34.0 : 44.0;
+        var lift = isNarrow ? Lift(text, isNoteBelow) : 0;
+        const int zoom = 2;
         const double textLeft = 28;
         var textRight = textLeft + text.Width(30, powerSize, isNoteBelow);
         var size = Picture(isNarrow ? 240 : 326);
         var rest = width - 26 - size.Width;
         var left = Math.Max(rest, textRight);
         Rect? place = null;
-        if (character is { } body && !isNarrow)
+        if (character is { } body)
         {
             var from = textRight + Gap;
-            var drawn = new Size(body.Width * CharacterZoom, body.Height * CharacterZoom);
+            var drawn = new Size(body.Width * zoom, body.Height * zoom);
             var roomy = Math.Max(rest, from + drawn.Width - (face.X - HalfFace) * size.Width);
             if (roomy - rest <= MaxPush && !HidesFace(width, roomy, size, face))
             {
                 left = Math.Max(roomy, textRight);
-                var top = Ground - (CharacterSprite.Feet - body.Y) * CharacterZoom;
+                var top = Ground + lift - (CharacterSprite.Feet - body.Y) * zoom;
                 place = new Rect(new Point(Math.Round(Math.Max(from, left - drawn.Width - Gap)), top), drawn);
             }
         }
@@ -108,16 +124,27 @@ internal sealed record BannerLayout
             ? null
             : new BannerLayout
             {
-                Height = FullHeight,
+                Height = FullHeight + lift,
                 TextMargin = new Thickness(textLeft, 0, 28, 24),
                 NameSize = 30,
                 PowerSize = powerSize,
-                Illustration = new Rect(new Point(left, isNarrow ? 10 : -22), size),
+                Illustration = new Rect(new Point(left, isNarrow ? 10 + lift : -22), size),
                 Character = place,
+                CharacterZoom = zoom,
                 TextRight = textRight,
                 IsNoteBelow = isNoteBelow,
             };
     }
+
+    /// <summary>글자 위의 빈 곳에 내 캐릭터를 원본 크기로 세운다. 일러스트의 얼굴을 가릴 만큼 넓으면 세우지 않는다.</summary>
+    /// <param name="ground">발이 닿는 높이. 글자는 이 아래에 있다.</param>
+    private BannerLayout WithCharacterAbove(double left, double ground, Point face, PixelRect? character) =>
+        character is not { } body || Illustration is not { } picture || left + body.Width > picture.X + (face.X - HalfFace) * picture.Width
+            ? this
+            : this with { Character = new Rect(left, ground - (CharacterSprite.Feet - body.Y), body.Width, body.Height), CharacterZoom = 1 };
+
+    /// <summary>좁은 배너를 높이는 만큼.</summary>
+    private static double Lift(BannerText text, bool isNoteBelow) => (isNoteBelow ? NoteLine : 0) + (text.Dps > 0 ? DpsLineHeight : 0);
 
     public static BannerLayout Thin(double width, BannerText text, Point face)
     {
@@ -142,13 +169,13 @@ internal sealed record BannerLayout
     }
 
     /// <summary>일러스트는 오른쪽 위에, 글자는 아래에 둔다.</summary>
-    private static BannerLayout Stacked(double width, BannerText text, Point face)
+    private static BannerLayout Stacked(double width, BannerText text, Point face, PixelRect? character)
     {
         var size = Picture(200);
         var isNoteBelow = text.Note > 0;
         return new BannerLayout
         {
-            Height = FullHeight + (isNoteBelow ? NoteLine : 0) + (text.Dps > 0 ? DpsLineHeight : 0),
+            Height = FullHeight + Lift(text, isNoteBelow),
             TextMargin = new Thickness(20, 0, 20, 14),
             NameSize = 26,
             PowerSize = Math.Min(34, Math.Max(24, (width - 40) / Math.Max(1, text.CombatPower))),
@@ -156,7 +183,7 @@ internal sealed record BannerLayout
             TextRight = width,
             IsStacked = true,
             IsNoteBelow = isNoteBelow,
-        };
+        }.WithCharacterAbove(20, 96, face, character);
     }
 
     private static Size Picture(double height) => new(height * PictureRatio, height);
