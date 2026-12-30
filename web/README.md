@@ -49,4 +49,15 @@ docker build --platform linux/amd64 -f web/Dockerfile -t maple-dock-web .
 docker run --rm -p 8080:8080 maple-dock-web
 ```
 
+`edge` 는 웹 앞에 두는 Cloudflare Workers 입니다. 파일은 앞단이 바로 주고, 첫 화면과 화면 조각만 웹으로 넘깁니다. 웹을 게시해 띄운 채로 이 컴퓨터에서 돌려 봅니다. Cloudflare 계정은 필요 없습니다.
+
+```bash
+cd web/edge
+npm ci --ignore-scripts
+node files.mjs ../../dist/web http://localhost:5000
+WRANGLER_SEND_METRICS=false npx wrangler dev --var ORIGIN:http://localhost:5000  # http://localhost:8787
+```
+
+이 주소로도 `e2e.mjs` 를 돌릴 수 있습니다. 이 컴퓨터의 앞단은 파일을 약하게 압축해, 첫 화면의 크기를 보는 한 건은 늘 실패합니다.
+
 배포는 [infra](infra) 에 있습니다.
