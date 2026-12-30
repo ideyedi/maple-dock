@@ -231,7 +231,7 @@ function showStatistics({ stars, sources, characters, perDay, scrollTries, unkno
 
 function showStarGear(gear) {
     fillGear("star-gear", gear, (row, { item, character, tries, destroyed, lastStar, lastUsed }) => {
-        write(row, [item, character, tries, destroyed, `${lastStar}성 · ${shortDay(lastUsed)}`]);
+        write(row, [item, character, tries, destroyed, `${lastStar}성`, shortDay(lastUsed)]);
         dimZero(row.children[2], destroyed);
     });
 }

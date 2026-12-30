@@ -408,6 +408,8 @@ a.news-row:focus-visible { outline-offset: -2px; }
     .potential-table th:nth-child(n + 2) { width: 52px; }
     .potential-table th:nth-child(4) { width: 64px; }
     .star-gear-table th:nth-child(4) { width: 66px; }
+    .last-dot { display: none; }
+    .last-day { display: block; }
     .guarantee-table th:nth-child(2) { width: 54px; }
     .guarantee-table th:nth-child(3) { width: 36px; }
     .guarantee-table th:nth-child(4) { width: 64px; }
