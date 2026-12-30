@@ -51,6 +51,13 @@ internal sealed partial class SettingsModel : ObservableObject
 
     private CallLimits? Entered => PerSecond is { } second && PerDay is { } day ? new CallLimits((int)second, (int)day) : null;
 
+    /// <summary>키가 바뀌었거나 새 키로 목록을 받았다. 오늘 쓴 횟수는 키마다 다르다.</summary>
+    public void ShowKey()
+    {
+        Key.ShowKeyState();
+        OnPropertyChanged(nameof(UsedToday));
+    }
+
     /// <summary>오류 기록 칸을 보이는 자리로 밀고, 본 것으로 친다. 쓰고 있던 입력은 그대로 둔다.</summary>
     public void ShowErrors()
     {
