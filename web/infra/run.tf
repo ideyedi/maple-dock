@@ -1,4 +1,4 @@
-# 기본 키를 읽는 권한만 준다(default_key.tf). 정하지 않으면 편집자 권한이 있을 수 있는 기본 계정으로 돈다.
+# 기본 키와 앞단의 비밀값을 읽는 권한만 준다(default_key.tf, front_secret.tf). 정하지 않으면 편집자 권한이 있을 수 있는 기본 계정으로 돈다.
 resource "google_service_account" "web" {
   account_id   = "${local.name}-web"
   display_name = "MapleDock 웹 실행용"
@@ -69,6 +69,21 @@ resource "google_cloud_run_v2_service" "web" {
           }
         }
       }
+
+      dynamic "env" {
+        for_each = var.front_secret_version[*]
+
+        content {
+          name = "Front__Secret"
+
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.front_secret.secret_id
+              version = env.value
+            }
+          }
+        }
+      }
     }
   }
 
@@ -83,5 +98,9 @@ resource "google_cloud_run_v2_service" "web" {
   }
 
   # 리비전을 만들 때 비밀을 읽을 권한이 있는지 본다.
-  depends_on = [google_project_service.this, google_secret_manager_secret_iam_member.web]
+  depends_on = [
+    google_project_service.this,
+    google_secret_manager_secret_iam_member.web,
+    google_secret_manager_secret_iam_member.front_secret,
+  ]
 }

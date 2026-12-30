@@ -70,7 +70,7 @@ Mac 과 윈도우가 같은 앱이라 기능도 같습니다.
   - `MapleDock.Core`: 응답 모델, API 클라이언트, 저장소, 갱신과 백필
   - `MapleDock.App`: 화면. 옥션은 윈도우에서 WebView2, Mac 에서 WebKit 으로 띄웁니다
   - `MapleDock.Tests` / `MapleDock.WindowsTests` / `MapleDock.MacTests`: 단위·화면·운영체제별 시험
-- `web/`: 웹 버전 (.NET 10, ASP.NET Core). 응답 모델은 앱의 `MapleDock.Core` 를 같이 쓰고, Cloud Run 에 올리는 Terraform 은 `web/infra` 에 있습니다
+- `web/`: 웹 버전 (.NET 10, ASP.NET Core). 응답 모델은 앱의 `MapleDock.Core` 를 같이 쓰고, Cloud Run 에 올리는 Terraform 은 `web/infra`, 그 앞에 두는 Cloudflare Workers 는 `web/edge` 에 있습니다
 - `scripts/`: 배포 묶음과 API 키 형태 검사
 - `docs/`: 기획, 설계, 릴리스 노트, 작업 프롬프트
 

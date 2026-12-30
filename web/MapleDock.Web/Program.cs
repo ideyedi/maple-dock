@@ -26,6 +26,7 @@ builder.Services.AddRequestDecompression(options =>
 builder.AddLookup();
 
 var app = builder.Build();
+app.UseFrontGate();
 app.UseSecurityHeaders();
 app.UseFragmentGate();
 app.UseResponseCompression();

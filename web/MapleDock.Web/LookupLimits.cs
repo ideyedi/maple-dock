@@ -145,7 +145,7 @@ internal sealed class LookupLimits(CallLimits shared, TimeProvider time)
 
     /// <summary>
     /// 방문자를 가르는 주소. Cloud Run 은 받은 X-Forwarded-For 의 맨 끝에 자기가 본 주소를 붙이고, 그 앞은 방문자가 꾸며 보낼 수 있다.
-    /// 공식 문서에는 이 차례가 없고 써 본 사람들의 글로만 확인했다. 앞에 부하 분산기를 두면 맨 끝이 그 주소가 되어 고쳐야 한다.
+    /// 공식 문서에는 이 차례가 없고 써 본 사람들의 글로만 확인했다. 앞단을 거치면 맨 끝이 Cloudflare 의 주소라, 앞단의 비밀값을 정해 두면 앞단이 적은 방문자의 주소로 바뀌어 온다(FrontGate.cs).
     /// </summary>
     public static IPAddress VisitorOf(HttpContext context)
     {
