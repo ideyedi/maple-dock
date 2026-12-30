@@ -8,6 +8,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App;
 using MapleDock.App.Characters;
+using MapleDock.App.Settings;
+using MapleDock.App.Shared;
 using MapleDock.Core.Storage;
 
 namespace MapleDock.Tests.App;
@@ -31,6 +33,107 @@ public class CharacterPickerTests : StoreTests
 
         app.Main.Selected = app.Main.Worlds.Single(world => world.Name == "크로아");
         Assert.Null(picker.HiddenTitle);
+    }
+
+    /// <summary>레벨 250 미만은 처음부터 숨는다. 즐겨찾기와 다시 보이게 한 것, 닉네임으로 추가한 것은 숨지 않는다.</summary>
+    [Fact]
+    public async Task 레벨이_낮은_캐릭터는_처음부터_숨기고_다시_보이게_할_수_있다()
+    {
+        var (store, settings) = (Open(), new AppSettings { FavoriteOcids = ["star"] });
+        foreach (var (ocid, level) in new[] { ("high", 250), ("low", 249), ("lower", 210), ("star", 200) }) await Save(ocid, level);
+        await Save("added", 100, CharacterOrigin.Manual);
+        var app = new TestApp(store, new MemoryKeyStore(), Server.Fixtures(), settings);
+        await app.Library.LoadAsync();
+        Assert.Equal(["star", "high", "added"], app.Names);
+        app.Main.Selected = app.Main.Worlds[0];
+        var picker = Assert.IsType<CharacterPickerModel>(app.Main.Detail);
+        Assert.Equal(("숨김 2명", 3), (picker.HiddenTitle, picker.World?.Count));
+
+        app.Main.ToggleHiddenCommand.Execute(null);
+        Assert.Equal(["low", "lower"], picker.HiddenCards.Select(card => card.Item.Character.Name));
+        Assert.Equal("다시 보이기", app.Row("low").MenuText);
+        await app.Main.ToggleListedCommand.ExecuteAsync(app.Row("low"));
+        Assert.Equal(["star", "high", "low", "added", "lower"], app.Names);
+        // 즐겨찾기에 넣었다 빼도 사라지지 않는다.
+        app.Main.ToggleFavoriteCommand.Execute("lower");
+        app.Main.ToggleFavoriteCommand.Execute("lower");
+        Assert.Null(picker.HiddenTitle);
+
+        // 다시 숨기면 직접 숨긴 것이라 250 이 되어도 숨어 있다.
+        await app.Main.ToggleListedCommand.ExecuteAsync(app.Row("low"));
+        await Save("low", 250);
+        await app.Library.LoadAsync();
+        Assert.Equal(["low"], picker.HiddenCards.Select(card => card.Item.Character.Name));
+        // 다시 켜도 남는다.
+        var next = new TestApp(store, new MemoryKeyStore(), Server.Fixtures(), settings);
+        await next.Library.LoadAsync();
+        Assert.Equal(["star", "high", "lower", "added"], next.Names);
+
+        Task Save(string ocid, int level, CharacterOrigin origin = CharacterOrigin.Account) =>
+            store.SaveCharacterAsync(new SavedCharacter(ocid, ocid, "스카니아", "비숍", level, origin));
+    }
+
+    /// <summary>닉네임으로 추가해 둔 캐릭터가 나중에 계정의 목록에 들어와도 추가한 것이라 숨기지 않는다.</summary>
+    [Fact]
+    public async Task 닉네임으로_추가한_캐릭터는_계정의_목록에_있어도_레벨로_숨기지_않는다()
+    {
+        var store = Open();
+        var added = new SavedCharacter("added", "added", "스카니아", "비숍", 200, CharacterOrigin.Manual);
+        await store.SaveCharacterAsync(added);
+        var own = added with { Origin = CharacterOrigin.Account };
+        await store.ReplaceAccountCharactersAsync([own, own with { Ocid = "high", Name = "high", Level = 280 }, own with { Ocid = "low", Name = "low" }]);
+        var app = new TestApp(store, new MemoryKeyStore(), Server.Fixtures());
+        await app.Library.LoadAsync();
+        Assert.Equal(["high", "added"], app.Names);
+        // 직접 숨기면 숨는다.
+        await app.Main.ToggleListedCommand.ExecuteAsync(app.Row("added"));
+        Assert.Equal(["high"], app.Names);
+    }
+
+    [Fact]
+    public async Task 계정에_250_이상이_없으면_모두_보이다가_생기면_낮은_것을_숨긴다()
+    {
+        var store = Open();
+        await Save("a", 249);
+        await Save("b", 200);
+        // 추가한 캐릭터의 레벨은 보지 않는다.
+        await store.SaveCharacterAsync(new SavedCharacter("added", "added", "스카니아", "비숍", 280, CharacterOrigin.Manual));
+        var app = new TestApp(store, new MemoryKeyStore(), Server.Fixtures());
+        await app.Library.LoadAsync();
+        Assert.Equal(["added", "a", "b"], app.Names);
+        await Save("a", 250);
+        await app.Library.ReloadQuietlyAsync();
+        Assert.Equal(["added", "a"], app.Names);
+        await Save("b", 250);
+        await app.Library.ReloadQuietlyAsync();
+        Assert.Equal(["added", "a", "b"], app.Names);
+
+        Task Save(string ocid, int level) => store.SaveCharacterAsync(new SavedCharacter(ocid, ocid, "스카니아", "비숍", level, CharacterOrigin.Account));
+    }
+
+    [Fact]
+    public async Task 레벨이_낮아_숨은_캐릭터는_그림을_받지_않고_닉네임으로_찾으면_다시_보인다()
+    {
+        var server = new StubTransport(address => address.Resource() == "list"
+            ? (200, """
+                {"account_list":[{"account_id":"account","character_list":[
+                  {"ocid":"ocid-1","character_name":"시험하나","world_name":"스카니아","character_class":"비숍","character_level":251},
+                  {"ocid":"ocid-4","character_name":"시험넷","world_name":"스카니아","character_class":"아란","character_level":120}]}]}
+                """)
+            : Server.Answer(address));
+        var app = await Ready(server);
+        await Until(() => app.Main.Detail is CharacterModel { IsRefreshing: false });
+        app.Main.Selected = app.Main.Worlds[0];
+        app.Main.ToggleHiddenCommand.Execute(null);
+        await Until(() => Assert.IsType<CharacterPickerModel>(app.Main.Detail).Cards.All(card => card.Image is not null));
+        await Task.Delay(100, Cancellation);
+        Assert.DoesNotContain(server.Requests, request => request.Address.Query("ocid") == "ocid-4");
+
+        app.Main.NewName = "시험넷";
+        await app.Main.AddCommand.ExecuteAsync(null);
+        Assert.Equal("ocid-4", Assert.IsType<CharacterModel>(app.Main.Detail).Ocid);
+        Assert.False(app.Row("시험넷").Character.IsHidden);
+        Assert.DoesNotContain(server.Requests, request => request.Address.Resource() == "id");
     }
 
     /// <summary>카드가 많아도 제목 옆에서 펼치면 숨긴 캐릭터가 보이고, 키보드로는 이어서 그 카드로 간다.</summary>
@@ -60,6 +163,9 @@ public class CharacterPickerTests : StoreTests
         Press(PhysicalKey.Enter);
         Assert.Same(note, window.FocusManager!.GetFocusedElement());
         Assert.InRange(Top(note) - Top(scroller), -1, 24);
+        // 그림과 월드만 흐리고 이름과 별은 또렷하다.
+        Assert.Equal((0.6, 0.6), (Shown<RemoteImage>(image => image.Name == "Look"), Shown<RemoteImage>(image => image.Classes.Contains("world"))));
+        Assert.Equal((1.0, 1.0), (Shown<TextBlock>(text => text.Name == "CardName"), Shown<Button>(button => button.Classes.Contains("star"))));
         Press(PhysicalKey.Tab);
         Assert.Equal("many-40", Assert.IsType<Button>(window.FocusManager.GetFocusedElement()).Tag);
 
@@ -70,6 +176,9 @@ public class CharacterPickerTests : StoreTests
         Assert.Same(button, window.FocusManager.GetFocusedElement());
         window.Close();
 
+        // 숨긴 카드의 것이 실제로 보이는 짙기.
+        double Shown<T>(Func<T, bool> isWanted) where T : Control => Find<ItemsControl>("HiddenList").GetVisualDescendants().OfType<T>().First(isWanted)
+            .GetSelfAndVisualAncestors().Aggregate(1.0, (opacity, visual) => opacity * visual.Opacity);
         T Find<T>(string name) where T : Control => window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
         double Top(Control control) => control.TranslatePoint(default, window)!.Value.Y;
         void Press(PhysicalKey key)

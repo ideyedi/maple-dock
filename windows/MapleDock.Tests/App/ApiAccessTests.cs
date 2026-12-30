@@ -23,6 +23,21 @@ public class ApiAccessTests : StoreTests
     }
 
     [Fact]
+    public async Task 오늘_쓴_횟수는_키마다_센다()
+    {
+        var transport = new StubTransport(200, "{}");
+        var access = new ApiAccess(new MemoryKeyStore("dummy"), new MemoryUsageStore(), new AppSettings(), (key, limiter) => new OpenApiClient(key, limiter, transport));
+        await access.LoadAsync();
+        await access.Client!.GetAsync(Endpoint.CharacterList, cancellation: Cancellation);
+        Assert.Equal(1, access.UsedToday);
+        await access.SaveAsync(ApiKey.Parse("other")!);
+        Assert.Equal(0, access.UsedToday);
+        await access.DeleteKeyAsync();
+        await access.SaveAsync(ApiKey.Parse("dummy")!);
+        Assert.Equal(1, access.UsedToday);
+    }
+
+    [Fact]
     public async Task 새_키를_저장하기_전에_앞의_계정을_먼저_지운다()
     {
         var keys = new MemoryKeyStore("dummy");

@@ -66,7 +66,7 @@ public sealed partial class CharacterBanner : UserControl
         Character.IsVisible = layout.Character is not null;
         if (layout.Character is { } place && body is { } drawn && Character.Source is Bitmap sprite)
         {
-            const int zoom = BannerLayout.CharacterZoom;
+            var zoom = layout.CharacterZoom;
             Place(Character, new Rect(place.X - drawn.X * zoom, place.Y - drawn.Y * zoom, sprite.PixelSize.Width * zoom, sprite.PixelSize.Height * zoom));
         }
 

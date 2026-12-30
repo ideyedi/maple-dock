@@ -54,7 +54,7 @@ export function hiddenOf(characters, { favorites, hidden, shown }) {
     return new Set(own.filter(({ label, level }) => hidden.has(label) || hidesLow && level < LOW && !favorites.has(label) && !shown.has(label)).map(({ label }) => label));
 }
 
-/** 월드와 순서는 데스크톱의 MainModel.Rebuild 와 같은 규칙이다. 데스크톱은 대표 하나만, 여기서는 즐겨찾기를 모두 앞에 둔다. characters 는 레벨 순이다. */
+/** 월드와 순서는 데스크톱의 MainModel.Rebuild 와 같은 규칙이다. 즐겨찾기를 앞에 모은다. characters 는 레벨 순이다. */
 export function arrange(characters, choices) {
     const { world, favorites } = choices, hidden = hiddenOf(characters, choices);
     const visible = characters.filter(character => !hidden.has(character.label));

@@ -95,6 +95,81 @@ public class CallLimiterTests
         }
     }
 
+    [Fact]
+    public async Task 키마다_따로_세고_돌아온_키는_이어서_센다()
+    {
+        ApiKey one = ApiKey.Parse("dummy-one")!, other = ApiKey.Parse("dummy-other")!;
+        var path = Path.Combine(Path.GetTempPath(), $"MapleDock-{Guid.NewGuid()}", "usage.json");
+        try
+        {
+            var limiter = Open(one);
+            await limiter.AcquireAsync(cancellation: Cancellation);
+            await limiter.AcquireAsync(cancellation: Cancellation);
+            await AssertLimitReached(limiter, CallPriority.UserInitiated);
+            limiter.Use(other);
+            Assert.Equal(0, limiter.UsedToday);
+            await limiter.AcquireAsync(cancellation: Cancellation);
+            limiter.Use(null);
+            Assert.Equal(0, limiter.UsedToday);
+            limiter.Use(one);
+            await AssertLimitReached(limiter, CallPriority.UserInitiated);
+
+            // 다시 켜도 키마다 이어지고, 파일에 키는 남지 않는다.
+            Assert.Equal((2, 1), (Open(one).UsedToday, Open(other).UsedToday));
+            Assert.DoesNotContain("dummy", await File.ReadAllTextAsync(path, Cancellation), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(path)!, recursive: true);
+        }
+
+        CallLimiter Open(ApiKey key)
+        {
+            var limiter = new CallLimiter(new CallLimits(1000, 2), new FileCallUsageStore(path));
+            limiter.Use(key);
+            return limiter;
+        }
+    }
+
+    [Fact]
+    public async Task 키마다_세기_전에_저장한_횟수는_지금_키의_것으로_본다()
+    {
+        var clock = new Clock(DateTimeOffset.Parse("2026-12-22T12:00:00+09:00"));
+        var path = Path.Combine(Path.GetTempPath(), $"MapleDock-{Guid.NewGuid()}.json");
+        await File.WriteAllTextAsync(path, """{"day":"2026-12-22","count":7}""", Cancellation);
+        try
+        {
+            var limiter = new CallLimiter(new CallLimits(1000, 10), new FileCallUsageStore(path), clock);
+            limiter.Use(ApiKey.Parse("dummy-one"));
+            Assert.Equal(7, limiter.UsedToday);
+            await limiter.AcquireAsync(cancellation: Cancellation);
+            Assert.Equal(8, limiter.UsedToday);
+            // 한 번 부르면 그 키의 것으로 적혀, 다른 키를 따라가지 않는다.
+            limiter.Use(ApiKey.Parse("dummy-other"));
+            Assert.Equal(0, limiter.UsedToday);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"day":"2026-12-22","count":0,"byKey":[]}"""), InlineData("""{"day":"2026-12-22","count":0,"byKey":{"a":"1"}}""")]
+    public async Task 키마다_센_것이_깨졌으면_새로_센다(string saved)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"MapleDock-{Guid.NewGuid()}.json");
+        await File.WriteAllTextAsync(path, saved, Cancellation);
+        try
+        {
+            Assert.Null(new FileCallUsageStore(path).Load());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private static async Task AssertLimitReached(CallLimiter limiter, CallPriority priority)
     {
         var error = await Assert.ThrowsAsync<OpenApiException>(() => limiter.AcquireAsync(priority, Cancellation));

@@ -27,6 +27,11 @@ public sealed class FrontGateTests
         return await factory.CreateClient().SendAsync(request, Cancellation);
     }
 
+    /// <summary>worker.js 는 이 상수를 읽지 못해 글자로 적는다. 그쪽은 edge.test.mjs 가 본다.</summary>
+    [Fact]
+    public void 머리글의_이름은_앞단이_적은_것과_같다() =>
+        Assert.Equal(("X-Front-Secret", "X-Front-Visitor"), (FrontGate.Secret, FrontGate.Visitor));
+
     /// <summary>파일, 모듈의 폴더, 화면, 조각, 넥슨을 대신 부르는 길, 없는 주소.</summary>
     [Theory]
     [InlineData("/", HttpStatusCode.OK), InlineData("/notices", HttpStatusCode.OK), InlineData("/app.js", HttpStatusCode.OK), InlineData("/m/0123456789abcdef/app.js", HttpStatusCode.OK)]

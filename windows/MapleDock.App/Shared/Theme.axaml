@@ -271,6 +271,12 @@
     <Setter Property="Padding" Value="20,8" />
   </Style>
 
+  <!-- 눌러서 여는 설명. 아래의 카드와 바탕이 같으면 묻혀 한 단 올린다. 가로로 굴리게 두면 글이 줄을 바꾸지 않는다. -->
+  <Style Selector="FlyoutPresenter.tip">
+    <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+
   <Style Selector="ToolTip">
     <Setter Property="FontSize" Value="12" />
     <Setter Property="CornerRadius" Value="6" />

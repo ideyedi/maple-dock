@@ -453,6 +453,10 @@ public class HistoryModelTests : StoreTests
         Assert.Null(other.LackingText);
         await growth.LoadAsync();
         Assert.Null(growth.Notice);
+        // 까닭은 앞의 키로 받다가 난 것이라 키를 바꾸면 지운다.
+        await app.Access.SaveAsync(ApiKey.Parse("other")!);
+        Assert.Null(runner.Notice);
+        Assert.EndsWith(" 기록이 없습니다", model.LackingText);
     }
 
     [AvaloniaFact]

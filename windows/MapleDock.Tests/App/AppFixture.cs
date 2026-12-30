@@ -143,8 +143,8 @@ internal static class Server
         "character/list" => """
             {"account_list":[{"account_id":"account","character_list":[
               {"ocid":"ocid-1","character_name":"시험하나","world_name":"크로아","character_class":"비숍","character_level":251},
-              {"ocid":"ocid-2","character_name":"시험둘","world_name":"스카니아","character_class":"은월","character_level":240},
-              {"ocid":"ocid-3","character_name":"시험셋","world_name":"스카니아","character_class":"아란","character_level":200}]}]}
+              {"ocid":"ocid-2","character_name":"시험둘","world_name":"스카니아","character_class":"은월","character_level":250},
+              {"ocid":"ocid-3","character_name":"시험셋","world_name":"스카니아","character_class":"아란","character_level":250}]}]}
             """,
         "id" => """{"ocid":"ocid-9"}""",
         "ouid" => """{"ouid":"account"}""",
@@ -161,8 +161,8 @@ internal static class Server
     private static readonly Dictionary<string, (string Name, string World, string Job, int Level)> Listed = new()
     {
         ["ocid-1"] = ("시험하나", "크로아", "비숍", 251),
-        ["ocid-2"] = ("시험둘", "스카니아", "은월", 240),
-        ["ocid-3"] = ("시험셋", "스카니아", "아란", 200),
+        ["ocid-2"] = ("시험둘", "스카니아", "은월", 250),
+        ["ocid-3"] = ("시험셋", "스카니아", "아란", 250),
     };
 
     private static string Basic((string Name, string World, string Job, int Level) listed)

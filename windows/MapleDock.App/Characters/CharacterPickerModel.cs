@@ -118,5 +118,5 @@ internal sealed partial class CharacterCard(CharacterItem item, bool isActive) :
     public partial Uri? Image { get; set; }
 
     public string LevelText => $"Lv. {Item.Character.Level}";
-    public string StarGlyph => Item.IsMain ? "★" : "☆";
+    public string StarGlyph => Item.IsFavorite ? "★" : "☆";
 }

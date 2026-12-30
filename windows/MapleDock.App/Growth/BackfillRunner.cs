@@ -29,7 +29,12 @@ internal sealed partial class BackfillRunner : ObservableObject
     {
         this.access = access;
         this.store = store;
-        access.PropertyChanged += (_, _) => OnPropertyChanged(nameof(CanStart));
+        access.PropertyChanged += (_, _) =>
+        {
+            // 앞의 키로 채운 결과라 새 키에는 맞지 않는다. 오늘 부를 몫도 키마다 다르다.
+            Notice = null;
+            OnPropertyChanged(nameof(CanStart));
+        };
     }
 
     /// <summary>키가 있고 채우는 중인 것이 없다.</summary>

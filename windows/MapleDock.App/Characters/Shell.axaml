@@ -32,7 +32,7 @@
                 <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left">
                   <TextBlock Text="{Binding SwitcherName}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="1" Text="★" FontSize="12" Foreground="{StaticResource StarBrush}" Margin="5,0,0,0"
-                             IsVisible="{Binding SwitcherIsMain}" VerticalAlignment="Center" />
+                             IsVisible="{Binding SwitcherIsFavorite}" VerticalAlignment="Center" />
                 </Grid>
                 <TextBlock Classes="secondary number" FontSize="12" Text="{Binding SwitcherSubtitle}" TextTrimming="CharacterEllipsis" />
               </StackPanel>

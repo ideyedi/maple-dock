@@ -20,13 +20,14 @@ public sealed record WorldItem(string Name, int Count) : SidebarItem
     public override string AccessibleName => $"{Title}, 캐릭터 {Count}명";
 }
 
-public sealed record CharacterItem(SavedCharacter Character, bool IsMain = false) : SidebarItem
+public sealed record CharacterItem(SavedCharacter Character, bool IsFavorite = false) : SidebarItem
 {
     public override string AccessibleName => $"{Character.Name}, {Character.World} {Character.Job}, 레벨 {Character.Level}";
     public string Affiliation => $"{Character.World} · {Character.Job}";
     public Uri? WorldImage => MapleImage.World(Character.World);
     public Uri? JobCard => MapleImage.JobCard(Character.Job);
-    public string MainMenuText => IsMain ? "대표 캐릭터 해제" : "대표 캐릭터로 설정";
+    public string FavoriteText => IsFavorite ? "즐겨찾기 해제" : "즐겨찾기에 추가";
+    public string FavoriteName => $"{Character.Name} {FavoriteText}";
     public string MenuText => Character switch
     {
         { IsHidden: true } => "다시 보이기",

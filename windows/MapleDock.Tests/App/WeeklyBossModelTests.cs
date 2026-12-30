@@ -276,13 +276,50 @@ public class WeeklyBossModelTests : StoreTests
         var (app, model) = await OpenPage(store);
         Assert.Equal(["시험셋"], model.Rows.Select(row => row.Character.Name));
         model.TogglePickingCommand.Execute(null);
-        Assert.True(model.HasManual);
         model.PickAllCommand.Execute(true);
-        Assert.Equal((false, false), (model.Choices[0].CanPick, model.Choices[0].IsPicked));
         Assert.Equal("받기 · 호출 3건", model.FetchText);
         await app.Library.SetHiddenAsync(true, app.Library.Characters.Single(character => character.Ocid == "ocid-1"));
         Assert.Equal("받기 · 호출 2건", model.FetchText);
     }
+
+    [AvaloniaFact]
+    public async Task 닉네임으로_더한_캐릭터는_목록과_월드의_수에서_빠지고_까닭은_어느_월드에서나_보인다()
+    {
+        var store = Open();
+        await store.SaveCharacterAsync(new SavedCharacter("ocid-8", "시험여덟", "크로아", "비숍", 260, CharacterOrigin.Manual));
+        await store.SaveCharacterAsync(new SavedCharacter("ocid-9", "시험아홉", "크로아", "비숍", 260, CharacterOrigin.Manual));
+        await store.SaveCharacterAsync(new SavedCharacter("ocid-7", "시험일곱", "루나", "비숍", 260, CharacterOrigin.Manual));
+        var (app, model) = await OpenPage(store);
+        Assert.Equal(["전체 6", "크로아 3", "스카니아 2", "루나 1"], app.Main.Worlds.Select(world => $"{world.Title} {world.Count}"));
+        // 뺀 뒤의 수로 차례도 다시 정한다.
+        Assert.Equal(["전체 3", "스카니아 2", "크로아 1"], Worlds(model));
+        Assert.Equal(["시험하나", "시험둘", "시험셋"], model.Choices.Select(choice => choice.Character.Name));
+        foreach (var tab in model.Worlds)
+        {
+            model.SelectWorldCommand.Execute(tab.World.Name);
+            Assert.Equal(tab.World.Count, model.Choices.Count);
+            Assert.True(model.HasManual);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task 닉네임으로_더한_캐릭터를_빼고_한_월드만_남으면_그_월드만_둔다()
+    {
+        var (_, model) = await OpenPage(Open());
+        SavedCharacter mine = new("ocid-1", "시험하나", "크로아", "비숍", 251, CharacterOrigin.Account), added = new("ocid-9", "시험아홉", "스카니아", "비숍", 260, CharacterOrigin.Manual);
+        model.Update([new("", 2), new("스카니아", 1), new("크로아", 1)], [mine, added]);
+        Assert.Equal(["크로아 1"], Worlds(model));
+        // 숨긴 캐릭터가 다른 월드에 있으면 목록처럼 전체를 둔다.
+        model.Update([new("", 1), new("크로아", 1)], [mine]);
+        Assert.Equal((false, "전체 1, 크로아 1"), (model.HasManual, string.Join(", ", Worlds(model))));
+        // 고를 캐릭터가 없어도 까닭은 보인다.
+        model.Update([new("스카니아", 1)], [added]);
+        Assert.Equal((true, 0, 0, null), (model.HasManual, model.Worlds.Count, model.Choices.Count, model.EmptyGuide));
+        model.Update([], []);
+        Assert.Equal("캐릭터가 없습니다", model.EmptyGuide?.Title);
+    }
+
+    private static IEnumerable<string> Worlds(WeeklyBossModel model) => model.Worlds.Select(tab => $"{tab.World.Title} {tab.World.Count}");
 
     [AvaloniaFact]
     public async Task 키를_지우면_고른_것도_지운다()

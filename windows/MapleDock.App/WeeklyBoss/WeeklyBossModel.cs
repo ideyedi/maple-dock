@@ -25,7 +25,6 @@ internal sealed record WeeklyBossRow(SavedCharacter Character, WeeklyBossStatus 
 internal sealed partial class WeeklyBossChoice(SavedCharacter character, bool isPicked, Action<WeeklyBossChoice> changed) : ObservableObject
 {
     public SavedCharacter Character { get; } = character;
-    public bool CanPick => WeeklyBossModel.CanPick(Character);
     public string LevelText => $"Lv.{Character.Level}";
 
     public bool IsPicked
@@ -53,6 +52,7 @@ internal sealed partial class WeeklyBossModel : ObservableObject
     /// <summary>마지막으로 받아 보았지만 새것을 저장하지 못한 캐릭터.</summary>
     private readonly Dictionary<string, (WeeklyBossAttempt Result, DateTimeOffset At)> attempts = [];
     private IReadOnlyList<WorldItem> worlds = [];
+    /// <summary>고를 수 있는 캐릭터. 일정은 키를 발급받은 계정의 것만 와서 닉네임으로 더한 캐릭터는 뺀다.</summary>
     private IReadOnlyList<SavedCharacter> characters = [];
     /// <summary>골라 둔 월드의 이름. 비어 있으면 전체.</summary>
     private string world = "";
@@ -106,7 +106,7 @@ internal sealed partial class WeeklyBossModel : ObservableObject
     [ObservableProperty]
     public partial string PickedText { get; private set; } = "";
 
-    /// <summary>고를 수 없는 캐릭터가 이 월드에 있을 때 그 까닭.</summary>
+    /// <summary>닉네임으로 더한 캐릭터가 있는지. 고르는 칸에 나오지 않는 까닭을 적는다.</summary>
     [ObservableProperty]
     public partial bool HasManual { get; private set; }
 
@@ -141,15 +141,22 @@ internal sealed partial class WeeklyBossModel : ObservableObject
     [ObservableProperty]
     public partial Guide? EmptyGuide { get; private set; }
 
-    /// <summary>일정은 키를 발급받은 계정의 캐릭터만 온다.</summary>
-    public static bool CanPick(SavedCharacter character) => character.Origin == CharacterOrigin.Account;
-
-    private IEnumerable<SavedCharacter> Picked => characters.Where(character => CanPick(character) && settings.WeeklyBossPicks.Contains(character.Ocid));
+    private IEnumerable<SavedCharacter> Picked => characters.Where(character => settings.WeeklyBossPicks.Contains(character.Ocid));
 
     /// <summary>캐릭터 목록이 바뀌었다. 숨긴 캐릭터는 들어 있지 않다.</summary>
     public void Update(IReadOnlyList<WorldItem> worlds, IReadOnlyList<SavedCharacter> characters)
     {
-        (this.worlds, this.characters) = (worlds, characters);
+        this.characters = [.. characters.Where(character => character.Origin == CharacterOrigin.Account)];
+        HasManual = this.characters.Count < characters.Count;
+        List<WorldItem> counted =
+        [
+            .. worlds.Select(item => item with { Count = this.characters.Count(character => IsIn(item, character)) })
+                .Where(item => item.Count > 0)
+                .OrderByDescending(item => item.Count).ThenBy(item => item.Name, StringComparer.Ordinal),
+        ];
+        // 닉네임으로 더한 캐릭터의 월드가 빠져 한 월드만 남으면 전체와 같다.
+        if (counted.Count == 2 && worlds.Count > 2) counted.RemoveAt(0);
+        this.worlds = counted;
         BuildChoices();
         Show();
     }
@@ -159,7 +166,7 @@ internal sealed partial class WeeklyBossModel : ObservableObject
 
     private async Task ReadAllAsync()
     {
-        foreach (var character in characters.Where(CanPick).ToList()) await ReadAsync(character.Ocid);
+        foreach (var character in characters) await ReadAsync(character.Ocid);
         if (!Picked.Any() && !IsPicking) TogglePicking();
         Show();
     }
@@ -194,13 +201,13 @@ internal sealed partial class WeeklyBossModel : ObservableObject
     [RelayCommand]
     private void PickAll(bool isPicked)
     {
-        foreach (var choice in Choices.Where(choice => choice.CanPick))
+        foreach (var choice in Choices)
         {
             if (isPicked) settings.WeeklyBossPicks.Add(choice.Character.Ocid);
             else settings.WeeklyBossPicks.Remove(choice.Character.Ocid);
         }
         PicksChanged();
-        foreach (var choice in Choices.Where(choice => choice.CanPick)) choice.IsPicked = isPicked;
+        foreach (var choice in Choices) choice.IsPicked = isPicked;
     }
 
     [RelayCommand(CanExecute = nameof(CanFetch))]
@@ -328,12 +335,13 @@ internal sealed partial class WeeklyBossModel : ObservableObject
     {
         var chosen = worlds.FirstOrDefault(item => item.Name == world) ?? worlds.FirstOrDefault();
         List<SavedCharacter> shown = IsPicking && chosen is not null
-            ? [.. characters.Where(character => chosen.Name.Length == 0 || character.World == chosen.Name)]
+            ? [.. characters.Where(character => IsIn(chosen, character))]
             : [];
         Worlds = [.. worlds.Select(item => new WeeklyBossWorldTab(item, item == chosen))];
-        Choices = [.. shown.Select(character => new WeeklyBossChoice(character, CanPick(character) && settings.WeeklyBossPicks.Contains(character.Ocid), OnPicked))];
-        HasManual = shown.Any(character => !CanPick(character));
+        Choices = [.. shown.Select(character => new WeeklyBossChoice(character, settings.WeeklyBossPicks.Contains(character.Ocid), OnPicked))];
     }
+
+    private static bool IsIn(WorldItem world, SavedCharacter character) => world.Name.Length == 0 || character.World == world.Name;
 
     private WeeklyBossRow Row(SavedCharacter character, DateTimeOffset now)
     {
@@ -398,6 +406,6 @@ internal sealed partial class WeeklyBossModel : ObservableObject
         HasDue = due > 0;
         CanFetch = !IsFetching && rows.Count > 0 && access.Client is not null;
         EmptyGuide = rows.Count > 0 ? null
-            : Guide.ForKey(access.KeyState) ?? (characters.Count == 0 ? new Guide("캐릭터가 없습니다", "왼쪽 위에서 계정의 캐릭터를 불러오세요.") : null);
+            : Guide.ForKey(access.KeyState) ?? (characters.Count == 0 && !HasManual ? new Guide("캐릭터가 없습니다", "왼쪽 위에서 계정의 캐릭터를 불러오세요.") : null);
     }
 }

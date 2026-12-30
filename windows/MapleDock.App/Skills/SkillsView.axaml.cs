@@ -36,6 +36,8 @@ public sealed partial class SkillsView : UserControl
         if (DataContext is SkillsModel model && sender is Button { Tag: string groupKey })
         {
             model.SelectGroupCommand.Execute(groupKey);
+            // 묶음마다 길이가 달라, 민 자리를 두면 고른 묶음의 가운데부터 보인다.
+            ListPane.Offset = default;
         }
     }
 }

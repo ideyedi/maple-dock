@@ -622,7 +622,7 @@ public class DummyModelTests : StoreTests
         var window = new Window { Width = 500, Height = 900, Content = new PotionPicker { DataContext = picker } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(["흙도핑", "모두 끄기"], window.GetVisualDescendants().OfType<Button>().Where(button => button is not ToggleButton && button.IsEffectivelyVisible).Select(button => button.Content));
+        Assert.Equal(["흙도핑", "모두 끄기"], window.GetVisualDescendants().OfType<Button>().Where(button => button is not (ToggleButton or TipButton) && button.IsEffectivelyVisible).Select(button => button.Content));
         window.Close();
     }
 

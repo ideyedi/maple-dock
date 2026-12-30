@@ -79,6 +79,7 @@
               </Grid>
               <StackPanel Spacing="12" IsVisible="{Binding IsPicking}">
                 <TextBlock Classes="secondary" FontSize="12" Text="{x:Static models:WeeklyBossText.PickGuide}" TextWrapping="Wrap" />
+                <TextBlock Classes="secondary" FontSize="12" Text="{x:Static models:WeeklyBossText.ManualReason}" TextWrapping="Wrap" IsVisible="{Binding HasManual}" />
                 <WrapPanel ItemSpacing="12" LineSpacing="8">
                   <ItemsControl ItemsSource="{Binding Worlds}">
                     <ItemsControl.ItemsPanel>
@@ -107,7 +108,7 @@
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="weekly:WeeklyBossChoice">
-                      <CheckBox Width="162" Tag="{Binding Character.Ocid}" IsChecked="{Binding IsPicked}" IsEnabled="{Binding CanPick}" HorizontalContentAlignment="Stretch">
+                      <CheckBox Width="162" Tag="{Binding Character.Ocid}" IsChecked="{Binding IsPicked}" HorizontalContentAlignment="Stretch">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                           <TextBlock Text="{Binding Character.Name}" TextTrimming="CharacterEllipsis" />
                           <TextBlock Grid.Column="1" Classes="secondary number" FontSize="12" Text="{Binding LevelText}" VerticalAlignment="Center" />
@@ -116,7 +117,6 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Classes="secondary" FontSize="12" Text="{x:Static models:WeeklyBossText.ManualReason}" TextWrapping="Wrap" IsVisible="{Binding HasManual}" />
               </StackPanel>
             </StackPanel>
           </Border>

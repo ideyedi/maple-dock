@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using MapleDock.Core.Models;
 
 namespace MapleDock.Core.OpenApi;
@@ -33,6 +35,8 @@ public sealed class CallLimiter(CallLimits limits, ICallUsageStore usageStore, T
     private readonly Lock gate = new();
     private readonly TimeProvider time = time ?? TimeProvider.System;
     private CallLimits limits = limits;
+    /// <summary>지금 키의 이름표. 키가 없으면 null.</summary>
+    private string? label;
     private long nextSlot = Stopwatch.GetTimestamp();
 
     /// <summary>
@@ -49,9 +53,16 @@ public sealed class CallLimiter(CallLimits limits, ICallUsageStore usageStore, T
         lock (gate) this.limits = limits;
     }
 
+    /// <summary>쓰는 키를 바꾼다. 한도가 키마다라 횟수도 따로 세고, 앞서 쓰던 키로 돌아오면 이어서 센다.</summary>
+    public void Use(ApiKey? key)
+    {
+        var label = key is null ? null : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key.Value)));
+        lock (gate) this.label = label;
+    }
+
     public int UsedToday
     {
-        get { lock (gate) return UsageToday().Count; }
+        get { lock (gate) return CountOf(UsageToday()); }
     }
 
     /// <summary>보낼 차례가 될 때까지 기다린다. 기다리다 취소돼도 쓴 횟수로 남겨 한도를 넘는 쪽으로 틀리지 않게 한다.</summary>
@@ -77,9 +88,12 @@ public sealed class CallLimiter(CallLimits limits, ICallUsageStore usageStore, T
         lock (gate)
         {
             var usage = UsageToday();
+            var count = CountOf(usage);
             var reserved = priority == CallPriority.Background ? Math.Min(30, limits.PerDay / 10) : 0;
-            if (usage.Count >= limits.PerDay - reserved) throw new OpenApiException(OpenApiFailure.DailyLimitReached);
-            usageStore.Save(usage with { Count = usage.Count + 1 });
+            if (count >= limits.PerDay - reserved) throw new OpenApiException(OpenApiFailure.DailyLimitReached);
+            usageStore.Save(label is null
+                ? usage with { Count = count + 1 }
+                : usage with { Count = 0, ByKey = new Dictionary<string, int>(usage.ByKey) { [label] = count + 1 } });
 
             // 서버가 1초를 어떻게 끊는지 알려져 있지 않아 몰아 보내지 않고 고르게 띄운다.
             var slot = Math.Max(Stopwatch.GetTimestamp(), nextSlot);
@@ -87,6 +101,9 @@ public sealed class CallLimiter(CallLimits limits, ICallUsageStore usageStore, T
             return slot;
         }
     }
+
+    /// <summary>지금 키로 쓴 횟수. 어느 키인지 모르는 횟수도 지금 키의 것으로 본다.</summary>
+    private int CountOf(DailyUsage usage) => usage.Count + (label is null ? 0 : usage.ByKey.GetValueOrDefault(label));
 
     // 일일 한도가 초기화되는 시각은 문서에 없다. 한국 자정으로 보고 세며, 어긋나면 서버의 429 가 기준이다.
     private DailyUsage UsageToday()
