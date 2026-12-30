@@ -23,9 +23,11 @@ builder.Services.AddRequestDecompression(options =>
     options.DecompressionProviders.Remove("br");
     options.DecompressionProviders.Remove("deflate");
 });
+builder.AddLookup();
 
 var app = builder.Build();
 app.UseSecurityHeaders();
+app.UseFragmentGate();
 app.UseResponseCompression();
 app.UseRequestDecompression();
 app.MapStaticAssets();
@@ -33,7 +35,9 @@ var assets = FingerprintedAssets.Of(app);
 var modules = ModuleFolder.Of(assets);
 app.UseModuleFolder(modules);
 var pages = app.MapGroup("").WithMetadata(assets);
-pages.MapGet("/", () => new RazorComponentResult<Home>(new { ModuleFolder = modules }));
+var lookup = app.Services.GetService<Lookup>();
+pages.MapGet("/", () => new RazorComponentResult<Home>(new { ModuleFolder = modules, LookupId = lookup?.Seal.Id }));
 pages.MapGet("/notices", () => new RazorComponentResult<Notices>());
 pages.MapFragments();
+if (lookup is not null) app.MapLookup(lookup);
 app.Run();

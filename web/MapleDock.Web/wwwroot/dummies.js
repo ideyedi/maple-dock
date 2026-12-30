@@ -22,6 +22,12 @@ export function dummyOf(label) {
     return isWhole ? record : undefined;
 }
 
+/** 같은 캐릭터의 이름표가 from 에서 to 로 바뀌었을 때 기록을 옮긴다. 이미 있으면 둘 다 그대로 둔다. */
+export function moveDummy(from, to) {
+    const record = dummyOf(from);
+    if (record && !dummyOf(to) && saveDummy(to, record)) saveDummy(from, undefined);
+}
+
 /** record 가 없으면 지운다. 저장하지 못했으면 거짓이다. */
 export function saveDummy(label, record) {
     try {

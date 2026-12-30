@@ -1,4 +1,4 @@
-import { STORED, arrange, hiddenOf, readChoices, saveChoices } from "./choices.js";
+import { STORED, arrange, hiddenOf, moveChoices, readChoices, saveChoices } from "./choices.js";
 
 const element = id => document.getElementById(id);
 const switcher = element("switcher");
@@ -25,8 +25,8 @@ export function mainCharacter() {
     return favorites.find(({ label }) => label === choices.main) ?? favorites[0];
 }
 
-/** 이름표로 찾는다. 목록에서 사라졌으면 없다. */
-export const find = label => characters.find(character => character.label === label);
+/** 이름표로 찾는다. 키를 넣거나 지워 이름표가 바뀐 캐릭터는 앞의 이름표로도 찾는다. 목록에서 사라졌으면 없다. */
+export const find = label => characters.find(character => character.label === label) ?? characters.find(({ aliases }) => aliases.includes(label));
 
 /** 마지막으로 연 캐릭터. */
 export const openedCharacter = () => find(active);
@@ -38,17 +38,20 @@ export function activeCharacter() {
     return mainCharacter() ?? characters.find(character => !isHidden(character));
 }
 
-/** 서버가 그린 월드 목록과 카드를 놓는다. 카드의 번호로 ocid 와 이름표를 찾고, given.from 번부터는 닉네임으로 추가한 캐릭터다. main 은 직업의 주스탯이고, 급을 셀 기준이 없으면 없다. */
+/** 서버가 그린 월드 목록과 카드를 놓는다. 카드의 번호로 ocid 와 이름표, 앞서 쓰던 이름표(given.aliases)를 찾고, given.from 번부터는 닉네임으로 추가한 캐릭터다. main 은 직업의 주스탯이고, 급을 셀 기준이 없으면 없다. */
 export function fill(content, ocids, labels, given) {
     added = given;
     characters = [...content.querySelectorAll(".card")].map(card => {
         const { character, name, world, level, main } = card.dataset;
-        return { ocid: ocids[character], label: labels[character], isAdded: character >= added.from, name, world, level: Number(level), main, card };
+        return { ocid: ocids[character], label: labels[character], aliases: added.aliases[character], isAdded: character >= added.from, name, world, level: Number(level), main, card };
     });
     if (isEmpty()) {
         clear();
         return;
     }
+    active = openedCharacter()?.label ?? active;
+    // 하나라도 옮겼으면 저장한다.
+    if (characters.map(({ aliases, label }) => aliases.map(alias => moveChoices(choices, alias, label)).some(Boolean)).some(Boolean)) saveChoices(choices);
     const scrolled = picker.querySelector(".scroll")?.scrollTop ?? 0;
     worldList.replaceChildren(content.querySelector("nav"));
     picker.replaceChildren(content.querySelector("section"));
@@ -118,6 +121,16 @@ export function forgetToolChoices() {
     choices.weeklyBoss.clear();
     choices.includesSoul = false;
     saveChoices(choices);
+}
+
+/** 키 없이 저장한 것을 지울 때. 즐겨찾기까지 모두 처음으로 돌린다. */
+export function forgetChoices() {
+    try {
+        localStorage.removeItem(STORED);
+    } catch {
+        // 막힌 저장소에는 둔 적이 없다.
+    }
+    Object.assign(choices, readChoices());
 }
 
 /** 카드에 보이는 캐릭터 그림의 주소. 직업 그림이면 없다. */

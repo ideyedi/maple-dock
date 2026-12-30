@@ -1,7 +1,11 @@
-// 방문자의 키와 넥슨 Open API 호출. 키는 이 파일 밖으로 나가지 않는다.
+// 방문자의 키와 넥슨 Open API 호출. 키는 이 파일 밖으로 나가지 않는다. 키가 없으면 우리 서버가 제 키로 대신 부른다.
 import { labelOf } from "./choices.js";
 
 const NEXON = "https://open.api.nexon.com/maplestory/v1/";
+/** 키 없는 방문자의 호출을 대신하는 우리 서버의 길. 뒤에 붙는 경로와 쿼리는 넥슨의 것과 같고, 대신 부르는 것은 LookupAddress.cs 에 있다. */
+const LOOKUP = "/nexon/";
+/** 우리 서버가 기본 키로 받아 봉한 ocid 의 앞 글자. 그 뒤에 봉한 키의 이름이 온다(OcidSeal.cs). */
+const SEALED = "sealed.";
 const STORED_KEY = "api-key";
 const STORED_SENT = "sent";
 const STORED_CALLS = "calls";
@@ -21,8 +25,6 @@ const TIMEOUT = 15_000;
 const RETRY_WAITS = [2000, 10_000];
 // 개발 단계 키의 하루 한도에서 새로고침에 쓸 30건을 남긴다. 데스크톱의 CallLimiter 와 같다.
 const BACKGROUND_PER_DAY = 1000 - 30;
-// 서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다.
-const UPDATE_INTERVAL = 15 * 60 * 1000;
 
 const REJECTED_KEY = "OPENAPI00005";
 const OVER_LIMIT = "OPENAPI00007";
@@ -38,7 +40,6 @@ const NEXON_ERRORS = {
     OPENAPI00010: "넥슨 점검 중입니다.",
     OPENAPI00011: "넥슨 점검 중입니다.",
 };
-
 /** 최근에 보낸 시각(performance.now). 뒤가 가장 최근이다. */
 let sent = readSent();
 /** 오늘 부른 횟수 { date, counts: { 키의 이름표: 횟수 } }. 넥슨의 한도가 키마다라 따로 센다. */
@@ -82,27 +83,38 @@ export const notLoaded = error => error instanceof SyntaxError ? outdated() : ne
 export const messageOf = error => error instanceof Failure ? error.message : "처리하지 못했습니다.";
 
 /** 저장소가 막혀 읽지 못하면 키가 없는 것이다. */
-export function hasKey() {
+function readKey() {
     try {
-        return sessionStorage.getItem(STORED_KEY) !== null;
+        return sessionStorage.getItem(STORED_KEY);
     } catch {
-        return false;
+        return null;
     }
 }
 
-/** 키 대신 저장하고 다른 창에 알리는 이름표. 키로 되돌릴 수 없다. */
+export const hasKey = () => readKey() !== null;
+
+/** 우리 서버에 기본 키가 있어 키 없이도 닉네임으로 볼 수 있는가. 서버가 첫 화면에 적어 둔다. */
+export const canLookUp = () => "lookup" in document.body.dataset;
+
+/** 지금 부를 수 있는 ocid 인가. 봉한 것은 그것을 준 우리 서버만, 나머지는 넥슨만 안다. 방문자의 키로 받은 ocid 에는 그 키의 뒷부분이 들어 있을 수 있어 우리 서버로 보내지 않는다. */
+export const isUsable = ocid => hasKey() ? !ocid.startsWith(SEALED) : ocid.startsWith(`${SEALED}${document.body.dataset.lookup}.`);
+
+/** 받은 것을 다시 부르지 않고 두는 시간(분). 서버 데이터는 평균 15분 뒤에 반영돼 그 안에 다시 불러도 같은 값이 온다. 키가 없으면 우리 서버가 받은 것을 두는 시간(Lookup.cs)과 같다. */
+export const updateMinutes = () => hasKey() ? 15 : 10;
+
+/** 키 대신 저장하고 다른 창에 알리는 이름표. 키로 되돌릴 수 없다. 키가 없으면 이름표도 없다. */
 export async function labelOfKey() {
-    const key = sessionStorage.getItem(STORED_KEY);
-    if (labeled.key !== key) labeled = { key, label: await labelOf(key) };
+    const key = readKey();
+    if (labeled.key !== key) labeled = { key, label: key === null ? undefined : await labelOf(key) };
     return labeled.label;
 }
 
-/** 이 창에 둔 것은 모두 이 키로 받은 것이다. 기억해 둔 키는 다른 창에서 새 키로 바꿨을 수 있어 같을 때만 지운다. */
+/** 이 창에 둔 것까지 지운다. 기억해 둔 키는 다른 창에서 새 키로 바꿨을 수 있어 같을 때만 지운다. */
 export function removeKey() {
     labeled = {};
-    const key = sessionStorage.getItem(STORED_KEY);
-    sessionStorage.clear();
+    const key = readKey();
     try {
+        sessionStorage.clear();
         if (localStorage.getItem(STORED_KEY) === key) localStorage.removeItem(STORED_KEY);
     } catch {
         // 막힌 저장소에는 둔 적이 없다.
@@ -179,7 +191,9 @@ function markSent() {
     } catch {
         // 새로고침한 뒤에만 쓰는 값이라 없어도 된다.
     }
-    const { date, counts } = callsToday(), { label } = labeled;
+    const { label } = labeled;
+    if (!label) return;
+    const { date, counts } = callsToday();
     calls = { date, counts: { ...counts, [label]: (counts[label] ?? 0) + 1 } };
     try {
         localStorage.setItem(STORED_CALLS, JSON.stringify(calls));
@@ -245,13 +259,18 @@ const takeTurn = (ticket, signals, { isBackground, isYielding }) => new Promise(
     sendWaiting();
 });
 
+/** 응답의 본문. 언제 받은 것인지도 쓰면 fetchNexon 을 부른다. */
+export const callNexon = async (...call) => (await fetchNexon(...call)).body;
+
 /**
+ * 넥슨을 불러 본문과 받은 때 { body, time } 를 돌려준다. 우리 서버가 저장해 둔 것을 주었으면 서버가 넥슨에서 받은 때다.
  * 호출량 초과로 거절됐을 때만 한 번 다시 부른다. 하루 한도면 또 거절돼 그대로 알린다.
  * 뒤에서 많이 하는 호출(isBackground)은 잠깐의 오류에도 두 번까지 다시 부르고, 하루 횟수가 차면 멈춘다. 데스크톱의 OpenApiClient 와 같다.
  * 여럿을 한꺼번에 부르는 것은 isYielding 으로 그사이 연 다른 화면의 호출을 먼저 보낸다. 양보하는 것끼리는 부른 차례로 나가 서로를 끝없이 미루지 않는다.
  * signal 은 보낸 것까지 끊고, stopping 은 아직 보내지 않은 것만 그만둔다.
+ * 키가 없어도 차례와 간격은 같다. 우리 서버의 키 하나를 모두가 함께 써서 천천히 부르는 편이 낫다.
  */
-export async function callNexon(path, signal, { stopping, isBackground = false, isYielding = isBackground } = {}) {
+export async function fetchNexon(path, signal, { stopping, isBackground = false, isYielding = isBackground } = {}) {
     const ticket = ++lastTicket;
     const signals = [signal, stopping];
     // 하루 횟수를 어느 키로 셀지 안 뒤에 줄을 선다.
@@ -284,7 +303,7 @@ async function pause(milliseconds, signals) {
 }
 
 /** 받은 적이 없으면(undefined) 거짓이다. 앞선 시계로 받은 것이 시계를 바로잡은 뒤의 새로고침을 막지 않게 양쪽으로 잰다. */
-export const isRecent = (time, now = Date.now()) => Math.abs(now - time) < UPDATE_INTERVAL;
+export const isRecent = (time, now = Date.now()) => Math.abs(now - time) < updateMinutes() * 60_000;
 
 /** 받아 둔 것 { time } 둘 가운데 앞의 것이 새것인가. 앞선 시계로 받아 시각이 앞날인 것은 더 오래된 것으로 친다. 없는 것은 새것이 아니다. */
 export function isNewer(one, other, now = Date.now()) {
@@ -350,11 +369,15 @@ export async function fetchText(address, options, timeout, signal) {
     }
 }
 
+/** 어느 길로 부를지는 보내는 순간의 키로 정한다. 키가 있으면 우리 서버를 거치지 않고, 없으면 넥슨에 바로 가지 않는다. */
 async function callOnce(path, signal) {
+    const key = readKey(), isLookup = key === null, ocid = new URLSearchParams(path.split("?")[1]).get("ocid");
+    // 줄 서 있는 사이에 키를 넣거나 지웠을 수 있다. 여는 쪽은 library.js 의 renew 로 미리 바꾼다.
+    if (ocid !== null && !isUsable(ocid)) throw new Failure("캐릭터를 다시 찾아야 합니다. 캐릭터를 다시 열어 주세요.");
     let response, body;
     try {
-        ({ response, body } = await fetchText(NEXON + path, {
-            headers: { "x-nxopen-api-key": sessionStorage.getItem(STORED_KEY) },
+        ({ response, body } = await fetchText((isLookup ? LOOKUP : NEXON) + path, {
+            headers: isLookup ? {} : { "x-nxopen-api-key": key },
             // 주소가 같아도 키가 다르면 다른 계정의 응답이다.
             cache: "no-store",
             // 키가 든 헤더가 다른 주소로 따라가지 않게 한다.
@@ -369,10 +392,15 @@ async function callOnce(path, signal) {
         if (typeof json !== "object" || json === null || Array.isArray(json)) throw unreadable();
         // 오래 접속하지 않은 캐릭터는 모든 값이 null 로 온다. 지난 날의 것은 값이 없는 날로 남기므로 가리지 않는다.
         if (json.character_name === null && /^character\/basic\?(?!.*\bdate=)/.test(path)) throw new Failure("오래 접속하지 않아 넥슨에 정보가 없는 캐릭터입니다.", { isLimited: true });
-        return body;
+        const age = isLookup ? Number(response.headers.get("age")) * 1000 : 0;
+        return { body, time: new Date(Date.now() - age) };
     }
 
     const received = json?.error?.name;
+    // 우리 서버가 대신 부르지 않은 까닭은 서버가 적은 글을 그대로 보인다. 바로 다시 불러도 같다.
+    if (isLookup && received && !received.startsWith("OPENAPI")) throw new Failure(json.error.message);
+    // 창을 열어 둔 사이에 기본 키를 뺐다. 새로 열면 키 화면이 나온다.
+    if (isLookup && response.status === 404 && !received) throw outdated();
     // 아는 코드가 없는 429 도 호출량 초과다.
     const code = !NEXON_ERRORS[received] && response.status === 429 ? OVER_LIMIT : received;
     const isOverLimit = code === OVER_LIMIT;

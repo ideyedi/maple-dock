@@ -1,0 +1,20 @@
+@* 키를 붙여 넣고 저장하는 폼. 키 화면과 키 창이 함께 쓰고, 동작은 app.js 의 watchKeyForm 이 한다.
+   스크립트가 돌지 않아도 키가 폼으로 나가지 않게 입력칸에 name 을 주지 않는다. *@
+<form class="key-form">
+    <div class="key-row">
+        <input id="@Id" class="field" type="password" placeholder="발급받은 키 붙여 넣기" aria-label="발급받은 키 붙여 넣기" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="@Id-error @Id-notice">
+        <button type="submit" id="save-@Id" class="primary" disabled>저장</button>
+    </div>
+    <p id="@Id-error" class="error" role="alert"></p>
+    <p id="@Id-notice" class="muted">키는 이 브라우저에만 저장하고 우리 서버로 보내지 않습니다. 여럿이 쓰는 컴퓨터라면 다 쓴 뒤 키 지우기를 눌러 주세요.</p>
+    @ChildContent
+</form>
+
+@code {
+    /// <summary>입력칸의 id. 버튼, 오류, 설명의 id 도 이것으로 짓는다.</summary>
+    [Parameter, EditorRequired]
+    public required string Id { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

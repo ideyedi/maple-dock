@@ -1,7 +1,7 @@
 // 고르기 카드의 캐릭터 그림. 주소는 기본 정보에만 있어, 열어 보지 않은 캐릭터는 그것만 받는다(한 명에 한 건).
 // 데스크톱은 화면을 열면 저절로 받지만(CharacterPickerModel.LoadImagesAsync), 웹은 버튼을 눌렀을 때만 받는다.
 import { loadPlain } from "./banner.js";
-import { callNexon } from "./nexon.js";
+import { fetchNexon, isRecent, isUsable } from "./nexon.js";
 
 const STORED = "looks";
 /** 다른 곳의 그림은 CSP 가 막는다. */
@@ -9,6 +9,8 @@ const IMAGES = "https://open.api.nexon.com/";
 
 /** 받은 주소. 이름표로 찾고, 비어 있으면 받지 못한 것이라 다시 부르지 않는다. 새로고침해도 남게 키처럼 이 창에만 둔다. */
 let known;
+/** 캐릭터를 열기 전에 받은 기본 정보 { body, time }. 이름표로 찾는다. 열 때 다시 부르지 않게 이 창의 메모리에 둔다. */
+const basics = new Map();
 /** 받는 중이면 있다. 멈추면 아직 보내지 않은 것만 그만두고, 이미 보낸 것은 받아 둔다. */
 let filling;
 /** 앞의 받기. 멈춰도 보낸 것이 올 때까지 이어져, 다시 눌렀을 때 같은 것을 또 부르지 않게 기다린다. */
@@ -30,6 +32,20 @@ function addresses() {
 /** 받은 기본 정보의 그림 주소를 적는다. 캐릭터를 열어 받은 것도 적어, 카드 때문에 다시 부르지 않는다. */
 export const remember = ({ label }, { character_image: address }) => save(label, typeof address === "string" && address.startsWith(IMAGES) ? address : "");
 
+/** 캐릭터를 열기 전에 받은 기본 정보를 둔다. */
+export function keep(character, given) {
+    basics.set(character.label, given);
+    remember(character, JSON.parse(given.body));
+}
+
+/** 같은 캐릭터의 이름표가 from 에서 to 로 바뀌었을 때 그림의 주소를 옮긴다. */
+export function move(from, to) {
+    if (from in addresses() && !(to in addresses())) save(to, addresses()[from]);
+}
+
+/** 두었던 기본 정보. 새로고침하면 다시 부를 만큼 오래됐으면 없다. */
+export const basicOf = ({ label }) => isRecent(basics.get(label)?.time) ? basics.get(label) : undefined;
+
 function save(label, address) {
     addresses()[label] = address;
     try {
@@ -45,6 +61,7 @@ export function forget() {
     closing.abort();
     closing = new AbortController();
     known = undefined;
+    basics.clear();
 }
 
 export function stop() {
@@ -101,9 +118,11 @@ async function receiveAll(picker, stopping, signal) {
         for (let next; !stopping.aborted && (next = nextOf(picker));) {
             const basic = await receive(next, signal, stopping);
             signal.throwIfAborted();
-            remember(next, basic ?? {});
-            // 목록을 받은 지 오래면 이름과 레벨도 달라졌을 수 있다.
-            if (basic) picker.setBasic(next, basic);
+            if (basic) {
+                keep(next, basic);
+                // 목록을 받은 지 오래면 이름과 레벨도 달라졌을 수 있다.
+                picker.setBasic(next, JSON.parse(basic.body));
+            } else remember(next, {});
             reveal(picker, next);
             showLeft(picker);
         }
@@ -113,7 +132,8 @@ async function receiveAll(picker, stopping, signal) {
     return undefined;
 }
 
-const missingOf = picker => picker.placed().shown.filter(({ label }) => !(label in addresses()));
+/** 닉네임으로 다시 찾아야 하는 캐릭터(isUsable)는 열 때 받는다. */
+const missingOf = picker => picker.placed().shown.filter(({ label, ocid }) => !(label in addresses()) && isUsable(ocid));
 
 /** 다음에 받을 캐릭터. 화면에 보이는 카드가 먼저다. */
 function nextOf(picker) {
@@ -129,7 +149,7 @@ function isInView(card) {
 /** 그 캐릭터의 기본 정보. 오래 접속하지 않은 캐릭터는 조회되지 않는다. 없는 것으로 치고, 직업 그림을 둔 채 다음 캐릭터로 넘어간다. */
 async function receive({ ocid }, signal, stopping) {
     try {
-        return JSON.parse(await callNexon(`character/basic?${new URLSearchParams({ ocid })}`, signal, { stopping, isBackground: true }));
+        return await fetchNexon(`character/basic?${new URLSearchParams({ ocid })}`, signal, { stopping, isBackground: true });
     } catch (error) {
         if (error.isLimited || error.isUnknownId) return undefined;
         throw error;

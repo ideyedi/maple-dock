@@ -11,6 +11,7 @@
 .world-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 48px; margin: 0 16px; padding: 8px 0; }
 .world-bar h2 { font-size: 18px; }
 .fill-looks { flex: none; height: 32px; margin-left: auto; padding: 0 12px; font-size: 13px; }
+.all-characters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 16px 12px; font-size: 13px; }
 .add-character { display: grid; gap: 6px; width: min(340px, 100% - 32px); margin: 0 16px 12px; }
 /* 창 폭에 맞춰 한 줄의 카드 수를 정한다. 카드가 몇 장 없어도 크기는 같다. */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(148px, 50% - 6px), 1fr)); gap: 12px; }
