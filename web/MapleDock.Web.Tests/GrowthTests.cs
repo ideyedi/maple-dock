@@ -285,9 +285,9 @@ public sealed class GrowthTests(WebApplicationFactory<Program> factory) : Fragme
         var quarter = Regex.Match(text, "data-records=\"90\">.*?data-records=\"365\"", RegexOptions.Singleline).Value;
         Assert.Equal(["전체", "프리셋 1", "프리셋 2"], Values(quarter, "data-preset[^>]*>([^<]*)<"));
         Assert.Equal(["1", "2"], Values(quarter, "data-power=\"(\\d)\" hidden"));
-        Assert.Contains("프리셋 1</span><span class=\"growth-summary secondary number\" title=\"1010 → 1290 (최고 1290)\"", quarter);
+        Assert.Contains("프리셋 1</span><span class=\"growth-summary secondary number\" title=\"1010 → 1290 (최고\u00a01290)\"", quarter);
         Assert.Equal(["전투력 추이", "레벨 · 경험치 추이", "하루 성장량"], Values(quarter, "<h3>([^<]*)</h3>"));
-        Assert.Contains("aria-label=\"전투력 추이. 프리셋 1 1010 → 1290 (최고 1290), 프리셋 2 1050 → 1300 (최고 1300)\"", quarter);
+        Assert.Contains("aria-label=\"전투력 추이. 프리셋 1 1010 → 1290 (최고\u00a01290), 프리셋 2 1050 → 1300 (최고\u00a01300)\"", quarter);
     }
 
     [Fact]

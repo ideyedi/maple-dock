@@ -904,7 +904,7 @@ const growth = {
     watch: () => ev(`{ window.shown = new Set(); window.watching = new MutationObserver(() => shown.add(document.querySelector("${growth.part("status")}").textContent + "|" + !document.querySelector("${growth.part("fill")}").hidden)); watching.observe(document.querySelector("#panel-growth"), { subtree: true, childList: true, attributes: true }); }`),
     shown: () => ev("watching.disconnect(), [...shown]"),
     /** 보이는 카드의 요약. */
-    summaries: () => ev(`[...document.querySelectorAll("#panel-growth .growth-summary")].filter(x => x.checkVisibility()).map(x => x.textContent).join("|")`),
+    summaries: () => ev(`[...document.querySelectorAll("#panel-growth .growth-summary")].filter(x => x.checkVisibility()).map(x => x.textContent.replace(/\\s/g, " ")).join("|")`),
     pressed: () => ev(`[...document.querySelectorAll("#panel-growth [aria-pressed=true]")].filter(x => x.checkVisibility()).map(x => x.textContent).join()`),
     focused: selector => ev(`document.activeElement === [...document.querySelectorAll("#panel-growth ${selector}")].find(x => x.checkVisibility())`),
 };
@@ -983,13 +983,14 @@ await go(31); await open("growth"); nexon.answers = { "item-equipment": { wait: 
 
 // 데스크톱 그림(프리셋_화면_캡처)과 같은 자료를 프리셋 하나, 둘, 셋으로
 const POWERS = { 1: ["9800만 → 1억 911만 1103 (최고 1억 911만 1103)"], 2: ["9800만 → 1억 911만 1103 (최고 1억 911만 1103)", "6470만 3701 → 7087만 6536 (최고 7087만 6536)", "1일"], 3: ["9800만 → 1억 911만 1103 (최고 1억 911만 1103)", "6470만 3701 → 6593만 8268 (최고 6593만 8268)", "9140만 7402 → 9140만 7402 (최고 9140만 7402)", "1일"] };
-const brokenWords = () => ev(`[...document.querySelectorAll("#panel-growth .growth-summary")].filter(x => x.checkVisibility()).flatMap(x => [...x.textContent.matchAll(/\\S+/g)].filter(({ 0: word, index }) => { const range = document.createRange(); range.setStart(x.firstChild, index); range.setEnd(x.firstChild, index + word.length); return new Set([...range.getClientRects()].map(y => y.top)).size > 1; }).map(String)).join()`);
+/** 글에서 pattern 에 맞는 토막 가운데 두 줄로 갈라진 것. 토막이 하나도 없으면 그렇게 알린다. */
+const torn = (selector, pattern) => ev(`(all => all.length ? all.filter(({ 0: word, index, box }) => { const range = document.createRange(); range.setStart(box.firstChild, index); range.setEnd(box.firstChild, index + word.length); return new Set([...range.getClientRects()].map(y => y.top)).size > 1; }).map(x => x[0]).join() : "토막 없음")([...document.querySelectorAll(${JSON.stringify(selector)})].filter(x => x.checkVisibility()).flatMap(box => [...box.textContent.matchAll(${pattern})].map(found => Object.assign(found, { box }))))`);
 for (const [i, presets, calls] of [[14, 1, 201], [15, 2, 199], [16, 3, 199]]) {
     await seedDays(i, presets); await go(i); await open("growth"); const powers = (await growth.summaries()).split("|").slice(0, -2);
     ok(`프리셋 ${presets}개의 상태와 요약이 데스크톱 그림과 같음`, await growth.status() === `빈 날 60일, 호출 ${calls - 3}건 이상` && powers.join("|") === POWERS[presets].join("|"), `${await growth.status()} ${powers.join("|")}`);
     for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 640]]) {
         await size(w, h); await ev(`document.querySelector("#panel-growth .scroll").scrollTop = 0; scrollTo(0, 0)`); await loaded(); ok(`성장 ${w} 프리셋 ${presets}개 가로 스크롤 없음`, await noScroll()); if (w > 320) await shot(`growth-presets${presets}-${w}`, w < 700);
-        if (w < 700) { const tiny = await smallTargets(); ok(`성장 ${w} 누르는 곳 32px`, tiny === "", tiny); const broken = await brokenWords(); ok(`성장 ${w} 프리셋 ${presets}개 요약은 빈칸에서만 줄을 바꿈`, broken === "", broken); }
+        if (w < 700) { const tiny = await smallTargets(); ok(`성장 ${w} 누르는 곳 32px`, tiny === "", tiny); const broken = await torn("#panel-growth .growth-summary", /\S+/g), highest = await torn("#panel-growth .power-lines .growth-summary", /\(최고.*?\)/g); ok(`성장 ${w} 프리셋 ${presets}개 요약은 빈칸에서만 줄을 바꿈`, broken === "", broken); ok(`성장 ${w} 프리셋 ${presets}개 최고 값이 한 줄`, highest === "", highest); }
         if (presets === 1 || w === 320) continue;
         await ev(`[...document.querySelectorAll("#panel-growth [data-preset='2']")].find(x => x.checkVisibility()).click()`); await shot(`growth-presets${presets}-second-${w}`, w < 700); await ev(`[...document.querySelectorAll("#panel-growth [data-preset]")].find(x => x.checkVisibility()).click()`);
     }
@@ -1268,6 +1269,7 @@ ok("날마다의 막대. 쉰 날은 0", await history.bars() === "0+0,0+56,0+0,1
 for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 640]]) {
     await size(w, h); await ev(`document.querySelector("#enhancement .tool-body").scrollTop = 0; scrollTo(0, 0)`); ok(`강화 통계 ${w} 가로 스크롤 없음`, await noScroll()); if (w > 320) await shot(`enhancement-${w}`, w < 700);
     if (w === 1200 || w === 360) { const late = await leaning(); ok(`강화 통계 ${w} 는 character.css 없이도 같음`, late === "", late); }
+    ok(`강화 통계 ${w} 마지막 시도의 별과 날짜를 나눌지`, await ev(`[...document.querySelectorAll("#enhancement [data-rows=star-gear] td:last-child")].map(x => { const [star, day] = [...x.querySelectorAll("[data-text]")].map(y => y.getBoundingClientRect()); return day.top >= star.bottom - 4; }).join()`) === (w < 400 ? "true,true" : "false,false"));
     ok(`강화 통계 ${w} 표를 나란히 둘지`, await ev(`(() => { const [a, b] = [...document.querySelectorAll(".enhancement-tables > section")].map(x => x.getBoundingClientRect().top); return a === b; })()`) === (w === 1200));
     if (w < 700) { const tiny = await smallTargets(); ok(`강화 통계 ${w} 누르는 곳 32px`, tiny === "" && await ev(`document.querySelector("#enhancement select").offsetHeight`) >= 32, tiny); }
     if (w < 700) { const broken = await ev(`(() => { const top = (node, at) => { const range = document.createRange(); range.setStart(node, at); range.setEnd(node, at + 1); return range.getBoundingClientRect().top; }; return [...[...document.querySelectorAll(".potential-table tbody th span:first-child")].flatMap(({ firstChild }) => [...firstChild.data.matchAll(/\\S+/g)].filter(({ 0: word, index }) => top(firstChild, index) !== top(firstChild, index + word.length - 1)).map(([word]) => word)), ...[...document.querySelectorAll(".owner-table tbody th")].filter(x => x.scrollWidth > x.clientWidth).map(x => x.textContent)].join(); })()`); ok(`강화 통계 ${w} 이름이 끊기거나 잘리지 않음`, broken === "", broken); }
@@ -1620,7 +1622,7 @@ const weekly = {
     row: i => `[...document.querySelectorAll(".weekly-row")].find(x => x.querySelector("strong").textContent === ${JSON.stringify(characters[i].character_name)})`,
     names: () => ev(`[...document.querySelectorAll(".weekly-row strong")].map(x => x.textContent).join("|")`),
     /** 줄 하나의 끝낸 수와 글, 흐린가. 받은 때는 뺀다. */
-    line: i => ev(`(row => row ? [row.querySelector(".weekly-count").textContent, ...[...row.querySelector(".weekly-left").children].map(x => x.textContent), ...row.classList.contains("old") ? ["흐림"] : []].join("|") : "없음")(${weekly.row(i)})`),
+    line: i => ev(`(row => row ? [row.querySelector(".weekly-count").textContent, ...[...row.querySelector(".weekly-left").children].map(x => x.textContent.replace(/\\s/g, " ")), ...row.classList.contains("old") ? ["흐림"] : []].join("|") : "없음")(${weekly.row(i)})`),
     time: i => ev(`${weekly.row(i)}.querySelector(".weekly-time").textContent`),
 };
 const KEPT_LINE = "1 / 12|윌 노멀|월간 검은 마법사 하드", NOT_YET = "|아직 받지 않았습니다", STILL_RECENT = "받은 지 15분이 안 돼 다시 부르지 않았습니다.";
@@ -1660,6 +1662,7 @@ const bossPosts = posted().filter(request => request.url.endsWith("/weekly-boss"
 for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 640]]) {
     await size(w, h); await ev(`document.querySelector("#weekly-boss .scroll").scrollTop = 0; scrollTo(0, 0)`); ok(`주간 보스 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`weekly-boss-${w}`, w < 700);
     ok(`주간 보스 ${w} 글이 잘리지 않음`, await ev(`[...document.querySelectorAll(".weekly-row span")].every(x => x.matches(".affiliation-text, .visually-hidden") || x.scrollWidth <= x.clientWidth || getComputedStyle(x).display === "inline")`));
+    const tornBoss = await torn(".weekly-left span:not(.secondary, .error)", /[^\s·]+\s(이지|노멀|하드|카오스|익스트림)(\s·)?/g); ok(`주간 보스 ${w} 이름과 난이도가 갈라지지 않음`, tornBoss === "", tornBoss);
     ok(`주간 보스 ${w} 줄이 모두 보임`, await ev(`(list => list.scrollHeight <= list.clientHeight)(document.querySelector("${weekly.part("rows")}"))`));
     ok(`주간 보스 ${w} 남은 보스의 자리`, await ev(`(row => row.querySelector(".weekly-left").getBoundingClientRect().top >= row.querySelector(".weekly-name").getBoundingClientRect().bottom)(${weekly.row(1)})`) === (w < 1000));
     await click(weekly.part("toggle")); ok(`고르는 칸 ${w} 가로 스크롤 없음`, await noScroll()); if (w < 1200) await shot(`weekly-boss-picking-${w}`, w < 700); if (w < 700) { const tiny = await smallTargets(); ok(`주간 보스 ${w} 누르는 곳 32px`, tiny === "", tiny); } await click(weekly.part("toggle"));
@@ -1937,7 +1940,7 @@ const isHelpOpen = () => ev(`document.querySelector("#panel-scheduler .cut-help 
 const addedNote = async () => { await click("#tab-scheduler"); await until(at("scheduler", "시험30")); await idle(); return text("#panel-scheduler .potion-note"); }, assumedNote = await addedNote(); await click("#tab-equipment"); await until(at("equipment", "시험30")); await idle(); nexon.calls.length = 0; const readNote = await addedNote();
 ok("추가한 캐릭터도 장비 탭을 본 뒤에는 장비에서 읽은 공격력%로 셈함", assumedNote.includes("공격력% 80%로 가정") && assumedNote.includes("장비 탭을 열면") && readNote.includes("장비에서 읽은 공격력%") && !readNote.includes("장비 탭을 열면") && nexon.calls.length === 0, `${assumedNote} / ${readNote}`);
 await shot("boss-cut-added-1200"); await size(360, 740); ok("추가한 캐릭터의 보스컷 360", await noScroll() && await smallTargets() === "", await smallTargets()); await shot("boss-cut-added-360"); await size(1200, 800);
-await size(320, 640); const cutGap = await ev(`Math.min(...[...document.querySelectorAll("#panel-scheduler .cuts > div")].map(x => { const [rate, parts] = [...x.children].slice(1).map(y => { const range = document.createRange(); range.selectNodeContents(y); return range.getBoundingClientRect(); }); return parts.left - rate.right; }))`); ok("배율과 내역이 겹치지 않음 320", cutGap >= 8 && await noScroll(), cutGap);
+await size(320, 640); const cutGap = await ev(`Math.min(...[...document.querySelectorAll("#panel-scheduler .cuts > div")].map(x => { const [rate, parts] = [...x.children].slice(1).map(y => { const range = document.createRange(); range.selectNodeContents(y); return range.getBoundingClientRect(); }); return parts.left - rate.right; }))`); ok("배율과 내역이 겹치지 않음 320", cutGap >= 8 && await noScroll(), cutGap); const tornCuts = await torn("#panel-scheduler .cuts .muted", /(레벨|방어율|포스)\s[\d.]+/g); ok("내역의 이름과 숫자가 갈라지지 않음 320", tornCuts === "", tornCuts);
 await cdp("Emulation.setTouchEmulationEnabled", { enabled: true }); for (const [w, h] of [[820, 1180], [1180, 820]]) { await size(w, h); const tiny = await smallTargets(); ok(`터치 태블릿 ${w} 누르는 곳 32px`, tiny === "", tiny); } await cdp("Emulation.setTouchEmulationEnabled", { enabled: false }); await size(1200, 800);
 await click("#tab-overview"); await click("#switcher"); await click('#worlds [data-world=""]'); await reload(5); ok("다시 열어도 남고 숨기기 대신 빼기", await rows() === "전체5* 스카니아4 루나1" && await text(`${card(5)} .hide`) === "빼기", await rows()); await shot("picker-added-1200");
 const askedNames = await calledBy(async () => { await addCharacter("시험7"); ok("숨긴 캐릭터를 찾으면 다시 보임", await until(`${screen} === "character" && document.querySelector("#switcher strong").textContent === "시험7"`)); await idle(); }); ok("목록에 있는 이름은 넥슨에 묻지 않고 엶", !askedNames.split(",").includes("id") && await ev(`document.querySelector(".add-character input").value === ""`), askedNames); await reload(6);

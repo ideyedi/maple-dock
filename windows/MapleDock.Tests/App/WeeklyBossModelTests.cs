@@ -47,7 +47,7 @@ public class WeeklyBossModelTests : StoreTests
         await model.FetchCommand.ExecuteAsync(null);
         Assert.Equal(["ocid-1", "ocid-2", "ocid-3"], Called);
         Assert.Equal(
-            [("시험둘", "1 / 12", "시험 보스 가 하드"), ("시험셋", "1 / 12", "시험 보스 가 하드"), ("시험하나", "2 / 12", null)],
+            [("시험둘", "1 / 12", "시험 보스 가\u00a0하드"), ("시험셋", "1 / 12", "시험 보스 가\u00a0하드"), ("시험하나", "2 / 12", null)],
             model.Rows.Select(row => (row.Character.Name, row.Status.CountText, row.Status.RemainingText)));
         Assert.Equal((false, false, null, "받기 · 호출 0건"), (model.IsPicking, model.IsFetching, model.Notice, model.FetchText));
 
@@ -86,7 +86,7 @@ public class WeeklyBossModelTests : StoreTests
 
         // 앱을 다시 켠 것처럼 같은 저장소와 설정으로 새로 연다.
         var (_, again) = await OpenPage(store);
-        Assert.Equal((false, "시험 보스 가 하드", "받기 · 호출 0건"), (again.IsPicking, Assert.Single(again.Rows).Status.RemainingText, again.FetchText));
+        Assert.Equal((false, "시험 보스 가\u00a0하드", "받기 · 호출 0건"), (again.IsPicking, Assert.Single(again.Rows).Status.RemainingText, again.FetchText));
         Assert.Single(Called);
     }
 
@@ -234,7 +234,7 @@ public class WeeklyBossModelTests : StoreTests
         Assert.Equal([("시험하나", "1 / 12"), ("시험둘", null)], model.Rows.Select(row => (row.Character.Name, row.Status.CountText)));
 
         await model.FetchCommand.ExecuteAsync(null);
-        Assert.Equal(("시험 보스 가 하드", "다시 받은 것에 보스가 없어 전에 받은 것을 보입니다"), (model.Rows[0].Status.RemainingText, model.Rows[0].Status.AttemptText));
+        Assert.Equal(("시험 보스 가\u00a0하드", "다시 받은 것에 보스가 없어 전에 받은 것을 보입니다"), (model.Rows[0].Status.RemainingText, model.Rows[0].Status.AttemptText));
         Assert.StartsWith(note, model.Rows[1].Status.Note);
         // 둘 다 방금 받아 보았으니 15분 안에는 다시 부르지 않는다.
         Assert.Equal((2, "받기 · 호출 0건"), (Called.Count, model.FetchText));

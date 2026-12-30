@@ -23,8 +23,8 @@ public class WeeklyBossTests(WebApplicationFactory<Program> factory) : FragmentT
         // 수가 있는 줄만 화면 읽기에 그 이름을 붙인다.
         Assert.Equal(["주간 보스 결정석", "주간 보스 결정석"], Values(html, "visually-hidden\">([^<]*)<"));
         Assert.Equal(["오늘 09:05 조회", "12월 24일 00:00 조회", "12월 23일 23:59 조회", "", ""], Values(html, "weekly-time secondary number\">([^<]*)<"));
-        Assert.Equal(["가 하드", "가 하드"], Values(html, "<span>([^<]*)<"));
-        Assert.Equal(["월간 나 익스트림", "월간 나 익스트림"], Values(html, "weekly-monthly\">([^<]*)<"));
+        Assert.Equal(["가\u00a0하드", "가\u00a0하드"], Values(html, "<span>([^<]*)<"));
+        Assert.Equal(["월간 나\u00a0익스트림", "월간 나\u00a0익스트림"], Values(html, "weekly-monthly\">([^<]*)<"));
         Assert.Equal(["이번 주가 시작되기 전에 받은 것입니다. 다시 받아 주세요.", "아직 받지 않았습니다"], Values(html, "<span class=\"secondary\">([^<]*)<"));
         Assert.Equal(["받지 못했습니다", "받지 못했습니다"], Values(html, "<span class=\"error\">([^<]*)<"));
         Assert.Equal(["", "old", "old", "", ""], Values(html, "class=\"weekly-row ?([^\"]*)\""));

@@ -169,8 +169,9 @@ public sealed class BossCutModel(
         _ => "혼자 잡기에는 많이 모자랍니다",
     };
 
+    /// <summary>좁은 칸에서는 × 앞에서만 줄이 바뀐다.</summary>
     private static string Parts(BossForce force, BossRate rate) =>
-        $"레벨 {Times(rate.Level)} × 방어율 {Times(rate.Defence)}{(force == BossForce.None ? "" : $" × 포스 {Times(rate.Force)}")}";
+        $"레벨\u00a0{Times(rate.Level)} ×\u00a0방어율\u00a0{Times(rate.Defence)}{(force == BossForce.None ? "" : $" ×\u00a0포스\u00a0{Times(rate.Force)}")}";
 
     private static string Times(double rate) => Math.Round(rate, 2, MidpointRounding.AwayFromZero).ToString("0.##", CultureInfo.InvariantCulture);
 

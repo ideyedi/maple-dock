@@ -239,8 +239,8 @@ public class HistoryModelTests : StoreTests
 
         Assert.Equal(
             [
-                new PresetPowerText(1, "프리셋 1", "1000 → 1200 (최고 1300)"),
-                new PresetPowerText(2, "프리셋 2", "5000 → 5000 (최고 5000)"),
+                new PresetPowerText(1, "프리셋 1", "1000 → 1200 (최고\u00a01300)"),
+                new PresetPowerText(2, "프리셋 2", "5000 → 5000 (최고\u00a05000)"),
                 new PresetPowerText(null, "프리셋 모름", "1일"),
             ],
             model.PowerSummary);
@@ -248,7 +248,7 @@ public class HistoryModelTests : StoreTests
 
         var level = model.LevelSummary;
         model.Presets.SelectCommand.Execute(1);
-        Assert.Equal([new PresetPowerText(1, "프리셋 1", "1000 → 1200 (최고 1300)")], model.PowerSummary);
+        Assert.Equal([new PresetPowerText(1, "프리셋 1", "1000 → 1200 (최고\u00a01300)")], model.PowerSummary);
         Assert.Equal(3, model.PowerRecords.Count);
         // 레벨과 하루 성장량은 그대로다.
         Assert.Equal((5, 4, level), (model.Records.Count, model.Growth.Count, model.LevelSummary));
