@@ -1,4 +1,4 @@
-# 권한을 주지 않는다. 정하지 않으면 편집자 권한이 있을 수 있는 기본 계정으로 돈다.
+# 기본 키를 읽는 권한만 준다(default_key.tf). 정하지 않으면 편집자 권한이 있을 수 있는 기본 계정으로 돈다.
 resource "google_service_account" "web" {
   account_id   = "${local.name}-web"
   display_name = "MapleDock 웹 실행용"
@@ -13,6 +13,8 @@ resource "google_cloud_run_v2_service" "web" {
   deletion_protection  = false
 
   scaling {
+    # 키 없는 방문자의 한도를 서버의 메모리에서 센다(LookupLimits.cs). 늘리면 한도도 대수만큼 늘어난다.
+    # 배포하거나 서버를 갈아 끼우는 동안에는 잠깐 두 대가 될 수 있다.
     min_instance_count = 0
     max_instance_count = 1
   }
@@ -21,8 +23,9 @@ resource "google_cloud_run_v2_service" "web" {
     service_account = google_service_account.web.email
     timeout         = "30s"
 
-    # 본문 1MiB(기록은 2MiB)가 HTML 5MB 까지 불어난다. 한꺼번에 많이 그리다 메모리가 모자라지 않게 한다.
-    max_instance_request_concurrency = 4
+    # 메모리가 모자라지 않게 한꺼번에 그리는 조각의 수는 서버가 넷으로 막는다(Fragments.cs 의 DrawingGate). 그것이 없는 옛 이미지에는 4 로 두어야 한다.
+    # 나머지 자리는 넥슨의 답을 기다리기만 하는 키 없는 방문자의 요청이 쓴다. 초당 5건이면 줄 5초와 넥슨 8초 동안 많아야 57건쯤이다(LookupLimits.cs, Lookup.cs).
+    max_instance_request_concurrency = 80
 
     containers {
       # 처음 만들 때만 쓰는 예제다. 그 뒤의 이미지는 gcloud run deploy 가 바꾼다.
@@ -39,6 +42,33 @@ resource "google_cloud_run_v2_service" "web" {
           memory = "512Mi"
         }
       }
+
+      dynamic "env" {
+        for_each = var.default_key_version == null ? {} : {
+          DefaultKey__PerSecond = var.default_key_per_second
+          DefaultKey__PerDay    = var.default_key_per_day
+        }
+
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
+
+      dynamic "env" {
+        for_each = var.default_key_version[*]
+
+        content {
+          name = "DefaultKey__ApiKey"
+
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.default_key.secret_id
+              version = env.value
+            }
+          }
+        }
+      }
     }
   }
 
@@ -52,5 +82,6 @@ resource "google_cloud_run_v2_service" "web" {
     ]
   }
 
-  depends_on = [google_project_service.this]
+  # 리비전을 만들 때 비밀을 읽을 권한이 있는지 본다.
+  depends_on = [google_project_service.this, google_secret_manager_secret_iam_member.web]
 }

@@ -6,6 +6,8 @@ import { gunzipSync } from "node:zlib";
 
 const KEY = "test_dummy-key";
 const OCID = "dummy-ocid";
+/** 우리 서버가 봉해 준 것. */
+const SEALED = "sealed.ab12.dummy";
 const NEXON = "https://open.api.nexon.com/";
 const LATENCY = 100;
 
@@ -24,16 +26,19 @@ const storage = () => {
     };
 };
 
-const { callNexon, hasKey, isNewer, isRecent, labelOfKey, limitText, messageOf, receiveEach, removeKey, saveKey } = await import("../MapleDock.Web/wwwroot/nexon.js");
+const { callNexon, fetchNexon, hasKey, isNewer, isRecent, isUsable, labelOfKey, limitText, messageOf, receiveEach, removeKey, saveKey, updateMinutes } = await import("../MapleDock.Web/wwwroot/nexon.js");
 const { render } = await import("../MapleDock.Web/wwwroot/fragments.js");
 const { labelOf, saveChoices } = await import("../MapleDock.Web/wwwroot/choices.js");
+
+// 우리 서버에 기본 키가 있다.
+globalThis.document = { body: { dataset: { lookup: "ab12" } } };
 
 /** 보낸 요청. at 은 시험을 시작한 뒤 지난 시간이다. */
 let requests;
 /** 차례로 돌려줄 응답. 다 쓰면 200 이다. */
 let replies;
 
-const refusal = (status, code) => ({ status, body: code ? JSON.stringify({ error: { name: code, message: "" } }) : "" });
+const refusal = (status, code, message = "") => ({ status, body: code ? JSON.stringify({ error: { name: code, message } }) : "" });
 const OVER_LIMIT = refusal(429, "OPENAPI00007");
 
 /** 이름표를 셈하는 시간은 시계와 상관없어 미리 셈해 둔다. */
@@ -55,7 +60,7 @@ beforeEach(async () => {
         requests.push({ at: Date.now() - start, url, ...options });
         options.signal?.addEventListener("abort", () => reject(options.signal.reason));
         const reply = replies.shift() ?? { status: 200, body: "{}" };
-        setTimeout(() => reply instanceof Error ? reject(reply) : resolve(new Response(reply.body, { status: reply.status })), LATENCY);
+        setTimeout(() => reply instanceof Error ? reject(reply) : resolve(new Response(reply.body, { status: reply.status, headers: reply.headers })), LATENCY);
     });
 });
 
@@ -702,6 +707,119 @@ test("우리 서버의 오류는 받은 자료 탓인 것만 그 자료의 오�
         replies = [refusal(status)];
         const error = await renderFailure("{}");
         assert.deepEqual([error.isLimited, messageOf(error)], [isLimited, isLimited ? "응답을 해석하지 못했습니다." : status < 406 ? "새 버전이 나왔습니다. 페이지를 새로고침해 주세요." : "화면을 그리지 못했습니다. 잠시 뒤 다시 시도해 주세요."], String(status));
+    }
+});
+
+test("키가 없으면 헤더 없이 우리 서버에 부르고, 키를 넣으면 그때부터 넥슨에 바로 부른다", async () => {
+    removeKey();
+    const text = callNexon(`character/basic?ocid=${SEALED}`);
+    await pass(1000);
+    assert.equal(await text, "{}");
+    assert.deepEqual(requests.map(({ url, headers }) => [url, headers]), [[`/nexon/character/basic?ocid=${SEALED}`, {}]]);
+    saveKey(KEY);
+    callNexon("notice");
+    await pass(1000);
+    assert.deepEqual([requests[1].url, requests[1].headers], [`${NEXON}maplestory/v1/notice`, { "x-nxopen-api-key": KEY }]);
+});
+
+test("키가 없으면 이름표가 없고 오늘 부른 수에도 넣지 않는다", async () => {
+    removeKey();
+    assert.equal(await labelOfKey(), undefined);
+    const text = callNexon("notice");
+    await pass(1000);
+    await text;
+    assert.equal(localStorage.getItem("calls"), null);
+    assert.equal(await useKey(KEY), await labelOf(KEY));
+});
+
+test("키 없이 불러도 1초에 다섯 건의 간격을 지킨다", async () => {
+    removeKey();
+    for (let n = 0; n < 8; n++) callNexon(`character/basic?ocid=${SEALED}${n}`);
+    await pass(5000);
+    assert.equal(requests.length, 8);
+    for (const { at } of requests) assert.ok(requests.filter(other => other.at >= at && other.at < at + 1000).length <= 5);
+});
+
+test("키 없이 부르면 서버가 넥슨에서 받은 때를 받은 때로 치고, 10분이 지나면 다시 부른다", async () => {
+    for (const [age, passed, isStillRecent] of [["0", 0, true], ["540", 540, true], ["599", 599, false]]) {
+        removeKey();
+        replies = [{ status: 200, body: "{}", headers: { age } }];
+        const sentAt = Date.now(), response = fetchNexon(`character/basic?ocid=${SEALED}`);
+        await pass(1000);
+        const { body, time } = await response;
+        assert.equal(body, "{}");
+        assert.ok(time - (sentAt - passed * 1000) >= 0 && time - (sentAt - passed * 1000) <= 1000, age);
+        assert.equal(isRecent(time, sentAt + 2000), isStillRecent, age);
+    }
+    const now = Date.now();
+    assert.deepEqual([updateMinutes(), isRecent(now - 9.9 * 60_000), isRecent(now - 10 * 60_000)], [10, true, false]);
+    saveKey(KEY);
+    assert.deepEqual([updateMinutes(), isRecent(now - 14.9 * 60_000), isRecent(now - 15 * 60_000)], [15, true, false]);
+});
+
+test("방문자의 키로 받은 ocid 는 우리 서버로, 봉한 ocid 는 넥슨으로 보내지 않는다", async () => {
+    const tryCall = async ocid => {
+        let failure;
+        callNexon(`character/basic?${new URLSearchParams({ ocid })}`).catch(error => failure = error);
+        await pass(3000);
+        return failure && messageOf(failure);
+    };
+    const again = "캐릭터를 다시 찾아야 합니다. 캐릭터를 다시 열어 주세요.";
+    assert.deepEqual([isUsable(OCID), isUsable(SEALED), await tryCall(SEALED)], [true, false, again]);
+    // 줄 서 있는 사이에 키가 거절돼 지워졌다.
+    for (let n = 0; n < 5; n++) callNexon("notice");
+    const waiting = tryCall(OCID);
+    removeKey();
+    assert.equal(await waiting, again);
+    // 기본 키를 바꾸기 전에 봉한 것도 다시 찾는다.
+    const old = SEALED.replace("ab12", "cd34");
+    assert.deepEqual([OCID, SEALED, old].map(isUsable), [false, true, false]);
+    assert.deepEqual([await tryCall(OCID), await tryCall(old), await tryCall(SEALED)], [again, again, undefined]);
+    assert.deepEqual(requests.filter(({ url }) => url.includes("ocid")).map(({ url }) => url), [`/nexon/character/basic?ocid=${SEALED}`]);
+});
+
+test("우리 서버가 대신 부르지 않으면 다시 부르지 않고 서버가 적은 까닭을 보인다", async () => {
+    for (const [status, name] of [[429, "VISITOR_LIMIT"], [429, "SHARED_LIMIT"], [503, "LOOKUP_UNAVAILABLE"], [404, "LOOKUP_NOT_ALLOWED"]]) {
+        for (const isBackground of [false, true]) {
+            removeKey();
+            requests = [];
+            replies = [refusal(status, name, `까닭 ${name}`)];
+            let failure;
+            callNexon("id?character_name=a", undefined, { isBackground }).catch(error => failure = error);
+            await pass(10_000);
+            assert.equal(requests.length, 1, name);
+            assert.equal(messageOf(failure), `까닭 ${name}`);
+            assert.ok(!failure.isKeyRejected && !failure.isOverLimit);
+        }
+    }
+});
+
+test("우리 서버의 줄이 밀려 온 429 는 넥슨의 것처럼 다시 부른다", async () => {
+    removeKey();
+    replies = [OVER_LIMIT];
+    const text = callNexon("notice");
+    await pass(5000);
+    assert.equal(await text, "{}");
+    assert.equal(requests.length, 2);
+});
+
+test("창을 열어 둔 사이에 기본 키를 뺐으면 새로 열라고 한다", async () => {
+    removeKey();
+    replies = [refusal(404)];
+    let failure;
+    callNexon("notice").catch(error => failure = error);
+    await pass(3000);
+    assert.equal(messageOf(failure), "새 버전이 나왔습니다. 페이지를 새로고침해 주세요.");
+    assert.equal(requests.length, 1);
+});
+
+test("추가한 캐릭터가 있는지 첫 그리기 전에 알린다", async () => {
+    const script = await readFile(new URL("../MapleDock.Web/wwwroot/stored-key.js", import.meta.url), "utf8");
+    for (const [added, expected] of [[null, false], ["[]", false], ['[{"ocid":"a"}]', true]]) {
+        if (added !== null) localStorage.setItem("added", added);
+        const shown = {};
+        new Function("document", script)({ documentElement: { classList: { toggle: (name, isOn) => shown[name] = isOn } } });
+        assert.equal(shown["has-added"], expected, String(added));
     }
 });
 

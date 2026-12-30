@@ -3,7 +3,8 @@ import { addressOf, responseOf } from "./character.js";
 import { arrange } from "./choices.js";
 import { dummyOf, saveDummy, STORED } from "./dummies.js";
 import { render } from "./fragments.js";
-import { callNexon, isNewer, isRecent, koreanDay, messageOf } from "./nexon.js";
+import { renew } from "./library.js";
+import { fetchNexon, isNewer, isRecent, isUsable, koreanDay, messageOf } from "./nexon.js";
 import * as picker from "./picker.js";
 import { POTIONS, readPotions, savePotions, watchPicker } from "./scheduler.js";
 
@@ -50,12 +51,12 @@ export function open(given) {
 export function show() {
     const { shown, hidden } = arrange(picker.all(), { ...picker.choices, world: "" });
     const active = picker.activeCharacter() ?? hidden[0];
-    const isMoved = active.label !== followed;
+    const isMoved = active !== picker.find(followed);
     followed = active.label;
     const next = (isMoved ? undefined : picker.find(chosen.label)) ?? active;
     select.replaceChildren(...[...shown, ...hidden].map(({ label, name, world, level }) => new Option(`${name} · ${world} Lv.${level}`, label)));
     select.value = next.label;
-    const isSame = next.label === chosen?.label && filledWith === JSON.stringify(dummyOf(next.label));
+    const isSame = next === picker.find(chosen?.label) && filledWith === JSON.stringify(dummyOf(next.label));
     chosen = next;
     if (isSame) refresh();
     else fill();
@@ -114,7 +115,7 @@ function measured({ label }, { damage, time }) {
 /** 공격력%까지 풀려 있어 응답을 다시 보내지 않아도 되는 스탯. */
 const isWhole = state => Boolean(state?.damage?.attackPercent);
 
-/** 서버가 읽고 셈한 결과와 고르는 칸, 더 받을 것의 이름. isNew 면 새로 잰 값을 저장하는 것이라, 받은 지 15분이 지난 스탯과 장비는 없는 것으로 친다. 그대로 쓰면 그사이 장비를 올렸을 때 옛 전투력이 잰 때의 것으로 남는다. */
+/** 서버가 읽고 셈한 결과와 고르는 칸, 더 받을 것의 이름. isNew 면 새로 잰 값을 저장하는 것이라, 받은 지 오래된(isRecent) 스탯과 장비는 없는 것으로 친다. 그대로 쓰면 그사이 장비를 올렸을 때 옛 전투력이 잰 때의 것으로 남는다. */
 async function draw(character, entry, signal, isNew = false) {
     const base = measured(character, entry)?.state, responses = receivedOf(character);
     const [stat, gear] = [STAT, GEAR].map(name => isNew && !isRecent(responses[name]?.time) ? undefined : responses[name]);
@@ -207,7 +208,7 @@ async function work(notice, run) {
     const { signal } = working = new AbortController();
     showWorking();
     try {
-        await run(chosen, signal);
+        await run(await usable(chosen, signal), signal);
     } catch (error) {
         if (signal.aborted) return;
         if (error.isKeyRejected) handlers.onRejectedKey(error.message);
@@ -218,12 +219,25 @@ async function work(notice, run) {
     }
 }
 
+/** 키를 넣거나 지우기 전에 추가한 캐릭터면 닉네임으로 다시 찾는다. 찾지 못해도 적은 것은 저장하게 둔다. */
+async function usable(character, signal) {
+    if (isUsable(character.ocid)) return character;
+    try {
+        await renew(character);
+    } catch (error) {
+        if (signal.aborted || error.isKeyRejected) throw error;
+        return character;
+    }
+    show();
+    return picker.find(character.label);
+}
+
 /** 없는 것만 부른다. 스탯을 받지 못하면 장비는 부르지 않는다. 받지 못한 것이 있으면 그 이름과 까닭을 돌려준다. */
 async function receive({ ocid, label }, names, signal) {
     for (const name of names) {
         try {
-            const body = await callNexon(addressOf(name, ocid), signal);
-            received.set(label, { ...received.get(label), [name]: { body, time: new Date() } });
+            const response = await fetchNexon(addressOf(name, ocid), signal);
+            received.set(label, { ...received.get(label), [name]: response });
         } catch (error) {
             if (signal.aborted || error.isKeyRejected) throw error;
             return { name, reason: messageOf(error) };

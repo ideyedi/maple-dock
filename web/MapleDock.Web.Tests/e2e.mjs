@@ -88,6 +88,8 @@ function gearOf(index) {
 
 /** 가짜 넥슨의 상태. refused 는 캐릭터마다 기본 정보 대신 줄 오류 코드다. lastDay 는 브라우저의 시계로 이력과 날짜별 기록이 있는 마지막 날이다. answers 는 자료 하나(이름이 "*" 면 목록과 기본 정보 말고 모두)의 응답을 바꾼다. 이름 뒤에 번호를 붙이면(`scheduler 3`) 그 캐릭터의 것만이다. status 가 0 이면 끊고, wait 는 늦추는 시간이다. */
 const nexon = { mode: "ok", answers: {}, refused: {}, failing: undefined, calls: [], delays: {}, cors: true, corsLook: true, list: characters, looks: [], cdn: new Map(), noImage: undefined, lastDay: undefined };
+/** 가짜 넥슨이 받은 모든 ocid. */
+const sentOcids = [];
 const [keyFile, certFile] = ["key.pem", "cert.pem"].map(name => join(TEMP, name));
 execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=open.api.nexon.com", "-keyout", keyFile, "-out", certFile], { stdio: "pipe" });
 const server = https.createServer({ key: fs.readFileSync(keyFile), cert: fs.readFileSync(certFile) }, (request, response) => {
@@ -109,6 +111,7 @@ const server = https.createServer({ key: fs.readFileSync(keyFile), cert: fs.read
     const ocid = url.searchParams.get("ocid"), path = url.pathname.slice("/maplestory/v1/".length);
     const grade = url.searchParams.get("character_skill_grade"), name = grade ? `skill-${grade}` : path === "scheduler/character-state" ? "scheduler" : path.split("/").pop();
     const date = url.searchParams.get("date");
+    if (ocid) sentOcids.push(ocid);
     nexon.calls.push({ at: Date.now(), name, ocid, date, key: request.headers["x-nxopen-api-key"] });
     if (nexon.mode === "cut") return request.socket.destroy();
     const send = (status, body) => setTimeout(() => response.writeHead(status, { ...cors, "content-type": "application/json" }).end(body), nexon.answers[name]?.wait ?? nexon.delays[ocid] ?? 0);
@@ -162,6 +165,25 @@ const held = [];
 let answering;
 /** 그렇게 답한 요청. */
 const answered = [];
+/** 키 없이 우리 서버에 부른 것(path)과 그때 보낸 헤더. */
+const lookups = [];
+/** 우리 서버가 ocid 를 봉하는 것을 흉내 낸다(OcidSeal.cs). */
+const SEALED = "sealed.e2e0.", seal = ocid => SEALED + Buffer.from(ocid).toString("base64url"), unseal = value => Buffer.from(value.slice(SEALED.length), "base64url").toString();
+/** 있으면 우리 서버가 넥슨에 묻지 않고 돌려보내는 까닭이다. [상태, 이름, 글] */
+let lookupRefusal;
+/** 우리 서버 대신 답한다. 기본 키 없이 띄운 서버로도 시험하게, 가짜 넥슨에 물어 그대로 넘긴다. */
+async function answerLookup({ requestId, request }) {
+    const path = request.url.slice(`${BASE}/nexon/`.length);
+    lookups.push({ path, headers: request.headers });
+    const [name, query] = path.split("?"), ocid = new URLSearchParams(query).get("ocid"), asked = ocid ? `${name}?${new URLSearchParams({ ocid: unseal(ocid) })}` : path;
+    const [status, body] = ocid && !ocid.startsWith(SEALED) ? [400, JSON.stringify({ error: { name: "LOOKUP_OUTDATED", message: "봉하지 않은 ocid" } })] : lookupRefusal ? [lookupRefusal[0], JSON.stringify({ error: { name: lookupRefusal[1], message: lookupRefusal[2] } })] : await new Promise((resolve, reject) => https.get({ host: "127.0.0.1", port: server.address().port, path: `/maplestory/v1/${asked}`, headers: { host: "open.api.nexon.com" }, rejectUnauthorized: false }, async response => {
+        const parts = [];
+        for await (const part of response) parts.push(part);
+        const body = Buffer.concat(parts).toString();
+        resolve([response.statusCode, name === "id" && response.statusCode === 200 ? JSON.stringify({ ocid: seal(JSON.parse(body).ocid) }) : body]);
+    }).on("error", reject));
+    cdp("Fetch.fulfillRequest", { requestId, responseCode: status, responseHeaders: [{ name: "content-type", value: "application/json" }], body: Buffer.from(body).toString("base64") });
+}
 /** 압축해 보낸 본문은 풀어 둔다. */
 const unpacked = request => request.headers["Content-Encoding"] === "gzip" ? { ...request, postData: gunzipSync(Buffer.concat(request.postDataEntries.map(({ bytes }) => Buffer.from(bytes, "base64")))).toString() } : request;
 socket.onmessage = ({ data }) => {
@@ -169,7 +191,7 @@ socket.onmessage = ({ data }) => {
     if (replied) return waiting.get(replied)(result ?? error);
     if (method === "Network.requestWillBeSent" && params.request.url.startsWith(BASE)) { ours.push(unpacked(params.request)); urls.set(params.requestId, params.request.url); }
     if (method === "Network.loadingFinished" && urls.has(params.requestId)) transferred += params.encodedDataLength;
-    if (method === "Fetch.requestPaused") { if (answering) { answered.push(params.request); cdp(answering[0], { requestId: params.requestId, ...answering[1] }); } else held.push(params.requestId); }
+    if (method === "Fetch.requestPaused") { if (params.request.url.startsWith(`${BASE}/nexon/`)) answerLookup(params); else if (answering) { answered.push(params.request); cdp(answering[0], { requestId: params.requestId, ...answering[1] }); } else held.push(params.requestId); }
     if (method === "Runtime.exceptionThrown") problems.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
     if (method === "Log.entryAdded" && ["security", "javascript", "violation"].includes(params.entry.source)) problems.push(`${params.entry.source}: ${params.entry.text}`);
 };
@@ -249,7 +271,7 @@ ok("출처와 고지는 두 줄", await ev(`[...document.querySelectorAll("foote
 ok("첫 화면은 키 입력", await ev(`${screen} === "key-setup" && document.querySelector("#save-key").disabled`));
 for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740]]) { await size(w, h); ok(`키 화면 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`key-${w}`, w === 360); }
 await click("#key-setup summary"); const small = await smallTargets(); ok("펼쳐도 360 누르는 곳 32px", small === "" && await noScroll(), small); await shot("key-open-360", true); await click("#key-setup summary");
-ok("발급 버튼은 1단계 줄", await ev(`document.querySelector("#key-setup li:first-child a").textContent === "키 발급받기" && !document.querySelector("#key-form a")`));
+ok("발급 버튼은 1단계 줄", await ev(`document.querySelector("#key-setup li:first-child a").textContent === "키 발급받기" && !document.querySelector("#key-setup .key-form a")`));
 await size(1200, 800);
 // 키 없이 쓰는 도구
 const toolRows = () => ev(`[...document.querySelectorAll("#tools .row")].filter(x => x.checkVisibility()).map(x => x.id).join()`), KEYLESS_TOOLS = "open-listing,open-auction";
@@ -489,6 +511,8 @@ ok("돌아오면 아무것도 부르지 않고 보임", cost === "0 0", cost);
 ok("보던 탭, 고른 장비, 스크롤", await ev(`document.querySelector("#tab-equipment").ariaSelected === "true" && [...document.querySelectorAll("#panel-equipment .scroll")].map(x => x.scrollTop).join() === "60,61"`) && await gear.detail() === "시험용 모자 2", await ev(`[...document.querySelectorAll("#panel-equipment .scroll")].map(x => x.scrollTop).join()`));
 const returned = await placed(); await size(910, 520); await size(900, 520); await nextFrame(); ok("그사이 바뀐 폭에 배너를 맞춤", returned === await placed(), returned);
 await click("#tab-overview"); ok("다른 탭의 스크롤도 남음", await ev(`document.querySelector("#panel-overview .scroll").scrollTop`) === 120); await size(1200, 800);
+// 장비를 받고 뒤에서 다시 그리던 개요가 끝나기 전에 떠나면, 돌아왔을 때 다시 그린다.
+await settled();
 for (const i of [17, 18, 19, 20]) await go(i);
 cost = await spent(() => go(15)); ok("마지막에 본 다섯 명은 남음", cost === "0 0", cost); cost = await spent(() => go(16)); ok("그보다 먼저 본 캐릭터는 다시 받음", cost === "2 1", cost); await go(20);
 nexon.list = characters.filter((_, i) => i !== 16); await click("#sync"); await until(`!document.querySelector("#sync").ariaDisabled`); nexon.list = characters; await click("#sync"); await until(`!document.querySelector("#sync").ariaDisabled && document.querySelector('#worlds [data-world=""] .count').textContent === "44"`);
@@ -1982,6 +2006,137 @@ ok("스크립트 없이 제출해도 요청 없음", ours.length === count); awa
 const sent = JSON.stringify(ours); ok(`우리 서버로 간 ${ours.length}건에 키·ocid·계정 없음`, !sent.includes(KEY) && !sent.includes("SECRET"));
 ok("강화 이력도 없음", !sent.includes("_history") && !sent.includes("시험하나"));
 ok("본문까지 확인함", posted().every(request => request.postData) && ours.some(request => request.postData?.includes("character_list")) && ours.some(request => request.postData?.includes('"basic"')));
+
+// 키 없이 보기. 서버에 기본 키가 있으면 body 에 data-lookup 이 붙는다. 여기서는 모듈이 돌기 전에 붙인다.
+await cdp("Network.clearBrowserCache"); await load(); nexon.answers = {}; nexon.mode = "ok"; nexon.list = characters; nexon.calls.length = 0;
+await size(1200, 800); ok("기본 키가 없으면 닉네임 칸도 없음", await ev(`${screen} === "key-setup" && !document.querySelector("#lookup-form").checkVisibility() && document.querySelector("#key-setup .key-column").innerText.startsWith("API 키를 넣어 주세요") && !document.querySelector("#forget-key").checkVisibility()`));
+const lookupScript = await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `new MutationObserver((_, watching) => { if (!document.body) return; document.body.dataset.lookup = "e2e0"; watching.disconnect(); }).observe(document, { childList: true, subtree: true });` });
+await cdp("Fetch.enable", { patterns: [{ urlPattern: `${BASE}/nexon/*` }] });
+const lookupError = "#lookup-form .error", FIRST = `${screen} === "key-setup" && document.querySelector("#lookup-form input").checkVisibility()`, ALL = `document.querySelector('#worlds [data-world=""]').ariaLabel === "전체, 캐릭터 45명"`;
+const lookUp = async name => { await ev(`(() => { const form = document.querySelector("#lookup-form"); form.elements[0].value = ${JSON.stringify(name)}; form.requestSubmit(); })()`); await sleep(50); await until(`!document.querySelector("#lookup-form button").ariaDisabled`); };
+/** 그동안 우리 서버에 부른 것. 넥슨에 바로 간 것이 있으면 함께 적는다. */
+const lookedUp = async action => {
+    const [asked, called] = [lookups.length, nexon.calls.length]; await action(); await sleep(200);
+    const direct = nexon.calls.slice(called).filter(({ key }) => key).map(({ name }) => `바로 ${name}`);
+    return [...lookups.slice(asked).map(({ path }) => path.replace(/\?.*/, "").replace(/.*\//, "")), ...direct].sort().join();
+};
+const keyDialog = {
+    isOpen: `document.querySelector("#key-dialog").open`,
+    reason: () => text("#key-dialog-reason"),
+    error: () => text("#dialog-key-error"),
+    /** 브라우저는 닫았다는 것을 조금 뒤에 알린다. */
+    close: async () => { await click("#close-key-dialog"); await sleep(50); },
+    submit: key => ev(`(() => { const input = document.querySelector("#dialog-key"); input.value = ${JSON.stringify(key)}; input.dispatchEvent(new Event("input", { bubbles: true })); document.querySelector("#save-dialog-key").click(); })()`),
+};
+/** 창 뒤에 보이던 것. 닫은 뒤에도 같아야 한다. */
+const behind = () => ev(`JSON.stringify([${screen}, history.length, history.state, document.querySelector("[role=tab][aria-selected=true]")?.id, [...document.querySelectorAll("main > *")].filter(x => x.checkVisibility()).map(x => x.innerText)])`);
+await load();
+ok("닉네임 칸이 먼저고 키는 그 아래", await ev(`${FIRST} && document.querySelector("#lookup-form").getBoundingClientRect().bottom < document.querySelector("#key-title").getBoundingClientRect().top`) && await text("#key-title .lookup-only") === "내 API 키 넣기" && await ev(`parseFloat(getComputedStyle(document.querySelector(".lookup h2")).fontSize) > parseFloat(getComputedStyle(document.querySelector("#key-title")).fontSize)`));
+ok("도구가 모두 보임", await toolRows() === "open-news,open-weekly-boss,open-enhancement,open-listing,open-dummy-damage,open-auction,forget-key" && await text("#forget-key") === "저장한 것 지우기", await toolRows());
+ok("우리 서버를 거친다고 적음", (await ev(`document.querySelector(".lookup").innerText`)).includes("우리 서버를 거치고") && await ev(`document.querySelector("#key-notice").checkVisibility()`));
+for (const [w, h] of [[1200, 800], [768, 1024], [360, 740], [320, 640]]) { await size(w, h); ok(`키 없는 첫 화면 ${w}`, await noScroll() && (w > 700 || await smallTargets() === ""), await smallTargets()); await shot(`lookup-first-${w}`, w < 700); }
+ok("휴대폰에서도 닉네임 칸이 첫 화면 안", await ev(`document.querySelector("#lookup-form button").getBoundingClientRect().bottom < innerHeight`)); await size(1200, 800);
+ok("비워 두고 누르면 부르지 않음", await lookedUp(() => lookUp(" ")) === "" && await ev(`document.activeElement === document.querySelector("#lookup-form input")`));
+ok("없는 닉네임이면 알림", await lookedUp(() => lookUp("없는이름")) === "id" && await text(lookupError) === "캐릭터를 찾지 못했습니다." && await ev(FIRST), await text(lookupError)); await shot("lookup-unknown-1200");
+for (const [status, name] of [[429, "VISITOR_LIMIT"], [429, "SHARED_LIMIT"], [503, "LOOKUP_UNAVAILABLE"]]) { lookupRefusal = [status, name, `${name} 까닭입니다.`]; ok(`${name} 은 한 번만 부르고 서버가 적은 까닭을 보임`, await lookedUp(() => lookUp("시험1")) === "id" && await text(lookupError) === `${name} 까닭입니다.`, await text(lookupError)); }
+lookupRefusal = [429, "VISITOR_LIMIT", "없는 닉네임을 5번 찾아 찾기를 멈췄습니다. 한 시간 안에 다시 풀리고, 이미 추가한 캐릭터는 그대로 볼 수 있습니다. 바로 찾으려면 내 API 키를 넣어 주세요."]; await lookUp("시험1");
+for (const w of [360, 320]) { await size(w, 740); ok(`한도 안내 ${w}`, await noScroll()); await shot(`lookup-limit-${w}`, true); } await size(1200, 800); lookupRefusal = undefined;
+
+// 기본 키로는 누를 때마다 두 건, 캐릭터 하나에 일곱 건까지다. 넘기면 키 창으로 돌리기로 했다(docs/design.md).
+const MOST_PER_PRESS = 2, MOST_PER_CHARACTER = 7, perStep = {};
+const spend = async (step, action) => { const names = await lookedUp(async () => { await action(); await settled(); }); perStep[step] = names ? names.split(",") : []; };
+await spend("찾기", () => lookUp("시험1"));
+// 찾으면 개요가 저절로 열린다. 찾기는 id 와 basic 이고 나머지는 개요가 부른 것이다.
+perStep["개요"] = perStep["찾기"].filter(name => !["id", "basic"].includes(name)); perStep["찾기"] = perStep["찾기"].filter(name => ["id", "basic"].includes(name)); ok("찾으면 바로 개요", await until(at("overview", "시험1")));
+for (const [page, title] of [["equipment", "장비"], ["symbols", "심볼"], ["hexa", "HEXA"]]) { await spend(title, () => click(`#tab-${page}`)); ok(`키 없이 ${page}`, await until(at(page, "시험1"))); }
+const stepsText = JSON.stringify(perStep); ok("닉네임 하나를 다 봐도 같은 것을 두 번 부르지 않음", Object.values(perStep).flat().sort().join() === "basic,hexamatrix,hexamatrix-stat,id,item-equipment,stat,symbol-equipment", stepsText);
+ok(`누를 때마다 ${MOST_PER_PRESS}건, 캐릭터 하나에 ${MOST_PER_CHARACTER}건까지`, Object.values(perStep).every(calls => calls.length <= MOST_PER_PRESS) && Object.values(perStep).flat().length <= MOST_PER_CHARACTER, stepsText);
+await click("#tab-overview"); await loaded(); await shot("lookup-overview-1200"); ok("오류는 지워짐", await text(lookupError) === ""); ok("다시 열거나 바로 새로고침해도 부르지 않음", await lookedUp(async () => { for (const page of ["equipment", "symbols", "hexa", "overview"]) await click(`#tab-${page}`); await click("#refresh"); await idle(); }) === "" && (await notice()).startsWith("받은 지 10분이 안 돼"), await notice());
+await later(9); ok("9분 뒤에는 새로고침해도 부르지 않음", await lookedUp(async () => { await click("#refresh"); await idle(); }) === ""); await later(2); ok("10분이 지나면 다시 부름", await lookedUp(async () => { await click("#refresh"); await idle(); }) === "basic,stat"); await settled();
+await later(11); lookupRefusal = [429, "VISITOR_LIMIT", "하루 몫을 다 썼습니다."]; ok("보던 중 한도를 넘으면 보던 것은 두고 알림", !(await lookedUp(async () => { await click("#refresh"); await idle(); })).includes("바로") && await notice() === "하루 몫을 다 썼습니다." && await ev(at("overview", "시험1")), await notice()); await shot("lookup-notice-1200"); lookupRefusal = undefined;
+
+// 내 키가 있어야 되는 것
+const LOCKED_TABS = { skills: "스킬은 넥슨을 열 번 넘게", loadout: "세팅은 내 API 키로만", growth: "성장은 날짜마다", history: "기록은 날짜마다", expiration: "만료일은 내 API 키로만", scheduler: "일정은 키를 발급받은 계정의" }, LOCKED_TOOLS = { news: "소식은 내 API 키로만", "weekly-boss": "주간 보스는 키를 발급받은", enhancement: "강화 통계는 키를 발급받은" };
+await click("#tab-equipment"); await settled(); const wasBehind = await behind();
+for (const [selector, reason] of [...Object.entries(LOCKED_TABS).map(([page, reason]) => [`#tab-${page}`, reason]), ...Object.entries(LOCKED_TOOLS).map(([tool, reason]) => [`#open-${tool}`, reason]), ["#enter-key", "키를 발급받은 넥슨 계정의"]]) {
+    const names = await lookedUp(async () => { await click(selector); ok(`${selector} 를 누르면 키 창과 까닭`, await ev(`${keyDialog.isOpen} && document.activeElement.id === "dialog-key"`) && (await keyDialog.reason()).startsWith(reason), await keyDialog.reason()); await keyDialog.close(); });
+    ok(`${selector} 의 창을 닫으면 부른 것 없이 보던 그대로`, names === "" && await behind() === wasBehind && await ev(`!${keyDialog.isOpen} && document.activeElement === document.querySelector("${selector}")`), `${names} ${await behind()}`);
+}
+await click("#tab-skills"); await shot("key-dialog-1200"); ok("키 화면과 같은 안내", await text("#dialog-key-notice") === await text("#key-notice") && await ev(`document.querySelector("#key-dialog a").href.startsWith("https://openapi.nexon.com/") && document.querySelector("#save-dialog-key").disabled`));
+const tabbed = new Set(); for (let n = 0; n < 8; n++) { await press("Tab", "Tab", 9); tabbed.add(await ev(`document.querySelector("#key-dialog").contains(document.activeElement) ? document.activeElement.id || document.activeElement.textContent : document.activeElement === document.body ? "" : "밖"`)); } ok("Tab 이 창 밖으로 나가지 않음", !tabbed.has("밖") && ["dialog-key", "키 발급받기", "close-key-dialog"].every(name => tabbed.has(name)), [...tabbed].join());
+await keyDialog.submit("키 키"); ok("창에서도 형식 오류", (await keyDialog.error()).startsWith("키 형식이 아닙니다") && await ev(keyDialog.isOpen), await keyDialog.error());
+await press("Escape", "Escape", 27); ok("Esc 로 닫고 누른 탭에 초점", await until(`!${keyDialog.isOpen} && document.querySelector("#dialog-key").value === ""`) && await ev(`document.activeElement.id === "tab-skills"`) && await behind() === wasBehind); await click("#tab-skills"); ok("다시 열면 앞의 오류가 없음", await keyDialog.error() === "");
+nexon.mode = "OPENAPI00005"; const rejectedNames = await lookedUp(async () => { await keyDialog.submit(KEY); await until(`document.querySelector("#dialog-key-error").textContent !== ""`); }); ok("거절된 키는 저장하지 않고 창에 알림", rejectedNames === "바로 list" && (await keyDialog.error()).includes("올바르지") && await ev(`${keyDialog.isOpen} && document.activeElement.id === "dialog-key" && localStorage["api-key"] === undefined && sessionStorage["api-key"] === undefined`) && await behind() === wasBehind, `${rejectedNames} ${await keyDialog.error()}`); await shot("key-dialog-rejected-1200"); nexon.mode = "ok";
+for (const [w, h] of [[360, 740], [320, 640], [740, 360]]) { await size(w, h); ok(`키 창 ${w}`, await noScroll() && await ev(`(r => r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight)(document.querySelector("#key-dialog").getBoundingClientRect()) && document.querySelector("#key-dialog").scrollWidth <= document.querySelector("#key-dialog").clientWidth`)); await shot(`key-dialog-${w}`); } await size(1200, 800);
+nexon.answers = { list: { wait: 800 } }; await ev(`document.querySelector("#save-dialog-key").disabled = false`); await ev(`document.querySelector("#save-dialog-key").focus()`); await keyDialog.submit(KEY); await until(`document.querySelector("#save-dialog-key").textContent === "확인하는 중"`); ok("확인하는 동안에도 초점은 저장 버튼에", await ev(`document.activeElement.id === "save-dialog-key" && document.activeElement.ariaDisabled === "true"`)); await keyDialog.close(); await sleep(1200); ok("확인하는 중에 닫으면 키를 두지 않고 보던 그대로", await ev(`localStorage["api-key"] === undefined && sessionStorage["api-key"] === undefined`) && await behind() === wasBehind && await text("#save-dialog-key") === "저장", await behind()); nexon.answers = {};
+for (const isChecking of [false, true]) {
+    await click("#tab-symbols"); await settled(); await click("#tab-equipment"); await click("#tab-skills"); if (isChecking) { nexon.answers = { list: { wait: 800 } }; await keyDialog.submit(KEY); await sleep(100); }
+    const names = await lookedUp(async () => { await ev("history.back()"); await until(at("symbols", "시험1")); }); await sleep(isChecking ? 1200 : 100); nexon.answers = {};
+    ok(`키 창을 띄운 채 뒤로 가면 창을 닫고 앞의 화면으로${isChecking ? ". 확인하던 키는 버림" : ""}`, !names.includes("바로 basic") && await ev(`!${keyDialog.isOpen} && ${at("symbols", "시험1")} && document.activeElement.id === "tab-symbols" && sessionStorage["api-key"] === undefined && localStorage["api-key"] === undefined`), `${names} ${await behind()}`);
+}
+ok("닫은 뒤에도 키 없이 이어서 봄", await lookedUp(async () => { await click("#tab-hexa"); await settled(); await later(11); await click("#refresh"); await idle(); }) === "hexamatrix,hexamatrix-stat" && await until(at("hexa", "시험1")));
+await dummy.open(); ok("허수딜", (await dummy.name()).startsWith("시험1 "), await dummy.name()); await dummy.type({ damage: "12조", time: "2분" }); const dummyNames = await lookedUp(async () => { await click(dummy.part("save")); await until(`!document.querySelector('${dummy.part("save")}').ariaDisabled`); await settled(); }); ok("허수딜 저장은 두 건까지", !dummyNames.includes("바로") && dummyNames.split(",").length <= MOST_PER_PRESS && await ev(`localStorage.dummies !== undefined`), dummyNames);
+await click("#open-listing"); ok("매물 계산", await until(atListing));
+
+// 고르기
+await click("#switcher"); ok("고르기에는 추가한 캐릭터만 있고 모두 보는 법을 적음", await until(`${screen} === "picker" && document.querySelectorAll(".shown .card").length === 1`) && await ev(`!document.querySelector("#sync").checkVisibility() && document.querySelector("#enter-key").checkVisibility() && document.querySelector(".all-characters button").checkVisibility()`)); await loaded(); await shot("lookup-picker-1200");
+await click(".all-characters button"); ok("고르기의 버튼도 키 창", await ev(keyDialog.isOpen)); await keyDialog.close();
+await addCharacter("시험2"); ok("고르기에서도 추가", await until(at("overview", "시험2"))); await settled(); for (const w of [360, 320]) { await size(w, 740); await click("#switcher"); ok(`키 없는 고르기 ${w}`, await noScroll() && await smallTargets() === "", await smallTargets()); await shot(`lookup-picker-${w}`, true); } await size(1200, 800);
+await load(); ok("다시 열면 고르기로", await until(`${screen} === "picker" && document.querySelectorAll(".shown .card").length === 2`)); await ev("sessionStorage.clear()"); await load(); await until(`!!document.querySelector(".fill-looks")?.checkVisibility()`); ok("그림 채우기는 키 창", await lookedUp(() => click(".fill-looks")) === "" && await ev(keyDialog.isOpen)); await keyDialog.close();
+await click('.shown .card[data-name="시험2"] [data-action=favorite]'); await load(); ok("즐겨찾기가 있으면 그 캐릭터로", await until(at("overview", "시험2"))); await settled();
+await ev("void (window.old = true)"); await cdp("Page.reload"); ok("새로고침해도 보던 캐릭터", await until(`!window.old && ${at("overview", "시험2")}`)); await settled();
+
+// 키 창에서 키를 넣기
+const beforeKey = lookups.length; await click("#tab-skills"); const enteredNames = await lookedUp(async () => { await keyDialog.submit(KEY); await until(at("skills", "시험2")); await settled(); }); ok("저장하면 창이 닫히고 누른 탭이 바로 열림", await ev(`!${keyDialog.isOpen} && document.activeElement.id === "tab-skills" && ${ALL}`), await behind()); ok("키를 넣고 받는 것은 목록과 그 탭의 것뿐", enteredNames.split(",").every(name => /^바로 (list|link-skill|skill-)/.test(name)) && enteredNames.split(",").length === 13, enteredNames);
+ok("추가한 캐릭터가 계정의 것이 되면 개요도 맞춤", await (async () => { await click("#tab-overview"); await settled(); return ev(`document.querySelector("#panel-overview").textContent.includes("일정")`); })());
+await click("#switcher"); ok("계정의 캐릭터가 더해지고 추가한 것은 한 번만", await ev(`${ALL} && [...document.querySelectorAll(".shown .card")].filter(x => x.dataset.name === "시험2").length === 1 && !document.querySelector(".all-characters").checkVisibility()`) && (await names(".shown")).startsWith("시험2|"), (await names(".shown")).slice(0, 40));
+await click("#open-weekly-boss"); await until(`${screen} === "weekly-boss"`); await click("#open-news"); await news.done(); ok("키가 있으면 우리 서버에 넥슨을 부르지 않고 키 창도 뜨지 않음", lookups.length === beforeKey && await ev(`!${keyDialog.isOpen}`), lookups.slice(beforeKey).map(({ path }) => path).join()); ok("키 지우기로 돌아옴", await text("#forget-key") === "키 지우기" && await text("#remove-key") === "키 지우기");
+nexon.mode = "OPENAPI00005"; await click("#sync"); ok("키가 거절되면 까닭을 알림", await until(`${FIRST} && document.querySelector("#key-error").textContent !== ""`)); nexon.mode = "ok"; ok("거절된 뒤에도 추가한 캐릭터로 돌아감", await until(`document.querySelector("#switcher").checkVisibility()`)); await shot("lookup-rejected-1200"); await click("#switcher"); ok("추가한 캐릭터만 남음", await until(`${screen} === "picker" && document.querySelectorAll(".shown .card").length === 2`));
+await click("#open-news"); await keyDialog.submit(KEY); ok("도구에서 키를 넣으면 그 도구로", await until(`${screen} === "news" && ${ALL} && !${keyDialog.isOpen}`)); await news.done(); await click("#switcher"); await click('.shown .card[data-name="시험2"] .pick'); await until(at("overview", "시험2")); await settled(); await click("#tab-loadout"); await settled(); await click("#tab-overview");
+nexon.mode = "OPENAPI00005"; await click("#sync"); await until(`${FIRST} && document.querySelector("#switcher").checkVisibility()`); nexon.mode = "ok"; await ev("history.back()"); ok("키를 지운 뒤 뒤로 가면 세팅 대신 개요를 열고 기록을 늘리지 않음", await until(at("overview", "시험2")) && await ev(`!${keyDialog.isOpen}`)); await settled(); await ev("history.back()"); ok("한 번 더 뒤로 갈 수 있음", await until(`history.state?.page === "overview" || ${screen} === "picker"`)); await settled();
+await until(`${screen} === "character"`) || await click('.shown .card[data-name="시험2"] .pick'); await until(at("overview", "시험2")); await settled(); await ev(`document.querySelector("#enter-key").focus()`); await click("#enter-key"); await keyDialog.submit(KEY); ok("위의 버튼으로 넣으면 보던 화면 그대로 목록만 늘어나고 초점은 화면 안에", await until(`!${keyDialog.isOpen} && ${ALL} && document.querySelector("#sync").checkVisibility()`) && await until(at("overview", "시험2")) && await ev(`document.activeElement !== document.body && document.activeElement.checkVisibility()`), await behind()); await settled();
+const scheduleNames = await lookedUp(async () => { await click("#tab-scheduler"); await settled(); }); ok("보던 캐릭터가 계정의 것이 되면 일정도 나옴", scheduleNames === "바로 scheduler" && !(await text("#panel-scheduler")).includes("내 계정의 캐릭터가 아니라서"), scheduleNames);
+await forget();
+// 고르기의 버튼으로 넣기. 계정에 없는 캐릭터는 열 때 닉네임으로 다시 찾고, 즐겨찾기와 허수딜 기록이 이어진다.
+nexon.list = characters.slice(0, 10); await lookUp("시험20"); await until(at("overview", "시험20")); await settled(); await dummy.open(); await dummy.type({ damage: "12조", time: "2분" }); await click(dummy.part("save")); await until(`!document.querySelector('${dummy.part("save")}').ariaDisabled`); await settled();
+await click("#switcher"); await click(".shown .card [data-action=favorite]"); await ev(`document.querySelector(".all-characters button").focus()`); await click(".all-characters button"); const pickerNames = await lookedUp(async () => { await keyDialog.submit(KEY); await until(`!${keyDialog.isOpen}`); }); ok("고르기에서 넣으면 목록만 받고 초점은 제목에", pickerNames === "바로 list" && await ev(`${screen} === "picker" && document.activeElement.id === "world-title" && document.querySelectorAll(".shown .card").length === 11`), `${pickerNames} ${await behind()}`);
+ok("즐겨찾기가 이어짐", (await names(".shown")).startsWith("시험2|시험20|시험0|"), await names(".shown"));
+const foundNames = await lookedUp(async () => { await click('.shown .card[data-name="시험20"] .pick'); await until(at("overview", "시험20")); await settled(); }); ok("계정에 없는 캐릭터는 닉네임으로 다시 찾고 받아 둔 것은 다시 부르지 않음", foundNames === "바로 id", foundNames);
+ok("허수딜과 즐겨찾기가 이어짐", (await text("#panel-overview")).includes("내 허수딜") && await ev(`!document.querySelector("#switcher .star").hidden && Object.keys(JSON.parse(localStorage.dummies)).length === 1`)); const reopened = await lookedUp(async () => { await click("#switcher"); await click('.shown .card[data-name="시험20"] .pick'); await until(at("overview", "시험20")); await settled(); }); ok("한 번 찾은 뒤에는 다시 찾지 않음", reopened === "", reopened);
+// 키가 거절되면 그 키로 받은 ocid 는 우리 서버에 보내지 않는다.
+await click("#switcher"); for (const name of ["시험22", "시험21"]) { await click("#switcher"); await addCharacter(name); await until(at("overview", name)); await settled(); } nexon.mode = "OPENAPI00005"; await click("#sync"); await until(`${FIRST} && document.querySelector("#switcher").checkVisibility()`); nexon.mode = "ok"; await ev("void (window.old = true)"); await cdp("Page.reload"); await until(`!window.old && ["picker", "character"].includes(${screen})`); await until(at("overview", "시험20")); await settled();
+await dummy.open(); await dummy.pick("시험22"); await dummy.type({ damage: "12조", time: "2분" }); const dummyFound = await lookedUp(async () => { await click(dummy.part("save")); await until(`!document.querySelector('${dummy.part("save")}').ariaDisabled`); await settled(); }); ok("허수딜도 닉네임으로 다시 찾은 뒤에 받아 저장함", dummyFound === "id,item-equipment,stat" && (await dummy.name()).startsWith("시험22 ") && await text(dummy.part("status")) === "저장했습니다.", `${dummyFound} ${await dummy.name()} ${await text(dummy.part("status"))}`); await click("#switcher");
+lookupRefusal = [429, "VISITOR_LIMIT", "찾기를 멈췄습니다."]; const refusedNames = await lookedUp(async () => { await click('.shown .card[data-name="시험21"] .pick'); await until(`document.querySelector("#library-error").textContent !== ""`); }); ok("다시 찾지 못하면 고르기에서 까닭을 알림", refusedNames === "id" && await text("#library-error") === "찾기를 멈췄습니다." && await ev(`${screen} === "picker" && document.activeElement.id === "world-title"`), refusedNames); await shot("lookup-refind-refused-1200"); lookupRefusal = undefined;
+const againNames = await lookedUp(async () => { await click('.shown .card[data-name="시험21"] .pick'); await until(at("overview", "시험21")); await settled(); }); ok("거절된 키로 추가한 캐릭터는 닉네임으로 다시 찾아 엶", againNames === "basic,id,stat" && lookups.at(-1).path.includes(SEALED) && await text("#library-error") === "", againNames);
+await ev("history.back()"); await until(`${screen} === "picker"`); await ev("history.forward()"); ok("앞뒤로 가도 그 캐릭터", await until(at("overview", "시험21"))); await settled();
+// 다시 찾는 캐릭터를 다른 창이 먼저 바꿨거나 뺐거나, 두 번 눌렀을 때.
+const oldAdded = await ev("localStorage.added"), stale = async after => { await ev(`void (localStorage.added = JSON.stringify(JSON.parse(${JSON.stringify(oldAdded)}).map(item => item.character_name === "시험21" ? { ...item, ocid: "sealed.old.21", labels: [] } : item)))`); await click("#switcher"); await load(); await until(`["picker", "character"].includes(${screen})`); await settled(); if (await ev(`${screen} === "character"`)) await click("#switcher"); await ev(`void (localStorage.added = ${after})`); }; const addedNames = `JSON.parse(localStorage.added).filter(item => item.character_name === "시험21").map(item => item.ocid.startsWith("${SEALED}")).join()`;
+await stale(JSON.stringify(oldAdded)); await click('.shown .card[data-name="시험21"] .pick'); ok("다른 창에서 먼저 바꾼 캐릭터도 열리고 목록에 하나 남음", await until(at("overview", "시험21")) && await ev(addedNames) === "true", await ev(addedNames)); await settled();
+await stale("localStorage.added"); await ev(`void (card => { card.click(); card.click(); })(document.querySelector('.shown .card[data-name="시험21"] .pick'))`); ok("찾는 사이에 또 눌러도 목록에 하나 남음", await until(at("overview", "시험21")) && (await settled(), await ev(addedNames)) === "true", await ev(addedNames)); await settled();
+await stale(`JSON.stringify(JSON.parse(${JSON.stringify(oldAdded)}).filter(item => item.character_name !== "시험21"))`); await click('.shown .card[data-name="시험21"] .pick'); ok("다른 창에서 뺀 캐릭터를 누르면 고르기에서 까닭을 알림", await until(`${screen} === "picker" && document.querySelector("#library-error").textContent === "다른 창에서 목록에서 뺀 캐릭터입니다."`) && await ev(addedNames) === "", await text("#library-error")); await settled();
+await ev(`void (localStorage.added = ${JSON.stringify(oldAdded)})`); await load(); await until(`["picker", "character"].includes(${screen})`); if (await ev(`${screen} === "character"`)) await click("#switcher"); await click('.shown .card[data-name="시험21"] .pick'); await until(at("overview", "시험21")); await settled();
+for (const w of [360, 320]) { await size(w, 740); await ev(`void document.documentElement.style.setProperty("text-size-adjust", "200%")`); await sleep(100); ok(`글자를 200% 로 키운 ${w} 에서도 이름이 보임`, await noScroll() && await ev(`(x => x.clientWidth > 0 && x.clientWidth >= x.scrollWidth)(document.querySelector("#switcher strong")) && document.querySelector("#enter-key").checkVisibility()`), await ev(`(x => x.clientWidth + "/" + x.scrollWidth)(document.querySelector("#switcher strong"))`)); await shot(`lookup-large-${w}`); await ev(`void document.documentElement.style.removeProperty("text-size-adjust")`); ok(`위의 줄 ${w}`, await smallTargets() === "", await smallTargets()); await shot(`lookup-top-${w}`); } await size(1200, 800);
+nexon.list = characters; await forget();
+// 그림을 채운 뒤 목록에서 레벨이 오른 캐릭터.
+await submit(KEY); await until(`${screen} === "picker"`); await click('#worlds [data-world="엘리시움"]'); await click(".fill-looks"); await until(`!document.querySelector(".fill-looks").checkVisibility()`); const grown = characters[43], levelBefore = grown.character_level; grown.character_level++; await later(5); await click("#sync"); await until(`document.querySelector('.card[data-name="시험43"] .pick .number')?.textContent === "Lv. ${levelBefore + 1}"`);
+const grownNames = await lookedUp(async () => { await click('.card[data-name="시험43"] .pick'); await until(at("overview", "시험43")); await settled(); }); ok("그림을 채운 뒤 레벨이 올랐으면 기본 정보를 새로 받음", grownNames === "바로 basic,바로 stat" && (await text("#switcher .switcher-subtitle")).endsWith(`Lv.${levelBefore + 1}`) && (await ev(`document.querySelector("#character").innerText`)).includes(`Lv. ${levelBefore + 1}`), `${grownNames} ${await text("#switcher .switcher-subtitle")}`); await click("#switcher"); ok("카드의 레벨도 그대로", await text('.card[data-name="시험43"] .pick .number') === `Lv. ${levelBefore + 1}`);
+const keptNames = await lookedUp(async () => { await click('.card[data-name="시험44"] .pick'); await until(at("overview", "시험44")); await settled(); }); ok("레벨이 그대로면 채우면서 받은 것을 씀", keptNames === "바로 stat", keptNames); grown.character_level--;
+await forget(); ok("키를 지우면 키 없는 첫 화면", await ev(`${FIRST} && document.activeElement === document.querySelector("#lookup-form input") && localStorage.added === undefined && localStorage["api-key"] === undefined`));
+await click("#open-news"); await keyDialog.submit(KEY); ok("첫 화면에서 도구를 눌러 키를 넣어도 그 도구로", await until(`${screen} === "news" && ${ALL}`)); await news.done(); await forget();
+await submit(KEY); ok("키 화면의 칸으로 넣어도 됨", await until(`${screen} === "picker" && ${ALL}`)); await forget();
+
+// 저장한 것 지우기
+await lookUp("시험3"); await lookUp("시험5"); await until(at("overview", "시험5")); await settled(); await click("#switcher"); await click(".shown .card [data-action=favorite]"); await click("#forget-key"); ok("무엇을 지우는지 물음", (await text("#forget-question")).startsWith("이 브라우저에 저장한 것을 모두 지울까요?") && await text("#remove-key") === "모두 지우기"); await shot("lookup-forget-1200");
+await click("#remove-key"); await sleep(300); ok("모두 지우고 첫 화면", await ev(`${FIRST} && Object.keys(localStorage).join() === "" && Object.keys(sessionStorage).join() === ""`), await ev(`JSON.stringify([Object.keys(localStorage), Object.keys(sessionStorage)])`));
+await lookUp("시험5"); await until(at("overview", "시험5")); await settled(); await ev(`new BroadcastChannel("removed-keys").postMessage(undefined)`); ok("다른 창에서 지우면 따라 지움", await until(`${FIRST} && document.querySelector("${lookupError}").textContent === "다른 창에서 저장한 것을 지웠습니다." && localStorage.added === undefined`));
+await lookUp("시험5"); await until(at("overview", "시험5")); await settled(); await ev("history.back()"); ok("뒤로 가면 고르기", await until(`${screen} === "picker"`)); await click('.shown .card [data-action=hide]'); ok("마지막 하나를 빼면 닉네임 칸", await until(`${FIRST} && document.activeElement === document.querySelector("#lookup-form input")`));
+const blockedLookup = await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `for (const name of ["localStorage", "sessionStorage"]) Object.defineProperty(window, name, { get() { throw new DOMException("막힘", "SecurityError"); } });` });
+await load(); await lookUp("시험6"); ok("저장소가 막혀도 키 없이 봄", await until(at("overview", "시험6"))); await settled(); await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier: blockedLookup.identifier });
+
+ok("키 없이 부른 것에 키의 헤더도 막힌 경로도 없음", lookups.length > 0 && lookups.every(({ path, headers }) => !Object.keys(headers).some(name => name.toLowerCase() === "x-nxopen-api-key") && /^(id\?character_name=|character\/(basic|stat|item-equipment|symbol-equipment|hexamatrix|hexamatrix-stat)\?ocid=sealed\.e2e0\.)[^&]*$/.test(path)), [...new Set(lookups.map(({ path }) => path.replace(/\?.*/, "")))].join());
+ok("봉한 ocid 를 넥슨에 보내지 않고, 방문자의 키로 받은 ocid 를 우리 서버에 보내지 않음", !sentOcids.some(ocid => ocid.startsWith(SEALED)) && sentOcids.length > 0 && !JSON.stringify(ours).includes("SECRET"));
+ok("키 없이 보는 동안 오류·CSP 위반 없음", problems.length === 0, [...new Set(problems)].slice(0, 6).join("\n"));
+await cdp("Fetch.disable"); await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier: lookupScript.identifier });
 
 console.log(failures ? `${checks}건 가운데 ${failures}건 실패` : `${checks}건 모두 통과`);
 process.exit(failures ? 1 : 0);

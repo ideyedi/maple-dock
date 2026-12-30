@@ -8,7 +8,7 @@ const LOOK = "https://open.api.nexon.com/static/maplestory/character/look/";
 const LATENCY = 100;
 
 const { labelOfKey } = await import("../MapleDock.Web/wwwroot/nexon.js");
-const { fill, forget, isFilling, remember, show, stop } = await import("../MapleDock.Web/wwwroot/looks.js");
+const { basicOf, fill, forget, isFilling, keep, move, remember, show, stop } = await import("../MapleDock.Web/wwwroot/looks.js");
 
 /** 부른 캐릭터와 받은 그림의 주소. */
 let calls, images, session;
@@ -243,4 +243,35 @@ test("저장소에 적지 못해도 이 창에서는 한 번만 받는다", asyn
     await press();
     assert.equal(calls.join(""), "abc");
     assert.equal(drawn(), "abc");
+});
+
+test("닉네임으로 다시 찾아야 하는 캐릭터의 그림은 받지 않는다", async () => {
+    shown[1] = characterOf("sealed.ab12.b");
+    show(picker);
+    assert.deepEqual(button(), { left: 2, isFilling: false });
+    await press();
+    assert.equal(calls.join(""), "ac");
+    assert.deepEqual(button(), { left: 0, isFilling: false });
+});
+
+test("이름표가 바뀌면 그림의 주소가 따라간다", async () => {
+    remember(shown[0], { character_image: `${LOOK}a` });
+    move(shown[0].label, shown[1].label);
+    assert.equal(saved()[shown[1].label], `${LOOK}a`);
+    move(shown[2].label, shown[0].label);
+    assert.equal(saved()[shown[0].label], `${LOOK}a`);
+});
+
+test("열기 전에 받은 기본 정보는 오래되기 전까지 열 때 쓴다", async () => {
+    const [character] = shown, given = { body: JSON.stringify({ character_image: `${LOOK}found` }), time: new Date() };
+    keep(character, given);
+    assert.equal(basicOf(character), given);
+    assert.equal(saved()[character.label], `${LOOK}found`);
+    await press();
+    assert.equal(calls.join(""), "bc");
+    assert.equal(JSON.parse(basicOf(shown[1]).body).character_level, 200);
+    mock.timers.setTime(Date.now() + 15 * 60_000);
+    assert.equal(basicOf(character), undefined);
+    forget();
+    assert.equal(basicOf(shown[1]), undefined);
 });

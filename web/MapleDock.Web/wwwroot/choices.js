@@ -30,6 +30,18 @@ export function saveChoices({ world, main, favorites, hidden, shown, weeklyBoss,
     }
 }
 
+/** 같은 캐릭터의 이름표가 from 에서 to 로 바뀌었을 때 고른 것을 옮긴다. 옮긴 것이 없으면 거짓이다. 다시 보이게 했으면 숨긴 것도 푼다. 주간 보스는 계정의 캐릭터만 골라 바뀌지 않는다. */
+export function moveChoices(choices, from, to) {
+    const { favorites, hidden, shown } = choices, wasShown = shown.delete(from), wasFavorite = favorites.delete(from), wasMain = choices.main === from;
+    if (wasShown) {
+        shown.add(to);
+        hidden.delete(to);
+    }
+    if (wasFavorite) favorites.add(to);
+    if (wasMain) choices.main = to;
+    return wasShown || wasFavorite || wasMain;
+}
+
 /** 되돌릴 수 없는 이름표. ocid 에는 키의 일부가 들어 있을 수 있어 이것으로 저장한다. */
 export async function labelOf(secret) {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));

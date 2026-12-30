@@ -19,7 +19,7 @@
     <script defer src="@Assets["load-failure.js"]"></script>
     <script type="module" src="@(ModuleFolder)app.js"></script>
 </head>
-<body data-screen="key-setup" data-font="@Assets["maplestory-bold.ttf"]" data-style="@Assets["character.css"]">
+<body data-screen="key-setup" data-font="@Assets["maplestory-bold.ttf"]" data-style="@Assets["character.css"]" data-lookup="@LookupId">
     <h1 class="visually-hidden">MapleDock</h1>
     <aside>
         <div class="top">
@@ -33,26 +33,27 @@
                 <LineIcon Name="ChevronRightIcon" />
             </button>
             <button type="button" id="sync" title="API 키의 계정에 있는 캐릭터를 불러옵니다" disabled><LineIcon Name="DownloadIcon" /><span>불러오기</span></button>
-            <button type="button" id="enter-key" hidden>API 키 넣기</button>
+            <button type="button" id="enter-key" data-needs-key="키를 발급받은 넥슨 계정의 캐릭터를 모두 불러옵니다." hidden><LineIcon Name="LockIcon" Class="lookup-only" /><span>API 키 넣기</span></button>
             @* 휴대폰에서는 도구가 문서의 맨 아래에 있다. *@
             <button type="button" id="to-tools">도구</button>
         </div>
         <div id="worlds"></div>
-        @* 키 없이도 쓰는 줄에는 data-keyless 를 붙인다. 나머지는 키가 있을 때만 보인다. *@
+        @* 기본 키도 없는 서버에서 키 없이 쓰는 줄에는 data-keyless 를 붙인다. 나머지는 키가 있을 때만 보인다. 기본 키가 있으면 모두 보인다.
+           data-needs-key 는 내 키가 있어야 되는 버튼에 붙이는 까닭이다. 키 없이 누르면 하던 일 대신 키 창이 이 글과 함께 뜬다(app.js). data-without-key 는 키가 없을 때의 글이다. *@
         <div id="tools">
             <h2 id="tools-title" class="heading" tabindex="-1">도구</h2>
-            <button type="button" id="open-news" class="row"><img src="@Assets["menu/news.png"]" alt="" width="22" height="22" loading="lazy">소식</button>
-            <button type="button" id="open-weekly-boss" class="row"><img src="@Assets["menu/weekly-boss.png"]" alt="" width="22" height="22" loading="lazy">@WeeklyBossText.Title</button>
-            <button type="button" id="open-enhancement" class="row"><img src="@Assets["menu/enhancement.png"]" alt="" width="22" height="22" loading="lazy">강화 통계</button>
+            <button type="button" id="open-news" class="row" data-needs-key="소식은 내 API 키로만 볼 수 있습니다."><img src="@Assets["menu/news.png"]" alt="" width="22" height="22" loading="lazy">소식</button>
+            <button type="button" id="open-weekly-boss" class="row" data-needs-key="주간 보스는 키를 발급받은 계정의 캐릭터만 나옵니다."><img src="@Assets["menu/weekly-boss.png"]" alt="" width="22" height="22" loading="lazy">@WeeklyBossText.Title</button>
+            <button type="button" id="open-enhancement" class="row" data-needs-key="강화 통계는 키를 발급받은 계정의 이력만 나옵니다."><img src="@Assets["menu/enhancement.png"]" alt="" width="22" height="22" loading="lazy">강화 통계</button>
             <button type="button" id="open-listing" class="row" data-keyless><img src="@Assets["menu/equipment.png"]" alt="" width="22" height="22" loading="lazy">@ListingText.Title</button>
             <button type="button" id="open-dummy-damage" class="row"><img src="@Assets["menu/skills.png"]" alt="" width="22" height="22" loading="lazy">@DummyDamageText.Title</button>
             @* 다른 사이트 안에 띄울 수 없는 곳이라 새 탭으로 연다. *@
             <a class="button row" id="open-auction" data-keyless href="https://auction.maplestory.nexon.com/" target="_blank" rel="noopener noreferrer" title="새 탭에서 열립니다" aria-label="웹 옥션, 새 탭에서 열기"><img src="@Assets["menu/auction.png"]" alt="" width="22" height="22" loading="lazy">웹 옥션</a>
-            <button type="button" id="forget-key" class="row"><LineIcon Name="LockIcon" />키 지우기</button>
+            <button type="button" id="forget-key" class="row"><LineIcon Name="LockIcon" /><span data-without-key="저장한 것 지우기">키 지우기</span></button>
             <div id="forget-confirm" role="group" aria-labelledby="forget-question" hidden>
-                <p id="forget-question" class="secondary">저장된 API 키를 지울까요? 받아 둔 캐릭터 정보와 닉네임으로 추가한 캐릭터, 강화 이력, 날짜별 기록, 허수딜 기록, 일정과 주간 보스, 강화 통계에서 고른 것도 지워지고, 즐겨찾기와 숨긴 캐릭터는 남습니다.</p>
+                <p id="forget-question" class="secondary" data-without-key="이 브라우저에 저장한 것을 모두 지울까요? 닉네임으로 추가한 캐릭터와 즐겨찾기, 날짜별 기록, 허수딜 기록, 고른 물약이 지워집니다.">저장된 API 키를 지울까요? 받아 둔 캐릭터 정보와 닉네임으로 추가한 캐릭터, 강화 이력, 날짜별 기록, 허수딜 기록, 일정과 주간 보스, 강화 통계에서 고른 것도 지워지고, 즐겨찾기와 숨긴 캐릭터는 남습니다.</p>
                 <button type="button" id="keep-key">취소</button>
-                <button type="button" id="remove-key">키 지우기</button>
+                <button type="button" id="remove-key" data-without-key="모두 지우기">키 지우기</button>
             </div>
         </div>
         <p id="library-error" class="error" role="alert"></p>
@@ -64,30 +65,38 @@
     <main>
         <section id="key-setup" aria-labelledby="key-title">
             <div class="key-column">
+                @* 서버에 기본 키가 있을 때만(body 의 data-lookup) app.css 가 보인다. *@
+                <div class="lookup lookup-only">
+                    <h2 class="maple">닉네임으로 캐릭터 보기</h2>
+                    <p class="secondary">API 키 없이 스탯, 장비, 심볼, HEXA를 봅니다</p>
+                    <form id="lookup-form">
+                        <div class="key-row">
+                            <input class="field" placeholder="캐릭터 닉네임" aria-label="캐릭터 닉네임" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+                            <button type="submit" class="primary">보기</button>
+                        </div>
+                        <p class="error" role="alert"></p>
+                    </form>
+                    <p class="muted">닉네임과 캐릭터 정보는 우리 서버를 거치고, 10분까지 메모리에만 둡니다.</p>
+                </div>
                 <div>
-                    <h2 id="key-title" class="maple">API 키를 넣어 주세요</h2>
-                    <p class="secondary">키를 발급받은 넥슨 계정의 캐릭터를 불러옵니다</p>
+                    <h2 id="key-title" class="maple"><span class="key-only">API 키를 넣어 주세요</span><span class="lookup-only">내 API 키 넣기</span></h2>
+                    <p class="secondary key-only">키를 발급받은 넥슨 계정의 캐릭터를 불러옵니다</p>
+                    <p class="secondary lookup-only">계정의 캐릭터를 모두 불러오고 스킬, 세팅, 성장, 일정, 주간 보스도 봅니다</p>
                 </div>
                 <ol>
-                    <li>넥슨 Open API에 로그인합니다<a class="button" href="https://openapi.nexon.com/ko/my-application/create-app/" target="_blank" rel="noopener noreferrer">키 발급받기</a></li>
+                    <li>넥슨 Open API에 로그인합니다<a class="button" href="@CreateKey" target="_blank" rel="noopener noreferrer">키 발급받기</a></li>
                     <li>애플리케이션 등록에서 메이플스토리를 고르고, 타입은 개발 단계로 둡니다</li>
                     <li>등록하면 키가 발급됩니다. 내 애플리케이션의 상세 페이지에서 복사합니다</li>
                     <li>아래에 붙여 넣고 저장합니다</li>
                 </ol>
-                @* 스크립트가 돌지 않아도 키가 폼으로 나가지 않게 입력칸에 name 을 주지 않는다. *@
-                <form id="key-form">
-                    <div class="key-row">
-                        <input id="key" class="field" type="password" placeholder="발급받은 키 붙여 넣기" aria-label="발급받은 키 붙여 넣기" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="key-error key-notice">
-                        <button type="submit" id="save-key" class="primary" disabled>저장</button>
-                    </div>
-                    <p id="key-error" class="error" role="alert"></p>
-                    <p id="key-notice" class="muted">키는 이 브라우저에만 저장하고 우리 서버로 보내지 않습니다. 여럿이 쓰는 컴퓨터라면 다 쓴 뒤 키 지우기를 눌러 주세요.</p>
+                <KeyForm Id="key">
                     <details>
                         <summary>저장하는 것 자세히</summary>
                         <p class="muted">키는 다음에 열 때 그대로 씁니다. 날짜별 기록(30일까지)과 캐릭터 그림 주소(창을 닫을 때까지)도 이 브라우저에만 두고, 키를 지우면 함께 지웁니다. 캐릭터 정보는 화면을 그릴 때만 서버를 거치고 저장하지 않습니다.</p>
+                        <p class="muted lookup-only">키 없이 볼 때는 우리 서버가 넥슨을 대신 부르고, 받은 것을 10분까지 메모리에 둡니다. 추가한 캐릭터, 즐겨찾기, 허수딜 기록은 이 브라우저에만 두고, 도구의 저장한 것 지우기를 누르면 모두 지웁니다.</p>
                         <p class="muted">데스크톱 앱과 함께 쓰면 애플리케이션을 따로 등록해 주세요. 호출 한도는 애플리케이션마다 합쳐서 셉니다.</p>
                     </details>
-                </form>
+                </KeyForm>
                 <noscript><p class="error">이 화면은 자바스크립트가 켜져 있어야 쓸 수 있습니다.</p></noscript>
             </div>
         </section>
@@ -101,9 +110,9 @@
         <section id="character" aria-label="캐릭터" hidden>
             <div class="bar">
                 <div role="tablist" aria-label="캐릭터 정보">
-                    @foreach (var (name, title, loading, empty) in Pages)
+                    @foreach (var (name, title, loading, empty, needsKey) in Pages)
                     {
-                        <button type="button" role="tab" id="tab-@name" data-page="@name" aria-controls="panel-@name" aria-selected="false" tabindex="-1" data-loading="@loading" data-empty="@empty">
+                        <button type="button" role="tab" id="tab-@name" data-page="@name" aria-controls="panel-@name" aria-selected="false" tabindex="-1" data-loading="@loading" data-empty="@empty" data-needs-key="@needsKey">
                             <img src="@Assets[$"menu/{name}.png"]" alt="" width="22" height="22" loading="lazy"><span class="tab-name">@title</span>
                             @if (name == "expiration")
                             {
@@ -122,7 +131,7 @@
                 <button type="button" class="ghost icon" title="뒤 기록" aria-label="뒤 기록" data-day="" disabled><LineIcon Name="ChevronRightIcon" /></button>
                 <button type="button" data-day="">최신 값 보기</button>
             </div>
-            @foreach (var (name, _, _, _) in Pages)
+            @foreach (var (name, _, _, _, _) in Pages)
             {
                 <div class="page" id="panel-@name" role="tabpanel" aria-labelledby="tab-@name" hidden></div>
             }
@@ -149,6 +158,16 @@
         <DummyDamagePage />
         <EnhancementPage />
     </main>
+    @* 키 없이 보다가 내 키가 있어야 되는 것을 눌렀을 때. 까닭은 app.js 가 누른 버튼의 data-needs-key 에서 옮긴다. *@
+    <dialog id="key-dialog" aria-labelledby="key-dialog-title" aria-describedby="key-dialog-reason">
+        <h2 id="key-dialog-title" class="maple">내 API 키 넣기</h2>
+        <p id="key-dialog-reason" class="secondary"></p>
+        <KeyForm Id="dialog-key" />
+        <div class="dialog-actions">
+            <a class="button" href="@CreateKey" target="_blank" rel="noopener noreferrer">키 발급받기</a>
+            <button type="button" id="close-key-dialog">닫기</button>
+        </div>
+    </dialog>
 </body>
 </html>
 
@@ -157,23 +176,29 @@
     [Parameter, EditorRequired]
     public required string ModuleFolder { get; set; }
 
+    /// <summary>서버에 기본 키가 있어 키 없이도 닉네임으로 볼 수 있으면 그 키의 이름(OcidSeal.cs). 없으면 null.</summary>
+    [Parameter]
+    public string? LookupId { get; set; }
+
+    private const string CreateKey = "https://openapi.nexon.com/ko/my-application/create-app/";
+
     private const string Description = "NEXON Open API 키로 메이플스토리 캐릭터의 스탯, 장비, 스킬, 심볼, HEXA, 세팅, 성장, 날짜별 기록, 만료일, 일정과 여러 캐릭터의 주간 보스, 계정의 강화 통계, 홈페이지의 소식을 보고 매물 추옵을 계산하고 허수딜을 적어 둡니다.";
 
     /// <summary>app.js 가 처음부터 쓰는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 캐릭터와 도구의 모듈과 character.css 는 app.js 가, 성장과 기록의 모듈은 character.js 가 쓸 때 받는다.</summary>
     private static readonly string[] Modules = ["nexon.js", "choices.js", "picker.js"];
 
-    /// <summary>탭의 차례와, 받는 중과 아직 없을 때의 안내. 데스크톱과 같다.</summary>
-    private static readonly (string Name, string Title, string Loading, string Empty)[] Pages =
+    /// <summary>탭의 차례와, 받는 중과 아직 없을 때의 안내. 데스크톱과 같다. NeedsKey 는 내 키가 있어야 열리는 까닭이고, 없으면 기본 키로도 열린다(LookupAddress.cs).</summary>
+    private static readonly (string Name, string Title, string Loading, string Empty, string? NeedsKey)[] Pages =
     [
-        ("overview", "개요", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
-        ("equipment", "장비", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
-        ("skills", "스킬", "스킬을 불러오는 중", "아직 불러온 스킬이 없습니다"),
-        ("symbols", "심볼", "심볼을 불러오는 중", "아직 불러온 심볼이 없습니다"),
-        ("hexa", "HEXA", "HEXA 정보를 불러오는 중", "아직 불러온 HEXA 정보가 없습니다"),
-        ("loadout", "세팅", Loadout.LoadingText, Loadout.NotLoadedText),
-        ("growth", "성장", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
-        ("history", "기록", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
-        ("expiration", "만료", "만료일 정보를 불러오는 중", "아직 불러온 만료일 정보가 없습니다"),
-        ("scheduler", "일정", "스케줄러 정보를 불러오는 중", "아직 불러온 스케줄러 정보가 없습니다"),
+        ("overview", "개요", "정보를 불러오는 중", "아직 불러온 정보가 없습니다", null),
+        ("equipment", "장비", "정보를 불러오는 중", "아직 불러온 정보가 없습니다", null),
+        ("skills", "스킬", "스킬을 불러오는 중", "아직 불러온 스킬이 없습니다", "스킬은 넥슨을 열 번 넘게 불러야 해 내 API 키로만 볼 수 있습니다."),
+        ("symbols", "심볼", "심볼을 불러오는 중", "아직 불러온 심볼이 없습니다", null),
+        ("hexa", "HEXA", "HEXA 정보를 불러오는 중", "아직 불러온 HEXA 정보가 없습니다", null),
+        ("loadout", "세팅", Loadout.LoadingText, Loadout.NotLoadedText, "세팅은 내 API 키로만 볼 수 있습니다."),
+        ("growth", "성장", "정보를 불러오는 중", "아직 불러온 정보가 없습니다", "성장은 날짜마다 넥슨을 불러야 해 내 API 키로만 볼 수 있습니다."),
+        ("history", "기록", "정보를 불러오는 중", "아직 불러온 정보가 없습니다", "기록은 날짜마다 넥슨을 불러야 해 내 API 키로만 볼 수 있습니다."),
+        ("expiration", "만료", "만료일 정보를 불러오는 중", "아직 불러온 만료일 정보가 없습니다", "만료일은 내 API 키로만 볼 수 있습니다."),
+        ("scheduler", "일정", "스케줄러 정보를 불러오는 중", "아직 불러온 스케줄러 정보가 없습니다", "일정은 키를 발급받은 계정의 캐릭터만 나옵니다."),
     ];
 }

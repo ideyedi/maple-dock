@@ -19,3 +19,21 @@ variable "budget_currency" {
   type        = string
   default     = "USD"
 }
+
+variable "default_key_version" {
+  description = "키 없는 방문자의 조회에 쓸 기본 키의 비밀 버전 번호. 없으면 그 조회를 켜지 않는다."
+  type        = number
+  default     = null
+}
+
+variable "default_key_per_second" {
+  description = "기본 키로 1초에 부를 수 있는 넥슨 호출 수. 기본값은 개발 단계 키의 한도다."
+  type        = number
+  default     = 5
+}
+
+variable "default_key_per_day" {
+  description = "기본 키로 하루에 부를 수 있는 넥슨 호출 수. 기본값은 개발 단계 키의 한도다."
+  type        = number
+  default     = 1000
+}

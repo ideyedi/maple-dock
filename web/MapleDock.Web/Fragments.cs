@@ -45,6 +45,30 @@ internal static class Fragments
     /// <summary>날짜별 기록은 풀고 그리는 동안 본문의 수십 배를 잠깐 쓰고, 본문을 가득 채운 캐릭터 목록은 8MB 의 HTML 이 된다. 넷이 겹치면 메모리(512MB)가 모자라 둘을 합쳐 하나씩 한다. CPU 가 하나라 나눠 해도 빨라지지 않는다.</summary>
     internal static readonly SemaphoreSlim LargeGate = new(1);
 
+    /// <summary>한꺼번에 그리는 조각의 수. 메모리(512MB)가 모자라지 않게 한다. Cloud Run 의 동시 수로 막으면 넥슨의 답을 기다리기만 하는 요청(<see cref="Lookup"/>)이 자리를 차지해 조각이 밀린다.</summary>
+    private const int MaxDrawing = 4;
+
+    private static readonly SemaphoreSlim DrawingGate = new(MaxDrawing);
+
+    /// <summary>본문을 받을 때부터 다 보낼 때까지 한 자리를 쓴다.</summary>
+    public static void UseFragmentGate(this WebApplication app) => app.Use(async (context, next) =>
+    {
+        if (!context.Request.Path.StartsWithSegments("/fragments"))
+        {
+            await next(context);
+            return;
+        }
+        await DrawingGate.WaitAsync(context.RequestAborted);
+        try
+        {
+            await next(context);
+        }
+        finally
+        {
+            DrawingGate.Release();
+        }
+    });
+
     public static void MapFragments(this IEndpointRouteBuilder app)
     {
         app.MapPost("/fragments/characters", (HttpRequest request) => RenderAsync(request, body =>

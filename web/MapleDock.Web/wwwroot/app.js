@@ -1,14 +1,17 @@
-import { callNexon, hasKey, labelOfKey, messageOf, notLoaded, removeKey, saveKey } from "./nexon.js";
+import { callNexon, callRoute, canLookUp, hasKey, isUsable, labelOfKey, messageOf, notLoaded, removeKey, saveKey } from "./nexon.js";
 import * as picker from "./picker.js";
 
 const element = id => document.getElementById(id);
-const input = element("key");
-const saveButton = element("save-key");
-const keyError = element("key-error");
+const lookupForm = element("lookup-form");
+const [nickname, lookupButton] = lookupForm.elements;
+const lookupError = lookupForm.querySelector(".error");
 const syncButton = element("sync");
 const enterButton = element("enter-key");
 const toolsTitle = element("tools-title");
 const libraryError = element("library-error");
+const keyDialog = element("key-dialog");
+/** 키가 없으면 글이 달라지는 자리. */
+const variants = [...document.querySelectorAll("[data-without-key]")].map(part => ({ part, withKey: part.textContent, withoutKey: part.dataset.withoutKey }));
 const screens = ["key-setup", "load-failed", "loading", "offline", "list-failed", "no-characters", "picker", "character", "news", "weekly-boss", "enhancement", "listing", "dummy-damage"].map(element);
 
 /** 도구의 화면. 모듈은 처음 열 때 받아 module 에 둔다. needsList 는 캐릭터 목록이 있어야 쓰는가다. */
@@ -20,15 +23,19 @@ const toolScreens = {
     "dummy-damage": { button: element("open-dummy-damage"), load: () => import("./dummy-damage.js"), needsList: true },
 };
 
-/** 첫 화면에는 쓰지 않는 모듈. 키가 있을 때 받는다. */
+/** 첫 화면에는 쓰지 않는 모듈. 키가 있거나 닉네임으로 찾을 때 받는다. */
 let character, library, looks;
 /** 받았거나 받는 중인 character.css. */
 let style;
 /** 받는 중인 캐릭터 목록. 새로 부르면 앞의 것을 버린다. */
 let syncing;
 /** 목록이 없는 동안 고르기 대신 보일 화면. */
-let emptyScreen;
-/** 키를 지운 것을 다른 창과 알리는 통로. */
+let emptyScreen = "key-setup";
+/** 마지막으로 열기 시작한 캐릭터. 다시 찾는 사이에 다른 것을 열었는지 견준다. */
+let opening;
+/** 키 창을 띄운 버튼. 키를 저장하면 이것이 하려던 일을 한다. */
+let asking;
+/** 키나 저장한 것을 지운 것을 다른 창과 알리는 통로. 막힌 브라우저에는 없다. */
 let removals;
 
 // 서체는 주소의 지문을 서버만 알아 CSS 대신 여기서 알린다. 그 글자가 화면에 나올 때 받는다.
@@ -37,18 +44,35 @@ document.fonts.add(new FontFace("Maplestory", `url("${document.body.dataset.font
 /** 캐릭터 목록이 없어도 쓰는 도구를 보고 있는가. */
 const isAtTool = () => toolScreens[document.body.dataset.screen]?.needsList === false;
 
+/** 닉네임으로 추가한 캐릭터가 저장돼 있는가. library.js 를 받기 전에 본다. */
+function hasAdded() {
+    try {
+        return (localStorage.getItem("added") ?? "[]") !== "[]";
+    } catch {
+        return false;
+    }
+}
+
 function show(id) {
     for (const screen of screens) screen.hidden = screen.id !== id;
     document.body.dataset.screen = id;
     if (id !== "picker") looks?.stop();
+    if (id !== "key-setup") lookupError.textContent = "";
     askToForget(false);
-    // 키가 있어야 쓰는 도구는 app.css 가 이것으로 가린다. 처음에는 stored-key.js 가 붙인다.
-    document.documentElement.classList.toggle("has-key", hasKey());
-    // 키 없이 도구를 보는 동안에는 불러오기 자리에 키 화면으로 가는 버튼을 둔다.
-    enterButton.hidden = hasKey() || id === "key-setup";
-    syncButton.hidden = !enterButton.hidden;
+    matchKey();
     for (const [name, { button }] of Object.entries(toolScreens)) button.ariaCurrent = name === id ? "true" : null;
     window.scrollTo(0, 0);
+}
+
+/** 키가 있고 없음에 따라 달라지는 것을 맞춘다. */
+function matchKey() {
+    const isSetup = document.body.dataset.screen === "key-setup";
+    // 키가 있어야 쓰는 도구는 app.css 가 이것으로 가린다. 처음에는 stored-key.js 가 붙인다.
+    document.documentElement.classList.toggle("has-key", hasKey());
+    for (const { part, withKey, withoutKey } of variants) part.textContent = hasKey() ? withKey : withoutKey;
+    // 키가 없는 동안에는 불러오기 자리에 키를 넣는 버튼을 둔다.
+    enterButton.hidden = hasKey() || isSetup;
+    syncButton.hidden = !enterButton.hidden || callRoute() === "lookup";
 }
 
 /** 목록이 없어도 도구는 쓰므로, 그 화면이면 돌아올 때 보인다. */
@@ -59,6 +83,16 @@ function showEmpty(id) {
 
 /** 받지 못하면 undefined 다. 그사이 다른 화면으로 옮겨 갔을 수 있어 알리는 것은 부른 쪽이 한다. */
 const load = module => module.catch(() => undefined);
+
+/** 캐릭터를 보는 데 쓰는 모듈과 모양을 받는다. 받지 못하면 거짓이다. */
+async function loadCharacter() {
+    removals ??= openRemovals();
+    const loaded = await load(Promise.all([import("./character.js"), import("./library.js"), import("./looks.js"), loadStyle()]));
+    if (!loaded) return false;
+    [character, library, looks] = loaded;
+    library.watch({ onAdded: openAdded, onRejectedKey: rejectKey });
+    return true;
+}
 
 /** 캐릭터 목록이 와야 보이는 화면의 모양을 받는다. 그 화면을 열기 전에 기다려 모양 없이 비치지 않는다. 받지 못했으면 다음에 다시 부른다. */
 function loadStyle() {
@@ -79,19 +113,32 @@ function loadStyle() {
 /** 뒤로 가기와 새로고침으로 돌아올 자리를 브라우저의 기록에 적는다. 캐릭터는 이름표로만 적는다. 이날 보기(day)에서 날을 옮기는 것과 저절로 처음 연 화면은 새 자리가 아니다. */
 function remember(place) {
     const { state } = history;
-    const isSame = ["screen", "label", "page"].every(name => state?.[name] === place[name]);
+    // 키를 넣거나 지우면 같은 캐릭터라도 이름표가 바뀐다.
+    const before = { ...state, label: picker.find(state?.label)?.label ?? state?.label };
+    const isSame = ["screen", "label", "page"].every(name => before[name] === place[name]);
     if (!state && !(place.screen in toolScreens) || isSame && state.day && place.day) history.replaceState(place, "");
     else if (!isSame || state.day !== place.day) history.pushState(place, "");
 }
 
-/** 적어 둔 자리로 간다. 없으면 마지막에 본 즐겨찾기, 그것도 없으면 고르기다. 키가 없으면 키 없이 쓰는 도구 말고는 키 화면이다. */
+/** 키를 지운 뒤 뒤로 가기로 온, 내 키가 있어야 볼 수 있는 자리인가. 기본 키도 없으면 goTo 가 키 화면을 연다. */
+function isLocked({ screen, page, day }) {
+    const button = toolScreens[screen]?.button ?? element(`tab-${page}`);
+    return callRoute() === "lookup" && Boolean(day || button?.dataset.needsKey);
+}
+
+/** 적어 둔 자리로 간다. 없으면 마지막에 본 즐겨찾기, 그것도 없으면 고르기다. 키도 기본 키도 없으면 키 없이 쓰는 도구 말고는 키 화면이다. */
 function goTo(place) {
-    const tool = toolScreens[place?.screen];
-    if (tool && (hasKey() || "keyless" in tool.button.dataset)) {
+    if (place && isLocked(place)) {
+        history.replaceState(null, "");
+        goTo(place.label && { label: place.label });
+        return;
+    }
+    const tool = toolScreens[place?.screen], canCall = callRoute() !== "none";
+    if (tool && (canCall || "keyless" in tool.button.dataset)) {
         openTool(place.screen);
         return;
     }
-    if (!hasKey()) {
+    if (!canCall) {
         show("key-setup");
         return;
     }
@@ -125,34 +172,63 @@ async function openTool(name) {
     // 목록이 오면 적어 둔 자리로 간다.
     if (tool.needsList && picker.isEmpty()) {
         show(emptyScreen);
+        if (emptyScreen === "key-setup") {
+            lookupError.textContent = "허수딜 기록은 캐릭터를 먼저 찾아야 쓸 수 있습니다.";
+            nickname.focus();
+        }
         return;
     }
     show(name);
     picker.update();
     tool.module ??= await load(tool.load());
     if (document.body.dataset.screen !== name) return;
-    if (tool.module) tool.module.open({ onRejectedKey: forgetKey, onOpen: openCharacter });
+    if (tool.module) tool.module.open({ onRejectedKey: rejectKey, onOpen: openCharacter });
     else show("load-failed");
 }
 
-/** isToBosses 는 일정을 보스가 보이는 자리로 여는가다. */
-function openCharacter(chosen, page, day, isToBosses) {
+/** isToBosses 는 일정을 보스가 보이는 자리로 여는가다. 키를 넣거나 지우기 전에 추가한 캐릭터면 닉네임으로 다시 찾은 뒤에 연다. */
+async function openCharacter(chosen, page, day, isToBosses) {
+    opening = chosen;
+    if (!isUsable(chosen.ocid)) {
+        const given = chosen, from = document.body.dataset.screen;
+        const isWaiting = () => opening === given && document.body.dataset.screen === "loading";
+        libraryError.textContent = "";
+        show("loading");
+        try {
+            chosen = await library.renew(given);
+        } catch (error) {
+            if (!isWaiting()) return;
+            if (error.isKeyRejected) {
+                rejectKey(error.message);
+                return;
+            }
+            if (from === "character") show(from);
+            else {
+                // 열지 못한 자리는 고르기로 바꿔 적는다.
+                if (history.state?.screen === "character") history.replaceState(null, "");
+                openPicker();
+            }
+            libraryError.textContent = messageOf(error);
+            return;
+        }
+        if (!isWaiting()) return;
+    }
     show("character");
     picker.setActive(chosen);
     character.open(chosen, {
         page, day, isToBosses,
-        received: { scheduler: toolScreens["weekly-boss"].module?.scheduleOf(chosen), ...toolScreens["dummy-damage"].module?.receivedOf(chosen) },
+        received: { basic: looks.basicOf(chosen), scheduler: toolScreens["weekly-boss"].module?.scheduleOf(chosen), ...toolScreens["dummy-damage"].module?.receivedOf(chosen) },
         onPage: (page, day) => remember({ screen: "character", label: chosen.label, page, day }),
         onBasic: basic => {
             picker.setBasic(chosen, basic);
             looks.remember(chosen, basic);
         },
         onDummy: () => openTool("dummy-damage"),
-        onRejectedKey: forgetKey,
+        onRejectedKey: rejectKey,
     });
 }
 
-/** 계정의 캐릭터를 불러온다. 처음이면 보던 자리나 즐겨찾기를 열고, 다시 부른 것이면 보던 화면을 그대로 둔다. */
+/** 계정의 캐릭터를 불러온다. 키가 없으면 추가한 캐릭터만 놓는다. 받아서 놓았으면 참이다. 키 창에서 넣은 키로 부르는 동안에는 창 뒤의 화면을 바꾸지 않고, 놓은 뒤에 보일 것도 키 창이 정한다. */
 async function sync() {
     syncing?.abort();
     const mine = syncing = new AbortController();
@@ -161,51 +237,80 @@ async function sync() {
     // disabled 로 끄면 키보드로 누른 자리를 잃는다.
     syncButton.ariaDisabled = "true";
     libraryError.textContent = "";
-    if (isFirst) showEmpty("loading");
-    removals ??= openRemovals();
-    const loading = load(Promise.all([import("./character.js"), import("./library.js"), import("./looks.js"), loadStyle()]));
+    if (isFirst && !keyDialog.open) showEmpty("loading");
+    const loading = loadCharacter();
     try {
-        const list = await callNexon("character/list", mine.signal);
-        [character, library, looks] = await loading ?? [];
-        if (syncing !== mine) return;
-        if (!character) {
+        const list = hasKey() ? await callNexon("character/list", mine.signal) : undefined;
+        const isLoaded = await loading;
+        if (syncing !== mine) return false;
+        if (!isLoaded) {
             if (isAtTool()) libraryError.textContent = messageOf(notLoaded());
             showEmpty("load-failed");
-            return;
+            return false;
         }
-        library.watch({ onAdded: openAdded, onRejectedKey: forgetKey });
         character.keepOnly(await library.fill(mine.signal, list));
-        if (picker.isEmpty()) showNoCharacters();
-        else if (isFirst ? !isAtTool() : document.body.dataset.screen === "character" && !picker.openedCharacter()) goTo(history.state);
-        else if (document.body.dataset.screen === "picker") looks.show(picker);
-        else if (["weekly-boss", "enhancement", "listing", "dummy-damage"].includes(document.body.dataset.screen)) toolScreens[document.body.dataset.screen].module?.show();
+        if (!keyDialog.open) showFilled(isFirst);
+        return true;
     } catch (error) {
-        if (syncing !== mine) return;
+        if (syncing !== mine) return false;
         if (error.isKeyRejected) {
-            forgetKey(error.message);
-            return;
+            rejectKey(error.message);
+            return false;
         }
         if (!isFirst || error.isOffline || isAtTool()) libraryError.textContent = messageOf(error);
         if (isFirst) {
             element("list-failed").querySelector("p").textContent = messageOf(error);
             showEmpty(error.isOffline ? "offline" : "list-failed");
         }
+        return false;
     } finally {
         if (syncing === mine) syncButton.ariaDisabled = null;
     }
 }
 
-/** 계정에 캐릭터가 없어도 닉네임으로 추가할 수 있다. */
+/** 목록을 놓은 뒤. 처음이면(isFirst) 보던 자리나 즐겨찾기를 열고, 다시 부른 것이면 보던 화면을 그대로 둔다. */
+function showFilled(isFirst) {
+    const { screen } = document.body.dataset;
+    if (picker.isEmpty()) showNoCharacters();
+    else if (isFirst ? !isAtTool() : screen === "character" && !picker.openedCharacter()) goTo(history.state);
+    else if (screen === "picker") looks.show(picker);
+    else if (["weekly-boss", "enhancement", "listing", "dummy-damage"].includes(screen)) toolScreens[screen].module?.show();
+}
+
+/** 계정에 캐릭터가 없어도 닉네임으로 추가할 수 있다. 키가 없으면 첫 화면의 칸으로 찾는다. */
 function showNoCharacters() {
     character.close();
     picker.clear();
-    element("no-characters").append(library.form);
-    showEmpty("no-characters");
+    if (hasKey()) element("no-characters").append(library.form);
+    showEmpty(hasKey() ? "no-characters" : "key-setup");
 }
 
-/** 찾는 사이에 다른 화면으로 옮겨 갔으면 그대로 둔다. */
-function openAdded(added) {
-    if (["picker", "no-characters"].includes(document.body.dataset.screen)) openCharacter(added);
+/** basic 은 찾으면서 받은 기본 정보이고, 이미 목록에 있어 받지 않았으면 없다. 찾는 사이에 다른 화면으로 옮겨 갔으면 그대로 둔다. */
+function openAdded(added, basic) {
+    if (basic) looks.keep(added, basic);
+    const { screen } = document.body.dataset;
+    if (!["picker", "no-characters", "key-setup"].includes(screen)) return;
+    // 첫 화면에서 찾았으면 뒤로 가기가 사이트를 떠나지 않고 고르기로 간다.
+    if (screen === "key-setup" && !history.state) history.replaceState({ screen: "picker" }, "");
+    openCharacter(added);
+}
+
+/** 첫 화면에서 닉네임으로 찾는다. 처음 찾을 때 모듈을 받는다. */
+async function lookUp() {
+    if (lookupButton.ariaDisabled) return;
+    if (!nickname.value.trim()) {
+        nickname.focus();
+        return;
+    }
+    const title = lookupButton.textContent;
+    lookupError.textContent = "";
+    lookupButton.ariaDisabled = "true";
+    lookupButton.textContent = "찾는 중";
+    const isLoaded = await loadCharacter();
+    lookupButton.ariaDisabled = null;
+    lookupButton.textContent = title;
+    if (isLoaded) library.find(lookupForm);
+    else lookupError.textContent = messageOf(notLoaded());
 }
 
 async function fillLooks() {
@@ -213,7 +318,7 @@ async function fillLooks() {
     try {
         await looks.toggle(picker);
     } catch (error) {
-        if (error.isKeyRejected) forgetKey(error.message);
+        if (error.isKeyRejected) rejectKey(error.message);
         else libraryError.textContent = messageOf(error);
     }
 }
@@ -229,34 +334,62 @@ function forgetKey(reason = "") {
     picker.clear();
     for (const { module } of Object.values(toolScreens)) module?.clear();
     history.replaceState(null, "");
+    emptyScreen = "key-setup";
     syncButton.disabled = true;
     libraryError.textContent = "";
-    keyError.textContent = reason;
+    setupForm.error.textContent = reason;
     show("key-setup");
-    input.focus();
+    setupForm.input.focus();
 }
 
-/** 키를 지우라고 했을 때. 즐겨찾기와 숨긴 캐릭터 말고는 모두 지운다. 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않아, 다른 창에서 지웠어도 창마다 한 번 더 지운다. */
-async function forgetAll(reason) {
+/** 넥슨이 키를 거절했을 때. 키 없이도 볼 수 있으면 추가한 캐릭터를 다시 놓아, 키를 넣지 않고 돌아갈 수 있게 한다. 키 창에서 넣은 키면 창에 까닭을 적고 보던 화면은 둔다. */
+async function rejectKey(reason) {
+    if (keyDialog.open) {
+        removeKey();
+        dialogForm.clear();
+        dialogForm.error.textContent = reason;
+        dialogForm.input.focus();
+        return;
+    }
     forgetKey(reason);
-    picker.forgetToolChoices();
+    if (!canLookUp() || !hasAdded()) return;
+    const { signal } = syncing = new AbortController();
+    // 놓지 못해도 새로 열면 보인다.
+    if (await loadCharacter() && !signal.aborted) library.fill(signal).catch(() => {});
+}
+
+/** 키나 저장한 것을 지우라고 했을 때. 키를 지울 때는 즐겨찾기와 숨긴 캐릭터 말고 모두, 키 없이 저장한 것을 지울 때(isEverything)는 그것까지 지운다. 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않아, 다른 창에서 지웠어도 창마다 한 번 더 지운다. */
+async function forgetAll(isEverything, reason = "") {
+    forgetKey();
+    const [field, error] = canLookUp() ? [nickname, lookupError] : [setupForm.input, setupForm.error];
+    error.textContent = reason;
+    field.focus();
+    if (isEverything) picker.forgetChoices();
+    else picker.forgetToolChoices();
     try {
-        for (const name of ["added", "dummies", "schedule-filter", "potions"]) localStorage.removeItem(name);
+        for (const name of ["added", "dummies", "schedule-filter", "potions", ...isEverything ? ["calls"] : []]) localStorage.removeItem(name);
     } catch {
         // 막힌 저장소에는 둔 적이 없다.
     }
     try {
         await (await import("./days.js")).clearDays();
     } catch {
-        keyError.textContent = "날짜별 기록을 지우지 못했습니다. 키를 다시 넣고 한 번 더 지워 주세요.";
+        error.textContent = `날짜별 기록을 지우지 못했습니다. ${canLookUp() ? "저장한 것 지우기를 한 번 더 눌러" : "키를 다시 넣고 한 번 더 지워"} 주세요.`;
     }
 }
 
-/** 한 창에서 지우면 같은 키를 둔 다른 창에서도 지운다. 저장소를 막은 브라우저는 통로도 막을 수 있어 키를 저장한 뒤에 연다. */
+/** 한 창에서 지우면 같은 키를 둔 다른 창과 키 없이 보던 창에서도 지운다. 키 없이 지운 것은 이름표 없이 알린다. 저장소를 막은 브라우저는 통로도 막을 수 있다. */
 function openRemovals() {
-    const channel = new BroadcastChannel("removed-keys");
+    let channel;
+    try {
+        channel = new BroadcastChannel("removed-keys");
+    } catch {
+        return undefined;
+    }
     channel.addEventListener("message", async ({ data }) => {
-        if (hasKey() && data === await labelOfKey()) forgetAll("다른 창에서 키를 지웠습니다.");
+        const isEverything = data === undefined;
+        if (hasKey() ? data !== await labelOfKey() : !canLookUp()) return;
+        forgetAll(isEverything, isEverything ? "다른 창에서 저장한 것을 지웠습니다." : "다른 창에서 키를 지웠습니다.");
     });
     return channel;
 }
@@ -267,21 +400,96 @@ function askToForget(isAsking) {
     element("forget-confirm").hidden = !isAsking;
 }
 
-const allowSaving = () => saveButton.disabled = input.value === "";
-
-input.addEventListener("input", allowSaving);
-element("key-form").addEventListener("submit", event => {
-    event.preventDefault();
-    try {
-        saveKey(input.value);
-    } catch (error) {
-        keyError.textContent = messageOf(error);
-        return;
-    }
-    input.value = "";
-    keyError.textContent = "";
+/** 키를 저장하는 폼(KeyForm.razor). 키 화면과 키 창이 함께 쓴다. */
+function watchKeyForm(id, onSaved) {
+    const [input, button, error] = [id, `save-${id}`, `${id}-error`].map(element);
+    const allowSaving = () => button.disabled = input.value === "";
+    input.addEventListener("input", allowSaving);
+    input.form.addEventListener("submit", event => {
+        event.preventDefault();
+        if (button.ariaDisabled) return;
+        error.textContent = "";
+        try {
+            saveKey(input.value);
+        } catch (failure) {
+            error.textContent = messageOf(failure);
+            return;
+        }
+        onSaved();
+    });
+    const clear = () => {
+        input.value = "";
+        error.textContent = "";
+        allowSaving();
+    };
     allowSaving();
+    return { input, button, error, clear };
+}
+
+const setupForm = watchKeyForm("key", () => {
+    setupForm.clear();
+    // 키가 거절된 뒤에는 키 없이 추가한 캐릭터가 놓여 있다. 새 키의 목록으로 처음부터 놓는다.
+    picker.clear();
     sync();
+});
+
+/** 확인하는 동안에는 칸을 비우지 않는다. 비우면 저장 버튼이 꺼져 누른 자리를 잃는다. 창이 닫히거나 키가 거절되면 비운다. */
+const dialogForm = watchKeyForm("dialog-key", async () => {
+    const isFirst = picker.isEmpty(), { button } = dialogForm, title = button.textContent;
+    button.ariaDisabled = "true";
+    button.textContent = "확인하는 중";
+    const isFilled = await sync();
+    button.ariaDisabled = null;
+    button.textContent = title;
+    // 거절됐거나, 그사이 창을 닫았다.
+    if (!hasKey()) return;
+    matchKey();
+    const pressed = asking;
+    asking = undefined;
+    keyDialog.close();
+    const { page } = pressed.dataset, tool = Object.keys(toolScreens).find(name => toolScreens[name].button === pressed);
+    const opened = picker.openedCharacter(), wasOpen = !isFirst && document.body.dataset.screen === "character";
+    if (isFilled && picker.isEmpty()) showFilled(isFirst);
+    if (tool) openTool(tool);
+    // 보던 캐릭터도 다시 연다. 계정의 캐릭터가 되었으면 일정이 나와야 한다.
+    else if (opened && (page || isFilled && wasOpen)) openCharacter(opened, page);
+    else if (isFilled) showFilled(isFirst);
+    if (document.activeElement.checkVisibility() && document.activeElement !== document.body) return;
+    // 누른 버튼이 사라졌다.
+    (document.body.dataset.screen === "picker" ? element("world-title") : syncButton).focus({ preventScroll: true });
+});
+
+/** 확인하던 중에 창을 닫았으면 넣은 키를 쓰지 않는다. */
+function dropUnchecked() {
+    if (!asking || !hasKey()) return;
+    syncing?.abort();
+    syncing = undefined;
+    removeKey();
+}
+
+/** 키 창을 띄운다. 닫으면 브라우저가 초점을 누른 버튼으로 되돌린다. Safari 는 눌러도 초점을 주지 않아 먼저 옮긴다. */
+function askForKey(button) {
+    asking = button;
+    element("key-dialog-reason").textContent = button.dataset.needsKey;
+    button.focus({ preventScroll: true });
+    keyDialog.showModal();
+}
+
+lookupForm.addEventListener("submit", event => {
+    event.preventDefault();
+    lookUp();
+});
+// 내 키가 있어야 되는 것을 키 없이 눌렀으면 그 버튼이 하던 일 대신 키 창을 띄운다. 그 버튼보다 먼저 들어야 한다.
+document.addEventListener("click", event => {
+    const button = event.target.closest("[data-needs-key]");
+    if (!button || callRoute() !== "lookup") return;
+    event.stopPropagation();
+    askForKey(button);
+}, { capture: true });
+element("close-key-dialog").addEventListener("click", () => keyDialog.close());
+keyDialog.addEventListener("close", () => {
+    dialogForm.clear();
+    dropUnchecked();
 });
 element("forget-key").addEventListener("click", () => {
     askToForget(true);
@@ -292,16 +500,18 @@ element("keep-key").addEventListener("click", () => {
     element("forget-key").focus();
 });
 element("remove-key").addEventListener("click", () => {
+    removals ??= openRemovals();
     // 이름표는 지우기 전의 키로 만든다.
-    labelOfKey().then(label => removals.postMessage(label));
-    forgetAll();
+    labelOfKey().then(label => removals?.postMessage(label));
+    forgetAll(!hasKey());
 });
 for (const [name, { button }] of Object.entries(toolScreens)) button.addEventListener("click", () => openTool(name));
+// 기본 키도 없는 서버에서만 여기까지 온다. 있으면 키 창이 뜬다.
 enterButton.addEventListener("click", () => {
     // 키를 넣은 뒤에는 처음 열 때처럼 대표 캐릭터로 가게 자리를 비워 둔다.
     history.pushState(null, "");
     show("key-setup");
-    input.focus();
+    setupForm.input.focus();
 });
 element("to-tools").addEventListener("click", () => {
     toolsTitle.scrollIntoView();
@@ -323,7 +533,7 @@ element("picker").addEventListener("click", event => {
     if (chosen) openCharacter(chosen);
     else if (picker.isEmpty()) {
         showNoCharacters();
-        library.form.elements[0].focus();
+        (hasKey() ? library.form.elements[0] : nickname).focus();
     }
     // 숨긴 캐릭터를 펼치거나 다시 보이면 놓인 카드가 바뀐다.
     else looks.show(picker);
@@ -345,17 +555,23 @@ window.addEventListener("storage", ({ key }) => {
     if (key === "choices" && document.body.dataset.screen === "picker") looks.show(picker);
 });
 
-window.addEventListener("popstate", ({ state }) => goTo(state));
+window.addEventListener("popstate", ({ state }) => {
+    // 창이 닫혔다는 것은 조금 뒤에 알려 와, 넣던 키를 먼저 버린다.
+    if (keyDialog.open) {
+        dropUnchecked();
+        keyDialog.close();
+    }
+    goTo(state);
+});
 
 // 보던 자리는 화면마다 스스로 되돌린다.
 history.scrollRestoration = "manual";
 document.body.dataset.ready = "";
-allowSaving();
 // 저장소가 막혔으면 지울 것도 없다. 남은 것이 있어도 읽을 때 한 번 더 거른다.
 dropOldDays().catch(() => {});
-if (hasKey()) {
+if (hasKey() || canLookUp() && hasAdded()) {
     sync();
-    if (history.state?.screen in toolScreens) openTool(history.state.screen);
+    if (history.state?.screen in toolScreens && !isLocked(history.state)) openTool(history.state.screen);
 } else {
     // 확장 프로그램처럼 남의 스크립트가 낸 오류로 뜬 load-failed 도 치운다.
     goTo(history.state);

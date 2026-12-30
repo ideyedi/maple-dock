@@ -4,7 +4,7 @@ import { dummyOf } from "./dummies.js";
 import { showGear, watchGear } from "./equipment.js";
 import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
-import { callNexon, fetchedText, isNewer, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable } from "./nexon.js";
+import { callNexon, fetchNexon, fetchedText, isNewer, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable, updateMinutes } from "./nexon.js";
 import { POTIONS, dueResponses, isToday, readPotions, showBosses, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
 import { UNION, isUnion, trim } from "./union.js";
@@ -65,7 +65,7 @@ const schedules = new Map();
 /** 받아 두었던 유니온. ocid 로 찾는다. 저절로 다시 받지 않으므로 seen 에서 밀려나거나 이름과 레벨이 달라져도 남긴다. */
 const unions = new Map();
 
-/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. 처음 여는 캐릭터는 개요인데, 일정을 보다 열면 일정이다. isToBosses 면 일정을 보스가 보이는 자리로 연다. day 가 있으면 개요와 장비는 그날의 것을 보인다. received 는 주간 보스와 허수딜 기록에서 받은 응답이고, 더 새것이면 쓴다. onDummy 는 도움말에서 허수딜 적기를 눌렀을 때 부른다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
+/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. 처음 여는 캐릭터는 개요인데, 일정을 보다 열면 일정이다. isToBosses 면 일정을 보스가 보이는 자리로 연다. day 가 있으면 개요와 장비는 그날의 것을 보인다. received 는 주간 보스와 허수딜 기록에서 받은 응답이고, 더 새것이면 쓴다. 기본 정보는 닉네임으로 찾거나 카드의 그림을 채우면서 받은 것이고, 아직 없을 때만 쓴다. onDummy 는 도움말에서 허수딜 적기를 눌렀을 때 부른다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
 export function open({ ocid, label, name, level, isAdded }, { page, day, isToBosses, received, onPage, onBasic, onDummy, onRejectedKey }) {
     if (view?.ocid !== ocid || !matches(view, name, level)) {
         const first = view?.page === "scheduler" ? "scheduler" : "overview";
@@ -76,7 +76,7 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
         if (seen.size === MAX_SEEN) seen.delete(seen.keys().next().value);
         view = {
             ...kept,
-            ocid, label, onPage, onBasic, onDummy, onRejectedKey,
+            ocid,
             closing: new AbortController(),
             fetching: new Set(),
             importing: new Set(),
@@ -88,8 +88,11 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
         // 배너의 자리는 다시 붙은 것을 banner.js 의 ResizeObserver 가 보고 정한다.
         for (const [name, content] of Object.entries(panels)) panel(name).append(content);
     }
-    for (const [name, given] of Object.entries(received)) {
-        if (isNewer(given, view.responses[name])) view.responses = { ...view.responses, [name]: given };
+    // 키를 넣거나 지우면 같은 캐릭터라도 이름표가 바뀐다.
+    Object.assign(view, { label, onPage, onBasic, onDummy, onRejectedKey });
+    for (const [response, given] of Object.entries(received)) {
+        // 그림을 채운 뒤 목록을 다시 불러와 레벨이 올랐으면 채우면서 받은 것은 옛것이다.
+        if (response === "basic" ? given && !(response in view.responses) && matches({ responses: { basic: given } }, name, level) : isNewer(given, view.responses[response])) view.responses = { ...view.responses, [response]: given };
     }
     view.day = day;
     view.isAdded = isAdded;
@@ -122,6 +125,15 @@ export function close() {
     seen.clear();
     schedules.clear();
     unions.clear();
+}
+
+/** 같은 캐릭터의 ocid 가 바뀌었을 때. 받아 둔 것을 그대로 쓴다. */
+export function rename(from, to) {
+    for (const kept of [seen, schedules, unions]) {
+        if (kept.has(from)) kept.set(to, kept.get(from));
+        kept.delete(from);
+    }
+    if (view?.ocid === from) view.ocid = to;
 }
 
 /** 목록에서 사라진 캐릭터를 버린다. */
@@ -238,7 +250,7 @@ const latestRecorded = (time = new Date()) => recentDays(1, time.getTime())[0];
 
 /**
  * 지금 넥슨에서 받을 응답의 이름. isRefresh 는 새로고침이나 유니온 받기를 누른 것, isReturning 은 일정을 보던 창으로 돌아온 것이고, 둘 다 아니면 탭을 연 것이다. calls 는 탭이 받는 것 말고 다른 것을 받을 때 넘긴다.
- * 새로고침해도 받은 지 15분이 안 된 것은 다시 부르지 않는다. 일정은 날이 바뀌었으면 부르고, 날짜별 기록은 조회할 수 있는 날이 늘었으면 다시 읽는다.
+ * 새로고침해도 받은 지 얼마 안 된 것(isRecent)은 다시 부르지 않는다. 일정은 날이 바뀌었으면 부르고, 날짜별 기록은 조회할 수 있는 날이 늘었으면 다시 읽는다.
  */
 function wantedOf(mine, page, { isRefresh = false, isReturning = false, calls = pageOf(mine, page).calls } = {}) {
     const { responses, scheduleTriedAt } = mine;
@@ -259,6 +271,8 @@ function inputsOf(mine, page, responses) {
     const inputs = Object.fromEntries(["basic", ...calls, ...extras].filter(has).map(name => [name, responses[name]]));
     // 남은 날은 서버가 그린 날에 센 것이다. 그날을 함께 적어 두어, 날이 바뀌면 달라진 것으로 친다.
     if (countsDays && EXPIRING.some(name => name in inputs)) inputs.today = koreanDay(new Date());
+    // 키를 넣으면 추가한 캐릭터가 계정의 것이 될 수 있다.
+    if (mine.isAdded && ["overview", "scheduler"].includes(page)) inputs.isAdded = true;
     const dummy = page === "overview" && dummyOf(mine.label);
     if (dummy) inputs.dummy = JSON.stringify({ ...dummy, potions: readPotions() });
     return inputs;
@@ -268,7 +282,7 @@ function inputsOf(mine, page, responses) {
 function isChanged(mine, page, responses) {
     const { calls, extras = [] } = pageOf(mine, page);
     const [inputs, before] = [inputsOf(mine, page, responses), mine.redrawing[page] ?? mine.drawn[page]];
-    return [...calls, ...extras, "today", "dummy"].some(name => inputs[name] !== before?.[name]);
+    return [...calls, ...extras, "today", "isAdded", "dummy"].some(name => inputs[name] !== before?.[name]);
 }
 
 /** 넥슨에서 받을 것이 있거나, 다른 탭에서 새로 받았거나, 받아 두고 그리지 못했다. */
@@ -320,8 +334,9 @@ async function receive(mine, page, how) {
     const keepsSchedule = page === "scheduler" && !how.isRefresh && isToday(mine.responses.scheduler?.time);
     if (wanted.includes("scheduler")) mine.scheduleTriedAt = new Date();
     const { received, failure } = await receiveEach(wanted, async (name, stopping) => {
-        const body = await (STORED.includes(name) ? loaded[page].read(mine.ocid) : callNexon(addressOf(name, mine.ocid), mine.closing.signal, { stopping }));
-        return { body: isUnion(name) ? trim(name, body) : body, time: new Date() };
+        if (STORED.includes(name)) return { body: await loaded[page].read(mine.ocid), time: new Date() };
+        const { body, time } = await fetchNexon(addressOf(name, mine.ocid), mine.closing.signal, { stopping });
+        return { body: isUnion(name) ? trim(name, body) : body, time };
     });
     if (mine !== view) return;
     // 키가 거절됐으면 그리지 않고 키 화면으로 간다.
@@ -440,11 +455,11 @@ async function redraw(mine, page, responses, keepsSchedule) {
 
 /** 넥슨이 준 원문을 그대로 이어 보낸다. 날짜별 기록은 records.js 가 줄여 둔 것이다. */
 async function draw(mine, page, responses) {
-    const { today, dummy, ...inputs } = inputsOf(mine, page, responses);
+    const { today, isAdded, dummy, ...inputs } = inputsOf(mine, page, responses);
     const parts = Object.entries(inputs).map(([name, { body }]) => `"${name}":${body}`);
     // 보스컷에 스탯을 언제 받았는지 적고, 켠 물약으로 셈한다.
     if (page === "scheduler" && "stat" in responses) parts.push(`"stat-fetched-at":"${responses.stat.time.toISOString()}"`, `"potions":${JSON.stringify(readPotions())}`);
-    if (["overview", "scheduler"].includes(page) && mine.isAdded) parts.push(`"is-added":true`);
+    if (isAdded) parts.push(`"is-added":true`);
     if (dummy) parts.push(`"dummy":${dummy}`);
     const union = Object.keys(inputs).filter(isUnion);
     if (union.length > 0) parts.push(`"union-fetched-at":${JSON.stringify(Object.fromEntries(union.map(name => [name, inputs[name].time])))}`);
@@ -510,7 +525,7 @@ function matchBasic(mine, page) {
 /** 새로고침했는데 부를 것이 없었다. 잠깐 뒤 지운다. */
 function tellNothingNew(mine, page) {
     if (mine.page !== page) return;
-    const brief = mine.brief = { text: "받은 지 15분이 안 돼 다시 부르지 않았습니다. 서버 값도 평균 15분마다 바뀝니다." };
+    const brief = mine.brief = { text: `받은 지 ${updateMinutes()}분이 안 돼 다시 부르지 않았습니다. 서버 값도 평균 15분마다 바뀝니다.` };
     setTimeout(() => {
         if (mine !== view || mine.brief !== brief) return;
         mine.brief = undefined;

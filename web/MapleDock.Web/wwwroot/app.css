@@ -124,7 +124,7 @@ button:disabled, button[aria-disabled=true] { border-color: transparent; backgro
 .primary { border-color: transparent; background: var(--maple); color: var(--on-maple); font-weight: 600; }
 .primary:hover { border-color: transparent; background: var(--maple-hover); color: var(--on-maple); }
 .primary:active { background: var(--maple-pressed); }
-.primary:disabled { border-color: transparent; background: var(--raised); color: var(--disabled); }
+.primary:disabled, .primary[aria-disabled=true] { border-color: transparent; background: var(--raised); color: var(--disabled); }
 .ghost, .ghost:disabled, .ghost[aria-disabled=true] { border-color: transparent; background: transparent; }
 .ghost:hover { border-color: transparent; background: var(--hover); }
 .ghost:active { background: var(--pressed); }
@@ -162,7 +162,9 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 #tools .row { height: 36px; padding-left: 13px; gap: 11px; justify-content: start; }
 /* 도구 줄의 그림(22)이 자물쇠(16)와 가운데를 맞춘다. */
 #tools .row img { margin: 0 -3px; }
-:root:not(.has-key) #tools > .row:not([data-keyless]) { display: none; }
+:root:not(.has-key) body:not([data-lookup]) #tools > .row:not([data-keyless]) { display: none; }
+/* 서버에 기본 키가 있어 키 없이 볼 때와 아닐 때 */
+.has-key .lookup-only, body:not([data-lookup]) .lookup-only, [data-lookup] .key-only { display: none; }
 /* 스크립트가 돌기 전에는 자리만 둔다. */
 body:not([data-ready]) #tools { visibility: hidden; }
 /* 그림 둘이 35KB 라 첫 화면에서는 받지 않는다. */
@@ -183,26 +185,37 @@ main > *, .page, .page-content { min-width: 0; min-height: 0; }
 #key-setup { overflow-y: auto; display: flex; }
 .key-column { width: 100%; max-width: 488px; margin: auto; padding: 24px; display: grid; gap: 24px; }
 .key-column > div { display: grid; gap: 8px; }
-#key-title, .guide h2 { font-size: 20px; }
+#key-title, .lookup h2, .guide h2 { font-size: 20px; }
 #key-setup ol { display: grid; gap: 8px; counter-reset: step; }
 #key-setup li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: baseline; counter-increment: step; }
 #key-setup li::before { content: counter(step); color: var(--secondary); font-family: var(--number-font); }
-#key-form { display: grid; gap: 12px; }
+.key-form { display: grid; gap: 12px; }
+/* 키 없이 찾는 칸이 먼저다. 키를 넣는 길은 줄로 가르고 한 단계 작게 둔다. */
+.lookup { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+.lookup form { display: grid; gap: 8px; margin-top: 8px; }
+[data-lookup] #key-title { font-size: 16px; }
 #key-setup details p { margin-top: 8px; }
 .key-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .field { min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--strong-line); border-radius: 8px; background: var(--sidebar); color: inherit; font: inherit; }
 .field::placeholder { color: var(--muted); opacity: 1; }
 .field:hover { border-color: var(--text-control-border-brush-pointer-over); }
 .field:focus { border-color: var(--maple); outline: none; }
-#key-error { margin-top: -4px; }
-/* 키가 있으면(stored-key.js) 모듈이 와서 화면을 정할 때까지 불러오는 중으로 보인다. */
-.has-key [data-screen=key-setup]:not([data-ready]) #key-setup { display: none; }
-.has-key [data-screen=key-setup]:not([data-ready]) #loading { display: grid !important; }
+.key-form .error { margin-top: -4px; }
+/* 키나 추가한 캐릭터가 있으면(stored-key.js) 모듈이 와서 화면을 정할 때까지 불러오는 중으로 보인다. */
+:is(.has-key body, .has-added [data-lookup])[data-screen=key-setup]:not([data-ready]) #key-setup { display: none; }
+:is(.has-key body, .has-added [data-lookup])[data-screen=key-setup]:not([data-ready]) #loading { display: grid !important; }
 
 .guide { flex: 1; align-content: center; justify-items: center; display: grid; gap: 8px; width: min(420px, 100% - 32px); margin: 16px auto; text-align: center; }
 .guide img { margin-bottom: 8px; }
 .guide p { white-space: pre-line; text-wrap: balance; }
 .guide > button { margin-top: 8px; }
+
+/* 키 창 */
+#key-dialog { width: min(440px, 100vw - 32px); max-height: calc(100dvh - 32px); margin: auto; padding: 24px; border: 1px solid var(--strong-line); border-radius: 12px; background: var(--surface); color: inherit; }
+#key-dialog::backdrop { background: rgb(0 0 0 / .6); }
+#key-dialog h2 { font-size: 20px; }
+#key-dialog-reason { margin: 8px 0 16px; }
+.dialog-actions { display: flex; justify-content: end; gap: 8px; margin-top: 20px; }
 
 /* 여러 화면이 함께 쓰는 모양 */
 #notice, #news-notice, #weekly-boss-notice { flex: none; margin: 0 16px 8px; padding: 8px 20px; border-bottom: 1px solid var(--line); border-radius: 8px; background: var(--maple-soft); font-size: 13px; }
@@ -374,7 +387,8 @@ a.news-row:focus-visible { outline-offset: -2px; }
     #worlds .row { width: auto; height: 36px; margin: 0; padding: 0 4px; }
     #worlds .row-icon { width: auto; padding: 0 0 0 6px; }
     #worlds .row-title { padding-left: 6px; }
-    body:not([data-screen=picker]) #worlds, [data-screen=key-setup] .top { display: none; }
+    /* 키 화면에서도 키 없이 보던 캐릭터가 있으면 돌아갈 길을 남긴다. */
+    body:not([data-screen=picker]) #worlds, [data-screen=key-setup] .top:has(> #switcher[hidden]) { display: none; }
     main { flex: 1; }
     #tools { order: 1; }
     #tools, footer { background: var(--sidebar); }
@@ -397,8 +411,8 @@ a.news-row:focus-visible { outline-offset: -2px; }
 @media (max-width: 700px) {
     :root { --bar: 56px; }
 }
-/* 캐릭터의 이름이 먼저다. 가끔 쓰는 불러오기는 그림만 남긴다. */
-@media (max-width: 480px) { #switcher:not([hidden]) ~ #sync span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+/* 캐릭터의 이름이 먼저다. 가끔 쓰는 불러오기와 키 넣기는 그림만 남긴다. */
+@media (max-width: 480px) { #switcher:not([hidden]) ~ :is(#sync, #enter-key) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 /* 숫자 칸을 줄여 이름의 폭을 남긴다. 그러지 않으면 큐브 이름이 낱말 가운데서 끊긴다. */
 @media (max-width: 399px) {
     :is(.starforce-table, .potential-table, .guarantee-table) :is(th, td):not(:first-child) { padding-left: 4px; }
