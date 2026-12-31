@@ -165,6 +165,8 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 :root:not(.has-key) body:not([data-lookup]) #tools > .row:not([data-keyless]) { display: none; }
 /* 서버에 기본 키가 있어 키 없이 볼 때와 아닐 때 */
 .has-key .lookup-only, body:not([data-lookup]) .lookup-only, [data-lookup] .key-only { display: none; }
+/* 내 키가 있어야 쓰는 것. 키 없이 열면 그 자리에 안내(.lookup-only)가 보인다. */
+:root:not(.has-key) .own-key { display: none; }
 /* 스크립트가 돌기 전에는 자리만 둔다. */
 body:not([data-ready]) #tools { visibility: hidden; }
 /* 그림 둘이 35KB 라 첫 화면에서는 받지 않는다. */
@@ -214,12 +216,15 @@ main > *, .page, .page-content { min-width: 0; min-height: 0; }
 #key-dialog { width: min(440px, 100vw - 32px); max-height: calc(100dvh - 32px); margin: auto; padding: 24px; border: 1px solid var(--strong-line); border-radius: 12px; background: var(--surface); color: inherit; }
 #key-dialog::backdrop { background: rgb(0 0 0 / .6); }
 #key-dialog h2 { font-size: 20px; }
-#key-dialog-reason { margin: 8px 0 16px; }
+#key-gains { display: grid; gap: 4px; margin: 8px 0 20px; }
 #key-dialog .key-steps { margin-bottom: 16px; }
 .dialog-actions { display: flex; justify-content: end; margin-top: 20px; }
 
 /* 여러 화면이 함께 쓰는 모양 */
-#notice-box, #news-notice, #weekly-boss-notice { flex: none; margin: 0 16px 8px; padding: 8px 20px; border-bottom: 1px solid var(--line); border-radius: 8px; background: var(--maple-soft); font-size: 13px; }
+#notice-box, #news-box, #weekly-boss-notice { flex: none; margin: 0 16px 8px; padding: 8px 20px; border-bottom: 1px solid var(--line); border-radius: 8px; background: var(--maple-soft); font-size: 13px; }
+#notice-box, #news-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+:is(#notice-box, #news-box):has(> p[hidden]) { display: none; }
+:is(#notice-box, #news-box) > p { flex: 1 1 180px; }
 .panel { padding: 16px; border-radius: 12px; background: var(--surface); }
 .warning { color: var(--maple); }
 .legendary { --grade: var(--grade-legendary); }
@@ -275,7 +280,7 @@ progress::-moz-progress-bar { background: var(--maple); }
 /* 소식. 이벤트는 폭을 다 쓰고 나머지 둘은 나란히 둔다(NewsView.axaml.cs). */
 .tool-head .ghost { height: 32px; }
 #news-time { margin-left: auto; font-size: 12px; }
-#news-notice, #weekly-boss-notice { margin: 8px 16px 0; }
+#news-box, #weekly-boss-notice { margin: 8px 16px 0; }
 .news-cards { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; }
 .news-cards .panel { padding: 0; overflow: hidden; }
 .news-cards h3 { padding: 16px 16px 12px; }

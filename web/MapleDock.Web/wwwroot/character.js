@@ -4,7 +4,7 @@ import { dummyOf } from "./dummies.js";
 import { showGear, watchGear } from "./equipment.js";
 import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
-import { callNexon, fetchNexon, fetchedText, isNewer, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable, updateMinutes } from "./nexon.js";
+import { callNexon, callRoute, fetchNexon, fetchedText, isNewer, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable, updateMinutes } from "./nexon.js";
 import { POTIONS, dueResponses, isToday, readPotions, showBosses, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
 import { UNION, isUnion, trim } from "./union.js";
@@ -14,20 +14,20 @@ const HEXA = ["hexamatrix", "hexamatrix-stat"];
 const LOADOUT = ["hyper-stat", "ability", "set-effect"];
 /**
  * 탭마다 쓰는 넥슨 응답. calls 는 그 탭이 받는 것(부르는 차례), optional 은 그 가운데 없어도 그리는 것,
- * extras 는 다른 탭에서 받아 두었으면 함께 보내는 것, dated 는 조회 시각을 셀 것(없으면 calls), past 는 지난 하루를 볼 때 받는 그날의 것, countsDays 는 만료까지 남은 날을 세는가다.
+ * extras 는 다른 탭에서 받아 두었으면 함께 보내는 것, dated 는 조회 시각을 셀 것(없으면 calls), past 는 지난 하루를 볼 때 받는 그날의 것, countsDays 는 만료까지 남은 날을 세는가, needsKey 는 내 키로만 받는 까닭이다.
  * days 와 records 는 넥슨이 아니라 이 브라우저에 둔 날짜별 기록이다. 탭마다 줄이는 것이 달라 따로 둔다.
  */
 const PAGES = {
     overview: { calls: ["basic", "stat"], optional: ["stat"], extras: [...EXPIRING, "symbol-equipment", "hexamatrix", "scheduler"], past: ["basic", "stat"], countsDays: true },
     equipment: { calls: ["item-equipment"], past: ["basic", "item-equipment"] },
     // 껍데기에 드는 것이다. 스킬은 receiveSkills 가 받는다.
-    skills: { calls: ["basic"] },
+    skills: { calls: ["basic"], needsKey: "스킬은 캐릭터마다 넥슨을 열두 번 불러야 해 내 API 키로만 받습니다. 키를 넣으면 이 캐릭터의 스킬을 볼 수 있습니다." },
     symbols: { calls: ["symbol-equipment"] },
     hexa: { calls: HEXA, optional: HEXA },
     // 유니온은 탭을 열거나 새로고침할 때 부르지 않고, 버튼을 눌러 받아 둔 것만 함께 보낸다.
     loadout: { calls: LOADOUT, optional: LOADOUT, extras: UNION },
-    growth: { calls: ["basic", "days"], dated: [] },
-    history: { calls: ["basic", "records"], dated: [] },
+    growth: { calls: ["basic", "days"], dated: [], needsKey: "성장은 날짜마다 넥슨을 불러야 해 내 API 키로만 받습니다. 키를 넣으면 이 캐릭터의 성장을 볼 수 있습니다." },
+    history: { calls: ["basic", "records"], dated: [], needsKey: "기록은 날짜마다 넥슨을 불러야 해 내 API 키로만 받습니다. 키를 넣으면 이 캐릭터의 기록을 볼 수 있습니다." },
     expiration: { calls: EXPIRING, optional: EXPIRING, countsDays: true },
     scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], extras: ["ability", "item-equipment"], dated: ["scheduler"] },
 };
@@ -49,7 +49,7 @@ const tabs = [...tabList.querySelectorAll("[role=tab]")];
 const refresh = element("refresh");
 const notice = element("notice");
 const dayBar = element("day-bar");
-const guides = ["page-loading", "page-empty", "page-offline", "page-failed"].map(element);
+const guides = ["page-loading", "page-empty", "page-locked", "page-offline", "page-failed"].map(element);
 
 /**
  * 보고 있는 캐릭터. 다른 캐릭터를 열면 새로 만든다.
@@ -146,6 +146,9 @@ function matches({ responses: { basic } }, name, level) {
     const { character_name, character_level } = JSON.parse(basic.body);
     return character_name === name && character_level === level;
 }
+
+/** 키 창이 닫혔을 때. 키가 있고 없음에 따라 다른 안내를 맞춘다. */
+export const matchKey = () => view && update();
 
 /** 보던 것과 남겨 둔 것을 모두 버리고 기록 채우기도 멈춘다. */
 export function close() {
@@ -318,6 +321,9 @@ function isChanged(mine, page, responses) {
     return [...calls, ...extras, "today", "isAdded", "dummy"].some(name => inputs[name] !== before?.[name]);
 }
 
+/** 내 키가 있어야 받는 탭을 키 없이 보고 있는가. 받지 않고 안내만 보인다. */
+const isLocked = page => Boolean(PAGES[page].needsKey) && callRoute() === "lookup";
+
 /** 넥슨에서 받을 것이 있거나, 다른 탭에서 새로 받았거나, 받아 두고 그리지 못했다. */
 const isBehind = (mine, page, how) => page === "skills"
     ? !mine.skills?.isComplete()
@@ -325,6 +331,8 @@ const isBehind = (mine, page, how) => page === "skills"
 
 /** 앞의 받기가 끝나기를 기다렸다가 받는다. 스킬은 껍데기까지만 차례를 쓴다. 다른 캐릭터로 옮겨 갔으면 늦게 온 것을 버린다. how 는 wantedOf 에 넘긴다. 유니온은 세팅 탭의 것과 따로 센다. */
 function fetchPage(page, how = {}) {
+    // 내 키가 있어야 받는 탭은 키 없이 부르지 않는다. 날짜를 붙인 호출이 거절되면 없는 날로 저장된다.
+    if (isLocked(page)) return;
     const mine = view;
     if (page in MODULES && !(page in loaded)) {
         loadModule(mine, page, how);
@@ -617,7 +625,7 @@ function update() {
     }
 
     // disabled 로 끄면 키보드로 누른 자리를 잃는다.
-    refresh.ariaDisabled = isFetching ? "true" : null;
+    refresh.ariaDisabled = isFetching || isLocked(page) ? "true" : null;
     refresh.querySelector("span").textContent = isFetching ? "불러오는 중" : "새로고침";
     refresh.title = `최신 값 다시 받기\n${state}`.trim();
     const fetchUnion = element("fetch-union");
@@ -633,12 +641,13 @@ function update() {
     const hasNothing = !("basic" in responses);
     // 기본 정보는 왔는데 날짜별 기록을 읽거나 그리지 못했다. 없는 것이 아니므로 오류만 보인다.
     const isUnread = error && page in MODULES && !hasNothing;
-    const guide = isDrawn ? undefined : isFetching ? "page-loading"
+    const guide = isDrawn ? undefined : isLocked(page) ? "page-locked" : isFetching ? "page-loading"
         // 다시 받아도 같을 오류에는 버튼을 두지 않는다.
         : error && !error.isLimited && !error.isUnknownId && (past || hasNothing) ? error.isOffline ? "page-offline" : "page-failed"
         : isUnread ? undefined : "page-empty";
     write(element("page-loading").querySelector("h2"), loading);
     write(element("page-empty").querySelector("h2"), empty);
+    write(element("page-locked").querySelector("p"), PAGES[page].needsKey ?? "");
     for (const item of guides) item.hidden = item.id !== guide;
 }
 

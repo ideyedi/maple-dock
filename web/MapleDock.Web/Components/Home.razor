@@ -33,18 +33,18 @@
                 <LineIcon Name="ChevronRightIcon" />
             </button>
             <button type="button" id="sync" title="API 키의 계정에 있는 캐릭터를 불러옵니다" disabled><LineIcon Name="DownloadIcon" /><span>불러오기</span></button>
-            <button type="button" id="enter-key" data-needs-key="키를 발급받은 넥슨 계정의 캐릭터를 모두 불러옵니다." hidden><LineIcon Name="LockIcon" Class="lookup-only" /><span>API 키 넣기</span></button>
+            <button type="button" id="enter-key" data-action="ask-key" hidden><LineIcon Name="DownloadIcon" Class="lookup-only" /><span class="lookup-only">내 캐릭터 모두 보기</span><span class="key-only">API 키 넣기</span></button>
             @* 휴대폰에서는 도구가 문서의 맨 아래에 있다. *@
             <button type="button" id="to-tools">도구</button>
         </div>
         <div id="worlds"></div>
         @* 기본 키도 없는 서버에서 키 없이 쓰는 줄에는 data-keyless 를 붙인다. 나머지는 키가 있을 때만 보인다. 기본 키가 있으면 모두 보인다.
-           data-needs-key 는 내 키가 있어야 되는 버튼에 붙이는 까닭이다. 키 없이 누르면 하던 일 대신 키 창이 이 글과 함께 뜬다(app.js). data-without-key 는 키가 없을 때의 글이다. *@
+           키 창은 data-action="ask-key" 인 버튼을 눌렀을 때만 뜬다(app.js). data-without-key 는 키가 없을 때의 글이다. *@
         <div id="tools">
             <h2 id="tools-title" class="heading" tabindex="-1">도구</h2>
-            <button type="button" id="open-news" class="row" data-needs-key="소식은 내 API 키로만 볼 수 있습니다."><img src="@Assets["menu/news.png"]" alt="" width="22" height="22" loading="lazy">소식</button>
-            <button type="button" id="open-weekly-boss" class="row" data-needs-key="주간 보스는 키를 발급받은 계정의 캐릭터만 나옵니다."><img src="@Assets["menu/weekly-boss.png"]" alt="" width="22" height="22" loading="lazy">@WeeklyBossText.Title</button>
-            <button type="button" id="open-enhancement" class="row" data-needs-key="강화 통계는 키를 발급받은 계정의 이력만 나옵니다."><img src="@Assets["menu/enhancement.png"]" alt="" width="22" height="22" loading="lazy">강화 통계</button>
+            <button type="button" id="open-news" class="row"><img src="@Assets["menu/news.png"]" alt="" width="22" height="22" loading="lazy">소식</button>
+            <button type="button" id="open-weekly-boss" class="row"><img src="@Assets["menu/weekly-boss.png"]" alt="" width="22" height="22" loading="lazy">@WeeklyBossText.Title</button>
+            <button type="button" id="open-enhancement" class="row"><img src="@Assets["menu/enhancement.png"]" alt="" width="22" height="22" loading="lazy">강화 통계</button>
             <button type="button" id="open-listing" class="row" data-keyless><img src="@Assets["menu/equipment.png"]" alt="" width="22" height="22" loading="lazy">@ListingText.Title</button>
             <button type="button" id="open-dummy-damage" class="row"><img src="@Assets["menu/skills.png"]" alt="" width="22" height="22" loading="lazy">@DummyDamageText.Title</button>
             @* 다른 사이트 안에 띄울 수 없는 곳이라 새 탭으로 연다. *@
@@ -62,11 +62,15 @@
             <p>이미지 출처: 넥슨 · 비공식 서비스 · <a href="notices" title="서체·아이콘·보스 표 고지">고지</a></p>
         </footer>
     </aside>
-    @* 키 없이 보다가 내 키를 넣을 때와 저장한 키가 거절됐을 때. 까닭은 app.js 가 누른 버튼의 data-needs-key 에서 옮긴다.
+    @* 키 없이 보다가 내 키를 넣을 때와 저장한 키가 거절됐을 때. 거절된 까닭은 app.js 가 폼의 오류에 적는다.
        키 화면과 같은 글이 많아 그 가까이에 둔다. 멀면 압축할 때 되풀이로 치지 않아 첫 화면이 0.6KB 는다. *@
-    <dialog id="key-dialog" aria-labelledby="key-dialog-title" aria-describedby="key-dialog-reason">
+    <dialog id="key-dialog" aria-labelledby="key-dialog-title" aria-describedby="key-gains">
         <h2 id="key-dialog-title" class="maple">내 API 키 넣기</h2>
-        <p id="key-dialog-reason" class="secondary"></p>
+        <ul id="key-gains" class="secondary">
+            <li>키를 발급받은 넥슨 계정의 캐릭터를 모두 불러옵니다</li>
+            <li>그 캐릭터들의 일정과 주간 보스, 강화 통계를 봅니다</li>
+            <li>닉네임으로 추가한 캐릭터도 스킬, 성장, 기록을 봅니다</li>
+        </ul>
         <KeyForm Id="dialog-key" />
         <div class="dialog-actions">
             <button type="button" id="close-key-dialog">닫기</button>
@@ -78,7 +82,7 @@
                 <div>
                     <h2 id="key-title" class="maple"><span class="key-only">API 키를 넣어 주세요</span><span class="lookup-only">닉네임으로 캐릭터 보기</span></h2>
                     <p class="secondary key-only">키를 발급받은 넥슨 계정의 캐릭터를 불러옵니다</p>
-                    <p class="secondary lookup-only">스탯, 장비, 심볼, HEXA를 봅니다</p>
+                    <p class="secondary lookup-only">스탯, 장비, 심볼, HEXA, 세팅, 만료일, 보스컷을 봅니다</p>
                 </div>
                 @* 서버에 기본 키가 있으면(body 의 data-lookup) 닉네임 칸을, 없으면 키를 넣는 칸을 app.css 가 보인다. *@
                 <div class="lookup lookup-only">
@@ -91,7 +95,10 @@
                     </form>
                     <p class="muted">닉네임과 캐릭터 정보는 우리 서버를 거치고, 10분까지 메모리에만 둡니다.</p>
                 </div>
-                <button type="button" id="open-key" class="lookup-only" data-needs-key="계정의 캐릭터를 모두 불러오고 스킬, 세팅, 성장, 일정, 주간 보스도 봅니다.">내 API 키 넣기</button>
+                <div class="lookup-only">
+                    <button type="button" id="open-key" data-action="ask-key">내 캐릭터 모두 보기</button>
+                    <p class="muted">내 API 키를 넣으면 계정의 캐릭터를 모두 불러옵니다</p>
+                </div>
                 <KeyForm Id="key" />
                 <noscript><p class="error">이 화면은 자바스크립트가 켜져 있어야 쓸 수 있습니다.</p></noscript>
             </div>
@@ -106,9 +113,9 @@
         <section id="character" aria-label="캐릭터" hidden>
             <div class="bar">
                 <div role="tablist" aria-label="캐릭터 정보">
-                    @foreach (var (name, title, loading, empty, needsKey) in Pages)
+                    @foreach (var (name, title, loading, empty) in Pages)
                     {
-                        <button type="button" role="tab" id="tab-@name" data-page="@name" aria-controls="panel-@name" aria-selected="false" tabindex="-1" data-loading="@loading" data-empty="@empty" data-needs-key="@needsKey">
+                        <button type="button" role="tab" id="tab-@name" data-page="@name" aria-controls="panel-@name" aria-selected="false" tabindex="-1" data-loading="@loading" data-empty="@empty">
                             <img src="@Assets[$"menu/{name}.png"]" alt="" width="22" height="22" loading="lazy"><span class="tab-name">@title</span>
                             @if (name == "expiration")
                             {
@@ -121,7 +128,7 @@
             </div>
             <div id="notice-box">
                 <p id="notice" role="alert" hidden></p>
-                <button type="button" id="notice-key" class="lookup-only" data-needs-key="내 API 키를 넣으면 함께 쓰는 한도와 상관없이 볼 수 있습니다." hidden>API 키 넣기</button>
+                <button type="button" id="notice-key" class="lookup-only" data-action="ask-key" hidden>API 키 넣기</button>
             </div>
             @* 기록에서 이날 보기를 누르면 개요와 장비 대신 그날의 것을 보인다. 날짜는 character.js 가, 갈 날은 day.js 가 적는다. *@
             <div id="day-bar" role="group" aria-label="지난 기록" hidden>
@@ -130,13 +137,15 @@
                 <button type="button" class="ghost icon" title="뒤 기록" aria-label="뒤 기록" data-day="" disabled><LineIcon Name="ChevronRightIcon" /></button>
                 <button type="button" data-day="">최신 값 보기</button>
             </div>
-            @foreach (var (name, _, _, _, _) in Pages)
+            @foreach (var (name, _, _, _) in Pages)
             {
                 <div class="page" id="panel-@name" role="tabpanel" aria-labelledby="tab-@name" hidden></div>
             }
             <div class="page" id="panel-day" role="tabpanel" hidden></div>
             <Guide Id="page-loading" Title="정보를 불러오는 중" />
             <Guide Id="page-empty" Title="아직 불러온 정보가 없습니다" />
+            @* 까닭은 character.js 가 적는다. *@
+            <Guide Id="page-locked" Title="내 API 키가 필요합니다" Text="" Action="API 키 넣기" ActionName="ask-key" />
             <Guide Id="page-offline" Title="연결하지 못했습니다" Text="네트워크를 확인하고 다시 받아 주세요." Image="@Assets["empty/offline.webp"]" Action="다시 받기" ActionName="refresh" />
             <Guide Id="page-failed" Title="정보를 불러오지 못했습니다" Image="@Assets["empty/offline.webp"]" Action="다시 받기" ActionName="refresh" />
         </section>
@@ -148,7 +157,10 @@
                 <span id="news-time" class="secondary number"></span>
                 <button type="button" id="refresh-news" class="ghost"><LineIcon Name="RefreshIcon" /><span>새로고침</span></button>
             </header>
-            <p id="news-notice" role="alert" data-partly-failed="@NoticeList.PartlyFailed" data-still-recent="@NoticeList.StillRecent" hidden></p>
+            <div id="news-box">
+                <p id="news-notice" role="alert" data-partly-failed="@NoticeList.PartlyFailed" hidden></p>
+                <button type="button" id="news-key" class="lookup-only" data-action="ask-key" hidden>API 키 넣기</button>
+            </div>
             <div class="tool-body scroll" id="news-cards" hidden></div>
             <Guide Id="news-loading" Title="소식을 불러오는 중" />
         </section>
@@ -174,18 +186,18 @@
     /// <summary>app.js 가 처음부터 쓰는 모듈. 미리 알려 차례로 하나씩 받지 않게 한다. 캐릭터의 모듈과 character.css 는 닉네임을 넣거나 목록을 부를 때 character-loader.js 가, 도구의 모듈은 app.js 가, 성장과 기록의 모듈은 character.js 가 열 때 받는다.</summary>
     private static readonly string[] Modules = ["nexon.js", "choices.js", "picker.js"];
 
-    /// <summary>탭의 차례와, 받는 중과 아직 없을 때의 안내. 데스크톱과 같다. NeedsKey 는 내 키가 있어야 열리는 까닭이고, 없으면 기본 키로도 열린다(LookupAddress.cs).</summary>
-    private static readonly (string Name, string Title, string Loading, string Empty, string? NeedsKey)[] Pages =
+    /// <summary>탭의 차례와, 받는 중과 아직 없을 때의 안내. 데스크톱과 같다.</summary>
+    private static readonly (string Name, string Title, string Loading, string Empty)[] Pages =
     [
-        ("overview", "개요", "정보를 불러오는 중", "아직 불러온 정보가 없습니다", null),
-        ("equipment", "장비", "정보를 불러오는 중", "아직 불러온 정보가 없습니다", null),
-        ("skills", "스킬", "스킬을 불러오는 중", "아직 불러온 스킬이 없습니다", "스킬은 넥슨을 열 번 넘게 불러야 해 내 API 키로만 볼 수 있습니다."),
-        ("symbols", "심볼", "심볼을 불러오는 중", "아직 불러온 심볼이 없습니다", null),
-        ("hexa", "HEXA", "HEXA 정보를 불러오는 중", "아직 불러온 HEXA 정보가 없습니다", null),
-        ("loadout", "세팅", Loadout.LoadingText, Loadout.NotLoadedText, "세팅은 내 API 키로만 볼 수 있습니다."),
-        ("growth", "성장", "정보를 불러오는 중", "아직 불러온 정보가 없습니다", "성장은 날짜마다 넥슨을 불러야 해 내 API 키로만 볼 수 있습니다."),
-        ("history", "기록", "정보를 불러오는 중", "아직 불러온 정보가 없습니다", "기록은 날짜마다 넥슨을 불러야 해 내 API 키로만 볼 수 있습니다."),
-        ("expiration", "만료", "만료일 정보를 불러오는 중", "아직 불러온 만료일 정보가 없습니다", "만료일은 내 API 키로만 볼 수 있습니다."),
-        ("scheduler", "일정", "스케줄러 정보를 불러오는 중", "아직 불러온 스케줄러 정보가 없습니다", "일정은 키를 발급받은 계정의 캐릭터만 나옵니다."),
+        ("overview", "개요", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
+        ("equipment", "장비", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
+        ("skills", "스킬", "스킬을 불러오는 중", "아직 불러온 스킬이 없습니다"),
+        ("symbols", "심볼", "심볼을 불러오는 중", "아직 불러온 심볼이 없습니다"),
+        ("hexa", "HEXA", "HEXA 정보를 불러오는 중", "아직 불러온 HEXA 정보가 없습니다"),
+        ("loadout", "세팅", Loadout.LoadingText, Loadout.NotLoadedText),
+        ("growth", "성장", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
+        ("history", "기록", "정보를 불러오는 중", "아직 불러온 정보가 없습니다"),
+        ("expiration", "만료", "만료일 정보를 불러오는 중", "아직 불러온 만료일 정보가 없습니다"),
+        ("scheduler", "일정", "스케줄러 정보를 불러오는 중", "아직 불러온 스케줄러 정보가 없습니다"),
     ];
 }

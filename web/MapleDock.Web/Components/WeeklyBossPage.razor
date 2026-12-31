@@ -8,7 +8,7 @@
     <header class="tool-head">
         <h2 id="weekly-boss-title" tabindex="-1">@WeeklyBossText.Title</h2>
         <p class="muted">@WeeklyBossText.Subtitle</p>
-        <div class="weekly-fetch">
+        <div class="weekly-fetch own-key">
             <button type="button" class="number" data-part="fetch" disabled></button>
             <div class="weekly-fetch" data-part="fetching" hidden>
                 <progress aria-label="일정 받기"></progress>
@@ -18,7 +18,8 @@
         </div>
     </header>
     <p id="weekly-boss-notice" role="alert" hidden></p>
-    <div class="tool-body scroll">
+    <Guide Class="lookup-only" Title="내 API 키가 필요합니다" Text="키를 발급받은 넥슨 계정의 캐릭터만 나옵니다. 닉네임으로 추가한 다른 계정의 캐릭터는 키를 넣어도 나오지 않습니다." Action="API 키 넣기" ActionName="ask-key" />
+    <div class="tool-body scroll own-key">
         <section class="panel weekly-picks" aria-labelledby="weekly-boss-picked">
             <div class="tile-line">
                 <h3 id="weekly-boss-picked" class="number"></h3>

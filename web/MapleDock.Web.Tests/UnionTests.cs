@@ -45,8 +45,8 @@ public sealed class UnionTests(WebApplicationFactory<Program> factory) : Fragmen
     public async Task 받기_전에는_버튼과_설명만_둔다()
     {
         var text = await Draw(Responses(("set-effect", """{"set_effect":[{"set_name":"가","total_set_count":1,"set_effect_info":[],"set_option_full":[]}]}""")));
-        Assert.Equal($"{UnionText.Title} {UnionText.Fetch} {UnionText.NotLoaded}", Union(text));
-        Assert.Contains($"id=\"fetch-union\" class=\"number\" data-loading=\"{UnionText.Loading}\"", text);
+        Assert.Equal($"{UnionText.Title} API 키 넣기 {UnionText.Fetch} {UnionText.NotLoaded} 유니온은 넥슨을 네 번 더 불러야 해 내 API 키로만 받습니다.", Union(text));
+        Assert.Contains($"id=\"fetch-union\" class=\"number own-key\" data-loading=\"{UnionText.Loading}\"", text);
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class UnionTests(WebApplicationFactory<Program> factory) : Fragmen
     {
         var text = await Draw(Received(All));
         Assert.Equal(
-            "유니온 레벨 8,500 · 시험 등급 12월 25일 14:03 조회 유니온 받기 · 호출 4건"
+            "유니온 레벨 8,500 · 시험 등급 12월 25일 14:03 조회 API 키 넣기 유니온 받기 · 호출 4건"
             + " 유니온 스탯 프리셋 1 STR 증가 5 방어율 무시 증가 3% 프리셋 2 적용 중 STR 증가 7 방어율 무시 증가 - 비어 온 프리셋: 3번"
             + " 공격대원 효과 INT 420 증가 적 공격마다 70%의 확률로 순수 HP의 8% 회복"
             + " 아티팩트 효과 아티팩트 AP 3 남음 프리셋 1 적용 중 올스탯 증가 15 · Lv.1"
@@ -72,7 +72,7 @@ public sealed class UnionTests(WebApplicationFactory<Program> factory) : Fragmen
     public async Task 적용_중인_프리셋의_AP_를_먼저_적는다(string remaining, string? expected)
     {
         var text = await Draw(Received(("union-artifact", Artifact(remaining))));
-        if (expected is null) Assert.DoesNotContain("AP", text);
+        if (expected is null) Assert.DoesNotContain("아티팩트 AP", text);
         else Assert.Contains(expected, text);
     }
 

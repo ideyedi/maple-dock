@@ -11,10 +11,10 @@ namespace MapleDock.Web;
 /// </summary>
 internal sealed class LookupLimits(CallLimits shared, TimeProvider time)
 {
-    /// <summary>한 명을 다 여는 데 일곱 건이라 네 명(28건)이 들어간다. 저장해 둔 것을 받아 간 것도 센다.</summary>
+    /// <summary>한 명을 다 여는 데 열두 건이라 두 명(24건)과 소식이 들어간다. 저장해 둔 것을 받아 간 것도 센다.</summary>
     public const int VisitorPerMinute = 30;
 
-    /// <summary>하루에 처음 보는 캐릭터 열 명이다. 넥슨을 부른 것만 센다.</summary>
+    /// <summary>하루에 처음 보는 캐릭터를 모든 탭까지 다섯 명, 개요만이면 스물세 명이다. 넥슨을 부른 것만 센다.</summary>
     public const int VisitorPerDay = 70;
 
     /// <summary>모두 합쳐 한 시간에 넥슨을 부르는 수. 여럿이 나눠 불러도 하루 몫이 몇 분 만에 없어지지 않는다.</summary>

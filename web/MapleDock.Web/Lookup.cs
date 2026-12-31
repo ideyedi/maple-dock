@@ -73,7 +73,7 @@ internal sealed partial class Lookup(ApiKey key, Uri nexon, LookupLimits limits,
     /// <summary>이보다 크면 받아도 조각으로 그리지 못한다.</summary>
     public const int MaxResponse = Fragments.MaxBody;
 
-    /// <summary>장비 시험 자료가 250KB 에서 10KB 로 준다. 일곱 건을 모두 연 캐릭터 수백 명이 들어간다.</summary>
+    /// <summary>장비 시험 자료가 250KB 에서 10KB 로 준다. 한 시간 몫(100건)을 넉넉히 넘는다.</summary>
     public const int MaxSaved = 32 * 1024 * 1024;
 
     /// <summary>본문 말고 하나를 두는 데 드는 메모리의 어림.</summary>

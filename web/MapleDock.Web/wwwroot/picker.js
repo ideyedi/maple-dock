@@ -160,7 +160,7 @@ export const focusOpened = () => openedCharacter()?.card.querySelector(".pick").
 export function press(button) {
     const card = button.closest(".card");
     const character = characters.find(item => item.card === card);
-    const next = card?.nextElementSibling ?? card?.previousElementSibling;
+    const next = [card?.nextElementSibling, card?.previousElementSibling].find(item => item?.matches(".card"));
     switch (button.dataset.action) {
         case "pick":
             return character;
@@ -240,7 +240,8 @@ export function update() {
     picker.querySelector(".world-count").textContent = `${chosen.count}명`;
 
     for (const character of characters) character.card.remove();
-    picker.querySelector(".shown").append(...shown.map(character => character.card));
+    // "내 캐릭터 모두 보기" 카드는 떼지 않아 그 앞에 놓는다.
+    picker.querySelector(".shown").prepend(...shown.map(character => character.card));
     picker.querySelector(".hidden-cards").append(...hidden.map(character => character.card));
     element("hidden-part").hidden = !showsHidden || hidden.length === 0;
     const toggle = picker.querySelector(".hidden-toggle");
