@@ -69,7 +69,7 @@
       </WrapPanel>
       <Button x:Name="FetchButton" Grid.Column="1" Classes="number" Content="{Binding FetchUnionText}" Command="{Binding FetchUnionCommand}" VerticalAlignment="Top" />
     </Grid>
-    <TextBlock Classes="secondary" Text="{x:Static models:UnionText.NotLoaded}" TextWrapping="Wrap" IsVisible="{Binding !Union.HasContent}" />
+    <TextBlock Classes="secondary" Text="{Binding UnionNote}" TextWrapping="Wrap" IsVisible="{Binding !Union.HasContent}" />
     <TextBlock Classes="secondary" Text="{Binding Union.MissingText}" TextWrapping="Wrap"
                IsVisible="{Binding Union.MissingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
     <TextBlock Classes="secondary number" Text="{Binding Union.OlderText}" TextWrapping="Wrap"

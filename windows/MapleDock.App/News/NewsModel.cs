@@ -33,6 +33,14 @@ internal sealed partial class NewsModel(ApiAccess access) : ObservableObject
     [ObservableProperty]
     public partial string? Notice { get; private set; }
 
+    /// <summary>알림 옆에 키를 넣는 버튼을 둔다. 키 없이 보는 한도를 다 썼을 때다.</summary>
+    [ObservableProperty]
+    public partial bool NoticeAsksKey { get; private set; }
+
+    public System.Windows.Input.ICommand AskKeyCommand => access.AskKeyCommand;
+
+    partial void OnNoticeChanged(string? value) => NoticeAsksKey = false;
+
     /// <summary>카드마다 받은 때가 다르면 가장 오래된 것을 적는다.</summary>
     [ObservableProperty]
     public partial string FetchedText { get; private set; } = "";
@@ -44,7 +52,7 @@ internal sealed partial class NewsModel(ApiAccess access) : ObservableObject
 
     public string RefreshText => IsRefreshing ? "불러오는 중" : "새로고침";
 
-    private bool CanRefresh => !IsRefreshing && access.Client is not null;
+    private bool CanRefresh => !IsRefreshing && access.Viewer is not null;
 
     /// <summary>화면을 열 때 부른다. 남은 날을 다시 세고, 받은 지 15분이 지난 것만 다시 받는다.</summary>
     /// <param name="at">시험에서 시각을 정해 줄 때만 쓴다.</param>
@@ -62,12 +70,15 @@ internal sealed partial class NewsModel(ApiAccess access) : ObservableObject
         if (!await FetchAsync(DateTimeOffset.UtcNow)) Notice = NoticeList.StillRecent;
     }
 
+    /// <summary>키가 없어도 우리 서버를 거쳐 받을 수 있으면 null.</summary>
+    private Guide? KeyGuide => access.Viewer is null ? Guide.ForKey(access, "소식은 넥슨 Open API 로 받습니다.") : null;
+
     /// <returns>부를 것이 없었으면 false.</returns>
     private async Task<bool> FetchAsync(DateTimeOffset now)
     {
-        EmptyGuide = Guide.ForKey(access.KeyState) ?? (received.Count == 0 ? new Guide("소식을 불러오는 중") : null);
+        EmptyGuide = KeyGuide ?? (received.Count == 0 ? new Guide("소식을 불러오는 중") : null);
         RefreshCommand.NotifyCanExecuteChanged();
-        if (access.Client is not { } client) return false;
+        if (access.Viewer is not { } client) return false;
         List<NoticeSection> wanted = [.. NoticeSection.All.Where(section => !received.TryGetValue(section, out var last) || now - last.At >= SnapshotLoader.UpdateInterval)];
         Recount(now);
         if (wanted.Count == 0) return false;
@@ -79,7 +90,9 @@ internal sealed partial class NewsModel(ApiAccess access) : ObservableObject
                 try
                 {
                     var endpoint = Endpoint.Notices(section);
-                    received[section] = (endpoint.Decode(await client.GetAsync(endpoint)), now);
+                    var (body, at) = await client.ReceiveAsync(endpoint);
+                    // 우리 서버가 받아 둔 것이면 그만큼 앞서 받은 것이다.
+                    received[section] = (endpoint.Decode(body), client.IsKeyless ? at : now);
                 }
                 catch (Exception error) when (SnapshotLoader.IsLimitedToCharacter(error))
                 {
@@ -95,13 +108,14 @@ internal sealed partial class NewsModel(ApiAccess access) : ObservableObject
         catch (Exception error)
         {
             Notice = ErrorMessage.For(error);
+            NoticeAsksKey = error is OpenApiException { SuggestsKey: true };
         }
         finally
         {
             IsRefreshing = false;
         }
         // 받는 동안 키를 지웠을 수 있다.
-        EmptyGuide = Guide.ForKey(access.KeyState);
+        EmptyGuide = KeyGuide;
         Show(now);
         return true;
     }

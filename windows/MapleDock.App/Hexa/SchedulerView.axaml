@@ -17,7 +17,8 @@
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
         <Button Grid.Column="2" x:Name="BossButton" Classes="ghost" Content="보스컷" Click="OnShowBoss"
                 ToolTip.Tip="아래의 보스로 내려갑니다" IsVisible="{Binding HasBossCut}" />
-        <CheckBox Content="인게임 등록 항목만 보기" IsChecked="{Binding RegisteredOnly}" Click="OnFiltered" />
+        <CheckBox Content="인게임 등록 항목만 보기" IsChecked="{Binding RegisteredOnly}" Click="OnFiltered" IsVisible="{Binding !IsCutOnly}" />
+        <TextBlock Classes="secondary" Text="일정은 API 키를 발급받은 계정의 캐릭터만 나와 보스컷만 보입니다" TextWrapping="Wrap" IsVisible="{Binding IsCutOnly}" />
         <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding CrystalSummary}"
                    VerticalAlignment="Center" IsVisible="{Binding HasCrystalSummary}" />
       </Grid>

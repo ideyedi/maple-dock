@@ -19,6 +19,8 @@ internal static class ErrorMessage
             OpenApiFailure.DailyLimitReached => "설정한 하루 호출 한도를 다 썼습니다.",
             OpenApiFailure.DataNotReady => "데이터가 아직 준비되지 않았습니다. 잠시 뒤 다시 시도해 주세요.",
             OpenApiFailure.UnderMaintenance => "넥슨 점검 중입니다.",
+            OpenApiFailure.LookupRefused or OpenApiFailure.LookupOutdated => api.Reason ?? "키 없이 보는 서버에서 받지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+            OpenApiFailure.KeyRequired => "내 API 키가 있어야 볼 수 있습니다.",
             OpenApiFailure.Network => "네트워크에 연결하지 못했습니다.",
             OpenApiFailure.MalformedResponse => Unreadable,
             _ => $"넥슨 서버 오류입니다({api.Code ?? $"HTTP {api.Status}"}).",

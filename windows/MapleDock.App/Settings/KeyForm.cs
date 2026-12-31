@@ -20,6 +20,14 @@ internal sealed partial class KeyForm(ApiAccess access, string? error = null) : 
     [ObservableProperty]
     public partial bool IsConfirmingDelete { get; private set; }
 
+    /// <summary>보던 화면으로 돌아간다. 키가 없으면 볼 것이 없는 첫 화면에서는 null 이다.</summary>
+    public System.Windows.Input.ICommand? CloseCommand { get; init; }
+
+    public bool CanClose => CloseCommand is not null;
+
+    /// <summary>키 없이도 볼 수 있는 앱이다. 그때 무엇이 우리 서버를 거치는지 적는다.</summary>
+    public bool CanLookUp => access.CanLookUp;
+
     public bool HasKey => access.KeyState == KeyState.Ready;
     public string Prompt => HasKey ? "새 키로 바꾸기" : "발급받은 키 붙여 넣기";
 

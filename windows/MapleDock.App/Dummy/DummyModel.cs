@@ -150,7 +150,7 @@ internal sealed partial class DummyModel : ObservableObject
 
     private bool CanWork => chosen is not null && !IsReading && !IsWorking;
 
-    private bool CanReceive => CanWork && access.Client is not null;
+    private bool CanReceive => CanWork && access.Viewer is not null;
 
     private DummyEntry Entry => new(Damage ?? "", Time ?? "");
 
@@ -290,7 +290,7 @@ internal sealed partial class DummyModel : ObservableObject
         PerSecondText = measured is null ? null : new DummyDamageModel(measured).PerSecondText;
         DopingText = measured is null ? null
             // 받을 수도 없는데 저장하면 받는다고 적지 않는다.
-            : state is null && access.Client is null && picked.Count > 0 ? DummyDoping.NoState
+            : state is null && access.Viewer is null && picked.Count > 0 ? DummyDoping.NoState
             : doping.Text(measured.PerSecond);
         BasisText = measured is null || doping.TotalText is null ? null : doping.AttackPercentText;
         ExcludedText = measured is null ? null : doping.ExcludedText;
@@ -306,7 +306,8 @@ internal sealed partial class DummyModel : ObservableObject
     }
 
     private void ShowGuide() => EmptyGuide = Choices.Count > 0 ? null
-        : Guide.ForKey(access.KeyState) ?? new Guide("캐릭터가 없습니다", "왼쪽 위에서 계정의 캐릭터를 불러오세요.");
+        : access.IsKeyless ? new Guide("캐릭터가 없습니다", "왼쪽 위의 추가 버튼에서 닉네임으로 더하세요.")
+        : Guide.ForKey(access) ?? new Guide("캐릭터가 없습니다", "왼쪽 위에서 계정의 캐릭터를 불러오세요.");
 
     private void NotifyCommands()
     {
@@ -315,10 +316,10 @@ internal sealed partial class DummyModel : ObservableObject
         RemoveCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>키를 쓸 수 없어 받지 못하는 까닭. 키를 읽는 중이거나 쓸 수 있으면 null.</summary>
+    /// <summary>키를 쓸 수 없어 받지 못하는 까닭. 키를 읽는 중이거나, 쓸 수 있거나, 키 없이 받을 수 있으면 null.</summary>
     private string? KeyReason(bool lacksStat) => access.KeyState switch
     {
-        KeyState.Missing => $"설정에서 API 키를 넣으면 {(lacksStat ? "스탯을" : "장비를")} 받을 수 있습니다.",
+        KeyState.Missing when !access.IsKeyless => $"설정에서 API 키를 넣으면 {(lacksStat ? "스탯을" : "장비를")} 받을 수 있습니다.",
         KeyState.Unavailable => "저장된 키를 읽지 못했습니다. 설정에서 키를 다시 저장해 보세요.",
         _ => null,
     };
@@ -335,7 +336,7 @@ internal sealed partial class DummyModel : ObservableObject
         var state = usable.StateWith(kept);
         var (lacksStat, lacksGear) = (usable.LacksStat(state), usable.LacksGear(state));
         if (!lacksStat && !lacksGear) return null;
-        if (access.Client is not { } client) return new Lack(lacksStat, KeyReason(lacksStat), true);
+        if (access.Viewer is not { } client) return new Lack(lacksStat, KeyReason(lacksStat), true);
         var loader = new SnapshotLoader(client, store);
         var isStat = lacksStat;
         try
@@ -347,7 +348,7 @@ internal sealed partial class DummyModel : ObservableObject
         }
         catch (Exception error)
         {
-            return access.Client == client ? new Lack(isStat, ErrorMessage.For(error), false) : new Lack(isStat, KeyReason(isStat), true);
+            return access.Viewer == client ? new Lack(isStat, ErrorMessage.For(error), false) : new Lack(isStat, KeyReason(isStat), true);
         }
     }
 

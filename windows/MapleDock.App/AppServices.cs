@@ -1,3 +1,4 @@
+using System.Reflection;
 using MapleDock.App.Auction;
 using MapleDock.App.Characters;
 using MapleDock.App.Enhancement;
@@ -25,6 +26,13 @@ internal static class AppServices
     public static string Folder { get; } = Overridden
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MapleDock");
 
+    /// <summary>키 없이 볼 때 거치는 서버를 다른 곳으로 돌리는 환경 변수. 가짜 서버로 화면을 볼 때 쓴다.</summary>
+    public const string LookupVariable = "MAPLEDOCK_LOOKUP";
+
+    /// <summary>키 없이 볼 때 거치는 우리 서버. 주소는 리포에 두지 않고 묶을 때 넣는다(MapleDock.App.csproj 의 MapleDockLookup). 없으면 내 키로만 본다.</summary>
+    private static Uri? LookupServer => KeylessLookup.ParseServer(Environment.GetEnvironmentVariable(LookupVariable))
+        ?? KeylessLookup.ParseServer(typeof(AppServices).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(item => item.Key == "Lookup")?.Value);
+
     /// <summary>잡지 못한 오류를 적는 곳. 켜자마자 쓰이고, 화면은 여기에 기록이 생겼는지를 본다.</summary>
     public static ErrorLog Errors { get; } = new(Path.Combine(Folder, "error.log"));
 
@@ -48,8 +56,10 @@ internal static class AppServices
         try
         {
             var settings = AppSettings.Load(Path.Combine(folder, "settings.json"));
-            var access = new ApiAccess(platform.CreateKeyStore(folder), new FileCallUsageStore(Path.Combine(folder, "usage.json")), settings);
             var store = new SnapshotStore(file);
+            var access = new ApiAccess(
+                platform.CreateKeyStore(folder), new FileCallUsageStore(Path.Combine(folder, "usage.json")), settings,
+                connectKeyless: LookupServer is { } server ? () => new OpenApiClient(server, store.NameOfAsync) : null);
             var version = typeof(AppServices).Assembly.GetName().Version!;
             var update = new UpdateModel(new Version(version.Major, version.Minor, version.Build), settings, new ReleaseChecker(platform.ReleaseAssetPrefix).LatestAsync);
             return new MainModel(

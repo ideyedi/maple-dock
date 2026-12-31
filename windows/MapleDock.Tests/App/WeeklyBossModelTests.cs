@@ -328,7 +328,7 @@ public class WeeklyBossModelTests : StoreTests
         model.PickAllCommand.Execute(true);
         await app.Access.DeleteKeyAsync();
         Assert.Empty(settings.WeeklyBossPicks);
-        Assert.Equal((0, false, "API 키를 넣어 주세요"), (model.Rows.Count, model.CanFetch, model.EmptyGuide?.Title));
+        Assert.Equal((0, false, "내 API 키가 필요합니다"), (model.Rows.Count, model.CanFetch, model.EmptyGuide?.Title));
     }
 
     [AvaloniaFact]

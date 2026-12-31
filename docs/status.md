@@ -69,7 +69,8 @@
 - **옮겨 적은 파일이 바뀌면 웹 시험이 알린다:** `web/MapleDock.Web.Tests/ported.test.mjs` 에 파일마다 값과 옮긴 곳을 적었다. 실패하면 달라진 것을 웹에 옮기고 실패 문구의 새 값을 적는다. 무엇이 달라졌는지는 가리지 못한다. 대표적인 것: `Characters/BannerLayout.cs`(배너의 자리), `Characters/TabBarFit.cs`(탭 줄이 줄어드는 차례), `Hexa/HexaModel.cs`(HEXA 의 구역), `Hexa/SchedulerModel.cs`(거르기와 끝낸 수), `CharacterModel.RefreshOldScheduleAsync`(일정을 다시 받는 때), `CharacterModel.ShowDayAsync`(이날 보기), `GameDateText.LongText`(날짜 줄), `Hexa/ExpirationModel.cs`(만료의 종류와 급한 정도의 색), `MainModel.Rebuild`(월드와 캐릭터의 순서), `CharacterPickerModel.LoadImagesAsync`(카드의 그림을 받는 규칙. 웹은 버튼을 눌러야 받는다), `EnhancementPage.cs`·`SnapshotLoader.EnhancementPagesAsync`·`Storage/Enhancement.cs`(강화 이력을 읽고 세는 규칙), `EnhancementModel.cs`(강화 통계의 숫자가 든 문구), `Growth/GrowthModel.cs`(성장의 상태와 요약), `Growth/LineChart.cs`(차트의 눈금과 점 솎기), `BackfillRunner.cs`(기록 채우기의 차례와 알림), `History/HistoryModel.cs`(기록의 거르기와 줄 수)는 웹에 옮겨 적었다. `EnhancementView.axaml`, `HistoryModel.cs`, `HistoryView.axaml`, `CharacterModel.cs` 에 적힌 문구는 웹 시험이 견준다. 바꾸면 여기에 적어 달라.
 - **스킬 탭을 웹에 옮겨 적었다:** 고르기와 검색(`SkillsModel` 의 `Rebuild`, `Update`, `Matches`)은 웹 시험이 파일이 바뀐 것만 알리고, 규칙이 같은지는 가리지 못한다. 묶음 이름은 Core 의 `SkillTitles` 를 함께 쓴다.
 - **스킬 설명의 `secondary` 가 화면에 듣지 않는 것으로 보인다:** `SkillsView.axaml` 은 설명에 `secondary` 를 달았지만 캡처에서는 효과와 같은 색이다. 웹은 보이는 대로 맞췄다.
-- **데스크톱의 원칙은 그대로다:** 서버를 두지 않고 키와 자료를 기기 밖으로 보내지 않는다. 웹의 원칙은 [plan.md](plan.md)의 "지키는 것"에 따로 적었다.
+- **데스크톱의 원칙이 바뀌었다(2027-01-01, 사용자 결정):** 키는 그대로 기기 밖으로 나가지 않는다. 키 없이 볼 때만 닉네임과 캐릭터 정보가 우리 서버를 거친다. 규칙은 [design.md](design.md) 의 "데스크톱을 키 없이 볼 때"에 있다.
+- **서버와 앱이 `KeylessLookup` 을 함께 쓴다:** 키 없이 부르는 경로를 늘리거나 줄이면 웹을 먼저 배포한다. 이미 나간 앱은 옛 표를 쓰므로 경로를 빼면 그 앱의 탭이 받지 못한다.
 
 ## 다음에 할 것
 
@@ -80,7 +81,6 @@
 키 저장 고침(#172), 닉네임으로 찾는 속도(#173), 키 없이 여는 탭 넓히기(#175)를 웹과 앞단에 함께 배포했다(2026-12-31). 배포 전에 새로 여는 여덟 답을 실제 키로 받아 `ocid` 와 계정 식별자가 없는 것을 봤다. 배포한 주소에서 키 없이 개요, 세팅, 만료, 일정의 보스컷, 소식이 나오고 스킬에는 키가 필요하다고 나오는 것을 PC 폭에서 봤다. 닉네임으로 찾아 개요까지 1.2초 걸렸다(한 번 잼. 그 닉네임의 `ocid` 는 서버가 이미 받아 둔 것이었다).
 
 1. 키를 저장하고 창을 닫았다 다시 열어 키가 남는지 배포한 주소에서 본다(#172). 실제 키가 있어야 해서 사용자가 본다
-2. 데스크톱의 첫 화면과 키 없이 여는 범위를 웹에 맞춘다
 
 `e2e.mjs` 1,723건을 빠른 서버와 늦춘 중계(응답마다 150ms)에서 처음부터 끝까지 돌렸다(2026-12-31, 윈도우의 Edge). 전에 Mac 에서 실패한 6건은 두 쪽 모두 통과했다. 남은 실패는 8건이고, 이번 변경이 없는 `main` 에서도 이 PC 로는 똑같이 실패한다. 모두 폭 320~360 이거나 글자를 키운 화면이라 윈도우의 글꼴 폭 때문으로 보이지만 확인하지 않았다.
 
@@ -103,6 +103,11 @@
 장비 프리셋은 데스크톱처럼 셋을 견줘 보이려고 그대로 보낸다. 대신 장비 탭을 열 때만 받는다.
 
 **데스크톱 (앱 쪽)**
+
+키 없이 닉네임으로 보는 길을 넣었다(2027-01-01). 지어낸 응답으로 시험하고 화면을 봤다. 앱에서 배포한 서버를 실제로 불러 보지는 않았고, 아직 릴리스하지 않았다.
+
+- 릴리스하기 전에 GitHub 의 비밀값 `LOOKUP_ADDRESS` 에 서버 주소를 넣는다. 없으면 릴리스한 앱은 전처럼 키 화면부터 나온다
+- 주소를 넣어 묶은 앱으로 닉네임 찾기, 소식, 키를 넣은 뒤 캐릭터가 이어지는지 본다
 
 1. 무기의 소울 잠재능력과 어센틱 스펙트럼은 명세만 보고 읽게 했다(2026-12-25). 실제 값이 처음 오면 장비 상세와 기록 탭의 심볼 줄을 원문과 견준다
 

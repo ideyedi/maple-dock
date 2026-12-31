@@ -639,10 +639,9 @@ public class CharacterModelTests : StoreTests
         {
             await model.SelectPageCommand.ExecuteAsync(page);
         }
-        Assert.Equal("일정은 API 키를 발급받은 계정의 캐릭터만 볼 수 있습니다", Assert.IsType<Guide>(model.PageContent).Text);
-        Assert.Equal("", model.Subtitle);
+        // 받아 둔 일정이 있어도 보스컷만 보인다.
+        Assert.True(Assert.IsType<SchedulerModel>(model.PageContent).IsCutOnly);
         await model.RefreshOldScheduleAsync();
-        Assert.False(model.RefreshCommand.CanExecute(null));
         Assert.DoesNotContain("character-state", Calls(server));
 
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
@@ -653,7 +652,7 @@ public class CharacterModelTests : StoreTests
         // 계정을 불러와 그 계정의 캐릭터로 밝혀지면 받는다.
         model.IsManual = false;
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
-        Assert.IsType<SchedulerModel>(model.PageContent);
+        Assert.False(Assert.IsType<SchedulerModel>(model.PageContent).IsCutOnly);
     }
 
     [AvaloniaFact]
@@ -664,9 +663,9 @@ public class CharacterModelTests : StoreTests
         model.IsManual = true;
         await model.OpenAsync();
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
-        Assert.IsType<Guide>(model.PageContent);
+        Assert.True(Assert.IsType<SchedulerModel>(model.PageContent).IsCutOnly);
         model.IsManual = false;
-        await Until(() => model.PageContent is SchedulerModel);
+        await Until(() => model.PageContent is SchedulerModel { IsCutOnly: false });
         Assert.Single(Calls(server), "character-state");
     }
 

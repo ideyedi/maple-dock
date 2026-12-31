@@ -504,7 +504,7 @@ public class WindowTests : StoreTests
             new(new Union(8500, "시험 그랜드 마스터 유니온"), at),
             new(new UnionRaider(new UnionPresets([Preset(1, false), Preset(2, true)], "비어 온 프리셋: 3번"), [longName]), at),
             new(new UnionArtifact(new UnionPresets([], null), 3), at), null);
-        var view = new LoadoutView { DataContext = new LoadoutModel(new Loadout(null, null, null), union, new RelayCommand(() => { })) };
+        var view = new LoadoutView { DataContext = new LoadoutModel(new Loadout(null, null, null), union, new RelayCommand(() => { }), new RelayCommand(() => { })) };
         var window = new Window { Width = width, Height = 700, Content = view };
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -528,7 +528,7 @@ public class WindowTests : StoreTests
     {
         var received = new TaskCompletionSource();
         var command = new AsyncRelayCommand(() => received.Task);
-        var view = new LoadoutView { DataContext = new LoadoutModel(new Loadout(null, null, null), new UnionCheck(null, null, null, null), command) };
+        var view = new LoadoutView { DataContext = new LoadoutModel(new Loadout(null, null, null), new UnionCheck(null, null, null, null), command, command) };
         var other = new Button();
         var window = new Window { Width = 1000, Height = 700, Content = new StackPanel { Children = { other, view } } };
         FocusKeeper.Attach(window);
@@ -553,7 +553,7 @@ public class WindowTests : StoreTests
     public void 세팅의_상승량은_좁으면_스탯_이름_아래에_쓴다(double width, int column, int row)
     {
         var stats = new HyperStatPreset(1, true, [new HyperStatLevel("보스 몬스터 데미지", 10, "보스 몬스터 데미지 35% 증가")], 5);
-        var view = new LoadoutView { DataContext = new LoadoutModel(new Loadout(new HyperStat(1, [stats]), null, null), new UnionCheck(null, null, null, null), new RelayCommand(() => { })) };
+        var view = new LoadoutView { DataContext = new LoadoutModel(new Loadout(new HyperStat(1, [stats]), null, null), new UnionCheck(null, null, null, null), new RelayCommand(() => { }), new RelayCommand(() => { })) };
         var window = new Window { Width = width, Height = 700, Content = view };
         window.Show();
         Dispatcher.UIThread.RunJobs();

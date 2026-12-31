@@ -40,7 +40,44 @@ internal sealed partial class CharacterLibrary(ApiAccess access, SnapshotStore s
         var list = Endpoint.CharacterList.Decode(await client.GetAsync(Endpoint.CharacterList));
         await store.ReplaceAccountCharactersAsync([.. list.Accounts.SelectMany(account => account.Characters).Select(SavedCharacter.From)]);
         (IsAccountEmpty, IsAccountFailed) = (list.Accounts.All(account => account.Characters.Count == 0), false);
+        await UnsealAsync(client);
     });
+
+    /// <summary>키 없이 추가한 캐릭터의 ocid 는 우리 서버만 안다. 내 키가 있으면 닉네임으로 다시 찾아 바꾼다. 찾지 못한 것은 두었다가 다음에 다시 찾는다.</summary>
+    public Task UnsealAsync() => Characters.Any(character => KeylessLookup.IsSealed(character.Ocid)) && access.Client is { } client
+        ? Perform(() => UnsealAsync(client))
+        : Task.CompletedTask;
+
+    /// <summary>ocid 를 바꿨다. 목록을 새로 읽기 바로 전에 부른다.</summary>
+    public event Action<IReadOnlyDictionary<string, string>>? Renamed;
+
+    private async Task UnsealAsync(OpenApiClient client)
+    {
+        var listed = await store.CharactersAsync();
+        var renamed = new Dictionary<string, string>();
+        try
+        {
+            foreach (var character in listed.Where(character => KeylessLookup.IsSealed(character.Ocid)))
+            {
+                try
+                {
+                    // 계정의 캐릭터를 닉네임으로도 추가했으면 넥슨에 묻지 않는다.
+                    var ocid = listed.FirstOrDefault(other => !KeylessLookup.IsSealed(other.Ocid) && (other.Name, other.World) == (character.Name, character.World))?.Ocid
+                        ?? await FindAsync(client, character.Name);
+                    await store.RenameCharacterAsync(character.Ocid, ocid);
+                    renamed[character.Ocid] = ocid;
+                }
+                catch (Exception error) when (SnapshotLoader.IsLimitedToCharacter(error))
+                {
+                    // 이름을 바꿨거나 사라진 캐릭터다. 나머지를 마저 찾는다.
+                }
+            }
+        }
+        finally
+        {
+            if (renamed.Count > 0) Renamed?.Invoke(renamed);
+        }
+    }
 
     /// <summary>닉네임으로 찾아 목록에 넣고 ocid 를 돌려준다. 실패하면 null. 목록에 같은 이름이 하나뿐이면 넥슨에 묻지 않는다.</summary>
     public async Task<string?> AddAsync(string name)
@@ -48,7 +85,7 @@ internal sealed partial class CharacterLibrary(ApiAccess access, SnapshotStore s
         string? added = null;
         await Perform(async () =>
         {
-            if (access.Client is not { } client) return;
+            if (access.Viewer is not { } client) return;
             var ocid = Characters.Where(character => character.Name == name).Take(2).ToList() is [var listed] ? listed.Ocid : await FindAsync(client, name);
             // 이미 계정 캐릭터로 있으면 그대로 두고, 숨겨 두었으면 다시 보인다.
             await store.SetHiddenAsync(false, ocid);

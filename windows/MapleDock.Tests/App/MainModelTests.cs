@@ -86,7 +86,7 @@ public class MainModelTests : StoreTests
         await app.Main.ToggleListedCommand.ExecuteAsync(app.Row("시험하나"));
         app.Main.Selected = app.Row("시험둘");
         await app.Main.ToggleListedCommand.ExecuteAsync(app.Row("시험둘"));
-        Assert.Equal("API 키를 넣어 주세요", Assert.IsType<Guide>(app.Main.Detail).Title);
+        Assert.Equal("내 API 키가 필요합니다", Assert.IsType<Guide>(app.Main.Detail).Title);
 
         static async Task Delete(TestApp app)
         {

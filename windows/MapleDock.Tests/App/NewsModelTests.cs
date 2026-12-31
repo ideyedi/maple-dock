@@ -174,7 +174,7 @@ public class NewsModelTests : StoreTests
         app.Main.Selected = app.PageRow(Destination.Settings);
         await app.Access.DeleteKeyAsync();
         await model.LoadAsync();
-        Assert.Equal("API 키를 넣어 주세요", model.EmptyGuide!.Title);
+        Assert.Equal("내 API 키가 필요합니다", model.EmptyGuide!.Title);
         Assert.False(model.RefreshCommand.CanExecute(null));
         Assert.Equal(3, Called(server).Count);
     }

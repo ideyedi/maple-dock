@@ -22,7 +22,7 @@ internal sealed class OcidSeal
         var secret = HKDF.DeriveKey(HashAlgorithmName.SHA256, Encoding.UTF8.GetBytes(key.Value), 2 * KeySize + IdSize, info: "maple-dock ocid"u8.ToArray());
         (nonceKey, sealKey) = (secret[..KeySize], secret[KeySize..(2 * KeySize)]);
         Id = Convert.ToHexStringLower(secret.AsSpan(2 * KeySize));
-        prefix = $"sealed.{Id}.";
+        prefix = $"{KeylessLookup.SealedPrefix}{Id}.";
     }
 
     /// <summary>어느 키로 봉했는지 가리는 이름. 첫 화면의 data-lookup 에 적어, 키를 바꾸면 브라우저가 앞서 받은 것을 버리고 닉네임으로 다시 찾게 한다(nexon.js 의 isUsable). 키로 되돌릴 수 없다.</summary>

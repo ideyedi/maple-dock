@@ -111,9 +111,10 @@ internal sealed class FakeBrowsers(FakeBrowser? browser = null) : IAuctionBrowse
 /// <summary>가짜 키와 가짜 서버로 조립한 앱.</summary>
 internal sealed class TestApp
 {
-    public TestApp(SnapshotStore store, MemoryKeyStore keys, StubTransport server, AppSettings? settings = null, UpdateModel? update = null, ErrorNotice? errors = null)
+    public TestApp(SnapshotStore store, MemoryKeyStore keys, StubTransport server, AppSettings? settings = null, UpdateModel? update = null, ErrorNotice? errors = null, StubTransport? lookup = null)
     {
-        Access = new ApiAccess(keys, new MemoryUsageStore(), settings ?? new AppSettings(), (key, limiter) => new OpenApiClient(key, limiter, server) { RetryWaits = [TimeSpan.Zero, TimeSpan.Zero] });
+        Access = new ApiAccess(keys, new MemoryUsageStore(), settings ?? new AppSettings(), (key, limiter) => new OpenApiClient(key, limiter, server) { RetryWaits = [TimeSpan.Zero, TimeSpan.Zero] },
+            lookup is null ? null : () => new OpenApiClient(new Uri("https://lookup.test/"), store.NameOfAsync, lookup));
         Library = new CharacterLibrary(Access, store);
         Main = new MainModel(Access, store, Library, settings ?? new AppSettings(), new AuctionModel(new FakeBrowsers()),
             update ?? NoUpdate(), errors: errors);
@@ -131,6 +132,34 @@ internal sealed class TestApp
     public CharacterItem Row(string name) => Main.Items.Single(item => item.Character.Name == name);
 
     public SidebarItem PageRow(Destination destination) => Main.Pages.Single(item => item.Destination == destination);
+}
+
+/// <summary>키 없이 볼 때 거치는 우리 서버. 닉네임으로 찾으면 봉한 ocid 를 주고, 봉하지 않은 것과 표에 없는 것은 거절한다.</summary>
+internal static class LookupServer
+{
+    public static StubTransport Fixtures() => new(Answer);
+
+    public static (int, string) Answer(Uri address)
+    {
+        var path = address.AbsolutePath["/nexon/".Length..];
+        if (!KeylessLookup.Queries.ContainsKey(path)) return (404, Error("LOOKUP_NOT_ALLOWED", "내 API 키가 있어야 볼 수 있습니다."));
+        if (path == "id") return (200, $$"""{"ocid": "{{Sealed(address.Query("character_name")!)}}" }""");
+        var nexon = new Uri($"https://nexon.test/v1/{path}");
+        if (path.StartsWith("notice", StringComparison.Ordinal)) return (200, ScreenCaptures.Sample(nexon)!);
+        var ocid = address.Query("ocid")!;
+        if (!ocid.StartsWith("sealed.1.", StringComparison.Ordinal)) return (400, Error("LOOKUP_OUTDATED", "캐릭터를 다시 찾아야 합니다."));
+        if (path != "character/basic") return ScreenCaptures.Sample(nexon) is { } sample ? (200, sample) : Server.Answer(nexon);
+        var name = System.Text.Encoding.UTF8.GetString(Convert.FromHexString(ocid["sealed.1.".Length..]));
+        // 계정의 캐릭터를 닉네임으로 찾은 것이다. 넥슨이 주는 것과 같아야 한다.
+        if (name == "시험하나") return Server.Answer(new Uri("https://nexon.test/v1/character/basic?ocid=ocid-1"));
+        var basic = System.Text.Json.Nodes.JsonNode.Parse(Stub.FixtureText("basic"))!;
+        basic["character_name"] = name;
+        return (200, basic.ToJsonString());
+    }
+
+    public static string Sealed(string name) => "sealed.1." + Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(name));
+
+    public static string Error(string name, string message) => $$"""{"error":{"name":"{{name}}","message":"{{message}}" } }""";
 }
 
 internal static class Server

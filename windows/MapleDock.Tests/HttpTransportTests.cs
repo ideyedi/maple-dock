@@ -42,7 +42,8 @@ public sealed class HttpTransportTests : IDisposable
     private async Task<(int Status, byte[] Body)> Send(string path)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, root + path);
-        return await new HttpTransport().SendAsync(request, TestContext.Current.CancellationToken);
+        var (status, body, _) = await new HttpTransport().SendAsync(request, TestContext.Current.CancellationToken);
+        return (status, body);
     }
 
     private async Task ServeAsync()

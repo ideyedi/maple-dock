@@ -93,10 +93,10 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
         CharacterResource<T> resource, string ocid, CancellationToken cancellation = default, CallPriority priority = CallPriority.UserInitiated, bool keepsContent = false)
     {
         var endpoint = Endpoint.Character(resource, ocid);
-        var body = await client.GetAsync(endpoint, priority, cancellation).ConfigureAwait(false);
+        var (body, at) = await client.ReceiveAsync(endpoint, priority, cancellation).ConfigureAwait(false);
         var isEmpty = resource.IsEmpty(endpoint.Decode(body));
         if (keepsContent && isEmpty && await store.HasContentAsync(resource, ocid).ConfigureAwait(false)) return;
-        await store.SaveLatestAsync(body, resource, ocid, DateTimeOffset.UtcNow).ConfigureAwait(false);
+        await store.SaveLatestAsync(body, resource, ocid, at).ConfigureAwait(false);
     }
 
     /// <summary>그날의 기록을 저장소에 채운다. 이미 있으면 부르지 않고, 같은 기록을 받는 중이면 그 결과를 함께 기다린다.</summary>

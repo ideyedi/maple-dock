@@ -65,7 +65,10 @@
     </Grid>
     <Border DockPanel.Dock="Top" Classes="banner" CornerRadius="8" Margin="16,8,16,0"
             IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <TextBlock FontSize="13" Text="{Binding Notice}" TextWrapping="Wrap" />
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <TextBlock FontSize="13" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="{x:Static shared:Guide.AskKeyText}" Command="{Binding AskKeyCommand}" IsVisible="{Binding NoticeAsksKey}" VerticalAlignment="Center" />
+      </Grid>
     </Border>
     <Panel>
       <ContentControl Content="{Binding EmptyGuide}" />
