@@ -26,8 +26,8 @@ commit=$(git rev-parse --short HEAD)
 failed=$(gh run list --commit "$(git rev-parse HEAD)" --json name,conclusion --jq '[.[] | select(.conclusion == "failure") | .name] | join(", ")') \
     || fail "GitHub 의 시험 결과를 읽지 못했습니다."
 [[ -z $failed ]] || fail "이 커밋에서 실패한 시험이 있습니다: $failed"
-# 웹 시험은 웹이 바뀐 커밋에서만 돈다. 그 뒤에 문서만 병합했으면 위에서는 보이지 않는다.
-web=$(gh run list --workflow web --branch main --event push --json conclusion,headSha --jq 'map(select(.conclusion != "cancelled"))[0] | select(.conclusion == "failure") | .headSha[:7]') \
+# 시험은 손으로 돌린다. 앞의 커밋에서 돌려 실패했으면 위에서는 보이지 않는다.
+web=$(gh run list --workflow web --branch main --json conclusion,headSha --jq 'map(select(.conclusion != "cancelled"))[0] | select(.conclusion == "failure") | .headSha[:7]') \
     || fail "GitHub 의 웹 시험 결과를 읽지 못했습니다."
 [[ -z $web ]] || fail "main 에서 마지막으로 돈 웹 시험이 실패했습니다: $web"
 

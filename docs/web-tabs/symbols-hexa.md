@@ -263,7 +263,6 @@ return new RazorComponentResult<HexaPage>(new
 | `Gauge.razor` | `IsMaxed` |
 | `MapleDock.Web.csproj` | `Compile Include` 에 `Hexa/SymbolsModel.cs`, `DesktopAsset` 에 `Menu/symbols.png` 와 `Menu/hexa.png` |
 | `web/Dockerfile.dockerignore` | `!windows/MapleDock.App/Hexa/SymbolsModel.cs` |
-| `.github/workflows/web.yml` | `paths` 두 곳에 `windows/MapleDock.App/Hexa/SymbolsModel.cs` |
 
 ```js
     symbols: { calls: ["symbol-equipment"] },

@@ -103,11 +103,3 @@ for (const [path, mark, places] of PORTED) {
 }
 
 test("줄 끝이 달라도 같게 센다", () => assert.equal(markOf("가\r\n나\r\n"), markOf("가\n나\n")));
-
-test("옮겨 적은 파일만 바뀌어도 web.yml 이 돈다", () => {
-    const lines = read(".github/workflows/web.yml").split(/\r?\n/).map(line => line.trim());
-    for (const [path] of PORTED) {
-        const covering = path.startsWith("windows/MapleDock.Core/") ? "windows/MapleDock.Core/**" : path;
-        assert.equal(lines.filter(line => line === `- "${covering}"`).length, 2, `web.yml 의 pull_request 와 push 의 paths 에 모두 "${covering}" 를 넣으세요.`);
-    }
-});

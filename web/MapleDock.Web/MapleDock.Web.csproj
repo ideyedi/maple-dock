@@ -15,7 +15,7 @@
     <InternalsVisibleTo Include="MapleDock.Web.Tests" />
   </ItemGroup>
 
-  <!-- 데스크톱의 규칙, 그림, 서체를 복사하지 않고 그대로 쓴다. 더하거나 빼면 Dockerfile.dockerignore 와 web.yml 도 고친다. -->
+  <!-- 데스크톱의 규칙, 그림, 서체를 복사하지 않고 그대로 쓴다. 더하거나 빼면 Dockerfile.dockerignore 도 고친다. -->
   <PropertyGroup>
     <RepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</RepositoryRoot>
     <DesktopAssets>$(RepositoryRoot)windows/MapleDock.App/Assets/</DesktopAssets>

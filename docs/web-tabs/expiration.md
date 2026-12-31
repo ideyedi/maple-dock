@@ -180,7 +180,7 @@ export function watchKinds(content, picks) {
 
 **`Home.razor`** `Pages` 의 기록과 일정 사이(아직 없으면 그 차례의 자리)에 만료(문구는 [common.md](common.md) 4절의 표)를 더한다. 만료 탭의 버튼 끝에 `hidden` 인 배지를 둔다.
 
-**`MapleDock.Web.csproj`** `DesktopAsset` 에 `Menu/expiration.png` 를 더한다. `Assets` 는 폴더째 들어가 있어 `Dockerfile.dockerignore` 와 `web.yml` 은 그대로다.
+**`MapleDock.Web.csproj`** `DesktopAsset` 에 `Menu/expiration.png` 를 더한다. `Assets` 는 폴더째 들어가 있어 `Dockerfile.dockerignore` 는 그대로다.
 
 **문서** [design.md](../design.md) 의 웹 절에서 "탭은 개요와 장비뿐이다"를 고친다.
 
