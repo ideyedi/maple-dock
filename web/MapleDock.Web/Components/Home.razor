@@ -62,13 +62,26 @@
             <p>이미지 출처: 넥슨 · 비공식 서비스 · <a href="notices" title="서체·아이콘·보스 표 고지">고지</a></p>
         </footer>
     </aside>
+    @* 키 없이 보다가 내 키를 넣을 때와 저장한 키가 거절됐을 때. 까닭은 app.js 가 누른 버튼의 data-needs-key 에서 옮긴다.
+       키 화면과 같은 글이 많아 그 가까이에 둔다. 멀면 압축할 때 되풀이로 치지 않아 첫 화면이 0.6KB 는다. *@
+    <dialog id="key-dialog" aria-labelledby="key-dialog-title" aria-describedby="key-dialog-reason">
+        <h2 id="key-dialog-title" class="maple">내 API 키 넣기</h2>
+        <p id="key-dialog-reason" class="secondary"></p>
+        <KeyForm Id="dialog-key" />
+        <div class="dialog-actions">
+            <button type="button" id="close-key-dialog">닫기</button>
+        </div>
+    </dialog>
     <main>
         <section id="key-setup" aria-labelledby="key-title">
             <div class="key-column">
-                @* 서버에 기본 키가 있을 때만(body 의 data-lookup) app.css 가 보인다. *@
+                <div>
+                    <h2 id="key-title" class="maple"><span class="key-only">API 키를 넣어 주세요</span><span class="lookup-only">닉네임으로 캐릭터 보기</span></h2>
+                    <p class="secondary key-only">키를 발급받은 넥슨 계정의 캐릭터를 불러옵니다</p>
+                    <p class="secondary lookup-only">스탯, 장비, 심볼, HEXA를 봅니다</p>
+                </div>
+                @* 서버에 기본 키가 있으면(body 의 data-lookup) 닉네임 칸을, 없으면 키를 넣는 칸을 app.css 가 보인다. *@
                 <div class="lookup lookup-only">
-                    <h2 class="maple">닉네임으로 캐릭터 보기</h2>
-                    <p class="secondary">API 키 없이 스탯, 장비, 심볼, HEXA를 봅니다</p>
                     <form id="lookup-form">
                         <div class="key-row">
                             <input class="field" placeholder="캐릭터 닉네임" aria-label="캐릭터 닉네임" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
@@ -78,25 +91,8 @@
                     </form>
                     <p class="muted">닉네임과 캐릭터 정보는 우리 서버를 거치고, 10분까지 메모리에만 둡니다.</p>
                 </div>
-                <div>
-                    <h2 id="key-title" class="maple"><span class="key-only">API 키를 넣어 주세요</span><span class="lookup-only">내 API 키 넣기</span></h2>
-                    <p class="secondary key-only">키를 발급받은 넥슨 계정의 캐릭터를 불러옵니다</p>
-                    <p class="secondary lookup-only">계정의 캐릭터를 모두 불러오고 스킬, 세팅, 성장, 일정, 주간 보스도 봅니다</p>
-                </div>
-                <ol>
-                    <li>넥슨 Open API에 로그인합니다<a class="button" href="@CreateKey" target="_blank" rel="noopener noreferrer">키 발급받기</a></li>
-                    <li>애플리케이션 등록에서 메이플스토리를 고르고, 타입은 개발 단계로 둡니다</li>
-                    <li>등록하면 키가 발급됩니다. 내 애플리케이션의 상세 페이지에서 복사합니다</li>
-                    <li>아래에 붙여 넣고 저장합니다</li>
-                </ol>
-                <KeyForm Id="key">
-                    <details>
-                        <summary>저장하는 것 자세히</summary>
-                        <p class="muted">키는 다음에 열 때 그대로 씁니다. 날짜별 기록(30일까지)과 캐릭터 그림 주소(창을 닫을 때까지)도 이 브라우저에만 두고, 키를 지우면 함께 지웁니다. 캐릭터 정보는 화면을 그릴 때만 서버를 거치고 저장하지 않습니다.</p>
-                        <p class="muted lookup-only">키 없이 볼 때는 우리 서버가 넥슨을 대신 부르고, 받은 것을 10분까지 메모리에 둡니다. 추가한 캐릭터, 즐겨찾기, 허수딜 기록은 이 브라우저에만 두고, 도구의 저장한 것 지우기를 누르면 모두 지웁니다.</p>
-                        <p class="muted">데스크톱 앱과 함께 쓰면 애플리케이션을 따로 등록해 주세요. 호출 한도는 애플리케이션마다 합쳐서 셉니다.</p>
-                    </details>
-                </KeyForm>
+                <button type="button" id="open-key" class="lookup-only" data-needs-key="계정의 캐릭터를 모두 불러오고 스킬, 세팅, 성장, 일정, 주간 보스도 봅니다.">내 API 키 넣기</button>
+                <KeyForm Id="key" />
                 <noscript><p class="error">이 화면은 자바스크립트가 켜져 있어야 쓸 수 있습니다.</p></noscript>
             </div>
         </section>
@@ -123,7 +119,10 @@
                 </div>
                 <button type="button" id="refresh" class="ghost"><LineIcon Name="RefreshIcon" /><span>새로고침</span></button>
             </div>
-            <p id="notice" role="alert" hidden></p>
+            <div id="notice-box">
+                <p id="notice" role="alert" hidden></p>
+                <button type="button" id="notice-key" class="lookup-only" data-needs-key="내 API 키를 넣으면 함께 쓰는 한도와 상관없이 볼 수 있습니다." hidden>API 키 넣기</button>
+            </div>
             @* 기록에서 이날 보기를 누르면 개요와 장비 대신 그날의 것을 보인다. 날짜는 character.js 가, 갈 날은 day.js 가 적는다. *@
             <div id="day-bar" role="group" aria-label="지난 기록" hidden>
                 <button type="button" class="ghost icon" title="앞 기록" aria-label="앞 기록" data-day="" disabled><LineIcon Name="ChevronLeftIcon" /></button>
@@ -158,16 +157,6 @@
         <DummyDamagePage />
         <EnhancementPage />
     </main>
-    @* 키 없이 보다가 내 키가 있어야 되는 것을 눌렀을 때. 까닭은 app.js 가 누른 버튼의 data-needs-key 에서 옮긴다. *@
-    <dialog id="key-dialog" aria-labelledby="key-dialog-title" aria-describedby="key-dialog-reason">
-        <h2 id="key-dialog-title" class="maple">내 API 키 넣기</h2>
-        <p id="key-dialog-reason" class="secondary"></p>
-        <KeyForm Id="dialog-key" />
-        <div class="dialog-actions">
-            <a class="button" href="@CreateKey" target="_blank" rel="noopener noreferrer">키 발급받기</a>
-            <button type="button" id="close-key-dialog">닫기</button>
-        </div>
-    </dialog>
 </body>
 </html>
 
@@ -179,8 +168,6 @@
     /// <summary>서버에 기본 키가 있어 키 없이도 닉네임으로 볼 수 있으면 그 키의 이름(OcidSeal.cs). 없으면 null.</summary>
     [Parameter]
     public string? LookupId { get; set; }
-
-    private const string CreateKey = "https://openapi.nexon.com/ko/my-application/create-app/";
 
     private const string Description = "NEXON Open API 키로 메이플스토리 캐릭터의 스탯, 장비, 스킬, 심볼, HEXA, 세팅, 성장, 날짜별 기록, 만료일, 일정과 여러 캐릭터의 주간 보스, 계정의 강화 통계, 홈페이지의 소식을 보고 매물 추옵을 계산하고 허수딜을 적어 둡니다.";
 

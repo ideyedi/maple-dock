@@ -31,6 +31,8 @@ const OVER_LIMIT = "OPENAPI00007";
 const UNKNOWN_ID = "OPENAPI00003";
 /** 부른 자료만 없는 오류. 다른 자료는 이어서 받을 수 있다. */
 const LIMITED = ["OPENAPI00004", "OPENAPI00009"];
+/** 우리 서버의 답 가운데 글이 내 API 키를 넣으라고 하는 것(Lookup.cs). */
+const KEY_ADVISED = ["VISITOR_LIMIT", "SHARED_LIMIT", "LOOKUP_UNAVAILABLE", "LOOKUP_NOT_ALLOWED"];
 const NEXON_ERRORS = {
     [UNKNOWN_ID]: "캐릭터를 찾지 못했습니다.",
     OPENAPI00004: "캐릭터를 찾지 못했습니다.",
@@ -55,9 +57,9 @@ let timer;
 let alarm;
 let lastTicket = 0;
 
-/** 화면에 그대로 보여도 되는 문구만 담는다. isLimited 는 그 자료만의 오류, isAbsent 는 그 가운데 자료가 없는 것, isDailyLimit 은 우리가 세어 멈춘 것, isTransient 는 곧 풀릴 수 있는 것, isUnknownId 는 넥슨이 모르는 캐릭터, isOutdated 는 새로고침해야 풀리는 것이다. */
+/** 화면에 그대로 보여도 되는 문구만 담는다. isLimited 는 그 자료만의 오류, isAbsent 는 그 가운데 자료가 없는 것, isDailyLimit 은 우리가 세어 멈춘 것, isTransient 는 곧 풀릴 수 있는 것, isUnknownId 는 넥슨이 모르는 캐릭터, isOutdated 는 새로고침해야 풀리는 것, isKeyAdvised 는 글이 내 API 키를 넣으라고 하는 것이다. */
 export class Failure extends Error {
-    constructor(message, { isOffline = false, isKeyRejected = false, isOverLimit = false, isLimited = false, isAbsent = false, isDailyLimit = false, isTransient = false, isUnknownId = false, isOutdated = false } = {}) {
+    constructor(message, { isOffline = false, isKeyRejected = false, isOverLimit = false, isLimited = false, isAbsent = false, isDailyLimit = false, isTransient = false, isUnknownId = false, isOutdated = false, isKeyAdvised = false } = {}) {
         super(message);
         this.isOffline = isOffline;
         this.isKeyRejected = isKeyRejected;
@@ -68,6 +70,7 @@ export class Failure extends Error {
         this.isTransient = isTransient;
         this.isUnknownId = isUnknownId;
         this.isOutdated = isOutdated;
+        this.isKeyAdvised = isKeyAdvised;
     }
 }
 
@@ -401,7 +404,7 @@ async function callOnce(path, signal) {
 
     const received = json?.error?.name;
     // 우리 서버가 대신 부르지 않은 까닭은 서버가 적은 글을 그대로 보인다. 바로 다시 불러도 같다.
-    if (isLookup && received && !received.startsWith("OPENAPI")) throw new Failure(json.error.message);
+    if (isLookup && received && !received.startsWith("OPENAPI")) throw new Failure(json.error.message, { isKeyAdvised: KEY_ADVISED.includes(received) });
     // 창을 열어 둔 사이에 기본 키를 뺐다. 새로 열면 키 화면이 나온다.
     if (isLookup && response.status === 404 && !received) throw outdated();
     // 아는 코드가 없는 429 도 호출량 초과다.

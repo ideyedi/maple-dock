@@ -592,6 +592,7 @@ function update() {
     }
     notice.hidden = !error && !brief;
     notice.textContent = error ? messageOf(error) : brief?.text ?? "";
+    element("notice-key").hidden = !error?.isKeyAdvised;
     // 배너와 경험치 바에 쓰여, 없으면 다른 것을 받았어도 보일 것이 없다.
     const hasNothing = !("basic" in responses);
     // 기본 정보는 왔는데 날짜별 기록을 읽거나 그리지 못했다. 없는 것이 아니므로 오류만 보인다.
