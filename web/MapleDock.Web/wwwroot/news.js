@@ -1,6 +1,6 @@
 // 소식 화면. 열 때만 넥슨에서 셋을 받고, 줄은 서버가 그린다. NewsModel.cs 와 같은 규칙이다.
 import { render } from "./fragments.js";
-import { callNexon, fetchedText, isRecent, koreanDay, messageOf, receiveEach } from "./nexon.js";
+import { fetchNexon, fetchedText, isRecent, koreanDay, messageOf, receiveEach, updateMinutes } from "./nexon.js";
 
 /** 넥슨 주소의 이름. 받는 차례다. */
 const NAMES = ["notice-event", "notice-update", "notice"];
@@ -43,7 +43,7 @@ export function clear() {
 }
 
 refreshButton.addEventListener("click", () => {
-    if (!refreshButton.ariaDisabled) load(notice.dataset.stillRecent);
+    if (!refreshButton.ariaDisabled) load(`받은 지 ${updateMinutes()}분이 안 돼 다시 부르지 않았습니다.`);
 });
 
 /** 창으로 돌아왔을 때 날이 바뀌었거나 그리지 못한 것이 있으면 받아 둔 것으로 다시 그린다. 게임 창에서 오면 focus 만, 휴대폰에서는 visibilitychange 만 올 수 있어 둘 다 듣는다. */
@@ -65,7 +65,7 @@ async function recount() {
 window.addEventListener("focus", recount);
 document.addEventListener("visibilitychange", recount);
 
-/** 받은 지 15분이 지난 것만 다시 받는다. 부를 것이 없으면 still 을 알리고, 날이 바뀌었거나 그리지 못한 것이 있을 때만 다시 그린다. */
+/** 받은 지 얼마 안 된 것은 빼고 받는다. 부를 것이 없으면 still 을 알리고, 날이 바뀌었거나 그리지 못한 것이 있을 때만 다시 그린다. */
 async function load(still) {
     const wanted = NAMES.filter(name => !isRecent(answers[name]?.time));
     tell(wanted.length === 0 ? still : "");
@@ -75,7 +75,7 @@ async function load(still) {
     const mine = fetching = new AbortController();
     update();
     try {
-        const { received, failure } = await receiveEach(wanted, (name, stopping) => callNexon(name, mine.signal, { stopping }));
+        const { received, failure } = await receiveEach(wanted, (name, stopping) => fetchNexon(name, mine.signal, { stopping }));
         if (fetching !== mine) return;
         if (failure?.isKeyRejected) {
             handlers.onRejectedKey(failure.message);
@@ -84,7 +84,7 @@ async function load(still) {
         const isUnreadable = await draw(received, mine.signal);
         if (fetching !== mine) return;
         // 한 종류만의 오류는 카드에 드러난다. 까닭의 문구는 캐릭터를 부를 때의 것이라 쓰지 않는다.
-        if (failure) tell(failure.isLimited ? notice.dataset.partlyFailed : messageOf(failure));
+        if (failure) tell(failure.isLimited ? notice.dataset.partlyFailed : messageOf(failure), failure.isKeyAdvised);
         else if (isUnreadable) tell(notice.dataset.partlyFailed);
     } catch (error) {
         if (fetching === mine) tell(messageOf(error));
@@ -99,10 +99,8 @@ async function load(still) {
 /** 새로 받은 것을 더해 그린다. 풀리지 않는 것이 있으면 참이고, 그것은 앞서 받은 것으로 되돌린다. */
 async function draw(received, signal) {
     const [before, drawnBefore] = [answers, drawnOn];
-    const time = Date.now();
     drawnOn = undefined;
-    answers = { ...before };
-    for (const [name, body] of Object.entries(received)) answers[name] = { body, time };
+    answers = { ...before, ...received };
     let content;
     try {
         content = await render("news", bodies(), signal);
@@ -132,9 +130,10 @@ async function draw(received, signal) {
 /** 넥슨이 준 글을 그대로 이어 붙인다. */
 const bodies = () => `{${Object.entries(answers).map(([name, { body }]) => `"${name}":${body}`).join()}}`;
 
-function tell(text) {
+function tell(text, isKeyAdvised = false) {
     notice.textContent = text;
     notice.hidden = text === "";
+    element("news-key").hidden = !isKeyAdvised;
 }
 
 function update() {

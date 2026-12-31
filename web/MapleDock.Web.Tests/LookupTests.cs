@@ -214,21 +214,22 @@ public sealed class LookupTests : IAsyncLifetime
 
     /// <summary>한 명을 다 여는 데 이만큼이고, 이것이 기본 키로 부를 수 있는 모두다. 늘면 방문자 한도(LookupLimits.cs)와 docs/design.md 의 기준도 다시 정한다.</summary>
     [Fact]
-    public async Task 기본_키로는_일곱만_부른다()
+    public async Task 기본_키로는_열다섯만_부른다()
     {
-        string[] addresses = [$"id?character_name=a", .. new[] { "basic", "stat", "item-equipment", "symbol-equipment", "hexamatrix", "hexamatrix-stat" }.Select(name => $"character/{name}?ocid={Sealed}")];
+        string[] addresses = [$"id?character_name=a", .. new[] { "basic", "stat", "item-equipment", "symbol-equipment", "hexamatrix", "hexamatrix-stat", "pet-equipment", "cashitem-equipment", "hyper-stat", "ability", "set-effect" }.Select(name => $"character/{name}?ocid={Sealed}")];
+        string[] news = ["notice-event", "notice-update", "notice"];
         var client = Open().CreateClient();
-        foreach (var address in addresses) Assert.Equal(HttpStatusCode.OK, (await Get(client, $"/nexon/{address}")).Response.StatusCode);
-        Assert.Equal(addresses.Select(address => $"/maplestory/v1/{address.Replace(Sealed, Ocid)}"), received.Select(call => call.Address));
-        Assert.Equal(7, addresses.Length);
-        Assert.Equal(4, LookupLimits.VisitorPerMinute / addresses.Length);
-        Assert.Equal(10, LookupLimits.VisitorPerDay / addresses.Length);
+        foreach (var address in addresses.Concat(news)) Assert.Equal(HttpStatusCode.OK, (await Get(client, $"/nexon/{address}")).Response.StatusCode);
+        Assert.Equal(addresses.Concat(news).Select(address => $"/maplestory/v1/{address.Replace(Sealed, Ocid)}"), received.Select(call => call.Address));
+        Assert.Equal(12, addresses.Length);
+        Assert.Equal(2, LookupLimits.VisitorPerMinute / addresses.Length);
+        Assert.Equal(5, LookupLimits.VisitorPerDay / addresses.Length);
     }
 
     /// <summary>웹이 방문자의 키로 부르는 나머지.</summary>
     [Theory]
-    [InlineData("character/skill"), InlineData("character/link-skill"), InlineData("character/hyper-stat"), InlineData("character/ability"), InlineData("character/set-effect"), InlineData("character/pet-equipment"), InlineData("character/cashitem-equipment")]
-    [InlineData("user/union"), InlineData("user/union-raider"), InlineData("user/union-artifact"), InlineData("user/union-champion"), InlineData("notice"), InlineData("notice-update"), InlineData("notice-event"), InlineData("")]
+    [InlineData("character/skill"), InlineData("character/link-skill"), InlineData("notice/detail"), InlineData("notice-event/detail"), InlineData("notice-update/detail"), InlineData("notice-cashshop")]
+    [InlineData("user/union"), InlineData("user/union-raider"), InlineData("user/union-artifact"), InlineData("user/union-champion"), InlineData("")]
     public async Task 자기_키가_있어야_하는_것은_부르지_않는다(string path)
     {
         var client = Open().CreateClient();
@@ -297,7 +298,8 @@ public sealed class LookupTests : IAsyncLifetime
     [Theory]
     [InlineData("/nexon/character/basic"), InlineData("/nexon/character/basic?"), InlineData("/nexon/character/basic?OCID=a")]
     [InlineData("/nexon/character/basic?ocid=a&date=2026-12-01"), InlineData("/nexon/character/basic?ocid=a&Date=2026-12-01"), InlineData("/nexon/character/basic?date=2026-12-01"), InlineData("/nexon/character/basic?ocid=a&x=1")]
-    [InlineData("/nexon/character/basic?ocid=a&ocid=b"), InlineData("/nexon/character/basic?ocid=a&OCID=b")]
+    [InlineData("/nexon/character/basic?ocid=a&ocid=b"), InlineData("/nexon/character/basic?ocid=a&OCID=b"), InlineData("/nexon/character/ability?ocid=a&date=2026-12-01")]
+    [InlineData("/nexon/notice?ocid=a"), InlineData("/nexon/notice?page=2"), InlineData("/nexon/notice-event?date=2026-12-01")]
     [InlineData("/nexon/id"), InlineData("/nexon/id?character_name="), InlineData("/nexon/id?character_name=a%20b"), InlineData("/nexon/id?character_name=a%26b"), InlineData("/nexon/id?character_name=abcdefghijklm"), InlineData("/nexon/id?ocid=a"), InlineData("/nexon/character/basic?character_name=a")]
     public async Task 모르는_쿼리와_형식은_부르지_않는다(string address)
     {

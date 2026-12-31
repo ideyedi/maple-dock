@@ -12,11 +12,13 @@
                 <span class="secondary number">@fetched</span>
             }
         </div>
-        <button type="button" id="fetch-union" class="number" data-loading="@UnionText.Loading">@UnionText.Fetch</button>
+        <button type="button" class="lookup-only" data-action="ask-key">API 키 넣기</button>
+        <button type="button" id="fetch-union" class="number own-key" data-loading="@UnionText.Loading">@UnionText.Fetch</button>
     </div>
     @if (!Union.HasContent)
     {
-        <p class="secondary">@UnionText.NotLoaded</p>
+        <p class="secondary own-key">@UnionText.NotLoaded</p>
+        <p class="secondary lookup-only">유니온은 넥슨을 네 번 더 불러야 해 내 API 키로만 받습니다.</p>
     }
     @if (Union.MissingText is { } missing)
     {

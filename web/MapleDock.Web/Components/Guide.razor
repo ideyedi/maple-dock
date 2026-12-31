@@ -1,4 +1,4 @@
-<section id="@Id" class="guide" hidden="@(Id is not null)">
+<section id="@Id" class="guide @Class" hidden="@(Id is not null)">
     @if (Image is not null)
     {
         <img src="@Image" alt="" width="200" height="200" loading="lazy">
@@ -18,6 +18,9 @@
     /// <summary>스크립트가 보이고 숨길 안내의 이름. 조각 안에 그대로 보일 것이면 null.</summary>
     [Parameter]
     public string? Id { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
 
     [Parameter, EditorRequired]
     public required string Title { get; set; }

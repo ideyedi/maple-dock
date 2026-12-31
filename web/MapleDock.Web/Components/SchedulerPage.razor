@@ -3,7 +3,7 @@
     <CharacterBanner Basic="Basic" />
     @if (IsAdded && Cut is null)
     {
-        <Guide Title="스탯이 없어 보스컷을 계산할 수 없습니다" Text="오래 접속하지 않은 캐릭터는 스탯이 비어 있을 수 있습니다. 일정은 내 계정의 캐릭터만 볼 수 있습니다." />
+        <Guide Title="스탯이 없어 보스컷을 계산할 수 없습니다" Text="오래 접속하지 않은 캐릭터는 스탯이 비어 있을 수 있습니다. 일정은 API 키를 발급받은 계정의 캐릭터만 나옵니다." />
     }
     else if (Scheduler is null)
     {
@@ -20,7 +20,7 @@
             <div class="schedule-top">
                 @if (IsAdded)
                 {
-                    <p class="secondary">내 계정의 캐릭터가 아니라서 일정 없이 보스컷만 보입니다</p>
+                    <p class="secondary">일정은 API 키를 발급받은 계정의 캐릭터만 나와 보스컷만 보입니다</p>
                 }
                 else
                 {
