@@ -653,6 +653,25 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.Equal(imported.Select(module => folder + module).Order(), preloaded.Order());
     }
 
+    /// <summary>캐릭터의 모듈은 character-loader.js 가 이름을 적어 두고 한꺼번에 받는다. 빠지면 앞의 것을 읽은 뒤에야 받고, 처음부터 쓰는 것이나 쓰지 않는 것은 넣지 않는다.</summary>
+    [Fact]
+    public async Task 캐릭터의_모듈을_빠짐없이_한꺼번에_받는다()
+    {
+        var loader = await client.GetStringAsync("/character-loader.js", Cancellation);
+        var listed = Values(Values(loader, "const MODULES = \\[(.*?)\\]").Single(), "\"([^\"]*)\"");
+        var first = Values(await client.GetStringAsync("/", Cancellation), "rel=\"modulepreload\" href=\"[^\"]*/([^\"/]*)[.]js\"");
+        var used = new HashSet<string>();
+        var left = new Stack<string>(["character", "library", "looks"]);
+        while (left.TryPop(out var module))
+        {
+            if (first.Contains(module) || !used.Add(module)) continue;
+            foreach (var name in Values(await client.GetStringAsync($"/{module}.js", Cancellation), "from \"[.]/([^\"]*)[.]js\"")) left.Push(name);
+        }
+        Assert.Equal(used.Order(StringComparer.Ordinal), listed);
+        // 미리 받지 못한 것을 기억해 다시 받지 않는 브라우저가 있다.
+        Assert.DoesNotContain("\"modulepreload\"", loader);
+    }
+
     /// <summary>폴더 이름만 떼고 같은 파일을 준다. 오래 두게 하는 것은 게시한 것에서만 하므로 e2e.mjs 가 본다.</summary>
     [Theory]
     [InlineData("/m/0123456789abcdef/app.js", HttpStatusCode.OK), InlineData("/m/0123456789abcdef/none.js", HttpStatusCode.NotFound), InlineData("/m/0123456789abcdef/app.css", HttpStatusCode.NotFound)]
