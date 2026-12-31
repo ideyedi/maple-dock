@@ -276,6 +276,13 @@ async function sync() {
     }
 }
 
+/** 부르던 것을 끊는다. 끊긴 sync 는 버튼을 되돌리지 않는다. */
+function stopSyncing() {
+    syncing?.abort();
+    syncing = undefined;
+    syncButton.ariaDisabled = null;
+}
+
 /** 목록을 놓은 뒤. 처음이면(isFirst) 보던 자리나 즐겨찾기를 열고, 다시 부른 것이면 보던 화면을 그대로 둔다. */
 function showFilled(isFirst) {
     if (picker.isEmpty()) showNoCharacters();
@@ -340,8 +347,7 @@ async function fillLooks() {
 function forgetKey() {
     // 다른 창에서 지웠으면 키 창이 떠 있을 수 있다.
     keyDialog.close();
-    syncing?.abort();
-    syncing = undefined;
+    stopSyncing();
     removeKey();
     character?.close();
     looks?.forget();
@@ -487,8 +493,7 @@ const dialogForm = watchKeyForm("dialog-key", async () => {
 /** 확인하던 중에 창을 닫았으면 넣은 키를 쓰지 않는다. */
 function dropUnchecked() {
     if (!asking || !hasKey()) return;
-    syncing?.abort();
-    syncing = undefined;
+    stopSyncing();
     dropKey();
     placeAdded();
 }
