@@ -53,6 +53,12 @@ public sealed record BossTable(DateOnly Date, int Minutes, IReadOnlyList<Boss> B
 
     public static BossTable Current => Loaded.Value;
 
+    /// <summary>일정이 오지 않는 캐릭터에 일정 대신 보이는, 표의 보스. 표에는 주간인지 월간인지가 없고, 끝냈는지도 모른다.</summary>
+    public static CharacterScheduler Schedule => BossesOnly.Value;
+
+    private static readonly Lazy<CharacterScheduler> BossesOnly = new(() => new(
+        [], [], [.. Current.Bosses.Select(boss => new SchedulerEntry(boss.Name, null, boss.Difficulty, null, null, true, null, null, null, false) { IsUnknown = true })], null, null));
+
     /// <summary>표를 확인한 지 오래됐을 때 보스컷에 적는 한 줄. 아니면 null.</summary>
     public string? OldText(GameDate today) => today.Date.DayNumber - Date.DayNumber > FreshDays
         ? $"{Date:yyyy년 M월 d일} 기준 보스 정보입니다. 그 뒤 패치로 달라졌을 수 있습니다"

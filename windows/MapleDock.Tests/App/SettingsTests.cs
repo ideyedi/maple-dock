@@ -103,8 +103,9 @@ public class SettingsTests : StoreTests
         var toggle = window.GetVisualDescendants().OfType<ToggleButton>().Single();
         Assert.Equal("저장하는 것 자세히", AutomationProperties.GetName(toggle));
         var before = Shown();
-        Assert.Contains(before, text => text.Contains("이 기기에만") && text.Contains("서버가 없어"));
-        Assert.DoesNotContain(before, text => text.Contains("다른 프로그램"));
+        Assert.Contains(before, text => text.Contains("이 기기에만") && text.Contains("넥슨 Open API에만"));
+        // 이 앱에 서버 주소가 없으면 우리 서버 이야기를 하지 않는다.
+        Assert.DoesNotContain(before, text => text.Contains("다른 프로그램") || text.Contains("우리 서버"));
         toggle.IsChecked = true;
         Dispatcher.UIThread.RunJobs();
         Assert.Contains(Shown(), text => text.Contains("다른 프로그램"));

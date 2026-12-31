@@ -1,4 +1,5 @@
 using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
 
 namespace MapleDock.Core.Storage;
 
@@ -54,6 +55,15 @@ public sealed partial class SnapshotStore
         var scheduler = CharacterResource.Scheduler.Name;
         database.Execute($"DELETE FROM latest WHERE resource = $resource AND fetched_at < $overdue AND NOT {InAccount}", ("$resource", scheduler), overdue);
         foreach (var key in decodedLatest.Keys.Where(key => key.Resource == scheduler || CharacterResource.OnRequest.Contains(key.Resource)).ToList()) decodedLatest.Remove(key);
+    });
+
+    /// <summary>키 없이 받은 것은 저절로 갱신하지 않으므로 같은 고지에 맞춰 지운다. 캐릭터는 목록에 남고, 열면 다시 받는다.</summary>
+    public Task DiscardKeylessAsync(GameDate today) => Run(() =>
+    {
+        database.Execute(
+            "DELETE FROM latest WHERE substr(ocid, 1, length($sealed)) = $sealed AND fetched_at < $overdue",
+            ("$sealed", KeylessLookup.SealedPrefix), ("$overdue", today.AddDays(1 - UnrefreshedKeepDays).Start.ToUnixTimeSeconds()));
+        foreach (var key in decodedLatest.Keys.Where(key => KeylessLookup.IsSealed(key.Ocid)).ToList()) decodedLatest.Remove(key);
     });
 
     /// <summary>오늘 받지 못했다고 적어, 같은 날 다시 켜도 부르지 않게 한다.</summary>

@@ -40,6 +40,7 @@
     <DataTemplate DataType="enhancement:EnhancementModel"><enhancement:EnhancementView /></DataTemplate>
     <DataTemplate DataType="listing:ListingModel"><listing:ListingView /></DataTemplate>
     <DataTemplate DataType="dummy:DummyModel"><dummy:DummyView /></DataTemplate>
+    <DataTemplate DataType="characters:LookupForm"><characters:LookupView /></DataTemplate>
     <DataTemplate DataType="settings:KeyForm"><settings:KeySetupView /></DataTemplate>
     <DataTemplate DataType="settings:SettingsModel"><settings:SettingsView /></DataTemplate>
     <DataTemplate DataType="auction:AuctionModel"><auction:AuctionView /></DataTemplate>

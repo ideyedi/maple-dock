@@ -235,12 +235,19 @@ internal static class LookupEndpoint
 
     private static async Task<LookupAnswer> AnswerAsync(HttpContext context, string path, Lookup lookup)
     {
-        // 브라우저가 붙이는 값이라 다른 사이트의 화면이 바꾸지 못한다. 16.4 전의 Safari 는 붙이지 않아 거절된다.
-        if (context.Request.Headers["Sec-Fetch-Site"] != "same-origin") return LookupAnswer.NotOurs;
+        if (!IsOurs(context.Request.Headers)) return LookupAnswer.NotOurs;
         if (!LookupAddress.IsAllowed(path)) return LookupAnswer.NotAllowed;
         if (LookupAddress.Read(path, context.Request.Query, lookup.Seal, out var address) is { } refused) return refused;
         return await lookup.GetAsync(address, LookupLimits.VisitorOf(context));
     }
+
+    /// <summary>
+    /// 우리 화면이나 데스크톱 앱이 불렀는가. Sec-Fetch-Site 는 브라우저가 붙여 다른 사이트의 화면이 바꾸지 못한다. 16.4 전의 Safari 는 붙이지 않아 거절된다.
+    /// 앱은 브라우저가 아니어서 제 머리글을 붙인다. 다른 사이트의 화면이 이것을 붙이려면 브라우저가 서버에 먼저 묻는데, 허락하지 않으므로 오지 못한다.
+    /// 브라우저가 아닌 프로그램은 둘 다 흉내 낼 수 있다. 그것은 방문자마다의 한도와 모두의 한도가 막는다.
+    /// </summary>
+    private static bool IsOurs(IHeaderDictionary headers) =>
+        headers.TryGetValue("Sec-Fetch-Site", out var site) ? site == "same-origin" : headers.ContainsKey(KeylessLookup.AppHeader);
 
     private static async Task SendAsync(HttpContext context, LookupAnswer answer, Lookup lookup)
     {

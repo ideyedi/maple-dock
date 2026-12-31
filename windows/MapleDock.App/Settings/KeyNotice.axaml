@@ -1,14 +1,16 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:MapleDock.App.Settings"
              xmlns:shared="using:MapleDock.App.Shared"
-             x:Class="MapleDock.App.Settings.KeyNotice">
+             x:Class="MapleDock.App.Settings.KeyNotice"
+             x:DataType="settings:KeyForm">
   <UserControl.Styles>
     <Style Selector="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
     <Style Selector="ToggleButton.disclosure"><Setter Property="FontSize" Value="13" /></Style>
   </UserControl.Styles>
   <StackPanel Spacing="8">
     <!-- 키를 넣을지 정하는 데 필요한 말이라 접지 않는다. -->
-    <TextBlock Text="키는 이 기기에만 암호화해 저장합니다. 앱에 서버가 없어 넥슨 Open API에만 보냅니다." />
+    <TextBlock Text="키는 이 기기에만 암호화해 저장하고 넥슨 Open API에만 보냅니다." />
     <ToggleButton x:Name="DetailToggle" Classes="disclosure" AutomationProperties.Name="저장하는 것 자세히">
       <StackPanel Orientation="Horizontal" Spacing="6">
         <shared:LineIcon Data="{StaticResource ChevronRightIcon}" Width="14" Height="14" />
@@ -16,6 +18,7 @@
       </StackPanel>
     </ToggleButton>
     <StackPanel x:Name="Detail" Spacing="8" IsVisible="{Binding #DetailToggle.IsChecked}">
+      <TextBlock Text="키 없이 볼 때는 닉네임과 캐릭터 정보가 우리 서버를 거칩니다. 키를 넣으면 넥슨에서 바로 받습니다." IsVisible="{Binding CanLookUp}" />
       <TextBlock Text="이 기기의 다른 사용자는 키를 읽을 수 없지만, 같은 사용자로 실행되는 다른 프로그램은 읽을 수 있습니다. 받아 둔 캐릭터 정보와 날짜별 기록도 이 기기에만 두고, 키를 삭제해도 남습니다." />
       <TextBlock Text="MapleDock 웹과 함께 쓰면 애플리케이션을 따로 등록해 주세요. 호출 한도는 애플리케이션마다 합쳐서 셉니다." />
     </StackPanel>

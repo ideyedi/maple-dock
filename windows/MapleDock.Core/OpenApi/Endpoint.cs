@@ -11,11 +11,27 @@ public sealed class Endpoint<T>
     internal Endpoint(string path, Func<JsonElement, T> read, params (string Name, string Value)[] query)
     {
         this.read = read;
-        var text = string.Join('&', query.Select(item => $"{item.Name}={Uri.EscapeDataString(item.Value)}"));
-        PathAndQuery = text.Length == 0 ? path : $"{path}?{text}";
+        (Path, Query) = (path, query);
     }
 
-    internal string PathAndQuery { get; }
+    internal string Path { get; }
+
+    internal IReadOnlyList<(string Name, string Value)> Query { get; }
+
+    internal string PathAndQuery
+    {
+        get
+        {
+            var text = string.Join('&', Query.Select(item => $"{item.Name}={Uri.EscapeDataString(item.Value)}"));
+            return text.Length == 0 ? Path : $"{Path}?{text}";
+        }
+    }
+
+    /// <summary>부를 캐릭터. 캐릭터의 것이 아니면 null.</summary>
+    internal string? Ocid => Query.FirstOrDefault(item => item.Name == KeylessLookup.Ocid).Value;
+
+    /// <summary>캐릭터만 바꾼 요청.</summary>
+    internal Endpoint<T> With(string ocid) => new(Path, read, [.. Query.Select(item => item.Name == KeylessLookup.Ocid ? (item.Name, ocid) : item)]);
 
     /// <exception cref="JsonException">응답이 예상한 형식이 아니다.</exception>
     public T Decode(byte[] body) => JsonReading.Parse(body, read);
@@ -29,7 +45,7 @@ public static class Endpoint
     /// <summary>키를 발급받은 계정.</summary>
     internal static Endpoint<AccountId> AccountId { get; } = new("ouid", Models.AccountId.Read);
 
-    public static Endpoint<CharacterId> CharacterId(string name) => new("id", Models.CharacterId.Read, ("character_name", name));
+    public static Endpoint<CharacterId> CharacterId(string name) => new(KeylessLookup.CharacterId, Models.CharacterId.Read, (KeylessLookup.Name, name));
 
     /// <summary>홈페이지의 이벤트, 업데이트, 공지. 캐릭터나 계정과 상관없다.</summary>
     public static Endpoint<NoticeList> Notices(NoticeSection section) => new(section.Name, section.Read);
@@ -37,7 +53,7 @@ public static class Endpoint
     /// <summary>날짜를 생략하면 최신 값이 온다. 오늘 날짜를 넣으면 오류가 난다.</summary>
     public static Endpoint<T> Character<T>(CharacterResource<T> resource, string ocid, GameDate? date = null)
     {
-        List<(string, string)> query = [("ocid", ocid)];
+        List<(string, string)> query = [(KeylessLookup.Ocid, ocid)];
         if (date is { } day) query.Add(("date", day.ToString()));
         return new(resource.FullPath, resource.Read, [.. query, .. resource.Query]);
     }

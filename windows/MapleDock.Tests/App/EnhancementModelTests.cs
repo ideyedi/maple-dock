@@ -289,7 +289,7 @@ public class EnhancementModelTests : StoreTests
         app.Main.Selected = app.PageRow(Destination.Enhancement);
         var model = Assert.IsType<EnhancementModel>(app.Main.Detail);
         await Until(() => model.EmptyGuide is not null);
-        Assert.Equal("API 키를 넣어 주세요", model.EmptyGuide!.Title);
+        Assert.Equal("내 API 키가 필요합니다", model.EmptyGuide!.Title);
         Assert.False(model.ShowsFetchButton);
     }
 
@@ -310,7 +310,7 @@ public class EnhancementModelTests : StoreTests
         Assert.Null(model.Notice);
         // 받기 버튼을 누를 수 없으니 그것을 누르라고 하지 않는다.
         Assert.False(model.CanFetch);
-        Assert.Equal("API 키를 넣어 주세요", model.EmptyGuide!.Title);
+        Assert.Equal("내 API 키가 필요합니다", model.EmptyGuide!.Title);
     }
 
     [Theory]

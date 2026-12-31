@@ -95,7 +95,10 @@
     </Grid>
     <Border DockPanel.Dock="Top" Classes="banner" CornerRadius="8" Margin="16,0,16,8"
             IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <TextBlock x:Name="NoticeText" FontSize="13" Text="{Binding Notice}" TextWrapping="Wrap" />
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <TextBlock x:Name="NoticeText" FontSize="13" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button x:Name="NoticeKeyButton" Grid.Column="1" Content="{x:Static shared:Guide.AskKeyText}" Command="{Binding AskKeyCommand}" IsVisible="{Binding NoticeAsksKey}" VerticalAlignment="Center" />
+      </Grid>
     </Border>
     <Border DockPanel.Dock="Top" Padding="8,4" Background="{StaticResource SurfaceBrush}"
             CornerRadius="8" Margin="16,0,16,8" IsVisible="{Binding ShowsDayBar}">

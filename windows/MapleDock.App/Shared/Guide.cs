@@ -28,14 +28,19 @@ public sealed record Guide(string Title, string? Text = null, GuideArt Art = Gui
     /// <summary>새 버전에서 처음 열어, 저장된 기록에서 보일 값을 다시 뽑는 동안의 안내.</summary>
     public static Guide Rebuilding { get; } = new("기록을 정리하는 중입니다", "앱이 새로워져 저장된 기록을 다시 읽고 있습니다. 한 번만 하고, 새로 받지는 않습니다.");
 
-    /// <summary>키가 없어 부를 수 없을 때의 안내. 키가 있으면 null.</summary>
-    public static Guide? ForKey(KeyState state) => state switch
+    /// <summary>내 키가 없어 부를 수 없을 때의 안내. 키가 있으면 null.</summary>
+    /// <param name="reason">키가 필요한 까닭.</param>
+    internal static Guide? ForKey(ApiAccess access, string reason = "키를 넣으면 계정의 캐릭터를 불러옵니다.") => access.KeyState switch
     {
         KeyState.Loading => new Guide("불러오는 중"),
-        KeyState.Missing => new Guide("API 키를 넣어 주세요", "왼쪽 설정에서 NEXON Open API 키를 넣으면 계정의 캐릭터를 불러옵니다."),
+        KeyState.Missing => Locked(access, reason),
         KeyState.Unavailable => new Guide("저장된 키를 읽지 못했습니다", "설정에서 키를 다시 저장해 보세요."),
         _ => null,
     };
+
+    public const string AskKeyText = "API 키 넣기";
+
+    internal static Guide Locked(ApiAccess access, string reason) => new("내 API 키가 필요합니다", reason, Action: new GuideAction(AskKeyText, access.AskKeyCommand));
 }
 
 public sealed record GuideAction(string Text, ICommand Command);

@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -11,6 +12,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Endpoint = MapleDock.Core.OpenApi.Endpoint;
 
 namespace MapleDock.Web.Tests;
 
@@ -86,11 +88,12 @@ public sealed class LookupTests : IAsyncLifetime
         return factory;
     }
 
-    private static async Task<(HttpResponseMessage Response, string Body)> Get(HttpClient client, string address, string? site = "same-origin", string? forwarded = null)
+    private static async Task<(HttpResponseMessage Response, string Body)> Get(HttpClient client, string address, string? site = "same-origin", string? forwarded = null, bool isApp = false)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, address);
         if (site is not null) request.Headers.Add("Sec-Fetch-Site", site);
         if (forwarded is not null) request.Headers.Add("X-Forwarded-For", forwarded);
+        if (isApp) request.Headers.Add("X-MapleDock-App", "1");
         var response = await client.SendAsync(request, Cancellation);
         return (response, await response.Content.ReadAsStringAsync(Cancellation));
     }
@@ -317,6 +320,56 @@ public sealed class LookupTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal("LOOKUP_NOT_ALLOWED", NameOf(body));
         Assert.False(response.Headers.Contains("Access-Control-Allow-Origin"));
+        Assert.Empty(received);
+    }
+
+    /// <summary>브라우저가 아니어서 Sec-Fetch-Site 를 붙이지 않는다. 받는 것과 한도는 화면과 같다.</summary>
+    [Fact]
+    public async Task 데스크톱_앱은_제_머리글로_부른다()
+    {
+        var client = Open().CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await Get(client, Basic, site: null, isApp: true)).Response.StatusCode);
+        var (response, body) = await Get(client, "/nexon/character/list", site: null, isApp: true);
+        Assert.Equal((HttpStatusCode.NotFound, "LOOKUP_NOT_ALLOWED"), (response.StatusCode, NameOf(body)));
+        Assert.Single(received);
+    }
+
+    /// <summary>앱이 쓰는 통신 코드로 띄운 서버를 부른다. 주소, 머리글, 압축, 받은 때, 거절의 까닭이 두 쪽에서 맞는지 본다.</summary>
+    [Fact]
+    public async Task 데스크톱_앱의_통신_코드로_찾고_받는다()
+    {
+        var gear = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "item-equipment.json"), Cancellation);
+        answer = context => context.Request.Path.Value!.EndsWith("/id", StringComparison.Ordinal)
+            ? context.Response.WriteAsync("""{"ocid":"ocid-1"}""")
+            : context.Response.Body.WriteAsync(gear).AsTask();
+        var factory = Open();
+        factory.UseKestrel(0);
+        factory.StartServer();
+        var client = new OpenApiClient(new Uri($"http://127.0.0.1:{factory.ClientOptions.BaseAddress.Port}/"), _ => Task.FromResult<string?>("시험"));
+
+        // 내 키로 받아 둔 ocid 는 보내지 않고 닉네임으로 다시 찾는다.
+        var body = await client.GetAsync(Endpoint.Character(CharacterResource.ItemEquipment, "ocid-of-my-key"), cancellation: Cancellation);
+        Assert.Equal(gear, body);
+        Assert.Equal(2, received.Count);
+        Assert.DoesNotContain(received, call => call.ToString()!.Contains("ocid-of-my-key", StringComparison.Ordinal));
+
+        var refused = await Assert.ThrowsAsync<OpenApiException>(() => client.GetAsync(Endpoint.CharacterList, cancellation: Cancellation));
+        Assert.Equal(OpenApiFailure.KeyRequired, refused.Failure);
+        Assert.Equal(2, received.Count);
+    }
+
+    /// <summary>다른 사이트의 화면이 앱의 머리글을 붙이면 브라우저가 먼저 OPTIONS 로 묻는다. 허락하지 않는다.</summary>
+    [Fact]
+    public async Task 다른_사이트가_앱의_머리글을_붙여도_부르지_못한다()
+    {
+        var client = Open().CreateClient();
+        Assert.Equal(HttpStatusCode.Forbidden, (await Get(client, Basic, "cross-site", isApp: true)).Response.StatusCode);
+        using var asked = new HttpRequestMessage(HttpMethod.Options, Basic);
+        asked.Headers.Add("Origin", "https://example.com");
+        asked.Headers.Add("Access-Control-Request-Method", "GET");
+        asked.Headers.Add("Access-Control-Request-Headers", "x-mapledock-app");
+        var answer = await client.SendAsync(asked, Cancellation);
+        Assert.DoesNotContain(answer.Headers, header => header.Key.StartsWith("Access-Control", StringComparison.OrdinalIgnoreCase));
         Assert.Empty(received);
     }
 

@@ -42,6 +42,9 @@ jobs:
         run: dotnet run --project windows/MapleDock.Tests -p:RestoreLockedMode=true
 
       - name: 묶기
+        env:
+          # MSBuild 가 같은 이름의 속성으로 읽는다. 없으면 내 키로만 보는 앱이 된다.
+          MapleDockLookup: ${{ secrets.LOOKUP_ADDRESS }}
         run: |
           scripts/package-windows.sh
           scripts/package-avalonia.sh com.ideyedi.MapleDock

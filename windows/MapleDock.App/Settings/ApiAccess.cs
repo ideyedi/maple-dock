@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
 
@@ -13,13 +14,15 @@ public enum KeyState
     Unavailable,
 }
 
-/// <summary>API 키와 호출 한도. 키가 있을 때만 클라이언트가 생긴다.</summary>
+/// <summary>API 키와 호출 한도. 키가 있으면 넥슨을 바로 부르고, 없으면 우리 서버를 거쳐 닉네임으로 찾은 캐릭터와 소식만 본다.</summary>
 internal sealed partial class ApiAccess : ObservableObject
 {
     private readonly IApiKeyStore keyStore;
     private readonly AppSettings settings;
     private readonly CallLimiter limiter;
     private readonly Func<ApiKey, CallLimiter, OpenApiClient> connect;
+    private readonly Func<OpenApiClient>? connectKeyless;
+    private OpenApiClient? keyless;
 
     [ObservableProperty]
     public partial KeyState KeyState { get; private set; }
@@ -32,8 +35,10 @@ internal sealed partial class ApiAccess : ObservableObject
         IApiKeyStore keyStore,
         ICallUsageStore usageStore,
         AppSettings settings,
-        Func<ApiKey, CallLimiter, OpenApiClient>? connect = null)
+        Func<ApiKey, CallLimiter, OpenApiClient>? connect = null,
+        Func<OpenApiClient>? connectKeyless = null)
     {
+        this.connectKeyless = connectKeyless;
         this.keyStore = keyStore;
         this.settings = settings;
         this.connect = connect ?? ((key, limiter) => new OpenApiClient(key, limiter));
@@ -41,7 +46,23 @@ internal sealed partial class ApiAccess : ObservableObject
         Account = AccountId.Parse(settings.Account);
     }
 
+    /// <summary>내 키로 부르는 것. 키가 없으면 null.</summary>
     public OpenApiClient? Client { get; private set; }
+
+    /// <summary>닉네임으로 찾은 캐릭터와 소식을 받는 것. 내 키가 없으면 우리 서버를 거친다. 스킬, 성장, 기록, 유니온, 주간 보스, 강화 이력은 이것으로 부르지 않는다.</summary>
+    public OpenApiClient? Viewer => Client ?? keyless;
+
+    /// <summary>이 앱에 서버 주소가 들어 있어 키가 없을 때 우리 서버를 거칠 수 있다.</summary>
+    public bool CanLookUp => connectKeyless is not null;
+
+    /// <summary>지금 우리 서버를 거쳐 본다.</summary>
+    public bool IsKeyless => Client is null && keyless is not null;
+
+    /// <summary>키를 넣는 화면을 보이라고 알린다.</summary>
+    public event Action? KeyAsked;
+
+    [RelayCommand]
+    private void AskKey() => KeyAsked?.Invoke();
 
     /// <summary>키를 발급받은 계정. 아직 물어보지 않았으면 null. 키를 지워도 받아 둔 기록을 볼 수 있게 남긴다.</summary>
     public AccountId? Account { get; private set; }
@@ -110,6 +131,8 @@ internal sealed partial class ApiAccess : ObservableObject
     {
         // 앞의 키로 하던 수집이 남아 있어도 더 부르지 않게 한다.
         Client?.Revoke();
+        keyless?.Revoke();
+        keyless = key is null ? connectKeyless?.Invoke() : null;
         limiter.Use(key);
         Client = key is null ? null : connect(key, limiter);
         KeyState = key is null ? KeyState.Missing : KeyState.Ready;

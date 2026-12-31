@@ -12,15 +12,24 @@ internal sealed class StubTransport(Func<Uri, (int Status, string Body)> reply) 
 {
     public StubTransport(int status, string body) : this(_ => (status, body)) { }
 
+    private int fromApp;
+
+    /// <summary>앱의 머리글을 붙인 요청의 수.</summary>
+    public int FromApp => fromApp;
+
+    /// <summary>중간에서 받아 둔 답이라고 알릴 시간.</summary>
+    public TimeSpan Age { get; set; }
+
     public ConcurrentQueue<(Uri Address, string? Key)> Requests { get; } = [];
 
-    public async Task<(int Status, byte[] Body)> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
+    public async Task<HttpReply> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
     {
-        Requests.Enqueue((request.RequestUri!, request.Headers.GetValues("x-nxopen-api-key").Single()));
+        Requests.Enqueue((request.RequestUri!, request.Headers.TryGetValues("x-nxopen-api-key", out var keys) ? keys.Single() : null));
         // 답을 붙잡아 두는 시험이 있다. 화면 스레드에서 불러도 막지 않게 늘 다른 스레드에서 답한다.
         await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        if (request.Headers.Contains(KeylessLookup.AppHeader)) Interlocked.Increment(ref fromApp);
         var (status, body) = reply(request.RequestUri!);
-        return (status, Encoding.UTF8.GetBytes(body));
+        return new(status, Encoding.UTF8.GetBytes(body), Age);
     }
 }
 

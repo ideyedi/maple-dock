@@ -53,6 +53,11 @@ internal sealed partial class MainModel : ObservableObject
     private int refreshAttempts;
     private bool isOpened;
     private bool isRefreshingOutdated;
+    /// <summary>버튼을 눌러 연, 키를 넣는 화면과 그때 보던 탭.</summary>
+    private KeyForm? asking;
+    private CharacterPage? askedFrom;
+    /// <summary>ocid 가 바뀐 캐릭터를 보고 있었다. 목록을 새로 읽은 뒤에 보던 탭으로 다시 연다.</summary>
+    private (string Ocid, CharacterPage Page)? reopening;
 
     public MainModel(
         ApiAccess access,
@@ -86,6 +91,8 @@ internal sealed partial class MainModel : ObservableObject
         }
         Rebuild();
         Library.PropertyChanged += OnLibraryChanged;
+        Library.Renamed += OnRenamed;
+        access.KeyAsked += AskKey;
         access.PropertyChanged += OnAccessChanged;
     }
 
@@ -98,7 +105,11 @@ internal sealed partial class MainModel : ObservableObject
 
     /// <summary>오른쪽에 보일 것. 웹 옥션은 따로 둔다.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsListError))]
     public partial object? Detail { get; private set; }
+
+    /// <summary>목록을 받거나 닉네임으로 찾지 못한 까닭을 사이드바에 적는다. 첫 화면은 닉네임 칸 아래에 적고, 키를 넣는 화면에서는 이미 지난 일이다.</summary>
+    public bool ShowsListError => Library.Error is not null && Detail is not (LookupForm or KeyForm { CanClose: true });
 
     /// <summary>고른 월드의 캐릭터. 숨긴 캐릭터는 펼쳤을 때만 뒤에 붙는다.</summary>
     public IReadOnlyList<CharacterItem> Items { get; private set; } = [];
@@ -205,9 +216,10 @@ internal sealed partial class MainModel : ObservableObject
     /// <summary>카드로 놓을 월드. 골라 둔 월드의 캐릭터가 모두 없어졌으면 전체다.</summary>
     private WorldItem? World => Worlds.FirstOrDefault(world => world.Name == settings.World) ?? Worlds.FirstOrDefault();
 
-    private bool CanFetch => access.Client is not null && !Library.IsLoading;
+    /// <summary>키 없이 보는 중이면 불러오기는 키를 넣는 화면을 연다.</summary>
+    private bool CanSync => !Library.IsLoading && (access.Client is not null || access.IsKeyless);
 
-    private bool CanAdd => CanFetch && !string.IsNullOrWhiteSpace(NewName);
+    private bool CanAdd => access.Viewer is not null && !Library.IsLoading && !string.IsNullOrWhiteSpace(NewName);
 
     /// <param name="at">시험에서 시각을 정해 줄 때만 쓴다.</param>
     public async Task OpenAsync(DateTimeOffset? at = null)
@@ -219,6 +231,8 @@ internal sealed partial class MainModel : ObservableObject
         if (Detail == enhancement) _ = enhancement.LoadAsync();
         if (Detail == news) _ = news.LoadAsync();
         if (access.KeyState == KeyState.Ready && Library.Characters.Count == 0) await Library.SyncAccountAsync();
+        // 키를 넣을 때 다시 찾지 못한 캐릭터가 남았으면 마저 찾는다.
+        else await Library.UnsealAsync();
         _ = RebuildSummariesAsync();
         if (selected is null)
         {
@@ -299,9 +313,14 @@ internal sealed partial class MainModel : ObservableObject
     {
         isOpened = true;
         // 키가 없으면 부를 수 없다. 해 본 것으로 세지 않아, 키를 넣은 뒤의 확인에서 받는다.
-        if (isRefreshingOutdated || access.Client is not { } client) return;
+        if (isRefreshingOutdated) return;
         var now = at ?? DateTimeOffset.UtcNow;
         var today = GameDate.Containing(now);
+        if (access.Client is not { } client)
+        {
+            if (access.KeyState == KeyState.Missing) await DiscardKeylessAsync(today);
+            return;
+        }
         refreshAttempts = attemptedOn == today ? refreshAttempts + 1 : 1;
         (attemptedOn, attemptedAt) = (today, now);
         isRefreshingOutdated = true;
@@ -324,14 +343,75 @@ internal sealed partial class MainModel : ObservableObject
         await Library.ReloadQuietlyAsync();
     }
 
+    /// <summary>키 없이 받은 것은 저절로 갱신하지 않아, 오래 묵으면 지운다.</summary>
+    private async Task DiscardKeylessAsync(GameDate today)
+    {
+        try
+        {
+            await store.DiscardKeylessAsync(today);
+        }
+        catch (Exception)
+        {
+            // 다음에 켤 때 지운다.
+        }
+    }
+
     /// <summary>보고 있는 캐릭터의 저장된 값이 뒤에서 바뀌었으면 다시 읽는다.</summary>
     private void ReloadShown(string ocid)
     {
         if (Detail is CharacterModel model && model.Ocid == ocid) _ = model.ReloadAsync();
     }
 
-    [RelayCommand(CanExecute = nameof(CanFetch))]
-    private Task Sync() => Library.SyncAccountAsync();
+    [RelayCommand(CanExecute = nameof(CanSync))]
+    private Task Sync()
+    {
+        if (access.Client is not null) return Library.SyncAccountAsync();
+        AskKey();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>키를 넣는 화면을 연다. 닫거나 키를 넣으면 보던 화면으로 돌아간다.</summary>
+    private void AskKey()
+    {
+        // 이미 열려 있으면 쓰던 입력을 둔다.
+        if (asking is not null && Detail == asking) return;
+        askedFrom = (Detail as CharacterModel)?.ActivePage;
+        asking = new KeyForm(access) { CloseCommand = CloseKeyCommand };
+        Close();
+    }
+
+    [RelayCommand]
+    private void CloseKey()
+    {
+        var page = askedFrom;
+        (asking, askedFrom) = (null, null);
+        if (selected is null)
+        {
+            Detail = EmptyGuide();
+            return;
+        }
+        Show(selected);
+        if (page is { } asked) ReturnTo(asked);
+    }
+
+    private void ReturnTo(CharacterPage page)
+    {
+        if (Detail is CharacterModel model) _ = model.SelectPageCommand.ExecuteAsync(page);
+    }
+
+    /// <summary>키 없이 추가한 캐릭터를 내 키로 다시 찾았다. ocid 로 적어 둔 설정과 보던 캐릭터를 옮긴다.</summary>
+    private void OnRenamed(IReadOnlyDictionary<string, string> renamed)
+    {
+        foreach (var (from, to) in renamed)
+        {
+            foreach (var picks in new[] { settings.FavoriteOcids, settings.ShownOcids, settings.WeeklyBossPicks }) if (picks.Remove(from)) picks.Add(to);
+            if (settings.MainCharacterOcid == from) settings.MainCharacterOcid = to;
+            if (lastOcid == from) lastOcid = to;
+            if (selected is CharacterItem item && item.Character.Ocid == from) selected = item with { Character = item.Character with { Ocid = to } };
+            if (Detail is CharacterModel model && model.Ocid == from) reopening = (to, model.ActivePage);
+        }
+        settings.Save();
+    }
 
     [RelayCommand]
     private void ToggleHidden()
@@ -498,9 +578,16 @@ internal sealed partial class MainModel : ObservableObject
 
     private void OnLibraryChanged(object? sender, PropertyChangedEventArgs change)
     {
+        if (change.PropertyName == nameof(CharacterLibrary.Error)) OnPropertyChanged(nameof(ShowsListError));
         if (change.PropertyName == nameof(CharacterLibrary.Characters))
         {
             Rebuild();
+            if (reopening is { } moved)
+            {
+                reopening = null;
+                Show(moved.Ocid);
+                ReturnTo(moved.Page);
+            }
             // 받는 중이면 끝난 뒤에 스스로 다시 센다. 계정을 모르면 넥슨에 물어야 하므로 세지 않는다.
             if (Detail == enhancement && access.Account is not null && !enhancement.IsFetching) _ = enhancement.LoadAsync();
         }
@@ -512,11 +599,7 @@ internal sealed partial class MainModel : ObservableObject
     private async void OnAccessChanged(object? sender, PropertyChangedEventArgs change)
     {
         NotifyCommands();
-        if (Detail is CharacterModel character)
-        {
-            character.RefreshCommand.NotifyCanExecuteChanged();
-            character.FetchUnionCommand.NotifyCanExecuteChanged();
-        }
+        (Detail as CharacterModel)?.ShowAccess();
         if (Detail is SettingsModel settings) settings.ShowKey();
         // 설정에서 키를 지웠는데 볼 캐릭터도 없으면 키를 넣는 첫 화면으로 간다. 켜는 중에 연 설정은 닫지 않는다.
         if (isOpened && change.PropertyName == nameof(ApiAccess.KeyState) && NeedsKey && Detail is SettingsModel)
@@ -529,6 +612,16 @@ internal sealed partial class MainModel : ObservableObject
         if (change.PropertyName != nameof(ApiAccess.KeyRevision)) return;
         await Library.SyncAccountAsync();
         (Detail as SettingsModel)?.ShowKey();
+        if (asking is not { } form || Detail != form) return;
+        if (Library.Failure != OpenApiFailure.InvalidKey)
+        {
+            CloseKey();
+            return;
+        }
+        // 틀린 키를 두면 키 없이 보던 것도 보지 못한다. 지우고 까닭을 보인다.
+        if (access.CanLookUp) await access.DeleteKeyAsync();
+        if (Detail != form) return;
+        Detail = asking = new KeyForm(access, KeyForm.Rejected) { CloseCommand = CloseKeyCommand };
     }
 
     private void NotifyCommands()
@@ -601,6 +694,7 @@ internal sealed partial class MainModel : ObservableObject
 
     private void Show(SidebarItem item)
     {
+        (asking, askedFrom) = (null, null);
         if (item is CharacterItem { Character.Ocid: var ocid })
         {
             Show(ocid);
@@ -678,8 +772,10 @@ internal sealed partial class MainModel : ObservableObject
     private object EmptyGuide() => access.KeyState switch
     {
         // 목록이나 키의 상태가 바뀌어도 쓰던 입력을 잃지 않게 보이던 것을 이어 쓴다.
+        _ when asking is not null => asking,
+        _ when NeedsKey && access.IsKeyless => Detail as LookupForm ?? new LookupForm(this, access),
         _ when NeedsKey => Detail as KeyForm ?? new KeyForm(access),
-        var state when Guide.ForKey(state) is { } guide => guide,
+        _ when !access.IsKeyless && Guide.ForKey(access) is { } guide => guide,
         _ when Library.Characters.Count > 0 => new Guide("캐릭터를 골라 주세요"),
         _ when Library.IsLoading => new Guide("캐릭터를 불러오는 중"),
         _ when Library.Failure == OpenApiFailure.Network => Guide.Offline(SyncCommand),

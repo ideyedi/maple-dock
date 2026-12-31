@@ -75,8 +75,8 @@
         </StackPanel>
 
         <StackPanel DockPanel.Dock="Bottom" Margin="16,8,16,14" Spacing="3">
-          <TextBlock Classes="error" FontSize="12" Text="{Binding Library.Error}"
-                     IsVisible="{Binding Library.Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <!-- 첫 화면은 까닭을 닉네임 칸 아래에 적는다. -->
+          <TextBlock Classes="error" FontSize="12" Text="{Binding Library.Error}" IsVisible="{Binding ShowsListError}" />
           <!-- 넘긴 오류가 있으면 줄 하나로만 알린다. 누르면 설정의 오류 기록으로 간다. 설정에서 보고 나면 사라진다. -->
           <Button x:Name="ErrorNoticeButton" Classes="ghost" Padding="0" Command="{Binding ShowErrorsCommand}"
                   IsVisible="{Binding Errors.HasNew}" AutomationProperties.Name="{Binding Errors.NewText}"

@@ -46,6 +46,9 @@ public sealed partial class SnapshotStore
             row.GetString(5) == "manual" ? CharacterOrigin.Manual : CharacterOrigin.Account,
             row.GetBoolean(6), row.GetString(5) == "both")));
 
+    /// <summary>목록에 있는 캐릭터의 닉네임. 없으면 null.</summary>
+    public Task<string?> NameOfAsync(string ocid) => Run(() => database.FirstRow("SELECT name FROM character WHERE ocid = $ocid", row => row.GetString(0), ("$ocid", ocid)));
+
     public Task SaveCharacterAsync(SavedCharacter character) => Run(() => Insert(character));
 
     /// <summary>계정 캐릭터를 새 목록으로 바꾼다. 닉네임으로 추가한 캐릭터는 남긴다.</summary>
@@ -65,6 +68,20 @@ public sealed partial class SnapshotStore
     /// <summary>목록에서만 뺀다. 받아 둔 기록은 지우지 않는다.</summary>
     public Task RemoveCharacterAsync(string ocid) => Run(() =>
         database.Execute("DELETE FROM character WHERE ocid = $ocid", ("$ocid", ocid)));
+
+    /// <summary>키 없이 추가한 캐릭터를 내 키로 다시 찾았을 때 ocid 를 바꾼다. 새 ocid 로 받아 둔 것이 이미 있으면 그것을 남긴다.</summary>
+    /// <remarks>날짜별 기록은 내 키로만 받으므로 앞의 ocid 에는 없다.</remarks>
+    public Task RenameCharacterAsync(string from, string to) => Run(() => database.InTransaction(() =>
+    {
+        // 계정의 캐릭터였으면 닉네임으로도 추가한 것으로 적는다.
+        database.Execute("UPDATE character SET origin = 'both' WHERE ocid = $to AND origin = 'account' AND EXISTS (SELECT 1 FROM character WHERE ocid = $from)", ("$from", from), ("$to", to));
+        foreach (var table in new[] { "character", "hidden_character", "latest", "dummy_damage" })
+        {
+            database.Execute($"UPDATE OR IGNORE {table} SET ocid = $to WHERE ocid = $from", ("$from", from), ("$to", to));
+            database.Execute($"DELETE FROM {table} WHERE ocid = $from", ("$from", from));
+        }
+        foreach (var key in decodedLatest.Keys.Where(key => key.Ocid == from || key.Ocid == to).ToList()) decodedLatest.Remove(key);
+    }));
 
     /// <summary>목록의 이름·직업·레벨이 계정을 불러온 때에 머물지 않게, 기본 정보를 받을 때마다 맞춘다. 목록에 없는 캐릭터는 그대로 둔다.</summary>
     private void UpdateListed(string ocid, byte[] body, CharacterResource<CharacterBasic> resource)

@@ -562,7 +562,7 @@ public class ScreenCaptures : StoreTests
     }
 
     /// <summary>시험 자료에 없는 스킬·심볼·HEXA·세팅·펫·캐시·일정. 모두 지어낸 값이다.</summary>
-    private static string? Sample(Uri address)
+    internal static string? Sample(Uri address)
     {
         const string icon = "https://example.com/icon.png";
         string Day(int days) => DateTimeOffset.Now.AddDays(days).ToString("yyyy-MM-ddT23:59+09:00");
@@ -698,6 +698,61 @@ public class ScreenCaptures : StoreTests
         });
         var account = AccountId.Parse("account")!;
         await Loader(server, store, perDay: 1000).LoadEnhancementsAsync(await store.EnhancementPlanAsync(account, last.AddDays(-5), last, includesSoul: true));
+    }
+
+    /// <summary>키 없이 닉네임으로 보는 앱. 첫 화면부터 한도를 다 쓴 알림까지.</summary>
+    [AvaloniaTheory]
+    [InlineData(1200, 800)]
+    [InlineData(1040, 600)]
+    public async Task 키_없는_화면_캡처(int width, int height)
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is not { Length: > 0 } root) return;
+        var folder = Path.Combine(root, $"{width}x{height}");
+        Directory.CreateDirectory(folder);
+        var refusal = default((int, string)?);
+        var app = new TestApp(Open(), new MemoryKeyStore(), Server.Fixtures(), lookup: new StubTransport(address => refusal ?? LookupServer.Answer(address)));
+        var window = new MainWindow { DataContext = app.Main, Width = width, Height = height };
+        window.Show();
+        await Wait(() => app.Main.Detail is LookupForm);
+        Save(window, folder, "k0-first");
+        refusal = (429, LookupServer.Error("VISITOR_LIMIT", "오늘 볼 수 있는 만큼 다 봤습니다. 내 API 키를 넣으면 바로 볼 수 있습니다."));
+        app.Main.NewName = "시험하나";
+        await app.Main.AddCommand.ExecuteAsync(null);
+        await Settle();
+        Save(window, folder, "k0-refused");
+        app.Access.AskKeyCommand.Execute(null);
+        await Settle();
+        Save(window, folder, "k0-key");
+        ((KeyForm)app.Main.Detail!).CloseCommand!.Execute(null);
+        refusal = null;
+        app.Main.NewName = "시험하나";
+        await app.Main.AddCommand.ExecuteAsync(null);
+        var model = (CharacterModel)app.Main.Detail!;
+        await Wait(() => model.Overview is OverviewModel && !model.IsRefreshing);
+        foreach (var page in new[] { CharacterPage.Overview, CharacterPage.Skills, CharacterPage.Growth, CharacterPage.History, CharacterPage.Loadout, CharacterPage.Scheduler })
+        {
+            await model.SelectPageCommand.ExecuteAsync(page);
+            await Settle();
+            Save(window, folder, $"k1-{page}");
+        }
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Loadout);
+        window.Height = 1500;
+        await Settle();
+        Save(window, folder, "k1-Loadout-tall");
+        window.Height = height;
+        refusal = (429, LookupServer.Error("SHARED_LIMIT", "지금은 찾는 사람이 많습니다. 내 API 키를 넣으면 바로 볼 수 있습니다."));
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Symbols);
+        await Settle();
+        Save(window, folder, "k2-limit");
+        refusal = null;
+        foreach (var destination in new[] { Destination.WeeklyBoss, Destination.Enhancement, Destination.News, Destination.DummyDamage, Destination.Settings })
+        {
+            app.Main.Selected = app.PageRow(destination);
+            if (app.Main.Detail is MapleDock.App.News.NewsModel news) await Wait(() => !news.IsRefreshing);
+            await Settle();
+            Save(window, folder, $"k3-{destination}");
+        }
+        window.Close();
     }
 
     internal static void Save(TopLevel window, string folder, string name)

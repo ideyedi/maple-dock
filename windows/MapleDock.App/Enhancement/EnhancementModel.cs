@@ -237,6 +237,8 @@ internal sealed partial class EnhancementModel : ObservableObject
         };
     }
 
+    private Guide? KeyGuide => Guide.ForKey(access, "키를 발급받은 넥슨 계정의 강화 이력만 나옵니다. 다른 계정의 캐릭터는 키를 넣어도 나오지 않습니다.");
+
     [RelayCommand]
     public Task LoadAsync() => LoadAsync(DateTimeOffset.UtcNow);
 
@@ -260,7 +262,7 @@ internal sealed partial class EnhancementModel : ObservableObject
             if (account is null)
             {
                 Clear();
-                EmptyGuide = Guide.ForKey(access.KeyState);
+                EmptyGuide = KeyGuide;
                 SyncFetchControl();
                 return;
             }
@@ -436,7 +438,7 @@ internal sealed partial class EnhancementModel : ObservableObject
         HasStatistics = !empty;
         EmptyGuide = !empty ? null
             : plan.CallCount == 0 ? new Guide("이 기간에는 강화하지 않았습니다")
-            : Guide.ForKey(access.KeyState) ?? new Guide(
+            : KeyGuide ?? new Guide(
                 plan.ReceivedDays > 0 ? $"받은 {plan.ReceivedDays}일에는 강화하지 않았습니다" : "받아 둔 강화 이력이 없습니다",
                 "위의 이력 받기를 누르면 어제까지의 이력을 받아 옵니다.", GuideArt.History);
         if (empty)

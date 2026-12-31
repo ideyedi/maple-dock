@@ -31,6 +31,8 @@
     <InternalsVisibleTo Include="MapleDock.WindowsTests" />
     <InternalsVisibleTo Include="MapleDock.MacTests" />
     <AssemblyMetadata Include="AppId" Value="$(AppId)" />
+    <!-- 키 없이 볼 때 거치는 서버. 공개 리포라 주소는 적지 않고, 묶을 때 같은 이름의 환경 변수로 준다. -->
+    <AssemblyMetadata Include="Lookup" Value="$(MapleDockLookup)" Condition="'$(MapleDockLookup)' != ''" />
   </ItemGroup>
   <!-- Mac 의 옥션 웹뷰. WebKit 은 Swift 로만 제대로 다룰 수 있어 라이브러리로 만들어 부른다. -->
   <PropertyGroup>

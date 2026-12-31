@@ -114,6 +114,31 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     public partial bool IsManual { get; set; }
 
+    /// <summary>받아 둔 일정도 없고 받을 수도 없어 일정 대신 보스컷만 보인다.</summary>
+    private bool IsCutOnly => IsManual || access.KeyState == KeyState.Missing && Scheduler is null;
+
+    /// <summary>날짜별 기록이 하나라도 있는지. 내 키가 없을 때 성장과 기록을 열며 센다.</summary>
+    private bool hasRecords;
+
+    /// <summary>그 탭의 자료를 부를 것. 넥슨을 많이 부르거나 계정의 것이면 내 키로만 부른다. 부를 수 없으면 null.</summary>
+    private OpenApiClient? ClientOf(CharacterPage page) => page switch
+    {
+        CharacterPage.Skills or CharacterPage.Growth or CharacterPage.History => access.Client,
+        CharacterPage.Scheduler when !IsCutOnly => access.Client,
+        _ => access.Viewer,
+    };
+
+    /// <summary>내 키가 없어 받을 수 없고 받아 둔 것도 없는 탭의 안내. 볼 수 있으면 null.</summary>
+    private Guide? LockedGuide => access.KeyState != KeyState.Missing ? null : ActivePage switch
+    {
+        CharacterPage.Skills when Skills is null => Locked("스킬은 캐릭터마다 넥슨을 열두 번 불러야 해 내 API 키로만 받습니다. 키를 넣으면 이 캐릭터의 스킬을 볼 수 있습니다."),
+        CharacterPage.Growth when !hasRecords => Locked("성장은 날짜마다 넥슨을 불러야 해 내 API 키로만 받습니다. 키를 넣으면 이 캐릭터의 성장을 볼 수 있습니다."),
+        CharacterPage.History when !hasRecords => Locked("기록은 날짜마다 넥슨을 불러야 해 내 API 키로만 받습니다. 키를 넣으면 이 캐릭터의 기록을 볼 수 있습니다."),
+        _ => null,
+    };
+
+    private Guide Locked(string reason) => Guide.Locked(access, reason);
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle), nameof(ActiveBasic), nameof(Overview), nameof(PageContent), nameof(Banner))]
     public partial LatestSnapshot<CharacterBasic>? Basic { get; private set; }
@@ -207,6 +232,14 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string? Notice { get; private set; }
 
+    /// <summary>알림 옆에 키를 넣는 버튼을 둔다. 키 없이 보는 한도를 다 썼을 때다.</summary>
+    [ObservableProperty]
+    public partial bool NoticeAsksKey { get; private set; }
+
+    public System.Windows.Input.ICommand AskKeyCommand => access.AskKeyCommand;
+
+    partial void OnNoticeChanged(string? value) => NoticeAsksKey = false;
+
     /// <summary>방금 받지 못했고 다시 받아 볼 만할 때, 저장된 값이 하나도 없는 화면에 보일 안내.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Overview), nameof(PageContent), nameof(Banner))]
@@ -291,7 +324,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             var key = PageKey;
             if (pages.TryGetValue(ActivePage, out var kept) && Equals(kept.Key, key)) return kept.Content;
             var content = BuildPage();
-            // 안내 문구는 받는 중인지에 따라 바뀌므로 들고 있지 않는다.
+            // 잠긴 탭과 안내 문구는 받는 중인지에 따라 바뀌므로 들고 있지 않는다.
             if (content is Guide) pages.Remove(ActivePage);
             else pages[ActivePage] = (key, content);
             return content;
@@ -306,9 +339,9 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Skills => (object?)skillsFetchedAt.Newest ?? ActivePage,
         CharacterPage.Symbols => (object?)Symbols?.FetchedAt ?? ActivePage,
         CharacterPage.Hexa => (HexaMatrix?.FetchedAt, HexaStat?.FetchedAt),
-        CharacterPage.Loadout => (HyperStat?.FetchedAt, Ability?.FetchedAt, SetEffect?.FetchedAt, Union?.FetchedAt, UnionRaider?.FetchedAt, UnionArtifact?.FetchedAt, UnionChampion?.FetchedAt, isFetchingUnion),
+        CharacterPage.Loadout => (HyperStat?.FetchedAt, Ability?.FetchedAt, SetEffect?.FetchedAt, Union?.FetchedAt, UnionRaider?.FetchedAt, UnionArtifact?.FetchedAt, UnionChampion?.FetchedAt, isFetchingUnion, access.KeyState),
         CharacterPage.Expiration => ExpirationKey,
-        CharacterPage.Scheduler => (ShownScheduler?.FetchedAt, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Ability?.FetchedAt),
+        CharacterPage.Scheduler => (IsCutOnly, ShownScheduler?.FetchedAt, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Ability?.FetchedAt),
         _ => ActivePage,
     };
 
@@ -318,7 +351,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>만료 목록을 만들 때 쓴 값들을 받은 시각과 남은 날을 센 날짜. 목록은 값이 올 때마다 새로 만들어져 그것만으로는 같은지 알 수 없다.</summary>
     private (DateTimeOffset?, DateTimeOffset?, DateTimeOffset?, GameDate) ExpirationKey => (Equipment?.FetchedAt, Pets?.FetchedAt, Cash?.FetchedAt, GameDate.Containing(countedAt));
 
-    private object BuildPage() => ActivePage switch
+    private object BuildPage() => LockedGuide ?? ActivePage switch
     {
         CharacterPage.Overview => Overview,
         CharacterPage.Equipment => (Day is { } day ? day.Equipment : Equipment?.Value) is { } gear
@@ -348,7 +381,12 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             : IsRefreshing
                 ? new Guide("만료일 정보를 불러오는 중")
                 : ExpirationItems is null || Pets is null || Cash is null ? Missing("아직 불러온 만료일 정보가 없습니다") : new Guide("기간제 항목이 없습니다"),
-        CharacterPage.Scheduler when IsManual => new Guide("일정을 볼 수 없습니다", "일정은 API 키를 발급받은 계정의 캐릭터만 볼 수 있습니다"),
+        CharacterPage.Scheduler when IsCutOnly => BossCut() is not null
+            ? ShowScheduler(BossTable.Schedule)
+            : IsRefreshing
+                ? new Guide("보스컷을 불러오는 중")
+                : Stat is null ? Missing("아직 불러온 정보가 없습니다")
+                : new Guide("스탯이 없어 보스컷을 계산할 수 없습니다", "오래 접속하지 않은 캐릭터는 스탯이 비어 있을 수 있습니다. 일정은 API 키를 발급받은 계정의 캐릭터만 나옵니다."),
         CharacterPage.Scheduler => ShownScheduler?.Value is { IsEmpty: false } sched
             ? ShowScheduler(sched)
             : IsRefreshing
@@ -386,8 +424,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>유니온은 맨 아래에 있어, 받은 뒤에도 보던 자리가 남게 보이던 화면의 내용만 바꾼다.</summary>
     private LoadoutModel ShowLoadout()
     {
-        var shown = pages.TryGetValue(CharacterPage.Loadout, out var kept) && kept.Content is LoadoutModel model ? model : new LoadoutModel(Loadout, UnionCheck, FetchUnionCommand);
-        shown.Update(Loadout, UnionCheck, isFetchingUnion);
+        var shown = pages.TryGetValue(CharacterPage.Loadout, out var kept) && kept.Content is LoadoutModel model ? model : new LoadoutModel(Loadout, UnionCheck, FetchUnionCommand, access.AskKeyCommand);
+        shown.Update(Loadout, UnionCheck, isFetchingUnion, needsKey: access.KeyState == KeyState.Missing);
         return shown;
     }
 
@@ -410,6 +448,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Hexa => Oldest(HexaMatrix?.FetchedAt, HexaStat?.FetchedAt),
         CharacterPage.Loadout => Oldest(HyperStat?.FetchedAt, Ability?.FetchedAt, SetEffect?.FetchedAt),
         CharacterPage.Expiration => Oldest(Equipment?.FetchedAt, Pets?.FetchedAt, Cash?.FetchedAt),
+        CharacterPage.Scheduler when IsCutOnly => Oldest(Basic?.FetchedAt, Stat?.FetchedAt),
         CharacterPage.Scheduler => ShownScheduler?.FetchedAt,
         _ => null,
     };
@@ -431,7 +470,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         _ => IsRefreshing ? "정보를 불러오는 중" : "아직 불러온 정보가 없습니다",
     };
 
-    private bool CanRefresh => !IsRefreshing && access.Client is not null && !(IsManual && ActivePage == CharacterPage.Scheduler);
+    private bool CanRefresh => !IsRefreshing && ClientOf(ActivePage) is not null;
 
     public async Task OpenAsync()
     {
@@ -461,6 +500,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         if (page != CharacterPage.Scheduler) isToBosses = false;
         Notice = null;
         Recount(DateTimeOffset.UtcNow);
+        if (page is CharacterPage.Growth or CharacterPage.History && access.Client is null) await CountRecordsAsync();
         ActivePage = page;
         BuildPageTabs();
         switch (page)
@@ -471,7 +511,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 break;
             case CharacterPage.Overview:
             case CharacterPage.Equipment when Day is not null:
-            case CharacterPage.Scheduler when IsManual:
+            case CharacterPage.Growth or CharacterPage.History when LockedGuide is not null:
                 break;
             case CharacterPage.Growth:
                 if (EnsureGrowthModel() is { } growth) await growth.LoadAsync();
@@ -488,6 +528,27 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 if (ShownScheduler?.Value.IsEmpty == true) isToBosses = false;
                 break;
         }
+    }
+
+    /// <summary>세지 못했으면 있는 것으로 보고 그 탭이 알리게 한다.</summary>
+    private async Task CountRecordsAsync()
+    {
+        try
+        {
+            hasRecords = (await store.HistoryAsync(ocid, GameDate.FirstRecorded)).Count > 0;
+        }
+        catch (Exception)
+        {
+            hasRecords = true;
+        }
+    }
+
+    /// <summary>키를 읽었거나 넣거나 지웠다. 받을 수 있는 것과 잠긴 탭이 달라진다.</summary>
+    public void ShowAccess()
+    {
+        RefreshCommand.NotifyCanExecuteChanged();
+        FetchUnionCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(PageContent));
     }
 
     /// <summary>일정을 보스부터 보이게 연다.</summary>
@@ -556,7 +617,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         isFetchingUnion = true;
         try
         {
-            await FetchAsync(new PageData(() => ReadTogether(UnionReads), () => true, loader => loader.RefreshStaleUnionAsync(ocid, cancellation: closed)));
+            await FetchAsync(new PageData(() => ReadTogether(UnionReads), () => true, loader => loader.RefreshStaleUnionAsync(ocid, cancellation: closed)), () => access.Client);
         }
         finally
         {
@@ -577,6 +638,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         CharacterPage.Hexa => new(ReadHexa, () => HexaMatrix is null || HexaStat is null, loader => loader.RefreshStaleHexaAsync(ocid, cancellation: closed)),
         CharacterPage.Loadout => new(ReadLoadout, () => !Loadout.IsComplete, loader => loader.RefreshStaleLoadoutAsync(ocid, cancellation: closed)),
         CharacterPage.Expiration => new(ReadExpiration, () => Equipment is null || Pets is null || Cash is null, loader => loader.RefreshStaleExpirationAsync(ocid, cancellation: closed)),
+        CharacterPage.Scheduler when IsCutOnly => new(ReadSchedulerPage, () => Basic is null || Stat is null, loader => loader.RefreshStaleAsync(ocid, cancellation: closed)),
         CharacterPage.Scheduler => new(ReadSchedulerPage, () => TodayScheduler is null, Tried(isAutomatic ? RefreshScheduleAsync : loader => loader.RefreshStaleBossCutAsync(ocid, cancellation: closed))),
         _ => new(ReadSaved, () => Basic is null || Stat is null || Equipment is null, loader => loader.RefreshStaleAsync(ocid, cancellation: closed)),
     };
@@ -608,13 +670,14 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private async Task FetchAsync(CharacterPage page, PageData data, Func<bool>? isWanted = null)
     {
         // 같은 자료를 기다리거나 받는 중이면 그것이 끝나며 보여 준다.
-        if (access.Client is null || !fetching.Add(page)) return;
-        await FetchAsync(data, isWanted);
+        if (ClientOf(page) is null || !fetching.Add(page)) return;
+        await FetchAsync(data, () => ClientOf(page), isWanted);
         fetching.Remove(page);
         IsRefreshing = fetching.Count > 0 || isFetchingUnion;
     }
 
-    private async Task FetchAsync(PageData data, Func<bool>? isWanted = null)
+    /// <param name="clientOf">차례가 왔을 때 부를 것. 그사이 키를 지웠을 수 있다.</param>
+    private async Task FetchAsync(PageData data, Func<OpenApiClient?> clientOf, Func<bool>? isWanted = null)
     {
         IsRefreshing = true;
         await Capture(async () =>
@@ -622,7 +685,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             await turn.WaitAsync(closed);
             try
             {
-                if (isWanted?.Invoke() == false || access.Client is not { } client) return;
+                if (isWanted?.Invoke() == false || clientOf() is not { } client) return;
                 var fetched = false;
                 try
                 {
@@ -811,9 +874,9 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>일정이나 스탯을 새로 받아도 보던 자리가 남게, 보이던 화면이 있으면 내용만 바꾼다.</summary>
     private SchedulerModel ShowScheduler(CharacterScheduler scheduler)
     {
-        if (!pages.TryGetValue(CharacterPage.Scheduler, out var kept) || kept.Content is not SchedulerModel shown)
+        if (!pages.TryGetValue(CharacterPage.Scheduler, out var kept) || kept.Content is not SchedulerModel shown || shown.IsCutOnly != IsCutOnly)
         {
-            var opened = new SchedulerModel(scheduler, BossCut(), Settings, Ability?.Value.HuntingText) { IsToBosses = isToBosses };
+            var opened = new SchedulerModel(scheduler, BossCut(), Settings, Ability?.Value.HuntingText, IsCutOnly) { IsToBosses = isToBosses };
             isToBosses = false;
             return opened;
         }
@@ -972,6 +1035,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         catch (Exception error)
         {
             Notice = ErrorMessage.For(error);
+            NoticeAsksKey = error is OpenApiException { SuggestsKey: true };
             RetryGuide = error switch
             {
                 OpenApiException { Failure: OpenApiFailure.Network } => Guide.Offline(RefreshCommand),
