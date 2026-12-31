@@ -170,7 +170,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 
 ## 5. `app.css` 와 `character.css`
 
-캐릭터 목록 없이도 보이는 화면(키, 안내, 소식, 강화 통계, 매물 추옵 계산, 고지)과 함께 쓰는 모양은 `app.css` 에, 목록이 와야 보이는 화면(고르기, 캐릭터의 탭, 주간 보스, 허수딜 기록)의 모양은 `character.css` 에 둔다. `character.css` 는 `app.js` 가 목록과 함께 받고, 다 받은 뒤에 그 화면을 연다.
+캐릭터 목록 없이도 보이는 화면(키, 안내, 소식, 강화 통계, 매물 추옵 계산, 고지)과 함께 쓰는 모양은 `app.css` 에, 목록이 와야 보이는 화면(고르기, 캐릭터의 탭, 주간 보스, 허수딜 기록)의 모양은 `character.css` 에 둔다. `character.css` 는 `character-loader.js` 가 닉네임을 넣는 동안이나 목록과 함께 받고, 다 받은 뒤에 그 화면을 연다.
 
 ```css
 /* 여럿 가운데 하나를 고르는 .choice 의 줄 */
