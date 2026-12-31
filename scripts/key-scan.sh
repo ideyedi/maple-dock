@@ -13,7 +13,7 @@ if [[ -n $files ]]; then
     found=1
 fi
 
-# 넣었다가 지운 값도 공개된 이력에 남는다. 시작 커밋을 알 수 없는 push 에서는 파일만 본다.
+# 넣었다가 지운 값도 공개된 이력에 남는다. COMMITS 를 주지 않으면 파일만 본다.
 if [[ -n ${COMMITS:-} ]] && git rev-parse -q --verify "${COMMITS%%..*}^{commit}" > /dev/null; then
     commits=$(git log --text --format=%h -G"$pattern" "$COMMITS" --)
     if [[ -n $commits ]]; then

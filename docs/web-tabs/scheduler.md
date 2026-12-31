@@ -318,7 +318,6 @@ export function dueResponses(times, triedAt, now, { isOpening }) {
 | `Components/Notices.razor` | `Shown` 에 `"MapleStory Wiki"`. 보스 표는 CC BY-NC-SA 3.0 이라 출처를 반드시 보인다. 제목과 시험 `고지에_서체와_아이콘만_있다` 도 고친다 |
 | `wwwroot/app.css`, `wwwroot/character.css` | 색 다섯, 일정 토막 |
 | `MapleDock.Web.csproj` | `Menu/scheduler.png` |
-| `.github/workflows/web.yml` | paths 두 곳에 `Shared/BossArt.cs` |
 | `web/MapleDock.Web.Tests/WebTests.cs` | `그림과_서체와_스타일을_지문이_붙은_주소로_준다` 의 이름에 `"scheduler"` |
 | `web/README.md`, `docs/design.md`, `docs/status.md` | 탭 목록, 데스크톱과 다른 곳, 웹이 쓰는 앱의 파일 |
 
