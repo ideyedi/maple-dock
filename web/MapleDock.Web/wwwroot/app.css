@@ -87,7 +87,7 @@ a { color: inherit; }
 .maple { font-family: Maplestory, var(--body-font); font-weight: 700; }
 .secondary { color: var(--secondary); }
 .muted, .heading { color: var(--muted); font-size: 12px; }
-.panel .muted { color: var(--secondary); }
+.panel .muted, #key-dialog .muted { color: var(--secondary); }
 .heading { font-weight: 600; }
 .error { color: var(--error); }
 .star { color: var(--star); }
@@ -185,16 +185,16 @@ main > *, .page, .page-content { min-width: 0; min-height: 0; }
 #key-setup { overflow-y: auto; display: flex; }
 .key-column { width: 100%; max-width: 488px; margin: auto; padding: 24px; display: grid; gap: 24px; }
 .key-column > div { display: grid; gap: 8px; }
-#key-title, .lookup h2, .guide h2 { font-size: 20px; }
-#key-setup ol { display: grid; gap: 8px; counter-reset: step; }
-#key-setup li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: baseline; counter-increment: step; }
-#key-setup li::before { content: counter(step); color: var(--secondary); font-family: var(--number-font); }
+#key-title, .guide h2 { font-size: 20px; }
+/* 기본 키가 있으면 발급 순서와 키 칸은 키 창에만 보인다. */
+[data-lookup] #key-setup :is(.key-steps, .key-form) { display: none; }
+#open-key { justify-self: start; }
+.key-steps { display: grid; gap: 8px; counter-reset: step; }
+.key-steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: baseline; counter-increment: step; }
+.key-steps li::before { content: counter(step); color: var(--secondary); font-family: var(--number-font); }
 .key-form { display: grid; gap: 12px; }
-/* 키 없이 찾는 칸이 먼저다. 키를 넣는 길은 줄로 가르고 한 단계 작게 둔다. */
-.lookup { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
-.lookup form { display: grid; gap: 8px; margin-top: 8px; }
-[data-lookup] #key-title { font-size: 16px; }
-#key-setup details p { margin-top: 8px; }
+.lookup form { display: grid; gap: 8px; }
+.key-form details p { margin-top: 8px; }
 .key-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .field { min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--strong-line); border-radius: 8px; background: var(--sidebar); color: inherit; font: inherit; }
 .field::placeholder { color: var(--muted); opacity: 1; }
@@ -215,10 +215,11 @@ main > *, .page, .page-content { min-width: 0; min-height: 0; }
 #key-dialog::backdrop { background: rgb(0 0 0 / .6); }
 #key-dialog h2 { font-size: 20px; }
 #key-dialog-reason { margin: 8px 0 16px; }
-.dialog-actions { display: flex; justify-content: end; gap: 8px; margin-top: 20px; }
+#key-dialog .key-steps { margin-bottom: 16px; }
+.dialog-actions { display: flex; justify-content: end; margin-top: 20px; }
 
 /* 여러 화면이 함께 쓰는 모양 */
-#notice, #news-notice, #weekly-boss-notice { flex: none; margin: 0 16px 8px; padding: 8px 20px; border-bottom: 1px solid var(--line); border-radius: 8px; background: var(--maple-soft); font-size: 13px; }
+#notice-box, #news-notice, #weekly-boss-notice { flex: none; margin: 0 16px 8px; padding: 8px 20px; border-bottom: 1px solid var(--line); border-radius: 8px; background: var(--maple-soft); font-size: 13px; }
 .panel { padding: 16px; border-radius: 12px; background: var(--surface); }
 .warning { color: var(--maple); }
 .legendary { --grade: var(--grade-legendary); }
@@ -413,6 +414,8 @@ a.news-row:focus-visible { outline-offset: -2px; }
 }
 /* 캐릭터의 이름이 먼저다. 가끔 쓰는 불러오기와 키 넣기는 그림만 남긴다. */
 @media (max-width: 480px) { #switcher:not([hidden]) ~ :is(#sync, #enter-key) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+/* 키 창에서 글자를 키우면 1단계의 글이 낱말 가운데서 끊긴다. 버튼을 글 아래로 내려 폭을 남긴다. */
+@media (max-width: 480px) { #key-dialog .key-steps a { grid-column: 2; justify-self: start; margin-top: 4px; } }
 /* 숫자 칸을 줄여 이름의 폭을 남긴다. 그러지 않으면 큐브 이름이 낱말 가운데서 끊긴다. */
 @media (max-width: 399px) {
     :is(.starforce-table, .potential-table, .guarantee-table) :is(th, td):not(:first-child) { padding-left: 4px; }

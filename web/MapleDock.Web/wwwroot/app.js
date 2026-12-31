@@ -41,6 +41,9 @@ let removals;
 // 서체는 주소의 지문을 서버만 알아 CSS 대신 여기서 알린다. 그 글자가 화면에 나올 때 받는다.
 document.fonts.add(new FontFace("Maplestory", `url("${document.body.dataset.font}")`, { weight: "700", display: "swap" }));
 
+/** 목록을 처음부터 놓는가. 키가 거절된 뒤에는 첫 화면 뒤에 추가한 캐릭터가 놓여 있어도, 첫 화면의 버튼으로 넣은 키면 처음부터다. */
+const isStarting = () => picker.isEmpty() || keyDialog.open && asking.id === "open-key";
+
 /** 캐릭터 목록이 없어도 쓰는 도구를 보고 있는가. */
 const isAtTool = () => toolScreens[document.body.dataset.screen]?.needsList === false;
 
@@ -234,7 +237,7 @@ async function openCharacter(chosen, page, day, isToBosses) {
 async function sync() {
     syncing?.abort();
     const mine = syncing = new AbortController();
-    const isFirst = picker.isEmpty();
+    const isFirst = isStarting();
     syncButton.disabled = false;
     // disabled 로 끄면 키보드로 누른 자리를 잃는다.
     syncButton.ariaDisabled = "true";
@@ -261,6 +264,8 @@ async function sync() {
         }
         if (!isFirst || error.isOffline || isAtTool()) libraryError.textContent = messageOf(error);
         if (isFirst) {
+            // 다시 받을 때도 처음부터 놓는다.
+            picker.clear();
             element("list-failed").querySelector("p").textContent = messageOf(error);
             showEmpty(error.isOffline ? "offline" : "list-failed");
         }
@@ -331,7 +336,9 @@ async function fillLooks() {
 }
 
 /** 캐릭터 목록에서 고른 것과 추가한 캐릭터, 도구와 일정에 남긴 것, 날짜별 기록은 남긴다. */
-function forgetKey(reason = "") {
+function forgetKey() {
+    // 다른 창에서 지웠으면 키 창이 떠 있을 수 있다.
+    keyDialog.close();
     syncing?.abort();
     syncing = undefined;
     removeKey();
@@ -343,23 +350,34 @@ function forgetKey(reason = "") {
     history.replaceState(null, "");
     emptyScreen = "key-setup";
     syncButton.disabled = true;
-    libraryError.textContent = "";
-    setupForm.error.textContent = reason;
+    for (const error of [libraryError, lookupError, setupForm.error]) error.textContent = "";
     show("key-setup");
-    setupForm.input.focus();
+    (canLookUp() ? nickname : setupForm.input).focus();
 }
 
-/** 넥슨이 키를 거절했을 때. 키 없이도 볼 수 있으면 추가한 캐릭터를 다시 놓아, 키를 넣지 않고 돌아갈 수 있게 한다. 키 창에서 넣은 키면 창에 까닭을 적고 보던 화면은 둔다. */
-async function rejectKey(reason) {
-    if (keyDialog.open) {
+/** 넥슨이 키를 거절했을 때. 키 없이도 볼 수 있으면 첫 화면에 키 창을 띄워 까닭을 적고, 추가한 캐릭터를 다시 놓아 키를 넣지 않고 돌아갈 수 있게 한다. 키 창에서 넣은 키면 보던 화면은 둔다. */
+function rejectKey(reason) {
+    const isChecking = keyDialog.open;
+    if (isChecking) {
         removeKey();
         dialogForm.clear();
-        dialogForm.error.textContent = reason;
-        dialogForm.input.focus();
-        return;
+    } else {
+        forgetKey();
+        if (!canLookUp()) {
+            setupForm.tell(reason);
+            return;
+        }
+        askForKey(element("open-key"));
+        element("key-dialog-reason").textContent = "저장한 키를 넥슨이 거절했습니다.";
     }
-    forgetKey(reason);
-    if (!canLookUp() || !hasAdded()) return;
+    dialogForm.input.focus();
+    dialogForm.tell(reason);
+    placeAdded();
+}
+
+/** 키가 거절된 뒤 추가한 캐릭터를 다시 놓는다. 놓는 중에 새 키를 넣으면 끊겨, 그 키를 쓰지 않게 되면 또 부른다. */
+async function placeAdded() {
+    if (emptyScreen !== "key-setup" || !picker.isEmpty() || !hasAdded()) return;
     const { signal } = syncing = new AbortController();
     // 놓지 못해도 새로 열면 보인다.
     if (await loadCharacter() && !signal.aborted) library.fill(signal).catch(() => {});
@@ -368,9 +386,8 @@ async function rejectKey(reason) {
 /** 키나 저장한 것을 지우라고 했을 때. 키를 지울 때는 즐겨찾기와 숨긴 캐릭터 말고 모두, 키 없이 저장한 것을 지울 때(isEverything)는 그것까지 지운다. 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않아, 다른 창에서 지웠어도 창마다 한 번 더 지운다. */
 async function forgetAll(isEverything, reason = "") {
     forgetKey();
-    const [field, error] = canLookUp() ? [nickname, lookupError] : [setupForm.input, setupForm.error];
+    const error = canLookUp() ? lookupError : setupForm.error;
     error.textContent = reason;
-    field.focus();
     if (isEverything) picker.forgetChoices();
     else picker.forgetToolChoices();
     try {
@@ -411,6 +428,11 @@ function askToForget(isAsking) {
 function watchKeyForm(id, onSaved) {
     const [input, button, error] = [id, `save-${id}`, `${id}-error`].map(element);
     const allowSaving = () => button.disabled = input.value === "";
+    // 낮은 화면과 큰 글자에서는 칸 아래의 까닭이 창 밖에 있다.
+    const tell = reason => {
+        error.textContent = reason;
+        error.scrollIntoView({ block: "nearest" });
+    };
     input.addEventListener("input", allowSaving);
     input.form.addEventListener("submit", event => {
         event.preventDefault();
@@ -419,7 +441,7 @@ function watchKeyForm(id, onSaved) {
         try {
             saveKey(input.value);
         } catch (failure) {
-            error.textContent = messageOf(failure);
+            tell(messageOf(failure));
             return;
         }
         onSaved();
@@ -430,19 +452,17 @@ function watchKeyForm(id, onSaved) {
         allowSaving();
     };
     allowSaving();
-    return { input, button, error, clear };
+    return { input, button, error, tell, clear };
 }
 
 const setupForm = watchKeyForm("key", () => {
     setupForm.clear();
-    // 키가 거절된 뒤에는 키 없이 추가한 캐릭터가 놓여 있다. 새 키의 목록으로 처음부터 놓는다.
-    picker.clear();
     sync();
 });
 
 /** 확인하는 동안에는 칸을 비우지 않는다. 비우면 저장 버튼이 꺼져 누른 자리를 잃는다. 창이 닫히거나 키가 거절되면 비운다. */
 const dialogForm = watchKeyForm("dialog-key", async () => {
-    const isFirst = picker.isEmpty(), { button } = dialogForm, title = button.textContent;
+    const isFirst = isStarting(), { button } = dialogForm, title = button.textContent;
     button.ariaDisabled = "true";
     button.textContent = "확인하는 중";
     const isFilled = await sync();
@@ -458,12 +478,9 @@ const dialogForm = watchKeyForm("dialog-key", async () => {
     const opened = picker.openedCharacter(), wasOpen = !isFirst && document.body.dataset.screen === "character";
     if (isFilled && picker.isEmpty()) showFilled(isFirst);
     if (tool) openTool(tool);
-    // 보던 캐릭터도 다시 연다. 계정의 캐릭터가 되었으면 일정이 나와야 한다.
-    else if (opened && (page || isFilled && wasOpen)) openCharacter(opened, page);
+    // 보던 캐릭터도 다시 연다. 계정의 캐릭터가 되었으면 일정이 나와야 한다. 한도 알림에서 넣었으면 목록이 없어도 내 키로 받는다.
+    else if (opened && (page || wasOpen && (isFilled || pressed.id === "notice-key"))) openCharacter(opened, page);
     else if (isFilled) showFilled(isFirst);
-    if (document.activeElement.checkVisibility() && document.activeElement !== document.body) return;
-    // 누른 버튼이 사라졌다.
-    (document.body.dataset.screen === "picker" ? element("world-title") : syncButton).focus({ preventScroll: true });
 });
 
 /** 확인하던 중에 창을 닫았으면 넣은 키를 쓰지 않는다. */
@@ -472,6 +489,7 @@ function dropUnchecked() {
     syncing?.abort();
     syncing = undefined;
     removeKey();
+    placeAdded();
 }
 
 /** 키 창을 띄운다. 닫으면 브라우저가 초점을 누른 버튼으로 되돌린다. Safari 는 눌러도 초점을 주지 않아 먼저 옮긴다. */
@@ -480,6 +498,10 @@ function askForKey(button) {
     element("key-dialog-reason").textContent = button.dataset.needsKey;
     button.focus({ preventScroll: true });
     keyDialog.showModal();
+    // 브라우저는 앞에서 밀어 둔 자리를 되살린다.
+    keyDialog.scrollTop = 0;
+    // 낮은 화면에서는 칸으로 옮기면 발급 순서가 밀려 올라간다.
+    if (keyDialog.scrollHeight <= keyDialog.clientHeight) dialogForm.input.focus();
 }
 
 lookupForm.addEventListener("submit", event => {
@@ -497,6 +519,10 @@ element("close-key-dialog").addEventListener("click", () => keyDialog.close());
 keyDialog.addEventListener("close", () => {
     dialogForm.clear();
     dropUnchecked();
+    if (document.activeElement.checkVisibility() && document.activeElement !== document.body) return;
+    // 누른 버튼이 사라졌다. 닉네임을 찾던 중이면 창 뒤에서 캐릭터가 열리고, 뒤로 가기로 닫으면 첫 화면일 수 있다.
+    const { screen } = document.body.dataset;
+    (screen === "picker" ? element("world-title") : screen === "key-setup" ? element("open-key") : hasKey() ? syncButton : enterButton).focus({ preventScroll: true });
 });
 element("forget-key").addEventListener("click", () => {
     askToForget(true);
