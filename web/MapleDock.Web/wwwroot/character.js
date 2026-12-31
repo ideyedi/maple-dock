@@ -65,8 +65,8 @@ const schedules = new Map();
 /** 받아 두었던 유니온. ocid 로 찾는다. 저절로 다시 받지 않으므로 seen 에서 밀려나거나 이름과 레벨이 달라져도 남긴다. */
 const unions = new Map();
 
-/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. 처음 여는 캐릭터는 개요인데, 일정을 보다 열면 일정이다. isToBosses 면 일정을 보스가 보이는 자리로 연다. day 가 있으면 개요와 장비는 그날의 것을 보인다. received 는 주간 보스와 허수딜 기록에서 받은 응답이고, 더 새것이면 쓴다. 기본 정보는 닉네임으로 찾거나 카드의 그림을 채우면서 받은 것이고, 아직 없을 때만 쓴다. onDummy 는 도움말에서 허수딜 적기를 눌렀을 때 부른다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. */
-export function open({ ocid, label, name, level, isAdded }, { page, day, isToBosses, received, onPage, onBasic, onDummy, onRejectedKey }) {
+/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. 처음 여는 캐릭터는 개요인데, 일정을 보다 열면 일정이다. isToBosses 면 일정을 보스가 보이는 자리로 연다. day 가 있으면 개요와 장비는 그날의 것을 보인다. received 는 주간 보스와 허수딜 기록에서 받은 응답이고, 더 새것이면 쓴다. 기본 정보는 닉네임으로 찾거나 카드의 그림을 채우면서 받은 것이고, 아직 없을 때만 쓴다. onDummy 는 도움말에서 허수딜 적기를 눌렀을 때 부른다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. onReceived 는 받기가 끝날 때마다 부른다. */
+export function open({ ocid, label, name, level, isAdded }, { page, day, isToBosses, received, onPage, onBasic, onReceived, onDummy, onRejectedKey }) {
     if (view?.ocid !== ocid || !matches(view, name, level)) {
         const first = view?.page === "scheduler" ? "scheduler" : "overview";
         leave();
@@ -89,7 +89,7 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
         for (const [name, content] of Object.entries(panels)) panel(name).append(content);
     }
     // 키를 넣거나 지우면 같은 캐릭터라도 이름표가 바뀐다.
-    Object.assign(view, { label, onPage, onBasic, onDummy, onRejectedKey });
+    Object.assign(view, { label, onPage, onBasic, onReceived, onDummy, onRejectedKey });
     for (const [response, given] of Object.entries(received)) {
         // 그림을 채운 뒤 목록을 다시 불러와 레벨이 올랐으면 채우면서 받은 것은 옛것이다.
         if (response === "basic" ? given && !(response in view.responses) && matches({ responses: { basic: given } }, name, level) : isNewer(given, view.responses[response])) view.responses = { ...view.responses, [response]: given };
@@ -146,8 +146,14 @@ export function keepOnly(ocids) {
     if (view && !ocids.includes(view.ocid)) drop();
 }
 
+/** 보던 캐릭터가 남아 있는가. 불러온 목록에 그 ocid 가 없으면 keepOnly 가 버린다. */
+export const isOpen = () => Boolean(view);
+
 /** 일정 탭에서 받아 둔 일정 { body, time }. 받지 않았으면 없다. */
 export const scheduleOf = ocid => (view?.ocid === ocid ? view.responses.scheduler : undefined) ?? schedules.get(ocid);
+
+/** 일정 탭이 그 캐릭터의 일정을 받는 중인가. 받은 일정은 그 탭을 그린 뒤에야 scheduleOf 에 나온다. */
+export const isReceivingSchedule = ocid => view?.ocid === ocid && view.fetching.has("scheduler");
 
 /** 받아 둔 응답 { body, time }. 받지 않았으면 없다. */
 export const responseOf = (name, ocid) => (view?.ocid === ocid ? view : seen.get(ocid))?.responses[name];
@@ -319,6 +325,7 @@ function fetchPage(page, how = {}) {
             if (mine === view) {
                 update();
                 goToBosses();
+                mine.onReceived();
             }
             release();
         }

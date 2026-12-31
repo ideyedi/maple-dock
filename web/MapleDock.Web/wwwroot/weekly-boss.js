@@ -1,6 +1,6 @@
 // 주간 보스 화면. 고른 캐릭터마다 일정을 받아 이번 주에 남은 보스를 한 줄씩 보인다. 받는 규칙은 WeeklyBossModel.cs 와 같다.
 // 줄의 글은 서버가 Core 로 적는다. 서버에는 일정만 보내고 이름은 여기서 채운다.
-import { addressOf, scheduleOf as scheduleInTab } from "./character.js";
+import { addressOf, isReceivingSchedule, scheduleOf as scheduleInTab } from "./character.js";
 import { arrange, saveChoices } from "./choices.js";
 import { tilesOf } from "./crystals.js";
 import { render } from "./fragments.js";
@@ -102,8 +102,9 @@ const arrangedIn = world => arrange(picker.all().filter(({ isAdded }) => !isAdde
 /** 숨긴 캐릭터는 고른 적이 있어도 뺀다. */
 const picked = () => arrangedIn("").shown.filter(({ label }) => picker.choices.weeklyBoss.has(label));
 
-/** 받아야 하는가. 일정은 자정에 새로 시작하므로 날이 바뀌었으면 15분이 안 됐어도 받는다. */
+/** 받아야 하는가. 일정은 자정에 새로 시작하므로 날이 바뀌었으면 15분이 안 됐어도 받는다. 일정 탭이 받는 중인 것은 또 부르지 않는다. */
 function isDue(character) {
+    if (isReceivingSchedule(character.ocid)) return false;
     const isFresh = time => isRecent(time) && isToday(time);
     const attempt = attempts.get(character.label);
     return !isFresh(scheduleOf(character)?.time) && !(attempt?.result === "Empty" && isFresh(attempt.time));
@@ -113,7 +114,8 @@ function isDue(character) {
 async function receive() {
     const wanted = picked().filter(isDue);
     if (wanted.length === 0) {
-        tell(texts.stillRecent);
+        // 일정 탭이 받는 중이면 아직 받은 것이 아니다. 곧 그 줄이 바뀐다.
+        tell(picked().some(({ ocid }) => isReceivingSchedule(ocid)) ? "" : texts.stillRecent);
         update();
         return;
     }
