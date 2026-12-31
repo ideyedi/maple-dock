@@ -576,6 +576,25 @@ public sealed class LookupTests : IAsyncLifetime
         Assert.Equal(LookupLimits.VisitorPerDay, received.Count);
     }
 
+    /// <summary>소식은 누구에게나 같은 답 하나다.</summary>
+    [Fact]
+    public async Task 소식은_모두가_함께_쓰고_하루_몫을_다_쓴_방문자에게도_준다()
+    {
+        const string First = "203.0.113.1", Second = "203.0.113.2";
+        var client = Open().CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await Get(client, "/nexon/notice-event", forwarded: First)).Response.StatusCode);
+        for (var count = 0; count < LookupLimits.VisitorPerDay; count++)
+        {
+            clock.Passed += TimeSpan.FromSeconds(3);
+            Assert.Equal(HttpStatusCode.OK, (await Get(client, Named($"이름{count}"), forwarded: Second)).Response.StatusCode);
+        }
+        Assert.Equal("VISITOR_LIMIT", NameOf((await Get(client, "/nexon/notice", forwarded: Second)).Body));
+        var (response, _) = await Get(client, "/nexon/notice-event", forwarded: Second);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(clock.Passed, response.Headers.Age);
+        Assert.Single(received, call => call.Address == "/maplestory/v1/notice-event");
+    }
+
     /// <summary>주소를 바꿔 가며 저장해 둔 답만 받아 가 방문자 표를 채워도, 새로 온 사람은 저마다 제 몫을 받는다. 넥슨을 부른 사람의 수는 남는다.</summary>
     [Fact]
     public void 표가_차면_넥슨을_부르지_않은_방문자부터_잊는다()
