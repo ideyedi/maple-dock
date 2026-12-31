@@ -202,7 +202,7 @@ async function openCharacter(chosen, page, day, isToBosses) {
                 rejectKey(error.message);
                 return;
             }
-            if (from === "character") show(from);
+            if (from === "character" && character.isOpen()) show(from);
             else {
                 // 열지 못한 자리는 고르기로 바꿔 적는다.
                 if (history.state?.screen === "character") history.replaceState(null, "");
@@ -223,6 +223,8 @@ async function openCharacter(chosen, page, day, isToBosses) {
             picker.setBasic(chosen, basic);
             looks.remember(chosen, basic);
         },
+        // 받는 사이에 옮겨 간 화면은 받기 전의 것을 보이고 있다.
+        onReceived: showChanged,
         onDummy: () => openTool("dummy-damage"),
         onRejectedKey: rejectKey,
     });
@@ -270,10 +272,15 @@ async function sync() {
 
 /** 목록을 놓은 뒤. 처음이면(isFirst) 보던 자리나 즐겨찾기를 열고, 다시 부른 것이면 보던 화면을 그대로 둔다. */
 function showFilled(isFirst) {
-    const { screen } = document.body.dataset;
     if (picker.isEmpty()) showNoCharacters();
-    else if (isFirst ? !isAtTool() : screen === "character" && !picker.openedCharacter()) goTo(history.state);
-    else if (screen === "picker") looks.show(picker);
+    else if (isFirst ? !isAtTool() : document.body.dataset.screen === "character" && !character.isOpen()) goTo(history.state);
+    else showChanged();
+}
+
+/** 목록이나 받아 둔 것이 바뀌었을 때 보이는 화면을 맞춘다. 넥슨은 부르지 않는다. */
+function showChanged() {
+    const { screen } = document.body.dataset;
+    if (screen === "picker") looks.show(picker);
     else if (["weekly-boss", "enhancement", "listing", "dummy-damage"].includes(screen)) toolScreens[screen].module?.show();
 }
 
