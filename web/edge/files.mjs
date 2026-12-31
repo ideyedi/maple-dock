@@ -2,9 +2,10 @@
 // 쓰는 법: node files.mjs <dotnet publish 한 폴더> <그 웹이 떠 있는 주소>
 import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const [published, address] = process.argv.slice(2);
-const DIST = new URL("dist/", import.meta.url).pathname;
+const DIST = fileURLToPath(new URL("dist/", import.meta.url));
 /** Cloudflare 가 읽는 _headers 의 한도. 넘는 줄은 버려진다. */
 const MAX_RULES = 100;
 
