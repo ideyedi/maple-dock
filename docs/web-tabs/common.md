@@ -4,7 +4,7 @@
 
 2절부터 7절까지는 넣었고 `nexon.test.mjs`, `FragmentTests` 를 잇는 시험들, 가짜 넥슨을 둔 `e2e.mjs` 가 본다. 9절은 하루 횟수만 빼고 강화 통계와 함께 넣었다.
 
-이미 있어 더하지 않는 것: 호출의 차례와 간격(세 건까지 바로, 그 뒤 230ms, 1150ms 에 다섯 건), 호출량 초과 때 1초 미루고 한 번 다시 부르기(`isOverLimit`), 아직 보내지 않은 것만 그만두기(`callNexon` 의 `stopping`), 본 캐릭터를 다섯 명까지 남겨 두기(`seen`), `.choice`, `node --test MapleDock.Web.Tests/*.test.mjs`, `Assets` 폴더 전체의 연결 허용(`Dockerfile.dockerignore`, `web.yml`).
+이미 있어 더하지 않는 것: 호출의 차례와 간격(세 건까지 바로, 그 뒤 230ms, 1150ms 에 다섯 건), 호출량 초과 때 1초 미루고 한 번 다시 부르기(`isOverLimit`), 아직 보내지 않은 것만 그만두기(`callNexon` 의 `stopping`), 본 캐릭터를 다섯 명까지 남겨 두기(`seen`), `.choice`, `node --test MapleDock.Web.Tests/*.test.mjs`, `Assets` 폴더 전체의 연결 허용(`Dockerfile.dockerignore`).
 
 ## 1. 정한 것
 
@@ -229,7 +229,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 | 주간 보스 | 탭이 아니다. 일정 탭과 받은 일정을 서로 쓴다 | | | `app.js` 의 `toolScreens`, `picker.js`, `choices.js` |
 
 - `PAGES` 에서 빠지면 `close` 가 그 패널을 비우지 않아 앞 캐릭터의 것이 남는다.
-- 연결하는 `.cs` 는 `MapleDock.Web.csproj`, `web/Dockerfile.dockerignore`, `web.yml` 의 `paths` 두 곳에 함께 적는다. 시험만 읽는 파일(강화 통계의 `Enhancement/EnhancementView.axaml`, 기록의 `History/HistoryModel.cs`·`HistoryView.axaml`, 이날 보기의 `Characters/CharacterModel.cs`)은 `MapleDock.Web.Tests.csproj` 와 `web.yml` 에만 적는다. 일정의 `Shared/BossArt.cs` 는 `faces.test.mjs` 가 바로 읽어 `web.yml` 에만 적는다.
+- 연결하는 `.cs` 는 `MapleDock.Web.csproj`, `web/Dockerfile.dockerignore` 에 함께 적는다. 시험만 읽는 파일(강화 통계의 `Enhancement/EnhancementView.axaml`, 기록의 `History/HistoryModel.cs`·`HistoryView.axaml`, 이날 보기의 `Characters/CharacterModel.cs`)은 `MapleDock.Web.Tests.csproj` 에만 적는다. 일정의 `Shared/BossArt.cs` 는 `faces.test.mjs` 가 바로 읽어 어디에도 적지 않는다.
 - 개요에 쓰는 응답을 더하는 탭은 `CharacterResponses`, `/fragments/overview`, `OverviewPage.razor` 의 `DiagnosticItem.Evaluate`·`CharacterSummaryText.Make` 에 넘기는 값도 고친다. 받지 않은 것(장비·펫·캐시·심볼·HEXA·오늘 일정)의 이름은 `DiagnosticItem.Missing` 이 고른다.
 - CSP 를 고치는 것은 일정뿐이다. 보스 얼굴을 자르려고 `connect-src` 에 `https://lwi.nexon.com` 을 더한다.
 

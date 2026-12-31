@@ -92,7 +92,7 @@
 | `wwwroot/app.css` | 이 화면의 묶음, 도구 줄의 그림. `:root` 의 `--preset2: #4c96f0;` 와 `<progress>` 는 성장과 함께 쓴다([common.md](common.md) 9절) |
 | `MapleDock.Web.csproj` | `DesktopAsset` 에 `Menu/enhancement.png`(`menu/enhancement.png`), `Empty/history.webp`(`empty/history.webp`. 성장과 함께 쓴다) |
 | `web/MapleDock.Web.Tests/WebTests.cs` | 아래 "시험" |
-| `web/MapleDock.Web.Tests/MapleDock.Web.Tests.csproj`, `.github/workflows/web.yml` 의 `paths` 두 곳 | 문구를 견줄 `Enhancement/EnhancementView.axaml` |
+| `web/MapleDock.Web.Tests/MapleDock.Web.Tests.csproj` | 문구를 견줄 `Enhancement/EnhancementView.axaml` |
 | [design.md](../design.md), [status.md](../status.md) | design.md 의 웹 절에서 "강화 통계"가 없다는 것과 "도구에는 키 지우기만 있다"를 아래 "데스크톱과 다른 점"으로 바꾼다. status.md 에는 가져다 쓰는 그림 둘과 옮겨 적은 규칙(위 표의 파일들, `EnhancementModel.cs` 의 문구)을 더한다 |
 
 도구 줄의 버튼:

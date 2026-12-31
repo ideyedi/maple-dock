@@ -358,7 +358,7 @@ export function openSkills(page) {
 
 - `Fragments.cs`: `MapFragments` 안에 `app.MapSkillFragments();`. `RenderAsync`, `Decode`, `RefuseTooLarge`, `CharacterResponses` 를 `internal` 로 바꾼다
 - `Home.razor`: `Pages` 의 장비 다음에 `skills`(값은 [common.md](common.md) 4절)
-- `MapleDock.Web.csproj`: `Menu/skills.png` 를 `menu/skills.png` 로 연결한다. `Dockerfile.dockerignore` 와 `web.yml` 은 `Assets` 폴더째 들어 있어 그림 때문에 고칠 것은 없다.
+- `MapleDock.Web.csproj`: `Menu/skills.png` 를 `menu/skills.png` 로 연결한다. `Dockerfile.dockerignore` 는 `Assets` 폴더째 들어 있어 그림 때문에 고칠 것은 없다.
 - `character.js`
   - `PAGES` 에 `skills: { calls: ["basic"] }` 를 둔다. 껍데기에 드는 것이다. 빠뜨리면 `close()` 가 이 패널을 비우지 않아 앞 캐릭터의 스킬이 남는다.
   - 넥슨 주소를 만드는 줄을 `addressOf` 로 뗀다(일정 탭이 먼저 떼었으면 거기에 더한다). `skill-<차수>` 만 `character/skill` 에 `character_skill_grade` 를 붙인다.
@@ -367,7 +367,7 @@ export function openSkills(page) {
   - 다시 받을지는 `isBehind` 대신 `isComplete()`, 조회 시각은 `fetchedAt()` 를 쓴다. `receive` 가 `false` 이고 사용자가 누른 새로고침이면 `tellNothingNew` 로 15분 알림을 띄운다.
 - `character.css`: 위의 스킬 묶음. `#key` 의 입력칸 모양(700px 아래의 높이 36px, 글자 16px 까지)에 `.skill-search input` 을 더해 함께 쓴다. `input` 으로 넓히면 일정과 기록의 체크 상자까지 바뀐다.
 - `WebTests.cs`: 지문 시험의 기대 목록에 `skills`(`overview` 와 `thief` 사이). `조각에_스타일과_스크립트를_적지_않는다` 에도 스킬 조각을 넣는다.
-- `.github/workflows/web.yml` 의 paths 두 곳에 `windows/MapleDock.App/Skills/SkillsModel.cs`. `ported.test.mjs` 가 읽는다. 앱에는 넣지 않으므로 `Dockerfile.dockerignore` 에는 더하지 않는다.
+- `windows/MapleDock.App/Skills/SkillsModel.cs` 는 `ported.test.mjs` 만 읽는다. 앱에는 넣지 않으므로 `Dockerfile.dockerignore` 에는 더하지 않는다.
 - 문서: `docs/design.md` 의 "웹"(탭 목록과 아래의 다른 점), `web/README.md` 의 첫 문장, `docs/status.md` 의 "앱을 맡은 쪽에". 마지막 것에는 가져다 쓰는 그림에 `skills`, 그리고 설명 글의 `secondary` 가 화면에 듣지 않는다는 것을 적는다.
 
 ## 시험
