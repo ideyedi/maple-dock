@@ -7,6 +7,8 @@ const LOOKUP = "/nexon/";
 /** 우리 서버가 기본 키로 받아 봉한 ocid 의 앞 글자. 그 뒤에 봉한 키의 이름이 온다(OcidSeal.cs). */
 const SEALED = "sealed.";
 const STORED_KEY = "api-key";
+/** 넣고 아직 확인하지 않은 키라는 표시. 확인하기 전에 새로고침해도 남게 키와 함께 이 창에 둔다. */
+const NEW_KEY = "new-key";
 const STORED_SENT = "sent";
 const STORED_CALLS = "calls";
 // 개발 단계 키의 한도는 초당 5건이다. 가는 시간이 조금 달라도 1초에 여섯 건이 닿지 않게 150ms 를 더해 센다.
@@ -115,29 +117,45 @@ export async function labelOfKey() {
     return labeled.label;
 }
 
-/** 이 창에 둔 것까지 지운다. 기억해 둔 키는 다른 창에서 새 키로 바꿨을 수 있어 같을 때만 지운다. */
-export function removeKey() {
+/** 이 창에 둔 것만 지운다. 기억해 둔 키는 그대로다. */
+export function dropKey() {
     labeled = {};
-    const key = readKey();
     try {
         sessionStorage.clear();
+    } catch {
+        // 막힌 저장소에는 둔 적이 없다.
+    }
+}
+
+/** 이 창에 둔 것과 기억해 둔 키를 지운다. 기억해 둔 키는 다른 창에서 넣은 것일 수 있어 같을 때만 지운다. */
+export function removeKey() {
+    const key = readKey();
+    dropKey();
+    try {
         if (localStorage.getItem(STORED_KEY) === key) localStorage.removeItem(STORED_KEY);
     } catch {
         // 막힌 저장소에는 둔 적이 없다.
     }
 }
 
-/** 헤더에 실을 수 없는 키이거나 저장하지 못하면 Failure 를 던진다. 이 창은 sessionStorage 의 키를 쓰고, localStorage 의 것은 다음에 여는 창이 stored-key.js 에서 이어받는다. */
+/** 헤더에 실을 수 없는 키이거나 저장하지 못하면 Failure 를 던진다. 이 창에서만 쓰고, 다음에 여는 창도 쓰게 하는 것은 rememberKey 다. */
 export function saveKey(text) {
     const key = text.trim();
     if (!/^[\x21-\x7E]{1,512}$/.test(key)) throw new Failure("키 형식이 아닙니다. 공백이나 한글이 섞였는지 확인해 주세요.");
     try {
         sessionStorage.setItem(STORED_KEY, key);
+        sessionStorage.setItem(NEW_KEY, "");
     } catch {
         throw new Failure("브라우저가 저장을 막아 키를 둘 수 없습니다. 이 사이트의 쿠키와 사이트 데이터를 허용해 주세요.");
     }
+}
+
+/** 새로 넣은 키로 목록을 놓은 뒤에 기억해, 다음에 여는 창이 stored-key.js 에서 이어받게 한다. 먼저 기억하면 틀린 키가 다른 창에서 넣은 키를 덮는다. 이미 기억한 키는 다시 적지 않는다. 다시 적으면 창마다 다른 키를 쓸 때 불러오기를 누를 때마다 그 창의 키로 바뀐다. */
+export function rememberKey() {
     try {
-        localStorage.setItem(STORED_KEY, key);
+        if (sessionStorage.getItem(NEW_KEY) === null) return;
+        localStorage.setItem(STORED_KEY, readKey());
+        sessionStorage.removeItem(NEW_KEY);
     } catch {
         // 기억하지 못하면 이 창에서만 쓴다.
     }

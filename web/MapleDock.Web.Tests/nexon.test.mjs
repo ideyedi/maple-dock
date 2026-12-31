@@ -26,7 +26,7 @@ const storage = () => {
     };
 };
 
-const { callNexon, fetchNexon, hasKey, isNewer, isRecent, isUsable, labelOfKey, limitText, messageOf, receiveEach, removeKey, saveKey, updateMinutes } = await import("../MapleDock.Web/wwwroot/nexon.js");
+const { callNexon, dropKey, fetchNexon, hasKey, isNewer, isRecent, isUsable, labelOfKey, limitText, messageOf, receiveEach, rememberKey, removeKey, saveKey, updateMinutes } = await import("../MapleDock.Web/wwwroot/nexon.js");
 const { render } = await import("../MapleDock.Web/wwwroot/fragments.js");
 const { labelOf, saveChoices } = await import("../MapleDock.Web/wwwroot/choices.js");
 
@@ -44,6 +44,7 @@ const OVER_LIMIT = refusal(429, "OPENAPI00007");
 /** 이름표를 셈하는 시간은 시계와 상관없어 미리 셈해 둔다. */
 const useKey = key => {
     saveKey(key);
+    rememberKey();
     return labelOfKey();
 };
 
@@ -859,7 +860,11 @@ test("다음에 여는 창은 기억해 둔 키를 이어받고, 지운 키는 �
     assert.equal(openWindow(), KEY);
     removeKey();
     assert.equal(openWindow(), null);
+    // 넥슨이 받아 준 키만 기억한다.
     saveKey(KEY);
+    assert.equal(openWindow(), null);
+    saveKey(KEY);
+    rememberKey();
     // 다른 창에서 새 키로 바꾼 뒤에 이 창의 옛 키를 지워도 새 키는 남는다.
     localStorage.setItem("api-key", "another-key");
     removeKey();
@@ -868,10 +873,35 @@ test("다음에 여는 창은 기억해 둔 키를 이어받고, 지운 키는 �
     Object.defineProperty(globalThis, "localStorage", { configurable: true, get() { throw new Error("막힘"); } });
     assert.equal(openWindow(), null);
     saveKey(KEY);
+    rememberKey();
     assert.equal(hasKey(), true);
     removeKey();
     assert.equal(hasKey(), false);
     Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storage() });
+});
+
+test("확인하지 못한 키는 다른 창에서 기억해 둔 키를 덮거나 지우지 않는다", () => {
+    const remembered = () => localStorage.getItem("api-key");
+    // 거절된 키와 확인하던 중에 버린 키.
+    for (const discard of [removeKey, dropKey]) {
+        saveKey("wrong-key");
+        discard();
+        assert.equal(hasKey(), false);
+        assert.equal(remembered(), KEY);
+    }
+    // 기억해 둔 것과 같은 키를 넣었다가 버려도 남고, 거절되면 지운다.
+    saveKey(KEY);
+    dropKey();
+    assert.equal(remembered(), KEY);
+    saveKey(KEY);
+    removeKey();
+    assert.equal(remembered(), null);
+    // 이미 확인한 키는 다시 적지 않아, 창마다 다른 키를 써도 불러오기를 누른 창의 것이 덮지 않는다.
+    saveKey(KEY);
+    rememberKey();
+    localStorage.setItem("api-key", "another-key");
+    rememberKey();
+    assert.equal(remembered(), "another-key");
 });
 
 test("키는 넥슨으로 가는 요청의 머리글에만 있다", async () => {

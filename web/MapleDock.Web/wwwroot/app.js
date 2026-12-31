@@ -1,4 +1,4 @@
-import { callNexon, callRoute, canLookUp, hasKey, isUsable, labelOfKey, messageOf, notLoaded, removeKey, saveKey } from "./nexon.js";
+import { callNexon, callRoute, canLookUp, dropKey, hasKey, isUsable, labelOfKey, messageOf, notLoaded, rememberKey, removeKey, saveKey } from "./nexon.js";
 import * as picker from "./picker.js";
 
 const element = id => document.getElementById(id);
@@ -254,6 +254,7 @@ async function sync() {
             return false;
         }
         character.keepOnly(await library.fill(mine.signal, list));
+        rememberKey();
         if (!keyDialog.open) showFilled(isFirst);
         return true;
     } catch (error) {
@@ -273,6 +274,13 @@ async function sync() {
     } finally {
         if (syncing === mine) syncButton.ariaDisabled = null;
     }
+}
+
+/** 부르던 것을 끊는다. 끊긴 sync 는 버튼을 되돌리지 않는다. */
+function stopSyncing() {
+    syncing?.abort();
+    syncing = undefined;
+    syncButton.ariaDisabled = null;
 }
 
 /** 목록을 놓은 뒤. 처음이면(isFirst) 보던 자리나 즐겨찾기를 열고, 다시 부른 것이면 보던 화면을 그대로 둔다. */
@@ -339,8 +347,7 @@ async function fillLooks() {
 function forgetKey() {
     // 다른 창에서 지웠으면 키 창이 떠 있을 수 있다.
     keyDialog.close();
-    syncing?.abort();
-    syncing = undefined;
+    stopSyncing();
     removeKey();
     character?.close();
     looks?.forget();
@@ -486,9 +493,8 @@ const dialogForm = watchKeyForm("dialog-key", async () => {
 /** 확인하던 중에 창을 닫았으면 넣은 키를 쓰지 않는다. */
 function dropUnchecked() {
     if (!asking || !hasKey()) return;
-    syncing?.abort();
-    syncing = undefined;
-    removeKey();
+    stopSyncing();
+    dropKey();
     placeAdded();
 }
 
