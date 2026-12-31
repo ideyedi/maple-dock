@@ -64,11 +64,38 @@ const seen = new Map();
 const schedules = new Map();
 /** 받아 두었던 유니온. ocid 로 찾는다. 저절로 다시 받지 않으므로 seen 에서 밀려나거나 이름과 레벨이 달라져도 남긴다. */
 const unions = new Map();
+/** 닉네임으로 찾으면서 부른 스탯과 미리 그리는 화면 { stat, sentAt, drawing: { page, body, content } }. ocid 로 찾고, 열 때 한 번 쓴다. 목록에 놓이기 전의 것이라 keepOnly 는 버리지 않는다. */
+const prepared = new Map();
+
+/** 저절로 처음 보일 탭. 일정을 보다 열면 일정이다. */
+const firstPage = () => view?.page === "scheduler" ? "scheduler" : "overview";
+
+/** 찾은 캐릭터의 스탯을 부른다. 처음 보일 탭에 드는 것이라 기본 정보를 기다리지 않는다. 받아 둔 것이 있으면 부르지 않는다. */
+export function askStat(ocid, signal, stopping) {
+    if (responseOf("stat", ocid) || isRecent(prepared.get(ocid)?.sentAt)) return;
+    const stat = fetchNexon(addressOf("stat", ocid), signal, { stopping });
+    // 오류는 여는 쪽이 알린다. 열기 전에 나도 브라우저가 처리하지 않은 오류로 치지 않게 한다.
+    stat.catch(() => {});
+    prepared.set(ocid, { stat, sentAt: Date.now() });
+}
+
+/** 목록을 그리는 동안 처음 보일 탭도 그린다. 스탯을 받지 못했으면 열 때 그린다. */
+export function drawAhead({ ocid, label }, basic, signal) {
+    const ahead = prepared.get(ocid), page = firstPage();
+    ahead?.stat.then(stat => {
+        const body = bodyOf({ label, isAdded: true }, page, { basic, stat });
+        ahead.drawing = { page, body, content: render(page, body, signal) };
+        ahead.drawing.content.catch(() => ahead.drawing = undefined);
+    }, () => {});
+}
+
+/** 찾기가 끝났는데 다른 화면으로 가 열지 않았으면, 받지 못한 스탯을 버려 나중에 열 때 다시 부른다. */
+export const dropFailed = ocid => prepared.get(ocid)?.stat.catch(() => prepared.delete(ocid));
 
 /** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. 처음 여는 캐릭터는 개요인데, 일정을 보다 열면 일정이다. isToBosses 면 일정을 보스가 보이는 자리로 연다. day 가 있으면 개요와 장비는 그날의 것을 보인다. received 는 주간 보스와 허수딜 기록에서 받은 응답이고, 더 새것이면 쓴다. 기본 정보는 닉네임으로 찾거나 카드의 그림을 채우면서 받은 것이고, 아직 없을 때만 쓴다. onDummy 는 도움말에서 허수딜 적기를 눌렀을 때 부른다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. onReceived 는 받기가 끝날 때마다 부른다. */
 export function open({ ocid, label, name, level, isAdded }, { page, day, isToBosses, received, onPage, onBasic, onReceived, onDummy, onRejectedKey }) {
     if (view?.ocid !== ocid || !matches(view, name, level)) {
-        const first = view?.page === "scheduler" ? "scheduler" : "overview";
+        const first = firstPage();
         leave();
         const last = seen.get(ocid);
         const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: first, responses: { ...unions.get(ocid) }, drawn: {}, picks: {}, urgent: 0, scrolled: {} };
@@ -94,6 +121,8 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
         // 그림을 채운 뒤 목록을 다시 불러와 레벨이 올랐으면 채우면서 받은 것은 옛것이다.
         if (response === "basic" ? given && !(response in view.responses) && matches({ responses: { basic: given } }, name, level) : isNewer(given, view.responses[response])) view.responses = { ...view.responses, [response]: given };
     }
+    view.ahead = prepared.get(ocid) ?? view.ahead;
+    prepared.delete(ocid);
     view.day = day;
     view.isAdded = isAdded;
     select(page in PAGES ? page : view.page);
@@ -122,14 +151,12 @@ function matches({ responses: { basic } }, name, level) {
 export function close() {
     (loaded.growth ?? loaded.history)?.forget();
     drop();
-    seen.clear();
-    schedules.clear();
-    unions.clear();
+    for (const kept of [seen, schedules, unions, prepared]) kept.clear();
 }
 
 /** 같은 캐릭터의 ocid 가 바뀌었을 때. 받아 둔 것을 그대로 쓴다. */
 export function rename(from, to) {
-    for (const kept of [seen, schedules, unions]) {
+    for (const kept of [seen, schedules, unions, prepared]) {
         if (kept.has(from)) kept.set(to, kept.get(from));
         kept.delete(from);
     }
@@ -340,9 +367,12 @@ async function receive(mine, page, how) {
     // 저절로 다시 받은 일정이 비어 와도 오늘 받아 보이던 것은 지우지 않는다.
     const keepsSchedule = page === "scheduler" && !how.isRefresh && isToday(mine.responses.scheduler?.time);
     if (wanted.includes("scheduler")) mine.scheduleTriedAt = new Date();
+    // 찾으면서 부른 것은 한 번만, 부른 지 얼마 안 됐을 때만 쓴다.
+    const needsStat = wanted.includes("stat"), ahead = needsStat && isRecent(mine.ahead?.sentAt) ? mine.ahead : undefined;
+    if (needsStat) mine.ahead = undefined;
     const { received, failure } = await receiveEach(wanted, async (name, stopping) => {
         if (STORED.includes(name)) return { body: await loaded[page].read(mine.ocid), time: new Date() };
-        const { body, time } = await fetchNexon(addressOf(name, mine.ocid), mine.closing.signal, { stopping });
+        const { body, time } = await (name === "stat" && ahead ? ahead.stat : fetchNexon(addressOf(name, mine.ocid), mine.closing.signal, { stopping }));
         return { body: isUnion(name) ? trim(name, body) : body, time };
     });
     if (mine !== view) return;
@@ -352,7 +382,7 @@ async function receive(mine, page, how) {
     const responses = { ...mine.responses, ...received };
     const has = name => name in responses;
     const canDraw = has("basic") && [...calls, ...extras].some(has) && calls.every(name => has(name) || optional.includes(name));
-    if (canDraw && isChanged(mine, page, responses)) await redraw(mine, page, responses, keepsSchedule);
+    if (canDraw && isChanged(mine, page, responses)) await redraw(mine, page, responses, keepsSchedule, ahead?.drawing);
     else mine.responses = responses;
     if (failure) throw failure;
 }
@@ -431,10 +461,10 @@ export function addressOf(name, ocid) {
 }
 
 /** 서버가 풀지 못한 것은 앞서 받은 값으로 되돌려 다시 그린다. */
-async function redraw(mine, page, responses, keepsSchedule) {
+async function redraw(mine, page, responses, keepsSchedule, drawing) {
     let content;
     try {
-        content = await draw(mine, page, responses);
+        content = await draw(mine, page, responses, drawing);
     } catch (error) {
         // 우리 서버가 끊긴 것이면 두어, 다시 열 때 넥슨을 또 부르지 않는다.
         if (!error.isLimited) mine.responses = responses;
@@ -460,8 +490,14 @@ async function redraw(mine, page, responses, keepsSchedule) {
     if (broken.length > 0) throw unreadable();
 }
 
+/** 조각을 받는다. 미리 그린 것(drawing)이 보낼 것과 같은 것으로 그린 것이면 그것을 쓴다. */
+async function draw(mine, page, responses, drawing) {
+    const body = bodyOf(mine, page, responses);
+    return (await (drawing?.page === page && drawing.body === body ? drawing.content : render(page, body, mine.closing.signal))).querySelector("[data-page]");
+}
+
 /** 넥슨이 준 원문을 그대로 이어 보낸다. 날짜별 기록은 records.js 가 줄여 둔 것이다. */
-async function draw(mine, page, responses) {
+function bodyOf(mine, page, responses) {
     const { today, isAdded, dummy, ...inputs } = inputsOf(mine, page, responses);
     const parts = Object.entries(inputs).map(([name, { body }]) => `"${name}":${body}`);
     // 보스컷에 스탯을 언제 받았는지 적고, 켠 물약으로 셈한다.
@@ -470,7 +506,7 @@ async function draw(mine, page, responses) {
     if (dummy) parts.push(`"dummy":${dummy}`);
     const union = Object.keys(inputs).filter(isUnion);
     if (union.length > 0) parts.push(`"union-fetched-at":${JSON.stringify(Object.fromEntries(union.map(name => [name, inputs[name].time])))}`);
-    return (await render(page, `{${parts}}`, mine.closing.signal)).querySelector("[data-page]");
+    return `{${parts}}`;
 }
 
 /** 받아 둔 것으로 뒤에서 다시 그린다. 개요의 점검과 요약은 다른 탭에서 받은 자료로도, 남은 날과 배지는 날이 바뀌어도 달라진다. 차례(turn)에 세우지 않아 다음 탭의 받기를 늦추지 않는다. */

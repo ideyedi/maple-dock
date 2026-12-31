@@ -1,5 +1,5 @@
 // 고르기의 캐릭터 목록. 계정의 캐릭터에 닉네임으로 추가한 캐릭터를 더해 그린다. 규칙은 CharacterLibrary.cs 와 같다.
-import { rename } from "./character.js";
+import { askStat, drawAhead, dropFailed, rename } from "./character.js";
 import { labelOf } from "./choices.js";
 import { moveDummy } from "./dummies.js";
 import { render } from "./fragments.js";
@@ -149,7 +149,7 @@ export async function renew(character) {
     return renewed;
 }
 
-/** 폼에 적은 닉네임의 캐릭터를 목록에 더하고 연다. 첫 화면의 칸도 이것을 쓴다. 이미 목록에 있으면 그대로 두고, 숨겨 두었으면 다시 보인다. 목록에 같은 이름이 하나뿐이면 넥슨에 묻지 않는다. */
+/** 폼에 적은 닉네임의 캐릭터를 목록에 더하고 연다. 첫 화면의 칸도 이것을 쓴다. 이미 목록에 있으면 그대로 두고, 숨겨 두었으면 다시 보인다. 목록에 같은 이름이 하나뿐이면 넥슨에 묻지 않는다. 기본 정보와 스탯, 목록과 처음 보일 탭은 저마다 함께 받고, 여는 것은 목록이 놓인 뒤다. */
 export async function find(form) {
     const [input, button] = form.elements, title = button.textContent, error = form.querySelector(".error"), { signal } = closing;
     const name = input.value.trim();
@@ -163,24 +163,31 @@ export async function find(form) {
     }
     button.ariaDisabled = "true";
     button.textContent = "찾는 중";
+    const stopping = new AbortController();
+    let ocid;
     try {
-        const ocid = await searchId(name, signal);
+        ocid = await searchId(name, signal);
         const label = await labelOf(ocid);
         let basic;
         if (!picker.find(label)) {
-            basic = await fetchNexon(`character/basic?${new URLSearchParams({ ocid })}`, signal);
+            const asked = fetchNexon(`character/basic?${new URLSearchParams({ ocid })}`, signal);
+            askStat(ocid, signal, stopping.signal);
+            basic = await asked;
             signal.throwIfAborted();
             remove(ocid);
             saveAdded([...readAdded(), entryOf(ocid, JSON.parse(basic.body))]);
+            drawAhead({ ocid, label }, basic, signal);
             await fill(signal);
         }
         signal.throwIfAborted();
         open(input, label, basic);
     } catch (failure) {
+        stopping.abort();
         if (signal.aborted) return;
         if (failure.isKeyRejected) handlers.onRejectedKey(failure.message);
         else error.textContent = messageOf(failure);
     } finally {
+        dropFailed(ocid);
         button.ariaDisabled = null;
         button.textContent = title;
     }
