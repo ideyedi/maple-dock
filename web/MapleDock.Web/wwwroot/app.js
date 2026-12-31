@@ -1,4 +1,4 @@
-import { callNexon, callRoute, canLookUp, hasKey, isUsable, labelOfKey, messageOf, notLoaded, removeKey, saveKey } from "./nexon.js";
+import { callNexon, callRoute, canLookUp, dropKey, hasKey, isUsable, labelOfKey, messageOf, notLoaded, rememberKey, removeKey, saveKey } from "./nexon.js";
 import * as picker from "./picker.js";
 
 const element = id => document.getElementById(id);
@@ -254,6 +254,7 @@ async function sync() {
             return false;
         }
         character.keepOnly(await library.fill(mine.signal, list));
+        rememberKey();
         if (!keyDialog.open) showFilled(isFirst);
         return true;
     } catch (error) {
@@ -488,7 +489,7 @@ function dropUnchecked() {
     if (!asking || !hasKey()) return;
     syncing?.abort();
     syncing = undefined;
-    removeKey();
+    dropKey();
     placeAdded();
 }
 
