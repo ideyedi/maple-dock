@@ -540,8 +540,10 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     public async Task 키를_보내지_않는다는_말은_접지_않는다()
     {
         var html = WebUtility.HtmlDecode(await client.GetStringAsync("/", Cancellation));
-        var screen = Assert.Single(Values(html, "(<section id=\"key-setup\"(?s:.*?)</section>)"));
-        Assert.Contains("키는 이 브라우저에만 저장하고 우리 서버로 보내지 않습니다.", Regex.Replace(screen, "<details>(?s:.*?)</details>", ""));
+        foreach (var pattern in new[] { "(<section id=\"key-setup\"(?s:.*?)</section>)", "(<dialog id=\"key-dialog\"(?s:.*?)</dialog>)" })
+        {
+            Assert.Contains("키는 이 브라우저에만 저장하고 우리 서버로 보내지 않습니다.", Regex.Replace(Assert.Single(Values(html, pattern)), "<details>(?s:.*?)</details>", ""));
+        }
     }
 
     /// <summary>스크립트가 돌지 않으면 폼이 그대로 제출된다. 이름이 없는 입력칸은 실리지 않는다.</summary>

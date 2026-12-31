@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Net;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using MapleDock.Core.OpenApi;
 using Microsoft.AspNetCore.Builder;
@@ -120,6 +121,18 @@ public sealed class LookupTests : IAsyncLifetime
         Assert.Matches($"<body[^>]* data-lookup=\"{Seal.Id}\">", html);
         Assert.Equal(await off.CreateClient().GetStringAsync("/", Cancellation), html.Replace($" data-lookup=\"{Seal.Id}\">", ">"));
         Assert.DoesNotContain(Key, html);
+    }
+
+    /// <summary>화면은 답의 이름을 보고 키를 넣는 버튼을 알림에 붙인다(nexon.js). 글이 키를 넣으라고 하는데 버튼이 없거나, 그 반대이면 안 된다.</summary>
+    [Fact]
+    public async Task 내_키를_넣으라는_답의_이름이_화면과_같다()
+    {
+        var script = await Open().CreateClient().GetStringAsync("/nexon.js", Cancellation);
+        var advised = Regex.Matches(Regex.Match(script, @"KEY_ADVISED = \[(.*?)\]").Groups[1].Value, "\"([^\"]+)\"").Select(match => match.Groups[1].Value).ToHashSet();
+        var answers = typeof(LookupAnswer).GetFields(BindingFlags.Public | BindingFlags.Static).Select(field => (LookupAnswer)field.GetValue(null)!).ToList();
+        Assert.Contains(answers, answer => advised.Contains(answer.Name));
+        Assert.All(answers, answer => Assert.Equal(answer.Message.Contains("내 API 키"), advised.Contains(answer.Name)));
+        Assert.Subset(answers.Select(answer => answer.Name).ToHashSet(), advised);
     }
 
     [Fact]

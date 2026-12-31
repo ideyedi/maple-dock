@@ -789,9 +789,14 @@ test("우리 서버가 대신 부르지 않으면 다시 부르지 않고 서버
             await pass(10_000);
             assert.equal(requests.length, 1, name);
             assert.equal(messageOf(failure), `까닭 ${name}`);
-            assert.ok(!failure.isKeyRejected && !failure.isOverLimit);
+            assert.ok(!failure.isKeyRejected && !failure.isOverLimit && failure.isKeyAdvised);
         }
     }
+    replies = [refusal(502, "LOOKUP_FAILED", "까닭")];
+    let failure;
+    callNexon("id?character_name=a").catch(error => failure = error);
+    await pass(10_000);
+    assert.deepEqual([messageOf(failure), failure.isKeyAdvised], ["까닭", false]);
 });
 
 test("우리 서버의 줄이 밀려 온 429 는 넥슨의 것처럼 다시 부른다", async () => {
