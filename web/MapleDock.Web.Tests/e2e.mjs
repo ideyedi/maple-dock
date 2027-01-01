@@ -277,7 +277,7 @@ ok("같은 파일을 두 번 받지 않음", new Set(first).size === first.lengt
 ok("서체 한 번", fonts.length === 1, fonts.join());
 const cached = await ev(`(async () => { const { src } = document.querySelector("script[type=module]"), read = async url => (await fetch(url, { cache: "no-store" })).headers.get("cache-control"); return JSON.stringify([await read(src), await read(src.replace(/\\/m\\/[^/]+/, "/m/0123456789abcdef"))]); })()`);
 ok("모듈은 오래 두고, 옛 폴더로 부르면 두지 않음", cached === '["max-age=31536000, immutable","no-cache"]', cached);
-ok("키를 보내지 않는다는 말은 늘 보이고 나머지는 접음", await ev(`document.querySelector("#key-notice").checkVisibility() && !document.querySelector("#key-setup details[open]")`) && await text("#key-notice") === "키는 이 브라우저에만 저장하고 우리 서버로 보내지 않습니다. 여럿이 쓰는 컴퓨터라면 다 쓴 뒤 키 지우기를 눌러 주세요.", await text("#key-notice"));
+ok("키를 보내지 않는다는 말은 늘 보이고 나머지는 접음", await ev(`document.querySelector("#key-notice").checkVisibility() && !document.querySelector("#key-setup details[open]")`) && await text("#key-notice") === "키는 이 브라우저에만 저장하고 우리 서버로 보내지 않습니다. 여럿이 쓰는 컴퓨터라면 다 쓴 뒤 설정에서 키를 지워 주세요.", await text("#key-notice"));
 ok("출처와 고지는 두 줄", await ev(`[...document.querySelectorAll("footer p")].map(x => x.textContent).join("|")`) === "Data based on NEXON Open API|이미지 출처: 넥슨 · 비공식 서비스 · 고지" && await ev(`[...document.querySelectorAll("footer p")].every(x => { const range = document.createRange(); range.selectNodeContents(x); return new Set([...range.getClientRects()].map(y => Math.round(y.bottom / 8))).size === 1; })`), await text("footer"));
 ok("첫 화면은 키 입력", await ev(`${screen} === "key-setup" && document.querySelector("#save-key").disabled`));
 for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740]]) { await size(w, h); ok(`키 화면 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`key-${w}`, w === 360); }
@@ -577,11 +577,11 @@ const drawnOverview = expected => until(`${JSON.stringify(expected)}.every(x => 
 const badge = (tab = "#tab-expiration") => ev(`(() => { const tab = document.querySelector("${tab}"), badge = tab.querySelector(".badge"); return badge.hidden ? "" : badge.textContent + " " + tab.ariaLabel; })()`);
 const BRIEF = "받은 지 15분이 안 돼 다시 부르지 않았습니다. 서버 값도 평균 15분마다 바뀝니다.";
 
-await show(1);
+await show(3);
 const tabTexts = read => ev(`[...document.querySelectorAll(".bar [role=tab]")].map(x => ${read}).join()`), TABS = "개요,장비,스킬,세팅,성장,일정";
 ok("탭의 차례와 이름", await tabTexts(`x.querySelector(".tab-name").textContent`) === TABS, await tabTexts(`x.querySelector(".tab-name").textContent`)); const choices = () => ev(`[...document.querySelectorAll("[data-views] [role=tab]")].filter(x => x.checkVisibility()).map(x => x.querySelector(".view-name").textContent + (x.ariaSelected === "true" ? "*" : "")).join()`), group = async page => { await ev(`document.querySelector("#tab-${page}").click()`); await idle(); return choices(); };
 await open("overview"); ok("화면이 하나인 탭에는 고르는 줄이 없음", await choices() === "", await choices()); const inGear = await group("equipment"); await open("symbols"); await open("overview"); const inSymbols = await group("equipment"); ok("탭은 마지막에 본 화면을 엶", inGear === "장비*,심볼,만료" && inSymbols === "장비,심볼*,만료" && await ev(`!document.querySelector("#panel-symbols").hidden && document.querySelector("#tab-equipment").ariaSelected === "true" && document.querySelector("#tab-equipment").getAttribute("aria-controls") === "panel-symbols"`), `${inGear} ${inSymbols}`);
-await ev(`document.querySelector("#tab-symbols").focus()`); await press("ArrowRight", "ArrowRight", 39); const arrowed = await ev("document.activeElement.id"); await press("ArrowRight", "ArrowRight", 39); ok("화살표는 고르는 줄 안에서만 돎", arrowed === "tab-expiration" && await ev("document.activeElement.id") === "view-equipment", arrowed); await open("equipment"); await show(3);
+await ev(`document.querySelector("#tab-symbols").focus()`); await press("ArrowRight", "ArrowRight", 39); const arrowed = await ev("document.activeElement.id"); await press("ArrowRight", "ArrowRight", 39); ok("화살표는 고르는 줄 안에서만 돎", arrowed === "tab-expiration" && await ev("document.activeElement.id") === "view-equipment", arrowed); await open("equipment"); await show(1);
 /** 탭과 새로고침이 한 줄에 있고 서로 겹치거나 창 밖으로 나가지 않는다. */
 const tabsInRow = () => ev(`(() => { const boxes = [...document.querySelectorAll(".bar [role=tab], #refresh")].map(x => x.getBoundingClientRect()); return boxes.length === 7 && boxes.every((x, n) => x.top === boxes[0].top && x.left >= (boxes[n - 1]?.right ?? 0) - .01 && x.right <= innerWidth + .01); })()`);
 for (const w of [1200, 1040, 768, 360, 352, 320]) { await size(w, 740); const tiny = await smallTargets(); ok(`탭 열이 한 줄에 들어감 ${w}`, await tabsInRow() && await noScroll() && (w > 700 || tiny === ""), tiny); await shot(`tabs-${w}`); }
@@ -2157,7 +2157,7 @@ nexon.answers = { list: { wait: 800 } }; await ev(`document.querySelector("#save
 for (const isChecking of [false, true]) {
     await click("#tab-symbols"); await settled(); await click("#tab-equipment"); await click("#enter-key"); if (isChecking) { nexon.answers = { list: { wait: 800 } }; await keyDialog.submit(KEY); await sleep(100); }
     const names = await lookedUp(async () => { await ev("history.back()"); await until(at("symbols", "시험1")); }); await sleep(isChecking ? 1200 : 100); nexon.answers = {};
-    ok(`키 창을 띄운 채 뒤로 가면 창을 닫고 앞의 화면으로${isChecking ? ". 확인하던 키는 버림" : ""}`, !names.includes("바로 basic") && await ev(`!${keyDialog.isOpen} && ${at("symbols", "시험1")} && document.activeElement.id === "tab-symbols" && ${OTHERS}`), `${names} ${await behind()}`);
+    ok(`키 창을 띄운 채 뒤로 가면 창을 닫고 앞의 화면으로${isChecking ? ". 확인하던 키는 버림" : ""}`, !names.includes("바로 basic") && await ev(`!${keyDialog.isOpen} && ${at("symbols", "시험1")} && document.activeElement.id === "tab-equipment" && ${OTHERS}`), `${names} ${await behind()}`);
 }
 await ev(`void localStorage.removeItem("api-key")`);
 await click("#tab-hexa"); await settled(); ok("닫은 뒤에도 키 없이 이어서 봄", await lookedUp(async () => { await later(11); await click("#refresh"); await idle(); }) === "hexamatrix,hexamatrix-stat" && await until(at("hexa", "시험1")));

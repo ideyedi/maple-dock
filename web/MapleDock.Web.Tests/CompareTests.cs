@@ -24,7 +24,7 @@ public sealed class CompareTests(WebApplicationFactory<Program> factory) : Fragm
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(["스탯", "장비", "HEXA"], Values(text, "<caption>([^<]*)<"));
         Assert.Contains("전투력이 2배 높습니다", text);
-        Assert.Matches("higher\">2,?000만<span class=\"visually-hidden\"> \\(더 높음\\)</span></td><th[^>]*>전투력</th><td class=\"number\">1,?000만<", text);
+        Assert.Matches("higher\">2,?000만<span class=\"visually-hidden\"> \\(더 높음\\)</span></td>\\s*<th[^>]*>전투력</th><td class=\"number\">1,?000만<", text);
         // 받지 못한 것과 없는 것.
         Assert.Matches(">-</td><th[^>]*>스킬 코어</th><td class=\"number\">없음<", text);
         Assert.DoesNotMatch(InlineCode, text);
@@ -62,7 +62,7 @@ public sealed class CompareTests(WebApplicationFactory<Program> factory) : Fragm
     {
         var html = WebUtility.HtmlDecode(await client.GetStringAsync("/", Cancellation));
         Assert.Equal(CharacterTabs.All.Select(group => group.Title), Values(html, "class=\"tab-name\">([^<]*)<"));
-        Assert.Equal(CharacterTabs.All.SelectMany(group => group.Pages).Select(page => page.Page), Values(html, "role=\"tab\" class=\"choice\"[^>]* data-page=\"([^\"]*)\""));
+        Assert.Equal(CharacterTabs.All.SelectMany(group => group.Pages).Select(page => page.Page).Order(), Values(html, "role=\"tab\"[^>]* data-page=\"([^\"]*)\"").Order());
         foreach (var page in CharacterTabs.All.SelectMany(group => group.Pages)) Assert.Single(Regex.Matches(html, $" id=\"tab-{page.Page}\""));
     }
 

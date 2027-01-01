@@ -119,7 +119,8 @@
                 <div role="tablist" aria-label="캐릭터 정보">
                     @foreach (var group in CharacterTabs.All)
                     {
-                        <button type="button" role="tab" id="tab-@group.Main" data-group="@group.Main" aria-controls="panel-@group.Main" aria-selected="false" tabindex="-1">
+                        var (loading, empty) = GuideOf(group.Main);
+                        <button type="button" role="tab" id="tab-@group.Main" data-group="@group.Main" aria-controls="panel-@group.Main" aria-selected="false" tabindex="-1" data-page="@(group.HasChoices ? null : group.Main)" data-loading="@(group.HasChoices ? null : loading)" data-empty="@(group.HasChoices ? null : empty)">
                             <img src="@Assets[$"menu/{group.Main}.png"]" alt="" width="22" height="22" loading="lazy"><span class="tab-name">@group.Title</span>
                             @if (group.Pages.Any(page => page.Page == "expiration"))
                             {
@@ -130,13 +131,13 @@
                 </div>
                 <button type="button" id="refresh" class="ghost"><LineIcon Name="RefreshIcon" /><span>새로고침</span></button>
             </div>
-            @* 탭 하나에 화면이 둘 이상이면 고르는 줄이 보인다. 하나뿐인 탭의 줄은 늘 숨겨 두고 글만 쓴다. *@
-            @foreach (var group in CharacterTabs.All)
+            @* 화면이 둘 이상인 탭의 고르는 줄. 그 탭을 볼 때만 보인다. *@
+            @foreach (var group in CharacterTabs.All.Where(group => group.HasChoices))
             {
                 <div class="choices views" role="tablist" aria-label="@group.Title 화면" data-views="@group.Main" hidden>
                     @foreach (var (name, title) in group.Pages)
                     {
-                        var (loading, empty) = Guides.GetValueOrDefault(name, ("정보를 불러오는 중", "아직 불러온 정보가 없습니다"));
+                        var (loading, empty) = GuideOf(name);
                         <button type="button" role="tab" class="choice" id="@ViewId(group, name)" data-page="@name" aria-controls="panel-@name" aria-selected="false" tabindex="-1" data-loading="@loading" data-empty="@empty">
                             <span class="view-name">@title</span>
                             @if (name == "expiration")
@@ -221,6 +222,8 @@
         ["expiration"] = ("만료일 정보를 불러오는 중", "아직 불러온 만료일 정보가 없습니다"),
         ["scheduler"] = ("스케줄러 정보를 불러오는 중", "아직 불러온 스케줄러 정보가 없습니다"),
     };
+
+    private static (string Loading, string Empty) GuideOf(string page) => Guides.GetValueOrDefault(page, ("정보를 불러오는 중", "아직 불러온 정보가 없습니다"));
 
     /// <summary>묶음의 첫 화면은 탭(tab-)과 고르는 줄(view-)에 함께 있어 id 를 달리한다.</summary>
     private static string ViewId(TabGroup group, string page) => $"{(page == group.Main ? "view" : "tab")}-{page}";

@@ -47,13 +47,13 @@ const BRIEF = 5000;
 
 const element = id => document.getElementById(id);
 const screen = element("character");
-/** 위의 탭(data-group)과, 탭마다의 고르는 줄. 줄의 버튼(data-page)이 화면 하나다. */
+/** 위의 탭(data-group)과, 화면이 둘 이상인 탭의 고르는 줄. data-page 가 있는 것이 화면 하나다. */
 const tabList = screen.querySelector(".bar [role=tablist]");
 const tabs = [...tabList.children];
 const rows = [...screen.querySelectorAll("[data-views]")];
-const choices = rows.flatMap(row => [...row.children]);
+const choices = [...tabs.filter(tab => tab.dataset.page), ...rows.flatMap(row => [...row.children])];
 const choiceOf = page => choices.find(choice => choice.dataset.page === page);
-const groupOf = page => choiceOf(page).parentElement.dataset.views;
+const groupOf = page => choiceOf(page).dataset.group ?? choiceOf(page).parentElement.dataset.views;
 const refresh = element("refresh");
 const notice = element("notice");
 const dayBar = element("day-bar");
@@ -656,7 +656,7 @@ function update() {
         mark(tab, isSelected);
         if (isSelected) tab.setAttribute("aria-controls", `panel-${page}`);
     }
-    for (const row of rows) row.hidden = row.dataset.views !== groupOf(page) || row.childElementCount === 1;
+    for (const row of rows) row.hidden = row.dataset.views !== groupOf(page);
     for (const choice of choices) {
         const isSelected = choice.dataset.page === page;
         mark(choice, isSelected);
