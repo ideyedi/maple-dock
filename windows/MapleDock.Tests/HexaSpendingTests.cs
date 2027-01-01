@@ -53,4 +53,27 @@ public class HexaSpendingTests
         Assert.Null(HexaSpending.Of(null));
         Assert.Null(HexaSpending.Of(new HexaMatrix([])));
     }
+
+    [Fact]
+    public void 다음_레벨에_드는_수는_누적한_것의_차이다()
+    {
+        foreach (var (name, type) in new[] { ("오리진", "스킬 코어"), ("쉐도우 리츄얼", "스킬 코어"), ("가", "마스터리 코어"), ("가", "강화 코어"), ("솔 야누스", "공용 코어"), ("가", "공용 코어") })
+        {
+            for (var level = 0; level < 30; level++)
+            {
+                var (now, then) = (Spend((name, level, type)), Spend((name, level + 1, type)));
+                Assert.Equal(new(then.Erda.Spent - now.Erda.Spent, then.Fragments.Spent - now.Fragments.Spent), HexaSpending.NextOf(new(name, level, 0, type, []))!.Cost);
+            }
+        }
+        Assert.Equal("다음 레벨: 솔 에르다 3, 조각 80", HexaSpending.NextOf(new("오리진", 10, 0, "스킬 코어", []))!.Text);
+    }
+
+    [Fact]
+    public void 다_올렸거나_모르는_코어는_다음_레벨이_없다()
+    {
+        Assert.Null(HexaSpending.NextOf(new("가", 30, 0, "스킬 코어", [])));
+        Assert.Null(HexaSpending.NextOf(new("가", 3, 0, "새 코어", [])));
+        // 이벤트 레벨이 30 이어도 제 레벨은 더 올릴 수 있다.
+        Assert.NotNull(HexaSpending.NextOf(new("솔 야누스", 0, 30, "공용 코어", [])));
+    }
 }

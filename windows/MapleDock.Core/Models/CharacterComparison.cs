@@ -1,0 +1,133 @@
+using System.Globalization;
+using MapleDock.Core.Bosses;
+
+namespace MapleDock.Core.Models;
+
+/// <summary>견줄 캐릭터 하나. 받지 못한 것은 null 이고 그 줄에 "-"를 적는다.</summary>
+public sealed record ComparedCharacter(CharacterBasic Basic, CharacterStat? Stat, ItemEquipment? Gear, HexaMatrix? Hexa);
+
+public enum ComparedLead { None, Left, Right }
+
+/// <param name="Lead">더 높은 쪽. 같거나 견줄 수 없으면 None.</param>
+public sealed record ComparedRow(string Label, string Left, string Right, ComparedLead Lead);
+
+public sealed record ComparedSection(string Title, IReadOnlyList<ComparedRow> Rows);
+
+/// <summary>캐릭터 둘을 나란히 놓고 견준다. 데스크톱과 웹이 함께 쓴다.</summary>
+public sealed record CharacterComparison(string? Headline, IReadOnlyList<ComparedSection> Sections)
+{
+    public const string Title = "캐릭터 비교";
+    public const string Subtitle = "두 캐릭터의 스탯, 장비, HEXA";
+    public const string Empty = "비교할 캐릭터를 둘 골라 주세요";
+    public const string Same = "서로 다른 캐릭터를 골라 주세요";
+    public const string NeedsTwo = "목록에 캐릭터가 둘 이상 있어야 합니다. 친구 캐릭터는 캐릭터 목록에서 닉네임으로 추가할 수 있습니다.";
+
+    /// <summary>받을 것의 수를 적은 버튼의 글.</summary>
+    public static string FetchText(int calls) => calls == 0 ? "비교하기" : $"비교하기 · 호출 {calls}건";
+
+    private const string Missing = "-";
+
+    private static readonly (string Name, string Unit)[] Stats =
+    [
+        ("데미지", "%"), ("보스 몬스터 데미지", "%"), ("최종 데미지", "%"), ("크리티컬 데미지", "%"), ("크리티컬 확률", "%"), ("방어율 무시", "%"),
+        ("스타포스", ""), ("아케인포스", ""), ("어센틱포스", ""),
+    ];
+
+    public static CharacterComparison Of(ComparedCharacter left, ComparedCharacter right)
+    {
+        var (leftGear, rightGear) = (StatisticsOf(left), StatisticsOf(right));
+        List<ComparedSection> sections =
+        [
+            new("스탯",
+            [
+                Row("전투력", left.Stat?.CombatPower, right.Stat?.CombatPower, power => power.ToKoreanGrouped()),
+                Row("레벨", (int?)left.Basic.Level, right.Basic.Level, level => $"{level}"),
+                MainStatRow(),
+                AttackRow(),
+                .. Stats.Select(stat => Row(stat.Name, NumberOf(left, stat.Name), NumberOf(right, stat.Name), value => Text(value) + stat.Unit)),
+            ]),
+            new("장비",
+            [
+                Row("스타포스 합계", leftGear?.TotalStarforce, rightGear?.TotalStarforce, Count),
+                Row("22성 이상", leftGear?.Starforce[0].Count, rightGear?.Starforce[0].Count, count => $"{count}개"),
+                Row("잠재능력 레전드리", leftGear?.Grades[0].Potential, rightGear?.Grades[0].Potential, count => $"{count}개"),
+                Row("에디셔널 레전드리", leftGear?.Grades[0].AdditionalPotential, rightGear?.Grades[0].AdditionalPotential, count => $"{count}개"),
+                new("세트", SetsOf(left), SetsOf(right), ComparedLead.None),
+            ]),
+            new("HEXA",
+            [
+                Row("쓴 솔 에르다", HexaSpending.Of(left.Hexa)?.Erda.Spent, HexaSpending.Of(right.Hexa)?.Erda.Spent, Count),
+                Row("쓴 조각", HexaSpending.Of(left.Hexa)?.Fragments.Spent, HexaSpending.Of(right.Hexa)?.Fragments.Spent, Count),
+                .. new[] { "스킬 코어", "마스터리 코어", "강화 코어", "공용 코어" }.Select(CoreRow),
+            ]),
+        ];
+        return new(HeadlineOf(left, right), sections);
+
+        // 직업마다 쓰는 스탯이 달라 이름을 값과 함께 적는다.
+        ComparedRow MainStatRow()
+        {
+            var (a, b) = (MainStatOf(left), MainStatOf(right));
+            return new("주스탯", a?.Text ?? Missing, b?.Text ?? Missing, a?.Name == b?.Name ? LeadOf(a?.Value, b?.Value) : ComparedLead.None);
+        }
+
+        ComparedRow AttackRow()
+        {
+            var (a, b) = (AttackOf(left), AttackOf(right));
+            return new("공격력·마력", a is { } x ? Count(x) : Missing, b is { } y ? Count(y) : Missing, LeadOf(a, b));
+        }
+
+        ComparedRow CoreRow(string type)
+        {
+            var (a, b) = (LevelsOf(left, type), LevelsOf(right, type));
+            return new(type, LevelText(a), LevelText(b), LeadOf(a?.Sum(), b?.Sum()));
+        }
+    }
+
+    private static string? HeadlineOf(ComparedCharacter left, ComparedCharacter right)
+    {
+        if ((left.Stat?.CombatPower, right.Stat?.CombatPower) is not ( > 0 and var a, > 0 and var b)) return null;
+        var (higher, ratio) = a >= b ? (left, (double)a / b) : (right, (double)b / a);
+        // 1.05배도 되지 않으면 어느 쪽이 높다고 하지 않는다.
+        return ratio < 1.05 ? "전투력이 비슷합니다" : $"{higher.Basic.Name}의 전투력이 {ratio.ToString(ratio < 10 ? "0.#" : "#,0", CultureInfo.InvariantCulture)}배 높습니다";
+    }
+
+    private static EquipmentStatistics? StatisticsOf(ComparedCharacter character) => character.Gear is { } gear ? EquipmentStatistics.From(gear.Equipped) : null;
+
+    private static (string Name, double Value, string Text)? MainStatOf(ComparedCharacter character)
+    {
+        var job = character.Basic.Job;
+        var names = job switch
+        {
+            "제논" => ["STR", "DEX", "LUK"],
+            "데몬어벤져" => ["HP"],
+            _ => AdditionalGrade.MainStat(job) is { } main ? [AdditionalGrade.StatName(main)] : (string[])[],
+        };
+        var values = names.Select(name => NumberOf(character, name)).ToList();
+        if (values.Count == 0 || values.Any(value => value is null)) return null;
+        var (label, sum) = (string.Join('·', names), values.Sum() ?? 0);
+        return (label, sum, $"{label} {Count((long)sum)}");
+    }
+
+    private static long? AttackOf(ComparedCharacter character) =>
+        (NumberOf(character, "공격력"), NumberOf(character, "마력")) is ({ } attack, { } magic) ? (long)Math.Max(attack, magic) : null;
+
+    private static string SetsOf(ComparedCharacter character) => character.Gear is not { } gear ? Missing
+        : GearSets.Of(gear.Equipped) is { Count: > 0 } sets ? string.Join(", ", sets.Select(set => set.Text)) : "없음";
+
+    private static List<int>? LevelsOf(ComparedCharacter character, string type) =>
+        character.Hexa?.Cores.Where(core => core.Type == type).Select(core => core.Level).OrderDescending().ToList();
+
+    private static string LevelText(List<int>? levels) => levels is null ? Missing : levels.Count == 0 ? "없음" : string.Join(" · ", levels);
+
+    private static double? NumberOf(ComparedCharacter character, string name) => CombatState.Number(character.Stat?[name]);
+
+    private static ComparedRow Row<T>(string label, T? left, T? right, Func<T, string> text) where T : struct, IComparable<T> =>
+        new(label, left is { } a ? text(a) : Missing, right is { } b ? text(b) : Missing, LeadOf(left, right));
+
+    private static ComparedLead LeadOf<T>(T? left, T? right) where T : struct, IComparable<T> =>
+        left is not { } a || right is not { } b ? ComparedLead.None : a.CompareTo(b) switch { > 0 => ComparedLead.Left, < 0 => ComparedLead.Right, _ => ComparedLead.None };
+
+    private static string Count(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+    private static string Text(double value) => value.ToString("#,0.##", CultureInfo.InvariantCulture);
+}
