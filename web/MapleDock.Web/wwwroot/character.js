@@ -4,6 +4,7 @@ import { dummyOf } from "./dummies.js";
 import { showGear, watchGear } from "./equipment.js";
 import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
+import { watchCores } from "./hexa.js";
 import { callNexon, callRoute, fetchNexon, fetchedText, isNewer, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable, updateMinutes } from "./nexon.js";
 import { POTIONS, dueResponses, isToday, readPotions, showBosses, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
@@ -72,6 +73,8 @@ const seen = new Map();
 const schedules = new Map();
 /** 받아 두었던 유니온. ocid 로 찾는다. 저절로 다시 받지 않으므로 seen 에서 밀려나거나 이름과 레벨이 달라져도 남긴다. */
 const unions = new Map();
+/** HEXA 에서 고른 목표와 적은 조각 { goals, fragments }. ocid 로 찾는다. 다시 받을 수 없는 것이라 seen 에서 밀려나거나, 레벨이 달라지거나, 그리기 전에 떠나도 남긴다. */
+const aims = new Map();
 /** 닉네임으로 찾으면서 부른 스탯과 미리 그리는 화면 { stat, sentAt, drawing: { page, body, content } }. ocid 로 찾고, 열 때 한 번 쓴다. 목록에 놓이기 전의 것이라 keepOnly 는 버리지 않는다. */
 const prepared = new Map();
 
@@ -106,7 +109,7 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
         const first = firstPage();
         leave();
         const last = seen.get(ocid);
-        const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: first, responses: { ...unions.get(ocid) }, drawn: {}, picks: {}, urgent: 0, scrolled: {}, lastOf: {} };
+        const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: first, responses: { ...unions.get(ocid) }, drawn: {}, picks: { ...aims.get(ocid) }, urgent: 0, scrolled: {}, lastOf: {} };
         seen.delete(ocid);
         if (seen.size === MAX_SEEN) seen.delete(seen.keys().next().value);
         view = {
@@ -163,12 +166,12 @@ export const matchKey = () => view && update();
 export function close() {
     (loaded.growth ?? loaded.history)?.forget();
     drop();
-    for (const kept of [seen, schedules, unions, prepared]) kept.clear();
+    for (const kept of [seen, schedules, unions, aims, prepared]) kept.clear();
 }
 
 /** 같은 캐릭터의 ocid 가 바뀌었을 때. 받아 둔 것을 그대로 쓴다. */
 export function rename(from, to) {
-    for (const kept of [seen, schedules, unions, prepared]) {
+    for (const kept of [seen, schedules, unions, aims, prepared]) {
         if (kept.has(from)) kept.set(to, kept.get(from));
         kept.delete(from);
     }
@@ -177,7 +180,7 @@ export function rename(from, to) {
 
 /** 목록에서 사라진 캐릭터를 버린다. */
 export function keepOnly(ocids) {
-    for (const kept of [seen, schedules, unions]) {
+    for (const kept of [seen, schedules, unions, aims]) {
         for (const ocid of kept.keys()) {
             if (!ocids.includes(ocid)) kept.delete(ocid);
         }
@@ -203,6 +206,7 @@ function leave() {
     const { ocid, page, responses, drawn, picks, skills, refilter, fetching, urgent, scrolled, lastOf } = view;
     if (responses.scheduler) schedules.set(ocid, responses.scheduler);
     unions.set(ocid, Object.fromEntries(Object.entries(responses).filter(([name]) => isUnion(name))));
+    aims.set(ocid, { goals: picks.goals, fragments: picks.fragments });
     // 우리가 끊은 일정은 불러 본 것으로 치지 않는다. 그러지 않으면 돌아와도 15분 동안 옛 일정이 남는다.
     const scheduleTriedAt = fetching.has("scheduler") ? undefined : view.scheduleTriedAt;
     if (Object.keys(drawn).length > 0) {
@@ -576,7 +580,7 @@ function show(content) {
     const gear = content.querySelector(".gear");
     if (gear) watchGear(gear, view.picks);
     if (page === "expiration") watchKinds(content, view.picks);
-    if (page === "hexa") watchFragments(content, view.picks);
+    if (page === "hexa") watchCores(content, view.picks);
     const schedule = content.querySelector(".schedule");
     if (schedule) {
         // 화면에 보이는 것을 그린 응답으로 셈해야 보스의 차례가 같다. 다른 캐릭터에 다녀오면 view 가 새것이라, 누를 때의 것을 쓴다.
@@ -592,28 +596,13 @@ function show(content) {
     // 장비 조각에는 없다. 장비만 센 수로 줄어들지 않게 한다.
     if ("urgent" in content.dataset) view.urgent = Number(content.dataset.urgent);
     const scroll = panel(page).querySelector(".scroll"), scrolled = scroll?.scrollTop;
-    // 받는 동안 키보드로 읽던 곳이나 누른 버튼에 초점을 남긴다.
-    const focused = ["#fetch-union", ".scroll", ".bosses h3"].find(selector => panel(page).querySelector(selector) === document.activeElement);
+    // 받는 동안 키보드로 읽던 곳이나 누른 버튼, 고르던 칸에 초점을 남긴다.
+    const { goal, core } = document.activeElement.dataset;
+    const focused = ["#fetch-union", ".scroll", ".bosses h3", ".owned-fragments input", `[data-goal="${goal}"]`, `[data-core="${CSS.escape(core)}"]`].find(selector => panel(page).querySelector(selector) === document.activeElement);
     panel(page).replaceChildren(content);
     if (focused) panel(page).querySelector(focused)?.focus({ preventScroll: true });
     if (scrolled) panel(page).querySelector(".scroll")?.scrollTo(0, scrolled);
     watchBanner(content.querySelector(".banner"));
-}
-
-/** 가진 조각을 적으면 다음 레벨로 올릴 수 있는 코어를 표시한다. 적은 수는 picks 에만 두어 저장하지 않는다. */
-function watchFragments(content, picks) {
-    const input = content.querySelector(".owned-fragments input");
-    if (!input) return;
-    const tiles = [...content.querySelectorAll("[data-fragments]")], status = content.querySelector(".owned-fragments [role=status]"), guide = status.textContent;
-    const mark = () => {
-        picks.fragments = input.value = input.value.replace(/\D/g, "");
-        const ready = tiles.filter(tile => input.value !== "" && Number(tile.dataset.fragments) <= Number(input.value));
-        for (const tile of tiles) tile.querySelector(".gain").hidden = !ready.includes(tile);
-        status.textContent = input.value === "" ? guide : ready.length > 0 ? `올릴 수 있는 코어 ${ready.length}개` : "올릴 수 있는 코어가 없습니다";
-    };
-    input.value = picks.fragments ?? "";
-    input.addEventListener("input", mark);
-    mark();
 }
 
 /** 새로 받은 이름과 레벨을 카드, 사이드바, 이미 그린 다른 탭에 맞춘다. 그 탭들을 다시 그리지 않아 고른 것이 그대로 남는다. */

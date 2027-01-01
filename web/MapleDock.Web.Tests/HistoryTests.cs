@@ -179,7 +179,7 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         }
         static JsonObject Fresh(JsonObject day)
         {
-            day["stats"] = Stats(("STR", $"{day["date"]}"[^1..]));
+            day["stats"] = Stats(("STR", $"{day["date"]}".Replace("-", "")));
             day["item_equipment_preset_1"]![0]!["item_add_option"] = new JsonObject { ["str"] = "30" };
             return day;
         }
