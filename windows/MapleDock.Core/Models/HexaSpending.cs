@@ -24,6 +24,27 @@ public sealed record HexaNextLevel(ErdaAmount Cost)
     public string Text => $"다음 레벨: 솔 에르다 {HexaSpending.Number(Cost.Erda)}, 조각 {HexaSpending.Number(Cost.Fragments)}";
 }
 
+/// <summary>코어를 지금 레벨에서 그 레벨까지 올리는 데 드는 것.</summary>
+public sealed record HexaGoal(int Level, ErdaAmount Cost)
+{
+    public const string Title = "목표 레벨";
+    public const string None = "목표 없음";
+    public const string Guide = "목표를 고르면 거기까지 드는 양을 더합니다. 아래에 없는 코어와 이벤트 레벨은 세지 않습니다.";
+
+    /// <summary>한꺼번에 고르는 목표. 드는 양이 크게 뛰는 레벨이다.</summary>
+    public static IReadOnlyList<int> Milestones { get; } = [10, 20, 30];
+
+    public string Text => $"Lv. {Level}까지: 솔 에르다 {HexaSpending.Number(Cost.Erda)}, 조각 {HexaSpending.Number(Cost.Fragments)}";
+
+    /// <summary>고른 목표를 모두 더한 말. 고른 것이 없으면 null.</summary>
+    public static string? SummaryOf(IReadOnlyCollection<HexaGoal> goals) => goals.Count == 0 ? null
+        : $"코어 {goals.Count}개의 목표까지 솔 에르다 {HexaSpending.Number(goals.Sum(goal => goal.Cost.Erda))}, 조각 {HexaSpending.Number(goals.Sum(goal => goal.Cost.Fragments))}";
+
+    /// <summary>가진 조각으로 되는지. 고른 목표가 없거나 가진 조각을 적지 않았으면 null.</summary>
+    public static string? ShortageOf(IReadOnlyCollection<HexaGoal> goals, long? owned) => goals.Count == 0 || owned is not { } fragments ? null
+        : goals.Sum(goal => goal.Cost.Fragments) - fragments is > 0 and var lacking ? $"조각 {HexaSpending.Number(lacking)}개가 모자랍니다" : "가진 조각으로 모두 올릴 수 있습니다";
+}
+
 /// <summary>코어 종류 하나에 쓴 것.</summary>
 public sealed record HexaSpendingRow(string Title, string ErdaText, string FragmentsText);
 
@@ -124,6 +145,19 @@ public sealed class HexaSpending
     public static HexaNextLevel? NextOf(HexaCore core) => KindOf(core) is { } kind && Math.Max(core.Level, 0) is < MaxLevel and var level
         ? new(new(Costs[kind].Erda[level], Costs[kind].Fragments[level]))
         : null;
+
+    /// <summary>다음 레벨부터 만렙까지, 고를 수 있는 목표와 거기까지 드는 것. 다 올렸거나 드는 수를 모르는 코어면 비어 있다.</summary>
+    public static IReadOnlyList<HexaGoal> GoalsOf(HexaCore core)
+    {
+        if (KindOf(core) is not { } kind) return [];
+        var (level, goals, cost) = (Math.Max(core.Level, 0), new List<HexaGoal>(), new ErdaAmount(0, 0));
+        for (var next = level; next < MaxLevel; next++)
+        {
+            cost += new ErdaAmount(Costs[kind].Erda[next], Costs[kind].Fragments[next]);
+            goals.Add(new(next + 1, cost));
+        }
+        return goals;
+    }
 
     private static Kind? KindOf(HexaCore core)
     {

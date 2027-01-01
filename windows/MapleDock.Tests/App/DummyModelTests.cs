@@ -721,6 +721,17 @@ public class DummyModelTests : StoreTests
         void Shot(string name) => ScreenCaptures.Save(window, root, $"dummy-{width}-{name}");
     }
 
+    [AvaloniaFact]
+    public async Task 레벨이_올라_목록이_바뀌어도_고른_캐릭터가_칸에_남는다()
+    {
+        var (screen, window) = await OpenWindow(1000);
+        await screen.Pick("b");
+        await screen.Model.ShowAsync([.. Characters.Select(character => character with { Level = 286 })], "a");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("시험b · 스카니아 Lv.286", Assert.Single(window.GetVisualDescendants().OfType<ComboBox>(), box => box.ItemsSource == screen.Model.Choices).SelectedItem?.ToString());
+        window.Close();
+    }
+
     private async Task<(Screen Screen, Window Window)> OpenWindow(double width, double height = 900, Func<Uri, (int, string)>? answer = null)
     {
         var screen = await OpenScreen(answer);

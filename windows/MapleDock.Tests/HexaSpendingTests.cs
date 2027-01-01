@@ -76,4 +76,49 @@ public class HexaSpendingTests
         // 이벤트 레벨이 30 이어도 제 레벨은 더 올릴 수 있다.
         Assert.NotNull(HexaSpending.NextOf(new("솔 야누스", 0, 30, "공용 코어", [])));
     }
+
+    [Fact]
+    public void 목표까지_드는_수는_사이_레벨을_모두_더한_것이다()
+    {
+        var goals = HexaSpending.GoalsOf(new("오리진", 8, 0, "스킬 코어", []));
+        Assert.Equal(Enumerable.Range(9, 22), goals.Select(goal => goal.Level));
+        foreach (var goal in goals)
+        {
+            var (now, then) = (Spend(("오리진", 8, "스킬 코어")), Spend(("오리진", goal.Level, "스킬 코어")));
+            Assert.Equal(new(then.Erda.Spent - now.Erda.Spent, then.Fragments.Spent - now.Fragments.Spent), goal.Cost);
+        }
+        Assert.Equal("Lv. 10까지: 솔 에르다 13, 조각 265", goals[1].Text);
+        Assert.Equal((30, 1), (HexaSpending.GoalsOf(new("솔 야누스", 0, 30, "공용 코어", [])).Count, HexaSpending.GoalsOf(new("가", 29, 0, "강화 코어", [])).Count));
+        Assert.Empty(HexaSpending.GoalsOf(new("가", 30, 0, "강화 코어", [])));
+        Assert.Empty(HexaSpending.GoalsOf(new("가", 3, 0, "새 코어", [])));
+    }
+
+    [Fact]
+    public void 고른_목표를_더하고_모자란_조각을_말한다()
+    {
+        HexaGoal[] goals = [new(10, new(13, 265)), new(20, new(100, 2_000))];
+        Assert.Equal("코어 2개의 목표까지 솔 에르다 113, 조각 2,265", HexaGoal.SummaryOf(goals));
+        Assert.Equal("조각 1,265개가 모자랍니다", HexaGoal.ShortageOf(goals, 1_000));
+        Assert.Equal("가진 조각으로 모두 올릴 수 있습니다", HexaGoal.ShortageOf(goals, 2_265));
+        Assert.Equal((null, null, null), (HexaGoal.SummaryOf([]), HexaGoal.ShortageOf([], 10), HexaGoal.ShortageOf(goals, null)));
+    }
+
+    [Fact]
+    public void 목표는_다음_레벨을_차례로_더한_것이다()
+    {
+        foreach (var (name, type) in new[] { ("오리진", "스킬 코어"), ("쉐도우 리츄얼", "스킬 코어"), ("가", "마스터리 코어"), ("가", "강화 코어"), ("솔 야누스", "공용 코어"), ("가", "공용 코어") })
+        {
+            // 이벤트 레벨은 보지 않고, 0보다 작은 레벨은 0으로 본다.
+            foreach (var start in new[] { int.MinValue, -3, 0, 1, 9, 29, 30, 31 })
+            {
+                var (cost, level, expected) = (new ErdaAmount(0, 0), start, new List<HexaGoal>());
+                while (HexaSpending.NextOf(new(name, level, 30, type, [])) is { } next)
+                {
+                    level = Math.Max(level, 0) + 1;
+                    expected.Add(new(level, cost += next.Cost));
+                }
+                Assert.Equal(expected, HexaSpending.GoalsOf(new(name, start, 30, type, [])));
+            }
+        }
+    }
 }

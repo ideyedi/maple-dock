@@ -12,6 +12,7 @@ using MapleDock.App.Characters;
 using MapleDock.App.Dummy;
 using MapleDock.App.Enhancement;
 using MapleDock.App.Growth;
+using MapleDock.App.Hexa;
 using MapleDock.App.News;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
@@ -525,6 +526,76 @@ public class FocusTests : StoreTests
         window.Close();
     }
 
+    /// <summary>코어마다 고르는 칸이 있어, 고른 뒤 굴리면 그 위를 지난다.</summary>
+    [AvaloniaFact]
+    public async Task 목표를_고르던_칸은_새로_받아도_초점이_남고_휠로는_바뀌지_않는다()
+    {
+        string Core(int level) => $$"""{"character_hexa_core_equipment":[{"hexa_core_name":"가","hexa_core_level":{{level}},"hexa_core_type":"스킬 코어"},{"hexa_core_name":"나","hexa_core_level":{{level + 20}},"hexa_core_type":"스킬 코어"}]}""";
+        await Open().SaveLatestAsync(Stub.Utf8(Core(3)), CharacterResource.HexaMatrix, "ocid-1", DateTimeOffset.UtcNow.AddHours(-1));
+        var isDown = true;
+        var (app, window) = await OpenWindow(new StubTransport(address => address.Resource() != "hexamatrix" ? Server.Answer(address) : isDown ? (500, "") : (200, Core(5))));
+        app.Main.Selected = app.Row("시험하나");
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => !model.IsRefreshing && model.Basic is not null);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Hexa);
+        await PressAndKeep(window, "모든 코어 목표 Lv. 10");
+        var boxes = window.GetVisualDescendants().OfType<GoalBox>().ToList();
+        var box = boxes[0];
+        box.Focus(NavigationMethod.Tab);
+        Press(window, PhysicalKey.ArrowDown);
+        Assert.Equal("Lv. 11", Picked());
+        box.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        window.MouseWheel(box.TranslatePoint(new Rect(box.Bounds.Size).Center, window)!.Value, new Vector(0, -1));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Lv. 11", Picked());
+
+        isDown = false;
+        await model.RefreshCommand.ExecuteAsync(null);
+        await Settle();
+        Assert.Equal(("Lv. 5", "Lv. 11"), (Assert.IsType<HexaModel>(model.PageContent).CoreGroups[0].Cores[0].LevelText, Picked()));
+        Assert.Equal("목표 없음", (boxes[1].SelectedItem as HexaGoalChoice)?.Label);
+        Assert.Same(box, Focused(window));
+        window.Close();
+
+        string? Picked() => (box.SelectedItem as HexaGoalChoice)?.Label;
+    }
+
+    [AvaloniaFact]
+    public async Task 목표를_고르던_칸은_새_코어가_끼어도_초점이_남고_만렙이_되면_탭으로_간다()
+    {
+        var store = Open();
+        var (app, window) = await OpenWindow(store: store);
+        app.Main.Selected = app.Row("시험하나");
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => !model.IsRefreshing && model.Basic is not null);
+        await PressAndKeep(window, "스킬");
+        await PressAndKeep(window, "HEXA");
+        await Until(() => !model.IsRefreshing);
+        await Receive(1, Core("가", 3));
+        await PressAndKeep(window, "모든 코어 목표 Lv. 20");
+        var first = window.GetVisualDescendants().OfType<GoalBox>().Single(box => box.IsEffectivelyVisible);
+        Assert.True(first.Focus(NavigationMethod.Tab));
+        var card = first.DataContext;
+
+        await Receive(2, Core("새것", 1), Core("가", 3));
+        Assert.Equal(["새것", "가"], Assert.IsType<HexaModel>(model.PageContent).CoreGroups[0].Cores.Select(core => core.Name));
+        var box = Assert.IsType<GoalBox>(Focused(window));
+        Assert.Equal((card, "Lv. 20", true), (box.DataContext, (box.SelectedItem as HexaGoalChoice)?.Label, box.Classes.Contains(":focus-visible")));
+
+        await Receive(3, Core("새것", 1), Core("가", 30));
+        Assert.Equal("스킬", FocusedName(window));
+        window.Close();
+
+        static string Core(string name, int level) => $$"""{"hexa_core_name":"{{name}}","hexa_core_level":{{level}},"hexa_core_type":"스킬 코어"}""";
+        async Task Receive(int minutes, params string[] cores)
+        {
+            await store.SaveLatestAsync(Stub.Utf8($$"""{"character_hexa_core_equipment":[{{string.Join(",", cores)}}]}"""), CharacterResource.HexaMatrix, "ocid-1", DateTimeOffset.UtcNow.AddMinutes(minutes));
+            await model.ReloadAsync();
+            await Settle();
+        }
+    }
+
     [AvaloniaFact]
     public async Task 마우스로_누르면_초점을_옮기지_않는다()
     {
@@ -543,9 +614,9 @@ public class FocusTests : StoreTests
     }
 
     /// <summary>캐릭터 셋을 불러온 창. 시험하나에는 사흘 치 기록이 있다.</summary>
-    private async Task<(TestApp App, MainWindow Window)> OpenWindow(StubTransport? server = null, bool hasRecords = true, UpdateModel? update = null)
+    private async Task<(TestApp App, MainWindow Window)> OpenWindow(StubTransport? server = null, bool hasRecords = true, UpdateModel? update = null, SnapshotStore? store = null)
     {
-        var store = Open();
+        store ??= Open();
         for (var day = Last.AddDays(-2); hasRecords && day <= Last; day = day.AddDays(1))
         {
             await store.SaveRecordAsync(Stub.Fixture("basic"), CharacterResource.Basic, "ocid-1", day);

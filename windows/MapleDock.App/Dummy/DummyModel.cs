@@ -10,7 +10,11 @@ using MapleDock.Core.Sync;
 
 namespace MapleDock.App.Dummy;
 
-internal sealed record DummyCharacterChoice(string Ocid, string Label);
+internal sealed record DummyCharacterChoice(string Ocid, string Label)
+{
+    /// <summary>화면 읽기가 칸의 값으로 읽는다.</summary>
+    public override string ToString() => Label;
+}
 
 /// <summary>노도핑으로 잰 허수딜을 캐릭터마다 하나 적어 둔다. 다른 화면으로 옮겨 가도 저장이 이어지도록 앱에서 하나만 둔다.</summary>
 /// <remarks>넥슨은 저장하거나 받기를 누를 때만 부른다. 받는 규칙과 글은 웹의 dummy-damage.js 와 같다.</remarks>
@@ -37,6 +41,7 @@ internal sealed partial class DummyModel : ObservableObject
     private (DummyState? State, string? Receive, string? Hint)? pickerShown;
     /// <summary>저장소를 읽을 때마다 오른다. 늦게 온 앞의 답을 버린다.</summary>
     private int reading;
+    /// <summary>목록을 새로 놓는 중. 그동안은 고른 것이 없다고 해야 ComboBox 의 칸이 비지 않는다(CompareModel).</summary>
     private bool isUpdatingChoices;
     private bool isFilling;
 
@@ -71,7 +76,7 @@ internal sealed partial class DummyModel : ObservableObject
 
     public DummyCharacterChoice? SelectedChoice
     {
-        get => Choices.FirstOrDefault(choice => choice.Ocid == chosen);
+        get => isUpdatingChoices ? null : Choices.FirstOrDefault(choice => choice.Ocid == chosen);
         set
         {
             // 목록을 새로 놓는 동안 ComboBox 가 비우는 것은 사용자의 선택이 아니다.

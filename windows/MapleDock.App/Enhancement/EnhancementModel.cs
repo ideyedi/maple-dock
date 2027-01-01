@@ -19,7 +19,11 @@ public enum EnhancementPeriod
 
 internal sealed record EnhancementPeriodTab(EnhancementPeriod Period, string Title, bool IsSelected);
 
-internal sealed record CharacterFilterChoice(string? Name, string Label);
+internal sealed record CharacterFilterChoice(string? Name, string Label)
+{
+    /// <summary>화면 읽기가 칸의 값으로 읽는다.</summary>
+    public override string ToString() => Label;
+}
 
 /// <param name="RateWidth">성공률을 막대로 그릴 너비. 가득 차면 <see cref="EnhancementModel.RateBarWidth"/>.</param>
 /// <param name="UsualSuccesses">같은 횟수를 했을 때의 보통 범위. 견줄 수 없으면 null.</param>
@@ -59,6 +63,7 @@ internal sealed partial class EnhancementModel : ObservableObject
     private readonly SnapshotStore store;
     private readonly AppSettings settings;
     private CancellationTokenSource? cancellation;
+    /// <summary>목록을 새로 놓는 중. 그동안은 고른 것이 없다고 해야 ComboBox 의 칸이 비지 않는다(CompareModel).</summary>
     private bool isUpdatingChoices;
     private IReadOnlyList<GearEnhancement> gear = [];
     private IReadOnlyList<StarforceGear> starforceGear = [];
@@ -83,7 +88,7 @@ internal sealed partial class EnhancementModel : ObservableObject
 
     public CharacterFilterChoice? SelectedCharacterChoice
     {
-        get => CharacterChoices.FirstOrDefault(choice => choice.Name == selectedCharacter) ?? CharacterChoices.FirstOrDefault();
+        get => isUpdatingChoices ? null : CharacterChoices.FirstOrDefault(choice => choice.Name == selectedCharacter) ?? CharacterChoices.FirstOrDefault();
         set
         {
             if (isUpdatingChoices || value is null || value.Name == selectedCharacter) return;

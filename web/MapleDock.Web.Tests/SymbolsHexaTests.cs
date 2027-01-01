@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using MapleDock.Core.Models;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace MapleDock.Web.Tests;
@@ -111,7 +112,7 @@ public sealed class SymbolsHexaTests(WebApplicationFactory<Program> factory) : F
     {
         var text = await HexaPage(("hexamatrix-stat", Stat), ("hexamatrix", Matrix(
             ("가", 1, "공용 코어"), ("나", 29, "새 코어"), ("다", 30, "스킬 코어"), ("라", 31, "강화 코어"), ("마", 15, "마스터리 코어"), ("바", 1, "다른 코어"), ("사", 3, "스킬 코어"))));
-        Assert.Equal(["지금까지 쓴 솔 에르다", "적용 중인 HEXA 스탯", "스킬 코어", "마스터리 코어", "강화 코어", "공용 코어", "기타", "프리셋 HEXA 스탯"], Values(text, "<h3>([^<]*)<"));
+        Assert.Equal(["지금까지 쓴 솔 에르다", "적용 중인 HEXA 스탯", "목표 레벨", "스킬 코어", "마스터리 코어", "강화 코어", "공용 코어", "기타", "프리셋 HEXA 스탯"], Values(text, "<h3>([^<]*)<"));
         Assert.Equal(["2개", "1개", "1개", "1개", "2개"], Values(text, "</h3><span[^>]*>([^<]*)<"));
         Assert.Equal(["다", "사", "마", "라", "가", "나", "바"], Values(text, "class=\"tile-name\" title=\"([^\"]*)\""));
     }
@@ -135,6 +136,51 @@ public sealed class SymbolsHexaTests(WebApplicationFactory<Program> factory) : F
         Assert.Contains("<tr><th>스킬 코어</th><td class=\"number\">37</td><td class=\"number\">820</td></tr>", text);
         Assert.Contains("드는 양을 모르는 코어 1개는 빼고 셌습니다.", text);
         Assert.DoesNotContain("지금까지 쓴 솔 에르다", await HexaPage(("hexamatrix-stat", Stat)));
+    }
+
+    [Fact]
+    public async Task 더_올릴_코어에만_목표를_고르는_칸을_둔다()
+    {
+        const string select = "<select aria-label=\"([^\"]*)\"";
+        var text = await HexaPage(("hexamatrix", Matrix(("가", 10, "스킬 코어"), ("나", 30, "강화 코어"), ("다", 5, "새 코어"), ("라", 0, "마스터리 코어"))));
+        Assert.Equal(["가 목표 레벨", "라 목표 레벨"], Values(text, select));
+        Assert.Equal(["10", "0"], Values(text, "data-level=\"([^\"]*)\""));
+        Assert.Equal(["10", "20", "30", "0"], Values(text, "data-goal=\"([^\"]*)\""));
+        Assert.Contains(HexaGoal.Guide, text);
+        // 다 올렸거나 드는 수를 모르는 코어뿐이면 고를 것이 없다.
+        text = await HexaPage(("hexamatrix", Matrix(("나", 30, "강화 코어"), ("다", 5, "새 코어"))));
+        Assert.DoesNotContain(HexaGoal.Title, text);
+        Assert.DoesNotContain("가진 조각", text);
+    }
+
+    [Fact]
+    public async Task 브라우저가_더할_드는_수는_데스크톱의_목표와_같다()
+    {
+        (string Name, int Level, string Type)[] cores = [("가", 10, "스킬 코어"), ("무아지경", 1, "스킬 코어"), ("나", 29, "강화 코어"), ("다", 0, "마스터리 코어"), ("솔 야누스", 7, "공용 코어"), ("라", 19, "공용 코어"), ("마", 3, "스킬 코어")];
+        var text = await HexaPage(("hexamatrix", Matrix(cores)));
+        var costs = JsonSerializer.Deserialize<long[][][]>(Assert.Single(Values(text, "data-costs=\"([^\"]*)\"")))!;
+        // 드는 수가 같은 코어는 같은 것을 가리킨다.
+        Assert.Equal(6, costs.Length);
+        var picked = Values(text, "data-cost=\"([^\"]*)\"").Zip(Values(text, "data-level=\"([^\"]*)\""), Values(text, "<select aria-label=\"([^\"]*) 목표 레벨\"")).ToList();
+        Assert.Equal(cores.Length, picked.Count);
+        foreach (var (cost, level, name) in picked)
+        {
+            var core = cores.Single(core => core.Name == name);
+            Assert.Equal($"{core.Level}", level);
+            var steps = costs[int.Parse(cost)];
+            var from = core.Level == 0 ? [0, 0] : steps[core.Level - 1];
+            Assert.Equal(
+                HexaSpending.GoalsOf(new(core.Name, core.Level, 0, core.Type, [])).Select(goal => (goal.Level, goal.Cost.Erda, goal.Cost.Fragments)),
+                steps.Select((step, index) => (index + 1, step[0] - from[0], step[1] - from[1])).Skip(core.Level));
+        }
+    }
+
+    /// <summary>요청은 누구나 보낼 수 있다. 고를 레벨과 드는 수를 코어마다 적으면 한 번에 수백 KB 가 된다.</summary>
+    [Fact]
+    public async Task 코어가_많아도_응답이_길어지지_않는다()
+    {
+        async Task<int> LengthOf(int count) => (await HexaPage(("hexamatrix", Matrix([.. Enumerable.Range(0, count).Select(n => ($"코어 {n}", 1, "스킬 코어"))])))).Length;
+        Assert.InRange((await LengthOf(Fragments.MaxItems) - await LengthOf(100)) / (Fragments.MaxItems - 100), 1, 1200);
     }
 
     [Fact]

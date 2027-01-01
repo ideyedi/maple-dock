@@ -16,6 +16,9 @@ public sealed record ComparedSection(string Title, IReadOnlyList<ComparedRow> Ro
 /// <summary>캐릭터 둘을 나란히 놓고 견준다. 데스크톱과 웹이 함께 쓴다.</summary>
 public sealed record CharacterComparison(string? Headline, IReadOnlyList<ComparedSection> Sections)
 {
+    /// <summary>부위마다 견준 것. 어느 쪽이든 장비를 받지 못했으면 null.</summary>
+    public GearComparison? Gear { get; private init; }
+
     public const string Title = "캐릭터 비교";
     public const string Subtitle = "두 캐릭터의 스탯, 장비, HEXA";
     public const string Empty = "비교할 캐릭터를 둘 골라 주세요";
@@ -61,7 +64,7 @@ public sealed record CharacterComparison(string? Headline, IReadOnlyList<Compare
                 .. new[] { "스킬 코어", "마스터리 코어", "강화 코어", "공용 코어" }.Select(CoreRow),
             ]),
         ];
-        return new(HeadlineOf(left, right), sections);
+        return new(HeadlineOf(left, right), sections) { Gear = GearComparison.Of(left, right) };
 
         // 직업마다 쓰는 스탯이 달라 이름을 값과 함께 적는다.
         ComparedRow MainStatRow()
