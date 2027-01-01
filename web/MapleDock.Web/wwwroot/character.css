@@ -3,8 +3,7 @@
  * 같은 세기의 규칙은 여기의 것이 이긴다. app.css 의 것이 이겨야 하면 그 규칙을 여기에도 적는다.
  */
 
-/* 사이드바의 월드. 캐릭터를 고를 때만 쓴다. 늘 두면 도구가 밀려난다. */
-body:not([data-screen=picker]) #worlds { display: none; }
+/* 사이드바의 월드 */
 #worlds { flex: 1; min-height: 0; overflow-y: auto; }
 #worlds .heading { margin: 8px 20px 0; }
 #worlds ul { padding: 6px 0 4px; }

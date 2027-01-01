@@ -149,6 +149,8 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 #switcher .line-icon { color: var(--secondary); }
 
 #tools .heading { margin: 8px 20px 0; }
+/* 월드는 캐릭터를 고를 때만 쓴다. 늘 두면 도구가 밀려난다. 나머지 모양은 character.css 에 있다. */
+body:not([data-screen=picker]) #worlds { display: none; }
 .row { width: calc(100% - 24px); height: 40px; margin: 2px 12px; padding: 0; gap: 0; border: 0; background: transparent; font-size: 14px; text-align: left; }
 .row:hover { background: var(--hover); color: inherit; }
 .row:active { background: var(--pressed); }
