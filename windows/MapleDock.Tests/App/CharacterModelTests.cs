@@ -1,6 +1,7 @@
 using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -225,16 +226,40 @@ public class CharacterModelTests : StoreTests
         hexa.PickAllCommand.Execute(null);
         Assert.Equal((null, null), (hexa.GoalSummary, hexa.ShortageText));
 
+        // 한 코어가 빠진 채로 왔다가 다시 와도 잇고, 그사이 한꺼번에 고른 것도 따른다.
+        hexa.PickAllCommand.Execute(20);
+        hexa.Update(Matrix(("가", "스킬 코어", 10)), null);
+        Assert.StartsWith("코어 1개의", hexa.GoalSummary);
+        hexa.Update(Matrix(("가", "스킬 코어", 10), ("나", "강화 코어", 1)), null);
+        Assert.StartsWith("코어 2개의", hexa.GoalSummary);
+        hexa.Update(Matrix(("가", "스킬 코어", 10)), null);
+        hexa.PickAllCommand.Execute(null);
+        hexa.Update(Matrix(("가", "스킬 코어", 10), ("나", "강화 코어", 1)), null);
+        Assert.Null(hexa.GoalSummary);
+
         static HexaMatrix Matrix(params (string, string, int)[] cores) => Endpoint.Character(CharacterResource.HexaMatrix, "test").Decode(Stub.Utf8(Cores(cores)));
     }
 
-    /// <summary>화면까지 띄워, 목록을 새로 놓을 때 고른 것이 비지 않는지도 본다.</summary>
     [AvaloniaFact]
-    public async Task 고른_목표는_다른_탭에_다녀오거나_새로_받아도_남고_레벨이_닿으면_풀린다()
+    public void 가진_조각은_쉼표를_넣어_적어도_잘리지_않는다()
+    {
+        var hexa = new HexaModel(new HexaMatrix([new("가", 1, 0, "스킬 코어", [])]), null);
+        var window = new Window { Content = new HexaView { DataContext = hexa } };
+        window.Show();
+        window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "OwnedBox").Focus();
+        window.KeyTextInput("1,234,567");
+        Assert.Equal("1,234,567", hexa.OwnedFragments);
+        window.Close();
+    }
+
+    /// <summary>화면까지 띄워, 목록을 새로 놓을 때 고른 것이 비지 않는지도 본다. HEXA 스탯이 있으면 코어가 비어 와도 안내로 바뀌지 않는다.</summary>
+    [AvaloniaTheory]
+    [InlineData("{}"), InlineData("""{"character_hexa_stat_core":[{"slot_id":"0","main_stat_name":"크리티컬 데미지 증가","main_stat_level":8}]}""")]
+    public async Task 고른_목표는_다른_탭에_다녀오거나_새로_받아도_남고_레벨이_닿으면_풀린다(string stat)
     {
         var store = Open();
         var body = Cores(("가", "스킬 코어", 9), ("가", "강화 코어", 1), ("나", "강화 코어", 3));
-        var model = await Model(Replying(name => name == "hexamatrix" ? (200, body) : null), store);
+        var model = await Model(Replying(name => name switch { "hexamatrix" => (200, body), "hexamatrix-stat" => (200, stat), _ => null }), store);
         await model.OpenAsync();
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Hexa);
         var window = new Window { Width = 1000, Height = 1400, Content = new CharacterView { DataContext = model }, DataTemplates = { new FuncDataTemplate<HexaModel>((_, _) => new HexaView(), supportsRecycling: true) } };
@@ -254,6 +279,7 @@ public class CharacterModelTests : StoreTests
         await Receive(Cores(("새것", "스킬 코어", 1), ("가", "스킬 코어", 10), ("가", "강화 코어", 2), ("나", "강화 코어", 4)), 1);
         Assert.Equal(["목표 없음", "Lv. 12", "Lv. 5", "목표 없음"], Shown());
         await Receive("{}", 2);
+        Assert.Equal(stat != "{}", model.PageContent is HexaModel { CoreGroups: [] });
         await Receive(Cores(("가", "스킬 코어", 11), ("가", "강화 코어", 6)), 3);
         Assert.Equal(["Lv. 12", "목표 없음"], Shown());
         Assert.Equal("코어 1개의 목표까지 솔 에르다 3, 조각 90", Hexa().GoalSummary);

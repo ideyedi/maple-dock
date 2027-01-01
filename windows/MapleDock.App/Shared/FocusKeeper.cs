@@ -10,7 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace MapleDock.App.Shared;
 
 /// <summary>
-/// 키보드로 쓰던 버튼이 꺼지거나 숨거나 새로 만들어져 초점이 사라지면, 그 버튼이나 같은 일을 하는 버튼, 대신할 버튼에 돌려준다.
+/// 키보드로 쓰던 버튼이나 고르는 칸이 꺼지거나 숨거나 새로 만들어져 초점이 사라지면, 그것이나 같은 일을 하는 버튼, 대신할 버튼에 돌려준다.
 /// 두지 않으면 다음 Tab 이 창의 맨 앞에서 시작한다. 마우스로 쓰는 동안에는 아무것도 하지 않는다.
 /// </summary>
 internal sealed class FocusKeeper
@@ -46,15 +46,16 @@ internal sealed class FocusKeeper
     private void OnGotFocus(object? sender, RoutedEventArgs e)
     {
         last = null;
-        if (e.Source is not Button button) return;
-        var place = last = new Place(button, window);
+        if (e.Source is not (Button or ComboBox)) return;
+        var control = (Control)e.Source;
+        var place = last = new Place(control, window);
         // 화면에서 떨어져 나간 버튼의 일은 창까지 올라오지 않아 버튼에서 듣는다.
-        button.LostFocus += OnLostFocus;
+        control.LostFocus += OnLostFocus;
 
         void OnLostFocus(object? sender, RoutedEventArgs e)
         {
-            button.LostFocus -= OnLostFocus;
-            if (isByKeyboard && !Place.IsAvailable(button)) _ = RestoreAsync(place);
+            control.LostFocus -= OnLostFocus;
+            if (isByKeyboard && !Place.IsAvailable(control)) _ = RestoreAsync(place);
         }
     }
 
@@ -86,33 +87,34 @@ internal sealed class FocusKeeper
     /// <summary>바뀐 값으로 버튼이 새로 놓일 때까지 기다린다.</summary>
     private async Task SettleAsync() => await Dispatcher.UIThread.InvokeAsync(window.UpdateLayout, DispatcherPriority.Background);
 
-    private static bool IsInView(Button button) => button.GetVisualAncestors().OfType<ScrollViewer>().All(viewer =>
-        button.TranslatePoint(new Rect(button.Bounds.Size).Center, viewer) is { } center && new Rect(viewer.Bounds.Size).Contains(center));
+    private static bool IsInView(Control control) => control.GetVisualAncestors().OfType<ScrollViewer>().All(viewer =>
+        control.TranslatePoint(new Rect(control.Bounds.Size).Center, viewer) is { } center && new Rect(viewer.Bounds.Size).Contains(center));
 
-    /// <summary>초점이 있던 버튼과 그 자리. 버튼이 떨어져 나가면 묶인 값도 비므로 미리 적어 둔다.</summary>
+    /// <summary>초점이 있던 버튼이나 고르는 칸과 그 자리. 떨어져 나가면 묶인 값도 비므로 미리 적어 둔다.</summary>
     private sealed class Place
     {
-        private readonly Button button;
+        private readonly Control control;
         private readonly object? tag;
         private readonly List<Visual> ancestors;
-        /// <summary>버튼이 든 목록마다, Tag 가 같은 버튼 가운데 몇 번째인지. Tag 를 두지 않은 버튼끼리는 놓인 차례가 된다.</summary>
+        /// <summary>그것이 든 목록마다, Tag 가 같은 것 가운데 몇 번째인지. Tag 를 두지 않은 것끼리는 놓인 차례가 된다.</summary>
         private readonly List<(ItemsControl List, int Index)> lists;
 
-        public Place(Button button, TopLevel window)
+        public Place(Control control, TopLevel window)
         {
-            this.button = button;
-            tag = button.Tag;
-            Command = button.Command;
+            this.control = control;
+            tag = control.Tag;
+            var button = control as Button;
+            Command = button?.Command;
             Twin = Command is null ? null : window.GetVisualDescendants().OfType<Button>()
-                .FirstOrDefault(item => item != button && item.IsEffectivelyVisible && item.Command == Command && Equals(item.CommandParameter, button.CommandParameter));
-            ancestors = [.. button.GetVisualAncestors()];
-            lists = [.. ancestors.OfType<ItemsControl>().Select(list => (list, Alike(list).IndexOf(button)))];
+                .FirstOrDefault(item => item != button && item.IsEffectivelyVisible && item.Command == Command && Equals(item.CommandParameter, button!.CommandParameter));
+            ancestors = [.. control.GetVisualAncestors()];
+            lists = [.. ancestors.OfType<ItemsControl>().Select(list => (list, Alike(list).IndexOf(control)))];
         }
 
         public event EventHandler<VisualTreeAttachmentEventArgs>? Detached
         {
-            add => button.DetachedFromVisualTree += value;
-            remove => button.DetachedFromVisualTree -= value;
+            add => control.DetachedFromVisualTree += value;
+            remove => control.DetachedFromVisualTree -= value;
         }
 
         public ICommand? Command { get; }
@@ -123,13 +125,13 @@ internal sealed class FocusKeeper
         public Button? Twin { get; }
 
         /// <summary>꺼졌더라도 화면에 있다.</summary>
-        public bool IsShown => button.IsEffectivelyVisible && button.IsAttachedToVisualTree();
+        public bool IsShown => control.IsEffectivelyVisible && control.IsAttachedToVisualTree();
 
-        public static bool IsAvailable(Button button) => button is { Focusable: true, IsEffectivelyEnabled: true, IsEffectivelyVisible: true } && button.IsAttachedToVisualTree();
+        public static bool IsAvailable(Control control) => control is { Focusable: true, IsEffectivelyEnabled: true, IsEffectivelyVisible: true } && control.IsAttachedToVisualTree();
 
-        public Button? Find()
+        public Control? Find()
         {
-            if (IsAvailable(button)) return button;
+            if (IsAvailable(control)) return control;
             // 누르지 않았는데 꺼진 버튼은 곧 다시 켜진다. 옆 버튼으로 옮기면 다음에 누르는 것이 달라진다.
             if (!IsPressed && IsShown) return null;
             var (list, index) = lists.FirstOrDefault(item => item.List.IsAttachedToVisualTree());
@@ -141,6 +143,7 @@ internal sealed class FocusKeeper
                 .FirstOrDefault();
         }
 
-        private List<Button> Alike(ItemsControl list) => [.. list.GetVisualDescendants().OfType<Button>().Where(item => Equals(item.Tag, tag))];
+        private List<Control> Alike(ItemsControl list) =>
+            [.. list.GetVisualDescendants().OfType<Control>().Where(item => (control is Button ? item is Button : item is ComboBox) && Equals(item.Tag, tag))];
     }
 }

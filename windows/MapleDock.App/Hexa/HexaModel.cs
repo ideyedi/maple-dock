@@ -13,6 +13,9 @@ internal sealed record HexaGoalChoice(HexaGoal? Goal)
     public string Label => Goal is null ? HexaGoal.None : LabelOf(Goal.Level);
 
     public static string LabelOf(int level) => $"Lv. {level}";
+
+    /// <summary>화면 읽기가 칸의 값으로 읽는다.</summary>
+    public override string ToString() => Label;
 }
 
 /// <summary>모든 코어의 목표를 한꺼번에 고르는 버튼.</summary>
@@ -118,6 +121,8 @@ internal sealed partial class HexaModel : ObservableObject
 
     private long? owned;
     private bool isPickingAll;
+    /// <summary>받은 적이 있는 코어. 한 번 빠진 채로 와도 다시 오면 목표를 잇는다.</summary>
+    private List<HexaCoreCardModel> known = [];
 
     /// <summary>코어에 쓴 솔 에르다와 조각. 코어가 없으면 null.</summary>
     [ObservableProperty]
@@ -167,17 +172,18 @@ internal sealed partial class HexaModel : ObservableObject
             ? [new HexaStatSectionModel("프리셋 HEXA 스탯", [.. stat.PresetCores.Select(core => ToStatCard(core, core.PresetTitle))])]
             : [];
 
-        var shown = Cores.ToList();
+        List<HexaCoreCardModel> left = [.. known];
         IReadOnlyList<HexaCoreGroupModel> groups = matrix is null ? [] : [.. matrix.GroupCores().Select(group => new HexaCoreGroupModel(group.Title, $"{group.Cores.Count}개", [.. group.Cores.Select(CardOf)]))];
         // 그대로인데 새로 놓으면 쓰던 칸이 초점을 잃는다.
         if (!groups.SelectMany(group => group.Cores).SequenceEqual(Cores)) CoreGroups = groups;
+        known = [.. Cores, .. left];
         HasNext = Cores.Any(core => core.NextText is not null);
         Count();
 
         HexaCoreCardModel CardOf(HexaCore core)
         {
-            if (shown.Find(card => card.IsSame(core)) is not { } card) return new HexaCoreCardModel(core, OnGoalChanged);
-            shown.Remove(card);
+            if (left.Find(card => card.IsSame(core)) is not { } card) return new HexaCoreCardModel(core, OnGoalChanged);
+            left.Remove(card);
             card.Update(core);
             return card;
         }
@@ -188,7 +194,7 @@ internal sealed partial class HexaModel : ObservableObject
     {
         // 하나씩 바뀔 때마다 더하면 화면 읽기가 중간 값까지 읽는다.
         isPickingAll = true;
-        foreach (var core in Cores) core.Pick(level);
+        foreach (var core in known) core.Pick(level);
         isPickingAll = false;
         Count();
     }

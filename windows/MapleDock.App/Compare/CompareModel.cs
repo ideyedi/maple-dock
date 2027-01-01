@@ -9,7 +9,11 @@ using MapleDock.Core.Sync;
 
 namespace MapleDock.App.Compare;
 
-internal sealed record CompareChoice(string Ocid, string Label);
+internal sealed record CompareChoice(string Ocid, string Label)
+{
+    /// <summary>화면 읽기가 칸의 값으로 읽는다.</summary>
+    public override string ToString() => Label;
+}
 
 /// <param name="FetchedText">견준 값을 받은 때. 여럿이면 가장 오래된 것이다.</param>
 internal sealed record CompareName(string Name, string FetchedText);

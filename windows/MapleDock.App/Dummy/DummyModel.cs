@@ -10,7 +10,11 @@ using MapleDock.Core.Sync;
 
 namespace MapleDock.App.Dummy;
 
-internal sealed record DummyCharacterChoice(string Ocid, string Label);
+internal sealed record DummyCharacterChoice(string Ocid, string Label)
+{
+    /// <summary>화면 읽기가 칸의 값으로 읽는다.</summary>
+    public override string ToString() => Label;
+}
 
 /// <summary>노도핑으로 잰 허수딜을 캐릭터마다 하나 적어 둔다. 다른 화면으로 옮겨 가도 저장이 이어지도록 앱에서 하나만 둔다.</summary>
 /// <remarks>넥슨은 저장하거나 받기를 누를 때만 부른다. 받는 규칙과 글은 웹의 dummy-damage.js 와 같다.</remarks>

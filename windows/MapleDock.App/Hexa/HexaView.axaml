@@ -131,7 +131,7 @@
               </ItemsControl>
               <WrapPanel ItemSpacing="8" LineSpacing="4">
                 <TextBlock x:Name="OwnedLabel" Text="{x:Static hexa:HexaModel.OwnedLabel}" VerticalAlignment="Center" />
-                <TextBox x:Name="OwnedBox" Width="96" MaxLength="7" Text="{Binding OwnedFragments}" AutomationProperties.LabeledBy="{Binding #OwnedLabel}" />
+                <TextBox x:Name="OwnedBox" Width="96" MaxLength="9" Text="{Binding OwnedFragments}" AutomationProperties.LabeledBy="{Binding #OwnedLabel}" />
                 <TextBlock Classes="secondary number" Text="{Binding AffordableSummary}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
               </WrapPanel>
               <StackPanel Spacing="4" IsVisible="{Binding GoalSummary, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -176,7 +176,7 @@
                           <shared:LineIcon Data="{StaticResource CheckIcon}" Width="14" Height="14" Foreground="{StaticResource GainBrush}" />
                           <TextBlock Classes="affordable" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource GainBrush}" Text="{x:Static hexa:HexaModel.AffordableText}" />
                         </StackPanel>
-                        <hexa:GoalBox AutomationProperties.Name="{Binding GoalName}" ItemsSource="{Binding GoalChoices}" SelectedItem="{Binding GoalChoice}"
+                        <hexa:GoalBox Tag="{Binding}" AutomationProperties.Name="{Binding GoalName}" ItemsSource="{Binding GoalChoices}" SelectedItem="{Binding GoalChoice}"
                                       DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" IsVisible="{Binding HasGoals}" />
                         <TextBlock Classes="number" FontSize="12" Text="{Binding GoalText}" TextWrapping="Wrap"
                                    IsVisible="{Binding GoalText, Converter={x:Static ObjectConverters.IsNotNull}}" />

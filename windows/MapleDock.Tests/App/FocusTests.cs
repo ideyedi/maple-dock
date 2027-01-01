@@ -562,6 +562,41 @@ public class FocusTests : StoreTests
     }
 
     [AvaloniaFact]
+    public async Task 목표를_고르던_칸은_새_코어가_끼어도_초점이_남고_만렙이_되면_탭으로_간다()
+    {
+        var store = Open();
+        var (app, window) = await OpenWindow(store: store);
+        app.Main.Selected = app.Row("시험하나");
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => !model.IsRefreshing && model.Basic is not null);
+        await PressAndKeep(window, "스킬");
+        await PressAndKeep(window, "HEXA");
+        await Until(() => !model.IsRefreshing);
+        await Receive(1, Core("가", 3));
+        await PressAndKeep(window, "모든 코어 목표 Lv. 20");
+        var first = window.GetVisualDescendants().OfType<GoalBox>().Single(box => box.IsEffectivelyVisible);
+        Assert.True(first.Focus(NavigationMethod.Tab));
+        var card = first.DataContext;
+
+        await Receive(2, Core("새것", 1), Core("가", 3));
+        Assert.Equal(["새것", "가"], Assert.IsType<HexaModel>(model.PageContent).CoreGroups[0].Cores.Select(core => core.Name));
+        var box = Assert.IsType<GoalBox>(Focused(window));
+        Assert.Equal((card, "Lv. 20", true), (box.DataContext, (box.SelectedItem as HexaGoalChoice)?.Label, box.Classes.Contains(":focus-visible")));
+
+        await Receive(3, Core("새것", 1), Core("가", 30));
+        Assert.Equal("스킬", FocusedName(window));
+        window.Close();
+
+        static string Core(string name, int level) => $$"""{"hexa_core_name":"{{name}}","hexa_core_level":{{level}},"hexa_core_type":"스킬 코어"}""";
+        async Task Receive(int minutes, params string[] cores)
+        {
+            await store.SaveLatestAsync(Stub.Utf8($$"""{"character_hexa_core_equipment":[{{string.Join(",", cores)}}]}"""), CharacterResource.HexaMatrix, "ocid-1", DateTimeOffset.UtcNow.AddMinutes(minutes));
+            await model.ReloadAsync();
+            await Settle();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task 마우스로_누르면_초점을_옮기지_않는다()
     {
         var (app, window) = await OpenWindow();
@@ -579,9 +614,9 @@ public class FocusTests : StoreTests
     }
 
     /// <summary>캐릭터 셋을 불러온 창. 시험하나에는 사흘 치 기록이 있다.</summary>
-    private async Task<(TestApp App, MainWindow Window)> OpenWindow(StubTransport? server = null, bool hasRecords = true, UpdateModel? update = null)
+    private async Task<(TestApp App, MainWindow Window)> OpenWindow(StubTransport? server = null, bool hasRecords = true, UpdateModel? update = null, SnapshotStore? store = null)
     {
-        var store = Open();
+        store ??= Open();
         for (var day = Last.AddDays(-2); hasRecords && day <= Last; day = day.AddDays(1))
         {
             await store.SaveRecordAsync(Stub.Fixture("basic"), CharacterResource.Basic, "ocid-1", day);

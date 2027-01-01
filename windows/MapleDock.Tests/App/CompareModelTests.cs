@@ -328,6 +328,8 @@ public class CompareModelTests : StoreTests
         var (screen, window) = await OpenGear(Failing(400, "OPENAPI00009", "item-equipment:b"));
         Assert.Equal((true, null), (screen.Model.HasResult, screen.Model.Gear));
         Assert.DoesNotContain(GearComparison.Title, Texts(window).Select(text => text.Text));
+        // 빈 채로 보이면 결론 아래의 간격이 두 번 든다.
+        Assert.False(window.GetVisualDescendants().OfType<ItemsControl>().Single(list => list.Name == "Summaries").IsVisible);
         window.Close();
     }
 
