@@ -31,7 +31,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .all-characters img { position: absolute; top: 8px; left: calc(50% - 56px); }
 .all-characters strong { white-space: normal; }
 /* 아이콘을 눌러도 아래의 카드가 눌린다. */
-.card > .world-icon { position: absolute; top: 12px; left: 12px; pointer-events: none; }
+.card .world-icon { position: absolute; top: 12px; left: 12px; }
 .card .ghost { position: absolute; top: 3px; height: 32px; padding: 0; color: var(--secondary); }
 .card .star { right: 3px; width: 32px; font-size: 15px; }
 .card .star.on { color: var(--star); }
@@ -347,7 +347,11 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .cut-basis { padding: 0; border: 0; border-radius: 0; background: none; color: var(--secondary); font-size: 11px; text-align: left; }
 .cut-basis:hover { background: none; }
 .cut-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
-.cut-top [aria-expanded=true] { background: var(--raised); color: var(--primary); }
+/* 바로 아래의 "숫자 보는 법"(summary)과 같은 모양이다. */
+.fold { display: flex; align-items: center; gap: 6px; min-height: 23px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--secondary); font-size: 13px; }
+.fold:hover { background: none; color: var(--primary); }
+.fold::before { content: ""; width: 5px; height: 5px; margin: 0 5px 0 3px; border: solid currentColor; border-width: 1.2px 1.2px 0 0; rotate: 45deg; }
+.fold[aria-expanded=true]::before { rotate: 135deg; }
 .potions { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; padding: 8px; border-radius: 8px; background: var(--background); font-size: 11px; container: potions / inline-size; }
 .potions > div { width: 100%; }
 .potion-total { font-size: 12px; font-weight: 600; }
@@ -397,7 +401,12 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .cuts > div > :last-child { text-align: right; text-wrap: balance; }
 /* 칸을 덮어, 올리면 브라우저의 툴팁이, 누르면 같은 글의 팝오버가 나온다. */
 .boss .tip { position: absolute; inset: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; }
-.tooltip { max-width: min(480px, 100vw - 32px); max-height: calc(100dvh - 32px); margin: auto; padding: 8px 12px; border: 1px solid var(--strong-line); border-radius: 6px; background: var(--raised); color: var(--primary); font-size: 12px; white-space: pre-line; overflow-y: auto; }
+.tooltip { max-width: min(480px, 100vw - 32px); max-height: calc(100dvh - 32px); margin: auto; padding: 8px 12px; border: 1px solid var(--strong-line); border-radius: 10px; background: var(--raised); color: var(--primary); font-size: 12px; white-space: pre-line; overflow-y: auto; }
+/* 누른 것의 아래에, 자리가 없으면 위나 왼쪽에 연다. 어디에도 없거나 모르는 브라우저면 가운데다. */
+@supports (position-area: bottom) {
+    .tooltip { inset: auto; margin: 4px 0; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline, --middle; }
+    @position-try --middle { position-area: none; inset: 0; margin: auto; }
+}
 
 /* 스킬. 왼쪽에 묶음, 오른쪽에 고른 스킬의 설명을 두고 따로 민다. */
 .skills { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 0 16px; container-type: inline-size; }

@@ -195,8 +195,8 @@ export function watchSchedule(schedule, previous, redraw) {
             showBosses(schedule);
         } else if (button.popoverTargetElement) {
             const tip = button.popoverTargetElement;
-            // 다른 칸을 누르면 닫지 않고 글만 바꾼다.
-            if (tip.matches(":popover-open") && tip.textContent !== button.title) event.preventDefault();
+            // 다른 칸을 누르면 그 칸의 아래에 다시 연다. 여는 것은 브라우저가 한다.
+            if (tip.matches(":popover-open") && tip.textContent !== button.title) tip.hidePopover();
             tip.textContent = button.title;
         }
     });

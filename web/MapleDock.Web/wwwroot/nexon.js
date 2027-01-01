@@ -138,13 +138,17 @@ export function removeKey() {
     }
 }
 
-/** 헤더에 실을 수 없는 키이거나 저장하지 못하면 Failure 를 던진다. 이 창에서만 쓰고, 다음에 여는 창도 쓰게 하는 것은 rememberKey 다. */
+/** 헤더에 실을 수 없는 키이거나 저장하지 못하면 Failure 를 던진다. 이 창에서만 쓰고, 다음에 여는 창도 쓰게 하는 것은 rememberKey 다. 돌려주는 것은 앞의 키로 되돌리는 함수다. */
 export function saveKey(text) {
     const key = text.trim();
     if (!/^[\x21-\x7E]{1,512}$/.test(key)) throw new Failure("키 형식이 아닙니다. 공백이나 한글이 섞였는지 확인해 주세요.");
     try {
+        const before = [STORED_KEY, NEW_KEY].map(name => [name, sessionStorage.getItem(name)]);
         sessionStorage.setItem(STORED_KEY, key);
         sessionStorage.setItem(NEW_KEY, "");
+        return () => {
+            for (const [name, value] of before) value === null ? sessionStorage.removeItem(name) : sessionStorage.setItem(name, value);
+        };
     } catch {
         throw new Failure("브라우저가 저장을 막아 키를 둘 수 없습니다. 이 사이트의 쿠키와 사이트 데이터를 허용해 주세요.");
     }
@@ -195,8 +199,11 @@ function callsToday() {
     return { date, counts };
 }
 
+/** 지금 키로 이 브라우저에서 오늘 부른 수. 이름표를 만든(labelOfKey) 뒤에 맞다. */
+export const usedToday = () => callsToday().counts[labeled.label] ?? 0;
+
 /** 뒤에서 하는 호출을 오늘 더 할 수 있는 수. */
-export const leftToday = () => Math.max(0, BACKGROUND_PER_DAY - (callsToday().counts[labeled.label] ?? 0));
+export const leftToday = () => Math.max(0, BACKGROUND_PER_DAY - usedToday());
 
 /** days 일을 채우는 데 calls 건, 그 뒤에 이어 받는 것에 later 건이 들 때, 오늘의 몫을 넘으면 상태 뒤에 붙일 글. 넘지 않으면 빈 글자다. */
 export function limitText(days, calls, later = 0) {
