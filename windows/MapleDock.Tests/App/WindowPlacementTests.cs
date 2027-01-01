@@ -79,6 +79,8 @@ public class WindowPlacementTests : StoreTests
         var window = new MainWindow { DataContext = app.Main, Width = 1040, Height = height };
         window.Show();
         await Until(() => app.Names.Any() && !app.Library.IsLoading);
+        app.Main.ShowPickerCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
         var source = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "이미지 출처: 넥슨 · 비공식 앱");
         Assert.True(source.TranslatePoint(new(0, source.Bounds.Height), window)!.Value.Y <= height);
         var worlds = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "List");

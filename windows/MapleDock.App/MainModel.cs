@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MapleDock.App.Auction;
 using MapleDock.App.Characters;
+using MapleDock.App.Compare;
 using MapleDock.App.Dummy;
 using MapleDock.App.Enhancement;
 using MapleDock.App.Growth;
@@ -28,6 +29,7 @@ internal sealed partial class MainModel : ObservableObject
     private readonly AppSettings settings;
     private readonly AuctionModel auction;
     private readonly BackfillRunner backfill;
+    private readonly CompareModel compare;
     private readonly DummyModel dummy;
     private readonly EnhancementModel enhancement;
     private readonly ListingModel listing = new();
@@ -84,6 +86,8 @@ internal sealed partial class MainModel : ObservableObject
         Library = library;
         weeklyBoss = new WeeklyBossModel(access, store, settings) { NoCharacters = NoCharacters };
         dummy = new DummyModel(access, store, settings) { OpenOverview = ShowOverview, Changed = ReloadShown, NoCharacters = NoCharacters };
+        // 기본 정보를 받으면 목록의 이름과 레벨도 맞춘다.
+        compare = new CompareModel(access, store) { Received = () => _ = Library.ReloadQuietlyAsync(), NoCharacters = NoCharacters };
         picker = new CharacterPickerModel(access, store, library);
         Update = update;
         Errors = errors ?? new ErrorNotice(null);
@@ -115,7 +119,7 @@ internal sealed partial class MainModel : ObservableObject
 
     /// <summary>오른쪽에 보일 것. 웹 옥션은 따로 둔다.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsListError))]
+    [NotifyPropertyChangedFor(nameof(ShowsListError), nameof(ShowsWorlds))]
     public partial object? Detail { get; private set; }
 
     /// <summary>목록을 받거나 닉네임으로 찾지 못한 까닭을 사이드바에 적는다. 안내에 적었으면 되풀이하지 않는다. 첫 화면은 닉네임 칸 아래에 적고, 키를 넣는 화면에서는 이미 지난 일이다.</summary>
@@ -130,17 +134,18 @@ internal sealed partial class MainModel : ObservableObject
     [ObservableProperty]
     public partial IReadOnlyList<WorldItem> Worlds { get; private set; } = [];
 
-    /// <summary>
-    /// 캐릭터가 아닌 화면. 캐릭터 목록 아래에 늘 보이게 따로 둔다.
-    /// 목록 끝에 붙이면 캐릭터가 수십 개인 계정에서 한참 내려야 나온다.
-    /// </summary>
+    /// <summary>월드는 캐릭터를 바꿀 때만 써서, 고르는 동안에만 도구 아래에 보인다.</summary>
+    public bool ShowsWorlds => Detail == picker && HasCharacters;
+
+    /// <summary>캐릭터가 아닌 화면. 월드가 나타나도 자리가 그대로이게 그 위에 둔다.</summary>
     public IReadOnlyList<PageItem> Pages { get; } =
     [
         new(Destination.News, "소식"),
         new(Destination.WeeklyBoss, WeeklyBossText.Title),
         new(Destination.Enhancement, "강화 통계"),
-        new(Destination.Listing, ListingText.Title),
+        new(Destination.Compare, CharacterComparison.Title),
         new(Destination.DummyDamage, DummyDamageText.Title),
+        new(Destination.Listing, ListingText.Title),
         new(Destination.Auction, "웹 옥션"),
         new(Destination.Settings, "설정"),
     ];
@@ -498,7 +503,7 @@ internal sealed partial class MainModel : ObservableObject
     private void ShowSchedule(string ocid)
     {
         PickCharacter(ocid);
-        if (Detail is CharacterModel model) _ = model.ShowBossesAsync();
+        if (Detail is CharacterModel model) _ = model.ShowBossesCommand.ExecuteAsync(null);
     }
 
     /// <summary>허수딜 기록에서 개요를 연다. 앞서 일정 탭에서 떠났어도 일정으로 가지 않는다.</summary>
@@ -678,6 +683,7 @@ internal sealed partial class MainModel : ObservableObject
         OnPropertyChanged(nameof(SwitcherWorldImage));
         OnPropertyChanged(nameof(SwitcherIsFavorite));
         OnPropertyChanged(nameof(HasCharacters));
+        OnPropertyChanged(nameof(ShowsWorlds));
         auction.Character = ActiveCharacter is { } active ? new AuctionCharacter(active.Name, active.World, active.Level) : null;
         FollowSeen();
     }
@@ -686,7 +692,11 @@ internal sealed partial class MainModel : ObservableObject
     private void FollowSeen()
     {
         if (Detail == listing) listing.Follow(ActiveCharacter);
-        else if (Detail == dummy) _ = dummy.ShowAsync([.. SortedVisible(), .. Characters.Where(character => character.IsHidden)], ActiveCharacter?.Ocid);
+        else if (Detail == dummy) _ = dummy.ShowAsync(Listed(), ActiveCharacter?.Ocid);
+        else if (Detail == compare) _ = compare.ShowAsync(Listed(), ActiveCharacter?.Ocid);
+
+        // 숨긴 캐릭터는 뒤에 둔다.
+        List<SavedCharacter> Listed() => [.. SortedVisible(), .. Characters.Where(character => character.IsHidden)];
     }
 
     private void Rebuild()
@@ -771,6 +781,10 @@ internal sealed partial class MainModel : ObservableObject
         {
             Detail = listing;
         }
+        else if (item is PageItem { Destination: Destination.Compare })
+        {
+            Detail = compare;
+        }
         else if (item is PageItem { Destination: Destination.DummyDamage })
         {
             Detail = dummy;
@@ -834,7 +848,7 @@ internal sealed partial class MainModel : ObservableObject
         _ when NeedsKey && access.IsKeyless => Detail as LookupForm ?? new LookupForm(this, access),
         _ when NeedsKey => Detail as KeyForm ?? new KeyForm(access),
         _ when !access.IsKeyless && Guide.ForKey(access) is { } guide => guide,
-        _ when Library.Characters.Count > 0 => new Guide("캐릭터를 골라 주세요"),
+        _ when Library.Characters.Count > 0 => new Guide("캐릭터를 골라 주세요", Action: new GuideAction("캐릭터 고르기", ShowPickerCommand)),
         _ when !Library.IsLoading && Library.Failure == OpenApiFailure.InvalidKey => Detail as KeyForm ?? new KeyForm(access, KeyForm.Rejected),
         _ => NoCharacters(),
     };

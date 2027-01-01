@@ -3,6 +3,7 @@
         xmlns:app="using:MapleDock.App"
         xmlns:auction="using:MapleDock.App.Auction"
         xmlns:characters="using:MapleDock.App.Characters"
+        xmlns:compare="using:MapleDock.App.Compare"
         xmlns:dummy="using:MapleDock.App.Dummy"
         xmlns:enhancement="using:MapleDock.App.Enhancement"
         xmlns:equipment="using:MapleDock.App.Equipment"
@@ -38,6 +39,7 @@
     <DataTemplate DataType="news:NewsModel"><news:NewsView /></DataTemplate>
     <DataTemplate DataType="weekly:WeeklyBossModel"><weekly:WeeklyBossView /></DataTemplate>
     <DataTemplate DataType="enhancement:EnhancementModel"><enhancement:EnhancementView /></DataTemplate>
+    <DataTemplate DataType="compare:CompareModel"><compare:CompareView /></DataTemplate>
     <DataTemplate DataType="listing:ListingModel"><listing:ListingView /></DataTemplate>
     <DataTemplate DataType="dummy:DummyModel"><dummy:DummyView /></DataTemplate>
     <DataTemplate DataType="characters:LookupForm"><characters:LookupView /></DataTemplate>

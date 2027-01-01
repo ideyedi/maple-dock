@@ -48,6 +48,7 @@ public sealed record PageItem(Destination Destination, string Title) : SidebarIt
         Destination.News => "news",
         Destination.WeeklyBoss => "weekly-boss",
         Destination.Enhancement => "enhancement",
+        Destination.Compare => "overview",
         Destination.Listing => "equipment",
         Destination.DummyDamage => "skills",
         Destination.Auction => "auction",
@@ -57,4 +58,4 @@ public sealed record PageItem(Destination Destination, string Title) : SidebarIt
     public bool IsAuction => Destination == Destination.Auction;
 }
 
-public enum Destination { News, WeeklyBoss, Enhancement, Listing, DummyDamage, Auction, Settings }
+public enum Destination { News, WeeklyBoss, Enhancement, Compare, DummyDamage, Listing, Auction, Settings }

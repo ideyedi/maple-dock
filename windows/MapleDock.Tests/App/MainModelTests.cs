@@ -1,5 +1,6 @@
 using Avalonia.Headless.XUnit;
 using MapleDock.App.Characters;
+using MapleDock.App.Compare;
 using MapleDock.App.Dummy;
 using MapleDock.App.Enhancement;
 using MapleDock.App.Equipment;
@@ -197,9 +198,12 @@ public class MainModelTests : StoreTests
         isOnline = true;
         ((Guide)app.Main.Detail!).Action!.Command.Execute(null);
         await Until(() => app.Main.Detail is Guide { Title: "캐릭터를 골라 주세요" });
+        // 월드 목록은 고르는 동안에만 보여, 안내에서 바로 고르러 간다.
+        ((Guide)app.Main.Detail!).Action!.Command.Execute(null);
+        Assert.True(app.Main.ShowsWorlds);
 
         isOnline = false;
-        app.Main.Selected = app.Row("시험둘");
+        app.Main.PickCharacterCommand.Execute("ocid-2");
         var model = Assert.IsType<CharacterModel>(app.Main.Detail);
         await Until(() => model.PageContent is Guide { Art: GuideArt.Offline });
         isOnline = true;
@@ -822,6 +826,54 @@ public class MainModelTests : StoreTests
     {
         var placement = new WindowPlacement(x, y, 1200, 800, false);
         Assert.Equal(expected, placement.IsReachable([(0, 0, 1920, 1080)]));
+    }
+
+    [Fact]
+    public async Task 도구는_정해_둔_차례로_놓고_월드는_캐릭터를_고를_때만_보인다()
+    {
+        var (app, _) = await Ready();
+        Assert.Equal(["소식", "주간 보스", "강화 통계", "캐릭터 비교", "허수딜 기록", "매물 추옵 계산", "웹 옥션", "설정"], app.Main.Pages.Select(page => page.Title));
+        Assert.False(app.Main.ShowsWorlds);
+        var names = new List<string?>();
+        app.Main.PropertyChanged += (_, change) => names.Add(change.PropertyName);
+        app.Main.ShowPickerCommand.Execute(null);
+        Assert.True(app.Main.ShowsWorlds);
+        Assert.Contains(nameof(app.Main.ShowsWorlds), names);
+        foreach (var page in app.Main.Pages)
+        {
+            app.Main.Selected = page;
+            Assert.False(app.Main.ShowsWorlds);
+        }
+        app.Main.ShowPickerCommand.Execute(null);
+        app.Main.PickCharacterCommand.Execute("ocid-1");
+        Assert.False(app.Main.ShowsWorlds);
+    }
+
+    /// <summary>두 캐릭터를 번갈아 보며 견줄 수 있게, 상대를 보다 돌아오면 자리만 바꾼다.</summary>
+    [Fact]
+    public async Task 비교는_보던_캐릭터를_왼쪽에_두고_상대를_보다_와도_둘을_이어_견준다()
+    {
+        var (app, server) = await Ready();
+        await Show(app, "ocid-1");
+        var compare = Tool<CompareModel>(app, Destination.Compare);
+        Assert.Equal(("ocid-1", null), (compare.LeftChoice?.Ocid, compare.RightChoice?.Ocid));
+        compare.RightChoice = compare.Choices.Single(choice => choice.Ocid == "ocid-2");
+        await Until(() => compare.HasMissing);
+        Assert.Equal("비교하기 · 호출 5건", compare.FetchText);
+
+        // 개요를 보며 셋을 받아 HEXA 둘만 남는다.
+        await Show(app, "ocid-2");
+        var calls = server.Requests.Count;
+        Tool<CompareModel>(app, Destination.Compare);
+        Assert.Equal(("ocid-2", "ocid-1"), (compare.LeftChoice?.Ocid, compare.RightChoice?.Ocid));
+        await Until(() => compare.MissingCount == 2);
+        Assert.Equal(calls, server.Requests.Count);
+
+        // 도구만 오갔으면 고른 것을 둔다.
+        compare.LeftChoice = compare.Choices.Single(choice => choice.Ocid == "ocid-3");
+        app.Main.Selected = app.PageRow(Destination.Settings);
+        Tool<CompareModel>(app, Destination.Compare);
+        Assert.Equal(("ocid-3", "ocid-1"), (compare.LeftChoice?.Ocid, compare.RightChoice?.Ocid));
     }
 
     private static T Tool<T>(TestApp app, Destination destination) where T : class

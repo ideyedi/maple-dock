@@ -12,6 +12,7 @@ using MapleDock.App.Shared;
 using MapleDock.App.Skills;
 using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
+using MapleDock.Core.Storage;
 
 namespace MapleDock.Tests.App;
 
@@ -54,6 +55,36 @@ public class AccessibleNameTests : StoreTests
     [InlineData(false, "2", "만료, 곧 만료 2건"), InlineData(true, "2", "만료, 곧 만료 2건, 선택됨")]
     public void 캐릭터_탭은_고른_것을_알린다(bool isSelected, string badge, string expected) =>
         Assert.Equal(expected, new CharacterPageTab(CharacterPage.Expiration, "만료", isSelected, badge).AccessibleName);
+
+    /// <summary>탭 두 줄로 읽는다.</summary>
+    [AvaloniaFact]
+    public async Task 만료_배지는_장비_탭과_그_안의_만료에서_함께_읽는다()
+    {
+        var store = Open();
+        await store.SaveLatestAsync(Stub.Fixture("basic"), CharacterResource.Basic, "a", DateTimeOffset.UtcNow);
+        await store.SaveLatestAsync(Stub.Utf8($$"""{"pet_1_name":"가","pet_1_date_expire":"{{DateTimeOffset.UtcNow.AddDays(2):yyyy-MM-ddTHH:mm}}+00:00"}"""), CharacterResource.PetEquipment, "a", DateTimeOffset.UtcNow);
+        var model = new CharacterModel("a", new TestApp(store, new MemoryKeyStore(), Server.Fixtures()).Access, store);
+        var window = Show(new CharacterView { DataContext = model });
+        await model.OpenAsync();
+        Assert.Equal(["개요, 선택됨", "장비, 곧 만료 1건", "스킬", "세팅", "성장", "일정"], Row("Tabs"));
+        Assert.Empty(Row("Choices"));
+        await model.SelectTabCommand.ExecuteAsync(CharacterPage.Equipment);
+        Assert.Equal(["장비, 선택됨", "심볼", "만료, 곧 만료 1건"], Row("Choices"));
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Expiration);
+        Assert.Equal(["개요", "장비, 곧 만료 1건, 선택됨", "스킬", "세팅", "성장", "일정"], Row("Tabs"));
+        Assert.Equal(["장비", "심볼", "만료, 곧 만료 1건, 선택됨"], Row("Choices"));
+        window.Close();
+
+        List<string?> Row(string name)
+        {
+            Dispatcher.UIThread.RunJobs();
+            var row = window.GetVisualDescendants().OfType<ItemsControl>().Single(list => list.Name == name);
+            Assert.Equal(AutomationControlType.Tab, ControlAutomationPeer.CreatePeerForElement(row).GetAutomationControlType());
+            var buttons = row.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible).ToList();
+            Assert.All(buttons, button => Assert.Equal(AutomationControlType.TabItem, ControlAutomationPeer.CreatePeerForElement(button).GetAutomationControlType()));
+            return [.. buttons.Select(Name)];
+        }
+    }
 
     [AvaloniaFact]
     public void 호출_한도의_입력_칸은_무엇의_한도인지_읽는다()

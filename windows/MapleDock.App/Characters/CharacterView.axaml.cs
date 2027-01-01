@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -76,12 +77,35 @@ public sealed partial class CharacterView : UserControl
         double[] actions = model.HasAuction ? [TextWidth("옥션", 13), TextWidth("불러오는 중", 13)] : [TextWidth("불러오는 중", 13)];
         var fit = TabBar.Fit(Bounds.Width, [.. model.PageTabs.Select(tab => TextWidth(tab.Title, 14))], model.PageTabs.Count(tab => tab.HasBadge), actions);
         Bar.Classes.Set("action-icons", fit >= TabBarFit.ActionIcons);
-        Bar.Classes.Set("tab-icons", fit >= TabBarFit.TabIcons);
-        Bar.Classes.Set("tight", fit == TabBarFit.Tight);
+        Bar.Classes.Set("names", fit == TabBarFit.Names);
     }
 
     private double TextWidth(string text, double size) =>
         new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(FontFamily), size, null).Width;
+
+    /// <summary>화살표로 그 줄 안에서만 옮겨 다니고 Enter 나 Space 로 연다. 지나가기만 한 화면의 자료를 받지 않는다.</summary>
+    private void OnTabKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (sender is not ItemsControl row || e.KeyModifiers != KeyModifiers.None) return;
+        var buttons = row.GetVisualDescendants().OfType<Button>().ToList();
+        var at = buttons.FindIndex(button => button.IsFocused);
+        var next = e.Key switch
+        {
+            Key.Left => at - 1 + buttons.Count,
+            Key.Right => at + 1,
+            Key.Home => 0,
+            Key.End => buttons.Count - 1,
+            _ => -1,
+        };
+        if (at < 0 || next < 0) return;
+        buttons[next % buttons.Count].Focus(NavigationMethod.Directional);
+        e.Handled = true;
+    }
+
+    private void OnSelectTab(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: CharacterPage page }) model?.SelectTabCommand.Execute(page);
+    }
 
     private void OnSelectPage(object? sender, RoutedEventArgs e)
     {

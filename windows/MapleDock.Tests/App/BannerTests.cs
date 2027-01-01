@@ -208,17 +208,17 @@ public class BannerTests
     public void 폭이_480_보다_좁으면_위아래로_나눈다() => Assert.True(BannerLayout.Full(479, Short, Face, character: null).IsStacked);
 
     [Fact]
-    public void 탭_줄은_버튼_탭_여백_차례로_줄어든다()
+    public void 탭_줄은_버튼의_글자_탭의_그림_차례로_줄어든다()
     {
-        double[] tabs = [24, 24, 24, 24, 34, 24, 24, 24, 24, 24];
+        double[] tabs = [24, 24, 24, 24, 24, 24];
         double[] actions = [23, 64];
         var steps = Enumerable.Range(360, 700).Select(width => TabBar.Fit(width, tabs, 1, actions)).ToList();
 
-        Assert.Equal([TabBarFit.Tight, TabBarFit.TabIcons, TabBarFit.ActionIcons, TabBarFit.Full], steps.Distinct());
+        Assert.Equal([TabBarFit.Names, TabBarFit.ActionIcons, TabBarFit.Full], steps.Distinct());
         // 처음 켠 창, 가장 작은 창과, 그 창에서 옥션을 나란히 열었을 때.
         Assert.Equal(TabBarFit.Full, TabBar.Fit(960, tabs, 1, actions));
-        Assert.Equal(TabBarFit.ActionIcons, TabBar.Fit(800, tabs, 1, actions));
-        Assert.Equal(TabBarFit.Tight, TabBar.Fit(400, tabs, 1, actions));
+        Assert.Equal(TabBarFit.Full, TabBar.Fit(800, tabs, 1, actions));
+        Assert.Equal(TabBarFit.Names, TabBar.Fit(400, tabs, 1, actions));
     }
 
     [AvaloniaFact]

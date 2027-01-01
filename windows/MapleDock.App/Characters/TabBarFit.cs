@@ -6,10 +6,8 @@ internal enum TabBarFit
     Full,
     /// <summary>오른쪽 버튼을 그림만 남긴다.</summary>
     ActionIcons,
-    /// <summary>탭도 그림만 남긴다.</summary>
-    TabIcons,
-    /// <summary>그림만 남긴 탭과 버튼의 여백까지 줄인다.</summary>
-    Tight,
+    /// <summary>탭의 그림도 뺀다. 이름은 늘 남긴다.</summary>
+    Names,
 }
 
 internal static class TabBar
@@ -19,7 +17,6 @@ internal static class TabBar
     private const double TabGap = 2;
     // 탭 하나에서 글자를 뺀 폭: 여백 5 + 그림 22 + 사이 4 + 여백 7.
     private const double TabFrame = 38;
-    private const double IconTab = 34;
     private const double Badge = 21;
     // 버튼 하나에서 글자를 뺀 폭: 여백 10 + 그림 16 + 사이 6 + 여백 10, 양쪽 테두리 1씩.
     private const double ActionFrame = 44;
@@ -28,13 +25,13 @@ internal static class TabBar
 
     public static TabBarFit Fit(double width, IReadOnlyCollection<double> tabTexts, int badges, IReadOnlyCollection<double> actionTexts)
     {
-        // 글자 칸은 놓일 때 정수로 올려져, 탭 열이면 5쯤 는다.
+        // 글자 칸은 놓일 때 정수로 올려진다.
         var tabs = tabTexts.Sum(Math.Ceiling) + tabTexts.Count * (TabFrame + TabGap) + badges * Badge;
         var actionGaps = Math.Max(0, actionTexts.Count - 1) * ActionGap;
         var actions = actionTexts.Sum(Math.Ceiling) + actionTexts.Count * ActionFrame + actionGaps;
         var iconActions = actionTexts.Count * IconAction + actionGaps;
         if (Margins + tabs + actions <= width) return TabBarFit.Full;
-        if (Margins + tabs + iconActions <= width) return TabBarFit.ActionIcons;
-        return Margins + tabTexts.Count * (IconTab + TabGap) + iconActions <= width ? TabBarFit.TabIcons : TabBarFit.Tight;
+        // 이름만 남은 탭은 여백 6씩이라, 두 글자 여섯에 배지와 버튼 둘이면 380 안팎이다. 더 줄이지 않는다.
+        return Margins + tabs + iconActions <= width ? TabBarFit.ActionIcons : TabBarFit.Names;
     }
 }
