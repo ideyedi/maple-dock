@@ -39,14 +39,24 @@ public sealed record AdditionalGrade(string Title, string Basis)
         job is not null && MainStatByJob.TryGetValue(job.Replace(" ", ""), out var stat) ? stat : null;
 
     /// <summary>추가옵션이 없거나 셀 기준이 없으면 null.</summary>
-    internal static AdditionalGrade? Of(EquippedItem item, string? job)
+    internal static AdditionalGrade? Of(EquippedItem item, string? job) => Measure(item, job)?.Grade;
+
+    /// <summary>급과, 같은 자리의 장비끼리 견줄 수. 클수록 좋다.</summary>
+    internal static (AdditionalGrade Grade, long Score)? Measure(EquippedItem item, string? job)
     {
         if (!item.Additional.HasAny || MainStat(job) is not { } main) return null;
         // 제로의 무기는 다른 직업과 다른 식을 따르고, 두 무기가 무기와 보조무기 자리로 온다.
         if (job == "제로" && item.Slot is "무기" or "보조무기") return null;
         var attack = AttackOf(main).Option;
-        if (item.Slot == "무기") return OfWeapon(main, item.Level, item.Base[attack], item.Additional[attack]);
-        return OfGear(main, item.Additional[main], item.Additional[attack], item.Additional[ItemOption.AllStat]);
+        if (item.Slot == "무기")
+        {
+            // 1추가 가장 높다.
+            return OfWeapon(main, item.Level, item.Base[attack], item.Additional[attack]) is { } weapon
+                ? (weapon, -(WeaponRank(item.Level, item.Base[attack], item.Additional[attack]) ?? 0))
+                : null;
+        }
+        var (stat, added, allStat) = (item.Additional[main], item.Additional[attack], item.Additional[ItemOption.AllStat]);
+        return (OfGear(main, stat, added, allStat), ScoreOf(stat, added, allStat));
     }
 
     /// <summary>직업이 쓰는 공격력. 주스탯이 INT 면 마력이다.</summary>
@@ -58,9 +68,10 @@ public sealed record AdditionalGrade(string Title, string Basis)
     /// <param name="attack">추가옵션의 공격력이나 마력.</param>
     public static AdditionalGrade OfGear(ItemOption main, int stat, int attack, int allStat)
     {
-        var score = stat + ((long)attack * PerAttack) + ((long)allStat * PerAllStat);
-        return new($"추가옵션 {score}급", $"{StatName(main)} 1 = 1급, {AttackOf(main).Name} 1 = {PerAttack}급, 올스탯 1% = {PerAllStat}급");
+        return new($"추가옵션 {ScoreOf(stat, attack, allStat)}급", $"{StatName(main)} 1 = 1급, {AttackOf(main).Name} 1 = {PerAttack}급, 올스탯 1% = {PerAllStat}급");
     }
+
+    private static long ScoreOf(int stat, int attack, int allStat) => stat + ((long)attack * PerAttack) + ((long)allStat * PerAllStat);
 
     /// <summary>무기. 표에 없는 값이면 null.</summary>
     public static AdditionalGrade? OfWeapon(ItemOption main, int level, int basic, int added) =>
