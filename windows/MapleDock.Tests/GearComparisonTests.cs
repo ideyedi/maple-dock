@@ -129,9 +129,24 @@ public class GearComparisonTests
     {
         // 160제 1추는 +79 이고 200제 2추는 +136 이다.
         var gear = Compare([Weapon("\"magic_power\":\"79\"", 160, 154)], [Weapon("\"magic_power\":\"136\"", 200, 283)])!;
-        Assert.Equal(["무기: 가(★22, 추옵 1추) / 가(★22, 추옵 2추) None"], gear.Slots.Select(Line));
+        Assert.Equal(["무기: 가(160제, ★22, 추옵 1추) / 가(200제, ★22, 추옵 2추) None"], gear.Slots.Select(Line));
         // 아예 없는 쪽은 레벨이 달라도 낮다.
         Assert.Equal(ComparedLead.Right, Assert.Single(Compare([Weapon("", 160, 154)], [Weapon("\"magic_power\":\"51\"", 200, 283)])!.Slots).Lead);
+    }
+
+    [Fact]
+    public void 장비_레벨이_더_높은_쪽은_낮은_부위가_아니다()
+    {
+        static string Leveled(string item, int level) => item.Replace("\"item_add_option\"", $"\"item_base_option\":{{\"base_equipment_level\":{level}}},\"item_add_option\"");
+        var gear = Compare(
+            [Leveled(Item("모자", "가", 22), 150), Leveled(Item("장갑", "나", 17), 150), Leveled(Item("신발", "다", 22), 200), Item("망토", "라", 22)],
+            [Leveled(Item("모자", "마", 21), 250), Leveled(Item("장갑", "바", 22), 200), Leveled(Item("신발", "사", 17), 200), Leveled(Item("망토", "아", 17), 200)])!;
+        Assert.Equal(
+            [
+                "모자: 가(150제, ★22↑) / 마(250제, ★21) None", "신발: 다(★22↑) / 사(★17) Left",
+                "장갑: 나(150제, ★17) / 바(200제, ★22↑) Right", "망토: 라(★22↑) / 아(★17) Left",
+            ],
+            gear.Slots.Select(Line));
     }
 
     [Fact]

@@ -287,7 +287,7 @@ public class CompareModelTests : StoreTests
         var (_, window) = await OpenGear(GearAnswer, width);
         var texts = Texts(window);
         Assert.Equal(
-            [GearComparison.Title, GearComparison.Basis, "무기", "이름이 아주 길어 한 줄에 다 들어가지 않는 시험 지팡이", "★22 (더 높음)", "잠재 레전드리", "다른 지팡이", "★21", "잠재 레전드리",
+            [GearComparison.Title, GearComparison.Basis, "시험a", "시험b", "무기", "이름이 아주 길어 한 줄에 다 들어가지 않는 시험 지팡이", "★22 (더 높음)", "잠재 레전드리", "다른 지팡이", "★21", "잠재 레전드리",
                 "모자", "시험 모자", "★17", "잠재 유니크", "다른 모자", "★22 (더 높음)", "잠재 유니크", "장갑", "시험 장갑", "★22", "잠재 유니크", GearComparison.Empty],
             texts.Select(Name).SkipWhile(name => name != GearComparison.Title));
         Assert.All(texts, text => Assert.InRange(text.TranslatePoint(new(text.Bounds.Width, 0), window)!.Value.X, 0, width - 16));

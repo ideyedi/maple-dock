@@ -277,7 +277,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .tile-growth .ready { color: var(--gain); }
 .tile-head { gap: 8px; font-weight: 500; }
 .next-level { font-size: 12px; }
-.next-level .gain { margin-left: 8px; }
+.next-level .gain { margin-left: 8px; white-space: nowrap; }
 .tile .select { max-width: none; }
 .goal-cost { font-size: 12px; }
 /* 합계는 고르기 전에 비어 있다. 빈 줄의 사이를 벌리지 않게 여백을 줄마다 둔다. */

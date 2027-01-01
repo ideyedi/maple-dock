@@ -89,6 +89,11 @@
                     <TextBlock Classes="section" Text="{x:Static models:GearComparison.Title}" HorizontalAlignment="Center" />
                     <TextBlock Classes="secondary" FontSize="12" Text="{x:Static models:GearComparison.Basis}" TextWrapping="Wrap" TextAlignment="Center" />
                   </StackPanel>
+                  <!-- 부위가 길어 위의 이름이 밀려 올라간다. -->
+                  <Grid ColumnDefinitions="*,112,*" ColumnSpacing="8">
+                    <TextBlock Classes="secondary left" Text="{Binding LeftName.Name}" />
+                    <TextBlock Grid.Column="2" Classes="secondary right" Text="{Binding RightName.Name}" />
+                  </Grid>
                   <ItemsControl ItemsSource="{Binding Gear.Slots}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="16" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>

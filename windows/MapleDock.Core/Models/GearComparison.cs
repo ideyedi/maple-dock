@@ -4,10 +4,10 @@ namespace MapleDock.Core.Models;
 /// <param name="IsHigher">맞은편 장비의 같은 것보다 높다.</param>
 public sealed record ComparedPart(string Text, bool IsHigher);
 
-/// <param name="Parts">스타포스, 특수 반지 레벨, 잠재능력, 에디셔널, 추가옵션의 차례. 둘 다 없는 것은 빠진다.</param>
+/// <param name="Parts">서로 다른 장비 레벨, 스타포스, 특수 반지 레벨, 잠재능력, 에디셔널, 추가옵션의 차례. 둘 다 없는 것은 빠진다.</param>
 public sealed record ComparedPiece(string Name, IReadOnlyList<ComparedPart> Parts);
 
-/// <param name="Lead">높은 것만 있고 낮은 것은 없는 쪽. 서로 나은 것이 있거나 견줄 수 없으면 None.</param>
+/// <param name="Lead">높은 것만 있고 낮은 것은 없는 쪽. 서로 나은 것이 있거나, 맞은편 장비의 레벨이 더 높거나, 견줄 수 없으면 None.</param>
 public sealed record ComparedSlot(string Slot, ComparedPiece Left, ComparedPiece Right, ComparedLead Lead);
 
 /// <summary>두 캐릭터가 낀 장비를 부위마다 나란히 놓고 견준다. 데스크톱과 웹이 함께 쓴다.</summary>
@@ -15,7 +15,7 @@ public sealed record ComparedSlot(string Slot, ComparedPiece Left, ComparedPiece
 public sealed record GearComparison(IReadOnlyList<string> Summaries, IReadOnlyList<ComparedSlot> Slots)
 {
     public const string Title = "부위별 장비";
-    public const string Basis = "별, 잠재능력과 에디셔널의 등급, 추가옵션만 비교합니다. 잠재능력의 줄이나 주문서는 보지 않습니다.";
+    public const string Basis = "별, 잠재능력과 에디셔널의 등급, 추가옵션만 비교합니다. 잠재능력의 줄이나 주문서는 보지 않고, 장비 레벨이 더 높은 쪽은 낮은 부위로 세지 않습니다.";
 
     public const string Empty = "비어 있음";
 
@@ -99,8 +99,11 @@ public sealed record GearComparison(IReadOnlyList<string> Summaries, IReadOnlyLi
         var canLack = isComparable && slot != "보조무기";
         // 추는 그 무기의 공격력에 견준 단계라 레벨이 다른 무기끼리는 견줄 수 없다.
         var isSameScale = slot != "무기" || left.Level == right.Level;
+        // 별이 적어도 장비의 레벨이 더 높으면 낮다고 할 수 없다. 레벨이 오지 않은 것은 보지 않는다.
+        var hasLevels = isComparable && left.Level > 0 && right.Level > 0 && left.Level != right.Level;
         List<(ComparedPart? Left, ComparedPart? Right)> parts =
         [
+            hasLevels ? (new($"{left.Level}제", false), new($"{right.Level}제", false)) : (null, null),
             Part(StarOf(left), StarOf(right), "★0", canLack),
             Part(RingOf(left), RingOf(right), null, false),
             Part(PotentialOf(left), PotentialOf(right), "잠재 없음", isComparable),
@@ -109,11 +112,13 @@ public sealed record GearComparison(IReadOnlyList<string> Summaries, IReadOnlyLi
             Part(AdditionalOf(left, jobs.Left), AdditionalOf(right, jobs.Right), "추옵 없음", canLack && !IsUncounted(left, jobs.Left) && !IsUncounted(right, jobs.Right), isSameScale),
         ];
         var (isLeftHigher, isRightHigher) = (parts.Any(part => part.Left?.IsHigher == true), parts.Any(part => part.Right?.IsHigher == true));
+        var isLeftLead = isLeftHigher && !isRightHigher && !(hasLevels && right.Level > left.Level);
+        var isRightLead = isRightHigher && !isLeftHigher && !(hasLevels && left.Level > right.Level);
         return new(
             slot,
             new(left.Name, [.. parts.Select(part => part.Left).OfType<ComparedPart>()]),
             new(right.Name, [.. parts.Select(part => part.Right).OfType<ComparedPart>()]),
-            isLeftHigher == isRightHigher ? ComparedLead.None : isLeftHigher ? ComparedLead.Left : ComparedLead.Right);
+            isLeftLead ? ComparedLead.Left : isRightLead ? ComparedLead.Right : ComparedLead.None);
 
         (ComparedPart?, ComparedPart?) Part((string Text, long? Rank)? a, (string Text, long? Rank)? b, string? lacking, bool countsLack, bool isSameScale = true)
         {

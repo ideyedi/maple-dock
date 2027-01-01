@@ -63,6 +63,7 @@ internal sealed partial class EnhancementModel : ObservableObject
     private readonly SnapshotStore store;
     private readonly AppSettings settings;
     private CancellationTokenSource? cancellation;
+    /// <summary>목록을 새로 놓는 중. 그동안은 고른 것이 없다고 해야 ComboBox 의 칸이 비지 않는다(CompareModel).</summary>
     private bool isUpdatingChoices;
     private IReadOnlyList<GearEnhancement> gear = [];
     private IReadOnlyList<StarforceGear> starforceGear = [];
@@ -87,7 +88,7 @@ internal sealed partial class EnhancementModel : ObservableObject
 
     public CharacterFilterChoice? SelectedCharacterChoice
     {
-        get => CharacterChoices.FirstOrDefault(choice => choice.Name == selectedCharacter) ?? CharacterChoices.FirstOrDefault();
+        get => isUpdatingChoices ? null : CharacterChoices.FirstOrDefault(choice => choice.Name == selectedCharacter) ?? CharacterChoices.FirstOrDefault();
         set
         {
             if (isUpdatingChoices || value is null || value.Name == selectedCharacter) return;
