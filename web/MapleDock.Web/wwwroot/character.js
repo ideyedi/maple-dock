@@ -4,6 +4,7 @@ import { dummyOf } from "./dummies.js";
 import { showGear, watchGear } from "./equipment.js";
 import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
+import { watchCores } from "./hexa.js";
 import { callNexon, callRoute, fetchNexon, fetchedText, isNewer, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable, updateMinutes } from "./nexon.js";
 import { POTIONS, dueResponses, isToday, readPotions, showBosses, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
@@ -106,7 +107,9 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
         const first = firstPage();
         leave();
         const last = seen.get(ocid);
-        const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: first, responses: { ...unions.get(ocid) }, drawn: {}, picks: {}, urgent: 0, scrolled: {}, lastOf: {} };
+        // 레벨이 올라 새로 받아도 HEXA 에서 고른 목표와 적은 조각은 남긴다.
+        const { goals, fragments } = last?.picks ?? {};
+        const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: first, responses: { ...unions.get(ocid) }, drawn: {}, picks: { goals, fragments }, urgent: 0, scrolled: {}, lastOf: {} };
         seen.delete(ocid);
         if (seen.size === MAX_SEEN) seen.delete(seen.keys().next().value);
         view = {
@@ -576,7 +579,7 @@ function show(content) {
     const gear = content.querySelector(".gear");
     if (gear) watchGear(gear, view.picks);
     if (page === "expiration") watchKinds(content, view.picks);
-    if (page === "hexa") watchFragments(content, view.picks);
+    if (page === "hexa") watchCores(content, view.picks);
     const schedule = content.querySelector(".schedule");
     if (schedule) {
         // 화면에 보이는 것을 그린 응답으로 셈해야 보스의 차례가 같다. 다른 캐릭터에 다녀오면 view 가 새것이라, 누를 때의 것을 쓴다.
@@ -598,22 +601,6 @@ function show(content) {
     if (focused) panel(page).querySelector(focused)?.focus({ preventScroll: true });
     if (scrolled) panel(page).querySelector(".scroll")?.scrollTo(0, scrolled);
     watchBanner(content.querySelector(".banner"));
-}
-
-/** 가진 조각을 적으면 다음 레벨로 올릴 수 있는 코어를 표시한다. 적은 수는 picks 에만 두어 저장하지 않는다. */
-function watchFragments(content, picks) {
-    const input = content.querySelector(".owned-fragments input");
-    if (!input) return;
-    const tiles = [...content.querySelectorAll("[data-fragments]")], status = content.querySelector(".owned-fragments [role=status]"), guide = status.textContent;
-    const mark = () => {
-        picks.fragments = input.value = input.value.replace(/\D/g, "");
-        const ready = tiles.filter(tile => input.value !== "" && Number(tile.dataset.fragments) <= Number(input.value));
-        for (const tile of tiles) tile.querySelector(".gain").hidden = !ready.includes(tile);
-        status.textContent = input.value === "" ? guide : ready.length > 0 ? `올릴 수 있는 코어 ${ready.length}개` : "올릴 수 있는 코어가 없습니다";
-    };
-    input.value = picks.fragments ?? "";
-    input.addEventListener("input", mark);
-    mark();
 }
 
 /** 새로 받은 이름과 레벨을 카드, 사이드바, 이미 그린 다른 탭에 맞춘다. 그 탭들을 다시 그리지 않아 고른 것이 그대로 남는다. */

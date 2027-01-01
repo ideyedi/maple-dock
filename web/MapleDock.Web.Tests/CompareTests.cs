@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using MapleDock.Core.Models;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -28,6 +29,40 @@ public sealed class CompareTests(WebApplicationFactory<Program> factory) : Fragm
         // 받지 못한 것과 없는 것.
         Assert.Matches(">-</td><th[^>]*>스킬 코어</th><td class=\"number\">없음<", text);
         Assert.DoesNotMatch(InlineCode, text);
+    }
+
+    private static string Gear(params (string Slot, string Name, int Stars, string Grade)[] items) => JsonSerializer.Serialize(new
+    {
+        item_equipment = items.Select(item => new { item_equipment_slot = item.Slot, item_equipment_part = item.Slot, item_name = item.Name, starforce = $"{item.Stars}", potential_option_grade = item.Grade }),
+    });
+
+    private static string Named(string name) => $$"""{"character_name":"{{name}}","world_name":"스카니아","character_class":"비숍","character_level":280}""";
+
+    [Fact]
+    public async Task 부위별_장비는_맨_아래에_두고_낮은_부위를_결론_아래에_적는다()
+    {
+        const string plain = "(?:<[^>]*>|\\s)*";
+        var (response, text) = await Compare(
+            Responses(("basic", Named("왼쪽이")), ("stat", Stat(20_000_000)), ("item-equipment", Gear(("모자", "가 모자", 22, "유니크"), ("장갑", "가 장갑", 10, "레전드리"), ("망토", "가 망토", 5, "레어")))),
+            Responses(("basic", Named("오른쪽이")), ("stat", Stat(10_000_000)), ("item-equipment", Gear(("모자", "나 모자", 17, "유니크"), ("장갑", "나 장갑", 12, "레전드리")))));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Matches($"2배 높습니다{plain}왼쪽이 쪽이 낮은 부위 1곳: 장갑{plain}오른쪽이 쪽이 낮은 부위 2곳: 모자, 망토{plain}<table", text);
+        Assert.Matches($"</table>{plain}{GearComparison.Title}{plain}{Regex.Escape(GearComparison.Basis)}", text);
+        // 부위, 왼쪽, 오른쪽의 차례로 읽힌다.
+        Assert.Matches($">모자{plain}왼쪽이: {plain}가 모자{plain}<span class=\"higher\">★22<span class=\"visually-hidden\"> \\(더 높음\\){plain}잠재 유니크{plain}오른쪽이: {plain}나 모자{plain}<span>★17</span>", text);
+        Assert.Matches($"<p class=\"secondary\"><span class=\"visually-hidden\">오른쪽이: </span>{GearComparison.Empty}</p>", text);
+        Assert.DoesNotMatch(InlineCode, text);
+    }
+
+    [Fact]
+    public async Task 장비를_받지_못한_쪽이_있으면_부위별_장비가_없다()
+    {
+        var gear = Gear(("모자", "가 모자", 22, "유니크"));
+        var (_, text) = await Compare(Responses(("item-equipment", gear)), Responses(("stat", Stat(10_000_000))));
+        Assert.DoesNotContain(GearComparison.Title, text);
+        Assert.DoesNotContain("compare-summary", text);
+        // 결론이 없어도 낮은 부위는 보인다.
+        Assert.Contains("낮은 부위 1곳: 모자", (await Compare(Responses(("item-equipment", gear)), Responses(("item-equipment", Gear(("모자", "가 모자", 1, "유니크")))))).Text);
     }
 
     [Theory]

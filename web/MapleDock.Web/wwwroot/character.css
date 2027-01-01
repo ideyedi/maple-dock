@@ -276,6 +276,13 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .tile-head { gap: 8px; font-weight: 500; }
 .next-level { font-size: 12px; }
 .next-level .gain { margin-left: 8px; }
+.tile .select { max-width: none; }
+.goal-cost { font-size: 12px; }
+/* 합계는 고르기 전에 비어 있다. 빈 줄의 사이를 벌리지 않게 여백을 줄마다 둔다. */
+.hexa-goals .panel { max-width: 774px; }
+.hexa-goals .panel > .secondary { font-size: 12px; }
+.hexa-goals .choices, .hexa-goals .owned-fragments, .goal-summary:not(:empty) { margin-top: 14px; }
+.goal-shortage:not(:empty) { margin-top: 4px; font-weight: 600; }
 .owned-fragments { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .owned-fragments .field { width: 90px; }
 .owned-fragments .secondary { font-size: 12px; }
@@ -626,8 +633,10 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .compare-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 #compare .select { max-width: none; }
 #compare .select select { min-width: 0; }
-.compare-result { display: grid; gap: 12px; }
+/* 화면 읽기에만 들리는 글은 자리를 벗어나 있어, 잡아 두지 않으면 문서가 그만큼 길어진다. */
+.compare-result { position: relative; display: grid; gap: 12px; }
 #compare :is(form, .compare-result) { max-width: 774px; }
+.compare-summary { display: grid; gap: 4px; }
 .compare-headline { font-size: 18px; font-weight: 600; }
 .compare-table { display: table; width: 100%; table-layout: fixed; border-spacing: 0; }
 .compare-table .fetched { display: block; font-size: 12px; }
@@ -637,7 +646,17 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .compare-table tbody th { padding: 7px 12px; text-align: center; font-size: 12px; }
 .compare-table :is(th, td):last-child { text-align: left; }
 .compare-table tbody tr > * { border-top: 1px solid var(--line); }
-.compare-table .higher { color: var(--gain); font-weight: 600; }
+.compare-result .higher { color: var(--gain); font-weight: 600; }
+.compare-gear h3 { padding-bottom: 8px; }
+.compare-gear .panel > p { margin-bottom: 8px; font-size: 12px; }
+/* 위의 표와 세로줄이 맞게 셋으로 고루 나눈다. */
+.gear-slot { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: baseline; padding: 7px 0; }
+li.gear-slot { border-top: 1px solid var(--line); }
+.gear-place { grid-area: 1 / 2; padding: 0 12px; font-size: 12px; text-align: center; }
+.gear-piece { grid-area: 1 / 1; text-align: right; }
+.gear-piece:last-child { grid-column: 3; text-align: left; }
+.gear-parts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; margin-top: 2px; font-size: 12px; }
+.gear-piece:last-child .gear-parts { justify-content: flex-start; }
 
 /* 휴대폰(app.css) */
 @media (max-width: 700px), (max-height: 500px) {
