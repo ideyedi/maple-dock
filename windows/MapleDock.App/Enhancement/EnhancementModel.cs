@@ -19,7 +19,11 @@ public enum EnhancementPeriod
 
 internal sealed record EnhancementPeriodTab(EnhancementPeriod Period, string Title, bool IsSelected);
 
-internal sealed record CharacterFilterChoice(string? Name, string Label);
+internal sealed record CharacterFilterChoice(string? Name, string Label)
+{
+    /// <summary>화면 읽기가 칸의 값으로 읽는다.</summary>
+    public override string ToString() => Label;
+}
 
 /// <param name="RateWidth">성공률을 막대로 그릴 너비. 가득 차면 <see cref="EnhancementModel.RateBarWidth"/>.</param>
 /// <param name="UsualSuccesses">같은 횟수를 했을 때의 보통 범위. 견줄 수 없으면 null.</param>

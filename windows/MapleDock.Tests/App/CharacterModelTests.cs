@@ -1,5 +1,10 @@
 using System.Reflection;
+using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MapleDock.App.Characters;
 using MapleDock.App.Equipment;
 using MapleDock.App.Growth;
@@ -9,6 +14,7 @@ using MapleDock.App.Shared;
 using MapleDock.App.Skills;
 using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
 
 namespace MapleDock.Tests.App;
@@ -162,8 +168,7 @@ public class CharacterModelTests : StoreTests
         var model = await Model(Replying(name => name == "hexamatrix" ? (200, cores) : null), store);
         await model.OpenAsync();
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Hexa);
-        var hexa = Hexa();
-        Assert.True(hexa.HasNext);
+        Assert.True(Hexa().HasNext);
         Assert.Equal(["다음 레벨: 솔 에르다 10, 조각 200", "다음 레벨: 솔 에르다 1, 조각 23", null], Cards().OrderBy(card => card.Name).Select(card => card.NextText));
         Assert.Equal(("", null), Marked(""));
         Assert.Equal(("", "올릴 수 있는 코어가 없습니다"), Marked("22"));
@@ -172,10 +177,10 @@ public class CharacterModelTests : StoreTests
         Assert.Equal(("", null), Marked("많이"));
 
         Marked("23");
-        await store.SaveLatestAsync(Stub.Utf8(cores), CharacterResource.HexaMatrix, "a", DateTimeOffset.UtcNow.AddMinutes(1));
+        await store.SaveLatestAsync(Stub.Utf8(cores.Replace("level\":1,", "level\":2,")), CharacterResource.HexaMatrix, "a", DateTimeOffset.UtcNow.AddMinutes(1));
         await model.ReloadAsync();
-        Assert.NotSame(hexa, Hexa());
-        Assert.Equal(("23", "올릴 수 있는 코어 1개"), (Hexa().OwnedFragments, Hexa().AffordableSummary));
+        Assert.Equal(("23", "올릴 수 있는 코어가 없습니다"), (Hexa().OwnedFragments, Hexa().AffordableSummary));
+        Assert.Contains("다음 레벨: 솔 에르다 1, 조각 27", Cards().Select(card => card.NextText));
 
         HexaModel Hexa() => Assert.IsType<HexaModel>(model.PageContent);
         IEnumerable<HexaCoreCardModel> Cards() => Hexa().CoreGroups.SelectMany(group => group.Cores);
@@ -183,6 +188,115 @@ public class CharacterModelTests : StoreTests
         {
             Hexa().OwnedFragments = owned;
             return (string.Concat(Cards().Where(card => card.IsAffordable).Select(card => card.Name).Order()), Hexa().AffordableSummary);
+        }
+    }
+
+    private static string Cores(params (string Name, string Type, int Level)[] cores) =>
+        $$"""{"character_hexa_core_equipment":[{{string.Join(",", cores.Select(core => $$"""{"hexa_core_name":"{{core.Name}}","hexa_core_level":{{core.Level}},"hexa_core_type":"{{core.Type}}"}"""))}}]}""";
+
+    [AvaloniaFact]
+    public void 목표까지_드는_것을_더하고_가진_조각으로_모자란_수를_적는다()
+    {
+        var hexa = new HexaModel(Matrix(("가", "스킬 코어", 9), ("나", "강화 코어", 1), ("다", "마스터리 코어", 30), ("라", "새 코어", 3)), null);
+        var cards = hexa.CoreGroups.SelectMany(group => group.Cores).ToDictionary(card => card.Name);
+        Assert.Equal(["가", "나"], cards.Values.Where(card => card.HasGoals).Select(card => card.Name).Order());
+        Assert.Equal(["목표 없음", "Lv. 10", "Lv. 11"], cards["가"].GoalChoices.Take(3).Select(choice => choice.Label));
+        Assert.Equal(("목표 없음", null, null), (cards["가"].GoalChoice!.Label, cards["가"].GoalText, hexa.GoalSummary));
+
+        hexa.OwnedFragments = "230";
+        Assert.Equal(("올릴 수 있는 코어 2개", null), (hexa.AffordableSummary, hexa.ShortageText));
+        cards["가"].GoalChoice = cards["가"].GoalChoices[2];
+        Assert.Equal("Lv. 11까지: 솔 에르다 13, 조각 280", cards["가"].GoalText);
+        Assert.Equal(("코어 1개의 목표까지 솔 에르다 13, 조각 280", "조각 50개가 모자랍니다"), (hexa.GoalSummary, hexa.ShortageText));
+        cards["나"].Pick(2);
+        Assert.Equal(("코어 2개의 목표까지 솔 에르다 14, 조각 303", "조각 73개가 모자랍니다"), (hexa.GoalSummary, hexa.ShortageText));
+        hexa.OwnedFragments = "303";
+        Assert.Equal("가진 조각으로 모두 올릴 수 있습니다", hexa.ShortageText);
+
+        // 한꺼번에 고르면 이미 그 레벨인 것은 풀리고, 합계는 한 번만 바뀐다.
+        hexa.Update(Matrix(("가", "스킬 코어", 10), ("나", "강화 코어", 1), ("다", "마스터리 코어", 29)), null);
+        Assert.Equal(11, cards["가"].Goal!.Level);
+        List<string?> shortages = [];
+        hexa.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(HexaModel.ShortageText)) shortages.Add(hexa.ShortageText); };
+        hexa.PickAllCommand.Execute(20);
+        Assert.Equal((20, 20), (cards["가"].Goal!.Level, cards["나"].Goal!.Level));
+        Assert.Single(shortages);
+        hexa.PickAllCommand.Execute(10);
+        Assert.Equal((null, 10, null), (cards["가"].Goal, cards["나"].Goal!.Level, cards["다"].Goal));
+        hexa.PickAllCommand.Execute(null);
+        Assert.Equal((null, null), (hexa.GoalSummary, hexa.ShortageText));
+
+        // 한 코어가 빠진 채로 왔다가 다시 와도 잇고, 그사이 한꺼번에 고른 것도 따른다.
+        hexa.PickAllCommand.Execute(20);
+        hexa.Update(Matrix(("가", "스킬 코어", 10)), null);
+        Assert.StartsWith("코어 1개의", hexa.GoalSummary);
+        hexa.Update(Matrix(("가", "스킬 코어", 10), ("나", "강화 코어", 1)), null);
+        Assert.StartsWith("코어 2개의", hexa.GoalSummary);
+        hexa.Update(Matrix(("가", "스킬 코어", 10)), null);
+        hexa.PickAllCommand.Execute(null);
+        hexa.Update(Matrix(("가", "스킬 코어", 10), ("나", "강화 코어", 1)), null);
+        Assert.Null(hexa.GoalSummary);
+
+        static HexaMatrix Matrix(params (string, string, int)[] cores) => Endpoint.Character(CharacterResource.HexaMatrix, "test").Decode(Stub.Utf8(Cores(cores)));
+    }
+
+    [AvaloniaFact]
+    public void 가진_조각은_쉼표를_넣어_적어도_잘리지_않는다()
+    {
+        var hexa = new HexaModel(new HexaMatrix([new("가", 1, 0, "스킬 코어", [])]), null);
+        var window = new Window { Content = new HexaView { DataContext = hexa } };
+        window.Show();
+        window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "OwnedBox").Focus();
+        window.KeyTextInput("1,234,567");
+        Assert.Equal("1,234,567", hexa.OwnedFragments);
+        window.Close();
+    }
+
+    /// <summary>화면까지 띄워, 목록을 새로 놓을 때 고른 것이 비지 않는지도 본다. HEXA 스탯이 있으면 코어가 비어 와도 안내로 바뀌지 않는다.</summary>
+    [AvaloniaTheory]
+    [InlineData("{}"), InlineData("""{"character_hexa_stat_core":[{"slot_id":"0","main_stat_name":"크리티컬 데미지 증가","main_stat_level":8}]}""")]
+    public async Task 고른_목표는_다른_탭에_다녀오거나_새로_받아도_남고_레벨이_닿으면_풀린다(string stat)
+    {
+        var store = Open();
+        var body = Cores(("가", "스킬 코어", 9), ("가", "강화 코어", 1), ("나", "강화 코어", 3));
+        var model = await Model(Replying(name => name switch { "hexamatrix" => (200, body), "hexamatrix-stat" => (200, stat), _ => null }), store);
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Hexa);
+        var window = new Window { Width = 1000, Height = 1400, Content = new CharacterView { DataContext = model }, DataTemplates = { new FuncDataTemplate<HexaModel>((_, _) => new HexaView(), supportsRecycling: true) } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Cards().Single(card => card.LevelText == "Lv. 9").Pick(12);
+        Cards().Single(card => card.LevelText == "Lv. 1").Pick(5);
+        Cards().Single(card => card.Name == "나").Pick(4);
+        Assert.Equal(["Lv. 12", "Lv. 5", "Lv. 4"], Shown());
+
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Equipment);
+        Dispatcher.UIThread.RunJobs();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Hexa);
+        Assert.Equal(["Lv. 12", "Lv. 5", "Lv. 4"], Shown());
+
+        // 이름이 같은 코어는 종류로 가린다. 새 코어가 끼어도 섞이지 않는다.
+        await Receive(Cores(("새것", "스킬 코어", 1), ("가", "스킬 코어", 10), ("가", "강화 코어", 2), ("나", "강화 코어", 4)), 1);
+        Assert.Equal(["목표 없음", "Lv. 12", "Lv. 5", "목표 없음"], Shown());
+        await Receive("{}", 2);
+        Assert.Equal(stat != "{}", model.PageContent is HexaModel { CoreGroups: [] });
+        await Receive(Cores(("가", "스킬 코어", 11), ("가", "강화 코어", 6)), 3);
+        Assert.Equal(["Lv. 12", "목표 없음"], Shown());
+        Assert.Equal("코어 1개의 목표까지 솔 에르다 3, 조각 90", Hexa().GoalSummary);
+        window.Close();
+
+        HexaModel Hexa() => Assert.IsType<HexaModel>(model.PageContent);
+        IEnumerable<HexaCoreCardModel> Cards() => Hexa().CoreGroups.SelectMany(group => group.Cores);
+        IEnumerable<string?> Shown()
+        {
+            Dispatcher.UIThread.RunJobs();
+            return window.GetVisualDescendants().OfType<GoalBox>().Where(box => box.IsEffectivelyVisible).Select(box => (box.SelectedItem as HexaGoalChoice)?.Label);
+        }
+        async Task Receive(string cores, int minutes)
+        {
+            await store.SaveLatestAsync(Stub.Utf8(cores), CharacterResource.HexaMatrix, "a", DateTimeOffset.UtcNow.AddMinutes(minutes));
+            await model.ReloadAsync();
+            Dispatcher.UIThread.RunJobs();
         }
     }
 

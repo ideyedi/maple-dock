@@ -1,10 +1,13 @@
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App.Characters;
+using MapleDock.App.Compare;
+using MapleDock.App.Dummy;
 using MapleDock.App.Enhancement;
 using MapleDock.App.Hexa;
 using MapleDock.App.Settings;
@@ -105,6 +108,45 @@ public class AccessibleNameTests : StoreTests
     }
 
     [AvaloniaFact]
+    public void 목표를_고르는_칸은_어느_코어의_것인지_읽고_모자란_수는_바뀌면_알린다()
+    {
+        HexaCore Core(string name, int level) => new(name, level, 0, "스킬 코어", []);
+        var model = new HexaModel(new HexaMatrix([Core("가", 9), Core("나", 30)]), null);
+        var window = Show(new HexaView { DataContext = model });
+        var box = window.GetVisualDescendants().OfType<GoalBox>().Single(box => box.IsEffectivelyVisible);
+        Assert.Equal(("가 목표 레벨", "목표 없음"), (Name(box), Value(box)));
+        Assert.Equal(["모든 코어 목표 Lv. 10", "모든 코어 목표 Lv. 20", "모든 코어 목표 Lv. 30", "모든 코어 목표 없음"], window.GetVisualDescendants().OfType<Button>().Where(button => button.DataContext is HexaGoalButton).Select(Name));
+        model.OwnedFragments = "1";
+        model.PickAllCommand.Execute(10);
+        Dispatcher.UIThread.RunJobs();
+        var shortage = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "조각 199개가 모자랍니다");
+        Assert.Equal((true, AutomationLiveSetting.Polite), (shortage.IsEffectivelyVisible, AutomationProperties.GetLiveSetting(shortage)));
+        Assert.Equal("Lv. 10", Value(box));
+
+        // 더 올릴 코어가 없으면 통째로 없다.
+        model.Update(new HexaMatrix([Core("가", 30), Core("나", 30)]), null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Text == HexaGoal.Title);
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<GoalBox>(), box => box.IsEffectivelyVisible);
+        window.Close();
+    }
+
+    /// <summary>고르는 칸의 값은 고른 것의 ToString 으로 읽는다. 두지 않으면 ocid 까지 읽는다.</summary>
+    [AvaloniaFact]
+    public void 캐릭터를_고르는_칸은_보이는_글만_읽는다()
+    {
+        object[] choices = [new CompareChoice("ocid-1", "시험하나"), new DummyCharacterChoice("ocid-1", "시험하나"), new CharacterFilterChoice("이름", "시험하나")];
+        var box = new ComboBox { ItemsSource = choices };
+        var window = Show(box);
+        foreach (var choice in choices)
+        {
+            box.SelectedItem = choice;
+            Assert.Equal("시험하나", Value(box));
+        }
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void 보스컷의_설명을_여는_자리를_이름으로_읽는다()
     {
         SchedulerEntry Boss(string? difficulty) => new("스우", null, difficulty, "bossWeekly", null, true, null, null, null, false);
@@ -125,4 +167,6 @@ public class AccessibleNameTests : StoreTests
     }
 
     internal static string? Name(Control control) => ControlAutomationPeer.CreatePeerForElement(control).GetName();
+
+    private static string? Value(ComboBox box) => ((IValueProvider)ControlAutomationPeer.CreatePeerForElement(box)).Value;
 }

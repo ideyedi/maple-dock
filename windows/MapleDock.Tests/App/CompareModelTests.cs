@@ -221,6 +221,20 @@ public class CompareModelTests : StoreTests
         Assert.Null(screen.Model.EmptyGuide);
     }
 
+    [AvaloniaFact]
+    public async Task 레벨이_올라_목록이_바뀌어도_고른_캐릭터가_칸에_남는다()
+    {
+        var screen = await OpenScreen();
+        await screen.Show("a", "b");
+        var window = new Window { Width = 800, Height = 600, Content = new CompareView { DataContext = screen.Model } };
+        window.Show();
+        await screen.Pick("b", missing: 8);
+        await screen.Model.ShowAsync([Character("a") with { Level = 286 }, Character("b") with { Level = 287 }], "a");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(screen.Model.Choices, window.GetVisualDescendants().OfType<ComboBox>().Select(box => box.SelectedItem));
+        window.Close();
+    }
+
     [AvaloniaTheory]
     [InlineData(960), InlineData(400)]
     public async Task 높은_쪽은_굵게_보이고_그렇다고_읽으며_좁아도_잘리지_않는다(double width)
@@ -240,7 +254,84 @@ public class CompareModelTests : StoreTests
         Assert.All(texts, text => Assert.InRange(text.TranslatePoint(new(text.Bounds.Width, 0), window)!.Value.X, 0, width - 16));
         Assert.Equal(["왼쪽 캐릭터", "오른쪽 캐릭터"], window.GetVisualDescendants().OfType<ComboBox>().Select(AutomationProperties.GetName));
         window.Close();
-
-        static string? Name(Control control) => ControlAutomationPeer.CreatePeerForElement(control).GetName();
     }
+
+    private static (int, string) GearAnswer(Uri address) => (address.Resource(), address.Query("ocid")) switch
+    {
+        ("item-equipment", "a") => (200, $$"""{"item_equipment":[{{Item("무기", "이름이 아주 길어 한 줄에 다 들어가지 않는 시험 지팡이", 22, "레전드리")}},{{Item("모자", "시험 모자", 17, "유니크")}},{{Item("장갑", "시험 장갑", 22, "유니크")}}]}"""),
+        ("item-equipment", _) => (200, $$"""{"item_equipment":[{{Item("무기", "다른 지팡이", 21, "레전드리")}},{{Item("모자", "다른 모자", 22, "유니크")}}]}"""),
+        _ => Answer(address),
+    };
+
+    private static string Item(string slot, string name, int star, string grade) =>
+        $$"""{"item_equipment_slot":"{{slot}}","item_name":"{{name}}","starforce":"{{star}}","potential_option_grade":"{{grade}}"}""";
+
+    private async Task<(Screen, Window)> OpenGear(Func<Uri, (int, string)> answer, double width = 960)
+    {
+        var screen = await OpenScreen(answer);
+        await screen.Show("a", "b");
+        var window = new Window { Width = width, Height = 2400, Content = new CompareView { DataContext = screen.Model } };
+        window.Show();
+        await screen.Pick("b", missing: 8);
+        await screen.Model.FetchCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        return (screen, window);
+    }
+
+    private static List<TextBlock> Texts(Visual within) => [.. within.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible)];
+
+    [AvaloniaTheory]
+    [InlineData(960), InlineData(400), InlineData(320)]
+    public async Task 부위별_장비는_맨_아래에서_위의_표와_줄이_맞고_좁아도_이름이_다_보인다(double width)
+    {
+        var (_, window) = await OpenGear(GearAnswer, width);
+        var texts = Texts(window);
+        Assert.Equal(
+            [GearComparison.Title, GearComparison.Basis, "무기", "이름이 아주 길어 한 줄에 다 들어가지 않는 시험 지팡이", "★22 (더 높음)", "잠재 레전드리", "다른 지팡이", "★21", "잠재 레전드리",
+                "모자", "시험 모자", "★17", "잠재 유니크", "다른 모자", "★22 (더 높음)", "잠재 유니크", "장갑", "시험 장갑", "★22", "잠재 유니크", GearComparison.Empty],
+            texts.Select(Name).SkipWhile(name => name != GearComparison.Title));
+        Assert.All(texts, text => Assert.InRange(text.TranslatePoint(new(text.Bounds.Width, 0), window)!.Value.X, 0, width - 16));
+        Assert.All(texts, text => Assert.InRange(text.TranslatePoint(default, window)!.Value.X, 16, width));
+        Assert.All(Texts(window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Gear")), text => Assert.Equal(TextTrimming.None, text.TextTrimming));
+
+        var (power, weapon, star) = (Text("1억"), Text("이름이 아주 길어 한 줄에 다 들어가지 않는 시험 지팡이"), Text("★21"));
+        Assert.Equal((Right(power), Left(Text("5000만"))), (Right(weapon), Left(Text("다른 지팡이"))));
+        Assert.Equal(Left(Text("5000만")), Left(star));
+        Assert.Equal(Right(power), Right(Text("★17").FindAncestorOfType<WrapPanel>()!));
+        Assert.Equal(power.FontWeight, texts.First(text => text.Text == "★22").FontWeight);
+        Assert.Equal(FontWeight.Normal, star.FontWeight);
+        Assert.NotEqual(weapon.Foreground, Text(GearComparison.Empty).Foreground);
+        window.Close();
+
+        TextBlock Text(string text) => texts.First(item => item.Text == text);
+        double Left(Visual item) => item.TranslatePoint(default, window)!.Value.X;
+        double Right(Visual item) => item.TranslatePoint(new(item.Bounds.Width, 0), window)!.Value.X;
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true), InlineData(false)]
+    public async Task 낮은_부위는_결론_바로_아래에_적고_결론이_없어도_보인다(bool hasPower)
+    {
+        string[] summaries = ["시험a 쪽이 낮은 부위 1곳: 모자", "시험b 쪽이 낮은 부위 2곳: 무기, 장갑"];
+        var (screen, window) = await OpenGear(address => hasPower || address.Resource() != "stat" ? GearAnswer(address) : (200, "{}"));
+        Assert.Equal(hasPower, screen.Model.Headline is not null);
+        Assert.Equal(summaries, screen.Model.Gear!.Summaries);
+        var texts = Texts(window).Select(text => text.Text).ToList();
+        Assert.Equal(summaries, texts.Skip(texts.IndexOf(summaries[0])).Take(2));
+        if (hasPower) Assert.Equal(screen.Model.Headline, texts[texts.IndexOf(summaries[0]) - 1]);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task 장비를_받지_못하면_부위별_장비를_보이지_않는다()
+    {
+        var (screen, window) = await OpenGear(Failing(400, "OPENAPI00009", "item-equipment:b"));
+        Assert.Equal((true, null), (screen.Model.HasResult, screen.Model.Gear));
+        Assert.DoesNotContain(GearComparison.Title, Texts(window).Select(text => text.Text));
+        // 빈 채로 보이면 결론 아래의 간격이 두 번 든다.
+        Assert.False(window.GetVisualDescendants().OfType<ItemsControl>().Single(list => list.Name == "Summaries").IsVisible);
+        window.Close();
+    }
+
+    private static string? Name(Control control) => ControlAutomationPeer.CreatePeerForElement(control).GetName();
 }
