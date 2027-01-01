@@ -221,6 +221,20 @@ public class CompareModelTests : StoreTests
         Assert.Null(screen.Model.EmptyGuide);
     }
 
+    [AvaloniaFact]
+    public async Task 레벨이_올라_목록이_바뀌어도_고른_캐릭터가_칸에_남는다()
+    {
+        var screen = await OpenScreen();
+        await screen.Show("a", "b");
+        var window = new Window { Width = 800, Height = 600, Content = new CompareView { DataContext = screen.Model } };
+        window.Show();
+        await screen.Pick("b", missing: 8);
+        await screen.Model.ShowAsync([Character("a") with { Level = 286 }, Character("b") with { Level = 287 }], "a");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(screen.Model.Choices, window.GetVisualDescendants().OfType<ComboBox>().Select(box => box.SelectedItem));
+        window.Close();
+    }
+
     [AvaloniaTheory]
     [InlineData(960), InlineData(400)]
     public async Task 높은_쪽은_굵게_보이고_그렇다고_읽으며_좁아도_잘리지_않는다(double width)

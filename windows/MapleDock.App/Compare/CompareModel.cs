@@ -63,6 +63,7 @@ internal sealed partial class CompareModel : ObservableObject
     private string? followed;
     /// <summary>저장소를 읽을 때마다 오른다. 늦게 온 앞의 답을 버린다.</summary>
     private int reading;
+    /// <summary>목록을 새로 놓는 중. ComboBox 가 그사이 읽어 둔 것과 나중에 알린 것이 같으면 칸이 빈 채로 남아, 그동안은 고른 것이 없다고 한다.</summary>
     private bool isUpdatingChoices;
     /// <summary>받아 보았지만 다 받지는 못한 두 캐릭터. 받은 것만으로 견준다.</summary>
     private (string, string)? tried;
@@ -91,13 +92,13 @@ internal sealed partial class CompareModel : ObservableObject
 
     public CompareChoice? LeftChoice
     {
-        get => Find(left);
+        get => isUpdatingChoices ? null : Find(left);
         set => Choose(value, isLeft: true);
     }
 
     public CompareChoice? RightChoice
     {
-        get => Find(right);
+        get => isUpdatingChoices ? null : Find(right);
         set => Choose(value, isLeft: false);
     }
 
