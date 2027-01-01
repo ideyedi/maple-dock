@@ -74,6 +74,8 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 #day-bar span { font-weight: 600; }
 #day-bar > :last-child { flex: none; margin-left: auto; }
 
+/* 탭 여섯이 폭을 나눠 쓰고 배지의 크기가 정해져 있어, 휴대폰에서 글자만 키우면 잘린다. */
+.bar, .badge { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* 자리를 px 로 정해 두어, 휴대폰에서 글자만 키우면 잘린다. */
 .banner { position: relative; isolation: isolate; flex: none; overflow: hidden; border-radius: 14px; background: var(--banner); color: var(--banner-text); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .banner.full { height: 250px; margin-bottom: 16px; }
@@ -653,6 +655,13 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
     /* 칸을 누르면 상세가 바로 아래에 보이도록 합계는 맨 뒤로 보낸다. */
     .gear { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; }
     .gear > .scroll, .preset { display: contents; }
+    /* 휴대폰에서 글자만 키우면 한 줄에 다 들어가지 않는다. 밀려 나가지 않게 줄을 바꾸거나 그 안에서 민다. */
+    .choice { height: auto; }
+    .options { overflow-x: auto; }
+    .stats :is(section, dl) { grid-template-columns: minmax(0, 1fr); }
+    .stats dt { white-space: normal; }
+    .next-boss { flex-wrap: wrap; }
+    .next-boss > div { flex: 1 1 10em; }
     .statistics { order: 2; }
     .detail header, .comparison { scroll-margin-bottom: 12px; }
     /* 한 칸짜리 카드 옆이 비지 않게 폭을 채운다. 도구 설명을 볼 수 없으니 이름은 줄을 바꿔 다 보인다. */
@@ -715,6 +724,9 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
     .full .separator { display: none; }
 }
 @media (max-width: 351px) {
+    /* 글자를 키워도 캐릭터의 이름이 보이게 한다. */
+    #switcher { gap: 5px; padding: 10px 8px; }
+    .full .affiliation-text { font-size: 12px; }
     /* 글자를 키우면 날짜가 짧은 줄("기간 만료")의 이름이 세 글자씩 끊긴다. 날짜를 아래로 내린다. */
     .expiration-text { flex-basis: 7.5em; }
 }
