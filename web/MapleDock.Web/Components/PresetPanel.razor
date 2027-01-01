@@ -8,6 +8,10 @@
 }
 <section class="preset" data-preset="@Number" aria-label="프리셋 @Number">
     <p class="difference secondary">@Gear.DifferenceText(Number)</p>
+    @if (Gear.SetsText(Number) is { Length: > 0 } sets)
+    {
+        <p class="sets">@sets<span class="secondary">@Gear.SetsNote(Number)</span></p>
+    }
     <div class="slots" role="radiogroup" aria-label="장비 칸">
         @foreach (var slot in EquipmentSlots.Arranged(items))
         {
