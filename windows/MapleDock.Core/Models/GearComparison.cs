@@ -17,7 +17,7 @@ public sealed record GearComparison(IReadOnlyList<string> Summaries, IReadOnlyLi
     public const string Title = "부위별 장비";
     public const string Basis = "별, 잠재능력과 에디셔널의 등급, 추가옵션만 비교합니다. 잠재능력의 줄이나 주문서는 보지 않습니다.";
 
-    private const string Empty = "비어 있음";
+    public const string Empty = "비어 있음";
 
     /// <summary>스펙에 크게 닿는 것부터 적는다. 자리가 여럿인 것은 어느 자리에 꼈는지 뜻이 없어 묶는다. 장비창 밖의 예비 특수 반지는 뺀다.</summary>
     private static readonly (string Title, string[] Slots)[] Groups =

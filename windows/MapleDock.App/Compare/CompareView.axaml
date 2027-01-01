@@ -9,6 +9,9 @@
     <DataTemplate x:Key="Choice" x:DataType="compare:CompareChoice">
       <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
     </DataTemplate>
+    <DataTemplate x:Key="Part" x:DataType="compare:ComparePart">
+      <shared:NamedText Classes="number" Classes.higher="{Binding IsHigher}" FontSize="12" Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Name}" />
+    </DataTemplate>
   </UserControl.Resources>
   <UserControl.Styles>
     <!-- 이름과 값이 같은 칸에 놓이게 모든 줄의 칸을 같게 나눈다. -->
@@ -46,6 +49,10 @@
             <StackPanel Spacing="12" IsVisible="{Binding HasResult}">
               <TextBlock x:Name="Headline" FontSize="20" FontWeight="SemiBold" Text="{Binding Headline}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                          IsVisible="{Binding Headline, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <ItemsControl x:Name="Summaries" ItemsSource="{Binding Gear.Summaries}" IsVisible="{Binding !!Gear.Summaries.Count}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
               <Grid ColumnDefinitions="*,112,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" Margin="16,0">
                 <TextBlock Classes="section left" Text="{Binding LeftName.Name}" />
                 <TextBlock Classes="section right" Text="{Binding RightName.Name}" />
@@ -76,6 +83,38 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <Border x:Name="Gear" Classes="panel" IsVisible="{Binding Gear, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <StackPanel Spacing="16">
+                  <StackPanel Spacing="4">
+                    <TextBlock Classes="section" Text="{x:Static models:GearComparison.Title}" HorizontalAlignment="Center" />
+                    <TextBlock Classes="secondary" FontSize="12" Text="{x:Static models:GearComparison.Basis}" TextWrapping="Wrap" TextAlignment="Center" />
+                  </StackPanel>
+                  <ItemsControl ItemsSource="{Binding Gear.Slots}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="16" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="compare:CompareSlot">
+                        <!-- 화면 읽기가 부위, 왼쪽, 오른쪽의 차례로 읽게 놓는다. -->
+                        <Grid ColumnDefinitions="*,112,*" ColumnSpacing="8">
+                          <!-- 글자가 작아 이름과 밑선이 맞게 내린다. -->
+                          <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Margin="0,2,0,0" Text="{Binding Slot}" TextAlignment="Center" />
+                          <StackPanel Spacing="4">
+                            <TextBlock Classes="left" Classes.secondary="{Binding Left.IsEmpty}" Text="{Binding Left.Name}" />
+                            <ItemsControl ItemsSource="{Binding Left.Parts}" ItemTemplate="{StaticResource Part}" IsVisible="{Binding !!Left.Parts.Count}">
+                              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="10" LineSpacing="2" ItemsAlignment="End" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                          </StackPanel>
+                          <StackPanel Grid.Column="2" Spacing="4">
+                            <TextBlock Classes="right" Classes.secondary="{Binding Right.IsEmpty}" Text="{Binding Right.Name}" />
+                            <ItemsControl ItemsSource="{Binding Right.Parts}" ItemTemplate="{StaticResource Part}" IsVisible="{Binding !!Right.Parts.Count}">
+                              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="10" LineSpacing="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                          </StackPanel>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
             </StackPanel>
           </StackPanel>
         </Grid>

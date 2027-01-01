@@ -12,6 +12,7 @@ using MapleDock.App.Characters;
 using MapleDock.App.Dummy;
 using MapleDock.App.Enhancement;
 using MapleDock.App.Growth;
+using MapleDock.App.Hexa;
 using MapleDock.App.News;
 using MapleDock.App.Overview;
 using MapleDock.App.Settings;
@@ -523,6 +524,41 @@ public class FocusTests : StoreTests
         await Settle();
         Assert.Equal((null, 2000), (Focused(window), scroller.Offset.Y));
         window.Close();
+    }
+
+    /// <summary>코어마다 고르는 칸이 있어, 고른 뒤 굴리면 그 위를 지난다.</summary>
+    [AvaloniaFact]
+    public async Task 목표를_고르던_칸은_새로_받아도_초점이_남고_휠로는_바뀌지_않는다()
+    {
+        string Core(int level) => $$"""{"character_hexa_core_equipment":[{"hexa_core_name":"가","hexa_core_level":{{level}},"hexa_core_type":"스킬 코어"},{"hexa_core_name":"나","hexa_core_level":{{level + 20}},"hexa_core_type":"스킬 코어"}]}""";
+        await Open().SaveLatestAsync(Stub.Utf8(Core(3)), CharacterResource.HexaMatrix, "ocid-1", DateTimeOffset.UtcNow.AddHours(-1));
+        var isDown = true;
+        var (app, window) = await OpenWindow(new StubTransport(address => address.Resource() != "hexamatrix" ? Server.Answer(address) : isDown ? (500, "") : (200, Core(5))));
+        app.Main.Selected = app.Row("시험하나");
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => !model.IsRefreshing && model.Basic is not null);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Hexa);
+        await PressAndKeep(window, "모든 코어 목표 Lv. 10");
+        var boxes = window.GetVisualDescendants().OfType<GoalBox>().ToList();
+        var box = boxes[0];
+        box.Focus(NavigationMethod.Tab);
+        Press(window, PhysicalKey.ArrowDown);
+        Assert.Equal("Lv. 11", Picked());
+        box.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        window.MouseWheel(box.TranslatePoint(new Rect(box.Bounds.Size).Center, window)!.Value, new Vector(0, -1));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Lv. 11", Picked());
+
+        isDown = false;
+        await model.RefreshCommand.ExecuteAsync(null);
+        await Settle();
+        Assert.Equal(("Lv. 5", "Lv. 11"), (Assert.IsType<HexaModel>(model.PageContent).CoreGroups[0].Cores[0].LevelText, Picked()));
+        Assert.Equal("목표 없음", (boxes[1].SelectedItem as HexaGoalChoice)?.Label);
+        Assert.Same(box, Focused(window));
+        window.Close();
+
+        string? Picked() => (box.SelectedItem as HexaGoalChoice)?.Label;
     }
 
     [AvaloniaFact]

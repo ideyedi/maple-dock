@@ -110,11 +110,39 @@
         </ItemsControl.ItemsPanel>
       </ItemsControl>
 
-      <WrapPanel ItemSpacing="8" LineSpacing="4" IsVisible="{Binding HasNext}">
-        <TextBlock x:Name="OwnedLabel" Text="{x:Static hexa:HexaModel.OwnedLabel}" VerticalAlignment="Center" />
-        <TextBox x:Name="OwnedBox" Width="96" MaxLength="7" Text="{Binding OwnedFragments}" AutomationProperties.LabeledBy="{Binding #OwnedLabel}" />
-        <TextBlock Classes="secondary number" Text="{Binding AffordableSummary}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
-      </WrapPanel>
+      <StackPanel x:Name="Goals" Spacing="12" IsVisible="{Binding HasNext}">
+        <TextBlock Classes="section" Text="{x:Static models:HexaGoal.Title}" />
+        <Grid>
+          <!-- 합계가 나와도 카드의 폭이 그대로이게 한다. -->
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="774" /></Grid.ColumnDefinitions>
+          <Border Classes="panel">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="secondary" FontSize="12" Text="{x:Static models:HexaGoal.Guide}" TextWrapping="Wrap" />
+              <ItemsControl x:Name="GoalButtons" ItemsSource="{x:Static hexa:HexaModel.GoalButtons}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="hexa:HexaGoalButton">
+                    <Button Content="{Binding Text}" AutomationProperties.Name="{Binding AccessibleName}"
+                            Command="{Binding $parent[UserControl].((hexa:HexaModel)DataContext).PickAllCommand}" CommandParameter="{Binding Level}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <WrapPanel ItemSpacing="8" LineSpacing="4">
+                <TextBlock x:Name="OwnedLabel" Text="{x:Static hexa:HexaModel.OwnedLabel}" VerticalAlignment="Center" />
+                <TextBox x:Name="OwnedBox" Width="96" MaxLength="7" Text="{Binding OwnedFragments}" AutomationProperties.LabeledBy="{Binding #OwnedLabel}" />
+                <TextBlock Classes="secondary number" Text="{Binding AffordableSummary}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+              </WrapPanel>
+              <StackPanel Spacing="4" IsVisible="{Binding GoalSummary, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock x:Name="GoalSummary" Classes="number" Text="{Binding GoalSummary}" TextWrapping="Wrap" />
+                <TextBlock x:Name="Shortage" Classes="number" FontWeight="SemiBold" Text="{Binding ShortageText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                           IsVisible="{Binding ShortageText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </StackPanel>
 
       <ItemsControl ItemsSource="{Binding CoreGroups}">
         <ItemsControl.ItemsPanel>
@@ -148,6 +176,10 @@
                           <shared:LineIcon Data="{StaticResource CheckIcon}" Width="14" Height="14" Foreground="{StaticResource GainBrush}" />
                           <TextBlock Classes="affordable" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource GainBrush}" Text="{x:Static hexa:HexaModel.AffordableText}" />
                         </StackPanel>
+                        <hexa:GoalBox AutomationProperties.Name="{Binding GoalName}" ItemsSource="{Binding GoalChoices}" SelectedItem="{Binding GoalChoice}"
+                                      DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" IsVisible="{Binding HasGoals}" />
+                        <TextBlock Classes="number" FontSize="12" Text="{Binding GoalText}" TextWrapping="Wrap"
+                                   IsVisible="{Binding GoalText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                       </StackPanel>
                     </Border>
                   </DataTemplate>

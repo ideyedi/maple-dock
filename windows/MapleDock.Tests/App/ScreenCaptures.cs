@@ -78,7 +78,7 @@ public class ScreenCaptures : StoreTests
         await Settle();
         Save(window, folder, "3-Compare-missing");
         await compare.FetchCommand.ExecuteAsync(null);
-        window.Height = 1100;
+        window.Height = 2600;
         await Settle();
         Save(window, folder, "3-Compare-tall");
         app.Main.ToggleAuctionSplitCommand.Execute(null);
@@ -123,8 +123,12 @@ public class ScreenCaptures : StoreTests
             foreach (var page in new[] { CharacterPage.Hexa, CharacterPage.Loadout, CharacterPage.Scheduler, CharacterPage.History })
             {
                 await model.SelectPageCommand.ExecuteAsync(page);
-                if (model.PageContent is MapleDock.App.Hexa.HexaModel hexa) hexa.OwnedFragments = "120";
-                window.Height = 1500;
+                if (model.PageContent is MapleDock.App.Hexa.HexaModel hexa)
+                {
+                    hexa.OwnedFragments = "120";
+                    hexa.PickAllCommand.Execute(10);
+                }
+                window.Height = page == CharacterPage.Hexa ? 2400 : 1500;
                 await Settle();
                 var toggles = window.GetVisualDescendants().OfType<ToggleButton>().Where(toggle => toggle.IsEffectivelyVisible && toggle.Classes.Contains("disclosure")).Take(3).ToList();
                 foreach (var toggle in toggles) toggle.IsChecked = true;
@@ -626,6 +630,7 @@ public class ScreenCaptures : StoreTests
             "user/union-raider" => $$"""{"use_preset_no":2,"union_state_stat":{{UnionStats(2)}},"union_raider_stat":{{Texts("STR, DEX, LUK 310 증가", "INT 420 증가", "크리티컬 확률 5% 증가", "보스 몬스터 공격 시 데미지 6% 증가", "공격 시 20%의 확률로 데미지 20% 증가", "적 공격마다 70%의 확률로 순수 HP의 8% 회복")}},"union_state_stat_preset":[{{string.Join(",", Enumerable.Range(1, 10).Select(n => $$"""{"preset_no":{{n}},"union_state_stat":{{(n <= 5 ? UnionStats(n) : "[]")}}}"""))}}]}""",
             "user/union-artifact" => $$"""{"use_preset_no":1,"union_artifact_effect":{{Artifact(1)}},"union_artifact_remain_ap":3,"union_artifact_preset_1":{"union_artifact_effect":{{Artifact(1)}},"union_artifact_remain_ap":3},"union_artifact_preset_2":{"union_artifact_effect":{{Artifact(2)}},"union_artifact_remain_ap":0},"union_artifact_preset_3":{"union_artifact_effect":[],"union_artifact_remain_ap":null} }""",
             "user/union-champion" => """{"champion_badge_total_info":[{"stat":"올스탯 40, 최대 HP/MP 2000 증가"},{"stat":"공격력/마력 20 증가"},{"stat":"보스 몬스터 공격 시 데미지 10% 증가"}]}""",
+            "character/item-equipment" when address.Query("ocid") != "ocid-1" => OtherGear(),
             "character/item-equipment" => Gear().Replace("\"date_option_expire\":null", $"\"date_option_expire\":\"{Day(3)}\""),
             "character/pet-equipment" => $$"""{"pet_1_name":"시험 펫","pet_1_nickname":"별명","pet_1_icon":"{{icon}}","pet_1_date_expire":"{{Day(5)}}","pet_1_equipment":{"item_name":"시험 펫 장비","item_icon":"{{icon}}","item_date_expire":"{{Day(20)}}"} }""",
             "character/cashitem-equipment" => $$"""{"cash_item_equipment_base":[{"cash_item_equipment_part":"모자","cash_item_equipment_slot":"모자","cash_item_name":"시험 캐시 모자","cash_item_icon":"{{icon}}","date_expire":"expired"},{"cash_item_equipment_part":"망토","cash_item_equipment_slot":"망토","cash_item_name":"시험 캐시 망토","cash_item_icon":"{{icon}}","date_option_expire":"{{Day(2)}}"}]}""",
@@ -659,6 +664,23 @@ public class ScreenCaptures : StoreTests
             (2, "모자", "앱솔랩스 시프캡"), (2, "장갑", "앱솔랩스 시프글러브"),
         ];
         foreach (var (preset, slot, name) in sets) gear[$"item_equipment_preset_{preset}"]!.AsArray().First(item => (string?)item!["item_equipment_slot"] == slot)!["item_name"] = name;
+        return gear.ToJsonString(new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+    }
+
+    /// <summary>비교할 상대의 장비. 별과 잠재능력이 군데군데 다르고, 빈 자리와 긴 이름이 있다.</summary>
+    private static string OtherGear()
+    {
+        var gear = JsonNode.Parse(Gear())!;
+        foreach (var items in new[] { "item_equipment", "item_equipment_preset_1", "item_equipment_preset_2", "item_equipment_preset_3" }.Select(name => gear[name]?.AsArray()).OfType<JsonArray>())
+        {
+            foreach (var (index, item) in items.ToList().Index())
+            {
+                if (index % 3 == 0) item!["starforce"] = "22";
+                if (index % 4 == 1) item!["potential_option_grade"] = "레전드리";
+                if ((string?)item!["item_equipment_slot"] == "신발") item["item_name"] = "이름이 아주 길어 한 줄에 다 들어가지 않는 시험 신발";
+                if ((string?)item["item_equipment_slot"] == "장갑") items.Remove(item);
+            }
+        }
         return gear.ToJsonString(new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
     }
 

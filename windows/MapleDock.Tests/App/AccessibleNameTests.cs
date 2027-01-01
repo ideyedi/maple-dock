@@ -105,6 +105,28 @@ public class AccessibleNameTests : StoreTests
     }
 
     [AvaloniaFact]
+    public void 목표를_고르는_칸은_어느_코어의_것인지_읽고_모자란_수는_바뀌면_알린다()
+    {
+        HexaCore Core(string name, int level) => new(name, level, 0, "스킬 코어", []);
+        var model = new HexaModel(new HexaMatrix([Core("가", 9), Core("나", 30)]), null);
+        var window = Show(new HexaView { DataContext = model });
+        Assert.Equal("가 목표 레벨", Name(window.GetVisualDescendants().OfType<GoalBox>().Single(box => box.IsEffectivelyVisible)));
+        Assert.Equal(["모든 코어 목표 Lv. 10", "모든 코어 목표 Lv. 20", "모든 코어 목표 Lv. 30", "모든 코어 목표 없음"], window.GetVisualDescendants().OfType<Button>().Where(button => button.DataContext is HexaGoalButton).Select(Name));
+        model.OwnedFragments = "1";
+        model.PickAllCommand.Execute(10);
+        Dispatcher.UIThread.RunJobs();
+        var shortage = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "조각 199개가 모자랍니다");
+        Assert.Equal((true, AutomationLiveSetting.Polite), (shortage.IsEffectivelyVisible, AutomationProperties.GetLiveSetting(shortage)));
+
+        // 더 올릴 코어가 없으면 통째로 없다.
+        model.Update(new HexaMatrix([Core("가", 30), Core("나", 30)]), null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Text == HexaGoal.Title);
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<GoalBox>(), box => box.IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void 보스컷의_설명을_여는_자리를_이름으로_읽는다()
     {
         SchedulerEntry Boss(string? difficulty) => new("스우", null, difficulty, "bossWeekly", null, true, null, null, null, false);

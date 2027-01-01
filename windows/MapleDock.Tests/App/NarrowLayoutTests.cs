@@ -65,6 +65,21 @@ public class NarrowLayoutTests : StoreTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(SplitWidth), InlineData(320)]
+    public void 목표_레벨은_좁아도_잘리지_않는다(double width)
+    {
+        var model = new HexaModel(new HexaMatrix([new("이름이 아주 길어서 한 줄에 다 들어가지 않는 시험 코어", 1, 0, "공용 코어", [])]), null) { OwnedFragments = "9999999" };
+        var window = Show(new HexaView { DataContext = model }, width);
+        model.PickAllCommand.Execute(30);
+        Dispatcher.UIThread.RunJobs();
+        var goals = window.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "Goals");
+        Control[] shown = [.. goals.GetVisualDescendants().Concat(window.GetVisualDescendants().OfType<GoalBox>()).OfType<Control>().Where(control => control is TextBlock or Button or TextBox or GoalBox && control.IsEffectivelyVisible)];
+        Assert.Contains(shown, control => control is TextBlock { Text: "가진 조각으로 모두 올릴 수 있습니다" });
+        Assert.All(shown, control => Assert.InRange(Right(control, window), 0, width - Margin));
+        window.Close();
+    }
+
     /// <summary>탭 줄이 줄어드는 단계가 바뀌는 폭을 모두 지난다.</summary>
     [AvaloniaFact]
     public async Task 어느_폭에서도_마지막_탭이_탭_줄_안에_든다()

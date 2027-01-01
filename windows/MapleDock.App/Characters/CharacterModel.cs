@@ -86,6 +86,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private GrowthModel? growthModel;
     private HistoryModel? historyModel;
     private EquipmentModel? equipmentModel;
+    private HexaModel? hexaModel;
     private ExpirationModel? expirationModel;
     private List<string?>? heldChanges;
     /// <summary>성장이나 기록을 읽지 못해 위의 알림에 적은 글.</summary>
@@ -426,11 +427,13 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         return equipmentModel;
     }
 
-    /// <summary>새로 받아도 적어 둔 조각은 남긴다.</summary>
-    private HexaModel ShowHexa() => new(HexaMatrix?.Value, HexaStat?.Value)
+    /// <summary>새로 받아도 적어 둔 조각과 고른 목표가 남게 하나를 두고 내용만 바꾼다.</summary>
+    private HexaModel ShowHexa()
     {
-        OwnedFragments = pages.TryGetValue(CharacterPage.Hexa, out var kept) && kept.Content is HexaModel shown ? shown.OwnedFragments : null,
-    };
+        if (hexaModel is null) return hexaModel = new HexaModel(HexaMatrix?.Value, HexaStat?.Value);
+        hexaModel.Update(HexaMatrix?.Value, HexaStat?.Value);
+        return hexaModel;
+    }
 
     /// <summary>새 값이 와도 고른 종류가 남게 내용만 바꾼다.</summary>
     private ExpirationModel ShowExpiration(IReadOnlyList<ExpirationItem> items)

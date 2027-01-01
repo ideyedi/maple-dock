@@ -16,7 +16,7 @@ internal sealed record CompareName(string Name, string FetchedText);
 
 internal sealed record CompareRow(ComparedRow Row)
 {
-    private const string Higher = " (더 높음)";
+    public const string Higher = " (더 높음)";
 
     public string Label => Row.Label;
     public string Left => Row.Left;
@@ -29,6 +29,28 @@ internal sealed record CompareRow(ComparedRow Row)
 }
 
 internal sealed record CompareSection(string Title, IReadOnlyList<CompareRow> Rows);
+
+internal sealed record ComparePart(ComparedPart Part)
+{
+    public string Text => Part.Text;
+    public bool IsHigher => Part.IsHigher;
+    public string Name => Text + (IsHigher ? CompareRow.Higher : "");
+}
+
+internal sealed record ComparePiece(string Name, IReadOnlyList<ComparePart> Parts)
+{
+    public bool IsEmpty => Name == GearComparison.Empty;
+
+    public static ComparePiece From(ComparedPiece piece) => new(piece.Name, [.. piece.Parts.Select(part => new ComparePart(part))]);
+}
+
+internal sealed record CompareSlot(string Slot, ComparePiece Left, ComparePiece Right);
+
+internal sealed record CompareGear(IReadOnlyList<string> Summaries, IReadOnlyList<CompareSlot> Slots)
+{
+    public static CompareGear? From(GearComparison? gear) => gear is null ? null
+        : new(gear.Summaries, [.. gear.Slots.Select(slot => new CompareSlot(slot.Slot, ComparePiece.From(slot.Left), ComparePiece.From(slot.Right)))]);
+}
 
 /// <summary>캐릭터 둘을 견준다. 다른 화면으로 옮겨 가도 고른 것이 남도록 앱에서 하나만 둔다.</summary>
 /// <remarks>받아 둔 것으로 견주고, 없는 것은 버튼을 누를 때만 부른다.</remarks>
@@ -129,6 +151,10 @@ internal sealed partial class CompareModel : ObservableObject
     public partial IReadOnlyList<CompareSection> Sections { get; private set; } = [];
 
     public bool HasResult => Sections.Count > 0;
+
+    /// <summary>부위별 장비. 어느 쪽이든 장비를 받지 못했으면 null.</summary>
+    [ObservableProperty]
+    public partial CompareGear? Gear { get; private set; }
 
     private bool CanFetch => HasMissing && !IsFetching && access.Viewer is not null;
 
@@ -239,6 +265,7 @@ internal sealed partial class CompareModel : ObservableObject
         Headline = comparison?.Headline;
         (LeftName, RightName) = comparison is null ? (null, null) : (mine!.Name, other!.Name);
         Sections = comparison is null ? [] : [.. comparison.Sections.Select(section => new CompareSection(section.Title, [.. section.Rows.Select(row => new CompareRow(row))]))];
+        Gear = CompareGear.From(comparison?.Gear);
     }
 
     /// <summary>받아 두지 않은 것만 부른다. 그사이 다른 캐릭터를 골라도 누를 때의 둘을 받는다.</summary>
