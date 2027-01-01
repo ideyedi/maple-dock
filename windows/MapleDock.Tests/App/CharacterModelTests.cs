@@ -93,12 +93,105 @@ public class CharacterModelTests : StoreTests
         Assert.Equal("오래 접속하지 않아 넥슨에 정보가 없는 캐릭터입니다.", model.Notice);
     }
 
+    [AvaloniaFact]
+    public async Task 탭을_누르면_그_안에서_마지막에_본_화면이_열린다()
+    {
+        var model = await Model(Replying(), Open());
+        await model.OpenAsync();
+        Assert.False(model.HasPageChoices);
+        await Press("장비", CharacterPage.Equipment);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Symbols);
+        Assert.Equal("심볼", Assert.Single(model.PageChoices, choice => choice.IsSelected).Title);
+        await Press("스킬", CharacterPage.Skills);
+        await Press("장비", CharacterPage.Symbols);
+        // 보고 있는 탭을 눌러도 그대로다.
+        await Press("장비", CharacterPage.Symbols);
+        await Press("세팅", CharacterPage.Loadout);
+        Assert.Empty(model.PageChoices);
+        // 떠났다 돌아와도 남는다.
+        model.Leave();
+        model.Return();
+        await Press("장비", CharacterPage.Symbols);
+
+        async Task Press(string title, CharacterPage opened)
+        {
+            await model.SelectTabCommand.ExecuteAsync(model.PageTabs.Single(tab => tab.Title == title).Page);
+            Assert.Equal((opened, title), (model.ActivePage, model.PageTabs.Single(tab => tab.IsSelected).Title));
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task 개요에_다음_목표_보스를_켠_물약으로_적고_누르면_보스부터_연다()
+    {
+        var store = Open();
+        for (var day = 1; day <= 2; day++)
+        {
+            await store.SaveRecordAsync(Stub.Fixture("basic"), CharacterResource.Basic, "a", Stub.Day($"2026-12-0{day}"));
+            await store.SaveRecordAsync(Stub.Fixture("stat"), CharacterResource.Stat, "a", Stub.Day($"2026-12-0{day}"));
+        }
+        var server = Replying(name => name == "character-state" ? (200, Boss) : null);
+        var model = await Model(server, store);
+        await model.OpenAsync();
+        var calls = server.Requests.Count;
+        var next = Shown().NextBoss!;
+        Assert.Equal(NextBoss.Find(BossTable.Current, CombatState.From(model.Basic!.Value, model.Stat!.Value, model.Equipment!.Value), model.Settings.PickedPotions), next);
+        Assert.EndsWith("(흙도핑)", next.Detail);
+        // 물약은 일정이나 허수딜에서 바꾼다. 그대로면 화면을 새로 만들지 않는다.
+        Assert.Same(model.PageContent, model.PageContent);
+        model.Settings.Potions = [];
+        Assert.EndsWith("(노도핑)", Shown().NextBoss!.Detail);
+
+        await model.ShowDayAsync(Stub.Day("2026-12-01"));
+        Assert.Null(Shown().NextBoss);
+        await model.ShowDayAsync(null);
+        Assert.Equal(calls, server.Requests.Count);
+
+        Shown().BossCommand!.Execute(null);
+        await Until(() => model.PageContent is SchedulerModel { IsToBosses: true });
+        Assert.Equal(CharacterPage.Scheduler, model.ActivePage);
+
+        OverviewModel Shown() => Assert.IsType<OverviewModel>(model.PageContent);
+    }
+
+    /// <summary>적은 수는 저장하지 않지만, 새로 받았다고 지우지도 않는다.</summary>
+    [AvaloniaFact]
+    public async Task 코어마다_다음_레벨에_드는_것을_적고_가진_조각으로_올릴_수_있는_것을_표시한다()
+    {
+        const string cores = """{"character_hexa_core_equipment":[{"hexa_core_name":"가","hexa_core_level":9,"hexa_core_type":"스킬 코어"},{"hexa_core_name":"나","hexa_core_level":1,"hexa_core_type":"강화 코어"},{"hexa_core_name":"다","hexa_core_level":30,"hexa_core_type":"마스터리 코어"}]}""";
+        var store = Open();
+        var model = await Model(Replying(name => name == "hexamatrix" ? (200, cores) : null), store);
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Hexa);
+        var hexa = Hexa();
+        Assert.True(hexa.HasNext);
+        Assert.Equal(["다음 레벨: 솔 에르다 10, 조각 200", "다음 레벨: 솔 에르다 1, 조각 23", null], Cards().OrderBy(card => card.Name).Select(card => card.NextText));
+        Assert.Equal(("", null), Marked(""));
+        Assert.Equal(("", "올릴 수 있는 코어가 없습니다"), Marked("22"));
+        Assert.Equal(("나", "올릴 수 있는 코어 1개"), Marked("23"));
+        Assert.Equal(("가나", "올릴 수 있는 코어 2개"), Marked(" 1,200 "));
+        Assert.Equal(("", null), Marked("많이"));
+
+        Marked("23");
+        await store.SaveLatestAsync(Stub.Utf8(cores), CharacterResource.HexaMatrix, "a", DateTimeOffset.UtcNow.AddMinutes(1));
+        await model.ReloadAsync();
+        Assert.NotSame(hexa, Hexa());
+        Assert.Equal(("23", "올릴 수 있는 코어 1개"), (Hexa().OwnedFragments, Hexa().AffordableSummary));
+
+        HexaModel Hexa() => Assert.IsType<HexaModel>(model.PageContent);
+        IEnumerable<HexaCoreCardModel> Cards() => Hexa().CoreGroups.SelectMany(group => group.Cores);
+        (string, string?) Marked(string owned)
+        {
+            Hexa().OwnedFragments = owned;
+            return (string.Concat(Cards().Where(card => card.IsAffordable).Select(card => card.Name).Order()), Hexa().AffordableSummary);
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(false), InlineData(true)]
     public async Task 보스로_가려던_것은_일정이_보이기_전에_다른_탭으로_가면_그만둔다(bool leaves)
     {
         var model = await Model(Replying(name => name == "character-state" ? (200, Boss) : null), Open());
-        var showing = model.ShowBossesAsync();
+        var showing = model.ShowBossesCommand.ExecuteAsync(null);
         Assert.IsType<Guide>(model.PageContent);
         if (leaves)
         {
@@ -141,7 +234,7 @@ public class CharacterModelTests : StoreTests
         var schedule = comesLater ? "{}" : Boss;
         var model = await Model(Replying(name => name == "character-state" ? (200, schedule) : null), store);
         await model.OpenAsync();
-        var showing = model.ShowBossesAsync();
+        var showing = model.ShowBossesCommand.ExecuteAsync(null);
         Assert.IsType<Guide>(model.PageContent);
         await showing;
         if (comesLater)
@@ -597,7 +690,7 @@ public class CharacterModelTests : StoreTests
         await model.RefreshCommand.ExecuteAsync(null);
         Assert.Equal("1", Badge());
 
-        string Badge() => model.PageTabs.Single(tab => tab.Page == CharacterPage.Expiration).Badge;
+        string Badge() => model.PageTabs.Single(tab => tab.Page == CharacterPage.Equipment).Badge;
     }
 
     [AvaloniaTheory]

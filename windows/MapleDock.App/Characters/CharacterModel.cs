@@ -33,6 +33,8 @@ public enum CharacterPage
     Scheduler,
 }
 
+/// <summary>탭이나, 탭 안의 화면을 고르는 칸.</summary>
+/// <param name="Page">탭이면 그 묶음을 대표하는 화면.</param>
 internal sealed record CharacterPageTab(CharacterPage Page, string Title, bool IsSelected, string Badge = "")
 {
     public bool HasBadge => Badge.Length > 0;
@@ -79,6 +81,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>만료까지 남은 날을 센 때.</summary>
     private DateTimeOffset countedAt = DateTimeOffset.UtcNow;
     private readonly Dictionary<CharacterPage, (object Key, object Content)> pages = [];
+    /// <summary>탭마다 마지막에 본 화면. 탭은 대표 화면으로 적는다.</summary>
+    private readonly Dictionary<CharacterPage, CharacterPage> viewed = [];
     private GrowthModel? growthModel;
     private HistoryModel? historyModel;
     private EquipmentModel? equipmentModel;
@@ -225,8 +229,17 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     public partial CharacterPage ActivePage { get; private set; } = CharacterPage.Overview;
 
+    partial void OnActivePageChanged(CharacterPage value) => viewed[MainOf(CharacterTabs.Of(NameOf(value)))] = value;
+
     [ObservableProperty]
     public partial IReadOnlyList<CharacterPageTab> PageTabs { get; private set; } = [];
+
+    /// <summary>고른 탭 안의 화면들. 하나뿐인 탭이면 비어 있다.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPageChoices))]
+    public partial IReadOnlyList<CharacterPageTab> PageChoices { get; private set; } = [];
+
+    public bool HasPageChoices => PageChoices.Count > 0;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner), nameof(RefreshText))]
@@ -296,7 +309,10 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 countedAt) : null,
             Day is null ? CharacterSummaryText.Make(basic, stat, Equipment?.Value, TodayScheduler?.Value) : null,
             Day is null ? Dps(stat) : null,
-            DummyCommand)
+            DummyCommand,
+            // 지난 날짜를 볼 때는 지금의 목표를 섞지 않는다.
+            Day is null ? NextBoss.Find(BossTable.Current, CombatState.From(basic, stat, Equipment?.Value), Settings.PickedPotions) : null,
+            ShowBossesCommand)
         : EmptyGuide;
 
     /// <summary>허수딜 기록이 있으면 지금 전투력에 맞춘 그 값, 없으면 실전 예상 DPS.</summary>
@@ -350,8 +366,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         _ => ActivePage,
     };
 
-    /// <summary>개요의 도움말에 쓴 켠 물약. 일정이나 허수딜에서 바꾼다. 기록이 없으면 쓰지 않는다.</summary>
-    private string? PotionKey => Dummy is null ? null : string.Join(',', Settings.PickedPotions.Select(potion => potion.Id));
+    /// <summary>개요의 DPS 도움말과 다음 목표 보스에 쓴 켠 물약. 일정이나 허수딜에서 바꾼다.</summary>
+    private string PotionKey => string.Join(',', Settings.PickedPotions.Select(potion => potion.Id));
 
     /// <summary>만료 목록을 만들 때 쓴 값들을 받은 시각과 남은 날을 센 날짜. 목록은 값이 올 때마다 새로 만들어져 그것만으로는 같은지 알 수 없다.</summary>
     private (DateTimeOffset?, DateTimeOffset?, DateTimeOffset?, GameDate) ExpirationKey => (Equipment?.FetchedAt, Pets?.FetchedAt, Cash?.FetchedAt, GameDate.Containing(countedAt));
@@ -373,7 +389,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 ? new Guide("심볼을 불러오는 중")
                 : Symbols is null ? Missing("아직 불러온 심볼이 없습니다") : new Guide("장착한 심볼이 없습니다"),
         CharacterPage.Hexa => (HexaMatrix?.Value is { Cores.Count: > 0 } || HexaStat?.Value is { } hs && (hs.ActiveCores.Count > 0 || hs.PresetCores.Count > 0))
-            ? new HexaModel(HexaMatrix?.Value, HexaStat?.Value)
+            ? ShowHexa()
             : IsRefreshing
                 ? new Guide("HEXA 정보를 불러오는 중")
                 : HexaMatrix is null || HexaStat is null ? Missing("아직 불러온 HEXA 정보가 없습니다") : new Guide("활성화된 HEXA 코어가 없습니다"),
@@ -409,6 +425,12 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         equipmentModel.Update(gear);
         return equipmentModel;
     }
+
+    /// <summary>새로 받아도 적어 둔 조각은 남긴다.</summary>
+    private HexaModel ShowHexa() => new(HexaMatrix?.Value, HexaStat?.Value)
+    {
+        OwnedFragments = pages.TryGetValue(CharacterPage.Hexa, out var kept) && kept.Content is HexaModel shown ? shown.OwnedFragments : null,
+    };
 
     /// <summary>새 값이 와도 고른 종류가 남게 내용만 바꾼다.</summary>
     private ExpirationModel ShowExpiration(IReadOnlyList<ExpirationItem> items)
@@ -498,6 +520,11 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>탭을 누르면 그 안에서 마지막에 본 화면을 연다.</summary>
+    /// <param name="main">그 탭을 대표하는 화면.</param>
+    [RelayCommand]
+    private Task SelectTab(CharacterPage main) => SelectPageCommand.ExecuteAsync(viewed.GetValueOrDefault(main, main));
+
     [RelayCommand]
     private async Task SelectPage(CharacterPage page)
     {
@@ -572,7 +599,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     }
 
     /// <summary>일정을 보스부터 보이게 연다.</summary>
-    public Task ShowBossesAsync()
+    [RelayCommand]
+    private Task ShowBosses()
     {
         isToBosses = true;
         foreach (var place in Scrolled.Keys.Where(place => place.Page == CharacterPage.Scheduler).ToList()) Scrolled.Remove(place);
@@ -1071,24 +1099,24 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private void BuildPageTabs()
     {
         var urgent = ExpirationItems is { } items ? ExpirationSummary.From(items, countedAt).UrgentCount : 0;
-        List<CharacterPageTab> tabs =
-        [
-            Tab(CharacterPage.Overview, "개요"),
-            Tab(CharacterPage.Equipment, "장비"),
-            Tab(CharacterPage.Skills, "스킬"),
-            Tab(CharacterPage.Symbols, "심볼"),
-            Tab(CharacterPage.Hexa, "HEXA"),
-            Tab(CharacterPage.Loadout, "세팅"),
-            Tab(CharacterPage.Growth, "성장"),
-            Tab(CharacterPage.History, "기록"),
-            Tab(CharacterPage.Expiration, "만료", urgent > 0 ? urgent.ToString() : ""),
-            Tab(CharacterPage.Scheduler, "일정"),
-        ];
+        var active = CharacterTabs.Of(NameOf(ActivePage));
+        List<CharacterPageTab> tabs = [.. CharacterTabs.All.Select(group => new CharacterPageTab(MainOf(group), group.Title, group == active, BadgeOf(group.Pages)))];
+        List<CharacterPageTab> choices = active.HasChoices
+            ? [.. active.Pages.Select(item => new CharacterPageTab(PageOf(item.Page), item.Title, PageOf(item.Page) == ActivePage, BadgeOf([item])))]
+            : [];
         // 그대로인데 새로 놓으면 탭에 있던 초점을 잃는다.
         if (!tabs.SequenceEqual(PageTabs)) PageTabs = tabs;
+        if (!choices.SequenceEqual(PageChoices)) PageChoices = choices;
 
-        CharacterPageTab Tab(CharacterPage page, string title, string badge = "") => new(page, title, ActivePage == page, badge);
+        // 곧 만료하는 것은 만료가 든 탭과 만료에 함께 보인다.
+        string BadgeOf(IReadOnlyList<TabPage> pages) => urgent > 0 && pages.Any(item => PageOf(item.Page) == CharacterPage.Expiration) ? urgent.ToString() : "";
     }
+
+    private static CharacterPage PageOf(string name) => Enum.Parse<CharacterPage>(name, ignoreCase: true);
+
+    private static string NameOf(CharacterPage page) => page.ToString().ToLowerInvariant();
+
+    private static CharacterPage MainOf(TabGroup group) => PageOf(group.Main);
 
     private async Task ShowBriefly(string text)
     {

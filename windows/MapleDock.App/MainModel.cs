@@ -498,7 +498,7 @@ internal sealed partial class MainModel : ObservableObject
     private void ShowSchedule(string ocid)
     {
         PickCharacter(ocid);
-        if (Detail is CharacterModel model) _ = model.ShowBossesAsync();
+        if (Detail is CharacterModel model) _ = model.ShowBossesCommand.ExecuteAsync(null);
     }
 
     /// <summary>허수딜 기록에서 개요를 연다. 앞서 일정 탭에서 떠났어도 일정으로 가지 않는다.</summary>

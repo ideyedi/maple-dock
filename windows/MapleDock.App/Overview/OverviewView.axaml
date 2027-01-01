@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:bosses="using:MapleDock.Core.Bosses"
              xmlns:overview="using:MapleDock.App.Overview"
              xmlns:characters="using:MapleDock.App.Characters"
              xmlns:shared="using:MapleDock.App.Shared"
@@ -20,6 +21,20 @@
     <ScrollViewer>
       <StackPanel Margin="16,0,16,16" Spacing="12">
         <characters:CharacterBanner DataContext="{Binding Banner}" Margin="0,0,0,4" />
+        <Border x:Name="NextBossPanel" Classes="panel" Padding="16,12" IsVisible="{Binding NextBoss, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Classes="muted" Text="{x:Static bosses:NextBoss.Title}" />
+              <WrapPanel ItemSpacing="8">
+                <TextBlock Text="{Binding NextBoss.Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Classes="number" Text="{Binding NextBoss.Shortage}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              </WrapPanel>
+              <TextBlock Classes="secondary number" FontSize="12" Text="{Binding NextBoss.Detail}" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button x:Name="NextBossButton" Grid.Column="1" Content="{x:Static bosses:NextBoss.Action}" Command="{Binding BossCommand}" VerticalAlignment="Center" />
+          </Grid>
+        </Border>
+
         <ItemsControl Classes="cards" ItemsSource="{Binding Columns}">
           <ItemsControl.ItemTemplate>
             <DataTemplate>

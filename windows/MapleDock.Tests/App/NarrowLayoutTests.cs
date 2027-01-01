@@ -81,6 +81,8 @@ public class NarrowLayoutTests : StoreTests
             var tabs = view.FindControl<ItemsControl>("Tabs")!;
             var last = tabs.GetVisualDescendants().OfType<Button>().Last();
             Assert.True(Right(last, tabs) <= tabs.Bounds.Width, $"폭 {width}: {Right(last, tabs)} > {tabs.Bounds.Width}");
+            // 아무리 좁아도 이름은 남는다.
+            Assert.Equal(CharacterTabs.All.Select(group => group.Title), tabs.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text));
         }
         window.Close();
     }
@@ -89,9 +91,9 @@ public class NarrowLayoutTests : StoreTests
     [Fact]
     public void 탭의_글자_폭은_놓일_때처럼_정수로_올려_센다()
     {
-        // 여백 32 + 탭 (26 + 40) × 10 + 버튼 34
-        Assert.Equal(TabBarFit.ActionIcons, TabBar.Fit(726, [.. Enumerable.Repeat(25.5, 10)], 0, [100]));
-        Assert.Equal(TabBarFit.TabIcons, TabBar.Fit(725, [.. Enumerable.Repeat(25.5, 10)], 0, [100]));
+        // 여백 32 + 탭 (26 + 40) × 6 + 버튼 34
+        Assert.Equal(TabBarFit.ActionIcons, TabBar.Fit(462, [.. Enumerable.Repeat(25.5, 6)], 0, [100]));
+        Assert.Equal(TabBarFit.Names, TabBar.Fit(461, [.. Enumerable.Repeat(25.5, 6)], 0, [100]));
     }
 
     [AvaloniaTheory]
