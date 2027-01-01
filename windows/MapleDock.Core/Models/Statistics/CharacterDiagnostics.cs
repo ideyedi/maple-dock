@@ -41,7 +41,7 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
             if (summary.Expired > 0)
             {
                 results.Add(new DiagnosticItem("expired", DiagnosticSeverity.Warning,
-                    $"만료된 아이템 {summary.Expired}개", "만료 탭에서 장비·펫·캐시 옵션을 확인하세요."));
+                    $"만료된 아이템 {summary.Expired}개", "장비 탭의 만료에서 장비·펫·캐시 옵션을 확인하세요."));
             }
             if (summary.WithinWeek > 0)
             {

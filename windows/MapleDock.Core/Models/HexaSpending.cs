@@ -18,6 +18,12 @@ public sealed record ErdaMeter(string Label, long Spent, long Total)
     public string PercentText => $"{(int)Math.Floor(Progress * 100)}%";
 }
 
+/// <summary>코어를 한 레벨 올리는 데 드는 것.</summary>
+public sealed record HexaNextLevel(ErdaAmount Cost)
+{
+    public string Text => $"다음 레벨: 솔 에르다 {HexaSpending.Number(Cost.Erda)}, 조각 {HexaSpending.Number(Cost.Fragments)}";
+}
+
 /// <summary>코어 종류 하나에 쓴 것.</summary>
 public sealed record HexaSpendingRow(string Title, string ErdaText, string FragmentsText);
 
@@ -113,6 +119,11 @@ public sealed class HexaSpending
         var uncounted = known.Count(core => core.Kind is null);
         UncountedText = uncounted > 0 ? $"드는 양을 모르는 코어 {uncounted}개는 빼고 셌습니다." : null;
     }
+
+    /// <summary>이벤트 레벨은 보지 않는다. 다 올렸거나 드는 수를 모르는 코어면 null.</summary>
+    public static HexaNextLevel? NextOf(HexaCore core) => KindOf(core) is { } kind && Math.Max(core.Level, 0) is < MaxLevel and var level
+        ? new(new(Costs[kind].Erda[level], Costs[kind].Fragments[level]))
+        : null;
 
     private static Kind? KindOf(HexaCore core)
     {

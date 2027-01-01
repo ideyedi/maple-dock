@@ -1,0 +1,85 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:compare="using:MapleDock.App.Compare"
+             xmlns:models="using:MapleDock.Core.Models"
+             xmlns:shared="using:MapleDock.App.Shared"
+             x:Class="MapleDock.App.Compare.CompareView"
+             x:DataType="compare:CompareModel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="Choice" x:DataType="compare:CompareChoice">
+      <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+    </DataTemplate>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <!-- 이름과 값이 같은 칸에 놓이게 모든 줄의 칸을 같게 나눈다. -->
+    <Style Selector="TextBlock.left"><Setter Property="TextAlignment" Value="Right" /></Style>
+    <Style Selector="TextBlock.right"><Setter Property="Grid.Column" Value="2" /></Style>
+    <Style Selector="TextBlock.left, TextBlock.right"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+    <Style Selector="TextBlock.higher"><Setter Property="FontWeight" Value="Bold" /></Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <!-- 도구를 넘겨도 제목이 움직이지 않게, 버튼이 있는 다른 도구의 머리와 높이를 맞춘다. -->
+    <Panel DockPanel.Dock="Top" Margin="16,16,16,0" MinHeight="32">
+      <WrapPanel ItemSpacing="12" VerticalAlignment="Center">
+        <TextBlock Classes="title" Text="{x:Static models:CharacterComparison.Title}" VerticalAlignment="Center" />
+        <TextBlock Classes="muted" Text="{x:Static models:CharacterComparison.Subtitle}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </WrapPanel>
+    </Panel>
+    <Panel>
+      <ContentControl Content="{Binding EmptyGuide}" />
+      <ScrollViewer IsVisible="{Binding EmptyGuide, Converter={x:Static ObjectConverters.IsNull}}">
+        <Grid Margin="16">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="720" /></Grid.ColumnDefinitions>
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+              <ComboBox x:Name="LeftBox" AutomationProperties.Name="왼쪽 캐릭터" PlaceholderText="캐릭터 고르기" ItemsSource="{Binding Choices}"
+                        SelectedItem="{Binding LeftChoice}" ItemTemplate="{StaticResource Choice}" HorizontalAlignment="Stretch" MinWidth="0" />
+              <ComboBox x:Name="RightBox" Grid.Column="1" AutomationProperties.Name="오른쪽 캐릭터" PlaceholderText="캐릭터 고르기" ItemsSource="{Binding Choices}"
+                        SelectedItem="{Binding RightChoice}" ItemTemplate="{StaticResource Choice}" HorizontalAlignment="Stretch" MinWidth="0" />
+            </Grid>
+            <TextBlock Classes="secondary" Text="{Binding PickText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding PickText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Button x:Name="FetchButton" Classes="primary" Content="{Binding FetchText}" Command="{Binding FetchCommand}" IsVisible="{Binding HasMissing}" />
+            <TextBlock Classes="secondary" Text="{Binding KeyHint}" TextWrapping="Wrap" IsVisible="{Binding KeyHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock x:Name="FailureLine" Classes="error" Text="{Binding Failure}" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <StackPanel Spacing="12" IsVisible="{Binding HasResult}">
+              <TextBlock x:Name="Headline" FontSize="20" FontWeight="SemiBold" Text="{Binding Headline}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                         IsVisible="{Binding Headline, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <Grid ColumnDefinitions="*,112,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" Margin="16,0">
+                <TextBlock Classes="section left" Text="{Binding LeftName.Name}" />
+                <TextBlock Classes="section right" Text="{Binding RightName.Name}" />
+                <TextBlock Grid.Row="1" Classes="muted number left" Text="{Binding LeftName.FetchedText}" />
+                <TextBlock Grid.Row="1" Classes="muted number right" Text="{Binding RightName.FetchedText}" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Sections}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="compare:CompareSection">
+                    <Border Classes="panel">
+                      <StackPanel Spacing="12">
+                        <TextBlock Classes="section" Text="{Binding Title}" HorizontalAlignment="Center" />
+                        <ItemsControl ItemsSource="{Binding Rows}">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="compare:CompareRow">
+                              <shared:BaselineGrid ColumnDefinitions="*,112,*" ColumnSpacing="8">
+                                <shared:NamedText Classes="number left" Classes.higher="{Binding IsLeftHigher}" Text="{Binding Left}" AutomationProperties.Name="{Binding LeftName}" />
+                                <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="{Binding Label}" TextAlignment="Center" />
+                                <shared:NamedText Classes="number right" Classes.higher="{Binding IsRightHigher}" Text="{Binding Right}" AutomationProperties.Name="{Binding RightName}" />
+                              </shared:BaselineGrid>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+    </Panel>
+  </DockPanel>
+</UserControl>

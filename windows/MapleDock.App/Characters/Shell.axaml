@@ -16,6 +16,7 @@
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="MinHeight" Value="0" />
           </Style>
+          <Style Selector="ListBox#PageList ListBoxItem"><Setter Property="Margin" Value="12,1" /></Style>
         </DockPanel.Styles>
         <StackPanel DockPanel.Dock="Top" Margin="12,12,12,4" Spacing="8">
           <!-- 보고 있는 캐릭터. 누르면 그 월드의 캐릭터가 오른쪽에 카드로 놓인다. -->
@@ -93,12 +94,14 @@
           <TextBlock Classes="muted" FontSize="11" Text="이미지 출처: 넥슨 · 비공식 앱" />
         </StackPanel>
 
-        <!-- 캐릭터가 아닌 화면은 목록 아래에 늘 보인다. 캐릭터가 많아도 내려 찾지 않는다. -->
-        <ListBox x:Name="PageList" DockPanel.Dock="Bottom" ItemsSource="{Binding Pages}" SelectionChanged="OnSelect"
+        <TextBlock DockPanel.Dock="Top" Classes="muted" FontWeight="SemiBold" Text="도구" Margin="20,8,20,0" />
+        <!-- 도구는 월드 위에 둔다. 월드는 캐릭터를 고를 때만 나타나므로 아래에 두면 도구의 자리가 그대로다.
+             도구가 여덟이라 줄을 낮춘다. 가장 낮은 창에서도 월드가 보여야 한다. -->
+        <ListBox x:Name="PageList" DockPanel.Dock="Top" ItemsSource="{Binding Pages}" SelectionChanged="OnSelect"
                  Background="Transparent" Padding="0,4" ScrollViewer.VerticalScrollBarVisibility="Disabled">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="characters:PageItem">
-              <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent" Height="36">
+              <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent" Height="32">
                 <Image Source="{Binding Icon}" Width="22" Height="22" Margin="10,0,8,0" RenderOptions.BitmapInterpolationMode="HighQuality" />
                 <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" />
                 <!-- 옥션은 캐릭터를 보면서 쓰는 일이 많아 바로 옆에 나란히 여는 버튼을 둔다. -->
@@ -111,10 +114,9 @@
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
-        <TextBlock DockPanel.Dock="Bottom" Classes="muted" FontWeight="SemiBold" Text="도구" Margin="20,8,20,0" />
 
-        <TextBlock DockPanel.Dock="Top" Classes="muted" FontWeight="SemiBold" Text="월드" Margin="20,8,20,0" IsVisible="{Binding HasCharacters}" />
-        <ListBox x:Name="List" ItemsSource="{Binding Worlds}" SelectionChanged="OnSelect" Background="Transparent" Padding="0,4">
+        <TextBlock DockPanel.Dock="Top" Classes="muted" FontWeight="SemiBold" Text="월드" Margin="20,8,20,0" IsVisible="{Binding ShowsWorlds}" />
+        <ListBox x:Name="List" ItemsSource="{Binding Worlds}" IsVisible="{Binding ShowsWorlds}" SelectionChanged="OnSelect" Background="Transparent" Padding="0,4">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="characters:WorldItem">
               <Grid ColumnDefinitions="38,*,Auto" Background="Transparent" Height="40">

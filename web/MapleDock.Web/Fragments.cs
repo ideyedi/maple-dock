@@ -100,6 +100,7 @@ internal static class Fragments
                 Pets = DecodeReadable(CharacterResource.PetEquipment, responses.PetEquipment, "pet-equipment", []),
                 Cash = DecodeReadable(CharacterResource.CashItemEquipment, responses.CashItemEquipment, "cashitem-equipment", []),
                 responses.IsAdded,
+                Potions = responses.Potions is { } potions ? Potion.Of(potions.OfType<string>()) : null,
                 Dummy = ReadDummy(responses.Dummy),
                 Unreadable = Join(unreadable),
             });
@@ -209,6 +210,19 @@ internal static class Fragments
         }));
 
         // 본문은 넥슨 주소의 이름마다 그 응답이다. 받지 못한 것은 없다.
+        app.MapPost("/fragments/compare", (HttpRequest request) => RenderAsync(request, body =>
+        {
+            var pair = JsonSerializer.Deserialize<ComparedResponses>(body, JsonSerializerOptions.Web);
+            if (pair is not { Left: { } left, Right: { } right }) throw new JsonException();
+            var characters = new[] { left, right }.Select(responses => new ComparedCharacter(
+                Decode(CharacterResource.Basic, responses.Basic),
+                DecodeReadable(CharacterResource.Stat, responses.Stat, "stat", []),
+                DecodeReadable(CharacterResource.ItemEquipment, responses.ItemEquipment, "item-equipment", []),
+                DecodeReadable(CharacterResource.HexaMatrix, responses.HexaMatrix, "hexamatrix", []))).ToList();
+            if (characters.Any(character => (character.Gear?.Presets.Sum(items => items.Count) ?? 0) + (character.Hexa?.Cores.Count ?? 0) > MaxItems)) return RefuseTooLarge();
+            return new RazorComponentResult<CompareResult>(new { Comparison = CharacterComparison.Of(characters[0], characters[1]), Left = characters[0].Basic.Name, Right = characters[1].Basic.Name });
+        }));
+
         app.MapPost("/fragments/news", (HttpRequest request) => RenderAsync(request, body =>
         {
             var responses = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(body) ?? throw new JsonException();
@@ -424,6 +438,8 @@ internal static class Fragments
     }
 
     /// <summary>브라우저가 지금까지 받은 넥슨 응답. 이름은 넥슨의 주소와 같다.</summary>
+    private sealed record ComparedResponses(CharacterResponses? Left, CharacterResponses? Right);
+
     internal sealed class CharacterResponses
     {
         /// <summary>지난 하루의 개요나 장비다. 그날의 응답만 들어 있다.</summary>

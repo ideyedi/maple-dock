@@ -188,12 +188,12 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 
 ## 6. 탭 줄
 
-탭이 넷이면 360px 에서 탭 이름과 새로고침이 두 줄로 꺾인다. `Characters/TabBarFit.cs` 의 줄이는 차례를 옮긴다: 새로고침 글자, 탭 글자, 그림만 남은 탭의 여백. 데스크톱에 없는 한 단계를 더 두어, 384px 아래에서는 줄의 여백까지 없앤다(`edge`). 폭 352 에 탭 열과 새로고침이 32px 씩 꼭 들어간다. 더 좁으면 탭의 폭만 줄어, 320 에서 28px 쯤이다(이름이 긴 HEXA 만 조금 넓다). 누르는 곳의 하한 32px 를 지키지 못하는 것은 이때뿐이고 `e2e.mjs` 도 이만큼만 봐준다.
+탭은 여섯이고(2027-01-02) 구성은 Core 의 `CharacterTabs` 에 있다. 위의 탭(`data-tab`)은 묶음이고, 화면(`data-page`)은 그 아래 고르는 줄(`[data-views]`)의 버튼이다. 화면이 하나뿐인 탭은 줄이 없고 탭이 곧 화면이라 `data-page` 도 있다. 받는 동안의 글(`data-loading`, `data-empty`)은 `data-page` 와 같은 버튼에 둔다. 묶음마다 마지막에 본 화면은 `view.lastOf` 에 둔다.
 
-- 셈은 `wwwroot/tabs.js` 의 `fit` 이고 화면 없이 시험한다. `app.js` 와 따로 `Home.razor` 가 부르고, `ResizeObserver` 로 `.bar` 를 보다가 `.bar` 의 `data-fit` 에 적는다. 값은 데스크톱의 클래스와 같은 `action-icons`, `tab-icons`, `tight` 와 웹에만 있는 `edge` 를 공백으로 이은 것이라 CSS 는 `[data-fit~=tab-icons]` 처럼 고른다.
-- 폭 700px 까지에서는 숨기는 대신 그림 아래에 작게 적고 탭이 폭을 고루 나눈다. 글자의 폭은 이름이 아니라 탭의 글자 크기로 잰다. 이름은 작아졌다 커졌다 해서 그것으로 재면 줄이는 단계가 오락가락한다.
-- 탭의 글자는 `.tab-name` 에 둔다. 숨긴 글자는 화면 읽기에 남기고(`visually-hidden` 과 같은 방법) `title` 을 둔다.
-- 배지는 탭 버튼 안의 `.badge` 다. `hidden` 이 아닌 것만 센다. 보이거나 숨긴 뒤에는 `fitTabs()` 를 부른다.
+- 묶음의 첫 화면은 탭이 `tab-이름`, 고르는 줄의 버튼이 `view-이름` 이다. 나머지 화면의 버튼은 `tab-이름` 이다. 화살표는 줄마다 따로 돈다
+- 좁으면 새로고침의 글자, 탭의 그림 차례로 뺀다. 이름은 늘 보인다. 셈은 `wwwroot/tabs.js` 의 `fit` 이고 화면 없이 시험한다. `ResizeObserver` 로 `.bar` 를 보다가 `data-fit` 에 `action-icons`, `names` 를 적는다. 데스크톱의 `Characters/TabBarFit.cs` 와 같다
+- 폭 700px 까지에서는 그림을 빼는 대신 이름을 그림 아래에 적고 탭이 폭을 고루 나눈다. 글자의 폭은 이름이 아니라 탭의 글자 크기로 잰다. 이름은 작아졌다 커졌다 해서 그것으로 재면 줄이는 단계가 오락가락한다
+- 배지는 버튼 안의 `.badge` 다. 만료 배지는 장비 탭과 만료 버튼에 함께 켠다. 탭 줄의 것만 폭에 센다. 보이거나 숨긴 뒤에는 `fitTabs()` 를 부른다
 
 ## 7. 시험
 
@@ -211,7 +211,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 
 ## 8. 탭마다 더하는 것
 
-서로 겹치는 파일이다. 나란히 만들면 뒤에 병합하는 쪽이 맞춘다. 모든 탭이 `Home.razor` 의 `Pages`, `character.js` 의 `PAGES`, `MapleDock.Web.csproj` 의 메뉴 그림, `WebTests.cs` 의 지문 시험(이름 목록)과 `조각에_스타일과_스크립트를_적지_않는다` 에 제 것을 더한다. 새 모듈은 `character.js` 나 `enhancement.js` 가 부르면 저절로 나중에 받고, 그 탭만 쓰는 큰 것은 `growth.js` 처럼 탭을 열 때 `import()` 로 받는다. `Home.razor` 의 `Modules` 에는 `app.js` 가 처음부터 쓰는 것만 적는다.
+서로 겹치는 파일이다. 나란히 만들면 뒤에 병합하는 쪽이 맞춘다. 모든 화면이 Core 의 `CharacterTabs`, `Home.razor` 의 `Guides`, `character.js` 의 `PAGES`, `MapleDock.Web.csproj` 의 메뉴 그림, `WebTests.cs` 의 지문 시험(이름 목록)과 `조각에_스타일과_스크립트를_적지_않는다` 에 제 것을 더한다. 새 모듈은 `character.js` 나 `enhancement.js` 가 부르면 저절로 나중에 받고, 그 탭만 쓰는 큰 것은 `growth.js` 처럼 탭을 열 때 `import()` 로 받는다. `Home.razor` 의 `Modules` 에는 `app.js` 가 처음부터 쓰는 것만 적는다.
 
 | 탭 | `PAGES` | 개요의 `extras` | 연결하는 앱의 파일 | 그 밖 |
 |---|---|---|---|---|
@@ -224,6 +224,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 | 성장, 기록 | `calls: ["basic", "days"]`, `["basic", "records"]`. 뒤의 것은 넥슨이 아니라 `records.js` 가 읽은 날짜별 기록 | | `Growth/HistoryRange.cs`, `Growth/PresetPowerText.cs`, `Shared/GameDateText.cs`, `History/HistoryText.cs` | `app.js` 의 키 지우기 |
 | 강화 통계 | 탭이 아니다 | | | `app.js`, `picker.js` |
 | 소식 | 탭이 아니다 | | | `app.js` 의 `toolScreens` |
+| 캐릭터 비교 | 탭이 아니다. 캐릭터 화면과 받은 기본 정보, 스탯, 장비, HEXA 를 서로 쓴다 | | | `app.js` 의 `toolScreens`, `picker.js`, `character.js` |
 | 매물 추옵 계산 | 탭이 아니다 | | | `app.js` 의 `toolScreens`, `picker.js` |
 | 허수딜 기록 | 탭이 아니다. 개요와 받은 스탯을, 장비·만료 탭과 받은 장비를, 일정 탭과 켠 물약을 나눠 쓴다 | | | `app.js` 의 `toolScreens`, `picker.js`, `character.js`, `scheduler.js` |
 | 주간 보스 | 탭이 아니다. 일정 탭과 받은 일정을 서로 쓴다 | | | `app.js` 의 `toolScreens`, `picker.js`, `choices.js` |

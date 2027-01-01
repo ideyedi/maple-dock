@@ -73,6 +73,8 @@ public class FocusTests : StoreTests
         await PressAndKeep(window, "5차");
         var skill = Buttons(window).Last(button => button.Tag is Skill).Tag;
         await PressAndKeep(window, button => Equals(button.Tag, skill));
+        // 장비 탭에는 마지막에 본 화면이 없어 장비가 열린다.
+        await PressAndKeep(window, "장비");
         await PressAndKeep(window, "만료");
         await Until(() => Buttons(window).Any(button => Name(button).StartsWith("펫 (", StringComparison.Ordinal)));
         await PressAndKeep(window, button => Name(button).StartsWith("펫 (", StringComparison.Ordinal));
@@ -83,6 +85,13 @@ public class FocusTests : StoreTests
         await Until(() => Buttons(window).Any(button => Name(button) == HistoryRange.All.Title()));
         await PressAndKeep(window, HistoryRange.All.Title());
         await PressAndKeep(window, "프리셋 1");
+
+        // 누르면 사라지는 버튼이라 열린 탭으로 간다.
+        await PressAndKeep(window, "개요");
+        await Press(window, NextBoss.Action);
+        await Until(() => FocusedName(window) == "일정" && model.ActivePage == CharacterPage.Scheduler);
+        await Settle();
+        Assert.Equal("일정", FocusedName(window));
         window.Close();
     }
 
@@ -102,6 +111,7 @@ public class FocusTests : StoreTests
         app.Main.Selected = app.Row("시험하나");
         var model = Assert.IsType<CharacterModel>(app.Main.Detail);
         await Until(() => !model.IsRefreshing && model.Basic is not null);
+        await PressAndKeep(window, "장비");
         await PressAndKeep(window, IsTab);
         await Until(() => !model.IsRefreshing && Buttons(window).Any(button => Name(button) == "펫 (1)"));
         isDown = true;
@@ -131,7 +141,7 @@ public class FocusTests : StoreTests
         window.Close();
 
         static bool IsTab(Button button) => button.Tag is CharacterPage.Expiration;
-        string Badge() => model.PageTabs.Single(tab => tab.Page == CharacterPage.Expiration).Badge;
+        string Badge() => model.PageTabs.Single(tab => tab.Page == CharacterPage.Equipment).Badge;
     }
 
     [AvaloniaFact]
@@ -141,6 +151,7 @@ public class FocusTests : StoreTests
         app.Main.Selected = app.Row("시험하나");
         var model = Assert.IsType<CharacterModel>(app.Main.Detail);
         await Until(() => !model.IsRefreshing && model.Basic is not null);
+        await PressAndKeep(window, "성장");
         await PressAndKeep(window, "기록");
         await Until(() => Buttons(window).Any(button => Equals(button.Tag, Last)));
 
@@ -178,6 +189,31 @@ public class FocusTests : StoreTests
         await Press(window, "개요 보기");
         await Until(() => app.Main.Detail is CharacterModel && FocusedName(window) == "개요");
         window.Close();
+    }
+
+    /// <summary>지나가기만 한 화면의 자료를 받지 않는다.</summary>
+    [AvaloniaFact]
+    public async Task 화살표는_탭과_그_안의_화면을_줄마다_따로_옮겨_다니기만_한다()
+    {
+        var server = Server.Fixtures();
+        var (app, window) = await OpenWindow(server);
+        app.Main.Selected = app.Row("시험하나");
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => !model.IsRefreshing && model.Basic is not null);
+        await PressAndKeep(window, "장비");
+        var calls = server.Requests.Count;
+        Assert.Equal(["스킬", "세팅", "성장", "일정", "개요", "장비"], Walk(PhysicalKey.ArrowRight, 6));
+        Assert.Equal(["개요", "일정", "개요"], [.. Walk(PhysicalKey.ArrowLeft, 2), .. Walk(PhysicalKey.Home, 1)]);
+        Buttons(window).Single(button => Name(button) == "심볼").Focus(NavigationMethod.Tab);
+        Assert.Equal(["만료", "장비", "만료", "장비"], [.. Walk(PhysicalKey.ArrowRight, 2), .. Walk(PhysicalKey.End, 1), .. Walk(PhysicalKey.ArrowRight, 1)]);
+        Assert.Equal((CharacterPage.Equipment, calls), (model.ActivePage, server.Requests.Count));
+        window.Close();
+
+        List<string> Walk(PhysicalKey key, int count) => [.. Enumerable.Range(0, count).Select(_ =>
+        {
+            Press(window, key);
+            return FocusedName(window) ?? "";
+        })];
     }
 
     [AvaloniaFact]
@@ -386,6 +422,7 @@ public class FocusTests : StoreTests
         app.Main.Selected = app.Row("시험하나");
         var model = Assert.IsType<CharacterModel>(app.Main.Detail);
         await Until(() => !model.IsRefreshing && model.Basic is not null);
+        await PressAndKeep(window, "성장");
         await PressAndKeep(window, "기록");
         await PressAndKeep(window, IsReceive);
         isDown = false;

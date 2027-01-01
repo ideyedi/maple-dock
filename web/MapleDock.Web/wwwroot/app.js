@@ -7,12 +7,13 @@ const [nickname, lookupButton] = lookupForm.elements;
 const lookupError = lookupForm.querySelector(".error");
 const syncButton = element("sync");
 const enterButton = element("enter-key");
-const toolsTitle = element("tools-title");
+const toolsButton = element("to-tools");
+const settingsButton = element("open-settings");
 const libraryError = element("library-error");
 const keyDialog = element("key-dialog");
 /** 키가 없으면 글이 달라지는 자리. */
 const variants = [...document.querySelectorAll("[data-without-key]")].map(part => ({ part, withKey: part.textContent, withoutKey: part.dataset.withoutKey }));
-const screens = ["key-setup", "load-failed", "loading", "offline", "list-failed", "no-characters", "picker", "character", "news", "weekly-boss", "enhancement", "listing", "dummy-damage"].map(element);
+const screens = ["key-setup", "load-failed", "loading", "offline", "list-failed", "no-characters", "picker", "character", "news", "weekly-boss", "enhancement", "compare", "dummy-damage", "listing"].map(element);
 
 /** 도구의 화면. 모듈은 처음 열 때 받아 module 에 둔다. needsList 는 캐릭터 목록이, needsKey 는 내 키가 있어야 쓰는가다. */
 const toolScreens = {
@@ -20,6 +21,7 @@ const toolScreens = {
     "weekly-boss": { button: element("open-weekly-boss"), load: () => import("./weekly-boss.js"), needsList: true, needsKey: true },
     enhancement: { button: element("open-enhancement"), load: () => import("./enhancement.js"), needsList: false, needsKey: true },
     listing: { button: element("open-listing"), load: () => import("./listing.js"), needsList: false },
+    compare: { button: element("open-compare"), load: () => import("./compare.js"), needsList: true },
     "dummy-damage": { button: element("open-dummy-damage"), load: () => import("./dummy-damage.js"), needsList: true },
 };
 
@@ -64,7 +66,7 @@ function show(id) {
     document.body.dataset.screen = id;
     if (id !== "picker") looks?.stop();
     if (id !== "key-setup") lookupError.textContent = "";
-    askToForget(false);
+    openTools(false);
     matchKey();
     for (const [name, { button }] of Object.entries(toolScreens)) button.ariaCurrent = name === id ? "true" : null;
     window.scrollTo(0, 0);
@@ -167,7 +169,7 @@ async function openTool(name) {
     if (tool.needsList && picker.isEmpty()) {
         show(emptyScreen);
         if (emptyScreen === "key-setup") {
-            lookupError.textContent = "허수딜 기록은 캐릭터를 먼저 찾아야 쓸 수 있습니다.";
+            lookupError.textContent = `${tool.button.textContent}: 캐릭터를 먼저 찾아야 쓸 수 있습니다.`;
             nickname.focus();
         }
         return;
@@ -211,7 +213,10 @@ async function openCharacter(chosen, page, day, isToBosses) {
     picker.setActive(chosen);
     character.open(chosen, {
         page, day, isToBosses,
-        received: { basic: looks.basicOf(chosen), scheduler: toolScreens["weekly-boss"].module?.scheduleOf(chosen), ...toolScreens["dummy-damage"].module?.receivedOf(chosen) },
+        received: [
+            { basic: looks.basicOf(chosen), scheduler: toolScreens["weekly-boss"].module?.scheduleOf(chosen) },
+            ...["dummy-damage", "compare"].map(name => toolScreens[name].module?.receivedOf(chosen) ?? {}),
+        ],
         onPage: (page, day) => remember({ screen: "character", label: chosen.label, page, day }),
         onBasic: basic => {
             picker.setBasic(chosen, basic);
@@ -285,7 +290,7 @@ function showFilled(isFirst) {
 function showChanged() {
     const { screen } = document.body.dataset;
     if (screen === "picker") looks.show(picker);
-    else if (["weekly-boss", "enhancement", "listing", "dummy-damage"].includes(screen)) toolScreens[screen].module?.show();
+    else if (["weekly-boss", "enhancement", "compare", "listing", "dummy-damage"].includes(screen)) toolScreens[screen].module?.show();
 }
 
 /** 계정에 캐릭터가 없어도 닉네임으로 추가할 수 있다. 키가 없으면 첫 화면의 칸으로 찾는다. */
@@ -398,7 +403,7 @@ async function forgetAll(isEverything, reason = "") {
     try {
         await (await import("./days.js")).clearDays();
     } catch {
-        error.textContent = `날짜별 기록을 지우지 못했습니다. ${canLookUp() ? "저장한 것 지우기를 한 번 더 눌러" : "키를 다시 넣고 한 번 더 지워"} 주세요.`;
+        error.textContent = `날짜별 기록을 지우지 못했습니다. ${canLookUp() ? "설정에서 한 번 더 지워" : "키를 다시 넣고 한 번 더 지워"} 주세요.`;
     }
 }
 
@@ -418,7 +423,13 @@ function openRemovals() {
     return channel;
 }
 
-/** 데스크톱의 설정처럼 버튼 자리에서 한 번 더 묻는다. 다른 화면으로 가면 접는다. */
+/** 휴대폰에서 도구를 펼치거나 접는다. 넓은 창에서는 늘 보인다(app.css). */
+function openTools(isOpen) {
+    document.body.classList.toggle("tools-open", isOpen);
+    toolsButton.ariaExpanded = isOpen;
+}
+
+/** 데스크톱의 설정처럼 버튼 자리에서 한 번 더 묻는다. 창을 닫으면 접는다. */
 function askToForget(isAsking) {
     element("forget-key").hidden = isAsking;
     element("forget-confirm").hidden = !isAsking;
@@ -528,12 +539,14 @@ function dropUnchecked() {
     placeAdded();
 }
 
-/** 키 창을 띄운다. 키가 있으면 바꾸는 창이다. 닫으면 브라우저가 초점을 누른 버튼으로 되돌린다. Safari 는 눌러도 초점을 주지 않아 먼저 옮긴다. */
-function askForKey(button) {
+/** 키 창을 띄운다. 키가 있으면 바꾸는 창이다. 설정(isSettings)으로 열면 지우는 버튼도 보인다. 닫으면 브라우저가 초점을 누른 버튼으로 되돌린다. Safari 는 눌러도 초점을 주지 않아 먼저 옮긴다. */
+function askForKey(button, isSettings = false) {
     const isChange = hasKey();
     asking = isChange ? undefined : button;
     keyDialog.classList.toggle("changing", isChange);
-    element("key-dialog-title").textContent = isChange ? "API 키 바꾸기" : "내 API 키 넣기";
+    keyDialog.classList.toggle("settings", isSettings);
+    element("key-dialog-title").textContent = isSettings ? "설정" : "내 API 키 넣기";
+    element("key-dialog-part").textContent = isChange ? "API 키 바꾸기" : "내 API 키 넣기";
     if (isChange) labelOfKey().then(() => element("calls-today").textContent = `지금 키로 오늘 이 브라우저에서 넥슨을 ${usedToday().toLocaleString("ko")}번 불렀습니다`);
     button.focus({ preventScroll: true });
     keyDialog.showModal();
@@ -554,9 +567,10 @@ document.addEventListener("click", event => {
     event.stopPropagation();
     askForKey(button);
 }, { capture: true });
-element("change-key").addEventListener("click", ({ currentTarget }) => askForKey(currentTarget));
+settingsButton.addEventListener("click", () => askForKey(settingsButton, true));
 element("close-key-dialog").addEventListener("click", () => keyDialog.close());
 keyDialog.addEventListener("close", () => {
+    askToForget(false);
     dialogForm.clear();
     dropUnchecked();
     character?.matchKey();
@@ -587,9 +601,11 @@ enterButton.addEventListener("click", () => {
     show("key-setup");
     setupForm.input.focus();
 });
-element("to-tools").addEventListener("click", () => {
-    toolsTitle.scrollIntoView();
-    toolsTitle.focus({ preventScroll: true });
+toolsButton.addEventListener("click", () => openTools(toolsButton.ariaExpanded !== "true"));
+document.addEventListener("keydown", ({ key }) => {
+    if (key !== "Escape" || toolsButton.ariaExpanded !== "true" || keyDialog.open) return;
+    openTools(false);
+    toolsButton.focus();
 });
 element("switcher").addEventListener("click", () => openPicker(picker.activeCharacter().world));
 element("worlds").addEventListener("click", event => {

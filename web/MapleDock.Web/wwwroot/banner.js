@@ -77,13 +77,13 @@ function above(x, ground, illustration, face, body) {
     return { x, y: ground - (FEET - body.y), width: body.width, height: body.height, zoom: 1 };
 }
 
-/** 개요가 아닌 화면의 얇은 배너. 얼굴까지 보일 자리가 없으면 일러스트를 두지 않는다. */
-export function thin(width, text, face) {
+/** 개요가 아닌 화면의 얇은 배너. 얼굴까지 보일 자리가 없으면 일러스트를 두지 않는다. 휴대폰에서는 더 낮다(character.css). */
+export function thin(width, text, face, bannerHeight = THIN_HEIGHT) {
     const textRight = Math.min(22 + textWidth(text, 22, 0), width - 22);
     const beside = height => {
         const size = picture(height);
         const left = Math.max(width - 20 - size.width, textRight);
-        return hidesFace(width, left, size, face) ? null : { x: left, y: THIN_HEIGHT / 2 - face.y * height, ...size };
+        return hidesFace(width, left, size, face) ? null : { x: left, y: bannerHeight / 2 - face.y * height, ...size };
     };
     return { illustration: beside(270) ?? beside(200), character: null, textRight, isStacked: false, isTall: false };
 }
@@ -170,7 +170,7 @@ export function arrange(banner) {
     const text = { name, affiliation, power, dps };
     const look = banner.querySelector(".look");
     const body = look && isLook(look) ? bodyOf(look) : null;
-    const layout = banner.classList.contains("full") ? full(width, text, face, body) : thin(width, text, face);
+    const layout = banner.classList.contains("full") ? full(width, text, face, body) : thin(width, text, face, banner.clientHeight);
 
     banner.classList.toggle("stacked", layout.isStacked);
     banner.classList.toggle("tall", layout.isTall);

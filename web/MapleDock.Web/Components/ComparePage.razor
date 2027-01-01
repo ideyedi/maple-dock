@@ -1,0 +1,26 @@
+@* 캐릭터 둘을 나란히 견준다. 동작은 compare.js, 셈과 결과는 CompareResult 가 한다. *@
+<section id="compare" aria-labelledby="compare-title" hidden>
+    <header class="tool-head">
+        <h2 id="compare-title" tabindex="-1">@CharacterComparison.Title</h2>
+        <p class="muted">@CharacterComparison.Subtitle</p>
+    </header>
+    <div class="tool-body scroll">
+        <form class="panel" aria-label="비교할 캐릭터" autocomplete="off">
+            <div class="compare-picks">
+                @Select("왼쪽 캐릭터")
+                @Select("오른쪽 캐릭터")
+            </div>
+            <button type="submit" class="primary" hidden></button>
+            <p class="secondary" data-part="status" role="status" data-same="@CharacterComparison.Same" data-needs-two="@CharacterComparison.NeedsTwo"></p>
+        </form>
+        <div data-part="result"></div>
+    </div>
+</section>
+
+@code {
+    private static RenderFragment Select(string label) =>
+        @<div class="select">
+            <select aria-label="@label"></select>
+            <LineIcon Name="ChevronDownIcon" />
+        </div>;
+}

@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using MapleDock.App;
 using MapleDock.App.Characters;
+using MapleDock.App.Compare;
 using MapleDock.App.Dummy;
 using MapleDock.App.Enhancement;
 using MapleDock.App.Hexa;
@@ -68,9 +69,16 @@ public class WindowTests : StoreTests
         Assert.True(window.GetVisualDescendants().OfType<ExperienceBar>().Single().IsEffectivelyVisible);
         // 캐릭터를 보는 동안에는 월드에 표시를 남기지 않아 그 월드를 다시 누를 수 있다.
         Assert.Null(Find<ListBox>(window, "List")!.SelectedItem);
+        Assert.False(ShowsWorlds());
 
         Assert.Equal("시험하나", app.Main.SwitcherName);
-        Assert.NotNull(Find<Button>(window, "SwitcherButton"));
+        var tools = Find<ListBox>(window, "PageList")!.TranslatePoint(default, window);
+        Find<Button>(window, "SwitcherButton")!.Command!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        // 월드는 도구 아래에 나타나 도구의 자리가 그대로다.
+        Assert.True(ShowsWorlds());
+        Assert.Equal(tools, Find<ListBox>(window, "PageList")!.TranslatePoint(default, window));
+        Assert.True(Find<ListBox>(window, "List")!.TranslatePoint(default, window)!.Value.Y > tools!.Value.Y);
 
         // 목록을 새로 받아도 고른 월드의 표시와 화면은 그대로다.
         Find<ListBox>(window, "List")!.SelectedIndex = 0;
@@ -84,10 +92,11 @@ public class WindowTests : StoreTests
         app.Main.Selected = app.PageRow(Destination.Settings);
         Dispatcher.UIThread.RunJobs();
         Assert.Single(window.GetVisualDescendants().OfType<SettingsView>());
+        Assert.False(ShowsWorlds());
 
-        // 화면 줄은 월드 목록과 따로 아래에 있다. 고르면 월드 쪽 표시는 지워진다.
+        // 화면 줄은 월드 목록과 따로 있다. 고르면 월드 쪽 표시는 지워진다.
         var pages = Find<ListBox>(window, "PageList")!;
-        Assert.Equal(7, pages.ItemCount);
+        Assert.Equal(8, pages.ItemCount);
         Assert.Equal(app.PageRow(Destination.Settings), pages.SelectedItem);
         Assert.Null(Find<ListBox>(window, "List")!.SelectedItem);
 
@@ -99,6 +108,10 @@ public class WindowTests : StoreTests
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(app.PageRow(Destination.Enhancement), app.Main.Selected);
         Assert.Single(window.GetVisualDescendants().OfType<EnhancementView>());
+
+        pages.SelectedItem = app.PageRow(Destination.Compare);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Single(window.GetVisualDescendants().OfType<CompareView>());
 
         pages.SelectedItem = app.PageRow(Destination.Listing);
         Dispatcher.UIThread.RunJobs();
@@ -119,6 +132,8 @@ public class WindowTests : StoreTests
         Assert.Null(pages.SelectedItem);
         Assert.StartsWith("시험하나, 크로아 비숍, 레벨 ", app.Row("시험하나").AccessibleName);
         window.Close();
+
+        bool ShowsWorlds() => window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "월드").IsEffectivelyVisible && Find<ListBox>(window, "List")!.IsEffectivelyVisible;
     }
 
     /// <summary>도구가 아래에서 자리를 다 차지하면 월드를 고를 수 없다. 넘치는 월드는 굴려서 본다.</summary>
@@ -133,6 +148,7 @@ public class WindowTests : StoreTests
         window.Show();
         await Until(() => app.Names.Any() && !app.Library.IsLoading);
         log.Write("화면", new InvalidOperationException());
+        app.Main.ShowPickerCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
         Assert.True(Find<HyperlinkButton>(window, "UpdateLink")!.IsEffectivelyVisible);
         Assert.True(Find<Button>(window, "ErrorNoticeButton")!.IsEffectivelyVisible);
@@ -308,7 +324,7 @@ public class WindowTests : StoreTests
         Assert.Equal(hasKey, server.Requests.Count > 0);
 
         // 줄마다의 남은 날과 탭의 배지.
-        string Badges() => $"{string.Join(", ", Assert.IsType<ExpirationModel>(model.PageContent).Rows.Select(row => row.BadgeText))} / {model.PageTabs.Single(tab => tab.Page == CharacterPage.Expiration).Badge}";
+        string Badges() => $"{string.Join(", ", Assert.IsType<ExpirationModel>(model.PageContent).Rows.Select(row => row.BadgeText))} / {model.PageTabs.Single(tab => tab.Page == CharacterPage.Equipment).Badge}";
         IEnumerable<string> Diagnostics() => Assert.IsType<OverviewModel>(model.PageContent).Diagnostics.Select(item => item.Title);
     }
 
@@ -470,7 +486,7 @@ public class WindowTests : StoreTests
         await Until(() => app.Main.Detail is CharacterModel model && model.PageTabs.Any(tab => tab.HasBadge) && !model.IsRefreshing);
         var bar = Find<Grid>(window, "Bar")!;
         var tabs = bar.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("tab")).ToList();
-        Assert.Equal(Enum.GetValues<CharacterPage>().Length, tabs.Count);
+        Assert.Equal(CharacterTabs.All.Count, tabs.Count);
         Assert.True(Right(tabs[^1]) <= Find<ItemsControl>(window, "Tabs")!.Bounds.Right);
         Assert.True(Right(Find<Button>(window, "RefreshButton")!) <= bar.Bounds.Width);
         window.Close();
