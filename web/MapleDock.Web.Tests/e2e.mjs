@@ -861,7 +861,7 @@ cost = await spent(async () => { await open("overview"); await settled(); }); ok
 // 6번은 미리 개요로 열어 두어, 옮겨 갈 때 그 일정을 부르지 않게 한다.
 await show(6); await show(5); await open("scheduler"); await later(); await open("overview"); nexon.answers = { scheduler: { wait: 600 } }; await click("#tab-scheduler"); await sleep(200); await go(6); nexon.answers = {};
 calledNames = await calledBy(async () => { await go(5); await idle(); }); ok("받다가 옮겨 가 끊긴 일정은 돌아오면 다시 받음", calledNames === "scheduler", calledNames);
-await later(); await open("overview"); await cdp("Fetch.enable", { patterns: [{ urlPattern: "*/fragments/scheduler" }] }); await click("#tab-scheduler"); for (let i = 0; i < 100 && held.length === 0; i++) await sleep(50); await go(6); held.length = 0; await cdp("Fetch.disable");
+await later(); await open("overview"); await cdp("Fetch.enable", { patterns: [{ urlPattern: "*/fragments/scheduler" }] }); await click("#tab-scheduler"); for (let i = 0; i < 100 && held.length === 0; i++) await sleep(50); await click("#switcher"); await click(`${card(6)} .pick`); await until(`${screen} === "character"`); held.length = 0; await cdp("Fetch.disable"); await idle();
 calledNames = await calledBy(async () => { await go(5); await idle(); }); ok("그리다가 옮겨 가도 다시 받음", calledNames === "scheduler", calledNames);
 
 // 보스 얼굴. 홈페이지의 그림을 모두 이 그림으로 대신한다. 얼굴의 자리마다 색이 다르고 나머지는 비친다.
@@ -1829,7 +1829,7 @@ await shot("notice-1200");
 nexon.mode = "ok"; await click("#tab-equipment"); await until(`!document.querySelector("#panel-equipment").hidden`); await click("#tab-overview");
 Object.assign(characters[14], { character_name: "새이름", character_level: 300 }); await refresh(); await until(`document.querySelector("#panel-overview h2").textContent === "새이름"`);
 ok("새 레벨이 사이드바, 카드, 장비 탭에도", await text("#switcher strong") === "새이름" && await text(".switcher-subtitle") === "스카니아 · Lv.300" && await text("#panel-equipment h2") === "새이름" && await text("#panel-equipment .experience strong") === "Lv. 300" && await text(`${card(14)} .card-text .number`) === "Lv. 300" && await ev(`document.querySelector(".shown .card").dataset.character`) === "14", await text("#switcher"));
-Object.assign(characters[14], { character_name: "시험14", character_level: 262 }); await refresh(); await until(`document.querySelector("#switcher strong").textContent === "시험14"`);
+await idle(); Object.assign(characters[14], { character_name: "시험14", character_level: 262 }); await refresh(); await until(`document.querySelector("#switcher strong").textContent === "시험14"`);
 nexon.failing = "stat"; nexon.delays["SECRET-OCID-14"] = 300; await refresh(); await click("#tab-equipment"); await until(`document.querySelector("#refresh").textContent.trim() === "새로고침"`);
 ok("개요의 오류가 장비 위에 남지 않음", await ev(`document.querySelector("#notice").hidden && !document.querySelector("#panel-equipment").hidden`)); nexon.failing = undefined; delete nexon.delays["SECRET-OCID-14"]; await click("#tab-overview");
 nexon.mode = "500"; await click("#sync"); ok("불러오기 오류는 아래에", await until(`document.querySelector("#library-error").textContent.includes("HTTP 500")`)); ok("보던 화면 그대로", await ev(`${screen} === "character"`));
