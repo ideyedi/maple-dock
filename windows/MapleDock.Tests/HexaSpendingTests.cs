@@ -102,4 +102,23 @@ public class HexaSpendingTests
         Assert.Equal("가진 조각으로 모두 올릴 수 있습니다", HexaGoal.ShortageOf(goals, 2_265));
         Assert.Equal((null, null, null), (HexaGoal.SummaryOf([]), HexaGoal.ShortageOf([], 10), HexaGoal.ShortageOf(goals, null)));
     }
+
+    [Fact]
+    public void 목표는_다음_레벨을_차례로_더한_것이다()
+    {
+        foreach (var (name, type) in new[] { ("오리진", "스킬 코어"), ("쉐도우 리츄얼", "스킬 코어"), ("가", "마스터리 코어"), ("가", "강화 코어"), ("솔 야누스", "공용 코어"), ("가", "공용 코어") })
+        {
+            // 이벤트 레벨은 보지 않고, 0보다 작은 레벨은 0으로 본다.
+            foreach (var start in new[] { int.MinValue, -3, 0, 1, 9, 29, 30, 31 })
+            {
+                var (cost, level, expected) = (new ErdaAmount(0, 0), start, new List<HexaGoal>());
+                while (HexaSpending.NextOf(new(name, level, 30, type, [])) is { } next)
+                {
+                    level = Math.Max(level, 0) + 1;
+                    expected.Add(new(level, cost += next.Cost));
+                }
+                Assert.Equal(expected, HexaSpending.GoalsOf(new(name, start, 30, type, [])));
+            }
+        }
+    }
 }

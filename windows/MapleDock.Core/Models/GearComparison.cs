@@ -41,7 +41,7 @@ public sealed record GearComparison(IReadOnlyList<string> Summaries, IReadOnlyLi
         var groups = Groups.Concat(mine.Equipped.Concat(other.Equipped).Select(item => item.Slot).Where(slot => !known.Contains(slot)).Distinct(StringComparer.Ordinal).Select(slot => (slot, new[] { slot })));
         List<ComparedSlot> slots =
         [
-            .. groups.SelectMany(group => Pairs(In(mine, group.Item2), In(other, group.Item2)).Select(pair => Compare(
+            .. groups.SelectMany(group => Pairs(In(mine, group.Item2), In(other, group.Item2), (left.Basic.Job, right.Basic.Job)).Select(pair => Compare(
                 group.Item1, pair.Left, pair.Right, (left.Basic.Job, right.Basic.Job),
                 (ItemEquipment.Cover(mine.Equipped, group.Item1), ItemEquipment.Cover(other.Equipped, group.Item1))))),
         ];
@@ -56,10 +56,10 @@ public sealed record GearComparison(IReadOnlyList<string> Summaries, IReadOnlyLi
     private static List<EquippedItem> In(ItemEquipment gear, string[] slots) => [.. gear.Equipped.Where(item => slots.Contains(item.Slot))];
 
     /// <summary>같은 장비끼리, 다음에는 특수 반지끼리, 나머지는 좋은 것부터 짝을 짓는다.</summary>
-    private static IEnumerable<(EquippedItem? Left, EquippedItem? Right)> Pairs(List<EquippedItem> left, List<EquippedItem> right)
+    private static IEnumerable<(EquippedItem? Left, EquippedItem? Right)> Pairs(List<EquippedItem> left, List<EquippedItem> right, (string? Left, string? Right) jobs)
     {
         List<(EquippedItem? Left, EquippedItem? Right)> pairs = [];
-        var (mine, other) = (Sorted(left), Sorted(right));
+        var (mine, other) = (Sorted(left, jobs.Left), Sorted(right, jobs.Right));
         Take((a, b) => a.Name == b.Name);
         Take((a, b) => IsSpecial(a) == IsSpecial(b));
         for (var at = 0; at < Math.Max(mine.Count, other.Count); at++) pairs.Add((mine.ElementAtOrDefault(at), other.ElementAtOrDefault(at)));
@@ -76,8 +76,13 @@ public sealed record GearComparison(IReadOnlyList<string> Summaries, IReadOnlyLi
             }
         }
 
-        static List<EquippedItem> Sorted(List<EquippedItem> items) =>
-            [.. items.OrderBy(IsSpecial).ThenByDescending(item => item.Starforce).ThenByDescending(item => RankOf(item.Potential))];
+        // 견주는 것을 모두 보고 줄을 세운다. 하나라도 빠지면 낀 차례 때문에 낮은 부위가 생긴다.
+        static List<EquippedItem> Sorted(List<EquippedItem> items, string? job) =>
+        [
+            .. items.OrderBy(IsSpecial).ThenByDescending(item => item.Starforce).ThenByDescending(item => PotentialOf(item)?.Rank ?? 0)
+                .ThenByDescending(item => AdditionalPotentialOf(item)?.Rank ?? 0).ThenByDescending(item => AdditionalOf(item, job)?.Rank ?? 0)
+                .ThenByDescending(item => item.SpecialRingLevel),
+        ];
     }
 
     private static ComparedSlot Compare(string slot, EquippedItem? left, EquippedItem? right, (string? Left, string? Right) jobs, (string? Left, string? Right) covers)
@@ -92,14 +97,16 @@ public sealed record GearComparison(IReadOnlyList<string> Summaries, IReadOnlyLi
         var isComparable = IsSpecial(left) == IsSpecial(right);
         // 보조무기는 직업에 따라 별과 추가옵션이 붙지 않는 것이 있다.
         var canLack = isComparable && slot != "보조무기";
+        // 추는 그 무기의 공격력에 견준 단계라 레벨이 다른 무기끼리는 견줄 수 없다.
+        var isSameScale = slot != "무기" || left.Level == right.Level;
         List<(ComparedPart? Left, ComparedPart? Right)> parts =
         [
             Part(StarOf(left), StarOf(right), "★0", canLack),
             Part(RingOf(left), RingOf(right), null, false),
-            Part(PotentialOf(left.Potential, "잠재"), PotentialOf(right.Potential, "잠재"), "잠재 없음", isComparable),
-            Part(PotentialOf(left.AdditionalPotential, "에디"), PotentialOf(right.AdditionalPotential, "에디"), "에디 없음", isComparable),
+            Part(PotentialOf(left), PotentialOf(right), "잠재 없음", isComparable),
+            Part(AdditionalPotentialOf(left), AdditionalPotentialOf(right), "에디 없음", isComparable),
             // 추가옵션이 있는데 셀 기준이 없는 것(제논, 표에 없는 무기)은 없는 것이 아니다.
-            Part(AdditionalOf(left, jobs.Left), AdditionalOf(right, jobs.Right), "추옵 없음", canLack && !IsUncounted(left, jobs.Left) && !IsUncounted(right, jobs.Right)),
+            Part(AdditionalOf(left, jobs.Left), AdditionalOf(right, jobs.Right), "추옵 없음", canLack && !IsUncounted(left, jobs.Left) && !IsUncounted(right, jobs.Right), isSameScale),
         ];
         var (isLeftHigher, isRightHigher) = (parts.Any(part => part.Left?.IsHigher == true), parts.Any(part => part.Right?.IsHigher == true));
         return new(
@@ -108,37 +115,46 @@ public sealed record GearComparison(IReadOnlyList<string> Summaries, IReadOnlyLi
             new(right.Name, [.. parts.Select(part => part.Right).OfType<ComparedPart>()]),
             isLeftHigher == isRightHigher ? ComparedLead.None : isLeftHigher ? ComparedLead.Left : ComparedLead.Right);
 
-        (ComparedPart?, ComparedPart?) Part((string Text, long Rank)? a, (string Text, long Rank)? b, string? lacking, bool countsLack)
+        (ComparedPart?, ComparedPart?) Part((string Text, long? Rank)? a, (string Text, long? Rank)? b, string? lacking, bool countsLack, bool isSameScale = true)
         {
             if (a is null && b is null) return (null, null);
             if (a is not { } x || b is not { } y)
             {
-                var (lack, has) = (countsLack && lacking is not null ? new ComparedPart(lacking, false) : null, new ComparedPart((a ?? b)!.Value.Text, countsLack));
+                // 직업에 쓸모없는 것만 붙은 추가옵션(0급)은 없는 것보다 높지 않다.
+                var (text, rank) = (a ?? b)!.Value;
+                var (lack, has) = (countsLack && lacking is not null ? new ComparedPart(lacking, false) : null, new ComparedPart(text, countsLack && rank > 0));
                 return a is null ? (lack, has) : (has, lack);
             }
-            return (new(x.Text, isComparable && x.Rank > y.Rank), new(y.Text, isComparable && y.Rank > x.Rank));
+            return (new(x.Text, isComparable && isSameScale && x.Rank > y.Rank), new(y.Text, isComparable && isSameScale && y.Rank > x.Rank));
         }
     }
 
     private static ComparedPiece Alone(EquippedItem? item, string? job, string? cover) => item is null ? new(cover ?? Empty, []) : new(
         item.Name,
         [
-            .. new[] { StarOf(item), RingOf(item), PotentialOf(item.Potential, "잠재"), PotentialOf(item.AdditionalPotential, "에디"), AdditionalOf(item, job) }
-                .OfType<(string Text, long)>().Select(part => new ComparedPart(part.Text, false)),
+            .. new[] { StarOf(item), RingOf(item), PotentialOf(item), AdditionalPotentialOf(item), AdditionalOf(item, job) }
+                .OfType<(string Text, long? Rank)>().Select(part => new ComparedPart(part.Text, false)),
         ]);
 
     private static bool IsSpecial(EquippedItem item) => item.SpecialRingLevel > 0;
 
-    private static (string, long)? StarOf(EquippedItem item) => item.Starforce > 0 ? (item.StarforceText, item.Starforce) : null;
+    private static (string Text, long? Rank)? StarOf(EquippedItem item) => item.Starforce > 0 ? (item.StarforceText, item.Starforce) : null;
 
-    private static (string, long)? RingOf(EquippedItem item) => IsSpecial(item) ? ($"{item.SpecialRingLevel}레벨", item.SpecialRingLevel) : null;
+    private static (string Text, long? Rank)? RingOf(EquippedItem item) => IsSpecial(item) ? ($"{item.SpecialRingLevel}레벨", item.SpecialRingLevel) : null;
 
-    /// <summary>모르는 등급이 오면 적기만 하고 가장 낮게 본다.</summary>
-    private static (string, long)? PotentialOf(Potential? potential, string label) => potential is { Grade.Length: > 0 } ? ($"{label} {potential.Grade}", RankOf(potential)) : null;
+    private static (string Text, long? Rank)? PotentialOf(EquippedItem item) => PotentialOf(item.Potential, item.IsPotentialSealed, "잠재");
 
-    private static int RankOf(Potential? potential) => Array.IndexOf(Grades, potential?.Grade);
+    private static (string Text, long? Rank)? AdditionalPotentialOf(EquippedItem item) => PotentialOf(item.AdditionalPotential, item.IsAdditionalPotentialSealed, "에디");
 
-    private static (string, long)? AdditionalOf(EquippedItem item, string? job) =>
+    /// <summary>봉인된 것과 모르는 등급은 적기만 하고 견주지 않는다. 봉인만 오고 등급이 없을 수도 있다.</summary>
+    private static (string Text, long? Rank)? PotentialOf(Potential? potential, bool isSealed, string label)
+    {
+        var grade = potential?.Grade ?? "";
+        if (isSealed) return (grade.Length > 0 ? $"{label} {grade} 봉인" : $"{label} 봉인", null);
+        return grade.Length == 0 ? null : ($"{label} {grade}", Array.IndexOf(Grades, grade) is >= 0 and var at ? at + 1 : null);
+    }
+
+    private static (string Text, long? Rank)? AdditionalOf(EquippedItem item, string? job) =>
         AdditionalGrade.Measure(item, job) is { } measured ? (measured.Grade.Title.Replace("추가옵션", "추옵"), measured.Score) : null;
 
     private static bool IsUncounted(EquippedItem item, string? job) => item.Additional.HasAny && AdditionalGrade.Measure(item, job) is null;

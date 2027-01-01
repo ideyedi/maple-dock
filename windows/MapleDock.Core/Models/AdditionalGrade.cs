@@ -41,7 +41,7 @@ public sealed record AdditionalGrade(string Title, string Basis)
     /// <summary>추가옵션이 없거나 셀 기준이 없으면 null.</summary>
     internal static AdditionalGrade? Of(EquippedItem item, string? job) => Measure(item, job)?.Grade;
 
-    /// <summary>급과, 같은 자리의 장비끼리 견줄 수. 클수록 좋다.</summary>
+    /// <summary>급과, 같은 자리의 장비끼리 견줄 수. 클수록 좋고, 0이면 직업에 쓸모 있는 것이 없다. 무기는 레벨이 같을 때만 견줄 수 있다.</summary>
     internal static (AdditionalGrade Grade, long Score)? Measure(EquippedItem item, string? job)
     {
         if (!item.Additional.HasAny || MainStat(job) is not { } main) return null;
@@ -52,7 +52,7 @@ public sealed record AdditionalGrade(string Title, string Basis)
         {
             // 1추가 가장 높다.
             return OfWeapon(main, item.Level, item.Base[attack], item.Additional[attack]) is { } weapon
-                ? (weapon, -(WeaponRank(item.Level, item.Base[attack], item.Additional[attack]) ?? 0))
+                ? (weapon, 6 - (WeaponRank(item.Level, item.Base[attack], item.Additional[attack]) ?? 6))
                 : null;
         }
         var (stat, added, allStat) = (item.Additional[main], item.Additional[attack], item.Additional[ItemOption.AllStat]);
