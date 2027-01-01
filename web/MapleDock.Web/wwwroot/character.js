@@ -47,13 +47,13 @@ const BRIEF = 5000;
 
 const element = id => document.getElementById(id);
 const screen = element("character");
-/** 위의 탭(data-group)과, 화면이 둘 이상인 탭의 고르는 줄. data-page 가 있는 것이 화면 하나다. */
+/** 위의 탭(data-tab)과, 화면이 둘 이상인 탭의 고르는 줄. data-page 가 있는 것이 화면 하나다. */
 const tabList = screen.querySelector(".bar [role=tablist]");
 const tabs = [...tabList.children];
 const rows = [...screen.querySelectorAll("[data-views]")];
 const choices = [...tabs.filter(tab => tab.dataset.page), ...rows.flatMap(row => [...row.children])];
 const choiceOf = page => choices.find(choice => choice.dataset.page === page);
-const groupOf = page => choiceOf(page).dataset.group ?? choiceOf(page).parentElement.dataset.views;
+const groupOf = page => choiceOf(page).dataset.tab ?? choiceOf(page).parentElement.dataset.views;
 const refresh = element("refresh");
 const notice = element("notice");
 const dayBar = element("day-bar");
@@ -147,7 +147,7 @@ function goToBosses() {
     showBosses(panel(view.page));
 }
 
-const focusTab = () => tabs.find(tab => tab.dataset.group === groupOf(view.page)).focus({ preventScroll: true });
+const focusTab = () => tabs.find(tab => tab.dataset.tab === groupOf(view.page)).focus({ preventScroll: true });
 
 /** 받아 둔 기본 정보가 목록과 같은가. 아직 받지 않았으면 다를 것이 없다. */
 function matches({ responses: { basic } }, name, level) {
@@ -652,7 +652,7 @@ function update() {
     const isDrawn = past ? past.isDrawn : page in drawn;
     const mark = (tab, isSelected) => Object.assign(tab, { ariaSelected: isSelected, tabIndex: isSelected ? 0 : -1 });
     for (const tab of tabs) {
-        const isSelected = tab.dataset.group === groupOf(page);
+        const isSelected = tab.dataset.tab === groupOf(page);
         mark(tab, isSelected);
         if (isSelected) tab.setAttribute("aria-controls", `panel-${page}`);
     }
@@ -721,7 +721,7 @@ screen.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) return;
     if ("page" in button.dataset) select(button.dataset.page);
-    else if ("group" in button.dataset) select(view.lastOf[button.dataset.group] ?? button.dataset.group);
+    else if ("tab" in button.dataset) select(view.lastOf[button.dataset.tab] ?? button.dataset.tab);
     else if ("day" in button.dataset) {
         openDay(button.dataset.day);
         // 누른 버튼이 사라졌다. 앞뒤 버튼은 남고, 더 갈 날이 없으면 day.js 가 초점을 옮긴다.

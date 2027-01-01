@@ -120,7 +120,7 @@
                     @foreach (var group in CharacterTabs.All)
                     {
                         var (loading, empty) = GuideOf(group.Main);
-                        <button type="button" role="tab" id="tab-@group.Main" data-group="@group.Main" aria-controls="panel-@group.Main" aria-selected="false" tabindex="-1" data-page="@(group.HasChoices ? null : group.Main)" data-loading="@(group.HasChoices ? null : loading)" data-empty="@(group.HasChoices ? null : empty)">
+                        <button type="button" role="tab" id="tab-@group.Main" data-tab="@group.Main" aria-controls="panel-@group.Main" aria-selected="false" tabindex="-1" data-page="@(group.HasChoices ? null : group.Main)" data-loading="@(group.HasChoices ? null : loading)" data-empty="@(group.HasChoices ? null : empty)">
                             <img src="@Assets[$"menu/{group.Main}.png"]" alt="" width="22" height="22" loading="lazy"><span class="tab-name">@group.Title</span>
                             @if (group.Pages.Any(page => page.Page == "expiration"))
                             {

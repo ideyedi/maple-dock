@@ -188,7 +188,7 @@ internal static T? DecodeReadable<T>(CharacterResource<T> resource, JsonElement?
 
 ## 6. 탭 줄
 
-탭은 여섯이고(2027-01-02) 구성은 Core 의 `CharacterTabs` 에 있다. 위의 탭(`data-group`)은 묶음이고, 화면(`data-page`)은 그 아래 고르는 줄(`[data-views]`)의 버튼이다. 화면이 하나뿐인 탭은 줄이 없고 탭이 곧 화면이라 `data-page` 도 있다. 받는 동안의 글(`data-loading`, `data-empty`)은 `data-page` 와 같은 버튼에 둔다. 묶음마다 마지막에 본 화면은 `view.lastOf` 에 둔다.
+탭은 여섯이고(2027-01-02) 구성은 Core 의 `CharacterTabs` 에 있다. 위의 탭(`data-tab`)은 묶음이고, 화면(`data-page`)은 그 아래 고르는 줄(`[data-views]`)의 버튼이다. 화면이 하나뿐인 탭은 줄이 없고 탭이 곧 화면이라 `data-page` 도 있다. 받는 동안의 글(`data-loading`, `data-empty`)은 `data-page` 와 같은 버튼에 둔다. 묶음마다 마지막에 본 화면은 `view.lastOf` 에 둔다.
 
 - 묶음의 첫 화면은 탭이 `tab-이름`, 고르는 줄의 버튼이 `view-이름` 이다. 나머지 화면의 버튼은 `tab-이름` 이다. 화살표는 줄마다 따로 돈다
 - 좁으면 새로고침의 글자, 탭의 그림 차례로 뺀다. 이름은 늘 보인다. 셈은 `wwwroot/tabs.js` 의 `fit` 이고 화면 없이 시험한다. `ResizeObserver` 로 `.bar` 를 보다가 `data-fit` 에 `action-icons`, `names` 를 적는다. 데스크톱의 `Characters/TabBarFit.cs` 와 같다
