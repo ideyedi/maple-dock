@@ -671,7 +671,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
     .growth .tile-line { flex-wrap: wrap; }
     .growth-summary { white-space: normal; }
     /* 고르는 줄이 생긴 만큼 배너를 낮춰 첫 줄의 스킬과 장비가 위에 보인다. */
-    .banner.thin { height: 68px; margin-bottom: 10px; }
+    .banner.thin { height: 72px; margin-bottom: 10px; }
     .thin .words { bottom: 6px; }
     .views { margin-bottom: 4px; }
     .skills { gap: 8px; }
