@@ -504,8 +504,7 @@ async function redraw(mine, page, responses, keepsSchedule, drawing) {
     // 앞서 받은 기본 정보는 이미 맞췄다. 다시 알리면 그 뒤에 불러온 목록의 새 레벨을 되돌린다.
     const isNewBasic = Object.values(mine.drawn).every(({ basic }) => basic !== responses.basic);
     mine.responses = responses;
-    mine.drawn[page] = inputsOf(mine, page, responses);
-    show(content);
+    place(mine, page, content, inputsOf(mine, page, responses));
     if (isNewBasic) matchBasic(mine, page);
     delete mine.redrawing[page];
     if (page !== "overview" && mine.drawn.overview && isChanged(mine, "overview", responses)) redrawBehind(mine, "overview");
@@ -539,14 +538,26 @@ async function redrawBehind(mine, page) {
     try {
         const content = await draw(mine, page, responses);
         if (mine !== view || redrawing[page] !== inputs) return;
-        mine.drawn[page] = inputs;
-        show(content);
+        place(mine, page, content, inputs);
         update();
     } catch {
         // 있던 화면을 둔다. 그 탭을 열면 다시 그린다.
     } finally {
         if (redrawing[page] === inputs) delete redrawing[page];
     }
+}
+
+/** 그린 것을 놓는다. 개요에 점검과 요약의 자료만 더 온 것이면 그 자리만 바꾼다. 통째로 바꾸면 열어 둔 도움말이 닫히고 그림을 다시 받는다. 허수딜 기록이 있으면 장비가 DPS 도 바꾼다. */
+function place(mine, page, content, inputs) {
+    const before = mine.drawn[page], [old, fresh] = [panel(page), content].map(part => part.querySelector(".diagnostics"));
+    mine.drawn[page] = inputs;
+    if (!old || !fresh || inputs.dummy || ["basic", "stat", "dummy"].some(name => before?.[name] !== inputs[name])) {
+        show(content);
+        return;
+    }
+    old.replaceWith(fresh);
+    panel(page).querySelector("[data-summary]").dataset.summary = content.querySelector("[data-summary]").dataset.summary;
+    if ("urgent" in content.dataset) mine.urgent = Number(content.dataset.urgent);
 }
 
 function show(content) {
