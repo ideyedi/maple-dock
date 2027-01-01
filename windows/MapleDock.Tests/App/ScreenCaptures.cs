@@ -71,6 +71,20 @@ public class ScreenCaptures : StoreTests
             await Settle();
             Save(window, folder, $"3-{destination}");
         }
+        // 비교는 상대를 골라 받아야 내용이 나온다.
+        app.Main.Selected = app.PageRow(Destination.Compare);
+        var compare = (MapleDock.App.Compare.CompareModel)app.Main.Detail!;
+        compare.RightChoice = compare.Choices.First(choice => choice.Ocid != model.Ocid);
+        await Settle();
+        Save(window, folder, "3-Compare-missing");
+        await compare.FetchCommand.ExecuteAsync(null);
+        window.Height = 1100;
+        await Settle();
+        Save(window, folder, "3-Compare-tall");
+        app.Main.ToggleAuctionSplitCommand.Execute(null);
+        await Settle();
+        Save(window, folder, "3-split-Compare-tall");
+        app.Main.ToggleAuctionSplitCommand.Execute(null);
         // 장비별 표는 강화 통계의 맨 아래다.
         app.Main.Selected = app.PageRow(Destination.Enhancement);
         window.Height = 1500;
@@ -106,9 +120,10 @@ public class ScreenCaptures : StoreTests
         // 세트 효과와 보스, 기록의 펼친 스탯은 아래에 있어 창을 늘려야 한 장에 들어온다.
         async Task SaveTall(string prefix)
         {
-            foreach (var page in new[] { CharacterPage.Loadout, CharacterPage.Scheduler, CharacterPage.History })
+            foreach (var page in new[] { CharacterPage.Hexa, CharacterPage.Loadout, CharacterPage.Scheduler, CharacterPage.History })
             {
                 await model.SelectPageCommand.ExecuteAsync(page);
+                if (model.PageContent is MapleDock.App.Hexa.HexaModel hexa) hexa.OwnedFragments = "120";
                 window.Height = 1500;
                 await Settle();
                 var toggles = window.GetVisualDescendants().OfType<ToggleButton>().Where(toggle => toggle.IsEffectivelyVisible && toggle.Classes.Contains("disclosure")).Take(3).ToList();

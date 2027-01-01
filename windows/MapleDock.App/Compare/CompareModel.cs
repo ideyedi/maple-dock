@@ -1,0 +1,293 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MapleDock.App.Settings;
+using MapleDock.App.Shared;
+using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
+using MapleDock.Core.Storage;
+using MapleDock.Core.Sync;
+
+namespace MapleDock.App.Compare;
+
+internal sealed record CompareChoice(string Ocid, string Label);
+
+/// <param name="FetchedText">견준 값을 받은 때. 여럿이면 가장 오래된 것이다.</param>
+internal sealed record CompareName(string Name, string FetchedText);
+
+internal sealed record CompareRow(ComparedRow Row)
+{
+    private const string Higher = " (더 높음)";
+
+    public string Label => Row.Label;
+    public string Left => Row.Left;
+    public string Right => Row.Right;
+    public bool IsLeftHigher => Row.Lead == ComparedLead.Left;
+    public bool IsRightHigher => Row.Lead == ComparedLead.Right;
+    /// <summary>굵은 글자로만 보이는 것을 화면 읽기에도 알린다.</summary>
+    public string LeftName => Left + (IsLeftHigher ? Higher : "");
+    public string RightName => Right + (IsRightHigher ? Higher : "");
+}
+
+internal sealed record CompareSection(string Title, IReadOnlyList<CompareRow> Rows);
+
+/// <summary>캐릭터 둘을 견준다. 다른 화면으로 옮겨 가도 고른 것이 남도록 앱에서 하나만 둔다.</summary>
+/// <remarks>받아 둔 것으로 견주고, 없는 것은 버튼을 누를 때만 부른다.</remarks>
+internal sealed partial class CompareModel : ObservableObject
+{
+    private readonly ApiAccess access;
+    private readonly SnapshotStore store;
+    private string? left, right;
+    /// <summary>마지막으로 따라간, 보던 캐릭터.</summary>
+    private string? followed;
+    /// <summary>저장소를 읽을 때마다 오른다. 늦게 온 앞의 답을 버린다.</summary>
+    private int reading;
+    private bool isUpdatingChoices;
+    /// <summary>받아 보았지만 다 받지는 못한 두 캐릭터. 받은 것만으로 견준다.</summary>
+    private (string, string)? tried;
+
+    public CompareModel(ApiAccess access, SnapshotStore store)
+    {
+        this.access = access;
+        this.store = store;
+        access.PropertyChanged += (_, _) =>
+        {
+            Failure = null;
+            ShowGuide();
+            OnPropertyChanged(nameof(KeyHint));
+            FetchCommand.NotifyCanExecuteChanged();
+        };
+    }
+
+    /// <summary>넥슨에서 받은 것을 저장했다. 화면 스레드에서 부른다.</summary>
+    public Action? Received { get; init; }
+
+    /// <summary>키가 있는데 목록이 비었을 때의 안내.</summary>
+    public Func<Guide> NoCharacters { get; init; } = () => new Guide("캐릭터가 없습니다");
+
+    [ObservableProperty]
+    public partial IReadOnlyList<CompareChoice> Choices { get; private set; } = [];
+
+    public CompareChoice? LeftChoice
+    {
+        get => Find(left);
+        set => Choose(value, isLeft: true);
+    }
+
+    public CompareChoice? RightChoice
+    {
+        get => Find(right);
+        set => Choose(value, isLeft: false);
+    }
+
+    /// <summary>견줄 캐릭터가 모자랄 때의 안내. 둘 이상 있으면 null.</summary>
+    [ObservableProperty]
+    public partial Guide? EmptyGuide { get; private set; }
+
+    /// <summary>캐릭터를 마저 고르라는 글. 둘을 골랐으면 null.</summary>
+    [ObservableProperty]
+    public partial string? PickText { get; private set; }
+
+    /// <summary>받아 두지 않아 불러야 하는 수.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMissing), nameof(FetchText), nameof(KeyHint))]
+    [NotifyCanExecuteChangedFor(nameof(FetchCommand))]
+    public partial int MissingCount { get; private set; }
+
+    public bool HasMissing => MissingCount > 0;
+
+    public string FetchText => IsFetching ? "받는 중" : CharacterComparison.FetchText(MissingCount);
+
+    /// <summary>키를 쓸 수 없어 받지 못하는 까닭. 받을 것이 없거나 받을 수 있으면 null.</summary>
+    public string? KeyHint => !HasMissing ? null : access.KeyState switch
+    {
+        KeyState.Missing when !access.IsKeyless => "설정에서 API 키를 넣으면 받을 수 있습니다.",
+        KeyState.Unavailable => "저장된 키를 읽지 못했습니다. 설정에서 키를 다시 저장해 보세요.",
+        _ => null,
+    };
+
+    /// <summary>받지 못한 까닭.</summary>
+    [ObservableProperty]
+    public partial string? Failure { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FetchText))]
+    [NotifyCanExecuteChangedFor(nameof(FetchCommand))]
+    private partial bool IsFetching { get; set; }
+
+    /// <summary>"가람의 전투력이 2배 높습니다". 전투력을 견줄 수 없으면 null.</summary>
+    [ObservableProperty]
+    public partial string? Headline { get; private set; }
+
+    [ObservableProperty]
+    public partial CompareName? LeftName { get; private set; }
+
+    [ObservableProperty]
+    public partial CompareName? RightName { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasResult))]
+    public partial IReadOnlyList<CompareSection> Sections { get; private set; } = [];
+
+    public bool HasResult => Sections.Count > 0;
+
+    private bool CanFetch => HasMissing && !IsFetching && access.Viewer is not null;
+
+    /// <summary>열 때와 목록이 바뀔 때 부른다. 왼쪽은 보던 캐릭터를 따라간다.</summary>
+    /// <param name="active">보던 캐릭터의 ocid.</param>
+    public Task ShowAsync(IReadOnlyList<SavedCharacter> characters, string? active)
+    {
+        List<CompareChoice> choices = [.. characters.Select(character => new CompareChoice(character.Ocid, $"{character.Name} · {character.World} Lv.{character.Level}"))];
+        // 그대로인데 새로 놓으면 펼쳐 둔 목록이 닫힌다.
+        if (!choices.SequenceEqual(Choices))
+        {
+            isUpdatingChoices = true;
+            Choices = choices;
+            isUpdatingChoices = false;
+        }
+        var isMoved = active != followed;
+        followed = active;
+        var next = ((isMoved ? null : Find(left)) ?? Find(active) ?? choices.FirstOrDefault())?.Ocid;
+        // 견주던 상대를 보다가 돌아왔으면 둘의 자리를 바꿔 이어 견준다.
+        var other = next == right ? left : right;
+        (left, right) = (next, Find(other)?.Ocid);
+        NotifyPicked();
+        ShowGuide();
+        return ReadAsync();
+    }
+
+    private CompareChoice? Find(string? ocid) => Choices.FirstOrDefault(choice => choice.Ocid == ocid);
+
+    private void Choose(CompareChoice? choice, bool isLeft)
+    {
+        // 목록을 새로 놓는 동안 ComboBox 가 비우는 것은 사용자의 선택이 아니다.
+        if (isUpdatingChoices || choice is null || choice.Ocid == (isLeft ? left : right)) return;
+        if (isLeft) left = choice.Ocid;
+        else right = choice.Ocid;
+        NotifyPicked();
+        _ = ReadAsync();
+    }
+
+    private void NotifyPicked()
+    {
+        OnPropertyChanged(nameof(LeftChoice));
+        OnPropertyChanged(nameof(RightChoice));
+    }
+
+    private void ShowGuide() => EmptyGuide = Choices.Count switch
+    {
+        > 1 => null,
+        1 => new Guide("캐릭터가 하나뿐입니다", CharacterComparison.NeedsTwo),
+        _ when access.IsKeyless => new Guide("캐릭터가 없습니다", CharacterComparison.NeedsTwo),
+        _ => Guide.ForKey(access) ?? NoCharacters(),
+    };
+
+    /// <summary>받아 둔 것. 받지 않았거나 저장한 것을 풀지 못하면 null.</summary>
+    private sealed record Saved(
+        LatestSnapshot<CharacterBasic>? Basic, LatestSnapshot<CharacterStat>? Stat, LatestSnapshot<ItemEquipment>? Gear, LatestSnapshot<HexaMatrix>? Hexa)
+    {
+        public int Missing => new object?[] { Basic, Stat, Gear, Hexa }.Count(item => item is null);
+
+        public CompareName? Name => Basic is null ? null
+            : new(Basic.Value.Name, $"{new[] { Basic.FetchedAt, Stat?.FetchedAt, Gear?.FetchedAt, Hexa?.FetchedAt }.Min()!.Value.ToLocalTime():M월 d일 HH:mm} 조회");
+
+        public ComparedCharacter? Compared => Basic is null ? null : new(Basic.Value, Stat?.Value, Gear?.Value, Hexa?.Value);
+    }
+
+    private async Task<Saved> ReadSavedAsync(string ocid)
+    {
+        return await store.ReadLatestAsync(ocid, latest => new Saved(
+            Leniently(() => latest.Latest(CharacterResource.Basic)), Leniently(() => latest.Latest(CharacterResource.Stat)),
+            Leniently(() => latest.Latest(CharacterResource.ItemEquipment)), Leniently(() => latest.Latest(CharacterResource.HexaMatrix))));
+
+        static T? Leniently<T>(Func<T?> read) where T : class
+        {
+            try
+            {
+                return read();
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+    }
+
+    /// <summary>고른 둘의 받아 둔 것을 읽는다. 다 있으면 바로 견주고, 없는 것이 있으면 버튼에 수를 적는다.</summary>
+    private async Task ReadAsync()
+    {
+        var version = ++reading;
+        if (left is not { } a || right is not { } b || a == b)
+        {
+            (MissingCount, Failure) = (0, null);
+            Show(null, null);
+            PickText = left is not null && left == right ? CharacterComparison.Same : CharacterComparison.Empty;
+            return;
+        }
+        PickText = null;
+        var (mine, other) = (await ReadSavedAsync(a), await ReadSavedAsync(b));
+        if (version != reading) return;
+        if (tried != (a, b)) (tried, Failure) = (null, null);
+        MissingCount = mine.Missing + other.Missing;
+        if (MissingCount == 0) Failure = null;
+        if (MissingCount == 0 || tried is not null) Show(mine, other);
+        else Show(null, null);
+    }
+
+    private void Show(Saved? mine, Saved? other)
+    {
+        var comparison = mine?.Compared is { } a && other?.Compared is { } b ? CharacterComparison.Of(a, b) : null;
+        Headline = comparison?.Headline;
+        (LeftName, RightName) = comparison is null ? (null, null) : (mine!.Name, other!.Name);
+        Sections = comparison is null ? [] : [.. comparison.Sections.Select(section => new CompareSection(section.Title, [.. section.Rows.Select(row => new CompareRow(row))]))];
+    }
+
+    /// <summary>받아 두지 않은 것만 부른다. 그사이 다른 캐릭터를 골라도 누를 때의 둘을 받는다.</summary>
+    [RelayCommand(CanExecute = nameof(CanFetch))]
+    private async Task Fetch()
+    {
+        if (left is not { } a || right is not { } b || access.Viewer is not { } client) return;
+        IsFetching = true;
+        Failure = null;
+        string? failure = null;
+        try
+        {
+            var loader = new SnapshotLoader(client, store);
+            // 화면을 연 뒤에 다른 곳에서 받았을 수 있어 다시 읽는다.
+            List<Func<Task>> calls = [.. CallsFor(a, await ReadSavedAsync(a), loader), .. CallsFor(b, await ReadSavedAsync(b), loader)];
+            foreach (var call in calls)
+            {
+                try
+                {
+                    await call();
+                }
+                catch (Exception error)
+                {
+                    // 키를 지우거나 바꿔 끊긴 것은 키의 안내가 말한다.
+                    if (access.Viewer != client) break;
+                    failure ??= ErrorMessage.For(error);
+                    // 그 캐릭터의 그 자료에만 생긴 일이면 나머지는 마저 받는다.
+                    if (!SnapshotLoader.IsLimitedToCharacter(error)) break;
+                }
+            }
+        }
+        finally
+        {
+            IsFetching = false;
+        }
+        if (left == a && right == b)
+        {
+            tried = (a, b);
+            Failure = failure is null ? null : $"다 받지 못했습니다. {failure}";
+        }
+        await ReadAsync();
+        Received?.Invoke();
+    }
+
+    private static IEnumerable<Func<Task>> CallsFor(string ocid, Saved saved, SnapshotLoader loader)
+    {
+        if (saved.Basic is null) yield return () => loader.RefreshAsync(CharacterResource.Basic, ocid);
+        if (saved.Stat is null) yield return () => loader.RefreshAsync(CharacterResource.Stat, ocid);
+        if (saved.Gear is null) yield return () => loader.RefreshAsync(CharacterResource.ItemEquipment, ocid);
+        if (saved.Hexa is null) yield return () => loader.RefreshAsync(CharacterResource.HexaMatrix, ocid);
+    }
+}
