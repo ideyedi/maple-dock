@@ -604,10 +604,12 @@ function show(content) {
 function watchFragments(content, picks) {
     const input = content.querySelector(".owned-fragments input");
     if (!input) return;
-    const tiles = [...content.querySelectorAll("[data-fragments]")];
+    const tiles = [...content.querySelectorAll("[data-fragments]")], status = content.querySelector(".owned-fragments [role=status]"), guide = status.textContent;
     const mark = () => {
         picks.fragments = input.value = input.value.replace(/\D/g, "");
-        for (const tile of tiles) tile.querySelector(".gain").hidden = input.value === "" || Number(tile.dataset.fragments) > Number(input.value);
+        const ready = tiles.filter(tile => input.value !== "" && Number(tile.dataset.fragments) <= Number(input.value));
+        for (const tile of tiles) tile.querySelector(".gain").hidden = !ready.includes(tile);
+        status.textContent = input.value === "" ? guide : ready.length > 0 ? `올릴 수 있는 코어 ${ready.length}개` : "올릴 수 있는 코어가 없습니다";
     };
     input.value = picks.fragments ?? "";
     input.addEventListener("input", mark);
