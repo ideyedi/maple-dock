@@ -305,7 +305,7 @@ public class FocusTests : StoreTests
     {
         var (app, window) = await OpenWindow();
         app.Main.Selected = app.PageRow(Destination.Settings);
-        foreach (var (ask, cancel) in new[] { ("삭제", "취소"), ("옥션 로그인 지우기", "취소") })
+        foreach (var (ask, cancel) in new[] { ("지우기", "취소"), ("옥션 로그인 지우기", "취소") })
         {
             await Press(window, ask);
             await Until(() => FocusedName(window) == cancel);

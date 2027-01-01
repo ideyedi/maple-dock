@@ -55,13 +55,13 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private readonly ApiAccess access;
     private readonly SnapshotStore store;
     private readonly BackfillRunner backfill;
-    // 다른 캐릭터로 옮겨 가면 취소한다.
-    private readonly CancellationTokenSource closing = new();
+    // 다른 캐릭터로 옮겨 가면 취소하고, 돌아오면 아래 넷을 새로 둔다. 끊긴 받기가 늦게 끝나도 새 받기를 건드리지 않는다.
+    private CancellationTokenSource closing = new();
     // 정리한 뒤에는 closing 에서 꺼낼 수 없어 미리 꺼내 둔다.
-    private readonly CancellationToken closed;
+    private CancellationToken closed;
     // 받기는 한 번에 하나씩 한다. 차례를 기다리는 것과 받는 중인 것을 자료별로 하나씩만 둔다.
-    private readonly SemaphoreSlim turn = new(1, 1);
-    private readonly HashSet<CharacterPage> fetching = [];
+    private SemaphoreSlim turn = new(1, 1);
+    private HashSet<CharacterPage> fetching = [];
     /// <summary>세팅 탭의 버튼으로 유니온을 기다리거나 받는 중이다. 탭이 여는 자료와 따로 센다.</summary>
     private bool isFetchingUnion;
     private List<GameDate> recordedDays = [];
@@ -84,6 +84,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private EquipmentModel? equipmentModel;
     private ExpirationModel? expirationModel;
     private List<string?>? heldChanges;
+    /// <summary>성장이나 기록을 읽지 못해 위의 알림에 적은 글.</summary>
+    private string? readError;
 
     public CharacterModel(string ocid, ApiAccess access, SnapshotStore store, BackfillRunner? backfill = null)
     {
@@ -96,6 +98,9 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     }
 
     public string Ocid => ocid;
+
+    /// <summary>탭마다 보던 자리. 화면은 탭을 옮길 때마다 새로 만들어져 스스로 기억하지 못한다.</summary>
+    public Dictionary<(CharacterPage Page, string Name), Avalonia.Vector> Scrolled { get; } = [];
 
     /// <summary>이 캐릭터 옆에 웹 옥션을 열거나 닫는다. 없으면 버튼을 보이지 않는다.</summary>
     public System.Windows.Input.ICommand? AuctionCommand { get; init; }
@@ -514,10 +519,16 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             case CharacterPage.Growth or CharacterPage.History when LockedGuide is not null:
                 break;
             case CharacterPage.Growth:
-                if (EnsureGrowthModel() is { } growth) await growth.LoadAsync();
+                if (EnsureGrowthModel() is { } growth)
+                {
+                    await growth.LoadAsync();
+                    TellReadError(page, growth.Error);
+                }
                 break;
             case CharacterPage.History:
-                await EnsureHistoryModel().LoadAsync();
+                var history = EnsureHistoryModel();
+                await history.LoadAsync();
+                TellReadError(page, history.Error);
                 break;
             default:
                 var data = DataOf(page, isAutomatic: true);
@@ -528,6 +539,15 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 if (ShownScheduler?.Value.IsEmpty == true) isToBosses = false;
                 break;
         }
+    }
+
+    /// <summary>성장과 기록을 읽지 못한 까닭도 다른 탭처럼 위의 알림 한 곳에 적는다. 읽었으면 지운다.</summary>
+    private void TellReadError(CharacterPage page, string? error)
+    {
+        if (ActivePage != page) return;
+        if (error is not null) Notice = error;
+        else if (readError is not null && Notice == readError) Notice = null;
+        readError = error;
     }
 
     /// <summary>세지 못했으면 있는 것으로 보고 그 탭이 알리게 한다.</summary>
@@ -555,6 +575,9 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     public Task ShowBossesAsync()
     {
         isToBosses = true;
+        foreach (var place in Scrolled.Keys.Where(place => place.Page == CharacterPage.Scheduler).ToList()) Scrolled.Remove(place);
+        // 일정을 보다 떠난 캐릭터는 벌써 일정으로 열려 있다.
+        if (ActivePage == CharacterPage.Scheduler && pages.ContainsKey(CharacterPage.Scheduler)) RenewScheduler();
         return SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
     }
 
@@ -615,15 +638,19 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private async Task FetchUnionAsync()
     {
         isFetchingUnion = true;
+        var mine = fetching;
         try
         {
             await FetchAsync(new PageData(() => ReadTogether(UnionReads), () => true, loader => loader.RefreshStaleUnionAsync(ocid, cancellation: closed)), () => access.Client);
         }
         finally
         {
-            isFetchingUnion = false;
-            IsRefreshing = fetching.Count > 0;
-            OnPropertyChanged(nameof(PageContent));
+            if (mine == fetching)
+            {
+                isFetchingUnion = false;
+                IsRefreshing = fetching.Count > 0;
+                OnPropertyChanged(nameof(PageContent));
+            }
         }
     }
 
@@ -670,16 +697,18 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private async Task FetchAsync(CharacterPage page, PageData data, Func<bool>? isWanted = null)
     {
         // 같은 자료를 기다리거나 받는 중이면 그것이 끝나며 보여 준다.
-        if (ClientOf(page) is null || !fetching.Add(page)) return;
+        var mine = fetching;
+        if (ClientOf(page) is null || !mine.Add(page)) return;
         await FetchAsync(data, () => ClientOf(page), isWanted);
-        fetching.Remove(page);
-        IsRefreshing = fetching.Count > 0 || isFetchingUnion;
+        mine.Remove(page);
+        if (mine == fetching) IsRefreshing = fetching.Count > 0 || isFetchingUnion;
     }
 
     /// <param name="clientOf">차례가 왔을 때 부를 것. 그사이 키를 지웠을 수 있다.</param>
     private async Task FetchAsync(PageData data, Func<OpenApiClient?> clientOf, Func<bool>? isWanted = null)
     {
         IsRefreshing = true;
+        var (turn, closed) = (this.turn, this.closed);
         await Capture(async () =>
         {
             await turn.WaitAsync(closed);
@@ -696,7 +725,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                     if (!closed.IsCancellationRequested) await data.Read();
                 }
                 // 저절로 받을 때는 앞의 받기가 이미 채웠을 수 있다. 사용자가 누른 것이 아니니 알리지 않는다.
-                if (!fetched && isWanted is null) _ = ShowBriefly("받은 지 15분이 안 돼 다시 부르지 않았습니다. 서버 값도 평균 15분마다 바뀝니다.");
+                if (!fetched && isWanted is null) _ = ShowBriefly($"{RecentText.For(client)} 서버 값도 평균 15분마다 바뀝니다.");
             }
             finally
             {
@@ -750,6 +779,35 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         historyModel?.Dispose();
         closing.Cancel();
         closing.Dispose();
+    }
+
+    /// <summary>다른 캐릭터로 옮겨 간다. 받던 것을 끊고 소식도 듣지 않는다. 받아 둔 것과 고른 것은 <see cref="Return"/> 할 때까지 남긴다.</summary>
+    public void Leave()
+    {
+        // 우리가 끊은 일정은 불러 본 것으로 치지 않는다. 그러지 않으면 돌아와도 15분 동안 옛 일정이 남는다.
+        if (fetching.Contains(CharacterPage.Scheduler)) scheduleTriedAt = default;
+        Dispose();
+        isToBosses = false;
+        Day = null;
+    }
+
+    /// <summary>떠났던 캐릭터로 돌아온다. 개요로 돌려 두므로 보일 탭은 부른 쪽이 고르고, 그사이 바뀐 것은 OpenAsync 가 읽는다.</summary>
+    /// <returns>떠날 때 보던 탭.</returns>
+    public CharacterPage Return()
+    {
+        closing = new();
+        closed = closing.Token;
+        (turn, fetching, isFetchingUnion) = (new(1, 1), [], false);
+        IsRefreshing = false;
+        (Notice, RetryGuide, readError) = (null, null, null);
+        growthModel?.Resume();
+        historyModel?.Resume();
+        var page = ActivePage;
+        ActivePage = CharacterPage.Overview;
+        BuildPageTabs();
+        // 고른 물약과 필터는 다른 화면에서도 바뀐다.
+        if (pages.ContainsKey(CharacterPage.Scheduler)) RenewScheduler();
+        return page;
     }
 
     private async Task<DayValues> LoadDayValues(GameDate date)
@@ -881,7 +939,16 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             return opened;
         }
         shown.Update(scheduler, BossCut(), Ability?.Value.HuntingText);
+        if (isToBosses) shown.IsToBosses = true;
+        isToBosses = false;
         return shown;
+    }
+
+    /// <summary>받은 것이 그대로여도 일정 탭의 내용을 다시 맞춘다. 펼친 것은 남는다.</summary>
+    private void RenewScheduler()
+    {
+        pages[CharacterPage.Scheduler] = (new object(), pages[CharacterPage.Scheduler].Content);
+        OnPropertyChanged(nameof(PageContent));
     }
 
     /// <summary>지난 날짜를 골랐어도 일정은 오늘 것이라 최신 스탯으로 견준다.</summary>
@@ -973,15 +1040,24 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         if (growthModel is not null) return growthModel;
         if (Basic?.Value is not { } basic) return null;
         growthModel = new GrowthModel(ocid, basic.CreatedOn, store, backfill, access);
+        growthModel.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(GrowthModel.Error)) TellReadError(CharacterPage.Growth, growthModel.Error);
+        };
         return growthModel;
     }
 
     private HistoryModel EnsureHistoryModel()
     {
-        historyModel ??= new HistoryModel(ocid, store, backfill, date =>
+        if (historyModel is not null) return historyModel;
+        historyModel = new HistoryModel(ocid, store, backfill, date =>
         {
             _ = ShowDayAndSwitchAsync(date);
         });
+        historyModel.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(HistoryModel.Error)) TellReadError(CharacterPage.History, historyModel.Error);
+        };
         return historyModel;
     }
 
@@ -1023,6 +1099,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     private async Task Capture(Func<Task> action)
     {
+        var closed = this.closed;
         Notice = null;
         RetryGuide = null;
         try
@@ -1031,6 +1108,10 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         }
         catch (OperationCanceledException)
         {
+        }
+        catch (Exception) when (closed.IsCancellationRequested)
+        {
+            // 떠난 뒤의 일이라, 그사이 돌아왔어도 알리지 않는다.
         }
         catch (Exception error)
         {

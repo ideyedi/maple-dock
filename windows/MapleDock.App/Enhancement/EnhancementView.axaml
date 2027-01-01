@@ -19,7 +19,7 @@
     <ScrollViewer>
       <StackPanel Margin="16" Spacing="12" shared:FocusKeeper.IsGroup="True">
         <!-- 좁으면 캐릭터 고르기와 상태가 아랫줄로 넘어간다. -->
-        <WrapPanel ItemSpacing="12" LineSpacing="8">
+        <WrapPanel x:Name="Controls" ItemSpacing="12" LineSpacing="8" IsVisible="{Binding ShowsControls}">
           <ItemsControl ItemsSource="{Binding PeriodTabs}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
@@ -41,7 +41,7 @@
           <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" shared:FocusKeeper.IsGroup="True">
             <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsFetching}">
               <ProgressBar Minimum="0" Maximum="{Binding ProgressMaximum}" Value="{Binding ProgressValue}"
-                           MinWidth="0" Width="100" Height="8" Foreground="{StaticResource MapleBrush}"
+                           MinWidth="0" Width="160" Height="8" Foreground="{StaticResource MapleBrush}"
                            Background="{StaticResource LineBrush}" VerticalAlignment="Center" />
               <TextBlock Classes="number" Text="{Binding ProgressText}" VerticalAlignment="Center" />
               <Button Content="멈추기" Command="{Binding StopCommand}" />
@@ -244,7 +244,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="enhancement:CharacterStatRow">
                   <shared:BaselineGrid ColumnDefinitions="*,78,40,66" ColumnSpacing="8">
-                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                     <TextBlock Grid.Column="1" Classes="number" Text="{Binding StarforceTries}" HorizontalAlignment="Right" />
                     <TextBlock Grid.Column="2" Classes="number" Text="{Binding Destroyed}" Foreground="{Binding DestroyedBrush}" HorizontalAlignment="Right" />
                     <TextBlock Grid.Column="3" Classes="number" Text="{Binding PotentialTries}" HorizontalAlignment="Right" />

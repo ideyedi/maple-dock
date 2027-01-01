@@ -6,6 +6,9 @@
              xmlns:shared="using:MapleDock.App.Shared"
              x:Class="MapleDock.App.Dummy.DummyView"
              x:DataType="dummy:DummyModel">
+  <UserControl.Styles>
+    <Style Selector="ToggleButton.disclosure"><Setter Property="FontSize" Value="13" /></Style>
+  </UserControl.Styles>
   <DockPanel>
     <!-- 도구를 넘겨도 제목이 움직이지 않게, 버튼이 있는 다른 도구의 머리와 높이를 맞춘다. -->
     <Panel DockPanel.Dock="Top" Margin="16,16,16,0" MinHeight="32">
@@ -16,7 +19,7 @@
     </Panel>
     <Panel>
       <ContentControl Content="{Binding EmptyGuide}" />
-      <ScrollViewer IsVisible="{Binding EmptyGuide, Converter={x:Static ObjectConverters.IsNull}}">
+      <ScrollViewer x:Name="Scroller" ScrollChanged="OnScrolled" IsVisible="{Binding EmptyGuide, Converter={x:Static ObjectConverters.IsNull}}">
         <!-- 칸을 나누는 것은 폭을 보고 코드에서 한다. -->
         <Grid x:Name="Cards" Margin="16" ColumnSpacing="12" RowSpacing="12">
           <Border x:Name="FormCard" Classes="panel" VerticalAlignment="Top">
@@ -89,7 +92,9 @@
                            IsVisible="{Binding ProblemText, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
               <!-- 받고 나면 받기 버튼이 사라져 초점이 펼치는 단추로 간다. -->
-              <StackPanel Spacing="8" shared:FocusKeeper.IsGroup="True">
+              <StackPanel x:Name="PotionPart" Spacing="8" shared:FocusKeeper.IsGroup="True">
+                <!-- 물약을 고르며 내려가도 늘어나는 정도가 보이게 위에 붙인다. 자리는 코드에서 옮긴다. -->
+                <Border x:Name="PotionHead" Background="{StaticResource SurfaceBrush}" MinHeight="32" ZIndex="1">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <ToggleButton x:Name="PotionToggle" Classes="disclosure" IsChecked="{Binding Picker.IsOpen}" AutomationProperties.Name="{x:Static bosses:DummyDamageText.PotionChoice}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -99,6 +104,7 @@
                   </ToggleButton>
                   <TextBlock x:Name="Total" Classes="number" FontWeight="SemiBold" Text="{Binding TotalText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
+                </Border>
                 <StackPanel Spacing="8" IsVisible="{Binding #PotionToggle.IsChecked}">
                   <TextBlock x:Name="FailureLine" Classes="error" Text="{Binding Failure}" AutomationProperties.LiveSetting="Polite"
                              IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" />

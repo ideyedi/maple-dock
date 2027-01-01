@@ -79,7 +79,7 @@ public class WindowPlacementTests : StoreTests
         var window = new MainWindow { DataContext = app.Main, Width = 1040, Height = height };
         window.Show();
         await Until(() => app.Names.Any() && !app.Library.IsLoading);
-        var source = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "이미지 출처: 넥슨 메이플스토리");
+        var source = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "이미지 출처: 넥슨 · 비공식 앱");
         Assert.True(source.TranslatePoint(new(0, source.Bounds.Height), window)!.Value.Y <= height);
         var worlds = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "List");
         Assert.True(worlds.Bounds.Height >= 80, $"월드 목록 {worlds.Bounds.Height}");

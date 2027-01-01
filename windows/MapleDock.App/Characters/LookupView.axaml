@@ -19,7 +19,7 @@
               <KeyBinding Gesture="Enter" Command="{Binding Main.AddCommand}" />
             </TextBox.KeyBindings>
           </TextBox>
-          <Button Grid.Column="1" Classes="primary" Content="보기" Command="{Binding Main.AddCommand}" />
+          <Button Grid.Column="1" Classes="primary" Content="{Binding Main.LookupText}" Command="{Binding Main.AddCommand}" />
         </Grid>
         <TextBlock Classes="error" Text="{Binding Main.Library.Error}" IsVisible="{Binding Main.Library.Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="muted" FontSize="12" Text="닉네임과 캐릭터 정보는 우리 서버를 거치고, 10분까지 메모리에만 둡니다." />

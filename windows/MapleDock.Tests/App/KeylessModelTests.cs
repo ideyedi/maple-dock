@@ -274,4 +274,69 @@ public class KeylessModelTests : StoreTests
         form.Text = key;
         return form.SaveCommand.ExecuteAsync(null);
     }
+
+
+    [Fact]
+    public async Task 키가_없으면_10분_안에는_다시_부르지_않는다()
+    {
+        var app = new TestApp(Open(), new MemoryKeyStore(), Server.Fixtures(), lookup: LookupServer.Fixtures());
+        await app.Main.OpenAsync();
+        var model = await Look(app);
+        await model.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal("받은 지 10분이 안 돼 다시 부르지 않았습니다. 서버 값도 평균 15분마다 바뀝니다.", model.Notice);
+    }
+
+    [Fact]
+    public async Task 버튼은_키를_넣는_일과_기다리는_일을_글로_알린다()
+    {
+        using var gate = new ManualResetEventSlim();
+        var app = new TestApp(Open(), new MemoryKeyStore(), Server.Fixtures(), lookup: new StubTransport(address =>
+        {
+            if (address.AbsolutePath.EndsWith("/id", StringComparison.Ordinal)) gate.Wait(Cancellation);
+            return LookupServer.Answer(address);
+        }));
+        await app.Main.OpenAsync();
+        Assert.Equal(("내 캐릭터 모두 보기", "추가", "보기"), (app.Main.SyncText, app.Main.AddText, app.Main.LookupText));
+        app.Main.NewName = "시험하나";
+        var finding = app.Main.AddCommand.ExecuteAsync(null);
+        Assert.Equal(("찾는 중", "찾는 중"), (app.Main.AddText, app.Main.LookupText));
+        gate.Set();
+        await finding;
+        Assert.Equal(("추가", "보기"), (app.Main.AddText, app.Main.LookupText));
+    }
+
+    [Fact]
+    public async Task 키를_확인하는_동안_확인하는_중이라고_적는다()
+    {
+        using var gate = new ManualResetEventSlim();
+        var app = new TestApp(Open(), new MemoryKeyStore(), new StubTransport(address =>
+        {
+            gate.Wait(Cancellation);
+            return (400, Stub.Error("OPENAPI00005"));
+        }), lookup: LookupServer.Fixtures());
+        await app.Main.OpenAsync();
+        app.Access.AskKeyCommand.Execute(null);
+        var form = Assert.IsType<KeyForm>(app.Main.Detail);
+        Assert.Equal("저장", form.SaveText);
+        await Save(app, "test_key");
+        await Until(() => form.SaveText == "확인하는 중");
+        gate.Set();
+        await Until(() => form.SaveText == "저장");
+    }
+
+    /// <summary>키 없이 볼 때만 카드의 끝에 키를 넣는 카드를 둔다.</summary>
+    [Fact]
+    public async Task 고르기의_끝에서_키를_넣을_수_있다()
+    {
+        var app = new TestApp(Open(), new MemoryKeyStore(), Server.Fixtures(), lookup: LookupServer.Fixtures());
+        await app.Main.OpenAsync();
+        await Look(app);
+        app.Main.Selected = app.Main.Worlds[0];
+        var picker = Assert.IsType<CharacterPickerModel>(app.Main.Detail);
+        Assert.Equal(["CharacterCard", "KeyCard"], picker.Tiles.Select(tile => tile.GetType().Name));
+        Assert.IsType<KeyCard>(picker.Tiles[^1]).AskKeyCommand.Execute(null);
+        await Save(app, "test_key");
+        await Until(() => app.Library.Characters.Count > 1 && !app.Library.IsLoading);
+        Assert.DoesNotContain(picker.Tiles, tile => tile is KeyCard);
+    }
 }

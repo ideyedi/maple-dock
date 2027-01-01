@@ -50,11 +50,11 @@
                             <strong>@character.Name</strong>
                             <span><span class="number">Lv. @character.Level</span><span class="secondary">@character.Job</span></span>
                         </span>
+                        @if (MapleImage.World(character.World) is { } icon)
+                        {
+                            <img class="world-icon" src="@icon" alt="" title="@character.World" width="16" height="16" loading="lazy">
+                        }
                     </button>
-                    @if (MapleImage.World(character.World) is { } icon)
-                    {
-                        <img class="world-icon" src="@icon" alt="" width="16" height="16" loading="lazy">
-                    }
                     <button type="button" class="ghost hide" data-action="hide">숨기기</button>
                     <button type="button" class="ghost star" data-action="favorite" aria-label="즐겨찾기에 추가" title="즐겨찾기에 추가">☆</button>
                 </li>

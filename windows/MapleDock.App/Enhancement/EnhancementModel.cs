@@ -112,6 +112,10 @@ internal sealed partial class EnhancementModel : ObservableObject
         }
     }
 
+    /// <summary>키도 없고 받아 둔 이력도 없으면 기간과 캐릭터를 골라도 보일 것이 없어 숨긴다.</summary>
+    [ObservableProperty]
+    public partial bool ShowsControls { get; private set; } = true;
+
     /// <summary>키가 없으면 받을 것이 없어 고르는 칸을 숨긴다.</summary>
     [ObservableProperty]
     public partial bool ShowsSoulChoice { get; private set; }
@@ -259,6 +263,7 @@ internal sealed partial class EnhancementModel : ObservableObject
         try
         {
             var account = await EnsureAccountAsync();
+            ShowsControls = account is not null || access.KeyState != KeyState.Missing;
             if (account is null)
             {
                 Clear();
@@ -575,7 +580,7 @@ internal sealed partial class EnhancementModel : ObservableObject
             }
             else
             {
-                StatusText = $"호출 {plan.CallCount}건 이상";
+                StatusText = $"호출 {plan.CallCount}건 이상" + (access.Client is null ? "" : LimitText.For(access.LeftToday, plan));
                 ShowsFetchButton = true;
                 CanFetch = access.Client is not null;
             }

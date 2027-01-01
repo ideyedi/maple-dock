@@ -141,7 +141,7 @@
                       </ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="models:AbilityLine">
-                          <TextBlock FontSize="13" Text="{Binding Text}" TextWrapping="Wrap"
+                          <TextBlock FontSize="13" Text="{Binding Text}" TextWrapping="Wrap" ToolTip.Tip="{Binding Grade}"
                                      Foreground="{Binding Grade, Converter={x:Static shared:ThemeBrushes.GradeToText}}" />
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>

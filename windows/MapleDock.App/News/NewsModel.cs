@@ -54,7 +54,7 @@ internal sealed partial class NewsModel(ApiAccess access) : ObservableObject
 
     private bool CanRefresh => !IsRefreshing && access.Viewer is not null;
 
-    /// <summary>화면을 열 때 부른다. 남은 날을 다시 세고, 받은 지 15분이 지난 것만 다시 받는다.</summary>
+    /// <summary>화면을 열 때 부른다. 남은 날을 다시 세고, 받은 지 15분(키 없이 볼 때는 10분)이 지난 것만 다시 받는다.</summary>
     /// <param name="at">시험에서 시각을 정해 줄 때만 쓴다.</param>
     public async Task LoadAsync(DateTimeOffset? at = null)
     {
@@ -67,7 +67,7 @@ internal sealed partial class NewsModel(ApiAccess access) : ObservableObject
     private async Task Refresh()
     {
         Notice = null;
-        if (!await FetchAsync(DateTimeOffset.UtcNow)) Notice = NoticeList.StillRecent;
+        if (!await FetchAsync(DateTimeOffset.UtcNow)) Notice = access.Viewer is { } client ? RecentText.For(client) : null;
     }
 
     /// <summary>키가 없어도 우리 서버를 거쳐 받을 수 있으면 null.</summary>
@@ -79,7 +79,7 @@ internal sealed partial class NewsModel(ApiAccess access) : ObservableObject
         EmptyGuide = KeyGuide ?? (received.Count == 0 ? new Guide("소식을 불러오는 중") : null);
         RefreshCommand.NotifyCanExecuteChanged();
         if (access.Viewer is not { } client) return false;
-        List<NoticeSection> wanted = [.. NoticeSection.All.Where(section => !received.TryGetValue(section, out var last) || now - last.At >= SnapshotLoader.UpdateInterval)];
+        List<NoticeSection> wanted = [.. NoticeSection.All.Where(section => !received.TryGetValue(section, out var last) || now - last.At >= SnapshotLoader.IntervalOf(client))];
         Recount(now);
         if (wanted.Count == 0) return false;
         IsRefreshing = true;

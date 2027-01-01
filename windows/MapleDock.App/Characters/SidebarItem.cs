@@ -28,6 +28,9 @@ public sealed record CharacterItem(SavedCharacter Character, bool IsFavorite = f
     public Uri? JobCard => MapleImage.JobCard(Character.Job);
     public string FavoriteText => IsFavorite ? "즐겨찾기 해제" : "즐겨찾기에 추가";
     public string FavoriteName => $"{Character.Name} {FavoriteText}";
+    /// <summary>카드의 버튼. 메뉴보다 자리가 좁다.</summary>
+    public string HideText => Character is { IsHidden: false, Origin: CharacterOrigin.Manual } ? "빼기" : MenuText;
+    public string HideName => $"{Character.Name} {MenuText}";
     public string MenuText => Character switch
     {
         { IsHidden: true } => "다시 보이기",

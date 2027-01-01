@@ -64,7 +64,7 @@
   - 스킬의 묶음을 고르면 목록이 맨 위로 가고, 장비 칸을 화살표로 옮겨 다닌다
   - 좁은 배너에서도 내 캐릭터를 세운다. 규칙은 `BannerLayout.cs` 와 웹의 `banner.js` 에 따로 있어 함께 고친다
 - **웹이 `MapleDock.Core` 를 참조한다:** 모델과 `Endpoint.Decode` 의 공개 형식을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 여기에 적어 주면 웹 쪽에서 맞춘다.
-- **디자인은 Mac, 윈도우, 웹이 하나다(사용자 결정):** 데스크톱의 화면, 문구, 규칙이 기준이고 웹이 따라간다. 데스크톱은 네이티브로 두고 화면을 웹뷰로 바꾸지 않는다. 화면을 크게 고치면 여기에 적어 달라. 웹 쪽에서 맞춘다.
+- **디자인은 Mac, 윈도우, 웹이 하나다(사용자 결정):** 한쪽에서 더 편하게 고치면 다른 쪽에도 옮긴다(2027-01-01. 그 전에는 데스크톱이 기준이었다). 일부러 다르게 두는 것은 [design.md](design.md) 의 "데스크톱과 웹을 맞추는 기준"에 있다. 데스크톱은 네이티브로 두고 화면을 웹뷰로 바꾸지 않는다. 화면을 크게 고치면 여기에 적어 달라. 웹 쪽에서 맞춘다.
 - **웹이 `MapleDock.App` 의 파일을 그대로 쓴다:** `Overview/StatGroup.cs`, `Equipment/EquipmentSlots.cs`, `Hexa/SymbolsModel.cs`, `Growth/HistoryRange.cs`, `Growth/GrowthText.cs`, `Growth/PresetPowerText.cs`, `History/HistoryText.cs`, `Shared/GameDateText.cs`, `Shared/MapleImage.cs`, `Shared/Icons.axaml`, `THIRD-PARTY-NOTICES.txt`, `MapleDock.ico`, `Assets` 의 `Hero`·`Fonts`·`Empty`(character, history, offline)·`Potion`·`Menu`(`MapleDock.Web.csproj` 에 적은 것). 색은 `Shared/Theme.axaml`, `Shared/ThemeBrushes.cs` 와, 보스 얼굴의 주소와 자리는 `Shared/BossArt.cs` 와 견준다. 디자인이나 이 파일들을 바꾸면 웹 시험이 깨질 수 있다. 깨지면 그대로 병합하고 적어 달라.
 - **옮겨 적은 파일이 바뀌면 웹 시험이 알린다:** `web/MapleDock.Web.Tests/ported.test.mjs` 에 파일마다 값과 옮긴 곳을 적었다. 실패하면 달라진 것을 웹에 옮기고 실패 문구의 새 값을 적는다. 무엇이 달라졌는지는 가리지 못한다. 대표적인 것: `Characters/BannerLayout.cs`(배너의 자리), `Characters/TabBarFit.cs`(탭 줄이 줄어드는 차례), `Hexa/HexaModel.cs`(HEXA 의 구역), `Hexa/SchedulerModel.cs`(거르기와 끝낸 수), `CharacterModel.RefreshOldScheduleAsync`(일정을 다시 받는 때), `CharacterModel.ShowDayAsync`(이날 보기), `GameDateText.LongText`(날짜 줄), `Hexa/ExpirationModel.cs`(만료의 종류와 급한 정도의 색), `MainModel.Rebuild`(월드와 캐릭터의 순서), `CharacterPickerModel.LoadImagesAsync`(카드의 그림을 받는 규칙. 웹은 버튼을 눌러야 받는다), `EnhancementPage.cs`·`SnapshotLoader.EnhancementPagesAsync`·`Storage/Enhancement.cs`(강화 이력을 읽고 세는 규칙), `EnhancementModel.cs`(강화 통계의 숫자가 든 문구), `Growth/GrowthModel.cs`(성장의 상태와 요약), `Growth/LineChart.cs`(차트의 눈금과 점 솎기), `BackfillRunner.cs`(기록 채우기의 차례와 알림), `History/HistoryModel.cs`(기록의 거르기와 줄 수)는 웹에 옮겨 적었다. `EnhancementView.axaml`, `HistoryModel.cs`, `HistoryView.axaml`, `CharacterModel.cs` 에 적힌 문구는 웹 시험이 견준다. 바꾸면 여기에 적어 달라.
 - **스킬 탭을 웹에 옮겨 적었다:** 고르기와 검색(`SkillsModel` 의 `Rebuild`, `Update`, `Matches`)은 웹 시험이 파일이 바뀐 것만 알리고, 규칙이 같은지는 가리지 못한다. 묶음 이름은 Core 의 `SkillTitles` 를 함께 쓴다.
@@ -103,6 +103,8 @@
 장비 프리셋은 데스크톱처럼 셋을 견줘 보이려고 그대로 보낸다. 대신 장비 탭을 열 때만 받는다.
 
 **데스크톱 (앱 쪽)**
+
+웹과 맞춘 것(2027-01-01)은 지어낸 자료의 시험과 그림으로만 봤다. 실제 키로는 아직 보지 않았고 릴리스하지 않았다.
 
 키 없이 닉네임으로 보는 길을 넣었다(2027-01-01). 지어낸 응답으로 시험하고 화면을 봤다. 서버 쪽은 배포했다(2027-01-01). 배포한 주소가 앱의 머리글이 있는 요청(소식)은 받고, 없거나 다른 사이트의 것이면 403, 표에 없는 경로면 404 로 막는 것을 봤다. 앱을 띄워 배포한 서버로 캐릭터를 찾아 보지는 않았고, 앱은 아직 릴리스하지 않았다.
 

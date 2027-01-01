@@ -8,10 +8,10 @@
     <!-- 좁으면 고르는 버튼이 아랫줄로 넘어가고, 그래도 모자라면 줄을 바꾼다. -->
     <WrapPanel ItemSpacing="12" LineSpacing="8" Margin="0,16,0,0">
       <Grid Width="240" ColumnDefinitions="*,Auto">
-        <TextBox Text="{Binding Query, Mode=TwoWay}" PlaceholderText="스킬 이름·효과 검색" />
+        <TextBox x:Name="SearchBox" Text="{Binding Query, Mode=TwoWay}" PlaceholderText="스킬 이름·효과 검색" />
         <Button Grid.Column="1" Content="지우기" Margin="4,0,0,0" Padding="8,4" FontSize="11"
                 IsVisible="{Binding HasClearQuery}"
-                Command="{Binding ClearQueryCommand}" />
+                Click="OnClearQuery" />
       </Grid>
       <ItemsControl ItemsSource="{Binding FilterChips}" VerticalAlignment="Center">
         <ItemsControl.ItemsPanel>

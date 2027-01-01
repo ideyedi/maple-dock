@@ -23,6 +23,9 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
     /// <summary>서버 데이터는 평균 15분 뒤에 반영된다. 그 안에 다시 불러도 같은 값이 온다.</summary>
     public static readonly TimeSpan UpdateInterval = TimeSpan.FromMinutes(15);
 
+    /// <summary>받은 지 이만큼은 다시 부르지 않는다. 키 없이 볼 때는 우리 서버가 받은 것을 두는 10분이 지나면 새로 받을 수 있다.</summary>
+    public static TimeSpan IntervalOf(OpenApiClient client) => client.IsKeyless ? TimeSpan.FromMinutes(10) : UpdateInterval;
+
     private readonly Lock gate = new();
     private readonly Dictionary<(string Ocid, string Resource, GameDate Date), Task> loading = [];
 
@@ -258,7 +261,7 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
         var at = now ?? DateTimeOffset.UtcNow;
         if (await store.LatestFetchDateAsync(resource, ocid).ConfigureAwait(false) is { } fetchedAt
             // 앞선 시계로 받은 것은 앞날의 시각으로 남는다. 시계를 바로잡은 뒤에도 막히지 않게 양쪽으로 잰다.
-            && (at - fetchedAt).Duration() < UpdateInterval
+            && (at - fetchedAt).Duration() < IntervalOf(client)
             && !(resetsDaily && GameDate.Containing(fetchedAt) != GameDate.Containing(at))) return false;
         await RefreshAsync(resource, ocid, cancellation, keepsContent: keepsContent).ConfigureAwait(false);
         return true;

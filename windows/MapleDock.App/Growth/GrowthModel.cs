@@ -31,11 +31,12 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
     public partial BackfillPlan? Plan { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(WaitGuide))]
     public partial bool IsLoading { get; private set; } = true;
 
+    /// <summary>저장된 기록을 읽지 못한 까닭. 캐릭터 화면 위의 알림에 적는다.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(WaitGuide))]
     public partial string? Error { get; private set; }
 
     [ObservableProperty]
@@ -74,21 +75,30 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
     public partial bool ShowsStartButton { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(WaitGuide))]
     public partial bool HasRecords { get; private set; }
 
     [ObservableProperty]
     public partial bool HasGrowth { get; private set; }
 
     /// <summary>
-    /// 빈 화면 안내를 보인다. 읽지 못한 것은 없는 것과 달라 오류만 보이고,
+    /// 빈 화면 안내를 보인다. 읽지 못한 것은 없는 것과 달라 따로 알리고,
     /// 채우는 동안에는 채우기 버튼이 없으니 그것을 누르라고 하지 않는다.
     /// </summary>
     public bool IsEmpty => !IsLoading && Error is null && !HasRecords && !IsBackfillingThis && !IsBackfillingOther;
 
     /// <summary>저장된 기록에서 보일 값을 다시 뽑는 중이다. 끝나면 차트가 나온다.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WaitGuide))]
     public partial bool IsRebuilding { get; private set; }
+
+    /// <summary>처음 읽는 중이거나 읽지 못해 보일 것이 없을 때의 안내.</summary>
+    public Guide? WaitGuide => IsRebuilding ? null
+        : Error is not null ? HasRecords ? null : Guide.Failed("정보를 불러오지 못했습니다", RetryCommand)
+        : IsLoading ? new Guide("정보를 불러오는 중") : null;
+
+    [RelayCommand]
+    private Task Retry() => LoadAsync();
 
     public Guide EmptyGuide { get; } = new("저장된 과거 기록이 없습니다", "위의 기록 채우기를 누르면 어제까지의 기록을 받아 옵니다.", GuideArt.History);
 
@@ -175,6 +185,16 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
         access.PropertyChanged -= OnAccessChanged;
     }
 
+    /// <summary>Dispose 로 떼어 둔 것을 다시 듣는다. 그사이 달라진 것은 LoadAsync 가 읽는다.</summary>
+    public void Resume()
+    {
+        Dispose();
+        runner.PropertyChanged += OnRunnerChanged;
+        access.PropertyChanged += OnAccessChanged;
+        SyncRunnerState();
+        UpdateNotice();
+    }
+
     private GameDate LastDay => GameDate.LatestRecorded(DateTimeOffset.UtcNow);
     private GameDate FirstDay => Range.FirstDay(LastDay, earliest);
 
@@ -242,7 +262,7 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
     private void UpdateNotice()
     {
         // 기록 탭에서 하루만 받은 결과는 그 탭에 적는다.
-        Notice = Error ?? (runner.Notice is { } notice && notice.Ocid == ocid && notice.OnlyDay == Plan?.OnlyDay ? notice.Text : null);
+        Notice = runner.Notice is { } notice && notice.Ocid == ocid && notice.OnlyDay == Plan?.OnlyDay ? notice.Text : null;
     }
 
     private void SyncRunnerState()
@@ -287,9 +307,10 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
             else
             {
                 // 빈 날을 채우다 전투력이 달라진 날이 나오면 그날의 심볼·HEXA 도 받으므로 더 들 수 있다.
-                StatusText = plan.Days.Count > 0
+                StatusText = (plan.Days.Count > 0
                     ? $"빈 날 {plan.Days.Count}일, 호출 {plan.CallCount}건 이상"
-                    : $"심볼·HEXA 기록이 없는 날 {plan.DetailDays}일, 호출 {plan.CallCount}건";
+                    : $"심볼·HEXA 기록이 없는 날 {plan.DetailDays}일, 호출 {plan.CallCount}건")
+                    + (access.Client is null ? "" : LimitText.For(access.LeftToday, plan));
                 ShowsStartButton = true;
                 CanStartBackfill = access.Client is not null;
             }

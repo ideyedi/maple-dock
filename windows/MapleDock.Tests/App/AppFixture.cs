@@ -167,6 +167,10 @@ internal static class Server
     /// <summary>시험 자료로 답한다. 닉네임으로 찾으면 언제나 `ocid-9` 다.</summary>
     public static StubTransport Fixtures() => new(Answer);
 
+    /// <summary>시험 자료에 없는 탭은 화면을 뜰 때 쓰는 지어낸 값으로 답한다.</summary>
+    public static (int, string) AnswerAll(Uri address) =>
+        address.Resource() is not ("basic" or "stat" or "item-equipment") && ScreenCaptures.Sample(address) is { } body ? (200, body) : Answer(address);
+
     public static (int, string) Answer(Uri address) => (200, address.AbsolutePath.Split("v1/")[1] switch
     {
         "character/list" => """

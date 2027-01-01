@@ -18,6 +18,9 @@ public sealed record CallLimits
 
     public int PerSecond { get; }
     public int PerDay { get; }
+
+    /// <summary>한꺼번에 많이 부르는 일이 하루에 쓸 수 있는 횟수. 바로 볼 때 쓸 몫을 남긴다.</summary>
+    public int BackgroundPerDay => PerDay - Math.Min(30, PerDay / 10);
 }
 
 /// <summary>호출의 급한 정도.</summary>
@@ -89,8 +92,7 @@ public sealed class CallLimiter(CallLimits limits, ICallUsageStore usageStore, T
         {
             var usage = UsageToday();
             var count = CountOf(usage);
-            var reserved = priority == CallPriority.Background ? Math.Min(30, limits.PerDay / 10) : 0;
-            if (count >= limits.PerDay - reserved) throw new OpenApiException(OpenApiFailure.DailyLimitReached);
+            if (count >= (priority == CallPriority.Background ? limits.BackgroundPerDay : limits.PerDay)) throw new OpenApiException(OpenApiFailure.DailyLimitReached);
             usageStore.Save(label is null
                 ? usage with { Count = count + 1 }
                 : usage with { Count = 0, ByKey = new Dictionary<string, int>(usage.ByKey) { [label] = count + 1 } });

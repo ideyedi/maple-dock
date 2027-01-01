@@ -1,4 +1,4 @@
-import { callNexon, callRoute, canLookUp, dropKey, hasKey, isUsable, labelOfKey, messageOf, notLoaded, rememberKey, removeKey, saveKey } from "./nexon.js";
+import { callNexon, callRoute, canLookUp, dropKey, hasKey, isUsable, labelOfKey, messageOf, notLoaded, rememberKey, removeKey, saveKey, usedToday } from "./nexon.js";
 import * as picker from "./picker.js";
 
 const element = id => document.getElementById(id);
@@ -31,8 +31,10 @@ let syncing;
 let emptyScreen = "key-setup";
 /** 마지막으로 열기 시작한 캐릭터. 다시 찾는 사이에 다른 것을 열었는지 견준다. */
 let opening;
-/** 키 창을 띄운 버튼. */
+/** 키 창을 띄운 버튼. 키를 바꾸는 중이면 없다. */
 let asking;
+/** 키 창에서 확인하는 중인 새 키. { putBack, closing } */
+let changing;
 /** 키나 저장한 것을 지운 것을 다른 창과 알리는 통로. 막힌 브라우저에는 없다. */
 let removals;
 
@@ -40,7 +42,7 @@ let removals;
 document.fonts.add(new FontFace("Maplestory", `url("${document.body.dataset.font}")`, { weight: "700", display: "swap" }));
 
 /** 목록을 처음부터 놓는가. 키가 거절된 뒤에는 첫 화면 뒤에 추가한 캐릭터가 놓여 있어도, 첫 화면의 버튼으로 넣은 키면 처음부터다. */
-const isStarting = () => picker.isEmpty() || keyDialog.open && asking.id === "open-key";
+const isStarting = () => picker.isEmpty() || keyDialog.open && asking?.id === "open-key";
 
 /** 내 키가 있어야 쓰는 도구를 키 없이 여는가. 제목과 키를 넣으라는 안내만 보인다. */
 const isLocked = name => toolScreens[name]?.needsKey && callRoute() === "lookup";
@@ -353,6 +355,8 @@ function forgetKey() {
 
 /** 넥슨이 키를 거절했을 때. 키 없이도 볼 수 있으면 첫 화면에 키 창을 띄워 까닭을 적고, 추가한 캐릭터를 다시 놓아 키를 넣지 않고 돌아갈 수 있게 한다. 키 창에서 넣은 키면 보던 화면은 둔다. */
 function rejectKey(reason) {
+    // 바꿀 키를 확인하는 동안의 거절은 changeKey 가 알린다.
+    if (isChangingKey()) return;
     const isChecking = keyDialog.open;
     if (isChecking) {
         removeKey();
@@ -434,13 +438,14 @@ function watchKeyForm(id, onSaved) {
         event.preventDefault();
         if (button.ariaDisabled) return;
         error.textContent = "";
+        let putBack;
         try {
-            saveKey(input.value);
+            putBack = saveKey(input.value);
         } catch (failure) {
             tell(messageOf(failure));
             return;
         }
-        onSaved();
+        onSaved(putBack);
     });
     const clear = () => {
         input.value = "";
@@ -457,7 +462,11 @@ const setupForm = watchKeyForm("key", () => {
 });
 
 /** 확인하는 동안에는 칸을 비우지 않는다. 비우면 저장 버튼이 꺼져 누른 자리를 잃는다. 창이 닫히거나 키가 거절되면 비운다. */
-const dialogForm = watchKeyForm("dialog-key", async () => {
+const dialogForm = watchKeyForm("dialog-key", async putBack => {
+    if (isChangingKey()) {
+        changeKey(putBack);
+        return;
+    }
     const isFirst = isStarting(), { button } = dialogForm, title = button.textContent;
     button.ariaDisabled = "true";
     button.textContent = "확인하는 중";
@@ -479,17 +488,53 @@ const dialogForm = watchKeyForm("dialog-key", async () => {
     else if (isFilled) showFilled(isFirst);
 });
 
+const isChangingKey = () => keyDialog.open && keyDialog.classList.contains("changing");
+
+/** 새 키를 넥슨이 받아 주면 기억하고 화면을 새로 연다. 앞의 키로 받아 둔 것이 섞이지 않고, 이 브라우저에 저장한 것은 남는다. 아니면 앞의 키를 그대로 쓴다. */
+async function changeKey(putBack) {
+    const { button } = dialogForm, title = button.textContent, mine = changing = { putBack, closing: new AbortController() };
+    button.ariaDisabled = "true";
+    button.textContent = "확인하는 중";
+    try {
+        await callNexon("character/list", mine.closing.signal);
+        if (changing !== mine) return;
+        rememberKey();
+        location.reload();
+    } catch (error) {
+        if (changing !== mine) return;
+        changing = undefined;
+        putBack();
+        dialogForm.tell(messageOf(error));
+    } finally {
+        if (changing !== mine) {
+            button.ariaDisabled = null;
+            button.textContent = title;
+        }
+    }
+}
+
 /** 확인하던 중에 창을 닫았으면 넣은 키를 쓰지 않는다. */
 function dropUnchecked() {
+    if (changing) {
+        const { putBack, closing } = changing;
+        changing = undefined;
+        putBack();
+        closing.abort();
+        return;
+    }
     if (!asking || !hasKey()) return;
     stopSyncing();
     dropKey();
     placeAdded();
 }
 
-/** 키 창을 띄운다. 닫으면 브라우저가 초점을 누른 버튼으로 되돌린다. Safari 는 눌러도 초점을 주지 않아 먼저 옮긴다. */
+/** 키 창을 띄운다. 키가 있으면 바꾸는 창이다. 닫으면 브라우저가 초점을 누른 버튼으로 되돌린다. Safari 는 눌러도 초점을 주지 않아 먼저 옮긴다. */
 function askForKey(button) {
-    asking = button;
+    const isChange = hasKey();
+    asking = isChange ? undefined : button;
+    keyDialog.classList.toggle("changing", isChange);
+    element("key-dialog-title").textContent = isChange ? "API 키 바꾸기" : "내 API 키 넣기";
+    if (isChange) labelOfKey().then(() => element("calls-today").textContent = `지금 키로 오늘 이 브라우저에서 넥슨을 ${usedToday().toLocaleString("ko")}번 불렀습니다`);
     button.focus({ preventScroll: true });
     keyDialog.showModal();
     // 브라우저는 앞에서 밀어 둔 자리를 되살린다.
@@ -509,6 +554,7 @@ document.addEventListener("click", event => {
     event.stopPropagation();
     askForKey(button);
 }, { capture: true });
+element("change-key").addEventListener("click", ({ currentTarget }) => askForKey(currentTarget));
 element("close-key-dialog").addEventListener("click", () => keyDialog.close());
 keyDialog.addEventListener("close", () => {
     dialogForm.clear();

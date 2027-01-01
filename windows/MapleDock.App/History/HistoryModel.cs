@@ -46,15 +46,31 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool ChangedOnly { get; set; }
 
+    /// <summary>저장된 기록을 읽지 못한 까닭. 캐릭터 화면 위의 알림에 적는다.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WaitGuide))]
     public partial string? Error { get; private set; }
+
+    /// <summary>아직 한 번도 읽지 못했다.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WaitGuide))]
+    public partial bool IsLoading { get; private set; } = true;
 
     [ObservableProperty]
     public partial bool IsEmpty { get; private set; }
 
     /// <summary>저장된 기록에서 보일 값을 다시 뽑는 중이다. 끝나면 줄이 나온다.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WaitGuide))]
     public partial bool IsRebuilding { get; private set; }
+
+    /// <summary>처음 읽는 중이거나 읽지 못해 보일 것이 없을 때의 안내.</summary>
+    public Guide? WaitGuide => IsRebuilding ? null
+        : Error is not null ? Guide.Failed("정보를 불러오지 못했습니다", RetryCommand)
+        : IsLoading ? new Guide("정보를 불러오는 중") : null;
+
+    [RelayCommand]
+    private Task Retry() => LoadAsync();
 
     public Guide EmptyGuide { get; } = new("저장된 과거 기록이 없습니다", "성장 화면에서 기록 채우기를 누르면 날짜별 변화가 나옵니다.", GuideArt.History);
 
@@ -127,6 +143,7 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
             ApplyPreset();
             ApplyLacking(latest, current.Today);
             Error = null;
+            IsLoading = false;
             loaded = current;
         }
         catch (Exception error)
@@ -151,6 +168,14 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     public void OpenDay(GameDate date) => openDay(date);
 
     public void Dispose() => runner.PropertyChanged -= OnRunnerChanged;
+
+    /// <summary>Dispose 로 떼어 둔 것을 다시 듣는다. 그사이 달라진 것은 LoadAsync 가 읽는다.</summary>
+    public void Resume()
+    {
+        Dispose();
+        runner.PropertyChanged += OnRunnerChanged;
+        SyncLacking();
+    }
 
     partial void OnChangedOnlyChanged(bool value)
     {

@@ -28,7 +28,16 @@ public sealed partial class SkillsView : UserControl
         if (DataContext is SkillsModel model && sender is Button { Tag: Skill skill })
         {
             model.SelectCommand.Execute(skill);
+            // 앞의 스킬을 내려 읽었어도 새 설명은 처음부터 보인다.
+            DetailPane.Offset = default;
         }
+    }
+
+    /// <summary>누른 버튼이 사라지므로 초점을 검색칸에 둔다.</summary>
+    private void OnClearQuery(object? sender, RoutedEventArgs e)
+    {
+        (DataContext as SkillsModel)?.ClearQueryCommand.Execute(null);
+        SearchBox.Focus();
     }
 
     private void OnSelectGroup(object? sender, RoutedEventArgs e)

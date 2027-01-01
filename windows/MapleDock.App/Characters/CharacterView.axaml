@@ -120,6 +120,6 @@
     </ContentControl>
     <characters:ExperienceBar DockPanel.Dock="Bottom" DataContext="{Binding ActiveBasic}"
                               IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
-    <ContentControl Content="{Binding PageContent}" />
+    <ContentControl x:Name="PageHost" Content="{Binding PageContent}" ScrollViewer.ScrollChanged="OnScrolled" />
   </DockPanel>
 </UserControl>

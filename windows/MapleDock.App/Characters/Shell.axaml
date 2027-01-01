@@ -40,12 +40,13 @@
             </Grid>
           </Button>
 
-          <UniformGrid Rows="1" ColumnSpacing="8">
-            <Button Command="{Binding SyncCommand}" AutomationProperties.Name="불러오기" ToolTip.Tip="API 키의 계정에 있는 캐릭터를 불러옵니다"
+          <!-- 키 없이 볼 때는 글이 길어 위아래로 놓는다. -->
+          <UniformGrid Rows="{Binding ActionRows}" ColumnSpacing="8" RowSpacing="8">
+            <Button x:Name="SyncButton" Command="{Binding SyncCommand}" AutomationProperties.Name="{Binding SyncText}" ToolTip.Tip="{Binding SyncTip}"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <shared:LineIcon Data="{StaticResource DownloadIcon}" />
-                <TextBlock Text="불러오기" />
+                <TextBlock Text="{Binding SyncText}" />
               </StackPanel>
             </Button>
             <Button x:Name="AddButton" AutomationProperties.Name="추가" ToolTip.Tip="닉네임으로 캐릭터를 열거나 추가합니다"
@@ -59,7 +60,7 @@
                           <KeyBinding Gesture="Enter" Command="{Binding AddCommand}" />
                         </TextBox.KeyBindings>
                       </TextBox>
-                      <Button Grid.Column="1" Classes="primary" Content="추가" Command="{Binding AddCommand}" />
+                      <Button Grid.Column="1" Classes="primary" Content="{Binding AddText}" Command="{Binding AddCommand}" />
                     </Grid>
                     <TextBlock Classes="error" Text="{Binding Library.Error}"
                                IsVisible="{Binding Library.Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -89,7 +90,7 @@
           <HyperlinkButton x:Name="UpdateLink" Padding="0" Content="{Binding Update.AvailableText}" NavigateUri="{Binding Update.Available?.Page}"
                            IsVisible="{Binding Update.Available, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <TextBlock Classes="muted" FontSize="11" Text="Data based on NEXON Open API" />
-          <TextBlock Classes="muted" FontSize="11" Text="이미지 출처: 넥슨 메이플스토리" />
+          <TextBlock Classes="muted" FontSize="11" Text="이미지 출처: 넥슨 · 비공식 앱" />
         </StackPanel>
 
         <!-- 캐릭터가 아닌 화면은 목록 아래에 늘 보인다. 캐릭터가 많아도 내려 찾지 않는다. -->

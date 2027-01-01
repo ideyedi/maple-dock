@@ -25,12 +25,18 @@
     </Style>
     <!-- 숨긴 캐릭터도 글자와 버튼은 또렷하게 둔다. -->
     <Style Selector="ItemsControl#HiddenList Panel.picture, ItemsControl#HiddenList Image.world"><Setter Property="Opacity" Value="0.6" /></Style>
+    <!-- 올리거나 초점이 들어온 카드에만 보인다. 늘 두면 카드마다 글자가 하나씩 는다. -->
+    <Style Selector="Button.hide">
+      <Setter Property="Foreground" Value="{StaticResource SecondaryBrush}" />
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Grid.tile:pointerover Button.hide, Grid.tile:focus-within Button.hide"><Setter Property="Opacity" Value="1" /></Style>
     <Style Selector="Button.star"><Setter Property="Foreground" Value="{StaticResource MutedBrush}" /></Style>
     <Style Selector="Button.star.on"><Setter Property="Foreground" Value="{StaticResource StarBrush}" /></Style>
   </UserControl.Styles>
   <UserControl.DataTemplates>
     <DataTemplate DataType="characters:CharacterCard">
-      <Grid>
+      <Grid Classes="tile">
         <Grid.ContextMenu>
           <ContextMenu>
             <MenuItem Header="{Binding Item.FavoriteText}" Click="OnToggleFavorite" />
@@ -73,10 +79,25 @@
                             HorizontalAlignment="Left" VerticalAlignment="Top" ToolTip.Tip="{Binding Item.Character.World}"
                             IsVisible="{Binding Item.WorldImage, Converter={x:Static ObjectConverters.IsNotNull}}"
                             RenderOptions.BitmapInterpolationMode="None" />
+        <Button Classes="ghost hide" Tag="{Binding Item.Character.Ocid}" Content="{Binding Item.HideText}" FontSize="12" Padding="6,7" Margin="0,4,36,0"
+                HorizontalAlignment="Right" VerticalAlignment="Top" Click="OnToggleListed" AutomationProperties.Name="{Binding Item.HideName}" />
         <Button Classes="ghost star" Classes.on="{Binding Item.IsFavorite}" Tag="{Binding Item.Character.Ocid}" Content="{Binding StarGlyph}" FontSize="15" Padding="7,4" Margin="4"
                 HorizontalAlignment="Right" VerticalAlignment="Top" Click="OnToggleFavorite"
                 AutomationProperties.Name="{Binding Item.FavoriteName}" ToolTip.Tip="{Binding Item.FavoriteText}" />
       </Grid>
+    </DataTemplate>
+    <DataTemplate DataType="characters:KeyCard">
+      <Button x:Name="KeyCardButton" Classes="card" Command="{Binding AskKeyCommand}" AutomationProperties.Name="내 캐릭터 모두 보기, API 키 넣기">
+        <StackPanel>
+          <Panel Height="120">
+            <Image Source="{Binding Image}" Width="112" VerticalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality" />
+          </Panel>
+          <StackPanel Margin="12,4,12,10" Spacing="2">
+            <TextBlock Text="내 캐릭터 모두 보기" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="secondary" FontSize="12" Text="{x:Static shared:Guide.AskKeyText}" />
+          </StackPanel>
+        </StackPanel>
+      </Button>
     </DataTemplate>
   </UserControl.DataTemplates>
   <DockPanel>
@@ -92,12 +113,12 @@
     </StackPanel>
     <ScrollViewer x:Name="Scroller">
       <StackPanel x:Name="Body" Margin="16,0,16,16" Spacing="12">
-        <ItemsControl x:Name="CardList" ItemsSource="{Binding Cards}">
+        <ItemsControl x:Name="CardList" ItemsSource="{Binding Tiles}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid ColumnSpacing="12" RowSpacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         </ItemsControl>
         <!-- 펼치면 초점이 여기로 와, 다음 Tab 이 숨긴 캐릭터로 이어진다. -->
         <TextBlock x:Name="HiddenNote" Classes="muted" TextWrapping="Wrap" Margin="0,4,0,0" Focusable="True" IsTabStop="False"
-                   Text="직접 숨긴 캐릭터와 레벨 250 미만 캐릭터입니다. 카드의 우클릭 메뉴에서 다시 보이게 할 수 있습니다."
+                   Text="직접 숨긴 캐릭터와 레벨 250 미만 캐릭터입니다."
                    IsVisible="{Binding HiddenCards.Count}" />
         <ItemsControl x:Name="HiddenList" ItemsSource="{Binding HiddenCards}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid ColumnSpacing="12" RowSpacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>

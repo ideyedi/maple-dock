@@ -12,6 +12,8 @@ import { UNION, isUnion, trim } from "./union.js";
 const EXPIRING = ["item-equipment", "pet-equipment", "cashitem-equipment"];
 const HEXA = ["hexamatrix", "hexamatrix-stat"];
 const LOADOUT = ["hyper-stat", "ability", "set-effect"];
+/** 내 키가 있으면 개요를 그린 뒤에 이어 받는 것. 점검과 요약의 스타포스, 만료 탭의 배지에 쓴다. */
+const GEAR = ["item-equipment"];
 /**
  * 탭마다 쓰는 넥슨 응답. calls 는 그 탭이 받는 것(부르는 차례), optional 은 그 가운데 없어도 그리는 것,
  * extras 는 다른 탭에서 받아 두었으면 함께 보내는 것, dated 는 조회 시각을 셀 것(없으면 calls), past 는 지난 하루를 볼 때 받는 그날의 것, countsDays 는 만료까지 남은 날을 세는가, needsKey 는 내 키로만 받는 까닭이다.
@@ -19,7 +21,8 @@ const LOADOUT = ["hyper-stat", "ability", "set-effect"];
  */
 const PAGES = {
     overview: { calls: ["basic", "stat"], optional: ["stat"], extras: [...EXPIRING, "symbol-equipment", "hexamatrix", "scheduler"], past: ["basic", "stat"], countsDays: true },
-    equipment: { calls: ["item-equipment"], past: ["basic", "item-equipment"] },
+    // 새로고침하면 배너의 레벨과 경험치도 새로 받는다.
+    equipment: { calls: ["basic", "item-equipment"], dated: ["item-equipment"], past: ["basic", "item-equipment"] },
     // 껍데기에 드는 것이다. 스킬은 receiveSkills 가 받는다.
     skills: { calls: ["basic"], needsKey: "스킬은 캐릭터마다 넥슨을 열두 번 불러야 해 내 API 키로만 받습니다. 키를 넣으면 이 캐릭터의 스킬을 볼 수 있습니다." },
     symbols: { calls: ["symbol-equipment"] },
@@ -32,7 +35,7 @@ const PAGES = {
     scheduler: { calls: ["basic", "scheduler", "stat"], optional: ["stat"], extras: ["ability", "item-equipment"], dated: ["scheduler"] },
 };
 /** 닉네임으로 추가한 캐릭터의 일정 탭. 일정은 키를 발급받은 계정의 캐릭터만 와서 부르지 않고 보스컷만 본다. */
-const BOSS_CUT = { calls: ["basic", "stat"], optional: ["stat"], extras: ["ability", "item-equipment"] };
+const BOSS_CUT = { calls: ["basic", "stat"], optional: ["stat"], extras: ["ability", "item-equipment"], loading: "보스컷을 불러오는 중", empty: "아직 불러온 정보가 없습니다" };
 const pageOf = ({ isAdded }, page) => isAdded && page === "scheduler" ? BOSS_CUT : PAGES[page];
 /** 날짜별 기록을 쓰는 탭의 모듈. 첫 화면을 늦추지 않게 처음 열 때 받는다. */
 const MODULES = { growth: () => import("./growth.js"), history: () => import("./history.js") };
@@ -92,7 +95,7 @@ export function drawAhead({ ocid, label }, basic, signal) {
 /** 찾기가 끝났는데 다른 화면으로 가 열지 않았으면, 받지 못한 스탯을 버려 나중에 열 때 다시 부른다. */
 export const dropFailed = ocid => prepared.get(ocid)?.stat.catch(() => prepared.delete(ocid));
 
-/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. 처음 여는 캐릭터는 개요인데, 일정을 보다 열면 일정이다. isToBosses 면 일정을 보스가 보이는 자리로 연다. day 가 있으면 개요와 장비는 그날의 것을 보인다. received 는 주간 보스와 허수딜 기록에서 받은 응답이고, 더 새것이면 쓴다. 기본 정보는 닉네임으로 찾거나 카드의 그림을 채우면서 받은 것이고, 아직 없을 때만 쓴다. onDummy 는 도움말에서 허수딜 적기를 눌렀을 때 부른다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. onReceived 는 받기가 끝날 때마다 부른다. */
+/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. 처음 여는 캐릭터는 개요다. 일정을 보다 열면 앞서 본 캐릭터도 일정이다. isToBosses 면 일정을 보스가 보이는 자리로 연다. day 가 있으면 개요와 장비는 그날의 것을 보인다. received 는 주간 보스와 허수딜 기록에서 받은 응답이고, 더 새것이면 쓴다. 기본 정보는 닉네임으로 찾거나 카드의 그림을 채우면서 받은 것이고, 아직 없을 때만 쓴다. onDummy 는 도움말에서 허수딜 적기를 눌렀을 때 부른다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. onReceived 는 받기가 끝날 때마다 부른다. */
 export function open({ ocid, label, name, level, isAdded }, { page, day, isToBosses, received, onPage, onBasic, onReceived, onDummy, onRejectedKey }) {
     if (view?.ocid !== ocid || !matches(view, name, level)) {
         const first = firstPage();
@@ -103,6 +106,7 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
         if (seen.size === MAX_SEEN) seen.delete(seen.keys().next().value);
         view = {
             ...kept,
+            page: first === "scheduler" ? first : kept.page,
             ocid,
             closing: new AbortController(),
             fetching: new Set(),
@@ -231,6 +235,7 @@ function select(page) {
     if (gear) showGear(gear, view.picks);
     if (isPast(view)) fetchDay();
     else if (isBehind(view, page)) fetchPage(page);
+    else fetchGear(view, page);
     update();
     const at = isPast(view) ? undefined : view.scrolled[page];
     window.scrollTo(0, at?.top ?? 0);
@@ -329,6 +334,14 @@ const isBehind = (mine, page, how) => page === "skills"
     ? !mine.skills?.isComplete()
     : wantedOf(mine, page, how).length > 0 || isChanged(mine, page, mine.responses);
 
+/** 개요를 보고 있으면 장비를 뒤이어 받는다. 개요를 먼저 보이고, 장비가 오면 점검, 요약, 배지를 채운다. 키가 없으면 여럿이 나눠 쓰는 몫이라 장비 탭을 열 때만 받는다. */
+function fetchGear(mine, page, { isRefresh = false, calls } = {}) {
+    if (page !== "overview" || calls || isPast(mine) || !(page in mine.drawn) || callRoute() !== "own") return;
+    const has = mine.responses[GEAR[0]];
+    if (isRefresh ? isRecent(has?.time) : has) return;
+    fetchPage(page, { isRefresh, calls: GEAR });
+}
+
 /** 앞의 받기가 끝나기를 기다렸다가 받는다. 스킬은 껍데기까지만 차례를 쓴다. 다른 캐릭터로 옮겨 갔으면 늦게 온 것을 버린다. how 는 wantedOf 에 넘긴다. 유니온은 세팅 탭의 것과 따로 센다. */
 function fetchPage(page, how = {}) {
     // 내 키가 있어야 받는 탭은 키 없이 부르지 않는다. 날짜를 붙인 호출이 거절되면 없는 날로 저장된다.
@@ -338,7 +351,7 @@ function fetchPage(page, how = {}) {
         loadModule(mine, page, how);
         return;
     }
-    const work = how.calls === UNION ? "union" : page;
+    const work = how.calls === UNION ? "union" : how.calls === GEAR ? "gear" : page;
     if (mine.fetching.has(work)) return;
     mine.fetching.add(work);
     mine.error = mine.brief = undefined;
@@ -358,6 +371,7 @@ function fetchPage(page, how = {}) {
         } finally {
             mine.fetching.delete(work);
             if (mine === view) {
+                if (!mine.error && mine.page === page) fetchGear(mine, page, how);
                 update();
                 goToBosses();
                 mine.onReceived();
@@ -490,8 +504,7 @@ async function redraw(mine, page, responses, keepsSchedule, drawing) {
     // 앞서 받은 기본 정보는 이미 맞췄다. 다시 알리면 그 뒤에 불러온 목록의 새 레벨을 되돌린다.
     const isNewBasic = Object.values(mine.drawn).every(({ basic }) => basic !== responses.basic);
     mine.responses = responses;
-    mine.drawn[page] = inputsOf(mine, page, responses);
-    show(content);
+    place(mine, page, content, inputsOf(mine, page, responses));
     if (isNewBasic) matchBasic(mine, page);
     delete mine.redrawing[page];
     if (page !== "overview" && mine.drawn.overview && isChanged(mine, "overview", responses)) redrawBehind(mine, "overview");
@@ -525,14 +538,26 @@ async function redrawBehind(mine, page) {
     try {
         const content = await draw(mine, page, responses);
         if (mine !== view || redrawing[page] !== inputs) return;
-        mine.drawn[page] = inputs;
-        show(content);
+        place(mine, page, content, inputs);
         update();
     } catch {
         // 있던 화면을 둔다. 그 탭을 열면 다시 그린다.
     } finally {
         if (redrawing[page] === inputs) delete redrawing[page];
     }
+}
+
+/** 그린 것을 놓는다. 개요에 점검과 요약의 자료만 더 온 것이면 그 자리만 바꾼다. 통째로 바꾸면 열어 둔 도움말이 닫히고 그림을 다시 받는다. 허수딜 기록이 있으면 장비가 DPS 도 바꾼다. */
+function place(mine, page, content, inputs) {
+    const before = mine.drawn[page], [old, fresh] = [panel(page), content].map(part => part.querySelector(".diagnostics"));
+    mine.drawn[page] = inputs;
+    if (!old || !fresh || inputs.dummy || ["basic", "stat", "dummy"].some(name => before?.[name] !== inputs[name])) {
+        show(content);
+        return;
+    }
+    old.replaceWith(fresh);
+    panel(page).querySelector("[data-summary]").dataset.summary = content.querySelector("[data-summary]").dataset.summary;
+    if ("urgent" in content.dataset) mine.urgent = Number(content.dataset.urgent);
 }
 
 function show(content) {
@@ -609,7 +634,7 @@ function update() {
     panel("day").hidden = !past || !isDrawn;
     showUrgent(urgent);
     skills?.update(isFetching);
-    const { loading, empty } = tabs.find(tab => tab.dataset.page === page).dataset;
+    const { loading, empty } = { ...tabs.find(tab => tab.dataset.page === page).dataset, ...pageOf(view, page) };
     const time = isDrawn && !past ? fetchedAt(view, page) : undefined;
     const fetched = time ? fetchedText(time) : "", state = isFetching ? "불러오는 중" : fetched;
     if (isDrawn && !past) {
