@@ -31,11 +31,11 @@
                         </div>
                     </section>
                 }
+                @StatSection("적용 중인 HEXA 스탯", Stat?.ActiveCores, core => core.Title)
                 @if (Matrix?.Cores.Any(core => HexaSpending.NextOf(core) is not null) == true)
                 {
                     <label class="owned-fragments"><span>가진 조각</span><input class="field number" inputmode="numeric" maxlength="5" placeholder="0" autocomplete="off"><span class="secondary">적으면 올릴 수 있는 코어를 표시합니다</span></label>
                 }
-                @StatSection("적용 중인 HEXA 스탯", Stat?.ActiveCores, core => core.Title)
                 @foreach (var group in Matrix?.GroupCores() ?? [])
                 {
                     <section>
