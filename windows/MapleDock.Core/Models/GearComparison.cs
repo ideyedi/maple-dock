@@ -15,7 +15,7 @@ public sealed record ComparedSlot(string Slot, ComparedPiece Left, ComparedPiece
 public sealed record GearComparison(IReadOnlyList<string> Summaries, IReadOnlyList<ComparedSlot> Slots)
 {
     public const string Title = "부위별 장비";
-    public const string Basis = "별, 잠재능력과 에디셔널의 등급, 추가옵션만 비교합니다. 잠재능력의 줄이나 주문서는 보지 않고, 장비 레벨이 더 높은 쪽은 낮은 부위로 세지 않습니다.";
+    public const string Basis = "별, 특수 반지 레벨, 잠재능력과 에디셔널의 등급, 추가옵션만 비교합니다. 잠재능력의 줄과 주문서는 보지 않고, 장비 레벨이 더 높은 쪽은 낮은 부위로 세지 않습니다.";
 
     public const string Empty = "비어 있음";
 

@@ -29,7 +29,7 @@ public sealed record HexaGoal(int Level, ErdaAmount Cost)
 {
     public const string Title = "목표 레벨";
     public const string None = "목표 없음";
-    public const string Guide = "목표를 고르면 거기까지 드는 양을 더합니다. 아직 열지 않은 코어는 넣지 않습니다.";
+    public const string Guide = "목표를 고르면 거기까지 드는 양을 더합니다. 아래에 없는 코어와 이벤트 레벨은 세지 않습니다.";
 
     /// <summary>한꺼번에 고르는 목표. 드는 양이 크게 뛰는 레벨이다.</summary>
     public static IReadOnlyList<int> Milestones { get; } = [10, 20, 30];
