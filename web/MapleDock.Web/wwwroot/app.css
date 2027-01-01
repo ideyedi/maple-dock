@@ -172,11 +172,13 @@ body:not([data-ready]) #tools { visibility: hidden; }
 /* 그림 둘이 35KB 라 첫 화면에서는 받지 않는다. */
 [data-screen=key-setup] #tools img { display: none; }
 [data-screen=key-setup] #tools .row { padding-left: 8px; }
-#forget-confirm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 6px 20px; font-size: 12px; }
+/* 월드는 캐릭터를 고를 때만 쓴다. 늘 두면 도구가 밀려난다. */
+body:not([data-screen=picker]) #worlds { display: none; }
+#forget-confirm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 20px; font-size: 13px; }
 #forget-confirm p { grid-column: 1 / -1; }
 #library-error { padding: 8px 16px 0; font-size: 12px; }
 .error:empty { display: none; }
-footer { display: grid; gap: 3px; padding: 8px 16px 14px; color: var(--muted); font-size: 11px; }
+footer { display: grid; gap: 3px; margin-top: auto; padding: 8px 16px 14px; color: var(--muted); font-size: 11px; }
 
 /* 오른쪽 내용 */
 main { min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
@@ -217,11 +219,13 @@ main > *, .page, .page-content { min-width: 0; min-height: 0; }
 #key-dialog::backdrop { background: rgb(0 0 0 / .6); }
 #key-dialog h2 { font-size: 20px; }
 /* 키를 바꿀 때는 얻는 것 대신 오늘 부른 횟수를 보인다. */
-#key-dialog:not(.changing) #calls-today, .changing #key-gains { display: none; }
+#key-dialog:not(.changing) #calls-today, .changing #key-gains, #key-dialog:not(.settings) :is(#key-dialog-part, #forget-key) { display: none; }
+#key-dialog-part { margin-bottom: 8px; }
 #key-gains, #calls-today { margin: 8px 0 20px; }
 #key-gains { display: grid; gap: 4px; }
 #key-dialog .key-steps { margin-bottom: 16px; }
-.dialog-actions { display: flex; justify-content: end; margin-top: 20px; }
+.dialog-actions { display: flex; justify-content: end; gap: 8px; margin-top: 20px; }
+#forget-key { margin-right: auto; }
 
 /* 여러 화면이 함께 쓰는 모양 */
 #notice-box, #news-box, #weekly-boss-notice { flex: none; margin: 0 16px 8px; padding: 8px 20px; border-bottom: 1px solid var(--line); border-radius: 8px; background: var(--maple-soft); font-size: 13px; }
@@ -273,7 +277,7 @@ progress::-webkit-progress-value { background: var(--maple); }
 progress::-moz-progress-bar { background: var(--maple); }
 
 /* 도구의 화면 */
-#news, #weekly-boss, #enhancement, #listing, #dummy-damage { display: flex; flex-direction: column; container-type: inline-size; }
+#news, #weekly-boss, #enhancement, #compare, #listing, #dummy-damage { display: flex; flex-direction: column; container-type: inline-size; }
 #enhancement :is([data-part], [data-more], .usual, .from):empty:not([role=status], input) { display: none; }
 #enhancement .guide { margin: 24px auto; }
 .tool-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 16px 16px 0; }
@@ -397,9 +401,15 @@ a.news-row:focus-visible { outline-offset: -2px; }
     #worlds .row-icon { width: auto; padding: 0 0 0 6px; }
     #worlds .row-title { padding-left: 6px; }
     /* 키 화면에서도 키 없이 보던 캐릭터가 있으면 돌아갈 길을 남긴다. */
-    body:not([data-screen=picker]) #worlds, [data-screen=key-setup] .top:has(> #switcher[hidden]) { display: none; }
+    [data-screen=key-setup] .top:has(> #switcher[hidden]) { display: none; }
     main { flex: 1; }
-    #tools { order: 1; }
+    /* 도구는 위의 버튼을 누르면 그 아래에 펼쳐진다. 버튼이 없는 첫 화면에서는 맨 아래에 늘 보인다. */
+    #tools { order: -1; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+    body:not(.tools-open, [data-screen=key-setup]:has(#switcher[hidden])) #tools { display: none; }
+    [data-screen=key-setup]:has(#switcher[hidden]) #tools { order: 1; border: 0; }
+    #tools .heading { display: none; }
+    #tools .row { height: 40px; }
+    #to-tools[aria-expanded=true] { background: var(--button-background-pressed); }
     #tools, footer { background: var(--sidebar); }
     #library-error { order: -1; padding: 0 16px 8px; background: var(--sidebar); }
     .top { order: -2; }

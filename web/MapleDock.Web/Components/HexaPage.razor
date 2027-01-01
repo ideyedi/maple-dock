@@ -31,6 +31,10 @@
                         </div>
                     </section>
                 }
+                @if (Matrix?.Cores.Any(core => HexaSpending.NextOf(core) is not null) == true)
+                {
+                    <label class="owned-fragments"><span>가진 조각</span><input class="field number" inputmode="numeric" maxlength="5" placeholder="0" autocomplete="off"><span class="secondary">적으면 올릴 수 있는 코어를 표시합니다</span></label>
+                }
                 @StatSection("적용 중인 HEXA 스탯", Stat?.ActiveCores, core => core.Title)
                 @foreach (var group in Matrix?.GroupCores() ?? [])
                 {
@@ -39,12 +43,17 @@
                         <ul class="tile-list">
                             @foreach (var core in group.Cores)
                             {
-                                <li class="panel tile">
+                                var next = HexaSpending.NextOf(core);
+                                <li class="panel tile" data-fragments="@next?.Cost.Fragments">
                                     <div class="tile-line tile-head">
                                         <span class="tile-name" title="@core.Name">@core.Name</span>
                                         <span class="tile-level number @(core.IsMaxed ? "maxed" : null)">@core.LevelText</span>
                                     </div>
                                     <Gauge Value="core.Progress" IsMaxed="core.IsMaxed" />
+                                    @if (next is not null)
+                                    {
+                                        <p class="next-level secondary number">@next.Text<strong class="gain" hidden>올릴 수 있음</strong></p>
+                                    }
                                 </li>
                             }
                         </ul>

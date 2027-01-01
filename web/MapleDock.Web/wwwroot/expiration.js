@@ -23,12 +23,12 @@ export function watchKinds(content, picks) {
     }
 }
 
-/** 만료 탭의 배지. count 는 만료됐거나 7일 안에 끝나는 수이고, 0 이면 배지를 숨긴다. */
+/** 장비 탭과 그 아래 만료의 배지. count 는 만료됐거나 7일 안에 끝나는 수이고, 0 이면 배지를 숨긴다. */
 export function showUrgent(count) {
-    const tab = document.getElementById("tab-expiration");
-    const badge = tab.querySelector(".badge");
-    badge.hidden = count === 0;
-    badge.textContent = count;
-    tab.ariaLabel = count === 0 ? null : `${tab.querySelector(".tab-name").textContent}, 곧 만료 ${count}건`;
+    for (const badge of document.querySelectorAll("#character [role=tab] .badge")) {
+        badge.hidden = count === 0;
+        badge.textContent = count;
+        badge.parentElement.ariaLabel = count === 0 ? null : `${badge.previousElementSibling.textContent}, 곧 만료 ${count}건`;
+    }
     fitTabs();
 }

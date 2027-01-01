@@ -541,10 +541,10 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
 
     /// <summary>키 없이 쓰는 도구는 넥슨을 부르지 않는 것뿐이다. 도구를 더할 때 잘못 붙이면 여기서 드러난다.</summary>
     [Fact]
-    public async Task 키_없이는_매물_계산과_옥션만_쓴다()
+    public async Task 키_없이는_매물_계산만_쓴다()
     {
         var html = await client.GetStringAsync("/", Cancellation);
-        Assert.Equal(["open-listing", "open-auction"], Values(html, "<(?:button|a)[^>]* id=\"([^\"]*)\"[^>]* data-keyless"));
+        Assert.Equal(["open-listing"], Values(html, "<(?:button|a)[^>]* id=\"([^\"]*)\"[^>]* data-keyless"));
     }
 
     /// <summary>키를 넣을지 정하는 데 필요한 말은 접힌 곳에 들어가면 안 된다.</summary>
@@ -590,7 +590,7 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     {
         var html = await client.GetStringAsync("/", Cancellation) + (await Post("overview", Responses(("stat", Fixture("stat"))))).Text;
         var addresses = Values(html, "(?:src|href|data-font|data-style)=\"([^\":]+[.](?:webp|png|ttf|css|svg|ico))\"");
-        Assert.Equal(["app", "auction", "character", "enhancement", "equipment", "expiration", "growth", "hexa", "history", "icon", "loadout", "maplestory-bold", "news", "offline", "overview", "scheduler", "skills", "symbols", "thief", "touch-icon", "weekly-boss"],
+        Assert.Equal(["app", "character", "enhancement", "equipment", "growth", "history", "icon", "loadout", "maplestory-bold", "news", "offline", "overview", "scheduler", "settings", "skills", "thief", "touch-icon", "weekly-boss"],
             addresses.Select(address => Path.GetFileName(address).Split('.')[0]).Distinct().Order(StringComparer.Ordinal));
         foreach (var address in addresses)
         {
@@ -607,8 +607,8 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.Equal(["app"], Values(home, "rel=\"(?:stylesheet|preload)\" href=\"([^.\"]*)"));
         Assert.StartsWith("character.", Assert.Single(Values(home, "data-style=\"([^\"]*)\"")));
 
-        var needsList = "<section id=\"(?:character|weekly-boss|dummy-damage)\"(?s:.*?)(?=<section id=\"(?:news|listing|enhancement)\")";
-        Assert.Equal(3, Regex.Count(home, needsList));
+        var needsList = "<section id=\"(?:character|weekly-boss|compare|dummy-damage)\"(?s:.*?)(?=<section id=\"(?:news|listing|enhancement|dummy-damage)\")";
+        Assert.Equal(4, Regex.Count(home, needsList));
         var html = Regex.Replace(home, needsList, "") + await client.GetStringAsync("/notices", Cancellation)
             + (await Post("news", """{"notice":{"notice":[{"title":"시험","url":"https://maplestory.nexon.com/News/1","date":"2026-01-02T10:00+09:00"}]}}""")).Text
             + (await Post("listing", """{"main":"dex","stat":60}""")).Text;

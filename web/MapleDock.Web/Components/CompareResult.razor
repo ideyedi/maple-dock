@@ -1,0 +1,35 @@
+@* 높은 쪽은 굵게 하고, 굵기를 보지 못하는 사람에게는 글로 알린다. *@
+<div class="compare-result">
+    @if (Comparison.Headline is { } headline)
+    {
+        <p class="compare-headline" role="status">@headline</p>
+    }
+    @foreach (var section in Comparison.Sections)
+    {
+        <table class="panel compare-table">
+            <caption>@section.Title</caption>
+            <thead class="secondary"><tr><th scope="col">@Left</th><td></td><th scope="col">@Right</th></tr></thead>
+            <tbody>
+                @foreach (var row in section.Rows)
+                {
+                    <tr>@Cell(row.Left, row.Lead == ComparedLead.Left)<th scope="row" class="secondary">@row.Label</th>@Cell(row.Right, row.Lead == ComparedLead.Right)</tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required CharacterComparison Comparison { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string Left { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string Right { get; set; }
+
+    private static RenderFragment Cell(string text, bool isHigher) => isHigher
+        ? @<td class="number higher">@text<span class="visually-hidden"> (더 높음)</span></td>
+        : @<td class="number">@text</td>;
+}
