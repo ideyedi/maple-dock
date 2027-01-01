@@ -25,6 +25,11 @@
           <TextBlock Classes="secondary" FontSize="12" Text="{Binding DifferenceText}" />
         </StackPanel>
 
+        <StackPanel Spacing="2" IsVisible="{Binding SetsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock FontWeight="SemiBold" Text="{Binding SetsText}" TextWrapping="Wrap" />
+          <TextBlock Classes="secondary" FontSize="12" Text="{Binding SetsNote}" />
+        </StackPanel>
+
         <!-- 고른 칸의 테두리가 칸 밖으로 3 나오므로 그만큼 비워 둔다. -->
         <ItemsControl ItemsSource="{Binding Slots}" Margin="3" HorizontalAlignment="Left">
           <ItemsControl.ItemsPanel>

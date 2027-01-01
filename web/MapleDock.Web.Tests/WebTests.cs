@@ -202,6 +202,18 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     }
 
     [Fact]
+    public async Task 프리셋마다_맞춘_세트를_적는다()
+    {
+        var text = await Equipment(Gear(1,
+            [("모자", "앱솔랩스 모자", ""), ("장갑", "앱솔랩스 장갑", ""), ("벨트", "몽환의 벨트", ""), ("펜던트", "고통의 근원", ""), ("눈장식", "마력이 깃든 안대", "")],
+            [("모자", "가", "")],
+            []));
+        Assert.Equal(["칠흑 3세트 · 앱솔랩스 2세트", "맞춘 세트가 없습니다."],
+            Values(text, "class=\"sets\">([^<]*)<").Select(sets => System.Net.WebUtility.HtmlDecode(sets).Replace('\u00A0', ' ')));
+        Assert.Equal(2, Regex.Count(text, "이벤트 세트는 빼고 셌습니다."));
+    }
+
+    [Fact]
     public async Task 한벌옷을_입으면_하의_자리가_비었다고_하지_않는다()
     {
         var text = await Equipment(Gear(1, [("상의", "가", "")], [("상의", "나", "")]).Replace("\"부위\",\"item_name\":\"가\"", "\"한벌옷\",\"item_name\":\"가\""));

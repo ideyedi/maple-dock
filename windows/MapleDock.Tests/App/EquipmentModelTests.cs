@@ -26,6 +26,8 @@ public class EquipmentModelTests
             [("1 적용 중", "시험 무기", "★22", "레전드리"), ("2", "시험 무기", "★22", "레전드리"), ("3", "시험 무기", "★22", "레전드리")],
             model.Comparisons.Select(row => (row.Label, row.Name, row.StarforceText, row.Grade)));
 
+        Assert.Equal(("맞춘 세트가 없습니다.", "이벤트 세트는 빼고 셌습니다."), (model.SetsText, model.SetsNote));
+
         // 잠재능력의 줄, 스타포스, 있고 없음이 다르면 다른 장비다.
         model.SelectPresetCommand.Execute(2);
         Assert.Equal("프리셋 1과 다른 자리 4곳을 점으로 표시했습니다.", model.DifferenceText);
@@ -41,6 +43,21 @@ public class EquipmentModelTests
         Assert.Equal("벨트 자리가 비어 있습니다.", model.EmptyDetailText);
         Assert.Equal(["비어 있음", "벨트", "비어 있음"], model.Comparisons.Select(row => row.Name));
         Assert.All(model.Comparisons, row => Assert.False(row.HasStarforce || row.HasGrade));
+    }
+
+    [Fact]
+    public void 고른_프리셋의_세트를_적는다()
+    {
+        var model = new EquipmentModel(Read("""
+            {"preset_no":2,"item_equipment":[],
+             "item_equipment_preset_1":[{"item_equipment_slot":"모자","item_name":"앱솔랩스 모자"},{"item_equipment_slot":"장갑","item_name":"앱솔랩스 장갑"}],
+             "item_equipment_preset_2":[{"item_equipment_slot":"벨트","item_name":"몽환의 벨트"},{"item_equipment_slot":"펜던트","item_name":"고통의 근원"}]}
+            """));
+        Assert.Equal("칠흑\u00A02세트", model.SetsText);
+        model.SelectPresetCommand.Execute(1);
+        Assert.Equal("앱솔랩스\u00A02세트", model.SetsText);
+        model.SelectPresetCommand.Execute(3);
+        Assert.Equal(("", ""), (model.SetsText, model.SetsNote));
     }
 
     /// <summary>장비 프리셋은 2024-01-19 에 생겼다. 그 전의 응답에서 프리셋이 어떤 모양으로 비어 오는지는 보지 못했다.</summary>

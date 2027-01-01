@@ -41,6 +41,16 @@ public sealed record ItemEquipment(
         return differing == 0 ? $"프리셋 {active}과 같습니다." : $"프리셋 {active}과 다른 자리 {differing}곳을 점으로 표시했습니다.";
     }
 
+    /// <summary>그 프리셋에서 맞춘 세트. 장비가 없는 프리셋이면 빈칸.</summary>
+    public string SetsText(int number) => Preset(number) is not { Count: > 0 } items ? ""
+        : GearSets.Of(items) is { Count: > 0 } sets ? string.Join(" · ", sets.Select(set => set.Text))
+        : "맞춘 세트가 없습니다.";
+
+    /// <summary>세트를 셀 때 뺀 것. 장비가 없는 프리셋이면 빈칸.</summary>
+    public string SetsNote(int number) => Preset(number) is not { Count: > 0 } items ? ""
+        : GearSets.HasZeroWeapon(items) ? "제로 무기와 이벤트 세트는 빼고 셌습니다."
+        : "이벤트 세트는 빼고 셌습니다.";
+
     /// <summary>장비가 오지 않은 자리를 덮은 것. 한벌옷은 상의 자리로만 오고 하의 자리까지 차지한다. 그저 비었으면 null.</summary>
     public static string? Cover(IReadOnlyList<EquippedItem> items, string? slot) =>
         slot == "하의" && items.Any(item => item.Part == Overall) ? Overall : null;

@@ -634,6 +634,15 @@ public class ScreenCaptures : StoreTests
         weapon["soul_potential_option_1"] = "공격력 +9%";
         weapon["soul_potential_option_2"] = "보스 몬스터 데미지 +20%";
         weapon["item_exceptional_option"] = JsonNode.Parse("""{"str":"15","dex":"15","int":"15","luk":"15","max_hp":"750","max_mp":"750","attack_power":"10","magic_power":"10","exceptional_upgrade":1}""");
+        // 프리셋마다 다른 세트를 맞춘다.
+        (int Preset, string Slot, string Name)[] sets =
+        [
+            (1, "모자", "에테르넬 시프반다나"), (1, "상의", "에테르넬 시프셔츠"), (1, "하의", "에테르넬 시프팬츠"), (1, "무기", "제네시스 가즈"),
+            (1, "신발", "아케인셰이드 시프슈즈"), (1, "장갑", "아케인셰이드 시프글러브"), (1, "망토", "아케인셰이드 시프케이프"), (1, "어깨장식", "아케인셰이드 시프숄더"),
+            (1, "눈장식", "마력이 깃든 안대"), (1, "벨트", "몽환의 벨트"), (1, "귀고리", "에스텔라 이어링"), (1, "얼굴장식", "트와일라이트 마크"),
+            (2, "모자", "앱솔랩스 시프캡"), (2, "장갑", "앱솔랩스 시프글러브"),
+        ];
+        foreach (var (preset, slot, name) in sets) gear[$"item_equipment_preset_{preset}"]!.AsArray().First(item => (string?)item!["item_equipment_slot"] == slot)!["item_name"] = name;
         return gear.ToJsonString(new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
     }
 

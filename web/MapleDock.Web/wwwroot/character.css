@@ -152,6 +152,8 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .gear > :last-child { padding-left: 0; }
 .preset { display: grid; gap: 12px; }
 .difference { margin-top: -4px; font-size: 12px; }
+.sets { font-weight: 600; word-break: keep-all; }
+.sets span { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; }
 /* 고른 칸의 테두리가 칸 밖으로 3 나오므로 그만큼 비워 둔다. */
 .slots { display: grid; grid-template-columns: repeat(5, minmax(0, 58px)); gap: 6px; margin: 3px; }
 /* 테두리 1.5. 데스크톱은 화면의 점에 맞춰 반올림하지만 브라우저는 버려, 배율이 낮으면 2 로 적어야 같은 굵기가 나온다. */

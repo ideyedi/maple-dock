@@ -27,6 +27,12 @@ internal sealed partial class EquipmentModel : ObservableObject
     public partial string DifferenceText { get; private set; } = "";
 
     [ObservableProperty]
+    public partial string SetsText { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string SetsNote { get; private set; } = "";
+
+    [ObservableProperty]
     public partial ObservableCollection<SlotCellModel> Slots { get; private set; } = [];
 
     [ObservableProperty]
@@ -99,6 +105,8 @@ internal sealed partial class EquipmentModel : ObservableObject
         ];
 
         DifferenceText = equipment.DifferenceText(Preset);
+        SetsText = equipment.SetsText(Preset);
+        SetsNote = equipment.SetsNote(Preset);
 
         Slots =
         [
