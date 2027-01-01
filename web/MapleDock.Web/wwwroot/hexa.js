@@ -16,6 +16,15 @@ export function watchCores(content, picks) {
     const [summary, shortage] = ["summary", "shortage"].map(part => section.querySelector(`.goal-${part}`));
     const buttons = [...section.querySelectorAll("[data-goal]")];
     const costs = JSON.parse(section.dataset.costs), goals = picks.goals ??= new Map();
+    const counts = new Map();
+    /** 이름과 종류로 알아본다. 둘 다 같은 것이 또 있으면 데스크톱처럼 나온 차례로 가린다. */
+    const idOf = tile => {
+        const name = `${tile.closest("section").querySelector("h3").textContent} ${tile.querySelector(".tile-name").textContent}`;
+        counts.set(name, (counts.get(name) ?? 0) + 1);
+        return `${name} ${counts.get(name)}`;
+    };
+    // 다 올려 칸이 없는 코어도 차례에는 든다.
+    const ids = new Map([...content.querySelectorAll(".tile:not(.hexa-stat)")].map(tile => [tile, idOf(tile)]));
     const cores = [...content.querySelectorAll(".tile[data-cost]")].map(tile => {
         const select = tile.querySelector("select"), level = Number(tile.dataset.level), steps = costs[tile.dataset.cost];
         // 코어마다 적으면 응답이 길어져 고를 레벨은 여기서 채운다.
@@ -23,8 +32,7 @@ export function watchCores(content, picks) {
         const core = {
             tile,
             select,
-            /** 이름과 종류로 알아본다. */
-            id: `${tile.closest("section").querySelector("h3").textContent} ${select.ariaLabel}`,
+            id: ids.get(tile),
             goal: () => Number(select.value),
             /** 이미 닿은 레벨은 목표가 되지 않는다. */
             reachable: goal => goal > level ? goal : 0,
@@ -32,6 +40,8 @@ export function watchCores(content, picks) {
             cost: () => steps[core.goal() - 1].map((total, index) => total - (steps[level - 1]?.[index] ?? 0)),
         };
         core.aim(goals.get(core.id));
+        // 다시 그릴 때 character.js 가 초점이 있던 칸을 찾는다.
+        select.dataset.core = core.id;
         return core;
     });
 
