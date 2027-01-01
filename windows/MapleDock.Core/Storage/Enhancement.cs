@@ -22,6 +22,9 @@ public sealed class EnhancementPlan
     /// <summary>적어도 드는 호출 횟수. 하루에 1,000건이 넘으면 더 든다.</summary>
     public int CallCount => Items.Count;
 
+    /// <summary>호출 가운데 맨 뒤에 받는 소울 잠재능력의 몫. 하루에 한 건이다.</summary>
+    public int SoulCalls => missing.Count(day => day.Contains(EnhancementKind.SoulPotential));
+
     /// <summary>스타포스, 큐브, 재설정을 모두 받은 날 수. 소울 잠재능력은 고른 사람만 받아 여기서 세지 않는다.</summary>
     public int ReceivedDays => dayCount - UnreceivedDays;
 

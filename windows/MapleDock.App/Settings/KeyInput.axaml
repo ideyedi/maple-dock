@@ -10,7 +10,7 @@
           <KeyBinding Gesture="Enter" Command="{Binding SaveCommand}" />
         </TextBox.KeyBindings>
       </TextBox>
-      <Button Grid.Column="1" Classes="primary" Content="저장" Command="{Binding SaveCommand}" />
+      <Button Grid.Column="1" Classes="primary" Content="{Binding SaveText}" Command="{Binding SaveCommand}" />
     </Grid>
     <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
   </StackPanel>

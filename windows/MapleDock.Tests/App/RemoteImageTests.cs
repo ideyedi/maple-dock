@@ -191,7 +191,7 @@ public class RemoteImageTests
     {
         var before = RemoteImage.Client;
         RemoteImage.Client = RemoteImage.CreateClient(new ImageServer(Dot) { Redirected = redirected });
-        var picker = new CharacterPickerModel(null!, null!, null!);
+        var picker = new CharacterPickerModel(new ApiAccess(new MemoryKeyStore("dummy"), new MemoryUsageStore(), new AppSettings()), null!, null!);
         picker.Update(new WorldItem("", 1), [new CharacterItem(new SavedCharacter("a", "시험하나", "", job, 1, CharacterOrigin.Account))], [], 0, false, null);
         picker.Cards.Single().Image = new Uri($"https://open.api.nexon.com/look?{job}{redirected}");
         var window = new Window { Width = 400, Height = 400, Content = new CharacterPickerView { DataContext = picker } };

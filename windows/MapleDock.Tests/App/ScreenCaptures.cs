@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -754,6 +755,13 @@ public class ScreenCaptures : StoreTests
         await Settle();
         Save(window, folder, "k2-limit");
         refusal = null;
+        app.Main.Selected = app.Main.Worlds[0];
+        await Settle();
+        Save(window, folder, "k3-picker");
+        // 키보드로 온 카드에는 숨기거나 빼는 버튼이 보인다.
+        window.GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("hide")).Focus(NavigationMethod.Tab);
+        await Settle();
+        Save(window, folder, "k3-picker-focus");
         foreach (var destination in new[] { Destination.WeeklyBoss, Destination.Enhancement, Destination.News, Destination.DummyDamage, Destination.Settings })
         {
             app.Main.Selected = app.PageRow(destination);

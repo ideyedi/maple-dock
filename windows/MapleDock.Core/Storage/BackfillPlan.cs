@@ -9,6 +9,9 @@ public sealed record BackfillPlan(GameDate First, GameDate Last, IReadOnlyList<G
 {
     public bool IsEmpty => Days.Count == 0 && DetailDays == 0;
 
+    /// <summary>호출 가운데 빈 날을 다 채운 뒤에 심볼·HEXA 를 받는 몫.</summary>
+    public int DetailCalls { get; init; }
+
     /// <summary>하루만 채우는 계획이면 그날.</summary>
     public GameDate? OnlyDay => First == Last ? First : null;
 }
@@ -57,7 +60,8 @@ public sealed partial class SnapshotStore
             callCount += missing;
         }
         var details = PowerDetails(ocid, first, last, today);
-        return new BackfillPlan(first, last, days, details.Count, callCount + details.Sum(detail => detail.CallCount));
+        var detailCalls = details.Sum(detail => detail.CallCount);
+        return new BackfillPlan(first, last, days, details.Count, callCount + detailCalls) { DetailCalls = detailCalls };
     });
 
     private HashSet<GameDate> AbsentDays(string ocid, GameDate? today) => database.Rows(

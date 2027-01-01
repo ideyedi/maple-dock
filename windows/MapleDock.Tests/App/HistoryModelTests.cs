@@ -663,12 +663,16 @@ public class HistoryModelTests : StoreTests
         var store = Open();
         var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
         using var model = new GrowthModel("a", null, store, new BackfillRunner(app.Access, store), app.Access);
+        Assert.Equal("정보를 불러오는 중", model.WaitGuide?.Title);
         store.Dispose();
 
         await model.LoadAsync();
 
         Assert.NotNull(model.Error);
         Assert.False(model.IsEmpty);
+        Assert.Equal(("정보를 불러오지 못했습니다", "다시 받기"), (model.WaitGuide?.Title, model.WaitGuide?.Action?.Text));
+        // 까닭은 캐릭터 화면 위의 알림에 적는다.
+        Assert.Null(model.Notice);
     }
 
     [AvaloniaTheory]

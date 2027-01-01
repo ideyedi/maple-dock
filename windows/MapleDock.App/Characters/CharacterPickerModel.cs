@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using MapleDock.App.Settings;
+using MapleDock.App.Shared;
 using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
@@ -20,7 +21,14 @@ internal sealed partial class CharacterPickerModel(ApiAccess access, SnapshotSto
     public partial WorldItem? World { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Tiles))]
     public partial IReadOnlyList<CharacterCard> Cards { get; private set; } = [];
+
+    /// <summary>카드와, 키 없이 볼 때 맨 끝에 두는 키를 넣는 카드.</summary>
+    public IReadOnlyList<object> Tiles => access.IsKeyless ? [.. Cards, new KeyCard(access.AskKeyCommand)] : Cards;
+
+    /// <summary>키를 넣거나 지웠다.</summary>
+    public void ShowAccess() => OnPropertyChanged(nameof(Tiles));
 
     [ObservableProperty]
     public partial IReadOnlyList<CharacterCard> HiddenCards { get; private set; } = [];
@@ -105,6 +113,12 @@ internal sealed partial class CharacterPickerModel(ApiAccess access, SnapshotSto
         images[ocid] = image;
         foreach (var card in Cards.Concat(HiddenCards)) if (card.Item.Character.Ocid == ocid) card.Image = image;
     }
+}
+
+/// <summary>누르면 키를 넣는 화면을 여는 카드.</summary>
+internal sealed record KeyCard(System.Windows.Input.ICommand AskKeyCommand)
+{
+    public Avalonia.Media.IImage? Image => AppAssets.Empty(GuideArt.Character);
 }
 
 /// <param name="IsActive">마지막으로 보던 캐릭터.</param>

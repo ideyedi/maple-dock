@@ -98,7 +98,7 @@
     /// <param name="Potions">지금 켠 물약.</param>
     public sealed record Measured(DummyDamage Record, GameDate Day, IReadOnlyList<Potion> Potions);
 
-    /// <summary>장비 탭을 열어 받은 것. 점검과 요약, 도핑의 공격력%에만 쓴다.</summary>
+    /// <summary>개요를 그린 뒤나 장비 탭에서 받은 것. 점검과 요약, 도핑의 공격력%에만 쓴다.</summary>
     [Parameter]
     public ItemEquipment? Gear { get; set; }
 

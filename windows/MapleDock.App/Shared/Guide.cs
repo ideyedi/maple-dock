@@ -22,8 +22,9 @@ public sealed record Guide(string Title, string? Text = null, GuideArt Art = Gui
     public static Guide Offline(ICommand retry) => new(
         "연결하지 못했습니다", "네트워크를 확인하고 다시 받아 주세요.", GuideArt.Offline, new GuideAction("다시 받기", retry));
 
-    /// <summary>넥슨이 답하지 않았거나 거절했을 때의 안내. 까닭은 알림이나 목록 아래에 적는다.</summary>
-    public static Guide Failed(string title, ICommand retry) => new(title, Art: GuideArt.Offline, Action: new GuideAction("다시 받기", retry));
+    /// <summary>넥슨이 답하지 않았거나 거절했을 때의 안내.</summary>
+    /// <param name="reason">까닭. 위의 알림에 적었으면 null.</param>
+    public static Guide Failed(string title, ICommand retry, string? reason = null) => new(title, reason, Art: GuideArt.Offline, Action: new GuideAction("다시 받기", retry));
 
     /// <summary>새 버전에서 처음 열어, 저장된 기록에서 보일 값을 다시 뽑는 동안의 안내.</summary>
     public static Guide Rebuilding { get; } = new("기록을 정리하는 중입니다", "앱이 새로워져 저장된 기록을 다시 읽고 있습니다. 한 번만 하고, 새로 받지는 않습니다.");

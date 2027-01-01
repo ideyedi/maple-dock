@@ -61,7 +61,7 @@
                     <TextBlock Classes="number" FontWeight="SemiBold" Text="{Binding Cut.PowerText}" VerticalAlignment="Center" />
                     <TextBlock Classes="number" FontSize="12" FontWeight="SemiBold" Text="{Binding PotionText}" TextWrapping="Wrap" VerticalAlignment="Center"
                                AutomationProperties.LiveSetting="Polite" IsVisible="{Binding Picker, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <ToggleButton x:Name="PotionToggle" Classes="disclosure" FontSize="12" IsChecked="{Binding Picker.IsOpen}" AutomationProperties.Name="물약 고르기"
+                    <ToggleButton x:Name="PotionToggle" Classes="disclosure" FontSize="13" IsChecked="{Binding Picker.IsOpen}" AutomationProperties.Name="물약 고르기"
                                   IsVisible="{Binding Picker, Converter={x:Static ObjectConverters.IsNotNull}}">
                       <StackPanel Orientation="Horizontal" Spacing="6">
                         <shared:LineIcon Data="{StaticResource ChevronRightIcon}" Width="14" Height="14" VerticalAlignment="Center" />
@@ -76,7 +76,7 @@
                   <TextBlock FontSize="12" Foreground="{x:Static shared:ThemeBrushes.Star}" TextWrapping="Wrap" Text="{Binding HuntingText}"
                              IsVisible="{Binding HuntingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   <!-- 펼쳐 두면 보스가 아래로 밀려난다. -->
-                  <ToggleButton x:Name="HelpToggle" Classes="disclosure" FontSize="12" IsChecked="{Binding $parent[hexa:SchedulerView].((hexa:SchedulerModel)DataContext).IsHelpOpen}" AutomationProperties.Name="숫자 보는 법">
+                  <ToggleButton x:Name="HelpToggle" Classes="disclosure" FontSize="13" IsChecked="{Binding $parent[hexa:SchedulerView].((hexa:SchedulerModel)DataContext).IsHelpOpen}" AutomationProperties.Name="숫자 보는 법">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <shared:LineIcon Data="{StaticResource ChevronRightIcon}" Width="14" Height="14" VerticalAlignment="Center" />
                       <TextBlock Text="숫자 보는 법" VerticalAlignment="Center" />
@@ -183,6 +183,7 @@
                                   <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="10">
                                     <TextBlock Classes="muted" FontSize="12" Text="{Binding Label}" />
                                     <TextBlock Grid.Column="1" Classes="number" FontSize="12" Text="{Binding Text}" />
+                                    <!-- 12 로 쓰면 칸에 다 들어가지 않아 낱말 가운데에서 줄이 바뀐다. -->
                                     <TextBlock Grid.Column="2" Classes="muted" FontSize="11" Text="{Binding Parts}" VerticalAlignment="Center" />
                                   </Grid>
                                 </DataTemplate>

@@ -38,6 +38,10 @@ internal sealed partial class MainModel : ObservableObject
     private bool showsHidden;
     private bool isRebuilding;
     private string? lastOcid;
+    /// <summary>보던 캐릭터까지 이만큼 남겨, 돌아오면 보던 탭과 자리, 고른 것을 그대로 보인다.</summary>
+    private const int MaxKept = 5;
+    /// <summary>떠난 캐릭터. 뒤의 것이 나중에 떠났다.</summary>
+    private readonly List<CharacterModel> left = [];
     /// <summary>마지막으로 보던 캐릭터를 일정 탭에서 떠났다. 그사이 고르기나 다른 화면을 거쳐도 남는다.</summary>
     private bool leftOnSchedule;
     /// <summary>하루 한 번 갱신이 실패하면 이만큼 뒤에 다시 해 본다. 하루에 해 보는 횟수도 묶어 호출을 아낀다.</summary>
@@ -77,9 +81,9 @@ internal sealed partial class MainModel : ObservableObject
         this.backfill = backfill ?? new BackfillRunner(access, store);
         this.enhancement = enhancement ?? new EnhancementModel(access, store, settings);
         news = new NewsModel(access);
-        weeklyBoss = new WeeklyBossModel(access, store, settings);
-        dummy = new DummyModel(access, store, settings) { OpenOverview = ShowOverview, Changed = ReloadShown };
         Library = library;
+        weeklyBoss = new WeeklyBossModel(access, store, settings) { NoCharacters = NoCharacters };
+        dummy = new DummyModel(access, store, settings) { OpenOverview = ShowOverview, Changed = ReloadShown, NoCharacters = NoCharacters };
         picker = new CharacterPickerModel(access, store, library);
         Update = update;
         Errors = errors ?? new ErrorNotice(null);
@@ -94,6 +98,12 @@ internal sealed partial class MainModel : ObservableObject
         Library.Renamed += OnRenamed;
         access.KeyAsked += AskKey;
         access.PropertyChanged += OnAccessChanged;
+        AddCommand.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName != nameof(AddCommand.IsRunning)) return;
+            OnPropertyChanged(nameof(AddText));
+            OnPropertyChanged(nameof(LookupText));
+        };
     }
 
     public CharacterLibrary Library { get; }
@@ -108,8 +118,8 @@ internal sealed partial class MainModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowsListError))]
     public partial object? Detail { get; private set; }
 
-    /// <summary>목록을 받거나 닉네임으로 찾지 못한 까닭을 사이드바에 적는다. 첫 화면은 닉네임 칸 아래에 적고, 키를 넣는 화면에서는 이미 지난 일이다.</summary>
-    public bool ShowsListError => Library.Error is not null && Detail is not (LookupForm or KeyForm { CanClose: true });
+    /// <summary>목록을 받거나 닉네임으로 찾지 못한 까닭을 사이드바에 적는다. 안내에 적었으면 되풀이하지 않는다. 첫 화면은 닉네임 칸 아래에 적고, 키를 넣는 화면에서는 이미 지난 일이다.</summary>
+    public bool ShowsListError => Library.Error is { } error && Detail is not (LookupForm or KeyForm { CanClose: true }) && (Detail as Guide)?.Text != error;
 
     /// <summary>고른 월드의 캐릭터. 숨긴 캐릭터는 펼쳤을 때만 뒤에 붙는다.</summary>
     public IReadOnlyList<CharacterItem> Items { get; private set; } = [];
@@ -218,6 +228,21 @@ internal sealed partial class MainModel : ObservableObject
 
     /// <summary>키 없이 보는 중이면 불러오기는 키를 넣는 화면을 연다.</summary>
     private bool CanSync => !Library.IsLoading && (access.Client is not null || access.IsKeyless);
+
+    /// <summary>불러오는 버튼의 글. 키 없이 보는 중이면 키를 넣는 화면을 여는 버튼이다.</summary>
+    public string SyncText => access.IsKeyless ? "내 캐릭터 모두 보기" : "불러오기";
+
+    public string SyncTip => access.IsKeyless ? "내 API 키를 넣으면 계정의 캐릭터를 모두 불러옵니다" : "API 키의 계정에 있는 캐릭터를 불러옵니다";
+
+    /// <summary>불러오기와 추가를 놓는 줄 수.</summary>
+    public int ActionRows => access.IsKeyless ? 2 : 1;
+
+    public string AddText => AddCommand.IsRunning ? Finding : "추가";
+
+    /// <summary>첫 화면의 닉네임 칸 옆 버튼.</summary>
+    public string LookupText => AddCommand.IsRunning ? Finding : "보기";
+
+    private const string Finding = "찾는 중";
 
     private bool CanAdd => access.Viewer is not null && !Library.IsLoading && !string.IsNullOrWhiteSpace(NewName);
 
@@ -481,6 +506,7 @@ internal sealed partial class MainModel : ObservableObject
     {
         leftOnSchedule = false;
         PickCharacter(ocid);
+        ReturnTo(CharacterPage.Overview);
     }
 
     /// <summary>개요의 도움말에서 허수딜 기록을 연다. 보던 캐릭터를 고른 채 열린다.</summary>
@@ -581,6 +607,7 @@ internal sealed partial class MainModel : ObservableObject
         if (change.PropertyName == nameof(CharacterLibrary.Error)) OnPropertyChanged(nameof(ShowsListError));
         if (change.PropertyName == nameof(CharacterLibrary.Characters))
         {
+            left.RemoveAll(model => !IsListed(model));
             Rebuild();
             if (reopening is { } moved)
             {
@@ -594,11 +621,21 @@ internal sealed partial class MainModel : ObservableObject
         if (change.PropertyName != nameof(CharacterLibrary.IsLoading)) return;
         NotifyCommands();
         if (selected is null) Detail = EmptyGuide();
+        // 목록이 빈 까닭은 도구의 안내에도 적는다.
+        if (Library.Characters.Count > 0) return;
+        weeklyBoss.Show();
+        FollowSeen();
     }
 
     private async void OnAccessChanged(object? sender, PropertyChangedEventArgs change)
     {
         NotifyCommands();
+        OnPropertyChanged(nameof(SyncText));
+        OnPropertyChanged(nameof(SyncTip));
+        OnPropertyChanged(nameof(ActionRows));
+        picker.ShowAccess();
+        // 받을 수 있는 것이 달라지고, 다른 계정이면 같은 캐릭터의 것도 아니다.
+        if (change.PropertyName is nameof(ApiAccess.KeyState) or nameof(ApiAccess.KeyRevision)) left.Clear();
         (Detail as CharacterModel)?.ShowAccess();
         if (Detail is SettingsModel settings) settings.ShowKey();
         // 설정에서 키를 지웠는데 볼 캐릭터도 없으면 키를 넣는 첫 화면으로 간다. 켜는 중에 연 설정은 닫지 않는다.
@@ -610,7 +647,10 @@ internal sealed partial class MainModel : ObservableObject
         if (selected is null) Detail = EmptyGuide();
         // 키를 넣거나 바꾸면 그 계정의 캐릭터로 다시 불러온다.
         if (change.PropertyName != nameof(ApiAccess.KeyRevision)) return;
+        var saving = Detail as KeyForm ?? (Detail as SettingsModel)?.Key;
+        saving?.IsChecking = true;
         await Library.SyncAccountAsync();
+        saving?.IsChecking = false;
         (Detail as SettingsModel)?.ShowKey();
         if (asking is not { } form || Detail != form) return;
         if (Library.Failure != OpenApiFailure.InvalidKey)
@@ -746,25 +786,43 @@ internal sealed partial class MainModel : ObservableObject
         Close();
         lastOcid = ocid;
         KeepLast(ocid);
-        var model = new CharacterModel(ocid, access, store, backfill) { AuctionCommand = ToggleAuctionSplitCommand, DummyCommand = ShowDummyCommand, Settings = settings, IsManual = IsManual(ocid) };
-        // 기본 정보를 새로 받으면 사이드바의 레벨·이름도 따라간다.
-        model.PropertyChanged += (_, change) =>
+        var page = CharacterPage.Overview;
+        if (left.Find(model => model.Ocid == ocid) is { } model)
         {
-            if (change.PropertyName == nameof(CharacterModel.Basic)) _ = Library.ReloadQuietlyAsync();
-        };
+            left.Remove(model);
+            page = model.Return();
+            model.IsManual = IsManual(ocid);
+        }
+        else
+        {
+            if (left.Count == MaxKept) left.RemoveAt(0);
+            model = new CharacterModel(ocid, access, store, backfill) { AuctionCommand = ToggleAuctionSplitCommand, DummyCommand = ShowDummyCommand, Settings = settings, IsManual = IsManual(ocid) };
+            // 기본 정보를 새로 받으면 사이드바의 레벨·이름도 따라간다.
+            model.PropertyChanged += (_, change) =>
+            {
+                if (change.PropertyName == nameof(CharacterModel.Basic)) _ = Library.ReloadQuietlyAsync();
+            };
+        }
         Detail = model;
         _ = model.OpenAsync();
-        // 여러 캐릭터의 일정을 이어 볼 때 탭을 다시 누르지 않게 한다. 닉네임으로 더한 캐릭터에는 볼 일정이 없다.
-        if (leftOnSchedule && !model.IsManual) _ = model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        // 여러 캐릭터의 일정을 이어 볼 때 탭을 다시 누르지 않게 한다. 닉네임으로 추가한 캐릭터는 보스컷이 나온다.
+        ReturnTo(leftOnSchedule ? CharacterPage.Scheduler : page);
     }
+
+    /// <summary>목록에 있고, 목록의 이름과 레벨이 받아 둔 기본 정보와 같다. 다르면 그사이 달라진 것이라 새로 연다.</summary>
+    private bool IsListed(CharacterModel model) => Library.Characters.Any(character => character.Ocid == model.Ocid
+        && (model.Basic?.Value is not { } basic || (basic.Name, basic.Level) == (character.Name, character.Level)));
 
     private void Close()
     {
         picker.Stop();
-        if (Detail is CharacterModel { ActivePage: var page }) leftOnSchedule = page == CharacterPage.Scheduler;
-        (Detail as IDisposable)?.Dispose();
+        var model = Detail as CharacterModel;
         IsAuctionOpen = false;
         Detail = EmptyGuide();
+        if (model is null) return;
+        leftOnSchedule = model.ActivePage == CharacterPage.Scheduler;
+        model.Leave();
+        if (IsListed(model)) left.Add(model);
     }
 
     private bool NeedsKey => access.KeyState == KeyState.Missing && Library.Characters.Count == 0;
@@ -777,10 +835,16 @@ internal sealed partial class MainModel : ObservableObject
         _ when NeedsKey => Detail as KeyForm ?? new KeyForm(access),
         _ when !access.IsKeyless && Guide.ForKey(access) is { } guide => guide,
         _ when Library.Characters.Count > 0 => new Guide("캐릭터를 골라 주세요"),
+        _ when !Library.IsLoading && Library.Failure == OpenApiFailure.InvalidKey => Detail as KeyForm ?? new KeyForm(access, KeyForm.Rejected),
+        _ => NoCharacters(),
+    };
+
+    /// <summary>키가 있는데 목록이 비었을 때의 안내. 주간 보스와 허수딜도 쓴다.</summary>
+    private Guide NoCharacters() => Library switch
+    {
         _ when Library.IsLoading => new Guide("캐릭터를 불러오는 중"),
         _ when Library.Failure == OpenApiFailure.Network => Guide.Offline(SyncCommand),
-        _ when Library.Failure == OpenApiFailure.InvalidKey => Detail as KeyForm ?? new KeyForm(access, KeyForm.Rejected),
-        _ when Library.IsAccountFailed => Guide.Failed("캐릭터를 불러오지 못했습니다", SyncCommand),
+        _ when Library.IsAccountFailed => Guide.Failed("캐릭터를 불러오지 못했습니다", SyncCommand, Library.AccountError),
         _ when Library.IsAccountEmpty => new Guide(
             "캐릭터가 없습니다", "키를 발급받은 넥슨 계정에 메이플스토리 캐릭터가 없습니다. 다른 계정에 있으면 그 계정에서 키를 발급받아 주세요.",
             GuideArt.Character, new GuideAction("계정 캐릭터 불러오기", SyncCommand)),

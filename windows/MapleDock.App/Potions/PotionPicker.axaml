@@ -82,10 +82,10 @@
       <ItemsControl ItemsSource="{Binding SlotPotions}" ItemsPanel="{StaticResource PotionPanel}" ItemTemplate="{StaticResource PotionCell}" SizeChanged="OnPotionsSized" />
       <TextBlock Classes="secondary" FontSize="11" Text="{Binding Notice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                  IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{Binding Rules}" />
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding Rules}" />
       <!-- 초점의 테두리가 글자에 걸치지 않게 둘레를 넓히고 그만큼 당긴다. -->
       <shared:TipButton HorizontalAlignment="Left" Margin="-4,-3" ToolTip.Tip="{Binding Source}" AutomationProperties.Name="물약 효과 계산 근거">
-        <TextBlock Classes="muted" Margin="4,3" FontSize="11" Text="물약 효과 계산 근거" />
+        <TextBlock Classes="muted" Margin="4,3" FontSize="12" Text="물약 효과 계산 근거" />
       </shared:TipButton>
     </StackPanel>
   </Border>

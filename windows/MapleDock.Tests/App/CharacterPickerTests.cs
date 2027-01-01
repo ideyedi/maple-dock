@@ -222,4 +222,37 @@ public class CharacterPickerTests : StoreTests
         await Until(() => app.Names.Any() && !app.Library.IsLoading);
         return app;
     }
+
+
+    [AvaloniaFact]
+    public async Task 카드의_버튼은_올리거나_초점이_오면_보이고_누르면_숨긴다()
+    {
+        var app = await Ready();
+        await app.Main.OpenAsync();
+        await Until(() => !app.Library.IsLoading);
+        app.Main.Selected = app.Main.Worlds[0];
+        var window = new MainWindow { DataContext = app.Main, Width = 1200, Height = 800 };
+        window.Show();
+        // 기본 정보가 오면 카드를 새로 놓는다.
+        await Until(() => Assert.IsType<CharacterPickerModel>(app.Main.Detail).Cards.All(card => card.Image is not null) && !app.Library.IsLoading);
+        Dispatcher.UIThread.RunJobs();
+        var count = app.Main.Items.Count;
+        var hide = Hides()[0];
+        Assert.Equal(("숨기기", "시험하나 숨기기", 0), (hide.Content, AutomationProperties.GetName(hide), hide.Opacity));
+        hide.Focus(NavigationMethod.Tab);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, hide.Opacity);
+        // 글이 별과 겹치지 않는다.
+        var star = window.GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("star"));
+        Assert.True(Left(hide) + hide.Bounds.Width <= Left(star), $"{Left(hide) + hide.Bounds.Width} > {Left(star)}");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Until(() => app.Main.Items.Count == count - 1);
+        // 누른 카드가 사라져도 키보드로 이어 쓸 수 있다.
+        await Until(() => window.FocusManager?.GetFocusedElement() is Button { IsEffectivelyVisible: true });
+        window.Close();
+
+        List<Button> Hides() => [.. window.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("hide"))];
+        double Left(Control control) => control.TranslatePoint(default, window)!.Value.X;
+    }
 }

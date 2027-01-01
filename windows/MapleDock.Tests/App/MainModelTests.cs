@@ -10,8 +10,11 @@ using MapleDock.App.Overview;
 using MapleDock.App.Potions;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
+using MapleDock.App.Skills;
+using MapleDock.App.WeeklyBoss;
 using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
 
 namespace MapleDock.Tests.App;
@@ -630,11 +633,11 @@ public class MainModelTests : StoreTests
         await Open("ocid-3");
         Assert.Equal(CharacterPage.Overview, Shown().ActivePage);
 
-        // 닉네임으로 더한 캐릭터에는 볼 일정이 없다.
+        // 닉네임으로 추가한 캐릭터의 일정에는 보스컷이 나온다.
         await Shown().SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
         app.Main.NewName = "시험캐릭터";
         await app.Main.AddCommand.ExecuteAsync(null);
-        Assert.Equal((true, CharacterPage.Overview), (Shown().IsManual, Shown().ActivePage));
+        Assert.Equal((true, CharacterPage.Scheduler), (Shown().IsManual, Shown().ActivePage));
 
         CharacterModel Shown() => Assert.IsType<CharacterModel>(app.Main.Detail);
 
@@ -853,5 +856,110 @@ public class MainModelTests : StoreTests
         var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server);
         await app.Main.OpenAsync();
         return (app, server);
+    }
+
+    [Fact]
+    public async Task 목록을_받지_못한_까닭은_안내에만_적는다()
+    {
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(400, Stub.Error("OPENAPI00010")));
+        await app.Main.OpenAsync();
+        await Until(() => !app.Library.IsLoading && app.Main.Detail is Guide { Action: not null });
+        Assert.Equal(("넥슨 점검 중입니다.", false), (Assert.IsType<Guide>(app.Main.Detail).Text, app.Main.ShowsListError));
+        app.Main.Selected = app.PageRow(Destination.WeeklyBoss);
+        Assert.Equal("넥슨 점검 중입니다.", Assert.IsType<WeeklyBossModel>(app.Main.Detail).EmptyGuide?.Text);
+    }
+
+    /// <summary>다시 만들면 보던 탭과 고른 것, 굴린 자리를 잃는다.</summary>
+    [Fact]
+    public async Task 떠났던_캐릭터로_돌아오면_보던_탭과_고른_것이_남아_있다()
+    {
+        var server = new StubTransport(Server.AnswerAll);
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server);
+        await app.Main.OpenAsync();
+        var first = await Show(app, "ocid-1");
+        await first.SelectPageCommand.ExecuteAsync(CharacterPage.Skills);
+        var skills = Assert.IsType<SkillsModel>(first.PageContent);
+        skills.Query = "시험";
+        await Show(app, "ocid-2");
+        var calls = server.Requests.Count;
+
+        Assert.Same(first, await Show(app, "ocid-1"));
+        await Until(() => first.PageContent is SkillsModel);
+        Assert.Equal((CharacterPage.Skills, "시험"), (first.ActivePage, Assert.IsType<SkillsModel>(first.PageContent).Query));
+        // 받은 지 얼마 안 된 것은 다시 부르지 않는다.
+        Assert.Equal(calls, server.Requests.Count);
+
+        // 일정을 보다 옮기면 보던 탭보다 일정이 먼저다.
+        await (await Show(app, "ocid-2")).SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        Assert.Equal(CharacterPage.Scheduler, (await Show(app, "ocid-1")).ActivePage);
+    }
+
+    [Fact]
+    public async Task 떠나며_끊긴_받기는_돌아온_화면을_건드리지_않는다()
+    {
+        using var gate = new ManualResetEventSlim();
+        var isHeld = false;
+        var server = new StubTransport(address =>
+        {
+            if (isHeld && address.Resource() == "symbol-equipment") gate.Wait(Cancellation);
+            return Server.AnswerAll(address);
+        });
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server);
+        await app.Main.OpenAsync();
+        var first = await Show(app, "ocid-1");
+        isHeld = true;
+        _ = first.SelectPageCommand.ExecuteAsync(CharacterPage.Symbols);
+        await Until(() => server.Requests.Any(request => request.Address.Resource() == "symbol-equipment"));
+        await Show(app, "ocid-2");
+        app.Main.PickCharacterCommand.Execute("ocid-1");
+        Assert.Same(first, app.Main.Detail);
+        isHeld = false;
+        gate.Set();
+        await Until(() => first is { IsRefreshing: false, ActivePage: CharacterPage.Symbols, PageContent: not (null or Guide) });
+        Assert.Null(first.Notice);
+    }
+
+    [Fact]
+    public async Task 키가_바뀌거나_레벨이_달라진_캐릭터는_새로_연다()
+    {
+        var store = Open();
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        await app.Main.OpenAsync();
+        var first = await Show(app, "ocid-1");
+        var second = await Show(app, "ocid-2");
+        await store.SaveCharacterAsync(new SavedCharacter("ocid-1", "시험하나", "크로아", "비숍", 252, CharacterOrigin.Account));
+        await app.Library.ReloadQuietlyAsync();
+        Assert.NotSame(first, await Show(app, "ocid-1"));
+
+        await app.Access.SaveAsync(ApiKey.Parse("other")!);
+        await Until(() => !app.Library.IsLoading);
+        Assert.NotSame(second, await Show(app, "ocid-2"));
+    }
+
+    [Fact]
+    public async Task 보던_캐릭터까지_다섯만_남긴다()
+    {
+        var store = Open();
+        for (var i = 1; i <= 6; i++) await store.SaveCharacterAsync(new SavedCharacter($"kept-{i}", "", "", "", 0, CharacterOrigin.Manual));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), new StubTransport(400, Stub.Error("OPENAPI00010")));
+        await app.Main.OpenAsync();
+        var opened = new List<CharacterModel>();
+        for (var i = 1; i <= 6; i++) opened.Add(Pick(i));
+        Assert.Same(opened[1], Pick(2));
+        Assert.NotSame(opened[0], Pick(1));
+
+        CharacterModel Pick(int index)
+        {
+            app.Main.PickCharacterCommand.Execute($"kept-{index}");
+            return Assert.IsType<CharacterModel>(app.Main.Detail);
+        }
+    }
+
+    private static async Task<CharacterModel> Show(TestApp app, string ocid)
+    {
+        app.Main.PickCharacterCommand.Execute(ocid);
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => model is { IsRefreshing: false, Overview: OverviewModel });
+        return model;
     }
 }

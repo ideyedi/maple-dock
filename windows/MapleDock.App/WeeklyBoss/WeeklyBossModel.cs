@@ -141,6 +141,9 @@ internal sealed partial class WeeklyBossModel : ObservableObject
     [ObservableProperty]
     public partial Guide? EmptyGuide { get; private set; }
 
+    /// <summary>키가 있는데 목록이 비었을 때의 안내.</summary>
+    public Func<Guide> NoCharacters { get; init; } = () => new Guide("캐릭터가 없습니다");
+
     private IEnumerable<SavedCharacter> Picked => characters.Where(character => settings.WeeklyBossPicks.Contains(character.Ocid));
 
     /// <summary>캐릭터 목록이 바뀌었다. 숨긴 캐릭터는 들어 있지 않다.</summary>
@@ -406,6 +409,6 @@ internal sealed partial class WeeklyBossModel : ObservableObject
         HasDue = due > 0;
         CanFetch = !IsFetching && rows.Count > 0 && access.Client is not null;
         EmptyGuide = rows.Count > 0 ? null
-            : Guide.ForKey(access, "키를 발급받은 넥슨 계정의 캐릭터만 나옵니다. 닉네임으로 추가한 다른 계정의 캐릭터는 키를 넣어도 나오지 않습니다.") ?? (characters.Count == 0 && !HasManual ? new Guide("캐릭터가 없습니다", "왼쪽 위에서 계정의 캐릭터를 불러오세요.") : null);
+            : Guide.ForKey(access, "키를 발급받은 넥슨 계정의 캐릭터만 나옵니다. 닉네임으로 추가한 다른 계정의 캐릭터는 키를 넣어도 나오지 않습니다.") ?? (characters.Count == 0 && !HasManual ? NoCharacters() : null);
     }
 }

@@ -457,4 +457,19 @@ public class EnhancementModelTests : StoreTests
         await model.LoadAsync();
         return model;
     }
+
+
+    [Fact]
+    public async Task 키도_받은_것도_없으면_고르는_줄을_숨긴다()
+    {
+        var store = Open();
+        var app = new TestApp(store, new MemoryKeyStore(), Server.Fixtures());
+        await app.Access.LoadAsync();
+        var model = new EnhancementModel(app.Access, store, new AppSettings());
+        await model.LoadAsync();
+        Assert.False(model.ShowsControls);
+        await app.Access.SaveAsync(MapleDock.Core.OpenApi.ApiKey.Parse("dummy")!);
+        await model.LoadAsync();
+        Assert.True(model.ShowsControls);
+    }
 }

@@ -699,6 +699,10 @@ public class DummyModelTests : StoreTests
         Shot("2-saved");
         Toggle(window, "물약 고르기").IsChecked = true;
         Shot("3-potions");
+        Find<ScrollViewer>(window, "Scroller").Offset = new Vector(0, 400);
+        Dispatcher.UIThread.RunJobs();
+        Shot("3-potions-scrolled");
+        Find<ScrollViewer>(window, "Scroller").Offset = default;
         await screen.Pick("b");
         screen.Type("많이", "잠깐");
         Shot("4-problems");
@@ -733,4 +737,27 @@ public class DummyModelTests : StoreTests
     private static ToggleButton Toggle(Window window, string name) => window.GetVisualDescendants().OfType<ToggleButton>().Single(toggle => Name(toggle) == name);
 
     private static string? Name(Control control) => AccessibleNameTests.Name(control);
+
+
+    [AvaloniaFact]
+    public async Task 물약을_고르며_내려가도_늘어나는_정도가_위에_붙어_있다()
+    {
+        var (_, window) = await OpenWindow(1000, 400);
+        Toggle(window, "물약 고르기").IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        var (scroller, head, part) = (Find<ScrollViewer>(window, "Scroller"), Find<Border>(window, "PotionHead"), Find<StackPanel>(window, "PotionPart"));
+        var top = Top(head);
+        Assert.True(top > 0);
+        scroller.Offset = new Vector(0, top + 100);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(0, Top(head), 1);
+        // 칸이 끝나면 함께 올라간다.
+        Assert.True(part.Bounds.Height > 300);
+        scroller.Offset = default;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(top, Top(head), 1);
+        window.Close();
+
+        double Top(Control control) => control.TranslatePoint(default, scroller)!.Value.Y;
+    }
 }

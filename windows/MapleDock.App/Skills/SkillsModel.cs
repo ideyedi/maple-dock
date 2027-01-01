@@ -73,10 +73,12 @@ internal sealed partial class SkillsModel : ObservableObject
     /// <summary>고른 스킬과 묶음, 검색어를 두고 목록만 바꾼다.</summary>
     public void Update(IReadOnlyList<(string Title, IReadOnlyList<Skill> Skills)> groups)
     {
+        // 차수가 달라도 이름이 같은 스킬이 있어 들어 있던 묶음에서 찾는다.
+        var place = source.FirstOrDefault(group => group.Skills.Any(skill => ReferenceEquals(skill, Selected))).Title;
         source = groups;
         if (SelectedGroup != AllGroup && groups.All(group => group.Title != SelectedGroup)) SelectedGroup = AllGroup;
         // 레벨이 오르면 값이 달라지므로 이름으로 찾는다.
-        if (Selected is { } old) Selected = groups.SelectMany(group => group.Skills).FirstOrDefault(skill => skill.Name == old.Name);
+        if (Selected is { } old) Selected = groups.Where(group => group.Title == place).SelectMany(group => group.Skills).FirstOrDefault(skill => skill.Name == old.Name);
         NotifySelection();
         Rebuild();
     }

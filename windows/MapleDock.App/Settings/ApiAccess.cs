@@ -71,6 +71,9 @@ internal sealed partial class ApiAccess : ObservableObject
 
     public int UsedToday => limiter.UsedToday;
 
+    /// <summary>기록 채우기와 이력 받기가 오늘 더 부를 수 있는 횟수.</summary>
+    public int LeftToday => Math.Max(0, Limits.BackgroundPerDay - UsedToday);
+
     public async Task LoadAsync()
     {
         try

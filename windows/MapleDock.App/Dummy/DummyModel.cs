@@ -61,6 +61,9 @@ internal sealed partial class DummyModel : ObservableObject
     /// <summary>기록을 저장하거나 지운 캐릭터를 알린다. 저장소에 쓴 뒤 화면 스레드에서 부른다.</summary>
     public Action<string>? Changed { get; init; }
 
+    /// <summary>키가 있는데 목록이 비었을 때의 안내.</summary>
+    public Func<Guide> NoCharacters { get; init; } = () => new Guide("캐릭터가 없습니다");
+
     public PotionPickerModel Picker { get; }
 
     [ObservableProperty]
@@ -230,12 +233,12 @@ internal sealed partial class DummyModel : ObservableObject
     /// <summary>받아 둔 스탯과 장비. 받지 않았거나 저장한 것을 풀지 못하면 null.</summary>
     private sealed record Received(LatestSnapshot<CharacterStat>? Stat, LatestSnapshot<ItemEquipment>? Gear)
     {
-        /// <summary>받은 지 15분이 지난 것은 뺀다. 새로 잰 값에 그대로 쓰면 그사이 장비를 올렸을 때 옛 전투력이 잰 때의 것으로 남는다.</summary>
-        public Received Recent(DateTimeOffset now)
+        /// <summary>받은 지 오래된 것은 뺀다. 새로 잰 값에 그대로 쓰면 그사이 장비를 올렸을 때 옛 전투력이 잰 때의 것으로 남는다.</summary>
+        public Received Recent(DateTimeOffset now, TimeSpan interval)
         {
             return new(IsRecent(Stat?.FetchedAt) ? Stat : null, IsRecent(Gear?.FetchedAt) ? Gear : null);
 
-            bool IsRecent(DateTimeOffset? at) => at is { } fetched && (now - fetched).Duration() < SnapshotLoader.UpdateInterval;
+            bool IsRecent(DateTimeOffset? at) => at is { } fetched && (now - fetched).Duration() < interval;
         }
 
         /// <param name="kept">같은 측정의 기록에 있는 스탯. 모자란 공격력%만 채운다.</param>
@@ -306,8 +309,8 @@ internal sealed partial class DummyModel : ObservableObject
     }
 
     private void ShowGuide() => EmptyGuide = Choices.Count > 0 ? null
-        : access.IsKeyless ? new Guide("캐릭터가 없습니다", "왼쪽 위의 추가 버튼에서 닉네임으로 더하세요.")
-        : Guide.ForKey(access) ?? new Guide("캐릭터가 없습니다", "왼쪽 위에서 계정의 캐릭터를 불러오세요.");
+        : access.IsKeyless ? new Guide("캐릭터가 없습니다", "허수딜 기록은 캐릭터를 먼저 찾아야 쓸 수 있습니다.")
+        : Guide.ForKey(access) ?? NoCharacters();
 
     private void NotifyCommands()
     {
@@ -404,7 +407,7 @@ internal sealed partial class DummyModel : ObservableObject
         async Task<Received> UsableAsync()
         {
             var (_, latest) = await ReadAsync(ocid);
-            return kept is null ? latest.Recent(DateTimeOffset.UtcNow) : latest;
+            return kept is null ? latest.Recent(DateTimeOffset.UtcNow, access.Viewer is { } client ? SnapshotLoader.IntervalOf(client) : SnapshotLoader.UpdateInterval) : latest;
         }
     });
 

@@ -4,12 +4,15 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace MapleDock.App.Characters;
 
 public sealed partial class CharacterView : UserControl
 {
     private CharacterModel? model;
+    /// <summary>스크롤마다 놓인 탭과 아직 돌아가지 못한 자리. 돌아갔거나 사용자가 굴렸으면 자리는 null 이다.</summary>
+    private readonly Dictionary<ScrollViewer, ((CharacterPage Page, string Name) Place, Vector? Target)> scrollers = [];
 
     public CharacterView() => InitializeComponent();
 
@@ -33,6 +36,31 @@ public sealed partial class CharacterView : UserControl
     {
         base.OnSizeChanged(e);
         if (e.WidthChanged) FitBar();
+    }
+
+    /// <summary>탭마다 보던 자리를 적어 두고, 새로 만든 화면이 놓이면 그 자리로 민다. 내용이 나중에 와서 길어지면 그때 마저 민다.</summary>
+    private void OnScrolled(object? sender, ScrollChangedEventArgs e)
+    {
+        // 글 칸이나 목록 상자가 안에 가진 것은 세지 않는다.
+        if (model is null || e.Source is not ScrollViewer { TemplatedParent: null } scroller) return;
+        if (scrollers.TryGetValue(scroller, out var known))
+        {
+            if (e.OffsetDelta.Y != 0) known.Target = null;
+        }
+        else
+        {
+            foreach (var gone in scrollers.Keys.Where(item => !item.IsAttachedToVisualTree()).ToList()) scrollers.Remove(gone);
+            known.Place = (model.ActivePage, scroller.Name ?? "");
+            if (scroller.Offset.Y == 0 && model.Scrolled.TryGetValue(known.Place, out var seen) && seen.Y > 0) known.Target = seen;
+        }
+        if (known.Target is { } target && scroller.Extent.Height - scroller.Viewport.Height >= target.Y)
+        {
+            scrollers[scroller] = (known.Place, null);
+            scroller.Offset = target;
+            return;
+        }
+        scrollers[scroller] = known;
+        if (known.Target is null) model.Scrolled[known.Place] = scroller.Offset;
     }
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs change)

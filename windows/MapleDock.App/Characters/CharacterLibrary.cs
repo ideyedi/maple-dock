@@ -29,12 +29,15 @@ internal sealed partial class CharacterLibrary(ApiAccess access, SnapshotStore s
     /// <summary>계정 목록을 받으려다 받지 못했다.</summary>
     public bool IsAccountFailed { get; private set; }
 
+    /// <summary>계정 목록을 받지 못한 까닭. 뒤에 닉네임으로 찾다 실패해도 바뀌지 않는다.</summary>
+    public string? AccountError { get; private set; }
+
     public Task LoadAsync() => Perform(() => Task.CompletedTask);
 
     /// <summary>키를 발급받은 계정의 캐릭터를 불러온다.</summary>
     public Task SyncAccountAsync() => Perform(async () =>
     {
-        (IsAccountEmpty, IsAccountFailed) = (false, false);
+        (IsAccountEmpty, IsAccountFailed, AccountError) = (false, false, null);
         if (access.Client is not { } client) return;
         IsAccountFailed = true;
         var list = Endpoint.CharacterList.Decode(await client.GetAsync(Endpoint.CharacterList));
@@ -142,6 +145,7 @@ internal sealed partial class CharacterLibrary(ApiAccess access, SnapshotStore s
         {
             Error = ErrorMessage.For(error);
             Failure = (error as OpenApiException)?.Failure;
+            if (IsAccountFailed) AccountError ??= Error;
         }
         finally
         {

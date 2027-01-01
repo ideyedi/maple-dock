@@ -570,4 +570,46 @@ public class WindowTests : StoreTests
 
     private static T? Find<T>(Window window, string name) where T : Control =>
         window.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name);
+
+
+    /// <summary>탭을 바꾸면 화면을 새로 만들어 굴린 자리를 잃는다.</summary>
+    [AvaloniaFact]
+    public async Task 탭과_캐릭터를_오가도_굴려_둔_자리로_돌아온다()
+    {
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(Server.AnswerAll));
+        var window = new MainWindow { DataContext = app.Main, Width = 1040, Height = 600 };
+        window.Show();
+        await Until(() => app.Main.Detail is CharacterModel { IsRefreshing: false, Overview: OverviewModel });
+        var model = (CharacterModel)app.Main.Detail!;
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Loadout);
+        await Until(() => Scroller() is { } viewer && viewer.Extent.Height > viewer.Viewport.Height + 200 && !model.IsRefreshing);
+        var old = Scroller()!;
+        old.Offset = new Vector(0, 150);
+        Dispatcher.UIThread.RunJobs();
+
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        await Until(() => Scroller()?.Name == "Scroller");
+        Assert.Equal(0, Scroller()!.Offset.Y);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Loadout);
+        await Until(() => Scroller()?.Offset.Y == 150);
+        Assert.NotSame(old, Scroller());
+
+        app.Main.PickCharacterCommand.Execute(app.Main.Items.First(item => item.Character.Ocid != model.Ocid).Character.Ocid);
+        Dispatcher.UIThread.RunJobs();
+        app.Main.PickCharacterCommand.Execute(model.Ocid);
+        await Until(() => model is { ActivePage: CharacterPage.Loadout, IsRefreshing: false } && Scroller()?.Offset.Y == 150);
+        // 주간 보스에서 열면 보던 자리 대신 보스로 내려간다.
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        await Until(() => Scroller()?.Name == "Scroller");
+        Scroller()!.Offset = new Vector(0, 5);
+        Dispatcher.UIThread.RunJobs();
+        app.Main.Selected = app.PageRow(Destination.WeeklyBoss);
+        Dispatcher.UIThread.RunJobs();
+        app.Main.ShowScheduleCommand.Execute(model.Ocid);
+        await Until(() => Scroller()?.Offset.Y > 5);
+        window.Close();
+
+        ScrollViewer? Scroller() => window.GetVisualDescendants().OfType<ContentControl>().FirstOrDefault(control => control.Name == "PageHost")?
+            .GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault(viewer => viewer is { TemplatedParent: null, IsEffectivelyVisible: true });
+    }
 }
