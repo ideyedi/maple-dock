@@ -679,6 +679,7 @@ li.gear-slot { border-top: 1px solid var(--line); }
     .options { overflow-x: auto; }
     .stats :is(section, dl) { grid-template-columns: minmax(0, 1fr); }
     .stats dt { white-space: normal; }
+    .sections > section > .tile-line { flex-wrap: wrap; }
     .next-boss { flex-wrap: wrap; }
     .next-boss > div { flex: 1 1 10em; }
     .statistics { order: 2; }

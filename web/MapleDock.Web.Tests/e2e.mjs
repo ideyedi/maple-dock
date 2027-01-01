@@ -914,7 +914,7 @@ for (const w of [360, 320]) {
     await size(w, 740); await ev(`void document.documentElement.style.setProperty("text-size-adjust", "200%")`); await click("#tab-expiration"); await ev("scrollTo(0, 0)"); await loaded(); await shot(`expiration-${w}-large`);
     const spilled = await ev(`[...document.querySelectorAll(".expiration-bar .choice, .expiration-name")].filter(x => { const range = document.createRange(), box = x.getBoundingClientRect(); range.selectNodeContents(x); const text = range.getBoundingClientRect(); return text.right > box.right + 1 || text.bottom > box.bottom + 1 || x.matches(".expiration-name") && box.width < 100; }).map(x => x.textContent).join(" / ")`);
     ok(`글자를 키워도 만료의 필터와 이름이 읽힘 ${w}`, spilled === "" && await noScroll(), spilled);
-    for (const page of ["equipment", "skills", "symbols", "hexa", "loadout", "growth", "scheduler"]) { await click(`#tab-${page}`); await ev("scrollTo(0, 0)"); await loaded(); ok(`글자를 키워도 ${page} 가로 스크롤 없음 ${w}`, await noScroll()); }
+    for (const page of ["equipment", "skills", "symbols", "hexa", "loadout", "scheduler"]) { await click(`#tab-${page}`); await ev("scrollTo(0, 0)"); await loaded(); ok(`글자를 키워도 ${page} 가로 스크롤 없음 ${w}`, await noScroll()); }
     const cutTabs = await ev(`[...document.querySelectorAll(".bar .tab-name")].filter(x => { const range = document.createRange(), box = x.closest("[role=tab]").getBoundingClientRect(); range.selectNodeContents(x); const text = range.getBoundingClientRect(); return range.getClientRects().length > 1 || text.right > box.right + 1 || text.bottom > box.bottom + 1; }).map(x => x.textContent).join()`); ok(`글자를 키워도 탭 이름이 다 보임 ${w}`, cutTabs === "", cutTabs);
     await click("#tab-overview"); await nextFrame(); ok(`글자를 키워도 개요 가로 스크롤 없음 ${w}`, await noScroll()); ok(`글자를 키워도 전투력이 배너 안 ${w}`, await ev(`(() => { const range = document.createRange(); range.selectNodeContents(document.querySelector("#panel-overview .power")); return range.getBoundingClientRect().right <= document.querySelector("#panel-overview .banner").getBoundingClientRect().right; })()`));
 }
@@ -977,6 +977,7 @@ cost = await spent(() => growth.range(30)); ok("기간을 바꿔도 부르지 �
 // 오늘의 몫을 넘으면 누르기 전에 알린다.
 await setCalls(870); await go(11); await open("growth"); ok("넘치는 기간에만 며칠까지 되는지 적음", /^빈 날 90일, 호출 270건 이상 · 오늘은 약 3[0-3]일까지$/.test(await growth.status()), await growth.status());
 for (const [w, h] of [[1200, 800], [768, 1024], [360, 740]]) { await size(w, h); ok(`며칠까지 되는지 적어도 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`growth-limit-${w}`); }
+for (const w of [360, 320]) { await size(w, 740); await ev(`void document.documentElement.style.setProperty("text-size-adjust", "200%")`); await sleep(100); ok(`글자를 키워도 성장 가로 스크롤 없음 ${w}`, await noScroll()); await shot(`growth-${w}-large`); await ev(`void document.documentElement.style.removeProperty("text-size-adjust")`); }
 await size(1200, 800); await growth.range(30); ok("들어가는 기간에는 적지 않음", await growth.status() === "빈 날 30일, 호출 90건 이상", await growth.status()); await setCalls(0); await go(11); await open("growth"); await growth.range(30);
 
 // 받다가 다른 탭과 다른 캐릭터에 다녀오고, 멈추고 새로 연 뒤에 이어 받는다.
