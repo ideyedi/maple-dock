@@ -631,6 +631,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 #compare :is(form, .compare-result) { max-width: 774px; }
 .compare-headline { font-size: 18px; font-weight: 600; }
 .compare-table { display: table; width: 100%; table-layout: fixed; border-spacing: 0; }
+.compare-table .fetched { display: block; font-size: 12px; }
 .compare-table caption { padding: 0 0 8px; font-weight: 600; text-align: left; }
 .compare-table :is(th, td) { padding: 7px 0; font-weight: 400; vertical-align: baseline; }
 .compare-table :is(th, td):first-child { text-align: right; }

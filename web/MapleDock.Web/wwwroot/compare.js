@@ -3,7 +3,7 @@ import { addressOf, responseOf } from "./character.js";
 import { arrange } from "./choices.js";
 import { render } from "./fragments.js";
 import { renew } from "./library.js";
-import { fetchNexon, isNewer, isUsable, messageOf } from "./nexon.js";
+import { fetchNexon, fetchedText, isNewer, isUsable, messageOf } from "./nexon.js";
 import * as picker from "./picker.js";
 
 /** 견주는 데 쓰는 응답. 부르는 차례다. */
@@ -21,6 +21,8 @@ const received = new Map();
 let chosen = [];
 /** 그려 둔 결과를 만든 것과, 그리는 중인 것. */
 let drawn, drawing, working, handlers;
+/** 받아 보았지만 다 받지는 못한 둘. 받은 것만으로 견준다. */
+let tried;
 
 /** onRejectedKey 는 넥슨이 키를 거절했을 때 부른다. */
 export function open(given) {
@@ -52,7 +54,7 @@ export function clear() {
     drawing?.abort();
     received.clear();
     chosen = [];
-    drawn = undefined;
+    drawn = tried = undefined;
     result.replaceChildren();
     status.textContent = "";
     for (const select of selects) select.replaceChildren();
@@ -71,6 +73,7 @@ function responsesOf({ ocid, label }) {
 }
 
 const pair = () => chosen.map(label => picker.find(label));
+const nameOfPair = () => chosen.join();
 const lackingOf = character => NAMES.filter(name => !(name in responsesOf(character)));
 
 /** 받을 것이 있으면 버튼을, 없으면 결과를 보인다. */
@@ -82,7 +85,9 @@ function refresh() {
     button.textContent = working ? "불러오는 중" : `비교하기 · 호출 ${calls}건`;
     button.ariaDisabled = working ? "true" : null;
     if (reason || !working) status.textContent = reason;
-    if (reason || calls > 0) {
+    if (tried !== nameOfPair()) tried = undefined;
+    const isReady = calls === 0 || (tried !== undefined && characters.every(character => "basic" in responsesOf(character)));
+    if (reason || !isReady) {
         drawing?.abort();
         drawn = undefined;
         result.replaceChildren();
@@ -99,6 +104,13 @@ async function draw(characters) {
     try {
         const content = await render("compare", `{"left":${left},"right":${right}}`, signal);
         if (signal.aborted) return;
+        // 견준 값 가운데 가장 오래된 것의 시각이다.
+        for (const [index, name] of [...content.querySelector("thead").querySelectorAll("th")].entries()) {
+            const fetched = document.createElement("span");
+            fetched.className = "fetched muted";
+            fetched.textContent = fetchedText(new Date(Math.min(...Object.values(responses[index]).map(({ time }) => time))));
+            name.append(fetched);
+        }
         result.replaceChildren(content);
         drawn = used;
     } catch (error) {
@@ -109,22 +121,31 @@ async function draw(characters) {
     }
 }
 
-/** 없는 것만 차례로 부른다. 하나라도 받지 못하면 까닭을 적고, 받은 것은 남긴다. */
+/** 없는 것만 차례로 부른다. 그 자료나 그 캐릭터에만 생긴 일이면 나머지는 마저 받고, 받은 것만으로 견준다. */
 async function receive() {
     if (working || button.hidden) return;
     const { signal } = working = new AbortController();
     refresh();
     let reason = "";
+    const asked = nameOfPair();
+    const attempt = async call => {
+        try {
+            await call();
+        } catch (error) {
+            if (signal.aborted || !(error.isLimited || error.isUnknownId)) throw error;
+            reason ||= messageOf(error);
+        }
+    };
     try {
-        for (const given of pair()) {
+        for (const given of pair()) await attempt(async () => {
             // 키를 넣거나 지우기 전에 추가한 캐릭터면 닉네임으로 다시 찾는다.
             if (!isUsable(given.ocid)) await renew(given);
             const character = picker.find(given.label);
-            for (const name of lackingOf(character)) {
+            for (const name of lackingOf(character)) await attempt(async () => {
                 const response = await fetchNexon(addressOf(name, character.ocid), signal);
                 received.set(character.label, { ...received.get(character.label), [name]: response });
-            }
-        }
+            });
+        });
     } catch (error) {
         if (signal.aborted) return;
         if (error.isKeyRejected) {
@@ -135,8 +156,11 @@ async function receive() {
     } finally {
         if (working?.signal === signal) working = undefined;
     }
+    // 받는 동안 다른 캐릭터를 골랐으면 까닭은 그 둘의 것이 아니다.
+    const isSame = asked === nameOfPair();
+    if (isSame && reason) tried = asked;
     show();
-    if (reason) status.textContent = reason;
+    if (isSame && reason) status.textContent = `다 받지 못했습니다. ${reason}`;
     // 다 받으면 누른 버튼이 사라진다.
     if (button.hidden && document.activeElement === document.body) selects[1].focus();
 }
