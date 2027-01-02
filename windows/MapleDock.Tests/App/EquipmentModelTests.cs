@@ -197,6 +197,12 @@ public class EquipmentModelTests
         Assert.Equal(expected, ItemDetail.From(Read($$"""{"item_equipment":[{{item}}]}""").Equipped[0], null).Summary);
     }
 
+    [Theory]
+    [InlineData("\"item_base_option\":{\"base_equipment_level\":200},\"scroll_upgrade\":\"8\",\"scroll_upgradeable_count\":\"1\",\"scroll_resilience_count\":\"2\"", "반지 · 200제 · 주문서 8회, 남은 횟수 1 · 복구 가능 2회")]
+    [InlineData("\"item_base_option\":{\"base_equipment_level\":0},\"scroll_resilience_count\":\"0\"", "반지"), InlineData("\"item_base_option\":null,\"scroll_resilience_count\":null", "반지")]
+    public void 착용_레벨과_복구_횟수는_있을_때만_적는다(string fields, string expected) =>
+        특수_반지_레벨과_가위_횟수는_있을_때만_적는다(fields, expected);
+
     /// <summary>실제 응답에서 비어 온 모양과, 명세에만 있는 모양. 값이 없으면 칸이 늘지 않는다.</summary>
     [Theory]
     [InlineData("")]

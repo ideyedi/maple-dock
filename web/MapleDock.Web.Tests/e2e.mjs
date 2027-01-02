@@ -67,10 +67,11 @@ const characters = Array.from({ length: 45 }, (_, i) => ({
 
 /** 날짜별 기록에서 스탯과 추가옵션이 바뀌는 캐릭터. */
 const CHANGING = [26, 27];
-/** 0~2번은 시험 자료 그대로, 3번은 한계에 가까운 장비, 4번은 적용 중인 프리셋을 모르는 응답. */
+/** 0~2번은 시험 자료 그대로(1번의 무기만 주문서를 되돌릴 수 있다), 3번은 한계에 가까운 장비, 4번은 적용 중인 프리셋을 모르는 응답. */
 function gearOf(index) {
     const body = JSON.parse(fixture("item-equipment").replaceAll("https://example.com/icon", "https://open.api.nexon.com/static/maplestory/item/icon/A"));
     if (index === 4) return { preset_no: null };
+    if (index === 1) body.item_equipment_preset_1.find(item => item.item_equipment_slot === "무기").scroll_resilience_count = "2";
     if (index !== 3) return body;
     const all = value => Object.fromEntries(["str", "dex", "int", "luk", "all_stat", "max_hp", "max_mp", "max_hp_rate", "max_mp_rate", "attack_power", "magic_power", "armor", "speed", "jump", "boss_damage", "ignore_monster_armor", "damage"].map(name => [name, String(/rate|all_stat|damage|ignore/.test(name) ? 100 : value)]));
     const one = body.item_equipment_preset_1, weapon = one.find(item => item.item_equipment_slot === "무기");
@@ -444,8 +445,8 @@ const gear = {
 // 장비가 보인 뒤에 개요를 뒤에서 다시 그리는 요청이 하나 더 나간다.
 await gear.open(1); await settled(); const posts = ours.length, nexonCalls = nexon.calls.length;
 ok("처음에는 적용 중인 프리셋의 무기", await gear.detail() === "시험용 무기 1" && await gear.chosen() === "무기" && await text(".choice[aria-pressed=true]") === "프리셋 1 적용 중");
-const summary = () => text(".detail:not([hidden]) header p.secondary:not(.stars, .expiry)"); ok("가위 횟수", await summary() === "아대 · 주문서 5회, 남은 횟수 1 · 가위 3회 남음", await summary());
-await gear.pick("반지1"); ok("특수 반지 레벨", await summary() === "반지 · 주문서 0회, 남은 횟수 2 · 특수 반지 레벨 4", await summary()); await gear.pick("무기");
+const summary = () => text(".detail:not([hidden]) header p.secondary:not(.stars, .expiry)"); ok("레벨, 복구 횟수, 가위 횟수", await summary() === "아대 · 110제 · 주문서 5회, 남은 횟수 1 · 복구 가능 2회 · 가위 3회 남음", await summary());
+await gear.pick("반지1"); ok("특수 반지 레벨", await summary() === "반지 · 111제 · 주문서 0회, 남은 횟수 2 · 특수 반지 레벨 4", await summary()); await gear.pick("무기");
 ok("칸에 이름이 뜸", await ev(`${gear.slot("모자")}.title`) === "모자: 시험용 모자 1");
 ok("비교 세 줄", await gear.rows() === "1 적용 중,시험용 무기 1,★8,유니크,에디셔널 에픽|2,시험용 무기 2,★13,레어,에디셔널 레어|3,시험용 무기 3,★4,에픽,에디셔널 에픽" || await gear.rows());
 await loaded(); ok("숨은 프리셋의 그림은 아직 받지 않음", await ev(`[...document.querySelectorAll(".preset[hidden] img")].length > 40 && [...document.querySelectorAll(".preset[hidden] img")].every(x => !x.complete)`));
