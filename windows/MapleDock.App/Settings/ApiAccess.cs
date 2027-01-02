@@ -124,8 +124,12 @@ internal sealed partial class ApiAccess : ObservableObject
         return list;
     }
 
+    /// <summary>키를 지울 때 설정 밖에 둔 것도 지운다.</summary>
+    public Func<Task>? Forgetting { get; set; }
+
     public async Task DeleteKeyAsync()
     {
+        if (Forgetting is { } forget) await forget();
         await keyStore.DeleteAsync();
         settings.WeeklyBossPicks.Clear();
         settings.IncludesSoulPotential = false;

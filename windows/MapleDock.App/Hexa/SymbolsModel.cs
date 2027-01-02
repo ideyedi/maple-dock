@@ -1,3 +1,4 @@
+using System.Globalization;
 using MapleDock.Core.Models;
 
 namespace MapleDock.App.Hexa;
@@ -13,6 +14,9 @@ internal sealed class SymbolCardModel
     /// <summary>몇 퍼센트 찼는지. 반올림해도 다 차기 전에는 100 으로 적지 않는다. 다 찼으면 올릴 수 있다는 말이고, 최대 레벨이면 빈칸이다.</summary>
     public required string StateText { get; init; }
     public required bool CanLevelUp { get; init; }
+    public required int GrowthLeft { get; init; }
+    /// <summary>"480개 남음". 더 모을 것이 없으면 null.</summary>
+    public string? LeftText => GrowthLeft > 0 ? string.Create(CultureInfo.InvariantCulture, $"{GrowthLeft:#,0}개 남음") : null;
     public required string? OtherEffect { get; init; }
     public required bool HasOtherEffect { get; init; }
 
@@ -38,16 +42,21 @@ internal sealed class SymbolCardModel
             LevelForceText = $"Lv. {symbol.Level} · 포스 +{symbol.Force}",
             StatText = parts.Count > 0 ? string.Join(" · ", parts) : null,
             Progress = symbol.Progress,
-            ProgressText = symbol.RequireGrowthCount > 0 ? $"성장 {symbol.GrowthCount} / {symbol.RequireGrowthCount}" : "최대 레벨",
+            ProgressText = symbol.RequireGrowthCount > 0 ? string.Create(CultureInfo.InvariantCulture, $"성장 {symbol.GrowthCount:#,0} / {symbol.RequireGrowthCount:#,0}") : "최대 레벨",
             StateText = symbol.CanLevelUp ? "지금 올릴 수 있음" : symbol.RequireGrowthCount > 0 ? $"{Math.Min(99, (int)Math.Round(symbol.Progress * 100))}%" : "",
             CanLevelUp = symbol.CanLevelUp,
+            GrowthLeft = symbol.GrowthLeft,
             OtherEffect = symbol.OtherEffect,
             HasOtherEffect = symbol.HasOtherEffect,
         };
     }
 }
 
-internal sealed record SymbolSectionModel(string Title, string ForceText, IReadOnlyList<SymbolCardModel> Items);
+internal sealed record SymbolSectionModel(string Title, string ForceText, bool IsAuthentic, IReadOnlyList<SymbolCardModel> Items)
+{
+    /// <summary>더 모을 심볼이 있어 하루에 얻는 수를 적는 칸을 둔다.</summary>
+    public bool IsGrowing => Items.Any(card => card.GrowthLeft > 0);
+}
 
 internal sealed class SymbolsModel
 {
@@ -56,15 +65,15 @@ internal sealed class SymbolsModel
     public SymbolsModel(SymbolEquipment equipment)
     {
         var sections = new List<SymbolSectionModel>();
-        AddSection(sections, "어센틱심볼", [.. equipment.Symbols.Where(symbol => symbol.IsAuthentic)]);
-        AddSection(sections, "아케인심볼", [.. equipment.Symbols.Where(symbol => !symbol.IsAuthentic)]);
+        AddSection(sections, "어센틱심볼", true, [.. equipment.Symbols.Where(symbol => symbol.IsAuthentic)]);
+        AddSection(sections, "아케인심볼", false, [.. equipment.Symbols.Where(symbol => !symbol.IsAuthentic)]);
         Sections = sections;
     }
 
-    private static void AddSection(List<SymbolSectionModel> sections, string title, List<EquippedSymbol> items)
+    private static void AddSection(List<SymbolSectionModel> sections, string title, bool isAuthentic, List<EquippedSymbol> items)
     {
         if (items.Count == 0) return;
         var total = items.Sum(item => (long)item.Force);
-        sections.Add(new SymbolSectionModel(title, $"포스 +{total}", [.. items.Select(SymbolCardModel.From)]));
+        sections.Add(new SymbolSectionModel(title, $"포스 +{total}", isAuthentic, [.. items.Select(SymbolCardModel.From)]));
     }
 }

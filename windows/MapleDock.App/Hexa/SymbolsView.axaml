@@ -2,30 +2,36 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:hexa="using:MapleDock.App.Hexa"
              xmlns:shared="using:MapleDock.App.Shared"
+             xmlns:models="using:MapleDock.Core.Models"
              x:Class="MapleDock.App.Hexa.SymbolsView"
-             x:DataType="hexa:SymbolsModel">
+             x:DataType="hexa:SymbolsPageModel">
   <UserControl.Styles>
     <Style Selector="TextBlock.ready"><Setter Property="Foreground" Value="{StaticResource GainBrush}" /></Style>
   </UserControl.Styles>
   <ScrollViewer>
-    <ItemsControl ItemsSource="{Binding Sections}" Margin="16">
+    <ItemsControl ItemsSource="{Binding Groups}" Margin="16">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate><StackPanel Spacing="24" /></ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
-        <DataTemplate x:DataType="hexa:SymbolSectionModel">
+        <DataTemplate x:DataType="hexa:SymbolGroupModel">
           <StackPanel Spacing="12">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Classes="section" Text="{Binding Title}" />
-              <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding ForceText}" />
+              <TextBlock Classes="section" Text="{Binding Section.Title}" />
+              <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding Section.ForceText}" />
             </Grid>
-            <ItemsControl ItemsSource="{Binding Items}">
+            <WrapPanel ItemSpacing="8" LineSpacing="4" IsVisible="{Binding Section.IsGrowing}">
+              <TextBlock x:Name="DailyLabel" Text="{x:Static models:SymbolDaily.Label}" VerticalAlignment="Center" />
+              <TextBox Width="72" MaxLength="{x:Static models:SymbolDaily.MostDigits}" Text="{Binding Daily}" AutomationProperties.LabeledBy="{Binding #DailyLabel}" />
+              <TextBlock Classes="secondary" FontSize="12" Text="{Binding Guide}" VerticalAlignment="Center" />
+            </WrapPanel>
+            <ItemsControl ItemsSource="{Binding Cards}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><WrapPanel ItemSpacing="12" LineSpacing="12" /></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="hexa:SymbolCardModel">
-                  <Border Classes="panel" Width="250">
+                <DataTemplate x:DataType="hexa:SymbolGrowthModel">
+                  <Border Classes="panel" Width="250" DataContext="{Binding Card}">
                     <StackPanel Spacing="10">
                       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                         <Border Width="52" Height="52" Padding="6" CornerRadius="8"
@@ -50,6 +56,11 @@
                         <Grid ColumnDefinitions="*,Auto">
                           <TextBlock Classes="muted number" FontSize="11" Text="{Binding ProgressText}" />
                           <TextBlock Grid.Column="1" Classes="secondary number" Classes.ready="{Binding CanLevelUp}" FontSize="11" Text="{Binding StateText}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding LeftText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                          <TextBlock Classes="secondary number" FontSize="12" Text="{Binding LeftText}" />
+                          <TextBlock Grid.Column="1" Classes="number" FontSize="12" FontWeight="SemiBold"
+                                     Text="{Binding $parent[ContentPresenter].((hexa:SymbolGrowthModel)DataContext).DaysText}" />
                         </Grid>
                       </StackPanel>
                     </StackPanel>

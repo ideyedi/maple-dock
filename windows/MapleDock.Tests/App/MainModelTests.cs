@@ -101,6 +101,17 @@ public class MainModelTests : StoreTests
 
     /// <summary>닉네임으로 더하고 빼는 일의 성패는 계정이 비었는지와 관계가 없다.</summary>
     [AvaloniaFact]
+    public async Task 키를_지우면_심볼에_적은_수도_지운다()
+    {
+        var store = Open();
+        await store.SaveSymbolDailyAsync("ocid-1", new SymbolDaily("20", "10"));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        await app.Access.LoadAsync();
+        await app.Access.DeleteKeyAsync();
+        Assert.Equal(SymbolDaily.Empty, await store.ReadLatestAsync("ocid-1", saved => saved.SymbolDaily()));
+    }
+
+    [AvaloniaFact]
     public async Task 빈_계정과_목록을_받지_못한_것을_가려_알린다()
     {
         const string empty = """{"account_list":[]}""";

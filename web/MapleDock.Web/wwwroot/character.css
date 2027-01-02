@@ -277,6 +277,8 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .symbol-text .number, .symbol-stats, .symbol-effect, .stat-grade { font-size: 12px; }
 .tile-growth { display: grid; gap: 4px; font-size: 11px; }
 .tile-growth .ready { color: var(--gain); }
+.tile-left { font-size: 12px; }
+.tile-left strong { color: var(--primary); }
 .tile-head { gap: 8px; font-weight: 500; }
 .next-level { font-size: 12px; }
 .next-level .gain { margin-left: 8px; white-space: nowrap; }
@@ -287,9 +289,10 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .hexa-goals .panel > .secondary { font-size: 12px; }
 .hexa-goals .choices, .hexa-goals .owned-fragments, .goal-summary:not(:empty) { margin-top: 14px; }
 .goal-shortage:not(:empty) { margin-top: 4px; font-weight: 600; }
-.owned-fragments { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+:is(.owned-fragments, .symbol-daily) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .owned-fragments .field { width: 90px; }
-.owned-fragments .secondary { font-size: 12px; }
+.symbol-daily .field { width: 72px; }
+:is(.owned-fragments, .symbol-daily) .secondary { font-size: 12px; }
 .tile-level { color: var(--maple); font-weight: 400; }
 .tile-level.maxed { color: var(--star); }
 .hexa-stat { width: 280px; }

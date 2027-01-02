@@ -89,6 +89,9 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private HistoryModel? historyModel;
     private EquipmentModel? equipmentModel;
     private HexaModel? hexaModel;
+    private SymbolsPageModel? symbolsModel;
+    /// <summary>심볼이 하루에 얻는 수. 한 번 읽은 뒤로는 적은 것이 늘 최신이다.</summary>
+    private SymbolDaily? symbolDaily;
     private ExpirationModel? expirationModel;
     private List<string?>? heldChanges;
     /// <summary>성장이나 기록을 읽지 못해 위의 알림에 적은 글.</summary>
@@ -391,7 +394,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 ? new Guide("스킬을 불러오는 중")
                 : Skills is null ? Missing("아직 불러온 스킬이 없습니다") : new Guide("배운 스킬이 없습니다"),
         CharacterPage.Symbols => Symbols?.Value is { Symbols.Count: > 0 } symbols
-            ? new SymbolsModel(symbols)
+            ? ShowSymbols(symbols)
             : IsRefreshing
                 ? new Guide("심볼을 불러오는 중")
                 : Symbols is null ? Missing("아직 불러온 심볼이 없습니다") : new Guide("장착한 심볼이 없습니다"),
@@ -435,6 +438,27 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     }
 
     /// <summary>새로 받아도 적어 둔 조각과 고른 목표가 남게 하나를 두고 내용만 바꾼다.</summary>
+    /// <summary>새 값이 와도 적던 칸이 남게 내용만 바꾼다.</summary>
+    private SymbolsPageModel ShowSymbols(SymbolEquipment symbols)
+    {
+        if (symbolsModel is null) return symbolsModel = new SymbolsPageModel(symbols, symbolDaily ?? SymbolDaily.Empty, daily => _ = SaveSymbolDailyAsync(daily));
+        symbolsModel.Update(symbols);
+        return symbolsModel;
+    }
+
+    private async Task SaveSymbolDailyAsync(SymbolDaily daily)
+    {
+        symbolDaily = daily;
+        try
+        {
+            await store.SaveSymbolDailyAsync(ocid, daily);
+        }
+        catch (Exception)
+        {
+            Notice = "하루에 얻는 수를 저장하지 못했습니다.";
+        }
+    }
+
     private HexaModel ShowHexa()
     {
         if (hexaModel is null) return hexaModel = new HexaModel(HexaMatrix?.Value, HexaStat?.Value);
@@ -869,7 +893,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     private Task ReadSaved() => ReadTogether(SavedReads);
 
-    private Task ReadSymbols() => ReadTogether(SymbolsRead);
+    private Task ReadSymbols() => ReadTogether(Leniently(SymbolDailyRead), SymbolsRead);
 
     private Task ReadHexa() => ReadTogether(HexaReads);
 
@@ -887,6 +911,11 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     {
         var value = saved.Dummy();
         return () => Dummy = value;
+    };
+    private SavedRead SymbolDailyRead => saved =>
+    {
+        var value = saved.SymbolDaily();
+        return () => symbolDaily ??= value;
     };
     private SavedRead SymbolsRead => Read(CharacterResource.SymbolEquipment, value => Symbols = value);
     private SavedRead AbilityRead => Read(CharacterResource.Ability, value => Ability = value);
@@ -911,7 +940,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private SavedRead[] ExpirationReads => [EquipmentRead, Read(CharacterResource.PetEquipment, value => Pets = value), Read(CharacterResource.CashItemEquipment, value => Cash = value)];
 
     /// <summary>개요에 곁들이는 자료와 나머지 탭의 자료.</summary>
-    private SavedRead[] RestReads => [SymbolsRead, .. HexaReads, .. LoadoutReads, .. UnionReads, SchedulerRead, .. ExpirationReads];
+    private SavedRead[] RestReads => [SymbolDailyRead, SymbolsRead, .. HexaReads, .. LoadoutReads, .. UnionReads, SchedulerRead, .. ExpirationReads];
 
     /// <summary>저장된 값 하나를 읽고, 그것을 보이는 일을 돌려준다. 읽기는 화면 밖 스레드에서, 보이기는 화면 스레드에서 한다.</summary>
     private delegate Action SavedRead(SnapshotStore.LatestReader saved);

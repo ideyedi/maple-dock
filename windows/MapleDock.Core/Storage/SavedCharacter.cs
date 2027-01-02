@@ -75,7 +75,7 @@ public sealed partial class SnapshotStore
     {
         // 계정의 캐릭터였으면 닉네임으로도 추가한 것으로 적는다.
         database.Execute("UPDATE character SET origin = 'both' WHERE ocid = $to AND origin = 'account' AND EXISTS (SELECT 1 FROM character WHERE ocid = $from)", ("$from", from), ("$to", to));
-        foreach (var table in new[] { "character", "hidden_character", "latest", "dummy_damage" })
+        foreach (var table in new[] { "character", "hidden_character", "latest", "dummy_damage", "symbol_daily" })
         {
             database.Execute($"UPDATE OR IGNORE {table} SET ocid = $to WHERE ocid = $from", ("$from", from), ("$to", to));
             database.Execute($"DELETE FROM {table} WHERE ocid = $from", ("$from", from));

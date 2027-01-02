@@ -67,6 +67,7 @@ public sealed partial class SnapshotStore : IDisposable
         AddColumnIfMissing("potential_try", "result", "TEXT");
         database.Execute(PendingTable);
         database.Execute(DummyTable);
+        database.Execute(SymbolDailyTable);
     }
 
     public void Dispose()
@@ -95,6 +96,8 @@ public sealed partial class SnapshotStore : IDisposable
         public LatestSnapshot<T>? Latest<T>(CharacterResource<T> resource) => store.Latest(resource, ocid);
 
         public SavedDummy? Dummy() => store.Dummy(ocid);
+
+        public SymbolDaily SymbolDaily() => store.SymbolDaily(ocid);
     }
 
     private LatestSnapshot<T>? Latest<T>(CharacterResource<T> resource, string ocid)

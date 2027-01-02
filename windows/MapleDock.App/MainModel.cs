@@ -101,6 +101,7 @@ internal sealed partial class MainModel : ObservableObject
         Library.PropertyChanged += OnLibraryChanged;
         Library.Renamed += OnRenamed;
         access.KeyAsked += AskKey;
+        access.Forgetting = store.ClearSymbolDailyAsync;
         access.PropertyChanged += OnAccessChanged;
         AddCommand.PropertyChanged += (_, change) =>
         {

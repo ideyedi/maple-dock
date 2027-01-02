@@ -1,7 +1,7 @@
 // 캐릭터를 보는 데 쓰는 모듈과 모양을 받는다. 첫 화면이 커지지 않게 이 이름들도 쓸 때 받는다.
 
 /** 서로 부르는 것까지 모두. 읽어 가며 받으면 세 번 오가므로, 이름을 적어 두고 한꺼번에 받는다. */
-const MODULES = ["banner", "character", "dummies", "enhancement-history", "equipment", "expiration", "fragments", "hexa", "library", "looks", "scheduler", "skills", "tabs", "union"];
+const MODULES = ["banner", "character", "dummies", "enhancement-history", "equipment", "expiration", "fragments", "hexa", "library", "looks", "scheduler", "skills", "symbols", "tabs", "union"];
 /** 받았거나 받는 중인 character.css. */
 let style;
 
