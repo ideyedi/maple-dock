@@ -214,12 +214,16 @@ public class KeylessModelTests : StoreTests
     public async Task 틀린_키는_지우고_까닭을_보인다()
     {
         var keys = new MemoryKeyStore();
-        var app = new TestApp(Open(), keys, new StubTransport(400, Stub.Error("OPENAPI00005")), lookup: LookupServer.Fixtures());
+        var store = Open();
+        await store.SaveSymbolDailyAsync("a", new SymbolDaily("20", ""));
+        var app = new TestApp(store, keys, new StubTransport(400, Stub.Error("OPENAPI00005")), lookup: LookupServer.Fixtures());
         await app.Main.OpenAsync();
         app.Access.AskKeyCommand.Execute(null);
         await Save(app, "wrong");
         await Until(() => app.Main.Detail is KeyForm { Error: KeyForm.Rejected });
         Assert.Null(await keys.LoadAsync());
+        // 지우라고 한 것이 아니라서 키 없이 적은 것은 남긴다.
+        Assert.Equal("20", (await store.ReadLatestAsync("a", saved => saved.SymbolDaily())).Arcane);
         // 돌아가면 키 없이 보던 것을 그대로 쓴다.
         ((KeyForm)app.Main.Detail!).CloseCommand!.Execute(null);
         await Look(app);
