@@ -1,4 +1,5 @@
 using MapleDock.App.Equipment;
+using MapleDock.App.Shared;
 using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
 
@@ -166,6 +167,26 @@ public class EquipmentModelTests
         model.SelectPresetCommand.Execute(2);
         total = Assert.Single(model.OptionTotalRows);
         Assert.Equal(("+20%", "(-18.6%)"), (total.Value, total.DeltaText));
+        Assert.False(model.HasPotentialTotals);
+    }
+
+    [Fact]
+    public void 잠재능력_합계도_고른_프리셋을_따라_바뀐다()
+    {
+        const string read = "\"potential_option_2\":\"스킬 재사용 대기시간 -2초\"", missed = "\"potential_option_2\":\"데미지 12% 증가\"";
+        var model = new EquipmentModel(Read($$"""
+            {"preset_no":1,"character_class":"나이트로드","item_equipment":[],"item_equipment_preset_1":[{ {{Weapon}} }],"item_equipment_preset_2":[{ {{Weapon}},{{read}} }],"item_equipment_preset_3":[{ {{Weapon}},{{missed}} }]}
+            """));
+        Assert.Equal(["공격력 +12% "], Rows());
+        model.SelectPresetCommand.Execute(2);
+        Assert.Equal(["공격력 +12% ", "재사용 대기시간 -2초 (-2초)"], Rows());
+        // 줄어서 좋은 것도 좋아진 색으로 적는다.
+        Assert.Same(ThemeBrushes.Maple, model.PotentialTotalRows[1].DeltaBrush);
+        Assert.Null(model.MissedPotentialText);
+        model.SelectPresetCommand.Execute(3);
+        Assert.Equal((true, "읽지 못한 줄 1개는 빠졌습니다."), (model.HasPotentialTotals, model.MissedPotentialText));
+
+        IEnumerable<string> Rows() => model.PotentialTotalRows.Select(row => $"{row.Label} {row.Value} {row.DeltaText}");
     }
 
     [Fact]

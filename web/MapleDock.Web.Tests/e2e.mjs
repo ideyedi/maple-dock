@@ -449,10 +449,11 @@ const summary = () => text(".detail:not([hidden]) header p.secondary:not(.stars,
 await gear.pick("반지1"); ok("특수 반지 레벨", await summary() === "반지 · 111제 · 주문서 0회, 남은 횟수 2 · 특수 반지 레벨 4", await summary()); await gear.pick("무기");
 ok("칸에 이름이 뜸", await ev(`${gear.slot("모자")}.title`) === "모자: 시험용 모자 1");
 ok("비교 세 줄", await gear.rows() === "1 적용 중,시험용 무기 1,★8,유니크,에디셔널 에픽|2,시험용 무기 2,★13,레어,에디셔널 레어|3,시험용 무기 3,★4,에픽,에디셔널 에픽" || await gear.rows());
+const potentials = () => ev(`[...document.querySelectorAll(".preset:not([hidden]) .statistics section:last-child .total")].map(x => x.textContent.replace(/\\s+/g, " ").trim()).join("|")`); ok("잠재능력 합계", await potentials() === "LUK +115%|공격력 +157%|데미지 +34%", await potentials());
 await loaded(); ok("숨은 프리셋의 그림은 아직 받지 않음", await ev(`[...document.querySelectorAll(".preset[hidden] img")].length > 40 && [...document.querySelectorAll(".preset[hidden] img")].every(x => !x.complete)`));
 await gear.pick("모자"); ok("칸을 누르면 상세가 바뀜", await gear.detail() === "시험용 모자 1" && await gear.chosen() === "모자");
 ok("기간은 한국 시각", await text(".detail:not([hidden]) .expiry") === "2030년 1월 2일 23:59까지", await text(".detail:not([hidden]) .expiry"));
-await gear.preset(2); ok("프리셋을 바꿔도 자리가 남음", await gear.detail() === "시험용 모자 2" && await gear.chosen() === "모자" && await text(".preset:not([hidden]) .difference") === "프리셋 1과 다른 자리 25곳을 점으로 표시했습니다." || await text(".preset:not([hidden]) .difference"));
+await gear.preset(2); ok("잠재능력 합계도 프리셋마다", await potentials() === "LUK +90%(-25%)|공격력 +150%(-7%)|데미지 +44%(+10%)", await potentials()); ok("프리셋을 바꿔도 자리가 남음", await gear.detail() === "시험용 모자 2" && await gear.chosen() === "모자" && await text(".preset:not([hidden]) .difference") === "프리셋 1과 다른 자리 25곳을 점으로 표시했습니다." || await text(".preset:not([hidden]) .difference"));
 ok("점 25", await ev(`document.querySelectorAll(".preset:not([hidden]) .differs").length`) === 25); await loaded(); await shot("equipment-preset2-1200");
 await click("#tab-overview"); await click("#tab-equipment"); ok("다른 탭에 다녀와도 고른 것이 남음", await gear.detail() === "시험용 모자 2");
 await gear.preset(1); await gear.pick("무기"); await ev(`${gear.slot("무기")}.focus()`);

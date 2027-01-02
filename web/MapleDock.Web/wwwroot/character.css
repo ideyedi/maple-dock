@@ -193,6 +193,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .statistics :is(ul, dl) { display: grid; gap: 6px; }
 .statistics h3, .total { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
 .statistics h3 span { font-weight: 400; }
+.statistics h3 span:not(.number), .missed { font-size: 12px; }
 .range { display: grid; grid-template-columns: 72px minmax(0, 1fr) 28px; align-items: center; gap: 10px; font-size: 12px; }
 .range svg { justify-self: center; min-width: min(200px, 100% + 28px); }
 .range .number { text-align: right; }
