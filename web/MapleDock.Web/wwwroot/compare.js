@@ -120,11 +120,14 @@ function showButton() {
     if (hadFocus && button.hidden) selects[1].focus();
 }
 
-/** 그린 뒤로 달라진 것이 없으면 두어 보던 자리를 지킨다. */
+/** 그린 뒤로 달라진 것이 없으면 두어 보던 자리를 지킨다. 다른 둘을 그리던 중이었으면 그만둔다. */
 async function draw(characters) {
     const responses = characters.map(responsesOf), used = responses.flatMap(Object.values), names = nameOfPair();
-    if (drawn?.used.length === used.length && used.every((response, index) => response === drawn.used[index])) return;
     drawing?.abort();
+    if (drawn?.used.length === used.length && used.every((response, index) => response === drawn.used[index])) {
+        undrawn = undefined;
+        return;
+    }
     const { signal } = drawing = new AbortController();
     const [left, right] = responses.map(given => `{${Object.entries(given).map(([name, { body }]) => `"${name}":${body}`)}}`);
     try {
