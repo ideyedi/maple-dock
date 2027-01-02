@@ -40,6 +40,18 @@
               <ComboBox x:Name="RightBox" Grid.Column="1" AutomationProperties.Name="오른쪽 캐릭터" PlaceholderText="캐릭터 고르기" ItemsSource="{Binding Choices}"
                         SelectedItem="{Binding RightChoice}" ItemTemplate="{StaticResource Choice}" HorizontalAlignment="Stretch" MinWidth="0" />
             </Grid>
+            <StackPanel Spacing="6">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBox x:Name="NameBox" Text="{Binding NewName}" PlaceholderText="{x:Static models:CharacterComparison.FindName}" AutomationProperties.Name="{x:Static models:CharacterComparison.FindName}">
+                  <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding FindCommand}" />
+                  </TextBox.KeyBindings>
+                </TextBox>
+                <Button Grid.Column="1" Classes="number" Content="{Binding FindText}" Command="{Binding FindCommand}" />
+              </Grid>
+              <TextBlock Classes="error" Text="{Binding FindError}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                         IsVisible="{Binding FindError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
             <TextBlock Classes="secondary" Text="{Binding PickText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                        IsVisible="{Binding PickText, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <Button x:Name="FetchButton" Classes.primary="{Binding HasMissing}" Content="{Binding FetchText}" Command="{Binding FetchCommand}" IsVisible="{Binding HasDue}" />

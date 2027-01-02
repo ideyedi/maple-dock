@@ -128,5 +128,13 @@ public sealed class CompareTests(WebApplicationFactory<Program> factory) : Fragm
         foreach (var page in CharacterTabs.All.SelectMany(group => group.Pages)) Assert.Single(Regex.Matches(html, $" id=\"tab-{page.Page}\""));
     }
 
+    /// <summary>compare.js 가 첫 버튼을 찾기로 본다. 칸에서 Enter 를 누르면 그것이 눌린다.</summary>
+    [Fact]
+    public async Task 비교의_닉네임_칸은_비교하기보다_앞에_있고_호출_수를_적는다()
+    {
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/", Cancellation));
+        Assert.Matches($"<section id=\"compare\"(?s:.*?)aria-label=\"{CharacterComparison.FindName}\"(?s:.*?)<button type=\"submit\"[^>]*>{CharacterComparison.FindText}</button>(?s:.*?)class=\"primary\" hidden", html);
+    }
+
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
 }

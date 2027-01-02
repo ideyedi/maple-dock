@@ -638,6 +638,13 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 #compare form { display: grid; gap: 12px; }
 #compare form > button { justify-self: start; }
 #compare [data-part]:empty { display: none; }
+#compare fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+#compare fieldset p { margin-top: 6px; }
+/* 320 폭에서는 칸의 글이 잘려 찾기를 아래로 내린다. */
+@container (max-width: 330px) {
+    #compare .key-row { grid-template-columns: minmax(0, 1fr); }
+    #compare .key-row button { justify-self: start; }
+}
 .compare-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 #compare .select { max-width: none; }
 #compare .select select { min-width: 0; }

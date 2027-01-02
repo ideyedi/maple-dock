@@ -348,9 +348,9 @@ public class CompareModelTests : StoreTests
     {
         var screen = await OpenScreen();
         await screen.Show("a");
-        Assert.Equal(new Guide("캐릭터가 하나뿐입니다", CharacterComparison.NeedsTwo), screen.Model.EmptyGuide);
+        Assert.Equal((null, CharacterComparison.NeedsTwo), (screen.Model.EmptyGuide, screen.Model.PickText));
         await screen.Show("a", "b");
-        Assert.Null(screen.Model.EmptyGuide);
+        Assert.Equal((null, CharacterComparison.Empty), (screen.Model.EmptyGuide, screen.Model.PickText));
     }
 
     [AvaloniaFact]

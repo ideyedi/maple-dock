@@ -876,6 +876,101 @@ public class MainModelTests : StoreTests
         Assert.Equal(("ocid-3", "ocid-1"), (compare.LeftChoice?.Ocid, compare.RightChoice?.Ocid));
     }
 
+    /// <summary>시험친구 는 계정에 없는 캐릭터다.</summary>
+    private static StubTransport WithFriend(Func<Uri, (int, string)?>? reply = null) => new(address => reply?.Invoke(address) ?? (address.Resource(), address.Query("ocid")) switch
+    {
+        ("id", _) => address.Query("character_name") == "시험친구" ? (200, """{"ocid":"friend"}""") : (400, Stub.Error("OPENAPI00004")),
+        ("basic", "friend") => (200, Stub.FixtureText("basic").Replace("시험캐릭터", "시험친구")),
+        _ => Server.Answer(address),
+    });
+
+    [Fact]
+    public async Task 비교에서_닉네임으로_찾으면_화면을_열지_않고_오른쪽에_둔다()
+    {
+        var (app, server) = await Ready(WithFriend());
+        await Show(app, "ocid-1");
+        var compare = Tool<CompareModel>(app, Destination.Compare);
+        Assert.False(compare.FindCommand.CanExecute(null));
+        var calls = server.Requests.Count;
+        compare.NewName = " 시험친구 ";
+        await compare.FindCommand.ExecuteAsync(null);
+        Assert.Equal(CharacterComparison.FindText, $"찾기 · 호출 {server.Requests.Count - calls}건");
+        Assert.Same(compare, app.Main.Detail);
+        Assert.Equal(("ocid-1", "friend", null, null), (compare.LeftChoice?.Ocid, compare.RightChoice?.Ocid, compare.NewName, compare.FindError));
+        // 찾으며 받은 기본 정보는 다시 세지 않는다.
+        Assert.Equal("비교하기 · 호출 4건", compare.FetchText);
+
+        // 이미 목록에 있으면 숨긴 것도 부르지 않고 고른다.
+        await app.Library.SetHiddenAsync(true, app.Library.Characters.Single(character => character.Ocid == "ocid-3"));
+        calls = server.Requests.Count;
+        compare.NewName = "시험셋";
+        await compare.FindCommand.ExecuteAsync(null);
+        Assert.Equal((calls, "ocid-1", "ocid-3"), (server.Requests.Count, compare.LeftChoice?.Ocid, compare.RightChoice?.Ocid));
+        Assert.DoesNotContain(app.Library.Characters, character => character.IsHidden);
+        compare.NewName = "시험하나";
+        await compare.FindCommand.ExecuteAsync(null);
+        Assert.Equal((calls, CharacterComparison.Same), (server.Requests.Count, compare.PickText));
+    }
+
+    [Fact]
+    public async Task 비교에서_찾지_못하면_칸_아래에만_까닭을_적고_고른_둘은_그대로다()
+    {
+        var (app, _) = await Ready(WithFriend());
+        await Show(app, "ocid-1");
+        var compare = Tool<CompareModel>(app, Destination.Compare);
+        compare.RightChoice = compare.Choices.Single(choice => choice.Ocid == "ocid-2");
+        compare.NewName = "없는이름";
+        await compare.FindCommand.ExecuteAsync(null);
+        Assert.Equal(("캐릭터를 찾지 못했습니다.", "없는이름", false), (compare.FindError, compare.NewName, app.Main.ShowsListError));
+        Assert.Equal(("ocid-1", "ocid-2"), (compare.LeftChoice?.Ocid, compare.RightChoice?.Ocid));
+        compare.NewName = "시험친구";
+        await compare.FindCommand.ExecuteAsync(null);
+        Assert.Null(compare.FindError);
+    }
+
+    [Fact]
+    public async Task 비교에서_찾는_사이_다른_화면으로_가면_그대로_두고_돌아오면_오른쪽에_있다()
+    {
+        TestApp app = null!;
+        var isLeaving = false;
+        (app, _) = await Ready(WithFriend(address =>
+        {
+            if (isLeaving && address.Resource() == "id") app.Main.Selected = app.PageRow(Destination.Settings);
+            return null;
+        }));
+        await Show(app, "ocid-1");
+        var compare = Tool<CompareModel>(app, Destination.Compare);
+        isLeaving = true;
+        compare.NewName = "시험친구";
+        await compare.FindCommand.ExecuteAsync(null);
+        Assert.IsType<SettingsModel>(app.Main.Detail);
+        Tool<CompareModel>(app, Destination.Compare);
+        Assert.Equal(("ocid-1", "friend"), (compare.LeftChoice?.Ocid, compare.RightChoice?.Ocid));
+    }
+
+    [Fact]
+    public async Task 비교에서_나가_추가하고_돌아오면_새_캐릭터가_오른쪽이고_왼쪽이_남는다()
+    {
+        var (app, _) = await Ready(WithFriend());
+        await Show(app, "ocid-1");
+        var compare = Tool<CompareModel>(app, Destination.Compare);
+        compare.RightChoice = compare.Choices.Single(choice => choice.Ocid == "ocid-2");
+        app.Main.NewName = "시험친구";
+        await app.Main.AddCommand.ExecuteAsync(null);
+        Assert.Equal("friend", app.Main.ActiveCharacter?.Ocid);
+        // 다시 오가도 그대로다.
+        for (var i = 0; i < 2; i++)
+        {
+            Tool<CompareModel>(app, Destination.Compare);
+            Assert.Equal(("ocid-1", "friend"), (compare.LeftChoice?.Ocid, compare.RightChoice?.Ocid));
+            app.Main.Selected = app.PageRow(Destination.Settings);
+        }
+        // 그다음부터는 목록에 있던 캐릭터와 같다.
+        await Show(app, "ocid-3");
+        Tool<CompareModel>(app, Destination.Compare);
+        Assert.Equal(("ocid-3", "friend"), (compare.LeftChoice?.Ocid, compare.RightChoice?.Ocid));
+    }
+
     private static T Tool<T>(TestApp app, Destination destination) where T : class
     {
         app.Main.Selected = app.PageRow(destination);
@@ -902,9 +997,9 @@ public class MainModelTests : StoreTests
 
     private static string? Dps(CharacterModel model) => (model.Overview as OverviewModel)?.Banner.Dps?.Text;
 
-    private async Task<(TestApp App, StubTransport Server)> Ready()
+    private async Task<(TestApp App, StubTransport Server)> Ready(StubTransport? server = null)
     {
-        var server = Server.Fixtures();
+        server ??= Server.Fixtures();
         var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server);
         await app.Main.OpenAsync();
         return (app, server);

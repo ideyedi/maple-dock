@@ -10,6 +10,13 @@
                 @Select("왼쪽 캐릭터")
                 @Select("오른쪽 캐릭터")
             </div>
+            <fieldset>
+                <div class="key-row">
+                    <input class="field" placeholder="@CharacterComparison.FindName" aria-label="@CharacterComparison.FindName" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+                    <button type="submit">@CharacterComparison.FindText</button>
+                </div>
+                <p class="error" role="alert"></p>
+            </fieldset>
             <button type="submit" class="primary" hidden></button>
             <p class="secondary" data-part="status" role="status" data-same="@CharacterComparison.Same" data-needs-two="@CharacterComparison.NeedsTwo"></p>
         </form>

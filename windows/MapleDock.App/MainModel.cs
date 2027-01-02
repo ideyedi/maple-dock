@@ -87,7 +87,7 @@ internal sealed partial class MainModel : ObservableObject
         weeklyBoss = new WeeklyBossModel(access, store, settings) { NoCharacters = NoCharacters };
         dummy = new DummyModel(access, store, settings) { OpenOverview = ShowOverview, Changed = ReloadShown, NoCharacters = NoCharacters };
         // 기본 정보를 받으면 목록의 이름과 레벨도 맞춘다.
-        compare = new CompareModel(access, store) { Received = () => _ = Library.ReloadQuietlyAsync(), NoCharacters = NoCharacters };
+        compare = new CompareModel(access, store) { Received = () => _ = Library.ReloadQuietlyAsync(), NoCharacters = NoCharacters, AddAsync = AddComparedAsync, CanAdd = () => !Library.IsLoading };
         picker = new CharacterPickerModel(access, store, library);
         Update = update;
         Errors = errors ?? new ErrorNotice(null);
@@ -556,16 +556,31 @@ internal sealed partial class MainModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanAdd))]
     private async Task Add()
     {
-        if (await Library.AddAsync(NewName!.Trim()) is not { } ocid) return;
+        if (await AddListedAsync(NewName!.Trim()) is not { } ocid) return;
         NewName = null;
+        Added?.Invoke();
+        PickCharacter(ocid);
+    }
+
+    private async Task<string?> AddListedAsync(string name)
+    {
+        if (await Library.AddAsync(name) is not { } ocid) return null;
         // 레벨이 낮아 숨어 있던 캐릭터도 닉네임으로 찾았으면 다시 보인다.
         if (settings.ShownOcids.Add(ocid))
         {
             settings.Save();
             Rebuild();
         }
-        Added?.Invoke();
-        PickCharacter(ocid);
+        return ocid;
+    }
+
+    /// <summary>비교의 칸에서 찾는다. 까닭은 그 칸 아래에 적으므로 사이드바에 되풀이하지 않는다. 그사이 다른 화면으로 갔으면 사이드바에 남긴다.</summary>
+    private async Task<(string? Ocid, string? Error)> AddComparedAsync(string name)
+    {
+        if (await AddListedAsync(name) is { } ocid) return (ocid, null);
+        var error = Library.Error;
+        if (Detail == compare) Library.Error = null;
+        return (null, error);
     }
 
     /// <summary>계정 캐릭터는 숨기고, 닉네임으로 추가한 캐릭터는 목록에서 뺀다. 숨긴 것은 다시 보인다. 다른 키의 계정에서 숨긴 캐릭터는 닉네임으로 추가한 것으로 돌아와도 숨은 채다.</summary>
@@ -687,6 +702,8 @@ internal sealed partial class MainModel : ObservableObject
     {
         SyncCommand.NotifyCanExecuteChanged();
         AddCommand.NotifyCanExecuteChanged();
+        compare.FindCommand.NotifyCanExecuteChanged();
+        compare.FindCommand.NotifyCanExecuteChanged();
     }
 
     private void NotifySwitcher()
