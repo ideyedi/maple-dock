@@ -28,6 +28,12 @@ public sealed record CharacterComparison(string? Headline, IReadOnlyList<Compare
     /// <summary>받을 것의 수를 적은 버튼의 글.</summary>
     public static string FetchText(int calls) => calls == 0 ? "비교하기" : $"비교하기 · 호출 {calls}건";
 
+    /// <summary>다 받아 두었지만 오래된 것이 있을 때 같은 버튼의 글.</summary>
+    public static string RefreshText(int calls) => $"새로고침 · 호출 {calls}건";
+
+    /// <summary>두 캐릭터의 조회 시각이 다른 날일 때 결론 아래에 적는다.</summary>
+    public const string OtherDays = "조회한 날이 다릅니다";
+
     private const string Missing = "-";
 
     private static readonly (string Name, string Unit)[] Stats =

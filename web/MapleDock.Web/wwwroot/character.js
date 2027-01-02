@@ -103,7 +103,7 @@ export function drawAhead({ ocid, label }, basic, signal) {
 /** 찾기가 끝났는데 다른 화면으로 가 열지 않았으면, 받지 못한 스탯을 버려 나중에 열 때 다시 부른다. */
 export const dropFailed = ocid => prepared.get(ocid)?.stat.catch(() => prepared.delete(ocid));
 
-/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. 처음 여는 캐릭터는 개요다. 일정을 보다 열면 앞서 본 캐릭터도 일정이다. isToBosses 면 일정을 보스가 보이는 자리로 연다. day 가 있으면 개요와 장비는 그날의 것을 보인다. received 는 주간 보스와 허수딜 기록에서 받은 응답이고, 더 새것이면 쓴다. 기본 정보는 닉네임으로 찾거나 카드의 그림을 채우면서 받은 것이고, 아직 없을 때만 쓴다. onDummy 는 도움말에서 허수딜 적기를 눌렀을 때 부른다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. onReceived 는 받기가 끝날 때마다 부른다. */
+/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. 처음 여는 캐릭터는 개요다. 일정을 보다 열면 앞서 본 캐릭터도 일정이다. isToBosses 면 일정을 보스가 보이는 자리로 연다. day 가 있으면 개요와 장비는 그날의 것을 보인다. received 는 주간 보스와 허수딜 기록, 비교, 닉네임으로 찾기, 카드의 그림 채우기에서 받은 응답이고, 더 새것이면 쓴다. 기본 정보는 목록의 이름과 레벨에도 맞아야 한다. onDummy 는 도움말에서 허수딜 적기를 눌렀을 때 부른다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. onReceived 는 받기가 끝날 때마다 부른다. */
 export function open({ ocid, label, name, level, isAdded }, { page, day, isToBosses, received, onPage, onBasic, onReceived, onDummy, onRejectedKey }) {
     if (view?.ocid !== ocid || !matches(view, name, level)) {
         const first = firstPage();
@@ -131,7 +131,7 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
     Object.assign(view, { label, onPage, onBasic, onReceived, onDummy, onRejectedKey });
     for (const [response, given] of received.flatMap(Object.entries)) {
         // 그림을 채운 뒤 목록을 다시 불러와 레벨이 올랐으면 채우면서 받은 것은 옛것이다.
-        if (response === "basic" ? given && !(response in view.responses) && matches({ responses: { basic: given } }, name, level) : isNewer(given, view.responses[response])) view.responses = { ...view.responses, [response]: given };
+        if (isNewer(given, view.responses[response]) && (response !== "basic" || matches({ responses: { basic: given } }, name, level))) view.responses = { ...view.responses, [response]: given };
     }
     view.ahead = prepared.get(ocid) ?? view.ahead;
     prepared.delete(ocid);

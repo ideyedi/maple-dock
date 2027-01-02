@@ -60,7 +60,8 @@ public class CompareModelTests : StoreTests
         return new(new CompareModel(access, store), server, access, store);
     }
 
-    private static async Task Save(Screen screen, string ocid, bool hasHexa = true)
+    /// <param name="age">받은 지 얼마나 됐는지. 오래전에 받은 것도 받은 것이다.</param>
+    private static async Task Save(Screen screen, string ocid, bool hasHexa = true, TimeSpan? age = null)
     {
         foreach (var save in new Func<Task>[]
         {
@@ -69,8 +70,7 @@ public class CompareModelTests : StoreTests
         }) await save();
 
         Task Put<T>(CharacterResource<T> resource, string name) =>
-            // 오래전에 받은 것도 받은 것이다.
-            screen.Store.SaveLatestAsync(Stub.Utf8(Answer(new Uri($"https://nexon.test/v1/character/{name}?ocid={ocid}")).Item2), resource, ocid, DateTimeOffset.UtcNow.AddDays(-3));
+            screen.Store.SaveLatestAsync(Stub.Utf8(Answer(new Uri($"https://nexon.test/v1/character/{name}?ocid={ocid}")).Item2), resource, ocid, DateTimeOffset.UtcNow - (age ?? TimeSpan.FromDays(3)));
     }
 
     [AvaloniaFact]
@@ -110,6 +110,116 @@ public class CompareModelTests : StoreTests
         Assert.Equal("비교하기 · 호출 1건", screen.Model.FetchText);
         await screen.Model.FetchCommand.ExecuteAsync(null);
         Assert.Equal(("hexamatrix:b", true), (screen.Calls, screen.Model.HasResult));
+    }
+
+    [AvaloniaFact]
+    public async Task 받은_지_오래된_것은_누르면_새로_받는다()
+    {
+        var screen = await OpenScreen();
+        await Save(screen, "a");
+        await Save(screen, "b", age: TimeSpan.FromMinutes(1));
+        await screen.Show("a", "b");
+        await screen.Pick("b", missing: 0);
+        Assert.Equal(("새로고침 · 호출 4건", true, ""), (screen.Model.FetchText, screen.Model.FetchCommand.CanExecute(null), screen.Calls));
+        await screen.Model.FetchCommand.ExecuteAsync(null);
+        Assert.Equal((OnlyA, false, false, true), (screen.Calls, screen.Model.FetchCommand.CanExecute(null), screen.Model.HasDue, screen.Model.HasResult));
+    }
+
+    private const string OnlyA = "basic:a stat:a item-equipment:a hexamatrix:a";
+
+    private async Task<Screen> OpenSaved(TimeSpan left, TimeSpan right, Func<Uri, (int, string)>? answer = null)
+    {
+        var screen = await OpenScreen(answer);
+        await Save(screen, "a", age: left);
+        await Save(screen, "b", age: right);
+        await screen.Show("a", "b", "c");
+        await screen.Pick("b", missing: 0);
+        return screen;
+    }
+
+    [AvaloniaFact]
+    public async Task 켜_둔_채_15분이_지나면_버튼이_생기고_부르지는_않는다()
+    {
+        var screen = await OpenSaved(TimeSpan.Zero, TimeSpan.Zero);
+        Assert.False(screen.Model.HasDue);
+        screen.Model.Recount(DateTimeOffset.UtcNow.AddMinutes(14));
+        Assert.False(screen.Model.HasDue);
+        screen.Model.Recount(DateTimeOffset.UtcNow.AddMinutes(16));
+        Assert.Equal(("새로고침 · 호출 8건", ""), (screen.Model.FetchText, screen.Calls));
+        await screen.Model.FetchCommand.ExecuteAsync(null);
+        Assert.Equal((All, false), (screen.Calls, screen.Model.HasDue));
+    }
+
+    [AvaloniaFact]
+    public async Task 하나를_새로_받지_못하면_먼저_있던_값이_남고_그것만_다시_부른다()
+    {
+        var screen = await OpenSaved(TimeSpan.FromHours(1), TimeSpan.Zero, Failing(400, "OPENAPI00009", "stat:a"));
+        await screen.Model.FetchCommand.ExecuteAsync(null);
+        Assert.Equal((OnlyA, "새로고침 · 호출 1건", "1억"), (screen.Calls, screen.Model.FetchText, screen.Row("전투력").Left));
+        Assert.StartsWith("다 받지 못했습니다. 데이터가", screen.Model.Failure);
+        // 다른 화면에서 받고 돌아오면 지난 일이다.
+        await screen.Store.SaveLatestAsync(Stub.Utf8(Answer(new Uri("https://nexon.test/v1/character/stat?ocid=b")).Item2), CharacterResource.Stat, "a", DateTimeOffset.UtcNow);
+        await screen.Show("a", "b", "c");
+        Assert.Equal((false, null, "5000만"), (screen.Model.HasDue, screen.Model.Failure, screen.Row("전투력").Left));
+    }
+
+    [AvaloniaFact]
+    public async Task 센_뒤에_다른_곳에서_받은_것은_또_부르지_않는다()
+    {
+        var screen = await OpenSaved(TimeSpan.FromHours(1), TimeSpan.Zero);
+        await Save(screen, "a", age: TimeSpan.Zero);
+        Assert.Equal("새로고침 · 호출 4건", screen.Model.FetchText);
+        await screen.Model.FetchCommand.ExecuteAsync(null);
+        Assert.Equal(("", false), (screen.Calls, screen.Model.HasDue));
+    }
+
+    [AvaloniaFact]
+    public async Task 새로_받는_사이_다른_캐릭터를_골라도_누를_때의_것을_받고_그_화면은_그대로다()
+    {
+        using var gate = new ManualResetEventSlim();
+        var screen = await OpenSaved(TimeSpan.FromHours(1), TimeSpan.Zero, address =>
+        {
+            if (Call(address) == "basic:a") Assert.True(gate.Wait(Limit, Cancellation));
+            return Answer(address);
+        });
+        var fetching = screen.Model.FetchCommand.ExecuteAsync(null);
+        // 보던 것은 받는 동안에도 남는다.
+        Assert.Equal(("받는 중", true), (screen.Model.FetchText, screen.Model.HasResult));
+        screen.Model.RightChoice = screen.Model.Choices.Single(choice => choice.Ocid == "c");
+        gate.Set();
+        await fetching;
+        Assert.Equal((OnlyA, "비교하기 · 호출 4건", false, null), (screen.Calls, screen.Model.FetchText, screen.Model.HasResult, screen.Model.Failure));
+        await screen.Pick("b", missing: 0);
+        Assert.False(screen.Model.HasDue);
+    }
+
+    /// <summary>한 자료를 끝내 받지 못하는 캐릭터도 나머지는 새로 받을 수 있어야 한다.</summary>
+    [AvaloniaFact]
+    public async Task 빠진_것이_남아도_견준_뒤에는_오래된_것을_함께_센다()
+    {
+        var screen = await OpenScreen(Failing(400, "OPENAPI00009", "hexamatrix:b"));
+        await Save(screen, "a");
+        await Save(screen, "b", hasHexa: false, age: TimeSpan.Zero);
+        await screen.Show("a", "b");
+        await screen.Pick("b", missing: 1);
+        Assert.Equal("비교하기 · 호출 1건", screen.Model.FetchText);
+        await screen.Model.FetchCommand.ExecuteAsync(null);
+        Assert.Equal(("hexamatrix:b", "비교하기 · 호출 5건"), (screen.Calls, screen.Model.FetchText));
+    }
+
+    [AvaloniaFact]
+    public async Task 조회한_날이_다르면_알린다()
+    {
+        var screen = await OpenSaved(TimeSpan.FromDays(3), TimeSpan.Zero);
+        var window = new Window { Width = 800, Height = 600, Content = new CompareView { DataContext = screen.Model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(CharacterComparison.OtherDays, Texts(window).Select(text => text.Text));
+        Assert.DoesNotContain("primary", window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "FetchButton").Classes);
+        await screen.Model.FetchCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotContain(CharacterComparison.OtherDays, Texts(window).Select(text => text.Text));
+        window.Close();
     }
 
     [AvaloniaFact]
@@ -183,7 +293,8 @@ public class CompareModelTests : StoreTests
         await screen.Pick("b", missing: 4);
         Assert.Equal(("설정에서 API 키를 넣으면 받을 수 있습니다.", false), (screen.Model.KeyHint, screen.Model.FetchCommand.CanExecute(null)));
         await screen.Pick("c", missing: 0);
-        Assert.Null(screen.Model.KeyHint);
+        // 오래됐어도 부를 수 없으면 버튼을 보이지 않는다.
+        Assert.Equal((null, false), (screen.Model.KeyHint, screen.Model.HasDue));
     }
 
     /// <summary>닉네임으로 찾은 캐릭터를 우리 서버로 받는다.</summary>
@@ -209,6 +320,16 @@ public class CompareModelTests : StoreTests
         Assert.Equal((true, null), (model.HasResult, model.Failure));
         Assert.Equal(2, lookup.Requests.Count(request => request.Address.Resource() == "hexamatrix"));
         Assert.Empty(nexon.Requests);
+
+        // 우리 서버는 받은 것을 10분 둔다.
+        model.Recount(DateTimeOffset.UtcNow.AddMinutes(9));
+        Assert.False(app.Main.RefreshShown());
+        model.Recount(DateTimeOffset.UtcNow.AddMinutes(11));
+        Assert.Equal("새로고침 · 호출 8건", model.FetchText);
+        var calls = lookup.Requests.Count;
+        Assert.True(app.Main.RefreshShown());
+        await Until(() => !model.HasDue);
+        Assert.Equal((calls + 8, 0), (lookup.Requests.Count, nexon.Requests.Count));
     }
 
     [AvaloniaFact]

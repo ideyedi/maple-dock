@@ -311,13 +311,14 @@ internal sealed partial class MainModel : ObservableObject
         else if (Detail == enhancement) _ = enhancement.RecountAsync(now);
     }
 
-    /// <summary>보고 있는 캐릭터나 소식을 새로 받는다(F5). 받을 수 없는 화면이면 false.</summary>
+    /// <summary>보고 있는 캐릭터나 소식, 견주는 둘을 새로 받는다(F5). 받을 수 없는 화면이면 false.</summary>
     public bool RefreshShown()
     {
         var refresh = Detail switch
         {
             CharacterModel model => model.RefreshCommand,
             NewsModel => news.RefreshCommand,
+            CompareModel => compare.FetchCommand,
             _ => null,
         };
         if (IsAuctionOpen || refresh is null || !refresh.CanExecute(null)) return false;
@@ -390,6 +391,7 @@ internal sealed partial class MainModel : ObservableObject
     private void ReloadShown(string ocid)
     {
         if (Detail is CharacterModel model && model.Ocid == ocid) _ = model.ReloadAsync();
+        else if (Detail == compare) _ = compare.ReloadAsync(ocid);
     }
 
     [RelayCommand(CanExecute = nameof(CanSync))]

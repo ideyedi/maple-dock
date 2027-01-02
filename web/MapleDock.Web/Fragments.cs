@@ -214,13 +214,17 @@ internal static class Fragments
         {
             var pair = JsonSerializer.Deserialize<ComparedResponses>(body, JsonSerializerOptions.Web);
             if (pair is not { Left: { } left, Right: { } right }) throw new JsonException();
-            var characters = new[] { left, right }.Select(responses => new ComparedCharacter(
-                Decode(CharacterResource.Basic, responses.Basic),
-                DecodeReadable(CharacterResource.Stat, responses.Stat, "stat", []),
-                DecodeReadable(CharacterResource.ItemEquipment, responses.ItemEquipment, "item-equipment", []),
-                DecodeReadable(CharacterResource.HexaMatrix, responses.HexaMatrix, "hexamatrix", []))).ToList();
+            List<string> unreadable = [];
+            List<CharacterBasic?> basics = [.. new[] { left, right }.Select((responses, side) => DecodeReadable(CharacterResource.Basic, responses.Basic ?? throw new JsonException(), $"{side}.basic", unreadable))];
+            // 그릴 수 없다. 어느 것 때문인지만 알린다.
+            if (unreadable.Count > 0) return Results.Content($"<div class=\"compare-result\" data-unreadable=\"{Join(unreadable)}\"></div>", "text/html; charset=utf-8");
+            var characters = new[] { left, right }.Select((responses, side) => new ComparedCharacter(
+                basics[side]!,
+                DecodeReadable(CharacterResource.Stat, responses.Stat, $"{side}.stat", unreadable),
+                DecodeReadable(CharacterResource.ItemEquipment, responses.ItemEquipment, $"{side}.item-equipment", unreadable),
+                DecodeReadable(CharacterResource.HexaMatrix, responses.HexaMatrix, $"{side}.hexamatrix", unreadable))).ToList();
             if (characters.Any(character => (character.Gear?.Presets.Sum(items => items.Count) ?? 0) + (character.Hexa?.Cores.Count ?? 0) > MaxItems)) return RefuseTooLarge();
-            return new RazorComponentResult<CompareResult>(new { Comparison = CharacterComparison.Of(characters[0], characters[1]), Left = characters[0].Basic.Name, Right = characters[1].Basic.Name });
+            return new RazorComponentResult<CompareResult>(new { Comparison = CharacterComparison.Of(characters[0], characters[1]), Left = characters[0].Basic.Name, Right = characters[1].Basic.Name, Unreadable = Join(unreadable) });
         }));
 
         app.MapPost("/fragments/news", (HttpRequest request) => RenderAsync(request, body =>
