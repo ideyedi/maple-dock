@@ -317,6 +317,42 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
         Assert.Contains("Lv. 251", text);
     }
 
+    /// <summary>오래 접속하지 않으면 일정이 비거나 보스만 빠져 온다.</summary>
+    [Fact]
+    public async Task 일정에_보스가_없어도_보스컷은_보인다()
+    {
+        // 개요의 다음 목표 보스는 이름과 난이도로 칸을 찾는다.
+        Assert.Contains("data-title=\"선택받은 세렌 하드\"", await Draw(WithStat("{}")));
+        const string reason = "이번 주 보스를 알 수 없어 보스컷만 보입니다";
+        var text = await Draw(WithStat("{}"));
+        Assert.Equal(BossTable.Current.Bosses.Count, Cells(text).Count);
+        Assert.Contains(reason, text);
+        Assert.Contains("<h3 tabindex=\"-1\">보스컷</h3>", text);
+        Assert.Equal(["all", "worth"], Values(text, "data-filter=\"([^\"]*)\""));
+        // 끝냈는지도 주간인지도 모른다. 등록한 것만 보는 칸과 내려가는 버튼은 걸릴 것이 없어 두지 않는다.
+        Assert.Equal(BossTable.Current.Bosses.Count, With(text, "data-unknown").Count);
+        Assert.Empty(With(text, "data-cycle"));
+        Assert.Matches("<section class=\"panel bosses\" data-total=\"0\">", text);
+        Assert.DoesNotContain("인게임 등록 항목만 보기", text);
+        Assert.DoesNotContain("data-show", text);
+        Assert.Contains("data-page=\"scheduler\" data-empty", text);
+
+        // 콘텐츠는 왔고 보스는 등록하지 않은 월간만 왔다.
+        string[] weekly = [Content("시험 주간", 0, 3)], monthly = [Boss("검은 마법사", "hard", "bossMonthly", isRegistered: false)];
+        text = await Draw(WithStat(Schedule([], weekly, monthly, 0, 0)));
+        Assert.Equal("시험 주간", Names(text)[0]);
+        Assert.Equal(BossTable.Current.Bosses.Count, Cells(text).Count);
+        Assert.Contains(reason, text);
+        Assert.Contains("인게임 등록 항목만 보기", text);
+        Assert.Contains("data-show", text);
+        Assert.DoesNotContain("data-empty", text);
+
+        // 셈하지 못하거나 등록한 보스가 왔거나, 레벨이 낮아 상한만 0 이면 온 그대로다.
+        Assert.Equal(["검은 마법사"], Cells(await Draw(Responses(("scheduler", Schedule([], weekly, monthly, 0, 0))))).SelectMany(Names));
+        Assert.Single(Cells(await Draw(WithStat(Schedule([], weekly, [Boss("검은 마법사", "hard", "bossMonthly")], 0, 0)))));
+        Assert.Single(Cells(await Draw(WithStat(Bosses(Boss("자쿰", "easy", "bossDaily", isRegistered: false))))));
+    }
+
     [Fact]
     public async Task 기본_정보가_없으면_400_이다()
     {
@@ -360,7 +396,7 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
     public async Task 일정을_받았으면_개요의_점검과_요약에도_적는다()
     {
         var (_, text) = await Post("overview", Responses(("stat", Fixture("stat")), ("scheduler", Bosses(Boss("윌", "normal", "bossWeekly")))));
-        Assert.Contains("주간 보스 결정석 11개 남음", text);
+        Assert.Matches("남은 주간 보스 1마리\\s*</h4>\\s*<p class=\"secondary\">윌 · 1 / 12 처치<", text);
         Assert.Contains("주간 보스 결정석: 1 / 12", Assert.Single(Values(text, "data-summary=\"([^\"]*)\"")));
         var (response, broken) = await Post("overview", Responses(("stat", Fixture("stat")), ("scheduler", "[]")));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

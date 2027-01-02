@@ -101,6 +101,7 @@ internal static class Fragments
                 Cash = DecodeReadable(CharacterResource.CashItemEquipment, responses.CashItemEquipment, "cashitem-equipment", []),
                 responses.IsAdded,
                 Potions = responses.Potions is { } potions ? Potion.Of(potions.OfType<string>()) : null,
+                HuntingText = DecodeReadable(CharacterResource.Ability, responses.Ability, "ability", [])?.HuntingText,
                 Dummy = ReadDummy(responses.Dummy),
                 Unreadable = Join(unreadable),
             });

@@ -77,10 +77,16 @@ public sealed class BossCutModel(
     public string PowerText { get; } = $"내 전투력 {PowerLabel(state.Power, 4, MidpointRounding.ToNegativeInfinity)}";
 
     /// <summary>이 캐릭터에게 식이 덜 맞을 까닭. 없으면 null.</summary>
-    public string? Warning { get; } =
+    public string? Warning { get; } = WarningOf(job, state.Power);
+
+    /// <summary>다음 목표 보스도 같은 까닭을 적는다.</summary>
+    internal static string? WarningOf(string? job, long power) =>
         job is "제논" or "데몬어벤져" ? $"{job}{(job == "제논" ? "은" : "는")} 12월 17일에 전투력 계산이 바뀌어 덜 정확합니다"
-        : state.Power is < LeastPower or > MostPower ? "이 전투력대에서 혼자 잡은 기록이 적어 덜 정확합니다"
+        : power is < LeastPower or > MostPower ? "이 전투력대에서 혼자 잡은 기록이 적어 덜 정확합니다"
         : null;
+
+    /// <summary>이 보스에 식이 덜 맞을 까닭. 없으면 null.</summary>
+    internal static string? WarningOf(Boss boss) => boss.Clears == 0 ? "이 보스를 혼자 잡은 기록이 없어 덜 정확합니다" : null;
 
     /// <summary>보스 표가 낡았다는 한 줄. 아니면 null.</summary>
     public string? OldTableText { get; } = table.OldText(today);
@@ -138,7 +144,7 @@ public sealed class BossCutModel(
                 ? [PowerText, $"필요한 전투력 {Range(doped)} ({(isDoped ? label : "노도핑")})",
                     bare is { } why ? $"노도핑: {why.Tip}" : $"{(isDoped ? $"노도핑 {Range(none!)} · " : "")}풀도핑 {Range(full!)}"]
                 : (string[])["이 보스는 계산이 실제와 잘 맞지 않아 필요한 전투력을 적지 않았습니다"],
-            .. hasCut && boss.Clears == 0 ? ["이 보스를 혼자 잡은 기록이 없어 덜 정확합니다"] : (string[])[],
+            .. hasCut && WarningOf(boss) is { } warning ? [warning] : (string[])[],
             .. boss.Caution == BossCaution.Margin ? ["전투력이 남아도 실패할 수 있는 보스입니다"] : (string[])[],
             .. facts,
         ];

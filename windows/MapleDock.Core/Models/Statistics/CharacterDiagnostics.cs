@@ -69,9 +69,7 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
 
         if (scheduler is { WeeklyBossClearCount: { } cleared, WeeklyBossClearLimitCount: > 0 and var limit })
         {
-            var remaining = Math.Max(limit - cleared, 0);
-            results.Add(new DiagnosticItem("weekly-boss", remaining == 0 ? DiagnosticSeverity.Ok : DiagnosticSeverity.Info,
-                remaining == 0 ? "주간 보스 결정석 완료" : $"주간 보스 결정석 {remaining}개 남음", $"{cleared} / {limit} 처치"));
+            results.Add(WeeklyBoss(scheduler, cleared, limit));
         }
 
         if (symbols is { Symbols.Count: > 0 })
@@ -102,6 +100,29 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
         }
 
         return results;
+    }
+
+    /// <summary>주간 보스 화면처럼 등록한 보스 가운데 남은 것을 말한다. 상한을 채우지 않는 캐릭터도 등록한 것을 다 잡으면 끝이다. 등록한 보스가 없을 때만 상한까지 남은 수를 말한다.</summary>
+    private static DiagnosticItem WeeklyBoss(CharacterScheduler scheduler, int cleared, int limit)
+    {
+        var remaining = scheduler.RemainingBosses();
+        var shortened = SchedulerNames.Shorten(scheduler.Boss.Select(entry => entry.Name));
+        var (weekly, monthly) = (Left("bossWeekly"), Left("bossMonthly"));
+        var (kind, slots) = (weekly is null ? "월간" : "주간", Math.Max(limit - cleared, 0));
+        var (isDone, title, names) = (weekly ?? monthly) switch
+        {
+            { Count: > 0 } left => (false, $"남은 {kind} 보스 {left.Count}마리", string.Join(", ", left)),
+            _ when slots == 0 => (true, "주간 보스 결정석 완료", null),
+            not null => (true, $"등록한 {kind} 보스를 다 잡았습니다", null),
+            null => (false, $"주간 보스 결정석 {slots}개 남음", (string?)null),
+        };
+        var also = weekly is not null && monthly is { Count: > 0 } ? $"월간 보스 {string.Join(", ", monthly)} 남음" : null;
+        return new DiagnosticItem("weekly-boss", isDone ? DiagnosticSeverity.Ok : DiagnosticSeverity.Info, title,
+            string.Join(" · ", new[] { names, also, $"{cleared} / {limit} 처치" }.OfType<string>()));
+
+        // 같은 보스를 여러 난이도로 등록해도 한 마리다. 등록한 것이 없으면 null.
+        List<string>? Left(string cycle) => CharacterScheduler.Registered(scheduler.Boss, cycle).Count == 0 ? null
+            : [.. CharacterScheduler.Registered(remaining, cycle).Select(entry => shortened[entry.Name]).Distinct()];
     }
 }
 

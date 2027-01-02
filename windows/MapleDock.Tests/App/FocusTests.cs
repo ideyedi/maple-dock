@@ -87,12 +87,12 @@ public class FocusTests : StoreTests
         await PressAndKeep(window, HistoryRange.All.Title());
         await PressAndKeep(window, "프리셋 1");
 
-        // 누르면 사라지는 버튼이라 열린 탭으로 간다.
+        // 누르면 사라지는 버튼이다. 일정에 목표 보스가 없어 보스의 제목으로 간다. 앞에서 본 일정이어도 그렇다.
         await PressAndKeep(window, "개요");
         await Press(window, NextBoss.Action);
-        await Until(() => FocusedName(window) == "일정" && model.ActivePage == CharacterPage.Scheduler);
+        await Until(() => Focused(window) is TextBlock { Text: "보스" } && model.ActivePage == CharacterPage.Scheduler);
         await Settle();
-        Assert.Equal("일정", FocusedName(window));
+        Assert.Equal("보스", Assert.IsType<TextBlock>(Focused(window)).Text);
         window.Close();
     }
 

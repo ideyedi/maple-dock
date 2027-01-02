@@ -6,7 +6,7 @@ import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
 import { watchCores } from "./hexa.js";
 import { callNexon, callRoute, fetchNexon, fetchedText, isNewer, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable, updateMinutes } from "./nexon.js";
-import { POTIONS, dueResponses, isToday, readPotions, showBosses, watchSchedule } from "./scheduler.js";
+import { POTIONS, dueResponses, isToday, readPotions, seek, showBosses, stopSeeking, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
 import { UNION, isUnion, trim } from "./union.js";
 
@@ -21,7 +21,7 @@ const GEAR = ["item-equipment"];
  * days 와 records 는 넥슨이 아니라 이 브라우저에 둔 날짜별 기록이다. 탭마다 줄이는 것이 달라 따로 둔다.
  */
 const PAGES = {
-    overview: { calls: ["basic", "stat"], optional: ["stat"], extras: [...EXPIRING, "symbol-equipment", "hexamatrix", "scheduler"], past: ["basic", "stat"], countsDays: true },
+    overview: { calls: ["basic", "stat"], optional: ["stat"], extras: [...EXPIRING, "symbol-equipment", "hexamatrix", "scheduler", "ability"], past: ["basic", "stat"], countsDays: true },
     // 새로고침하면 배너의 레벨과 경험치도 새로 받는다.
     equipment: { calls: ["basic", "item-equipment"], dated: ["item-equipment"], past: ["basic", "item-equipment"] },
     // 껍데기에 드는 것이다. 스킬은 receiveSkills 가 받는다.
@@ -139,15 +139,17 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
     view.isAdded = isAdded;
     select(page in PAGES ? page : view.page);
     focusTab();
-    view.isToBosses = isToBosses;
+    if (isToBosses) view.toBoss = {};
     goToBosses();
 }
 
-/** 주간 보스에서 열었으면 일정이 보이는 대로 한 번 보스로 내린다. 그 전에 다른 탭으로 옮겨 가면 그만둔다. */
+/** 개요나 주간 보스에서 열었으면 일정이 보이는 대로 한 번 그 보스(toBoss 의 title)나 보스의 제목으로 내린다. 그 전에 다른 탭으로 옮겨 가면 그만둔다. */
 function goToBosses() {
-    if (!view.isToBosses || !(view.page in view.drawn)) return;
-    view.isToBosses = false;
-    showBosses(panel(view.page));
+    if (!view.toBoss || !(view.page in view.drawn)) return;
+    seek(view.toBoss.title);
+    view.toBoss = undefined;
+    view.refilter?.();
+    landOnBosses();
 }
 
 /** 기록의 안내에서 열었으면 추이가 지금의 기록으로 그려지는 대로 한 번 채울 기간을 고른다. */
@@ -158,6 +160,15 @@ function goToUnfilled() {
     loaded.growth.showUnfilled(panel(page).firstElementChild);
     update();
 }
+
+/** 내린 자리를 적어 둔다. 새 일정이 와도 그사이 굴렸으면 다시 내리지 않는다. */
+function landOnBosses() {
+    showBosses(panel(view.page), true);
+    view.landed = spotOf(view.page);
+}
+
+/** 그 탭을 굴려 둔 자리. 휴대폰 폭에서는 칸 대신 문서를 민다. */
+const spotOf = page => [document.scrollingElement, ...scrolls(page)].map(box => box.scrollTop).join();
 
 const focusTab = () => tabs.find(tab => tab.dataset.tab === groupOf(view.page)).focus({ preventScroll: true });
 
@@ -246,7 +257,9 @@ function select(page) {
     view.lastOf[groupOf(page)] = page;
     view.onPage(page, view.day);
     view.error = view.brief = undefined;
-    view.isToBosses = view.isToUnfilled = false;
+    view.isToUnfilled = false;
+    view.toBoss = undefined;
+    stopSeeking();
     // 거르기와 물약은 함께 쓴다. 그사이 다른 캐릭터에서 바꿨을 수 있다.
     if (page === "scheduler") view.refilter?.();
     // 지난 하루의 장비에서 바꿨을 수 있다.
@@ -525,7 +538,9 @@ async function redraw(mine, page, responses, keepsSchedule, drawing) {
         if (kept.length > 0) content = await draw(mine, page, responses);
     }
     if (mine !== view) return;
-    if (keepsSchedule && panel(page).querySelector(".schedule") && !content.querySelector(".schedule")) return;
+    // 비어 와도 보스컷은 그린다.
+    const hasSchedule = part => part?.querySelector(".schedule") && !("empty" in part.dataset);
+    if (keepsSchedule && hasSchedule(panel(page).firstElementChild) && !hasSchedule(content)) return;
     // 앞서 받은 기본 정보는 이미 맞췄다. 다시 알리면 그 뒤에 불러온 목록의 새 레벨을 되돌린다.
     const isNewBasic = Object.values(mine.drawn).every(({ basic }) => basic !== responses.basic);
     mine.responses = responses;
@@ -590,6 +605,9 @@ function place(mine, page, content, inputs) {
     if ("urgent" in content.dataset) mine.urgent = Number(content.dataset.urgent);
 }
 
+/** 개요의 다음 목표 보스에서 보러 온 보스의 칸. */
+const SOUGHT = ".boss.sought .tip";
+
 function show(content) {
     const { page } = content.dataset;
     const gear = content.querySelector(".gear");
@@ -613,10 +631,18 @@ function show(content) {
     const scroll = panel(page).querySelector(".scroll"), scrolled = scroll?.scrollTop;
     // 받는 동안 키보드로 읽던 곳이나 누른 버튼, 고르던 칸에 초점을 남긴다.
     const { goal, core } = document.activeElement.dataset;
-    const focused = ["#fetch-union", ".scroll", ".bosses h3", ".owned-fragments input", `[data-goal="${goal}"]`, `[data-core="${CSS.escape(core)}"]`].find(selector => panel(page).querySelector(selector) === document.activeElement);
+    const top = document.activeElement.getBoundingClientRect().top;
+    const focused = ["#fetch-union", ".scroll", ".bosses h3", SOUGHT, ".owned-fragments input", `[data-goal="${goal}"]`, `[data-core="${CSS.escape(core)}"]`].find(selector => panel(page).querySelector(selector) === document.activeElement);
+    // 목표 보스가 없어 보스의 제목으로 갔는데 새로 받은 일정에는 있거나, 있던 것이 새로 받은 일정에는 없다.
+    const isFound = focused === ".bosses h3" && !panel(page).querySelector(SOUGHT) && content.querySelector(SOUGHT), isGone = focused === SOUGHT && !content.querySelector(SOUGHT);
+    const isLanded = view.landed === spotOf(page);
     panel(page).replaceChildren(content);
-    if (focused) panel(page).querySelector(focused)?.focus({ preventScroll: true });
+    if (focused) panel(page).querySelector(isGone ? ".bosses h3" : focused)?.focus({ preventScroll: true });
     if (scrolled) panel(page).querySelector(".scroll")?.scrollTo(0, scrolled);
+    // 새 일정은 위의 묶음이 길어지거나 줄어 목표 보스가 밀린다. 휴대폰 폭에서는 칸 대신 문서를 민다.
+    const moved = focused === SOUGHT ? document.activeElement.getBoundingClientRect().top - top : 0;
+    if (moved && document.activeElement.matches(SOUGHT)) for (const box of [panel(page).querySelector(".scroll"), document.scrollingElement]) box.scrollTop += moved;
+    if ((isFound || isGone) && isLanded) landOnBosses();
     watchBanner(content.querySelector(".banner"));
 }
 
@@ -752,7 +778,7 @@ screen.addEventListener("click", event => {
     } else if (button.dataset.act === "show-cuts") {
         select("scheduler");
         focusTab();
-        view.isToBosses = true;
+        view.toBoss = { title: button.dataset.title };
         goToBosses();
     } else if (button.dataset.action === "open-growth") {
         // 채우는 버튼은 맨 위에 있다.
