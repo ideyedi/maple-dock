@@ -62,7 +62,8 @@ public class SettingsTests : StoreTests
     {
         var app = new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures());
         await app.Main.OpenAsync();
-        await Until(() => app.Main.Detail is CharacterModel { IsRefreshing: false });
+        // 받기 시작하기 전에도 받는 중이 아니라고 하므로, 목록과 개요의 셋을 다 부를 때까지 기다린다.
+        await Until(() => app.Access.UsedToday >= 4 && app.Main.Detail is CharacterModel { IsRefreshing: false });
         app.Main.Selected = app.PageRow(Destination.Settings);
         var settings = Assert.IsType<SettingsModel>(app.Main.Detail);
         // 화면이 마지막으로 읽은 값.
