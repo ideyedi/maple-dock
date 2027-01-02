@@ -1100,9 +1100,20 @@ await refresh(); await idle(); ok("다시 그려도 보이던 줄 수와 줄에 
 await pile(23, 500, 2000); await go(23); await open("history"); const cutBody = posted().findLast(request => request.url.endsWith("/history")), sentDays = JSON.parse(cutBody.postData).records.days.length; console.log(`     500일 가운데 ${sentDays}일, 본문 ${Math.round(Buffer.byteLength(cutBody.postData) / 1024)}KB`);
 ok("다 보낼 수 없으면 최근 날만 보내고 알림", sentDays > 300 && sentDays < 500 && await notice() === "" && (await records.shown(".history > p")) === `기록이 많아 최근 ${sentDays}일만 보입니다.` && (await records.shown(".day-filter p")).startsWith(`기록 ${sentDays}일 중`) && !(await text("#panel-history .days")).includes("첫 기록"), `${sentDays} ${await notice()} ${await records.shown(".history > p")}`); await shot("history-cut-1200");
 
+// 90일은 모두 있고 심볼·HEXA 가 빠진 날은 그보다 앞이다.
+await ev(`(async () => {
+    const [{ putDay }, { labelOf }] = await Promise.all(["days", "choices"].map(name => import(${MODULES} + name + ".js"))), label = await labelOf("SECRET-OCID-29");
+    for (const n of [...Array(90).keys(), 149, 150]) await putDay({ label, date: new Date(Date.parse("${nexon.lastDay}") - n * ${DAY}).toISOString().slice(0, 10), received: Date.now(), character_level: 270, character_exp_rate: "45.678", final_stat: [{ stat_name: "전투력", stat_value: n > 149 ? "1000" : "1100" }], stats: [], preset_no: 1, item_equipment_preset_1: [{ item_equipment_slot: "무기", item_name: "시험 지팡이" }] });
+})()`);
+await go(29); await open("history"); ok("덜 받은 날이 있으면 추이를 가리킴", (await records.shown(".power-changes")).includes("2일은 심볼·HEXA 기록을 받지 않아 원인에서 빠졌을 수 있습니다. 추이의 기록 채우기로 받습니다. 추이 열기"), await records.shown(".power-changes"));
+for (const w of [1200, 360]) { await size(w, 800); await ev(`document.querySelector("#panel-history [data-action=open-growth]").scrollIntoView({ block: "center" })`); ok(`추이 열기가 있어도 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`history-to-growth-${w}`); } await size(1200, 800);
+cost = await spent(async () => { await click("#panel-history [data-action=open-growth]"); await idle(); }); ok("추이 열기는 부르지 않고, 빠진 날이 드는 가장 짧은 기간을 고름", cost === "0 1" && await ev(at("growth", "시험29")) && await growth.pressed() === "1년" && (await growth.status()).includes("호출 ") && await ev(`!document.querySelector("${growth.part("fill")}").hidden && document.activeElement.id === "tab-growth"`), `${cost} ${await growth.pressed()} ${await growth.status()} ${await ev("document.activeElement.id")}`); await shot("growth-from-history-1200");
+await growth.range(0); await open("history"); await click("#panel-history [data-action=open-growth]"); await idle(); ok("빠진 날이 드는 기간을 고르고 있었으면 그대로", await growth.pressed() === "전체", await growth.pressed());
+
 // 채우는 동안과 채운 뒤
 await go(24); await open("history"); await loaded(); ok("받아 둔 것이 없으면 안내만", await guide() === "저장된 과거 기록이 없습니다" && await noScroll(), await guide()); await shot("history-none-1200");
 const offCenter = await ev(`(([list, guide]) => (list.top + list.bottom - guide.top - guide.bottom) / 2)([".history", ".history .guide"].map(x => document.querySelector("#panel-history " + x).getBoundingClientRect()))`); ok("빈 기록의 안내는 가운데", Math.abs(offCenter) < 10, offCenter); await size(360, 740); await shot("history-none-360", true); await size(1200, 800);
+cost = await spent(async () => { await click("#panel-history [data-action=open-growth]"); await idle(); }); ok("기록이 없어도 추이 열기는 부르지 않음", cost === "0 1" && await ev(at("growth", "시험24")) && await growth.pressed() === "90일" && await growth.status() === "빈 날 90일, 호출 270건 이상", `${cost} ${await growth.pressed()} ${await growth.status()}`);
 await open("growth"); await growth.range(30); await growth.press("fill"); await growth.received(2); await open("history"); const whileFilling = await records.count(), heldDay = await ev(`(button => (button.focus(), button.dataset.day))(document.querySelector("#panel-history .days > li:nth-child(2) button"))`); await until(`document.querySelector("#panel-history .day-filter p")?.textContent.startsWith("기록 30일")`, 40000); ok("채우는 동안 열면 받은 날까지, 다 채우면 저절로 모두", whileFilling >= 2 && whileFilling < 30 && await records.count() === 30 && !(await records.shown(".power-changes")).includes("원인에서 빠졌을 수"), `${whileFilling} ${await records.count()} ${await records.shown(".power-changes")}`);
 ok("저절로 다시 그려도 이날 보기에 둔 초점이 남음", await ev(`document.activeElement.checkVisibility() && document.activeElement.dataset.day`) === heldDay, heldDay);
 // 가장 최근 날이 빠졌으면 알리고, 누르면 그 하루만 받는다.
@@ -1147,7 +1158,7 @@ const stats = {
     toggle: row => click(`#panel-history .days:not([hidden]) > li:nth-child(${row}) summary`),
     list: row => records.shown(`.days > li:nth-child(${row}) details li`),
 };
-const BUFF = "조회할 때 걸려 있던 버프가 섞일 수 있어, 모두 성장한 값은 아닐 수 있습니다.", OLD = "예전에 받은 기록이라 스탯과 추가옵션을 견주지 못했고, 추가옵션은 원인에서 빠졌을 수 있습니다. 성장 탭의 기록 채우기로 다시 받으면 보입니다.";
+const BUFF = "조회할 때 걸려 있던 버프가 섞일 수 있어, 모두 성장한 값은 아닐 수 있습니다.", OLD = "예전에 받은 기록이라 스탯과 추가옵션을 견주지 못했고, 추가옵션은 원인에서 빠졌을 수 있습니다. 추이의 기록 채우기로 다시 받으면 보입니다.";
 await go(26); await open("history"); ok("달라진 스탯은 접어 둠", (await stats.titles()).startsWith("달라진 스탯 7개|달라진 스탯 3개") && await stats.list(1) === "" && !(await records.shown(".days > li")).includes(BUFF), await stats.titles()); await shot("history-stats-closed-1200");
 await stats.toggle(1); await stats.toggle(2); await until(`document.querySelectorAll("#panel-history details li").length === 10`);
 ok("펼치면 데스크톱 그림과 같은 스탯", await stats.list(1) === "INT 45,360 → 49,382 +4,022|LUK 4,096 → 4,108 +12|HP 106만 9200 → 107만 1600 +2,400|마력 4,380 → 4,390 +10|보스 몬스터 데미지 318% → 319% +1%p|크리티컬 데미지 85% → 82.5% -2.5%p|방어율 무시 91.8% → 91.9% +0.1%p" && await records.shown(".days details > p") === `${BUFF}|${BUFF}` && await ev(`document.querySelectorAll("#panel-history .days .loss").length`) === 1, await stats.list(1));

@@ -6,7 +6,7 @@
     <div class="history scroll">
         @if (Model.Logs.Count == 0)
         {
-            <Guide Title="저장된 과거 기록이 없습니다" Text="@("성장 화면에서 기록 채우기를 누르면 날짜별 변화가 나옵니다.\n받은 지 30일이 지난 기록은 지워집니다.")" Image="@Assets["empty/history.webp"]" />
+            <Guide Title="저장된 과거 기록이 없습니다" Text="@($"{HistorySummary.EmptyText}\n받은 지 30일이 지난 기록은 지워집니다.")" Image="@Assets["empty/history.webp"]" Action="@HistorySummary.OpenGrowthText" ActionName="open-growth" />
         }
         else
         {
@@ -55,10 +55,15 @@
                                 </ul>
                             </div>
                         }
-                        @foreach (var note in new[] { summary.SkippedText, view.MissingText, view.OutdatedText, HistorySummary.Note }.OfType<string>())
+                        @foreach (var note in new[] { summary.SkippedText, view.MissingText, view.OutdatedText }.OfType<string>())
                         {
                             <p class="muted">@note</p>
                         }
+                        @if ((view.MissingText ?? view.OutdatedText) is not null)
+                        {
+                            <button type="button" data-action="open-growth">@HistorySummary.OpenGrowthText</button>
+                        }
+                        <p class="muted">@HistorySummary.Note</p>
                     </section>
                 }
             }

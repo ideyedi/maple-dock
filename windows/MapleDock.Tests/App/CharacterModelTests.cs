@@ -9,6 +9,7 @@ using MapleDock.App.Characters;
 using MapleDock.App.Equipment;
 using MapleDock.App.Growth;
 using MapleDock.App.Hexa;
+using MapleDock.App.History;
 using MapleDock.App.Overview;
 using MapleDock.App.Shared;
 using MapleDock.App.Skills;
@@ -44,6 +45,54 @@ public class CharacterModelTests : StoreTests
             _ => "{}",
         });
     });
+
+    /// <summary>기록은 성장 탭 안에 있어, 탭을 눌러서는 채우는 버튼이 있는 추이로 가지 못한다.</summary>
+    [AvaloniaFact]
+    public async Task 기록의_안내에서_추이를_바로_연다()
+    {
+        var (server, store) = (Replying(), Open());
+        var model = await Model(server, store);
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.History);
+        await model.SelectTabCommand.ExecuteAsync(CharacterPage.Growth);
+        var history = Assert.IsType<HistoryModel>(model.PageContent);
+        Assert.Equal("추이에서 기록 채우기를 누르면 날짜별 변화가 나옵니다.", history.EmptyGuide.Text);
+        var calls = server.Requests.Count;
+        Press(history);
+        await Until(() => model.PageContent is GrowthModel { IsLoading: false });
+        Assert.Equal((HistoryRange.Quarter, true), (((GrowthModel)model.PageContent).Range, ((GrowthModel)model.PageContent).ShowsStartButton));
+
+        // 90일은 모두 있고, 심볼·HEXA 가 빠진 날은 그보다 앞이다.
+        var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
+        foreach (var day in Enumerable.Range(0, 90).Append(150).Append(151))
+        {
+            await store.SaveRecordAsync(Stub.Fixture("basic"), CharacterResource.Basic, "a", last.AddDays(-day));
+            await store.SaveRecordAsync(Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{(day > 150 ? 1000 : 1100)}}"}]}"""), CharacterResource.Stat, "a", last.AddDays(-day));
+            await store.SaveRecordAsync(Stub.Utf8("""{"preset_no":1}"""), CharacterResource.ItemEquipment, "a", last.AddDays(-day));
+        }
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.History);
+        Assert.Equal("2일은 심볼·HEXA 기록을 받지 않아 원인에서 빠졌을 수 있습니다. 추이의 기록 채우기로 받습니다.", history.MissingText);
+        Press(history);
+        await Until(() => model.PageContent is GrowthModel { Range: HistoryRange.Year, ShowsStartButton: true, Plan.DetailDays: 2 });
+        // 빠진 날이 드는 기간을 고르고 있었으면 그대로 둔다.
+        await ((GrowthModel)model.PageContent).SelectRangeCommand.ExecuteAsync(HistoryRange.All);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.History);
+        Press(history);
+        await Until(() => model.PageContent is GrowthModel { IsLoading: false });
+        await Task.Delay(100, Cancellation);
+        Assert.Equal(HistoryRange.All, ((GrowthModel)model.PageContent).Range);
+        Assert.Equal(calls, server.Requests.Count);
+
+        void Press(HistoryModel shown)
+        {
+            var window = new Window { Width = 1000, Height = 900, Content = new HistoryView { DataContext = shown } };
+            window.DataTemplates.Add(new FuncDataTemplate<Guide>((_, _) => new GuideView()));
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible && button.Content is "추이 열기").Command!.Execute(null);
+            window.Close();
+        }
+    }
 
     private static IEnumerable<string> Calls(StubTransport server) => server.Requests.Select(request => request.Address.Resource());
 

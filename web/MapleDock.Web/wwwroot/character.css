@@ -530,6 +530,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 /* 기록 */
 #panel-history { container-type: inline-size; }
 .power-changes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.power-changes > button { justify-self: start; }
 .power-changes .section-top, .day-filter { justify-content: space-between; }
 .power-totals { display: grid; gap: 8px; }
 .power-totals dl { display: flex; flex-wrap: wrap; align-items: end; }

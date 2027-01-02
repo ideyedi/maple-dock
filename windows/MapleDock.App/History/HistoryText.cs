@@ -69,9 +69,15 @@ internal sealed record HistorySummary(
             ]);
     }
 
+    /// <summary>기록이 하나도 없을 때의 안내. 기록 채우기는 옆 화면인 추이에 있다.</summary>
+    public const string EmptyText = "추이에서 기록 채우기를 누르면 날짜별 변화가 나옵니다.";
+
+    /// <summary>추이를 여는 버튼. 성장 탭을 눌러서는 마지막에 본 기록이 다시 열린다.</summary>
+    public const string OpenGrowthText = "추이 열기";
+
     /// <summary>심볼·HEXA 기록을 받지 않아 원인을 다 알지 못하는 날이 있으면 채우는 법을 알린다.</summary>
     public static string? MissingText(int days) =>
-        days > 0 ? $"{days}일은 심볼·HEXA 기록을 받지 않아 원인에서 빠졌을 수 있습니다. 성장 탭의 기록 채우기로 받습니다." : null;
+        days > 0 ? $"{days}일은 심볼·HEXA 기록을 받지 않아 원인에서 빠졌을 수 있습니다. 추이의 기록 채우기로 받습니다." : null;
 }
 
 internal sealed class DayRowModel

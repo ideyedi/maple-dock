@@ -150,6 +150,15 @@ function goToBosses() {
     showBosses(panel(view.page));
 }
 
+/** 기록의 안내에서 열었으면 추이가 지금의 기록으로 그려지는 대로 한 번 채울 기간을 고른다. */
+function goToUnfilled() {
+    const { isToUnfilled, page, drawn, responses } = view;
+    if (!isToUnfilled || page !== "growth" || !drawn.growth || drawn.growth.days !== responses.days) return;
+    view.isToUnfilled = false;
+    loaded.growth.showUnfilled(panel(page).firstElementChild);
+    update();
+}
+
 const focusTab = () => tabs.find(tab => tab.dataset.tab === groupOf(view.page)).focus({ preventScroll: true });
 
 /** 받아 둔 기본 정보가 목록과 같은가. 아직 받지 않았으면 다를 것이 없다. */
@@ -237,7 +246,7 @@ function select(page) {
     view.lastOf[groupOf(page)] = page;
     view.onPage(page, view.day);
     view.error = view.brief = undefined;
-    view.isToBosses = false;
+    view.isToBosses = view.isToUnfilled = false;
     // 거르기와 물약은 함께 쓴다. 그사이 다른 캐릭터에서 바꿨을 수 있다.
     if (page === "scheduler") view.refilter?.();
     // 지난 하루의 장비에서 바꿨을 수 있다.
@@ -386,6 +395,7 @@ function fetchPage(page, how = {}) {
                 if (!mine.error && mine.page === page) fetchGear(mine, page, how);
                 update();
                 goToBosses();
+                goToUnfilled();
                 mine.onReceived();
             }
             release();
@@ -739,6 +749,13 @@ screen.addEventListener("click", event => {
         focusTab();
         view.isToBosses = true;
         goToBosses();
+    } else if (button.dataset.action === "open-growth") {
+        // 채우는 버튼은 맨 위에 있다.
+        delete view.scrolled.growth;
+        select("growth");
+        focusTab();
+        view.isToUnfilled = true;
+        goToUnfilled();
     } else if (button.dataset.act === "write-dummy") view.onDummy();
     else if ("summary" in button.dataset) copySummary(button);
 });

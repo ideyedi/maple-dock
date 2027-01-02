@@ -59,7 +59,7 @@ public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameD
 
     /// <summary>데스크톱에는 없는 글이다. 데스크톱은 저장해 둔 응답에서 다시 뽑는다.</summary>
     internal static string? OutdatedText(int days) =>
-        days > 0 ? $"{days}일은 예전에 받은 기록이라 스탯과 추가옵션을 견주지 못했고, 추가옵션은 원인에서 빠졌을 수 있습니다. 성장 탭의 기록 채우기로 다시 받으면 보입니다." : null;
+        days > 0 ? $"{days}일은 예전에 받은 기록이라 스탯과 추가옵션을 견주지 못했고, 추가옵션은 원인에서 빠졌을 수 있습니다. 추이의 기록 채우기로 다시 받으면 보입니다." : null;
 
     /// <summary>까닭은 그날의 줄과, 가장 크게 오른 날의 글과 title 에 적는다.</summary>
     private static long LengthOf(DayLog log) =>

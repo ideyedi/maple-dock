@@ -72,7 +72,10 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     [RelayCommand]
     private Task Retry() => LoadAsync();
 
-    public Guide EmptyGuide { get; } = new("저장된 과거 기록이 없습니다", "성장 화면에서 기록 채우기를 누르면 날짜별 변화가 나옵니다.", GuideArt.History);
+    public Guide EmptyGuide => field ??= new("저장된 과거 기록이 없습니다", HistorySummary.EmptyText, GuideArt.History, OpenGrowthCommand is { } open ? new GuideAction(HistorySummary.OpenGrowthText, open) : null);
+
+    /// <summary>기록 채우기가 있는 추이를 연다.</summary>
+    public System.Windows.Input.ICommand? OpenGrowthCommand { get; init; }
 
     [ObservableProperty]
     public partial bool HasRows { get; private set; }

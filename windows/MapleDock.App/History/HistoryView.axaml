@@ -106,6 +106,8 @@
                        IsVisible="{Binding Summary?.SkippedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock x:Name="MissingText" Classes="secondary" FontSize="12" TextWrapping="Wrap" Text="{Binding MissingText}"
                        IsVisible="{Binding MissingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Button Content="{x:Static history:HistorySummary.OpenGrowthText}" Command="{Binding OpenGrowthCommand}"
+                    IsVisible="{Binding MissingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                        Text="{x:Static history:HistorySummary.Note}" />
           </StackPanel>

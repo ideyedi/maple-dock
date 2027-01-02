@@ -1084,12 +1084,21 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         historyModel = new HistoryModel(ocid, store, backfill, date =>
         {
             _ = ShowDayAndSwitchAsync(date);
-        });
+        }) { OpenGrowthCommand = OpenUnfilledCommand };
         historyModel.PropertyChanged += (_, change) =>
         {
             if (change.PropertyName == nameof(HistoryModel.Error)) TellReadError(CharacterPage.History, historyModel.Error);
         };
         return historyModel;
+    }
+
+    /// <summary>추이를 채울 것이 있는 기간으로 연다. 넥슨은 부르지 않는다.</summary>
+    [RelayCommand]
+    private async Task OpenUnfilled()
+    {
+        foreach (var place in Scrolled.Keys.Where(place => place.Page == CharacterPage.Growth).ToList()) Scrolled.Remove(place);
+        await SelectPageCommand.ExecuteAsync(CharacterPage.Growth);
+        if (ActivePage == CharacterPage.Growth && growthModel is { } growth) await growth.ShowUnfilledAsync();
     }
 
     private async Task ShowDayAndSwitchAsync(GameDate date)

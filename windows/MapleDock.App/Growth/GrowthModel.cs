@@ -170,6 +170,22 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
         SyncRunnerState();
     }
 
+    /// <summary>고른 기간에 채울 것이 없으면 있는 가장 짧은 기간을 고른다. 기록이 가리킨 심볼·HEXA 가 없는 날을 먼저 찾는다.</summary>
+    public async Task ShowUnfilledAsync()
+    {
+        List<(HistoryRange Range, BackfillPlan Plan)> plans = [];
+        try
+        {
+            foreach (var range in HistoryRangeExtensions.AllRanges.Prepend(Range)) plans.Add((range, await store.BackfillPlanAsync(ocid, range.FirstDay(LastDay, earliest), LastDay)));
+        }
+        catch (Exception)
+        {
+            // 세지 못했으면 고른 기간을 그대로 둔다.
+            return;
+        }
+        if (plans.Where(item => item.Plan.DetailDays > 0).Concat(plans.Where(item => !item.Plan.IsEmpty)).ToList() is [var found, ..]) await SelectRange(found.Range);
+    }
+
     [RelayCommand]
     private void StartBackfill()
     {
