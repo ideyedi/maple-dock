@@ -4,6 +4,16 @@
              xmlns:shared="using:MapleDock.App.Shared"
              x:Class="MapleDock.App.Growth.GrowthView"
              x:DataType="growth:GrowthModel">
+  <UserControl.Resources>
+    <!-- 고른 날의 값. 버튼이 나와도 차트가 밀리지 않게 줄의 높이를 미리 둔다. -->
+    <DataTemplate x:Key="PickLine" x:DataType="growth:ChartPick">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" MinHeight="32" IsVisible="{Binding Text, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Classes="number" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="이날 보기" Tag="{Binding Picked}" Click="OnOpenDay"
+                IsVisible="{Binding Picked, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
   <ScrollViewer>
     <StackPanel Margin="16" Spacing="12">
       <!-- 좁으면 상태와 버튼이 아랫줄로 넘어간다. -->
@@ -66,7 +76,8 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <growth:GrowthChartCanvas Kind="power" Records="{Binding PowerRecords}" Height="190" />
+            <ContentControl Content="{Binding PowerPick}" ContentTemplate="{StaticResource PickLine}" />
+            <growth:GrowthChartCanvas Kind="power" Records="{Binding PowerRecords}" Pick="{Binding PowerPick}" Height="190" AutomationProperties.Name="전투력 추이" />
           </StackPanel>
         </Border>
 
@@ -79,7 +90,8 @@
             </Grid>
             <TextBlock Classes="muted number" FontSize="12" Text="{Binding LevelForecastText}" TextWrapping="Wrap"
                        IsVisible="{Binding LevelForecastText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <growth:GrowthChartCanvas Kind="level" Records="{Binding Records}" Height="180" />
+            <ContentControl Content="{Binding LevelPick}" ContentTemplate="{StaticResource PickLine}" />
+            <growth:GrowthChartCanvas Kind="level" Records="{Binding Records}" Pick="{Binding LevelPick}" Height="180" AutomationProperties.Name="레벨 · 경험치 추이" />
           </StackPanel>
         </Border>
 
@@ -91,7 +103,8 @@
                          HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </Grid>
             <TextBlock Classes="muted" FontSize="12" Text="막대: 하루 상승 · 선: 7일 평균" />
-            <growth:GrowthChartCanvas Kind="daily" Growth="{Binding Growth}" Height="180" />
+            <ContentControl Content="{Binding GrowthPick}" ContentTemplate="{StaticResource PickLine}" />
+            <growth:GrowthChartCanvas Kind="daily" Growth="{Binding Growth}" Pick="{Binding GrowthPick}" Height="180" AutomationProperties.Name="하루 성장량" />
           </StackPanel>
         </Border>
       </StackPanel>

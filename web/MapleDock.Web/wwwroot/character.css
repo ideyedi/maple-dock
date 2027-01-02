@@ -517,18 +517,25 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .preset1 { --chart-line: var(--preset1); }
 .preset2 { --chart-line: var(--preset2); }
 .preset3 { --chart-line: var(--preset3); }
-.chart { position: relative; height: 180px; padding: 14px 12px 26px; container-type: inline-size; color: var(--secondary); font-size: 11px; }
-.power-chart { height: 190px; }
-.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* 고른 날의 값. 버튼의 자리를 늘 비워 두어 골라도 줄이 바뀌거나 차트가 밀리지 않는다. */
+.picked { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+/* 좁으면 값을 한 줄로 두고 버튼이 다음 줄로 간다. 레벨은 짧아 나란히 든다. */
+.picked span { flex: 1 1 18em; }
+.picked:has(+ [data-chart=level]) span { flex-basis: 10em; }
+.picked button { flex: none; margin-left: auto; }
+/* 옆으로 밀면 날을 고르고, 위아래로 밀면 화면이 움직인다. */
+.chart { padding: 0 12px; container-type: inline-size; color: var(--secondary); font-size: 11px; line-height: 16px; user-select: none; touch-action: pan-y; }
+.chart p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; min-height: 16px; }
+.chart svg { display: block; width: 100%; height: 140px; margin: 2px 0 6px; overflow: visible; }
+.power-chart svg { height: 150px; }
 .chart path { fill: none; stroke: var(--chart-line); vector-effect: non-scaling-stroke; }
 .chart .guides { stroke: var(--line); }
 .chart .power-line { stroke-width: 1.8; }
-.chart .dots { stroke-width: 6; stroke-linecap: round; }
 .chart .level-line { stroke: var(--maple); stroke-width: 2; }
+.chart .dots { stroke-width: 6; stroke-linecap: round; }
 .chart .bars { stroke: var(--maple); stroke-opacity: .55; }
 .chart .average-line { stroke: var(--primary); stroke-width: 1.8; }
-.chart span { position: absolute; top: calc(100% - 20px); left: 12px; white-space: nowrap; }
-.chart span + span { left: auto; right: 12px; }
+.chart .pick { stroke: var(--secondary); stroke-width: 1; }
 
 /* 기록 */
 #panel-history { container-type: inline-size; }

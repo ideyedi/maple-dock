@@ -234,7 +234,7 @@ public sealed class GrowthTests(WebApplicationFactory<Program> factory) : Fragme
     {
         var records = Range(Read([Day(10, power: 100, preset: 1), Day(8, power: 200, preset: 2), Day(5, power: 150, preset: 1), Day(1, power: 300, preset: null), Day(0, power: 100, preset: 2)]), HistoryRange.Month).Records;
         var trend = Trend.Power(records)!;
-        Assert.Equal(("26.12.11", "26.12.21"), (trend.Start, trend.End));
+        Assert.Equal((Last.AddDays(-10), Last, "최고 300", "최저 100"), (trend.First, trend.Last, trend.Top, trend.Bottom));
         Assert.Equal(
             [
                 new("power-line preset1", "M0 100L500 75"), new("power-line preset2", "M200 50L1000 100"),
@@ -243,7 +243,27 @@ public sealed class GrowthTests(WebApplicationFactory<Program> factory) : Fragme
             trend.Lines);
         // 하루뿐이면 가운데의 점이다.
         Assert.Equal([new("dots preset2", "M500 100h0")], Trend.Power([.. records.TakeLast(1)])!.Lines);
-        Assert.Equal([new("level-line", "M500 100")], Trend.Level([.. records.TakeLast(1)])!.Lines);
+        Assert.Equal([new("level-line dots", "M500 100h0")], Trend.Level([.. records.TakeLast(1)])!.Lines);
+    }
+
+    /// <summary>growth.js 가 이 줄과 차트의 첫날, 마지막 날로 고를 날을 찾는다.</summary>
+    [Fact]
+    public async Task 차트에서_고를_날의_값은_한_번만_적는다()
+    {
+        Assert.Equal(
+            "2026-12-19;1억\u00a02345만\u00a0·\u00a0프리셋\u00a02;2;Lv.270\u00a012.5%;".Replace("\u00a0·\u00a0", "\u00a0· ")
+            + "|2026-12-20;;;Lv.270\u00a014.5%;+2.0%"
+            + "|2026-12-21;1000;;;",
+            Read([Day(0, level: null, preset: null), Day(1, power: null, preset: null, rate: "14.500"), Day(2, power: 1_2345_0000)]).Values);
+
+        var (_, text) = await PostDays(day => Day(day, power: day < 3 ? null : 1000, preset: day == 5 ? 2 : 1, rate: $"{60 - day}.000", last: Latest));
+        Assert.Single(Values(text, "data-values=\"([^\"]+)\""));
+        var quarter = Regex.Match(text, "data-records=\"90\">.*?data-records=\"365\"", RegexOptions.Singleline).Value;
+        Assert.Equal(["power", "power", "power", "level", "daily"], Values(quarter, "role=\"slider\"[^>]*data-chart=\"([a-z]+)\""));
+        string[] first = [$"{Latest.AddDays(-29)}", $"{Latest.AddDays(-29)}", $"{Latest.AddDays(-5)}", $"{Latest.AddDays(-29)}", $"{Latest.AddDays(-28)}"];
+        Assert.Equal(first, Values(quarter, "data-first=\"([^\"]+)\""));
+        Assert.Equal([$"{Latest.AddDays(-3)}", $"{Latest.AddDays(-3)}", $"{Latest.AddDays(-5)}", $"{Latest}", $"{Latest}"], Values(quarter, "data-last=\"([^\"]+)\""));
+        Assert.Equal(5, Values(quarter, "<button type=\"button\" data-day[^>]*>(이날 보기 · 호출 2건)</button>").Count());
     }
 
     [Fact]

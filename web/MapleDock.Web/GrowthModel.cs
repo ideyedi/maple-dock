@@ -10,8 +10,9 @@ namespace MapleDock.Web;
 /// <param name="Days">전체 기간의 빈 날. 최근 날부터다.</param>
 /// <param name="Details">전체 기간에서 심볼·HEXA 나, 앞서 남기지 않은 스탯과 추가옵션을 더 받을 날. 최근 날부터이고, `2026-12-20 stat item-equipment symbol-equipment` 처럼 받을 응답의 이름을 뒤에 적는다.</param>
 /// <param name="Forecast">다음 레벨까지의 예상. 기간과 관계없이 모든 기록에서 셈하고, 예상할 수 없으면 null 이다.</param>
+/// <param name="Values">차트에서 고를 수 있는 날마다 한 줄. `2026-12-21;전투력;프리셋;레벨;하루 성장량` 이고, 값이 비어 온 칸은 빈 글자다.</param>
 /// <param name="Ranges">기간마다 하나. 화면에서는 고른 것만 보인다.</param>
-public sealed record GrowthModel(IReadOnlyList<GameDate> Days, IReadOnlyList<string> Details, string? Forecast, IReadOnlyList<GrowthRange> Ranges)
+public sealed record GrowthModel(IReadOnlyList<GameDate> Days, IReadOnlyList<string> Details, string? Forecast, string Values, IReadOnlyList<GrowthRange> Ranges)
 {
     /// <summary>하루를 채우는 데 부르는 응답의 수. 기본 정보, 스탯, 장비다.</summary>
     internal const int CallsPerDay = 3;
@@ -45,7 +46,7 @@ public sealed record GrowthModel(IReadOnlyList<GameDate> Days, IReadOnlyList<str
         List<PowerDetail> Details(GameDate first) => PowerDetail.From(history, first, last, absent, saved);
         var logs = DayLog.From(history.Select(record => new DayState(record, null, null, null, null)), saved);
         HashSet<GameDate> Again(GameDate first) => SavedDays.ToReceiveAgain(logs, first, absent, outdated);
-        return new GrowthModel(days, Lines(Details(earliest), Again(earliest)), GrowthText.Forecast(LevelForecast.From(history, last)),
+        return new GrowthModel(days, Lines(Details(earliest), Again(earliest)), GrowthText.Forecast(LevelForecast.From(history, last)), ValuesOf(history, growth),
         [
             .. HistoryRangeExtensions.AllRanges.Select(range =>
             {
@@ -62,6 +63,15 @@ public sealed record GrowthModel(IReadOnlyList<GameDate> Days, IReadOnlyList<str
                     details.Sum(detail => detail.CallCount) + again.Count * CallsPerAgain);
             }),
         ]);
+    }
+
+    private static string ValuesOf(List<DailyRecord> history, IReadOnlyList<DailyGrowth> growth)
+    {
+        var (power, level, daily) = (Texts(ChartDay.Power(history)), Texts(ChartDay.Level(history)), Texts(ChartDay.Daily(growth)));
+        return string.Join('|', history.Select(record =>
+            string.Join(';', record.Date, power.GetValueOrDefault(record.Date), record.Preset, level.GetValueOrDefault(record.Date), daily.GetValueOrDefault(record.Date))));
+
+        static Dictionary<GameDate, string> Texts(List<ChartDay> days) => days.ToDictionary(day => day.Date, day => day.Text);
     }
 
     /// <summary>읽지 못한 값은 비워 둔다. 한 줄 때문에 탭 전체가 열리지 않는 일이 없게 한다.</summary>

@@ -1,23 +1,26 @@
-@* 좌표를 폭에 맞춰 늘이고, 굵기는 CSS 의 non-scaling-stroke 로 지킨다. *@
-<div class="chart @Class" role="img" aria-label="@Label">
-    <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-        <path class="guides" d="M0 0H1000M0 50H1000M0 100H1000" />
-        @foreach (var line in Trend?.Lines ?? [])
-        {
-            <path class="@line.Kind" d="@line.Path" stroke-width="@line.Width" />
-        }
-    </svg>
-    @if (Trend is not null)
-    {
-        <span>@Trend.Start</span>
-        <span>@Trend.End</span>
-    }
-</div>
+@* 좌표를 폭에 맞춰 늘이고, 굵기는 CSS 의 non-scaling-stroke 로 지킨다. 고른 날의 값과 세로선은 growth.js 가 넣는다. *@
+@if (Trend is not { } trend)
+{
+    <div class="chart @Class" role="img" aria-label="@Label">@Plot</div>
+}
+else
+{
+    <div class="picked"><span class="number"></span><button type="button" data-day>이날 보기 · 호출 2건</button></div>
+    <div class="chart @Class" role="slider" tabindex="0" aria-label="@Label" data-chart="@Kind" data-first="@trend.First" data-last="@trend.Last">
+        <p>@trend.Top</p>
+        @Plot
+        <p><span>@trend.First.ShortText()</span><span>@trend.Bottom</span><span>@trend.Last.ShortText()</span></p>
+    </div>
+}
 
 @code {
     /// <summary>그릴 것이 없으면 null. 안내선만 보인다.</summary>
     [Parameter, EditorRequired]
     public required Trend? Trend { get; set; }
+
+    /// <summary>growth.js 가 고르는 값의 이름. power, level, daily.</summary>
+    [Parameter, EditorRequired]
+    public required string Kind { get; set; }
 
     /// <summary>화면 읽기에 들려줄 제목과 요약.</summary>
     [Parameter, EditorRequired]
@@ -25,4 +28,14 @@
 
     [Parameter]
     public string? Class { get; set; }
+
+    private RenderFragment Plot =>
+        @<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+            <path class="guides" d="M0 0H1000M0 50H1000M0 100H1000" />
+            @foreach (var line in Trend?.Lines ?? [])
+            {
+                <path class="@line.Kind" d="@line.Path" stroke-width="@line.Width" />
+            }
+            <path class="pick" />
+        </svg>;
 }
