@@ -122,7 +122,11 @@ internal sealed partial class MainModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowsListError), nameof(ShowsWorlds))]
     public partial object? Detail { get; private set; }
 
-    partial void OnDetailChanged(object? oldValue, object? newValue) => (oldValue as SettingsModel)?.Key.DropUnchecked();
+    partial void OnDetailChanged(object? oldValue, object? newValue)
+    {
+        // 설정에 돌아와도 칸이 비어 있어, 알리지 않으면 바뀐 줄 안다.
+        if (oldValue is SettingsModel { Key: var key } && key.DropUnchecked()) Library.Error = KeyForm.Dropped;
+    }
 
     /// <summary>목록을 받거나 닉네임으로 찾지 못한 까닭을 사이드바에 적는다. 안내에 적었으면 되풀이하지 않는다. 첫 화면은 닉네임 칸 아래에 적고, 키를 넣는 화면에서는 이미 지난 일이다.</summary>
     public bool ShowsListError => Library.Error is { } error && Detail is not (LookupForm or KeyForm { CanClose: true }) && (Detail as Guide)?.Text != error;

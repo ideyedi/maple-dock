@@ -11,6 +11,8 @@ internal sealed partial class KeyForm(ApiAccess access, string? error = null) : 
 {
     public const string Rejected = "API 키가 올바르지 않습니다. 키를 다시 복사해 붙여 넣어 주세요.";
 
+    public const string Dropped = "화면을 옮겨 새 키를 확인하지 못했습니다. 쓰던 키는 그대로입니다.";
+
     /// <summary>저장하기 전에 새 키를 확인하는 일.</summary>
     private CancellationTokenSource? checking;
 
@@ -99,8 +101,12 @@ internal sealed partial class KeyForm(ApiAccess access, string? error = null) : 
         }
     }
 
-    /// <summary>확인하던 중에 화면을 떠나거나 키를 지웠으면 넣은 키를 쓰지 않는다.</summary>
-    public void DropUnchecked() => checking?.Cancel();
+    /// <summary>확인하던 중에 화면을 떠나거나 키를 지웠으면 넣은 키를 쓰지 않는다. 버린 것이 있으면 true.</summary>
+    public bool DropUnchecked()
+    {
+        checking?.Cancel();
+        return checking is not null;
+    }
 
     /// <summary>저장한 키를 넥슨이 거절했다. 틀린 키를 두면 키 없이 보던 것도 보지 못한다. 지우고 까닭을 적는다.</summary>
     public Task RejectAsync() => Perform("키를 지우지 못했습니다.", access.DeleteKeyAsync, Rejected);

@@ -117,8 +117,10 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
             null => (false, $"주간 보스 결정석 {slots}개 남음", (string?)null),
         };
         var also = weekly is not null && monthly is { Count: > 0 } ? $"월간 보스 {string.Join(", ", monthly)} 남음" : null;
+        // 수는 주간 보스의 것이라, 제목이 월간 보스면 무엇의 수인지 적는다.
+        var count = $"{(weekly is null && monthly is not null ? "주간 보스 " : "")}{cleared} / {limit} 처치";
         return new DiagnosticItem("weekly-boss", isDone ? DiagnosticSeverity.Ok : DiagnosticSeverity.Info, title,
-            string.Join(" · ", new[] { names, also, $"{cleared} / {limit} 처치" }.OfType<string>()));
+            string.Join(" · ", new[] { names, also, count }.OfType<string>()));
 
         // 같은 보스를 여러 난이도로 등록해도 한 마리다. 등록한 것이 없으면 null.
         List<string>? Left(string cycle) => CharacterScheduler.Registered(scheduler.Boss, cycle).Count == 0 ? null

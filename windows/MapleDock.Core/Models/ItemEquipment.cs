@@ -38,7 +38,9 @@ public sealed record ItemEquipment(
     {
         if (ActivePreset is not { } active || number == active) return "지금 적용 중인 장비입니다.";
         var differing = DifferingSlots(Preset(number), Preset(active));
-        return differing == 0 ? $"프리셋 {active}과 같습니다." : $"프리셋 {active}과 다른 자리 {differing}곳을 점으로 표시했습니다.";
+        // 일과, 이와, 삼과.
+        var and = active == 2 ? "와" : "과";
+        return differing == 0 ? $"프리셋 {active}{and} 같습니다." : $"프리셋 {active}{and} 다른 자리 {differing}곳을 점으로 표시했습니다.";
     }
 
     /// <summary>그 프리셋에서 맞춘 세트. 장비가 없는 프리셋이면 빈칸.</summary>

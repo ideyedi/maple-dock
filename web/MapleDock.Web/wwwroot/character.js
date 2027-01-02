@@ -129,6 +129,7 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
     }
     // 키를 넣거나 지우면 같은 캐릭터라도 이름표가 바뀐다.
     Object.assign(view, { label, onPage, onBasic, onReceived, onDummy, onRejectedKey });
+    const { basic } = view.responses;
     for (const [response, given] of received.flatMap(Object.entries)) {
         // 그림을 채운 뒤 목록을 다시 불러와 레벨이 올랐으면 채우면서 받은 것은 옛것이다.
         if (isNewer(given, view.responses[response]) && (response !== "basic" || matches({ responses: { basic: given } }, name, level))) view.responses = { ...view.responses, [response]: given };
@@ -141,6 +142,8 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
     focusTab();
     if (isToBosses) view.toBoss = {};
     goToBosses();
+    // 비교에서 기본 정보만 새로 받았으면 이미 그린 탭의 경험치도 맞춘다. 기본 정보로 다시 그리는 탭이면 그때 맞는다.
+    if (basic && basic !== view.responses.basic && view.drawn.overview && (view.page === "skills" || !PAGES[view.page].calls.includes("basic"))) redrawBehind(view, "overview");
 }
 
 /** 개요나 주간 보스에서 열었으면 일정이 보이는 대로 한 번 그 보스(toBoss 의 title)나 보스의 제목으로 내린다. 그 전에 다른 탭으로 옮겨 가면 그만둔다. */
@@ -579,7 +582,9 @@ async function redrawBehind(mine, page) {
     try {
         const content = await draw(mine, page, responses);
         if (mine !== view || redrawing[page] !== inputs) return;
+        const isNewBasic = Object.values(mine.drawn).every(({ basic }) => basic !== inputs.basic);
         place(mine, page, content, inputs);
+        if (isNewBasic) matchOthers(mine, page);
         update();
     } catch {
         // 있던 화면을 둔다. 그 탭을 열면 다시 그린다.
@@ -646,9 +651,14 @@ function show(content) {
     watchBanner(content.querySelector(".banner"));
 }
 
-/** 새로 받은 이름과 레벨을 카드, 사이드바, 이미 그린 다른 탭에 맞춘다. 그 탭들을 다시 그리지 않아 고른 것이 그대로 남는다. */
+/** 새로 받은 이름과 레벨을 카드, 사이드바, 이미 그린 다른 탭에 맞춘다. */
 function matchBasic(mine, page) {
     mine.onBasic(JSON.parse(mine.responses.basic.body));
+    matchOthers(mine, page);
+}
+
+/** 이미 그린 다른 탭의 이름, 길드, 경험치를 맞춘다. 그 탭들을 다시 그리지 않아 고른 것이 그대로 남는다. */
+function matchOthers(mine, page) {
     for (const other of Object.keys(mine.drawn).filter(other => other !== page)) {
         for (const part of ["h2", ".affiliation-text", ".experience"]) {
             panel(other).querySelector(part).replaceWith(panel(page).querySelector(part).cloneNode(true));

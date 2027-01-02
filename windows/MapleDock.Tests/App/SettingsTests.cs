@@ -197,6 +197,7 @@ public class SettingsTests : StoreTests
         gate.Set();
         await saving;
         Assert.Equal("ocid-2", Assert.IsType<CharacterModel>(app.Main.Detail).Ocid);
+        Assert.Equal((KeyForm.Dropped, true), (app.Library.Error, app.Main.ShowsListError));
         Assert.Single(server.Requests, request => request.Key == "other");
         if (status == 200) await AssertKept(app, keys, client);
         else Assert.Equal(("dummy", client), ((await keys.LoadAsync())?.Value, app.Access.Client));

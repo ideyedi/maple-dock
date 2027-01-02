@@ -114,8 +114,8 @@ public class WeeklyBossTests
             Scheduler(3, 12, Boss("가", "normal"), Boss("가", "hard"), Boss("나", "hard"), Boss("다", "normal"), Boss("다", "hard", clear: true), Boss("라", registered: false), Boss("마", cycle: "bossDaily")));
         Check(DiagnosticSeverity.Info, "남은 주간 보스 1마리", "가 · 월간 보스 나 남음 · 0 / 12 처치", Scheduler(0, 12, Boss("가"), Boss("나", "hard", "bossMonthly"), Boss("나", "extreme", "bossMonthly")));
         Check(DiagnosticSeverity.Ok, "등록한 주간 보스를 다 잡았습니다", "월간 보스 나 남음 · 1 / 12 처치", Scheduler(1, 12, Boss("가", clear: true), Boss("나", cycle: "bossMonthly")));
-        Check(DiagnosticSeverity.Info, "남은 월간 보스 1마리", "나 · 0 / 12 처치", Scheduler(0, 12, Boss("가", registered: false), Boss("나", cycle: "bossMonthly")));
-        Check(DiagnosticSeverity.Ok, "등록한 월간 보스를 다 잡았습니다", "0 / 12 처치", Scheduler(0, 12, Boss("나", cycle: "bossMonthly", clear: true)));
+        Check(DiagnosticSeverity.Info, "남은 월간 보스 1마리", "나 · 주간 보스 0 / 12 처치", Scheduler(0, 12, Boss("가", registered: false), Boss("나", cycle: "bossMonthly")));
+        Check(DiagnosticSeverity.Ok, "등록한 월간 보스를 다 잡았습니다", "주간 보스 0 / 12 처치", Scheduler(0, 12, Boss("나", cycle: "bossMonthly", clear: true)));
         // 열둘을 채우면 등록한 것이 남아도 더 잡을 수 없다.
         Check(DiagnosticSeverity.Ok, "주간 보스 결정석 완료", "12 / 12 처치", Scheduler(12, 12, Boss("가")));
 

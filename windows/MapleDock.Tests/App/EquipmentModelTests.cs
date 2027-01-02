@@ -78,6 +78,7 @@ public class EquipmentModelTests
         Assert.Equal("칠흑\u00A02세트", model.SetsText);
         model.SelectPresetCommand.Execute(1);
         Assert.Equal("앱솔랩스\u00A02세트", model.SetsText);
+        Assert.Equal("프리셋 2와 다른 자리 4곳을 점으로 표시했습니다.", model.DifferenceText);
         model.SelectPresetCommand.Execute(3);
         Assert.Equal(("", ""), (model.SetsText, model.SetsNote));
     }
