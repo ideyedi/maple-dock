@@ -27,7 +27,11 @@ internal sealed record PowerShareModel(string Caption, string Text);
 internal sealed record PowerTotalModel(string Caption, long Total, string TotalText, IReadOnlyList<PowerShareModel> Shares);
 
 /// <summary>가장 크게 오른 날 한 줄.</summary>
-internal sealed record LargestGainModel(GameDate Date, string DateText, string ChangeText, string CauseText);
+internal sealed record LargestGainModel(GameDate Date, string DateText, string ChangeText, string CauseText)
+{
+    /// <summary>누르면 그날의 줄로 간다.</summary>
+    public string AccessibleName => $"{DateText} {ChangeText} {CauseText}";
+}
 
 /// <summary>기록이 있는 기간의 전투력 변화.</summary>
 /// <param name="Totals">견준 날이 있는 프리셋마다 한 줄. 서로 다른 프리셋의 것은 더하지 않는다.</param>
@@ -42,14 +46,16 @@ internal sealed record HistorySummary(
     /// <summary>견줄 수 있는 날이 하나도 없으면 숫자가 모두 0 이라 보일 것이 없다. 그때는 null.</summary>
     /// <param name="logs">최근 날짜부터. 프리셋을 골랐으면 <see cref="DayLog.ForPreset"/> 로 거른 것이다.</param>
     /// <param name="preset">고른 프리셋. 전체면 null.</param>
-    public static HistorySummary? From(IReadOnlyList<DayLog> logs, int? preset)
+    /// <param name="first">기간의 첫날. 견주기는 모든 날로 해 두고 여기서 자르므로, 첫날의 변화도 기간 앞의 기록과 견준 그대로 남는다.</param>
+    public static HistorySummary? From(IReadOnlyList<DayLog> logs, int? preset, GameDate? first = null)
     {
+        // 프리셋이 여럿일 때만 어느 프리셋의 것인지 적는다. 기간에 하나만 들어도 적는다.
+        var isMixed = preset is null && PresetPower.Choices(logs.Select(log => log.Record)).Count > 0;
+        if (first is { } day) logs = [.. logs.TakeWhile(log => log.Record.Date >= day)];
         List<DayLog> changed = [.. logs.Where(log => log.Gain is not null)];
         if (changed.Count == 0) return null;
         List<GameDate> dates = [.. logs.Where(log => preset is null || log.Record.Preset == preset).Select(log => log.Record.Date)];
         var skipped = changed.Count(log => log.SkipsForPower && log.MissesDetail);
-        // 프리셋이 여럿일 때만 어느 프리셋의 것인지 적는다.
-        var isMixed = preset is null && PresetPower.Choices(logs.Select(log => log.Record)).Count > 0;
         return new HistorySummary(
             $"{dates[^1].ShortText()} ~ {dates[0].ShortText()}",
             [
@@ -71,6 +77,12 @@ internal sealed record HistorySummary(
 
     /// <summary>기록이 하나도 없을 때의 안내. 기록 채우기는 옆 화면인 추이에 있다.</summary>
     public const string EmptyText = "추이에서 기록 채우기를 누르면 날짜별 변화가 나옵니다.";
+
+    /// <summary>고른 기간에 저장된 날이 없다.</summary>
+    public const string NoDaysText = "이 기간에는 기록이 없습니다.";
+
+    /// <summary>고른 기간에 기록은 있는데 요약할 것이 없다. 프리셋이 달라 견주지 못한 날도 있어 전투력이 그대로라고는 하지 않는다.</summary>
+    public const string NoGainText = "이 기간에는 같은 프리셋에서 달라진 전투력이 없습니다.";
 
     /// <summary>추이를 여는 버튼. 성장 탭을 눌러서는 마지막에 본 기록이 다시 열린다.</summary>
     public const string OpenGrowthText = "추이 열기";

@@ -13,7 +13,8 @@ namespace MapleDock.Web;
 /// <param name="Outdated">전투력을 견줄 날 가운데, 스탯과 추가옵션을 남기기 전에 받아 다시 받아야 하는 날.</param>
 /// <param name="Lacking">조회할 수 있는 가장 최근 날의 기록이 없으면 그날.</param>
 /// <param name="IsCut">한 번에 보내거나 그릴 수 있는 크기를 넘어 앞의 날을 뺐다.</param>
-public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameDate> Missing, IReadOnlySet<GameDate> Outdated, GameDate? Lacking, bool IsCut)
+/// <param name="Last">조회할 수 있는 가장 최근 날. 기간은 여기서부터 센다.</param>
+public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameDate> Missing, IReadOnlySet<GameDate> Outdated, GameDate? Lacking, bool IsCut, GameDate Last)
 {
     /// <summary>바뀐 것 하나가 HTML 몇 줄이 된다. 작은 본문이 큰 화면으로 불어나지 않게 한다. 달라진 스탯은 하루에 열일곱까지고 짧은 한 줄이라 세지 않는다.</summary>
     internal const int MaxChanges = 5_000;
@@ -54,16 +55,16 @@ public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameD
         List<DailyRecord> history = [.. logs.Select(log => log.Record).Reverse()];
         var missing = PowerDetail.From(history, GameDate.FirstRecorded, last, absent, saved);
         var again = SavedDays.ToReceiveAgain(logs, GameDate.FirstRecorded, absent, outdated);
-        return new HistoryModel(shown, missing.Select(detail => detail.Date).ToHashSet(), again, rows.ContainsKey(last) || absent.Contains(last) ? null : last, records.Flag("isCut") is true || shown.Count < logs.Count);
+        return new HistoryModel(shown, missing.Select(detail => detail.Date).ToHashSet(), again, rows.ContainsKey(last) || absent.Contains(last) ? null : last, records.Flag("isCut") is true || shown.Count < logs.Count, last);
     });
 
     /// <summary>데스크톱에는 없는 글이다. 데스크톱은 저장해 둔 응답에서 다시 뽑는다.</summary>
     internal static string? OutdatedText(int days) =>
         days > 0 ? $"{days}일은 예전에 받은 기록이라 스탯과 추가옵션을 견주지 못했고, 추가옵션은 원인에서 빠졌을 수 있습니다. 추이의 기록 채우기로 다시 받으면 보입니다." : null;
 
-    /// <summary>까닭은 그날의 줄과, 가장 크게 오른 날의 글과 title 에 적는다.</summary>
+    /// <summary>까닭은 그날의 줄과, 기간 넷에서 가장 크게 오른 날의 글과 title 에 적는다. 전체와 그날의 프리셋에만 나와 모두 열여덟 번이고, 한도가 네 번 그리는 것으로 셈해 다섯이면 넉넉하다.</summary>
     private static long LengthOf(DayLog log) =>
-        3L * (log.Gain is { } gain ? PowerWording.Cause(gain).Length : 0)
+        5L * (log.Gain is { } gain ? PowerWording.Cause(gain).Length : 0)
         + DayRowModel.From(log, null).Changes.Sum(change => (long)change.Label.Length + change.Title.Length + change.Details.Sum(detail => detail.Length));
 
     /// <summary>받았으면 줄에 이 이름이 있다. records.js 의 KEPT 에서 첫 필드다.</summary>

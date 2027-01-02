@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App.Growth;
@@ -635,7 +637,7 @@ public class HistoryModelTests : StoreTests
         var window = new Window { Width = 1000, Height = 900, Content = new HistoryView { DataContext = model } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        List<Button> Buttons() => [.. window.GetVisualDescendants().OfType<Button>().Where(button => button.Tag is GameDate)];
+        List<Button> Buttons() => [.. window.GetVisualDescendants().OfType<Button>().Where(button => button is { Tag: GameDate, Content: "이날 보기" })];
         var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().First();
         var before = Buttons();
         before[30].Focus();
@@ -654,6 +656,73 @@ public class HistoryModelTests : StoreTests
             Assert.Equal(2000, scroller.Offset.Y);
         }
         Assert.False(model.HasMore);
+        window.Close();
+    }
+
+    [Fact]
+    public async Task 기간을_고르면_모든_날로_견준_뒤에_자른다()
+    {
+        var store = Open();
+        var (last, now) = Latest();
+        async Task Save(int daysAgo, int preset, int power)
+        {
+            await store.SaveRecordAsync(Stub.Utf8("""{"character_level":199,"character_exp_rate":"10.000"}"""), CharacterResource.Basic, "a", last.AddDays(-daysAgo));
+            await store.SaveRecordAsync(Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{power}}"}]}"""), CharacterResource.Stat, "a", last.AddDays(-daysAgo));
+            await store.SaveRecordAsync(Stub.Utf8($$"""{"preset_no":{{preset}},"item_equipment":[]}"""), CharacterResource.ItemEquipment, "a", last.AddDays(-daysAgo));
+        }
+        await Save(50, 2, 900);
+        await Save(30, 1, 1100);
+        await Save(29, 1, 1600);
+        await Save(0, 1, 1600);
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync(now);
+        Assert.Equal([("30일", false), ("90일", false), ("1년", false), ("전체", true)], model.RangeTabs.Select(tab => (tab.Title, tab.IsSelected)));
+        Assert.Equal("기록 4일 중 달라진 날 2일", model.CountText);
+
+        // 첫날의 변화도 기간 앞의 기록과 견준 그대로다.
+        model.SelectRangeCommand.Execute(HistoryRange.Month);
+        Assert.Equal("기록 2일 중 달라진 날 1일", model.CountText);
+        var total = Assert.Single(model.Summary!.Totals);
+        // 기간에 프리셋이 하나만 들어도, 둘을 쓰는 캐릭터면 어느 것의 합계인지 적는다.
+        Assert.Equal(("프리셋 1 합계", "+500"), (total.Caption, total.TotalText));
+        Assert.Null(model.NoGainText);
+
+        model.Presets.SelectCommand.Execute(2);
+        Assert.Equal((true, "이 기간에는 기록이 없습니다.", "기록 0일 중 달라진 날 0일"), (model.IsFilteredEmpty, model.FilteredEmptyText, model.CountText));
+        Assert.Null(model.NoGainText);
+        model.SelectRangeCommand.Execute(HistoryRange.Quarter);
+        Assert.Equal((false, 1, "이 기간에는 같은 프리셋에서 달라진 전투력이 없습니다."), (model.IsFilteredEmpty, model.Rows!.Count, model.NoGainText));
+        model.ChangedOnly = true;
+        Assert.Equal("달라진 날이 없습니다.", model.FilteredEmptyText);
+        model.SelectRangeCommand.Execute(HistoryRange.All);
+        Assert.Null(model.NoGainText);
+    }
+
+    [AvaloniaFact]
+    public async Task 가장_크게_오른_날을_누르면_그_줄까지_펼치고_초점을_옮긴다()
+    {
+        var store = Open();
+        // 첫날 다음 날이 가장 크게 올랐다.
+        for (var day = 0; day < HistoryModel.PageSize * 2; day++) await SaveStats(store, day, 1, (day == 0 ? 1000 : 9000) + day, Stat("STR", $"{day}"));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync();
+        var window = new Window { Width = 1000, Height = 900, Content = new HistoryView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var date = First.AddDays(1);
+        List<Button> Buttons() => [.. window.GetVisualDescendants().OfType<Button>().Where(button => Equals(button.Tag, date))];
+        var gain = Assert.Single(Buttons());
+        Assert.Equal($"{date.ShortText()} +8001 (+800.1%) 그 밖의 변화", AutomationProperties.GetName(gain));
+
+        gain.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(HistoryModel.PageSize * 2 - 1, model.Rows!.Count);
+        Assert.Equal("이전 기록 더 보기 (1일 남음)", model.MoreText);
+        var row = Buttons()[1];
+        Assert.True(row.IsFocused);
+        Assert.InRange(row.TranslatePoint(default, window)!.Value.Y, 0, 850);
         window.Close();
     }
 

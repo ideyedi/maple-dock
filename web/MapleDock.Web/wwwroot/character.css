@@ -346,7 +346,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 /* 결정석이 없어도 "보스컷"을 마지막 칸에 둔다. */
 .schedule-top { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 32px; }
 .schedule-top button { grid-column: -2; }
-.schedule-empty, .no-change { margin: 40px 0; text-align: center; }
+.schedule-empty, .no-change, .no-days { margin: 40px 0; text-align: center; }
 .schedule .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .section-top { display: flex; align-items: center; gap: 12px; min-height: 18px; }
 .section-top h3 { flex: none; }
@@ -543,13 +543,16 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .power-totals .total-value { font-size: 24px; }
 .largest { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .largest h4 { font-size: 12px; font-weight: 400; }
-.largest ul { display: grid; gap: 6px; }
-.largest li { display: grid; grid-template-columns: 80px auto minmax(0, 1fr); gap: 0 14px; }
+/* 누르면 그날의 줄로 간다. 글자는 카드의 다른 글자와 세로로 맞춘다. */
+.largest ul { display: grid; margin: 0 -12px; }
+.largest button { display: grid; grid-template-columns: 80px auto minmax(0, 1fr) auto; gap: 0 14px; width: 100%; min-height: 32px; padding: 4px 12px; font-size: 14px; text-align: left; }
+.largest .line-icon { color: var(--secondary); }
 .largest-cause { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .day-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
 .days { padding: 0; }
 .days > li { display: grid; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 /* 데스크톱은 바뀐 것이 없는 날에도 그 자리의 간격을 둔다. */
+.days > li:focus { background: var(--hover); }
 .days > li:not(:has(.changes)) > :is(.preset-change, .day-top:not(:has(+ .preset-change))) { margin-bottom: 10px; }
 .day-top { display: flex; align-items: start; gap: 14px; }
 .day-top button { flex: none; }
@@ -570,7 +573,8 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 @container (width < 680px) {
     .changes li { grid-template-columns: auto 1fr auto auto; }
     .change-text { grid-area: 2 / 1 / auto / -1; margin-top: 4px; }
-    .largest-cause { grid-area: 2 / 2 / auto / -1; white-space: normal; }
+    .largest-cause { grid-area: 2 / 2 / auto / -2; white-space: normal; }
+    .largest .line-icon { grid-area: 1 / 4; }
 }
 
 /* 주간 보스 */

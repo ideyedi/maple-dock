@@ -1080,6 +1080,8 @@ const records = {
     shown: selector => ev(`[...document.querySelectorAll("#panel-history ${selector}")].filter(x => x.checkVisibility()).map(x => x.innerText.replace(/\\s+/g, " ").trim()).join("|")`),
     count: () => ev(`[...document.querySelectorAll("#panel-history .days > li")].filter(x => x.checkVisibility()).length`),
     preset: number => click(`#panel-history [data-preset="${number}"]`),
+    range: days => click(`#panel-history [data-range="${days}"]`),
+    ranged: () => records.shown("[data-range][aria-pressed=true]"),
     changedOnly: () => click("#panel-history .check input"),
     chosen: () => ev(`document.querySelector("#panel-history [data-preset][aria-pressed=true]")?.textContent + " " + document.querySelector("#panel-history .check input").checked`),
 };
@@ -1120,6 +1122,10 @@ await ev(`(async () => {
     for (const n of [...Array(90).keys(), 149, 150]) await putDay({ label, date: new Date(Date.parse("${nexon.lastDay}") - n * ${DAY}).toISOString().slice(0, 10), received: Date.now(), character_level: 270, character_exp_rate: "45.678", final_stat: [{ stat_name: "전투력", stat_value: n > 149 ? "1000" : "1100" }], stats: [], preset_no: 1, item_equipment_preset_1: [{ item_equipment_slot: "무기", item_name: "시험 지팡이" }] });
 })()`);
 await go(29); await open("history"); ok("덜 받은 날이 있으면 추이를 가리킴", (await records.shown(".power-changes")).includes("2일은 심볼·HEXA 기록을 받지 않아 원인에서 빠졌을 수 있습니다. 추이의 기록 채우기로 받습니다. 추이 열기"), await records.shown(".power-changes"));
+// 가장 크게 오른 날은 91째 줄이다.
+await click("#panel-history [data-gain]"); ok("가장 크게 오른 날을 누르면 그 줄까지 펼치고 초점을 옮김", await records.count() === 91 && await ev(`(row => document.activeElement === row && row.getBoundingClientRect().top > 0 && row.getBoundingClientRect().bottom < innerHeight)(document.querySelectorAll("#panel-history .days > li")[90])`), `${await records.count()}`); await shot("history-gain-1200");
+await records.range(30); ok("기간을 고르면 그 안만 보이고 요약할 것이 없으면 알림", await records.count() === 30 && await records.shown(".power-changes") === "" && await records.shown(".day-filter p") === "기록 30일 중 달라진 날 0일" && (await text("#panel-history .history")).includes("이 기간에는 같은 프리셋에서 달라진 전투력이 없습니다."), `${await records.count()} ${await records.shown(".day-filter p")}`);
+await refresh(); await idle(); ok("다시 그려도 고른 기간이 남음", await records.ranged() === "30일" && await records.count() === 30, await records.ranged()); await size(360, 740); ok("기간을 골라도 360 가로 스크롤 없음", await noScroll()); await shot("history-period-360"); await size(1200, 800); await records.range(365); ok("모든 날이 든 기간은 전체와 같음", await records.shown(".day-filter p") === "기록 92일 중 달라진 날 1일" && (await records.shown(".power-changes")).includes("합계 +100")); await records.range(0);
 for (const w of [1200, 360]) { await size(w, 800); await ev(`document.querySelector("#panel-history [data-action=open-growth]").scrollIntoView({ block: "center" })`); ok(`추이 열기가 있어도 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`history-to-growth-${w}`); } await size(1200, 800);
 cost = await spent(async () => { await click("#panel-history [data-action=open-growth]"); await idle(); }); ok("추이 열기는 부르지 않고, 빠진 날이 드는 가장 짧은 기간을 고름", cost === "0 1" && await ev(at("growth", "시험29")) && await growth.pressed() === "1년" && (await growth.status()).includes("호출 ") && await ev(`!document.querySelector("${growth.part("fill")}").hidden && document.activeElement.id === "tab-growth"`), `${cost} ${await growth.pressed()} ${await growth.status()} ${await ev("document.activeElement.id")}`); await shot("growth-from-history-1200");
 await growth.range(0); await open("history"); await click("#panel-history [data-action=open-growth]"); await idle(); ok("빠진 날이 드는 기간을 고르고 있었으면 그대로", await growth.pressed() === "전체", await growth.pressed());

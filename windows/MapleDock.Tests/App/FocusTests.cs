@@ -428,7 +428,7 @@ public class FocusTests : StoreTests
         await PressAndKeep(window, IsReceive);
         isDown = false;
         Press(window, PhysicalKey.Enter);
-        await Until(() => FocusedName(window) == "달라진 날만 보기");
+        await Until(() => FocusedName(window) == "전체");
         Assert.Contains(Buttons(window), button => Equals(button.Tag, Last));
         Assert.DoesNotContain(Buttons(window), IsReceive);
         Assert.Equal(CharacterPage.History, model.ActivePage);

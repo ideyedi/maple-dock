@@ -139,6 +139,42 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
     }
 
     /// <summary>windows 의 HistoryModelTests 와 같은 자료다.</summary>
+    /// <summary>기간의 첫날도 기간 앞의 기록과 견준 그대로 센다. 줄은 기간마다 다시 그리지 않는다.</summary>
+    [Fact]
+    public async Task 기간마다_요약과_날수만_따로_그린다()
+    {
+        // 30일의 첫날은 29일 전이다.
+        var (_, text) = await PostDays(Day(0, power: 1700), Day(5, power: 1700), Day(29, power: 1600), Day(30, power: 1100), Day(100), Day(400, power: 900, preset: 2));
+        Assert.Equal(["30일", "90일", "1년", "전체"], Values(text, "data-range=\"\\d+\"[^>]*>([^<]*)<"));
+        Assert.Equal(6 * 2, Values(text, "(<li data-changed|<li>\\s*<div class=\"day-top\")").Count);
+
+        (string Title, string Period, string Total) Of(string preset, int within)
+        {
+            var section = Assert.Single(Values(text, $"(?s)<section[^>]* data-view-of=\"{preset}\" data-within=\"{within}\" hidden>(.*?)</section>"));
+            var count = Assert.Single(Values(text, $"<p[^>]* data-view-of=\"{preset}\" data-within=\"{within}\" data-rows=\"\\d+\" hidden>([^<]*)<"));
+            return (count, Values(section, "<span class=\"muted number\">([^<]*)<").Single(), Values(section, "total-value number [a-z]+\">([^<]*)<").Single());
+        }
+        Assert.Equal(("기록 3일 중 달라진 날 2일", $"{Latest.AddDays(-29).ShortText()} ~ {Latest.ShortText()}", "+600"), Of("", 30));
+        Assert.Equal(("기록 4일 중 달라진 날 3일", $"{Latest.AddDays(-30).ShortText()} ~ {Latest.ShortText()}", "+700"), Of("", 90));
+        Assert.Equal("+700", Of("", 365).Total);
+        // 프리셋을 둘 쓰는 캐릭터면, 기간에 하나만 들어도 어느 것의 합계인지 적는다.
+        Assert.Contains(">프리셋 1 합계<", text[text.IndexOf("data-within=\"30\"", StringComparison.Ordinal)..]);
+        // 1년 안이 프리셋 1 의 모든 날이라 따로 그리지 않는다.
+        Assert.DoesNotContain("data-view-of=\"1\" data-within=\"365\"", text);
+        // 프리셋 2 는 그 전에만 썼다.
+        Assert.Contains("data-view-of=\"2\" data-within=\"365\" data-rows=\"0\" hidden>기록 0일 중 달라진 날 0일<", text);
+        Assert.Contains("<p class=\"no-days secondary\" hidden>이 기간에는 기록이 없습니다.</p>", text);
+        Assert.DoesNotContain("이 기간에는 같은 프리셋에서", text);
+    }
+
+    [Fact]
+    public async Task 기간에_기록은_있는데_견준_변화가_없으면_알린다()
+    {
+        var (_, text) = await PostDays(Day(0, power: 1100), Day(10, power: 1100), Day(50, power: 1100), Day(60));
+        Assert.Contains("data-view-of=\"\" data-within=\"30\" hidden>이 기간에는 같은 프리셋에서 달라진 전투력이 없습니다.<", text);
+        Assert.Single(Values(text, "(<section)"));
+    }
+
     [Fact]
     public async Task 달라진_스탯과_추가옵션을_데스크톱과_같게_적는다()
     {
@@ -199,11 +235,11 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         Assert.Contains(" 2일은 예전에 받은 기록이라", Shown(text, "section", null));
     }
 
-    /// <summary>한 프리셋(전체면 null)의 요약이나 날짜 줄에 보이는 글. 버튼은 뺀다.</summary>
+    /// <summary>한 프리셋(전체면 null)의 요약이나 날짜 줄에 보이는 글. 가장 크게 오른 날이 아닌 버튼은 뺀다.</summary>
     private static string Shown(string html, string element, int? preset)
     {
         var part = Assert.Single(Regex.Matches(html, $"<{element}[^>]* data-view=\"{preset}\".*?</{element}>", RegexOptions.Singleline)).Value;
-        return Regex.Replace(Regex.Replace(part, "<button.*?</button>|<[^>]*>", " "), "\\s+", " ").Trim();
+        return Regex.Replace(Regex.Replace(part, "<button(?![^>]*data-gain).*?</button>|<[^>]*>", " "), "\\s+", " ").Trim();
     }
 
     [Fact]
