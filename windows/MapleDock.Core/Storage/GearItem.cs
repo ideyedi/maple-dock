@@ -81,8 +81,46 @@ public sealed record GearChange(string Slot, IReadOnlyList<int> Presets, GearSta
         // 처음 채우거나 통째로 비운 프리셋은 장비를 바꾼 것으로 보지 않는다.
         if (before.Count == 0 || after.Count == 0) return [];
         return before.Keys.Union(after.Keys)
-            .Select(slot => (Slot: slot, Before: before.GetValueOrDefault(slot), After: after.GetValueOrDefault(slot), preset))
-            .Where(change => change.Before is null || change.After is null || !change.Before.IsSame(change.After));
+            .Select(slot => (Slot: slot, Before: before.GetValueOrDefault(slot), After: after.GetValueOrDefault(slot)))
+            .Where(change => change.Before is null || change.After is null || !change.Before.IsSame(change.After))
+            .GroupBy(change => Interchangeable.FirstOrDefault(slots => slots.Contains(change.Slot))?[0] ?? change.Slot)
+            .SelectMany(group => Moved([.. group]))
+            .Select(change => (change.Slot, change.Before, change.After, preset));
+    }
+
+    /// <summary>벗었다 다시 끼면 자리가 바뀌는 것들. 어느 자리에 꼈는지는 뜻이 없다. 예비 특수 반지는 장비창 밖이라 넣지 않는다.</summary>
+    private static readonly string[][] Interchangeable = [["반지1", "반지2", "반지3", "반지4"], ["펜던트", "펜던트2"]];
+
+    /// <summary>자리끼리 견줘 달라진 것에서, 자리만 옮긴 것을 빼고 나머지를 다시 짝짓는다. 옮기며 바뀐 것은 지금 낀 자리로 적는다.</summary>
+    private static List<(string Slot, GearState? Before, GearState? After)> Moved(List<(string Slot, GearState? Before, GearState? After)> changes)
+    {
+        var old = changes.Where(change => change.Before is not null).Select(change => (change.Slot, State: change.Before!)).ToList();
+        var current = changes.Where(change => change.After is not null).Select(change => (change.Slot, State: change.After!)).ToList();
+        // 한쪽 값이 오지 않아 둘과 같아 보일 수 있으니, 꼭 같은 것부터 뺀다.
+        Take((before, after) => before.State == after.State);
+        Take((before, after) => before.State.IsSame(after.State));
+        List<(string, GearState?, GearState?)> pairs =
+        [
+            .. Take((before, after) => before.State.Name == after.State.Name && before.Slot == after.Slot),
+            .. Take((before, after) => before.State.Name == after.State.Name),
+            .. Take((before, after) => before.Slot == after.Slot),
+            .. Take((_, _) => true),
+        ];
+        return [.. pairs, .. old.Select(item => (item.Slot, (GearState?)item.State, (GearState?)null)), .. current.Select(item => (item.Slot, (GearState?)null, (GearState?)item.State))];
+
+        List<(string, GearState?, GearState?)> Take(Func<(string Slot, GearState State), (string Slot, GearState State), bool> matches)
+        {
+            List<(string, GearState?, GearState?)> taken = [];
+            foreach (var before in old.ToList())
+            {
+                var at = current.FindIndex(after => matches(before, after));
+                if (at < 0) continue;
+                taken.Add((current[at].Slot, before.State, current[at].State));
+                old.Remove(before);
+                current.RemoveAt(at);
+            }
+            return taken;
+        }
     }
 
     private static Dictionary<string, GearState> States(List<GearItem> items, int preset)
