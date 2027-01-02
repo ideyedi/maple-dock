@@ -54,6 +54,7 @@
 - **다음 목표 보스, 코어의 다음 레벨, 캐릭터 비교가 생겼다(2027-01-02):** 셈과 문구는 Core 의 `NextBoss`, `HexaSpending.NextOf`, `CharacterComparison` 에 있고 데스크톱과 웹에 함께 넣었다.
 - **부위별 장비 비교와 HEXA 목표 레벨이 생겼다(2027-01-02):** 셈과 문구는 Core 의 `GearComparison`, `HexaGoal`, `HexaSpending.GoalsOf` 에 있다. 웹은 합계와 모자란 수의 글만 `hexa.js` 에 옮겨 적었다.
 - **검토에서 나온 오류 13건을 고쳤다(2027-01-02):** 목록은 [next-features.md](next-features.md) 의 "검토한 개선점"에, 바뀐 규칙은 [design.md](design.md) 의 각 기능에 있다. 만료의 끝은 `ItemExpiry.EndOf`, 프리셋의 다른 점은 `EquippedItem.Differences`, 보스컷의 경고는 `BossCutModel.WarningOf` 한곳에만 적는다.
+- **검토에서 나온 기능 15건을 더했다(2027-01-02):** 목록과 남긴 것은 [next-features.md](next-features.md) 의 "검토한 개선점"에 있다. 셈은 Core 의 `PotentialTotals`, `SymbolDaily`, `ChartDay`, `DayComparison`, `LevelForecast` 에 있다. 앱의 요약 번호(`SummaryVersion`)를 8 로 올려 처음 켤 때 저장한 원본에서 다시 뽑는다. 심볼에 적은 수와 허수딜의 앞 기록은 새 표에 둔다. 웹에는 `symbols.js` 가 생겼고 첫 화면에서는 받지 않는다
 
 앱을 맡은 쪽에 (2026-12-24):
 
