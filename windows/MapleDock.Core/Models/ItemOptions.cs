@@ -29,6 +29,9 @@ public sealed class ItemOptions
     /// <summary>붙은 것이 하나라도 있는가.</summary>
     public bool HasAny => values.Count > 0;
 
+    /// <summary>모든 옵션의 수치가 같은가.</summary>
+    public bool IsSame(ItemOptions other) => Names.All(entry => this[entry.Option] == other[entry.Option]);
+
     internal static ItemOptions Read(JsonElement? json)
     {
         var options = new ItemOptions();

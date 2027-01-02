@@ -45,6 +45,28 @@ public class EquipmentModelTests
         Assert.All(model.Comparisons, row => Assert.False(row.HasStarforce || row.HasGrade));
     }
 
+    /// <summary>합계에 드는 것이 다르면 다른 장비다. 가위 횟수나 봉인처럼 합계와 상관없는 것은 보지 않는다.</summary>
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("\"potential_option_1\":\"공격력 +9%\"", "잠재능력")]
+    [InlineData("\"additional_potential_option_grade\":\"에픽\",\"additional_potential_option_1\":\"공격력 +11\"", "에디셔널")]
+    [InlineData("\"item_add_option\":{\"luk\":\"60\"}", "추가옵션")]
+    [InlineData("\"item_etc_option\":{\"luk\":\"8\"}", "주문서")]
+    [InlineData("\"soul_name\":\"다른 소울\"", "소울"), InlineData("\"soul_option\":\"공격력 +3%\"", "소울")]
+    [InlineData("\"starforce\":\"21\",\"item_add_option\":{\"luk\":\"60\"},\"soul_option\":\"공격력 +3%\"", "스타포스, 추가옵션, 소울")]
+    [InlineData("\"item_add_option\":{\"luk\":\"0\"},\"soul_name\":\"\"", "")]
+    [InlineData("\"special_ring_level\":4,\"cuttable_count\":\"3\",\"potential_option_flag\":\"true\",\"soul_potential_grade\":\"유니크\",\"item_exceptional_option\":{\"str\":\"15\",\"exceptional_upgrade\":1}", "")]
+    public void 이름이_같은_장비는_무엇이_다른지_적는다(string changed, string expected)
+    {
+        var other = System.Text.Json.Nodes.JsonNode.Parse($"{{ {Weapon} }}")!.AsObject();
+        foreach (var (name, value) in System.Text.Json.Nodes.JsonNode.Parse($"{{ {changed} }}")!.AsObject()) other[name] = value?.DeepClone();
+        var model = new EquipmentModel(Read($$"""{"preset_no":1,"item_equipment":[],"item_equipment_preset_1":[{ {{Weapon}} }],"item_equipment_preset_2":[{{other.ToJsonString()}}]}"""));
+        Assert.Equal(["", expected.Length > 0 ? $"다른 점: {expected}" : "", ""], model.Comparisons.Select(row => row.Difference));
+        model.SelectPresetCommand.Execute(2);
+        Assert.Equal(expected.Length > 0 ? "프리셋 1과 다른 자리 1곳을 점으로 표시했습니다." : "프리셋 1과 같습니다.", model.DifferenceText);
+        Assert.Equal(expected.Length > 0 ? ["무기"] : [], Differing(model));
+    }
+
     [Fact]
     public void 고른_프리셋의_세트를_적는다()
     {

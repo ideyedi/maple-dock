@@ -430,7 +430,7 @@ const gear = {
     preset: number => click(`.choice[data-preset="${number}"]`),
     detail: () => ev(`[...document.querySelectorAll(".detail")].filter(x => x.checkVisibility()).map(x => x.querySelector("h3").textContent).join("|")`),
     chosen: () => ev(`[...document.querySelectorAll(".slot[aria-checked=true]")].filter(x => x.checkVisibility()).map(x => x.ariaLabel.split(":")[0]).join("|")`),
-    rows: () => ev(`[...document.querySelectorAll(".comparison:not([hidden]) li")].map(x => [...x.children].map(y => y.textContent).join(",")).join("|")`),
+    rows: () => ev(`[...document.querySelectorAll(".comparison:not([hidden]) li")].map(x => [...x.children].map(y => y.textContent.trim()).join(",")).join("|")`),
     empty: () => ev(`[...document.querySelectorAll(".comparison > p")].filter(x => x.checkVisibility()).map(x => x.textContent).join("|")`),
     open: async i => { await click(`${card(i)} .pick`); await click("#tab-equipment"); await until(`!document.querySelector("#panel-equipment").hidden`); },
 };
@@ -440,7 +440,7 @@ ok("처음에는 적용 중인 프리셋의 무기", await gear.detail() === "�
 const summary = () => text(".detail:not([hidden]) header p.secondary:not(.stars, .expiry)"); ok("가위 횟수", await summary() === "아대 · 주문서 5회, 남은 횟수 1 · 가위 3회 남음", await summary());
 await gear.pick("반지1"); ok("특수 반지 레벨", await summary() === "반지 · 주문서 0회, 남은 횟수 2 · 특수 반지 레벨 4", await summary()); await gear.pick("무기");
 ok("칸에 이름이 뜸", await ev(`${gear.slot("모자")}.title`) === "모자: 시험용 모자 1");
-ok("비교 세 줄", await gear.rows() === "1 적용 중,시험용 무기 1,★8,유니크|2,시험용 무기 2,★13,레어|3,시험용 무기 3,★4,에픽" || await gear.rows());
+ok("비교 세 줄", await gear.rows() === "1 적용 중,시험용 무기 1,★8,유니크,에디셔널 에픽|2,시험용 무기 2,★13,레어,에디셔널 레어|3,시험용 무기 3,★4,에픽,에디셔널 에픽" || await gear.rows());
 await loaded(); ok("숨은 프리셋의 그림은 아직 받지 않음", await ev(`[...document.querySelectorAll(".preset[hidden] img")].length > 40 && [...document.querySelectorAll(".preset[hidden] img")].every(x => !x.complete)`));
 await gear.pick("모자"); ok("칸을 누르면 상세가 바뀜", await gear.detail() === "시험용 모자 1" && await gear.chosen() === "모자");
 ok("기간은 한국 시각", await text(".detail:not([hidden]) .expiry") === "2030년 1월 2일 23:59까지", await text(".detail:not([hidden]) .expiry"));
@@ -462,7 +462,7 @@ const extras = () => ev(`(() => { const d = document.querySelector(".detail:not(
 ok("봉인, 소울 잠재능력, 익셉셔널", /^잠재능력 유니크 · 봉인\|에디셔널 잠재능력 에픽\|소울 잠재능력 유니크 · 증폭 2단계\|익셉셔널 강화 1회: STR \+15.* 표에 익셉셔널 칸이 없어 총합이 나머지 칸의 합과 다를 수 있습니다\.$/.test(await extras()), await extras());
 await gear.pick("모자"); ok("HTML 이름은 글자", await gear.detail() === HTML_NAME && await ev(`!document.querySelector("#panel-equipment b")`));
 await gear.preset(2); ok("이름이 같아도 옵션이 다르면 다른 상세", await ev(`document.querySelector(".detail:not([hidden]) .options tbody tr").textContent`) === "STR+77" + "77" || await ev(`document.querySelector(".detail:not([hidden]) .options tbody tr").textContent`));
-ok("달라진 자리만 점", await ev(`[...document.querySelectorAll(".preset:not([hidden]) .slot:has(.differs)")].map(x => x.ariaLabel.split(":")[0]).join()`) === "장갑,망토,새로 생긴 자리");
+ok("달라진 자리만 점", await ev(`[...document.querySelectorAll(".preset:not([hidden]) .slot:has(.differs)")].map(x => x.ariaLabel.split(":")[0]).join()`) === "모자,장갑,망토,새로 생긴 자리"); ok("무엇이 다른지 적음", /^1 적용 중,[^|]*에픽\|2,[^|]*에픽다른 점: 추가옵션\|3,[^|]*에픽$/.test(await gear.rows()), await gear.rows());
 await gear.pick("망토"); ok("빈 자리", await gear.empty() === "망토 자리가 비어 있습니다." && await gear.detail() === "" && (await gear.rows()).includes("2,비어 있음,,"));
 await loaded(); await shot("equipment-empty-1200");
 await gear.pick("새로 생긴 자리"); ok("모르는 자리도 나옴", await gear.detail() === "모르는 자리의 장비"); await gear.preset(3);

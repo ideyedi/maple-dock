@@ -30,7 +30,7 @@ const PORTED = [
     ["windows/MapleDock.App/Enhancement/EnhancementView.axaml", "dd8ff01b4dae8bf0", "Components/EnhancementPage.razor, wwwroot/app.css: 강화 통계의 화면"],
     ["windows/MapleDock.App/Enhancement/EnhancementView.axaml.cs", "993c4c91a5b3e2f9", "wwwroot/app.css: 표 둘을 나란히 두는 폭"],
     ["windows/MapleDock.App/Equipment/EquipmentModel.cs", "280b3163b62d42f8", "Components/EquipmentPage.razor, Components/PresetPanel.razor, wwwroot/equipment.js: 장비의 고르기와 문구"],
-    ["windows/MapleDock.App/Equipment/EquipmentView.axaml", "3063152e1479a7b2", "Components/EquipmentPage.razor, Components/ItemPanel.razor, wwwroot/character.css: 장비의 화면"],
+    ["windows/MapleDock.App/Equipment/EquipmentView.axaml", "937bcdcab3e78a6b", "Components/EquipmentPage.razor, Components/ItemPanel.razor, wwwroot/character.css: 장비의 화면"],
     ["windows/MapleDock.App/Equipment/EquipmentView.axaml.cs", "ac18f27c6d560487", "wwwroot/equipment.js: 화살표로 옮겨 가는 칸, wwwroot/character.css: 상세를 아래로 내리는 폭"],
     ["windows/MapleDock.App/Growth/BackfillRunner.cs", "cd3644c9c41adb8b", "wwwroot/records.js: 기록 채우기의 차례와 알림"],
     ["windows/MapleDock.App/Growth/GrowthModel.cs", "01edb57e7ac5e866", "GrowthModel.cs, wwwroot/growth.js: 성장의 상태와 요약"],

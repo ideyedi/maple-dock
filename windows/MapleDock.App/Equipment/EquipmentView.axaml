@@ -265,12 +265,18 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="models:PresetComparison">
-                <shared:BaselineGrid ColumnDefinitions="68,*,Auto,Auto" ColumnSpacing="12">
-                  <TextBlock Classes="secondary" Text="{Binding Label}" />
-                  <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="2" Classes="number" Text="{Binding StarforceText}" Foreground="{StaticResource StarBrush}" IsVisible="{Binding HasStarforce}" />
-                  <TextBlock Grid.Column="3" Text="{Binding Grade}" Foreground="{Binding Grade, Converter={x:Static shared:ThemeBrushes.GradeToText}}" IsVisible="{Binding HasGrade}" />
-                </shared:BaselineGrid>
+                <StackPanel Spacing="2">
+                  <shared:BaselineGrid ColumnDefinitions="68,*,Auto,Auto" ColumnSpacing="12">
+                    <TextBlock Classes="secondary" Text="{Binding Label}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="2" Classes="number" Text="{Binding StarforceText}" Foreground="{StaticResource StarBrush}" IsVisible="{Binding HasStarforce}" />
+                    <TextBlock Grid.Column="3" Text="{Binding Grade}" Foreground="{Binding Grade, Converter={x:Static shared:ThemeBrushes.GradeToText}}" IsVisible="{Binding HasGrade}" />
+                  </shared:BaselineGrid>
+                  <WrapPanel Margin="80,0,0,0" ItemSpacing="12" IsVisible="{Binding HasMore}">
+                    <TextBlock FontSize="12" Text="{Binding AdditionalGradeText}" Foreground="{Binding AdditionalGrade, Converter={x:Static shared:ThemeBrushes.GradeToText}}" IsVisible="{Binding HasAdditionalGrade}" />
+                    <TextBlock Classes="secondary" FontSize="12" Text="{Binding Difference}" TextWrapping="Wrap" IsVisible="{Binding HasDifference}" />
+                  </WrapPanel>
+                </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
