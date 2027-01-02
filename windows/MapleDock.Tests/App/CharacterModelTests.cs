@@ -114,6 +114,16 @@ public class CharacterModelTests : StoreTests
         await Until(() => store.ReadLatestAsync("a", saved => saved.SymbolDaily()).Result.Arcane == "20");
         Assert.Equal(("20", "약 24일"), ((await Shown()).Groups[0].Daily, (await Shown()).Groups[0].Cards[0].DaysText));
 
+        // 저장이 밀려 있을 때 빠르게 적어도 마지막에 적은 것이 남는다.
+        for (var round = 1000; round < 1100; round++)
+        {
+            var busy = store.ReadLatestAsync("a", _ => { Thread.Sleep(2); return 0; });
+            foreach (var text in new[] { "1", "12", "123", $"{round}" }) model.Groups[0].Daily = text;
+            await busy;
+            await Task.Delay(5, Cancellation);
+            await Until(() => store.ReadLatestAsync("a", saved => saved.SymbolDaily()).Result.Arcane == $"{round}");
+        }
+
         async Task<SymbolsPageModel> Shown()
         {
             var model = await Model(Replying(name => name == "symbol-equipment" ? (200, """{"symbol":[{"symbol_name":"아케인심볼 : 가","symbol_growth_count":420,"symbol_require_growth_count":900}]}""") : null), store);

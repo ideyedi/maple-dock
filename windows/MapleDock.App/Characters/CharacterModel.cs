@@ -92,6 +92,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private SymbolsPageModel? symbolsModel;
     /// <summary>심볼이 하루에 얻는 수. 한 번 읽은 뒤로는 적은 것이 늘 최신이다.</summary>
     private SymbolDaily? symbolDaily;
+    private bool isSavingDaily;
     private ExpirationModel? expirationModel;
     private List<string?>? heldChanges;
     /// <summary>성장이나 기록을 읽지 못해 위의 알림에 적은 글.</summary>
@@ -437,7 +438,6 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         return equipmentModel;
     }
 
-    /// <summary>새로 받아도 적어 둔 조각과 고른 목표가 남게 하나를 두고 내용만 바꾼다.</summary>
     /// <summary>새 값이 와도 적던 칸이 남게 내용만 바꾼다.</summary>
     private SymbolsPageModel ShowSymbols(SymbolEquipment symbols)
     {
@@ -446,19 +446,32 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         return symbolsModel;
     }
 
+    /// <summary>저장소는 잇달아 부른 것을 부른 차례대로 쓰지 않을 때가 있다. 하나씩 저장해 마지막에 적은 것이 남게 한다.</summary>
     private async Task SaveSymbolDailyAsync(SymbolDaily daily)
     {
         symbolDaily = daily;
+        if (isSavingDaily) return;
+        isSavingDaily = true;
         try
         {
-            await store.SaveSymbolDailyAsync(ocid, daily);
+            do
+            {
+                daily = symbolDaily;
+                await store.SaveSymbolDailyAsync(ocid, daily);
+            }
+            while (daily != symbolDaily);
         }
         catch (Exception)
         {
             Notice = "하루에 얻는 수를 저장하지 못했습니다.";
         }
+        finally
+        {
+            isSavingDaily = false;
+        }
     }
 
+    /// <summary>새로 받아도 적어 둔 조각과 고른 목표가 남게 하나를 두고 내용만 바꾼다.</summary>
     private HexaModel ShowHexa()
     {
         if (hexaModel is null) return hexaModel = new HexaModel(HexaMatrix?.Value, HexaStat?.Value);
