@@ -154,6 +154,8 @@ async function read(image) {
             return;
         }
         found = read;
+        // 읽는 동안 다른 종류의 칸에 적은 것은 이 캡처를 고친 것이 아니다. 남기면 읽은 값이 가려진다.
+        if (fieldsOf(found, main.dataset.main, main.dataset.attack).kind !== kind) edited.clear();
         fill();
     } catch {
         if (!signal.aborted) status.textContent = "캡처를 읽지 못했습니다. 그림 파일인지, 네트워크가 이어져 있는지 확인하거나 직접 적어 주세요.";
