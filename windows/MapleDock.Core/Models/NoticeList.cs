@@ -54,6 +54,7 @@ public sealed class NoticeList
     private const int Shown = 10;
 
     private readonly bool hasPeriod;
+    /// <summary>새로 등록한 것부터. 등록일을 모르는 것은 뒤에 있다.</summary>
     private readonly IReadOnlyList<Notice> notices;
 
     internal NoticeList(bool hasPeriod, IReadOnlyList<Notice> notices)
@@ -62,13 +63,20 @@ public sealed class NoticeList
         this.notices = [.. notices.OrderByDescending(notice => notice.RegisteredAt)];
     }
 
+    /// <summary>가장 늦은 등록 시각. 새 글은 시계가 아니라 지난번에 본 목록의 이것과 견준다. 넥슨의 목록이 늦게 바뀌어도 그사이의 글을 놓치지 않는다. 빈 목록이면 null.</summary>
+    public DateTimeOffset? Latest => notices is [var first, ..] ? first.RegisteredAt : null;
+
+    /// <summary>카드 제목에 붙일 새 글의 수. 보이는 줄만 세고, 없으면 null.</summary>
+    public static string? NewText(IReadOnlyList<NoticeRow> rows) => rows.Count(row => row.IsNew) is > 0 and var count ? $"{NoticeRow.NewText} {count}" : null;
+
     /// <summary>화면에 놓을 줄. 남은 날은 지금에 따라 달라져 그릴 때마다 센다.</summary>
+    /// <param name="seen">지난번에 본 목록의 <see cref="Latest"/>. 본 적이 없으면 null 이고 새 글로 표시하지 않는다.</param>
     /// <remarks>이벤트는 종료일이 가까운 것, 종료일을 모르는 것, 끝난 것 차례이고, 같으면 새로 등록한 것부터다.</remarks>
-    public IReadOnlyList<NoticeRow> Rows(DateTimeOffset now) => hasPeriod
+    public IReadOnlyList<NoticeRow> Rows(DateTimeOffset now, DateTimeOffset? seen = null) => hasPeriod
         ? [.. notices.OrderBy(notice => notice.HasEnded(now) ? 2 : notice.EndsAt is null ? 1 : 0)
             .ThenBy(notice => (notice.HasEnded(now) ? -1 : 1) * (notice.EndsAt?.UtcTicks ?? 0))
-            .Select(notice => notice.EventRow(now))]
-        : [.. notices.Take(Shown).Select(notice => new NoticeRow(notice.Title, notice.Page, notice.RegisteredAt is { } at ? Notice.DateText(at, now) : ""))];
+            .Select(notice => notice.EventRow(now) with { IsNew = notice.RegisteredAt > seen })]
+        : [.. notices.Take(Shown).Select(notice => new NoticeRow(notice.Title, notice.Page, notice.RegisteredAt is { } at ? Notice.DateText(at, now) : "", IsNew: notice.RegisteredAt > seen))];
 }
 
 /// <summary>소식의 한 줄.</summary>
@@ -76,7 +84,11 @@ public sealed class NoticeList
 /// <param name="DateText">이벤트면 기간, 아니면 등록일. 모르면 빈칸.</param>
 /// <param name="Badge">이벤트가 끝날 때까지 남은 날. 모르면 null.</param>
 /// <param name="IsSoon">7일 안에 끝난다.</param>
-public sealed record NoticeRow(string Title, Uri? Page, string DateText, string? Badge = null, bool IsSoon = false);
+/// <param name="IsNew">지난번에 연 뒤에 등록됐다.</param>
+public sealed record NoticeRow(string Title, Uri? Page, string DateText, string? Badge = null, bool IsSoon = false, bool IsNew = false)
+{
+    public const string NewText = "새 글";
+}
 
 internal sealed record Notice(string Title, Uri? Page, DateTimeOffset? RegisteredAt, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt)
 {

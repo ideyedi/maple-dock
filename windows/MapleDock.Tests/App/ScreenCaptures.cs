@@ -333,6 +333,9 @@ public class ScreenCaptures : StoreTests
         await Capture("growth", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), CharacterPage.Growth);
         var noEvents = new StubTransport(address => address.Resource() == "notice-event" ? (400, Stub.Error("OPENAPI00009")) : Server.Answer(address));
         await Capture("news", new TestApp(Open(), new MemoryKeyStore("dummy"), noEvents), destination: Destination.News);
+        // 지난번에 연 뒤에 올라온 글이 있다.
+        var seen = new AppSettings { NewsSeen = new[] { "notice-event", "notice-update" }.ToDictionary(name => name, _ => DateTimeOffset.UtcNow.AddDays(-3)) };
+        await Capture("news-new", new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(address => Sample(address) is { } json ? (200, json) : Server.Answer(address)), seen), destination: Destination.News);
         await Capture("news-key", new TestApp(Open(), new MemoryKeyStore(null), noCharacter), destination: Destination.News);
         await Capture("enhancement", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), destination: Destination.Enhancement);
         await Capture("enhancement-key", new TestApp(Open(), new MemoryKeyStore(null), noCharacter), destination: Destination.Enhancement);

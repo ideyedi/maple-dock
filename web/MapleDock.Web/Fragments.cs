@@ -234,12 +234,15 @@ internal static class Fragments
             var responses = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(body) ?? throw new JsonException();
             var now = DateTimeOffset.UtcNow;
             List<string> unreadable = [];
-            List<(NoticeSection, IReadOnlyList<NoticeRow>?)> cards = [];
+            // 지난번에 본 가장 늦은 등록 시각. 처음이거나 배포 전부터 열려 있던 창이면 없고, 그러면 새 글로 표시하지 않는다.
+            var seen = responses.GetValueOrDefault("seen");
+            List<(NoticeSection, IReadOnlyList<NoticeRow>?, DateTimeOffset?)> cards = [];
             foreach (var section in NoticeSection.All)
             {
-                var rows = DecodeReadable(Endpoint.Notices(section), responses.TryGetValue(section.Name, out var json) ? json : null, section.Name, unreadable)?.Rows(now);
+                var list = DecodeReadable(Endpoint.Notices(section), responses.TryGetValue(section.Name, out var json) ? json : null, section.Name, unreadable);
+                var rows = list?.Rows(now, seen.ValueKind == JsonValueKind.Object && seen.TryGetProperty(section.Name, out var last) && last.ValueKind == JsonValueKind.String && last.TryGetDateTimeOffset(out var at) ? at : null);
                 if (rows?.Count > MaxRows) return RefuseTooLarge();
-                cards.Add((section, rows));
+                cards.Add((section, rows, list?.Latest));
             }
             return new RazorComponentResult<NewsPage>(new { Cards = cards, Unreadable = Join(unreadable) });
         }));

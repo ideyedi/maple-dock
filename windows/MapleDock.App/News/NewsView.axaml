@@ -9,7 +9,11 @@
     <DataTemplate DataType="news:NewsCard">
       <Border Classes="panel" Padding="0" ClipToBounds="True">
         <StackPanel>
-          <TextBlock Classes="section" Text="{Binding Title}" Margin="16,16,16,12" />
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="16,16,16,12">
+            <TextBlock Classes="section" Text="{Binding Title}" />
+            <TextBlock Classes="soon number" FontSize="13" FontWeight="SemiBold" Text="{Binding NewText}" VerticalAlignment="Center"
+                       IsVisible="{Binding NewText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
           <TextBlock Classes="secondary" Text="{Binding Text}" Margin="16,0,16,16"
                      IsVisible="{Binding Text, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <ItemsControl ItemsSource="{Binding Rows}" />
@@ -23,7 +27,10 @@
                        Focusable="{Binding Page, Converter={x:Static ObjectConverters.IsNotNull}}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
           <StackPanel Spacing="3" VerticalAlignment="Center">
-            <TextBlock Text="{Binding Title}" FontWeight="Medium" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+            <Grid ColumnDefinitions="Auto,*">
+              <TextBlock Classes="soon" FontWeight="SemiBold" Text="{x:Static models:NoticeRow.NewText}" Margin="0,0,6,0" IsVisible="{Binding IsNew}" />
+              <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="Medium" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+            </Grid>
             <TextBlock Classes="secondary number" FontSize="12" Text="{Binding DateText}" />
           </StackPanel>
           <TextBlock Grid.Column="1" Classes="number" Classes.soon="{Binding IsSoon}" FontWeight="SemiBold" Text="{Binding Badge}" VerticalAlignment="Center" />
