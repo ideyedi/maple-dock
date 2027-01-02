@@ -211,7 +211,8 @@ async function receive() {
                 if (responsesOf(character)[name] !== before) return;
                 const response = await fetchNexon(addressOf(name, character.ocid), signal);
                 if (before) replaced.set(response, before);
-                received.set(character.label, { ...receivedOf(character), [name]: response });
+                // 레벨이 오르면 캐릭터 화면이 받아 둔 것을 버린다. 견주던 것은 여기에 남긴다.
+                received.set(character.label, { ...responsesOf(character), [name]: response });
                 if (name === "basic") matchList(character, response);
             });
         });
