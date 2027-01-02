@@ -154,9 +154,15 @@ public sealed record ItemExpiry(DateTimeOffset? At)
         return ticks >= 0 && ticks <= DateTime.MaxValue.Ticks - GameDate.Korea.Ticks ? new ItemExpiry(new DateTimeOffset(ticks, TimeSpan.Zero)) : null;
     }
 
-    /// <summary>끝나는 날까지 남은 날. 기기가 어디에 있든 한국 날짜로 센다. 지난 날이면 음수, 이미 끝났다고 왔으면 null.</summary>
+    /// <summary>끝난 것으로 치기 시작하는 때. 한국 시각 00:00 으로 온 것은 시각을 적지 않은 것으로 보고 그날까지 센다.</summary>
+    internal static DateTimeOffset EndOf(DateTimeOffset at) => at.ToOffset(GameDate.Korea).TimeOfDay == TimeSpan.Zero ? at.AddDays(1) : at;
+
+    /// <summary>끝난 것으로 치기 시작하는 때. 이미 끝났다고 왔으면 null.</summary>
+    internal DateTimeOffset? End => At is { } at ? EndOf(at) : null;
+
+    /// <summary>끝나는 날까지 남은 날. 기기가 어디에 있든 한국 날짜로 센다. 끝났으면 null.</summary>
     public int? DaysLeft(DateTimeOffset now) =>
-        At is { } at ? GameDate.Containing(at).Date.DayNumber - GameDate.Containing(now).Date.DayNumber : null;
+        At is { } at && now < End ? GameDate.Containing(at).Date.DayNumber - GameDate.Containing(now).Date.DayNumber : null;
 
     /// <summary>한국 시각으로 `2026년 12월 21일 14:30`. 이미 끝났다고 왔으면 "기간 만료".</summary>
     public string DateText => At is { } at ? at.ToOffset(GameDate.Korea).ToString("yyyy년 M월 d일 HH:mm", CultureInfo.InvariantCulture) : "기간 만료";
@@ -164,7 +170,7 @@ public sealed record ItemExpiry(DateTimeOffset? At)
     /// <summary>"D-3"처럼 짧게.</summary>
     public string BadgeText(DateTimeOffset now) => DaysLeft(now) switch
     {
-        null or < 0 => "만료됨",
+        null => "만료됨",
         0 => "오늘 만료",
         { } days => $"D-{days}",
     };

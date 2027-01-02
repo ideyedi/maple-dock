@@ -116,6 +116,9 @@ public sealed record ExpirationSummary(int Expired, int WithinWeek, int WithinMo
 {
     public int UrgentCount => Expired + WithinWeek;
 
+    /// <summary>다음에 끝나는 때. 이때가 지나면 날이 그대로여도 다시 세야 한다. 더 끝날 것이 없으면 null.</summary>
+    public static DateTimeOffset? NextEnd(IEnumerable<ExpirationItem> items, DateTimeOffset now) => items.Select(item => item.Expiry.End).Where(end => end > now).Min();
+
     public static ExpirationSummary From(IEnumerable<ExpirationItem> items, DateTimeOffset? now = null)
     {
         var at = now ?? DateTimeOffset.UtcNow;
@@ -146,7 +149,7 @@ public sealed record ExpirationItem(
 {
     public ExpirationUrgency Urgency(DateTimeOffset now) => Expiry.DaysLeft(now) switch
     {
-        null or < 0 => ExpirationUrgency.Expired,
+        null => ExpirationUrgency.Expired,
         <= 7 => ExpirationUrgency.Soon,
         <= 30 => ExpirationUrgency.Upcoming,
         _ => ExpirationUrgency.Later,
@@ -223,7 +226,7 @@ public sealed record ExpirationItem(
             }
         }
 
-        items.Sort((a, b) => (a.Expiry.At, b.Expiry.At) switch
+        items.Sort((a, b) => (a.Expiry.End, b.Expiry.End) switch
         {
             (null, not null) => -1,
             (not null, null) => 1,

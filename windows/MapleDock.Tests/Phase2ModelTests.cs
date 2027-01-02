@@ -236,6 +236,11 @@ public class Phase2ModelTests
     [Theory]
     // 한국 시각 12월 24일 00:30 이고, 세계 표준시로는 아직 23일이다.
     [InlineData("2026-12-23T23:59+09:00", "만료됨", ExpirationUrgency.Expired, "2026년 12월 23일 23:59")]
+    [InlineData("2026-12-24T00:10+09:00", "만료됨", ExpirationUrgency.Expired, "2026년 12월 24일 00:10")]
+    [InlineData("2026-12-23T15:30Z", "만료됨", ExpirationUrgency.Expired, "2026년 12월 24일 00:30")]
+    [InlineData("2026-12-24T00:31+09:00", "오늘 만료", ExpirationUrgency.Soon, "2026년 12월 24일 00:31")]
+    // 00:00 은 시각을 적지 않은 것으로 본다.
+    [InlineData("2026-12-24T00:00+09:00", "오늘 만료", ExpirationUrgency.Soon, "2026년 12월 24일 00:00")]
     [InlineData("2026-12-24T23:59+09:00", "오늘 만료", ExpirationUrgency.Soon, "2026년 12월 24일 23:59")]
     [InlineData("2026-12-24T15:00Z", "D-1", ExpirationUrgency.Soon, "2026년 12월 25일 00:00")]
     [InlineData("2026-12-31T00:00", "D-7", ExpirationUrgency.Soon, "2026년 12월 31일 00:00")]
