@@ -761,6 +761,10 @@ for (const [i, code, expected] of [[42, "OPENAPI00010", "점검"], [41, "OPENAPI
 nexon.answers = { "symbol-equipment": { wait: 600 } }; calledNames = await calledBy(async () => { await click("#fetch-rest"); await sleep(100); await click("#tab-symbols"); await settled(); }); ok("받는 동안 다른 탭을 열어도 두 번 부르지 않음", calledNames === REST && await notice() === "", `${calledNames} ${await notice()}`); await open("overview"); ok("돌아오면 다 받아 둠", await restButton() === "", await restButton());
 await show(42); nexon.answers = { "symbol-equipment": { wait: 600 } }; await click("#fetch-rest"); await sleep(100); await go(43); await sleep(800); nexon.answers = {}; ok("받다가 옮겨 가면 그 캐릭터에 섞이지 않음", await notice() === "" && await restButton() === "", `${await notice()} ${await restButton()}`);
 await show(42); ok("돌아와 남은 것을 다시 받을 수 있음", (await restButton()).startsWith("나머지 받기 · 호출 ") && !(await restButton()).includes("꺼짐"), await restButton()); await pressRest(); ok("이어서 다 받음", await restButton() === "" && await notice() === "", `${await restButton()} ${await notice()}`);
+await show(40); nexon.answers = { "symbol-equipment": { body: '{"symbol":1}' } }; calledNames = await calledBy(pressRest); nexon.answers = {}; ok("풀지 못한 것도 받지 못했다고 함", calledNames === REST && await notice() === "받지 못한 자료: 심볼. 응답을 해석하지 못했습니다." && await restButton() === "나머지 받기 · 호출 1건", `${calledNames} ${await notice()} ${await restButton()}`);
+calledNames = await calledBy(pressRest); ok("풀지 못한 것도 다시 누르면 부름", calledNames === "symbol-equipment" && await restButton() === "" && await notice() === "", `${calledNames} ${await notice()}`);
+await show(36); nexon.answers = { "pet-equipment": refuse("OPENAPI00009"), "symbol-equipment": { wait: 600 } }; await click("#fetch-rest"); await sleep(100); await open("symbols"); await settled(); nexon.answers = {}; const tabNotice = await notice(); await open("overview"); ok("다른 탭을 보는 사이에 받지 못한 것은 개요로 돌아오면 알림", tabNotice === "" && await notice() === "받지 못한 자료: 펫. 데이터가 아직 준비되지 않았습니다. 잠시 뒤 다시 시도해 주세요.", `${tabNotice} ${await notice()}`); await open("symbols"); await open("overview"); ok("한 번 알린 것은 되풀이하지 않음", await notice() === "", await notice());
+nexon.answers = { "item-equipment": { body: '{"item_equipment":1}' } }; await go(37); nexon.answers = {}; const unreadGear = await restButton(); calledNames = await calledBy(pressRest); ok("개요가 풀지 못한 장비도 적힌 수만큼 부름", unreadGear === "나머지 받기 · 호출 6건" && calledNames.split(",").length === 6 && await restButton() === "", `${unreadGear} ${calledNames} ${await restButton()}`);
 await visit(); await until(at("overview", "시험30")); await idle();
 
 // 스탯만 없는 개요
@@ -1932,6 +1936,9 @@ ok("일정 탭이 받지 못하면 다시 받을 것으로 셈", dueWaiting === 
 await later(); nexon.answers = { "scheduler 3": scheduleOf(5, bossOf("탭에서 받은 보스", "bossWeekly", false)) }; await ev(`${weekly.row(3)}.click()`); await until(`${at("scheduler", LONG_NAME)} && document.querySelector("#panel-scheduler").textContent.includes("탭에서 받은 보스")`); nexon.answers = {}; await open("overview");
 for (const i of [10, 11, 12, 13, 14, 15]) { await click("#switcher"); await click(`${card(i)} .pick`); await until(at("overview", `시험${i}`)); await idle(); }
 await weekly.open(); ok("일정 탭에서 새로 받은 것은 다른 캐릭터 여섯을 보고 와도 남음", await weekly.line(3) === "5 / 12|탭에서 받은 보스 하드" && await weekly.button() === "받기 · 호출 8건", `${await weekly.line(3)} ${await weekly.button()}`);
+
+await go(5); await open("scheduler"); await settled(); await later(); await open("overview"); await idle(); nexon.answers = { "symbol-equipment": { wait: 1500 } }; await click("#fetch-rest"); await sleep(100); await weekly.open(); const dueInRest = await weekly.button(); await sleep(1800); nexon.answers = {};
+ok("개요의 나머지 받기가 일정을 부르지 않으면 받기에서 빼지 않음", dueInRest === "받기 · 호출 9건", dueInRest);
 
 // 날과 주가 바뀜. 목요일에 받고 금요일과 다음 목요일에 본다. 달이 바뀌면 월간의 글은 달라진다.
 await later(await ev("(() => { const day = 86400000, now = Date.now() + 9 * 3600000, days = Math.floor(now / day); return ((days + (7 - days % 7)) * day + 6 * 3600000 - now) / 60000; })()")); await weekly.fetch(); await click("#switcher"); await later(24 * 60); await weekly.open();

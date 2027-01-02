@@ -219,8 +219,8 @@ export const scheduleOf = ocid => (view?.ocid === ocid ? view.responses.schedule
 
 /** 일정 탭이 그 캐릭터의 일정을 받는 중인가. 받은 일정은 그 탭을 그린 뒤에야 scheduleOf 에 나온다. */
 export const isReceivingSchedule = ocid => view?.ocid === ocid && isAskingSchedule(view);
-/** 개요의 나머지 받기에도 일정이 든다. */
-const isAskingSchedule = ({ fetching }) => fetching.has("scheduler") || fetching.has("rest");
+/** 개요의 나머지 받기에는 오늘 받은 것이 없을 때만 일정이 든다. */
+const isAskingSchedule = ({ fetching, responses }) => fetching.has("scheduler") || fetching.has("rest") && !(responses.scheduler && isToday(responses.scheduler.time));
 
 /** 받아 둔 응답 { body, time }. 받지 않았으면 없다. */
 export const responseOf = (name, ocid) => (view?.ocid === ocid ? view : seen.get(ocid))?.responses[name];
@@ -273,6 +273,10 @@ function select(page) {
     if (isPast(view)) fetchDay();
     else if (isBehind(view, page)) fetchPage(page);
     else fetchGear(view, page);
+    if (page === "overview" && !isPast(view)) {
+        view.error ??= view.restError;
+        view.restError = undefined;
+    }
     update();
     const at = isPast(view) ? undefined : view.scrolled[page];
     window.scrollTo(0, at?.top ?? 0);
@@ -384,12 +388,15 @@ function fetchGear(mine, page, { isRefresh = false, calls } = {}) {
     fetchPage(page, { isRefresh, calls: GEAR });
 }
 
+/** 받았지만 서버가 풀지 못해 점검이 받지 않은 것으로 적은 응답의 이름. */
+const unreadOf = ({ responses, drawn }) => Object.keys(JSON.parse(element("fetch-rest")?.dataset.rest ?? "{}")).filter(name => name in responses && responses[name] === drawn.overview[name]);
+
 /** 점검에서 빠진 자료 가운데 이번에도 받지 못한 것의 이름과 까닭을 적은 오류. rest 는 응답의 이름과 점검에 적는 이름, failures 는 응답마다의 오류다. 멈춰서 부르지 않은 것은 멈춘 까닭을 적는다. 글은 Core 의 DiagnosticItem.FailureText 와 같다. */
 function restFailure(mine, { rest, failures }, error) {
     const received = inputsOf(mine, "overview", mine.responses);
     const stopped = Object.values(failures).find(failure => !failure.isLimited);
     const names = {};
-    for (const name of Object.keys(rest)) if (!(name in received)) (names[messageOf(failures[name]?.isLimited ? failures[name] : stopped ?? error)] ??= []).push(rest[name]);
+    for (const name of Object.keys(rest)) if (failures[name] || !(name in received)) (names[messageOf(failures[name]?.isLimited ? failures[name] : stopped ?? error)] ??= []).push(rest[name]);
     const groups = Object.entries(names).map(([reason, group]) => [group.join(", "), reason]);
     // 다 받고 그리지만 못했다.
     if (groups.length === 0) return error;
@@ -421,7 +428,10 @@ function fetchPage(page, how = {}) {
                 return;
             }
             // 다른 탭으로 옮겨 갔으면 알리지 않는다. 돌아오면 다시 받는다.
-            if (mine.page === page) mine.error = how.rest ? restFailure(mine, how, error) : error;
+            const shown = how.rest ? restFailure(mine, how, error) : error;
+            if (mine.page === page) mine.error = shown;
+            // 나머지 받기는 돌아와도 저절로 다시 받지 않아, 까닭을 그때 알린다.
+            else if (how.rest) mine.restError = shown;
         } finally {
             mine.fetching.delete(work);
             if (mine === view) {
@@ -464,7 +474,9 @@ async function receive(mine, page, how) {
     const canDraw = has("basic") && [...calls, ...extras].some(has) && calls.every(name => has(name) || optional.includes(name));
     if (canDraw && isChanged(mine, page, responses)) await redraw(mine, page, responses, keepsSchedule, ahead?.drawing);
     else mine.responses = responses;
-    if (failure) throw failure;
+    const unread = how.rest && mine === view ? unreadOf(mine) : [];
+    for (const name of unread) how.failures[name] = unreadable();
+    if (failure || unread.length > 0) throw failure ?? unreadable();
 }
 
 /** 스킬은 응답이 열둘이라 껍데기를 먼저 붙이고 온 묶음부터 보인다. 무엇을 다시 받을지는 skills.js 가 고른다. 받은 묶음은 skills.js 에만 두어 다른 탭의 받기와 섞이지 않으므로, 껍데기를 붙이면 차례를 넘기고(release) 끝까지 받는다. */
@@ -816,6 +828,9 @@ screen.addEventListener("click", event => {
         update();
     } else if (button.id === "fetch-rest") {
         if (button.ariaDisabled) return;
+        // 풀지 못한 것을 두면 받은 지 얼마 안 됐다고 다시 부르지 않는다.
+        const unread = unreadOf(view);
+        view.responses = Object.fromEntries(Object.entries(view.responses).filter(([name]) => !unread.includes(name)));
         const rest = JSON.parse(button.dataset.rest), received = inputsOf(view, "overview", view.responses);
         fetchPage("overview", { isRefresh: true, calls: Object.keys(rest).filter(name => !(name in received)), rest, failures: {} });
         update();
