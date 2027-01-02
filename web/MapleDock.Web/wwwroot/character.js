@@ -21,7 +21,7 @@ const GEAR = ["item-equipment"];
  * days 와 records 는 넥슨이 아니라 이 브라우저에 둔 날짜별 기록이다. 탭마다 줄이는 것이 달라 따로 둔다.
  */
 const PAGES = {
-    overview: { calls: ["basic", "stat"], optional: ["stat"], extras: [...EXPIRING, "symbol-equipment", "hexamatrix", "scheduler"], past: ["basic", "stat"], countsDays: true },
+    overview: { calls: ["basic", "stat"], optional: ["stat"], extras: [...EXPIRING, "symbol-equipment", "hexamatrix", "scheduler", "ability"], past: ["basic", "stat"], countsDays: true },
     // 새로고침하면 배너의 레벨과 경험치도 새로 받는다.
     equipment: { calls: ["basic", "item-equipment"], dated: ["item-equipment"], past: ["basic", "item-equipment"] },
     // 껍데기에 드는 것이다. 스킬은 receiveSkills 가 받는다.

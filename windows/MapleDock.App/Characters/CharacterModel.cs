@@ -312,8 +312,9 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             Day is null ? Dps(stat) : null,
             DummyCommand,
             // 지난 날짜를 볼 때는 지금의 목표를 섞지 않는다.
-            Day is null ? NextBoss.Find(BossTable.Current, CombatState.From(basic, stat, Equipment?.Value), Settings.PickedPotions) : null,
-            ShowBossesCommand)
+            Day is null ? NextBoss.Find(BossTable.Current, CombatState.From(basic, stat, Equipment?.Value), Settings.PickedPotions, basic.Job) : null,
+            ShowBossesCommand,
+            Ability?.Value.HuntingText)
         : EmptyGuide;
 
     /// <summary>허수딜 기록이 있으면 지금 전투력에 맞춘 그 값, 없으면 실전 예상 DPS.</summary>
@@ -356,7 +357,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>탭이 그리는 값이 언제 받은 것인지. 같으면 화면도 같다.</summary>
     private object PageKey => ActivePage switch
     {
-        CharacterPage.Overview => (Day, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Symbols?.FetchedAt, HexaMatrix?.FetchedAt, (IsManual, TodayScheduler?.FetchedAt, ExpirationKey, Dummy, PotionKey)),
+        CharacterPage.Overview => (Day, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Symbols?.FetchedAt, HexaMatrix?.FetchedAt, (IsManual, TodayScheduler?.FetchedAt, Ability?.FetchedAt, ExpirationKey, Dummy, PotionKey)),
         CharacterPage.Equipment => (Day, Equipment?.FetchedAt),
         CharacterPage.Skills => (object?)skillsFetchedAt.Newest ?? ActivePage,
         CharacterPage.Symbols => (object?)Symbols?.FetchedAt ?? ActivePage,

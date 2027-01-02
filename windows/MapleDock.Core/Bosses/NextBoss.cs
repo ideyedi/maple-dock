@@ -11,10 +11,14 @@ public sealed record NextBoss(string Name, string Shortage, string Detail)
     public const string Title = "다음 목표 보스";
     public const string Action = "보스컷 보기";
 
+    /// <summary>모자란 전투력이 덜 정확한 까닭. 전투력을 말하지 않거나 까닭이 없으면 null.</summary>
+    public string? Warning { get; init; }
+
     /// <summary>다 잡을 수 있거나 스탯을 읽지 못했으면 null.</summary>
     /// <param name="state">레벨, 포스, 방어율 무시, 전투력.</param>
     /// <param name="potions">고른 물약. null 이거나 물약을 셈할 수 없으면 흙도핑으로 본다.</param>
-    public static NextBoss? Find(BossTable table, CombatState? state, IReadOnlyList<Potion>? potions = null)
+    /// <param name="job">전투력 계산이 바뀐 직업인지 볼 때 쓴다.</param>
+    public static NextBoss? Find(BossTable table, CombatState? state, IReadOnlyList<Potion>? potions = null, string? job = null)
     {
         if (state is null) return null;
         var picked = state.Damage is null ? null : potions;
@@ -40,7 +44,10 @@ public sealed record NextBoss(string Name, string Shortage, string Detail)
         // 포스가 조금 모자라면 잡을 수는 있지만, 채우면 필요한 전투력이 준다.
         var shortage = boss.Force != BossForce.None && owned < needed ? $" · {force}도 {needed - owned} 부족" : "";
         return new(name, $"전투력 약 {BossCutModel.PowerLabel(Math.Max(1, cut.Low - state.Power), 2, MidpointRounding.ToPositiveInfinity)} 더 필요",
-            $"혼자 잡는 데 필요한 전투력 {BossCutModel.Range(cut)} ({doping}){shortage}");
+            $"혼자 잡는 데 필요한 전투력 {BossCutModel.Range(cut)} ({doping}){shortage}")
+        {
+            Warning = BossCutModel.WarningOf(job, state.Power) ?? BossCutModel.WarningOf(boss),
+        };
 
         BossCut? Make(Boss boss, CombatState state) =>
             picked is null ? BossCut.Make(boss, state, DopingKind.Cheap, table.Minutes) : BossCut.Make(boss, state, picked, table.Minutes);

@@ -59,6 +59,28 @@ public class NextBossTests
         Assert.Null(NextBoss.Find(Table, null));
     }
 
+    /// <summary>보스컷에 나오는 경고가 개요에서 빠지면 숫자를 그대로 믿는다.</summary>
+    [Theory]
+    [InlineData("비숍", 60_000_000, 3, null)]
+    [InlineData("비숍", 19_990_000, 3, "이 전투력대에서 혼자 잡은 기록이 적어 덜 정확합니다")]
+    [InlineData("비숍", 300_010_000, 3, "이 전투력대에서 혼자 잡은 기록이 적어 덜 정확합니다")]
+    [InlineData("제논", 60_000_000, 0, "제논은 12월 17일에 전투력 계산이 바뀌어 덜 정확합니다")]
+    [InlineData("데몬어벤져", 60_000_000, 3, "데몬어벤져는 12월 17일에 전투력 계산이 바뀌어 덜 정확합니다")]
+    [InlineData("비숍", 60_000_000, 0, "이 보스를 혼자 잡은 기록이 없어 덜 정확합니다")]
+    public void 전투력을_말할_때만_덜_정확한_까닭을_적는다(string job, long power, int clears, string? expected)
+    {
+        var (state, boss) = (State with { Power = power }, Single(hp: 50_000) with { Clears = clears });
+        var next = NextBoss.Find(Only(boss), state, job: job)!;
+        Assert.StartsWith("전투력 약 ", next.Shortage);
+        Assert.Equal(expected, next.Warning);
+        if (clears > 0) Assert.Equal(expected, new BossCutModel(Table, state, job, default, default).Warning);
+
+        boss = boss with { Force = BossForce.Authentic, Phases = [new(275, 300, 50_000, 400)] };
+        next = NextBoss.Find(Only(boss), state with { Authentic = 100 }, job: job)!;
+        Assert.Equal(("어센틱포스 300 더 필요", null), (next.Shortage, next.Warning));
+        Assert.Null(NextBoss.Find(Only(Single(defence: 380) with { Clears = clears }), state with { IgnoreDefence = 80 }, job: job)!.Warning);
+    }
+
     [Fact]
     public void 고른_물약으로_셈한다()
     {

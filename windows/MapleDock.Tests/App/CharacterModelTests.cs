@@ -960,6 +960,15 @@ public class CharacterModelTests : StoreTests
         Assert.Equal("어빌리티에 메소 획득량이 있어 사냥 세팅일 수 있습니다", HuntingText());
         Assert.DoesNotContain("ability", Calls(server));
 
+        // 개요의 다음 목표 보스에도 같은 글이 나온다.
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        var overview = Assert.IsType<OverviewModel>(model.PageContent);
+        Assert.Equal(("어빌리티에 메소 획득량이 있어 사냥 세팅일 수 있습니다", "이 전투력대에서 혼자 잡은 기록이 적어 덜 정확합니다"), (overview.HuntingText, overview.NextBoss!.Warning));
+        await store.SaveLatestAsync(Stub.Utf8(Ability("크리티컬 확률")), CharacterResource.Ability, "a", DateTimeOffset.UtcNow.AddMinutes(1));
+        await model.ReloadAsync();
+        Assert.Null(Assert.IsType<OverviewModel>(model.PageContent).HuntingText);
+        Assert.DoesNotContain("ability", Calls(server));
+
         string? HuntingText() => Assert.IsType<SchedulerModel>(model.PageContent).Sections.Single().HuntingText;
     }
 

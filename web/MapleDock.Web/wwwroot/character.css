@@ -133,7 +133,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .next-boss { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 12px 16px; }
 .next-boss > div { display: grid; gap: 2px; }
-.next-boss :is(h3, .secondary) { font-size: 12px; }
+.next-boss :is(h3, .secondary, .star) { font-size: 12px; }
 .next-boss h3 { font-weight: 400; }
 .next-boss strong { margin-right: 6px; }
 .next-boss button { flex: none; }

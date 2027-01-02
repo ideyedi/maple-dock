@@ -79,6 +79,15 @@ public sealed class CompareTests(WebApplicationFactory<Program> factory) : Fragm
         Assert.Matches("<span class=\"number\">전투력 약 [^<]* 더 필요</span>", text);
         Assert.Contains("data-act=\"show-cuts\"", text);
         Assert.DoesNotContain("전투력 약", (await Post("overview", Json(body + ",\"is-past\":true}"))).Text);
+        // 보스컷에 나오는 경고는 개요에도 나온다. 받아 둔 어빌리티가 없으면 사냥 세팅은 적지 않는다.
+        const string few = "<p class=\"star\">이 전투력대에서 혼자 잡은 기록이 적어 덜 정확합니다</p>";
+        Assert.DoesNotContain(few, text);
+        body = body.Replace("60000000", "15000000", StringComparison.Ordinal);
+        (_, text) = await Post("overview", Json(body + "}"));
+        Assert.Contains(few, text);
+        Assert.DoesNotContain("사냥 세팅", text);
+        const string ability = ""","ability":{"preset_no":1,"ability_info":[{"ability_grade":"레전드리","ability_value":"메소 획득량 20% 증가"}],"ability_preset_1":null,"ability_preset_2":null,"ability_preset_3":null}}""";
+        Assert.Contains("<p class=\"star\">어빌리티에 메소 획득량이 있어 사냥 세팅일 수 있습니다</p>", (await Post("overview", Json(body + ability))).Text);
         // 레벨이 모자라 갈 곳이 없으면 자리만 숨겨 둔다.
         Assert.Matches("class=\"next-boss panel\"[^>]* hidden", (await Post("overview", Json($$"""{"basic":{{Basic(100)}},"stat":{{Stat(60_000_000)}}}"""))).Text);
     }

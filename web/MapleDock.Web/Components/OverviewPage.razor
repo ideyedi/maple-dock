@@ -8,7 +8,7 @@
         : DpsLine.Expected(power);
     var diagnostics = IsPast ? [] : DiagnosticItem.Evaluate(Basic, Gear, Symbols, HexaMatrix, expirations, Scheduler,
         DiagnosticItem.Missing(Gear, Pets, Cash, Symbols, HexaMatrix, Scheduler, hasSchedule: !IsAdded));
-    var next = IsPast ? null : NextBoss.Find(BossTable.Current, CombatState.From(Basic, Stat, Gear), Potions);
+    var next = IsPast ? null : NextBoss.Find(BossTable.Current, CombatState.From(Basic, Stat, Gear), Potions, Basic.Job);
 }
 @* 만료 탭의 배지는 data-urgent 를 보고 character.js 가 바꾼다. *@
 <div class="page-content" data-page="overview" data-urgent="@(expirations is null ? null : ExpirationSummary.From(expirations).UrgentCount)" data-unreadable="@Unreadable">
@@ -30,6 +30,10 @@
                         <h3 class="secondary">@NextBoss.Title</h3>
                         <p><strong>@next.Name</strong> <span class="number">@next.Shortage</span></p>
                         <p class="secondary number">@next.Detail</p>
+                        @foreach (var warning in new[] { HuntingText, next.Warning }.OfType<string>())
+                        {
+                            <p class="star">@warning</p>
+                        }
                     </div>
                     <button type="button" data-act="show-cuts">@NextBoss.Action</button>
                 }
@@ -106,6 +110,10 @@
     /// <summary>켠 물약. 다음 목표 보스를 셈할 때 쓴다. 오지 않았으면 흙도핑이다.</summary>
     [Parameter]
     public IReadOnlyList<Potion>? Potions { get; set; }
+
+    /// <summary>세팅 탭에서 받은 어빌리티가 사냥용일 때 다음 목표 보스에 적는 한 줄.</summary>
+    [Parameter]
+    public string? HuntingText { get; set; }
 
     /// <summary>허수딜 기록. 있으면 실전 예상 DPS 대신 보인다.</summary>
     [Parameter]
