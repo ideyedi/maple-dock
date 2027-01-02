@@ -1,15 +1,22 @@
 @using MapleDock.Core.Bosses
-<div class="page-content" data-page="scheduler" data-unreadable="@Unreadable">
+@{
+    var isFilled = Cut is not null && Scheduler is { LacksBosses: true };
+    var shown = isFilled ? BossTable.Fill(Scheduler!) : Scheduler;
+    var isCutOnly = IsAdded || isFilled;
+    var hasContents = Scheduler is { Daily.Count: > 0 } or { Weekly.Count: > 0 };
+}
+@* 저절로 받은 빈 일정이 보이던 것을 지우지 않게 character.js 가 data-empty 를 본다. *@
+<div class="page-content" data-page="scheduler" data-empty="@(Scheduler is { IsEmpty: true })" data-unreadable="@Unreadable">
     <CharacterBanner Basic="Basic" />
     @if (IsAdded && Cut is null)
     {
         <Guide Title="스탯이 없어 보스컷을 계산할 수 없습니다" Text="오래 접속하지 않은 캐릭터는 스탯이 비어 있을 수 있습니다. 일정은 API 키를 발급받은 계정의 캐릭터만 나옵니다." />
     }
-    else if (Scheduler is null)
+    else if (shown is null)
     {
         <Guide Title="아직 불러온 스케줄러 정보가 없습니다" />
     }
-    else if (Scheduler.IsEmpty)
+    else if (shown.IsEmpty)
     {
         <Guide Title="등록된 스케줄러 항목이 없습니다" />
     }
@@ -22,21 +29,21 @@
                 {
                     <p class="secondary">일정은 API 키를 발급받은 계정의 캐릭터만 나와 보스컷만 보입니다</p>
                 }
-                else
+                else if (!isCutOnly || hasContents)
                 {
                     <label class="check"><input type="checkbox">인게임 등록 항목만 보기</label>
                 }
-                @if (Scheduler is { WeeklyBossClearCount: { } cleared, WeeklyBossClearLimitCount: > 0 and var limit })
+                @if (shown is { WeeklyBossClearCount: { } cleared, WeeklyBossClearLimitCount: > 0 and var limit })
                 {
                     <span class="secondary number">주간 보스 결정석 @cleared / @limit</span>
                 }
-                @if (Cut is not null && Scheduler.Boss.Count > 0 && !IsAdded)
+                @if (Cut is not null && shown.Boss.Count > 0 && (!isCutOnly || hasContents))
                 {
                     <button type="button" class="ghost" data-show="bosses" title="아래의 보스로 내려갑니다">보스컷</button>
                 }
             </div>
             <p class="schedule-empty secondary" hidden>조건에 맞는 스케줄러 항목이 없습니다.</p>
-            @foreach (var (title, entries) in new[] { ("일일 콘텐츠", Scheduler.Daily), ("주간 콘텐츠", Scheduler.Weekly) })
+            @foreach (var (title, entries) in new[] { ("일일 콘텐츠", shown.Daily), ("주간 콘텐츠", shown.Weekly) })
             {
                 if (entries.Count == 0) continue;
                 var names = Shorten(entries);
@@ -77,23 +84,27 @@
                     </ul>
                 </section>
             }
-            @if (Scheduler.Boss.Count > 0)
+            @if (shown.Boss.Count > 0)
             {
-                var names = Shorten(Scheduler.Boss);
-                var remaining = Scheduler.RemainingBosses().ToHashSet();
-                <section class="panel bosses" data-done="@Scheduler.WeeklyBossClearCount" data-total="@(IsAdded ? 0 : Scheduler.WeeklyBossClearLimitCount)">
+                var names = Shorten(shown.Boss);
+                var remaining = shown.RemainingBosses().ToHashSet();
+                <section class="panel bosses" data-done="@(isCutOnly ? null : shown.WeeklyBossClearCount)" data-total="@(isCutOnly ? 0 : shown.WeeklyBossClearLimitCount)">
                     <div class="section-top">
-                        <h3 tabindex="-1">@(IsAdded ? "보스컷" : "보스")</h3>
+                        <h3 tabindex="-1">@(isCutOnly ? "보스컷" : "보스")</h3>
                         <div class="choices" role="group" aria-label="보스 거르기">
                             @foreach (var (name, title) in Filters)
                             {
-                                if (name == "worth" && Cut is null || IsAdded && name is not ("all" or "worth")) continue;
+                                if (name == "worth" && Cut is null || isCutOnly && name is not ("all" or "worth")) continue;
                                 <button type="button" class="choice" data-filter="@name">@title</button>
                             }
                         </div>
                         <span class="done-count number"></span>
                     </div>
                     <Gauge Value="0" />
+                    @if (isFilled)
+                    {
+                        <p class="secondary">@BossCutText.Filled</p>
+                    }
                     @if (Cut is not null)
                     {
                         <div class="cut-notes secondary">
@@ -152,7 +163,7 @@
                     }
                     <p class="bosses-empty secondary" hidden>해당 조건의 항목이 없습니다.</p>
                     <ul class="entries">
-                        @foreach (var entry in Scheduler.Boss)
+                        @foreach (var entry in shown.Boss)
                         {
                             var cell = Cut?.Cell(entry);
                             var detail = string.Join(" · ", new[] { entry.CycleLabel, cell?.Shortage }.OfType<string>());

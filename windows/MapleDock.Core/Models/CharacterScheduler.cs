@@ -19,6 +19,9 @@ public sealed record CharacterScheduler(
     /// </summary>
     public bool IsReduced => WeeklyBossClearLimitCount == 0 && !Boss.Any(entry => entry.IsRegistered || entry.IsComplete);
 
+    /// <summary>이번 주의 보스를 알 수 없는 응답이다. 줄어든 응답이라도 레벨이 낮은 캐릭터의 일간·주간 보스가 왔으면 그것을 보인다.</summary>
+    public bool LacksBosses => Boss.Count == 0 || IsReduced && Boss.All(entry => entry.Cycle == "bossMonthly");
+
     /// <summary>
     /// 아직 잡을 수 있는 보스. 같은 보스는 난이도를 합쳐 하루(주간은 한 주, 월간은 한 달)에 한 번만 잡을 수 있어, 한 난이도를 잡았으면 다른 난이도도 뺀다.
     /// 응답이 다른 난이도까지 완료로 주는지는 문서에 없다. 주간 보스를 열둘 잡으면 그 주에는 더 도전할 수 없는데, 시즌 보스는 세지 않는다.

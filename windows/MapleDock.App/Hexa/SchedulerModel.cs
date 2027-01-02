@@ -93,6 +93,8 @@ internal sealed partial class SchedulerSectionModel : ObservableObject
     public bool ShowsBossFilters { get; init; }
     public BossCutModel? Cut { get; init; }
     public string? HuntingText { get; init; }
+    /// <summary>일정의 보스 대신 표의 보스를 보이는 까닭. 아니면 null.</summary>
+    public string? FilledText { get; init; }
     /// <summary>물약을 고르는 칸. 스탯을 읽지 못했으면 null 이고 흙도핑으로 보인다.</summary>
     public PotionPickerModel? Picker { get; init; }
     public string DopingText => Picker is not null ? BossCutText.PickedDoping : BossCutText.Doping;
@@ -146,6 +148,8 @@ internal sealed partial class SchedulerModel : ObservableObject
     private readonly PotionPickerModel picker;
     private CharacterScheduler scheduler;
     private BossCutModel? cut;
+    /// <summary>일정에 보스가 빠져 와 표의 보스로 보스컷만 보인다.</summary>
+    private bool isFilled;
     /// <summary>거르기 전의 묶음.</summary>
     private IReadOnlyList<SchedulerSectionModel> sections = [];
 
@@ -164,10 +168,18 @@ internal sealed partial class SchedulerModel : ObservableObject
 
     /// <summary>스탯이 없으면 "해볼 만"을 가릴 수 없다.</summary>
     private IEnumerable<(BossFilter Filter, string Title)> Filters => AllFilters.Where(item =>
-        (item.Filter != BossFilter.WorthTrying || cut is not null) && (!IsCutOnly || item.Filter is BossFilter.All or BossFilter.WorthTrying));
+        (item.Filter != BossFilter.WorthTrying || cut is not null) && (!ShowsTable || item.Filter is BossFilter.All or BossFilter.WorthTrying));
 
-    /// <summary>일정이 오지 않는 캐릭터라 표의 보스로 보스컷만 보인다. 끝냈는지도 주간인지도 몰라 그것으로 거르지 않는다.</summary>
+    /// <summary>일정이 오지 않는 캐릭터라 표의 보스로 보스컷만 보인다.</summary>
     public bool IsCutOnly { get; }
+
+    /// <summary>보스가 모두 표의 것이다. 끝냈는지도 주간인지도 몰라 그것으로 거르지도 세지도 않는다.</summary>
+    private bool ShowsTable => IsCutOnly || isFilled;
+
+    private bool HasContents => scheduler.Daily.Count > 0 || scheduler.Weekly.Count > 0;
+
+    /// <summary>등록한 것만 보는 칸을 둔다. 표의 보스는 등록한 것인지 몰라 걸리지 않는다.</summary>
+    public bool CanPickRegistered => !ShowsTable || HasContents;
 
     /// <summary>지금 거르는 것. 저장한 필터를 이 캐릭터에서 쓸 수 없으면 전체로 보이고, 저장한 값은 그대로 둔다.</summary>
     public BossFilter BossFilter => Filters.Any(item => item.Filter == settings.BossFilter) ? settings.BossFilter : BossFilter.All;
@@ -205,11 +217,13 @@ internal sealed partial class SchedulerModel : ObservableObject
     [MemberNotNull(nameof(scheduler))]
     public void Update(CharacterScheduler scheduler, BossCutModel? cut, string? huntingText = null)
     {
-        this.scheduler = scheduler;
+        isFilled = cut is not null && scheduler.LacksBosses;
+        this.scheduler = scheduler = isFilled ? BossTable.Fill(scheduler) : scheduler;
         cut = cut?.With(settings.PickedPotions);
         this.cut = cut;
         if (cut is { CanPickPotions: true }) picker.Show(cut.GainOf, cut.GainNote, cut.AttackPercentText, cut.GearHint);
         OnPropertyChanged(nameof(HasBossCut));
+        OnPropertyChanged(nameof(CanPickRegistered));
         CrystalSummary = scheduler.WeeklyBossClearCount is { } cleared && scheduler.WeeklyBossClearLimitCount is { } limit and > 0
             ? $"주간 보스 결정석 {cleared} / {limit}"
             : null;
@@ -219,7 +233,7 @@ internal sealed partial class SchedulerModel : ObservableObject
             Section("주간 콘텐츠", scheduler.Weekly),
             new SchedulerSectionModel
             {
-                Title = IsCutOnly ? "보스컷" : "보스", Cells = Cells(scheduler.Boss, cut), ShowsBossFilters = true, Cut = cut, HuntingText = huntingText,
+                Title = ShowsTable ? "보스컷" : "보스", FilledText = isFilled ? BossCutText.Filled : null, Cells = Cells(scheduler.Boss, cut), ShowsBossFilters = true, Cut = cut, HuntingText = huntingText,
                 Picker = cut is { CanPickPotions: true } ? picker : null, PotionText = cut?.PotionText,
             },
         ];
@@ -240,7 +254,7 @@ internal sealed partial class SchedulerModel : ObservableObject
     public bool HasCrystalSummary => CrystalSummary is not null;
 
     /// <summary>아래의 보스로 내려가는 버튼을 둔다. 보스컷만 보이면 내려갈 것이 없다.</summary>
-    public bool HasBossCut => cut is not null && scheduler.Boss.Count > 0 && !IsCutOnly;
+    public bool HasBossCut => cut is not null && scheduler.Boss.Count > 0 && (!ShowsTable || HasContents);
 
     [RelayCommand]
     private void SelectBossFilter(BossFilter filter)
@@ -258,7 +272,7 @@ internal sealed partial class SchedulerModel : ObservableObject
             if (section.ShowsBossFilters)
             {
                 section.BossFilters = [.. Filters.Select(item => new BossFilterTab(item.Filter, item.Title, item.Filter == BossFilter))];
-                section.Show(cell => IsRegisteredEnough(cell) && IsWantedBoss(cell), scheduler.WeeklyBossClearCount, scheduler.WeeklyBossClearLimitCount);
+                section.Show(cell => IsRegisteredEnough(cell) && IsWantedBoss(cell), ShowsTable ? null : scheduler.WeeklyBossClearCount, ShowsTable ? null : scheduler.WeeklyBossClearLimitCount);
             }
             else section.Show(IsRegisteredEnough);
         }

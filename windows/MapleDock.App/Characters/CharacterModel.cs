@@ -410,7 +410,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 ? new Guide("보스컷을 불러오는 중")
                 : Stat is null ? Missing("아직 불러온 정보가 없습니다")
                 : new Guide("스탯이 없어 보스컷을 계산할 수 없습니다", "오래 접속하지 않은 캐릭터는 스탯이 비어 있을 수 있습니다. 일정은 API 키를 발급받은 계정의 캐릭터만 나옵니다."),
-        CharacterPage.Scheduler => ShownScheduler?.Value is { IsEmpty: false } sched
+        // 일정이 비어도 셈할 수 있으면 보스컷은 보인다.
+        CharacterPage.Scheduler => ShownScheduler?.Value is { } sched && (!sched.IsEmpty || BossCut() is not null)
             ? ShowScheduler(sched)
             : IsRefreshing
                 ? new Guide("스케줄러 정보를 불러오는 중")
@@ -566,8 +567,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 await Capture(data.Read);
                 if (data.IsMissing()) await FetchAsync(page, data, isWanted: () => ActivePage == page);
                 else await RefreshOldScheduleAsync();
-                // 받아 보니 비었으면 그만둔다. 나중에 보스가 온 때에 화면을 끌어 내리지 않는다.
-                if (ShownScheduler?.Value.IsEmpty == true) isToBosses = false;
+                // 받아 보니 비었고 보스컷도 보이지 못하면 그만둔다. 나중에 보스가 온 때에 화면을 끌어 내리지 않는다.
+                if (ShownScheduler?.Value.IsEmpty == true && BossCut() is null) isToBosses = false;
                 break;
         }
     }

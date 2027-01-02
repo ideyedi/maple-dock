@@ -325,6 +325,11 @@ public class ScreenCaptures : StoreTests
             ? (200, """{"boss_contents":[{"content_name":"시험 보스","difficulty":"easy","cycle":"bossDaily"}],"weekly_boss_clear_count":0,"weekly_boss_clear_limit_count":0}""")
             : Server.Answer(address));
         await Capture("boss-limit", new TestApp(Open(), new MemoryKeyStore("dummy"), noBossLimit), CharacterPage.Scheduler);
+        // 오래 접속하지 않아 보스가 빠져 온 캐릭터.
+        var noBosses = new StubTransport(address => address.AbsolutePath.EndsWith("scheduler/character-state", StringComparison.Ordinal)
+            ? (200, """{"weekly_contents":[{"content_name":"시험 주간","now_count":0,"max_count":3}],"weekly_boss_clear_count":0,"weekly_boss_clear_limit_count":0}""")
+            : Server.Answer(address));
+        await Capture("schedule-filled", new TestApp(Open(), new MemoryKeyStore("dummy"), noBosses), CharacterPage.Scheduler);
         await Capture("history", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), CharacterPage.History);
         await Capture("growth", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), CharacterPage.Growth);
         var noEvents = new StubTransport(address => address.Resource() == "notice-event" ? (400, Stub.Error("OPENAPI00009")) : Server.Answer(address));

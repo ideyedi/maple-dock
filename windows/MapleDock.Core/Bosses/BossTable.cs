@@ -59,6 +59,9 @@ public sealed record BossTable(DateOnly Date, int Minutes, IReadOnlyList<Boss> B
     private static readonly Lazy<CharacterScheduler> BossesOnly = new(() => new(
         [], [], [.. Current.Bosses.Select(boss => new SchedulerEntry(boss.Name, null, boss.Difficulty, null, null, true, null, null, null, false) { IsUnknown = true })], null, null));
 
+    /// <summary>보스가 빠져 온 일정(<see cref="CharacterScheduler.LacksBosses"/>)에서 보스만 표의 것으로 바꾼다. 일정 탭에 보스컷을 보일 때만 쓴다. 점검이나 주간 보스에 넘기면 등록한 보스로 센다.</summary>
+    public static CharacterScheduler Fill(CharacterScheduler scheduler) => scheduler with { Boss = Schedule.Boss };
+
     /// <summary>표를 확인한 지 오래됐을 때 보스컷에 적는 한 줄. 아니면 null.</summary>
     public string? OldText(GameDate today) => today.Date.DayNumber - Date.DayNumber > FreshDays
         ? $"{Date:yyyy년 M월 d일} 기준 보스 정보입니다. 그 뒤 패치로 달라졌을 수 있습니다"

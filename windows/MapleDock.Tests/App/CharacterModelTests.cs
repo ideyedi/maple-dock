@@ -338,6 +338,25 @@ public class CharacterModelTests : StoreTests
         SchedulerSectionModel Section() => Assert.IsType<SchedulerModel>(model.PageContent).Sections.Single(section => section.ShowsBossFilters);
     }
 
+    /// <summary>오래 접속하지 않으면 일정이 비거나 보스만 빠져 온다. 스탯으로 셈할 수 있는 보스컷까지 막지 않는다.</summary>
+    [AvaloniaTheory]
+    [InlineData("{}", 1)]
+    [InlineData("""{"weekly_contents":[{"content_name":"시험 주간","now_count":0,"max_count":3}],"boss_contents":[{"content_name":"검은 마법사","difficulty":"hard","cycle":"bossMonthly","registration_flag":"false"}],"weekly_boss_clear_count":0,"weekly_boss_clear_limit_count":0}""", 2)]
+    public async Task 일정에_보스가_없어도_보스컷은_보인다(string schedule, int sections)
+    {
+        var model = await Model(Replying(name => name == "character-state" ? (200, schedule) : null), Open());
+        await model.OpenAsync();
+        await model.ShowBossesCommand.ExecuteAsync(null);
+        var shown = Assert.IsType<SchedulerModel>(model.PageContent);
+        Assert.True(shown.IsToBosses);
+        Assert.Equal(sections, shown.Sections.Count);
+        Assert.Equal(("보스컷", BossTable.Current.Bosses.Count), (shown.Sections[^1].Title, shown.Sections[^1].Entries.Count()));
+        Assert.Equal(["전체", "해볼 만"], shown.Sections[^1].BossFilters.Select(filter => filter.Title));
+        // 점검은 표의 보스를 등록한 보스로 세지 않는다.
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        Assert.DoesNotContain(Diagnostics(model), title => title.Contains("주간 보스", StringComparison.Ordinal));
+    }
+
     /// <summary>저장된 빈 일정을 읽은 것만으로는 그만두지 않는다. 다시 받아도 비었을 때 그만둔다.</summary>
     [AvaloniaTheory]
     [InlineData(false), InlineData(true)]
@@ -346,7 +365,8 @@ public class CharacterModelTests : StoreTests
         var store = Open();
         await store.SaveLatestAsync(Stub.Utf8("{}"), CharacterResource.Scheduler, "a", DateTimeOffset.UtcNow.AddDays(-1));
         var schedule = comesLater ? "{}" : Boss;
-        var model = await Model(Replying(name => name == "character-state" ? (200, schedule) : null), store);
+        // 스탯이 없어 보스컷도 보이지 못한다.
+        var model = await Model(Replying(name => name == "character-state" ? (200, schedule) : name == "stat" ? (200, "{}") : null), store);
         await model.OpenAsync();
         var showing = model.ShowBossesCommand.ExecuteAsync(null);
         Assert.IsType<Guide>(model.PageContent);
@@ -1049,7 +1069,9 @@ public class CharacterModelTests : StoreTests
         var model = await Model(server, store);
         await model.OpenAsync();
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
-        Assert.Equal("등록된 스케줄러 항목이 없습니다", Assert.IsType<Guide>(model.PageContent).Title);
+        // 어제의 완료 표시 대신 표의 보스로 보스컷만 보인다.
+        var shown = Assert.IsType<SchedulerModel>(model.PageContent);
+        Assert.Equal(("보스컷", null), (shown.Sections.Single().Title, shown.CrystalSummary));
         Assert.StartsWith($"{now.ToLocalTime():M월 d일}", model.Subtitle);
         Assert.Equal(!isThisWeek, (await store.LatestAsync(CharacterResource.Scheduler, "a"))!.Value.IsEmpty);
         // 창으로 돌아와도 15분 안에는 부르지 않는다.

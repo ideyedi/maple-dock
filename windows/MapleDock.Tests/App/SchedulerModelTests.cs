@@ -839,6 +839,51 @@ public class SchedulerModelTests
         Assert.Equal(["일일 콘텐츠", "주간 콘텐츠"], model.Sections.Select(section => section.Title));
     }
 
+    /// <summary>오래 접속하지 않으면 일정이 비거나 보스만 빠져 온다. 표의 보스를 보이되 끝냈는지도 주간인지도 아는 척하지 않는다.</summary>
+    [AvaloniaFact]
+    public void 보스가_빠져_오면_까닭과_함께_표의_보스로_보스컷만_보인다()
+    {
+        var empty = new CharacterScheduler([], [], [], 0, 0);
+        var model = New(empty, Cut(Dosed));
+        model.SelectBossFilterCommand.Execute(BossFilter.Completed);
+        model.RegisteredOnly = true;
+        var window = new Window { Width = 400, Height = 900, Content = new SchedulerView { DataContext = model } };
+        window.Show();
+        Check(1);
+        Assert.False(model.HasBossCut);
+        Assert.DoesNotContain("인게임 등록 항목만 보기", Words());
+
+        // 콘텐츠는 그대로 두고 보스만 바꾼다. 등록하지 않은 월간만 온 것도 줄어든 응답이다.
+        var reduced = empty with { Weekly = [Entry("시험 주간", isRegistered: true)], Boss = [Boss("검은 마법사") with { Cycle = "bossMonthly", IsRegistered = false }] };
+        model.Update(reduced, Cut(Dosed));
+        Check(2);
+        Assert.Equal(["시험 주간"], model.Sections[0].Entries.Select(row => row.Name));
+        Assert.True(model.HasBossCut);
+        Assert.Contains("인게임 등록 항목만 보기", Words());
+
+        // 셈하지 못하거나 보스가 오면 온 것을 보인다. 레벨이 낮으면 일간 보스만 오고 상한은 0 이다.
+        model.Update(reduced, null);
+        Assert.Equal("보스", model.Sections[^1].Title);
+        model.Update(empty with { Boss = [Boss("자쿰") with { Cycle = "bossDaily", IsRegistered = false }] }, Cut(Dosed));
+        Assert.Equal((1, null), (model.Sections.Single().Cells.Count, model.Sections.Single().FilledText));
+        Assert.Equal(BossFilter.Completed, model.BossFilter);
+        window.Close();
+
+        void Check(int sections)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(sections, model.Sections.Count);
+            var bosses = model.Sections[^1];
+            Assert.Equal(("보스컷", BossTable.Current.Bosses.Count, false), (bosses.Title, bosses.Entries.Count(), bosses.HasProgress));
+            Assert.Equal(["전체", "해볼 만"], bosses.BossFilters.Select(filter => filter.Title));
+            Assert.All(bosses.Entries, row => Assert.False(row.IsComplete || row.IsUndone));
+            Assert.Contains(BossCutText.Filled, Words());
+        }
+
+        List<string?> Words() => [.. window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible)
+            .Select(control => control is TextBlock text ? text.Text : (control as CheckBox)?.Content as string)];
+    }
+
     [AvaloniaFact]
     public void 보스컷_버튼을_누르면_보스로_내려간다()
     {

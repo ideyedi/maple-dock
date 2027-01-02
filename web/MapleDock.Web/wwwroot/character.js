@@ -512,7 +512,9 @@ async function redraw(mine, page, responses, keepsSchedule, drawing) {
         if (kept.length > 0) content = await draw(mine, page, responses);
     }
     if (mine !== view) return;
-    if (keepsSchedule && panel(page).querySelector(".schedule") && !content.querySelector(".schedule")) return;
+    // 비어 와도 보스컷은 그린다.
+    const hasSchedule = part => part.querySelector(".schedule") && !("empty" in part.dataset);
+    if (keepsSchedule && hasSchedule(panel(page).firstElementChild) && !hasSchedule(content)) return;
     // 앞서 받은 기본 정보는 이미 맞췄다. 다시 알리면 그 뒤에 불러온 목록의 새 레벨을 되돌린다.
     const isNewBasic = Object.values(mine.drawn).every(({ basic }) => basic !== responses.basic);
     mine.responses = responses;
