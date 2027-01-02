@@ -567,9 +567,8 @@ async function redrawBehind(mine, page) {
 function place(mine, page, content, inputs) {
     const before = mine.drawn[page], [old, fresh] = [panel(page), content].map(part => part.querySelector(".diagnostics"));
     mine.drawn[page] = inputs;
-    // 이 기기의 시계가 서버보다 빨라 벌써 지난 때면 거듭 그리지 않게 둔다.
-    const nextEnd = Number(content.dataset.nextEnd);
-    mine.nextEnds[page] = nextEnd > Date.now() ? nextEnd : undefined;
+    // 더 끝날 것이 없으면 NaN 이라 어느 때와 견주어도 지나지 않은 것이 된다.
+    mine.nextEnds[page] = Date.now() + Number(content.dataset.endsIn);
     if (!old || !fresh || inputs.dummy || ["basic", "stat", "dummy"].some(name => before?.[name] !== inputs[name])) {
         show(content);
         return;

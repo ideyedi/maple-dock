@@ -2,8 +2,8 @@
     var now = DateTimeOffset.UtcNow;
     var summary = ExpirationSummary.From(Items, now);
 }
-@* 탭의 배지는 data-urgent 를 보고 character.js 가 바꾼다. data-next-end 가 지나 창으로 돌아오면 다시 그린다. *@
-<div class="page-content" data-page="expiration" data-urgent="@summary.UrgentCount" data-next-end="@ExpirationSummary.NextEnd(Items, now)?.ToUnixTimeMilliseconds()" data-unreadable="@Unreadable">
+@* 탭의 배지는 data-urgent 를 보고 character.js 가 바꾼다. data-ends-in(밀리초)이 지나 창으로 돌아오면 다시 그린다. *@
+<div class="page-content" data-page="expiration" data-urgent="@summary.UrgentCount" data-ends-in="@ExpirationSummary.EndsIn(Items, now)" data-unreadable="@Unreadable">
     <CharacterBanner Basic="Basic" />
     @if (Items.Count == 0)
     {

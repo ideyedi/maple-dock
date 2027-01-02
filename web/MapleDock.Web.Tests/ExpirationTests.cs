@@ -83,7 +83,7 @@ public sealed class ExpirationTests(WebApplicationFactory<Program> factory) : Fr
         foreach (var page in new[] { text, overview })
         {
             Assert.Equal("5", Urgent(page));
-            Assert.Equal([$"{next.ToUnixTimeMilliseconds()}"], Values(page, "data-next-end=\"([^\"]*)\""));
+            Assert.InRange(long.Parse(Assert.Single(Values(page, "data-ends-in=\"([^\"]*)\""))), 1, (next - now).TotalMilliseconds);
         }
     }
 

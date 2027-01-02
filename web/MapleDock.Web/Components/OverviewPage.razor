@@ -12,7 +12,7 @@
     var next = IsPast ? null : NextBoss.Find(BossTable.Current, CombatState.From(Basic, Stat, Gear), Potions);
 }
 @* 만료 탭의 배지는 data-urgent 를 보고 character.js 가 바꾼다. *@
-<div class="page-content" data-page="overview" data-urgent="@(expirations is null ? null : ExpirationSummary.From(expirations, now).UrgentCount)" data-next-end="@(expirations is null ? null : ExpirationSummary.NextEnd(expirations, now)?.ToUnixTimeMilliseconds())" data-unreadable="@Unreadable">
+<div class="page-content" data-page="overview" data-urgent="@(expirations is null ? null : ExpirationSummary.From(expirations, now).UrgentCount)" data-ends-in="@(expirations is null ? null : ExpirationSummary.EndsIn(expirations, now))" data-unreadable="@Unreadable">
     @if (Stat is null)
     {
         <CharacterBanner Basic="Basic" />
