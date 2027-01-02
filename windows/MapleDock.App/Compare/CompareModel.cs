@@ -300,7 +300,8 @@ internal sealed partial class CompareModel : ObservableObject
         List<Call> calls = [.. shown.SelectMany(saved => saved.Calls)];
         var missing = calls.Count(call => call.FetchedAt is null);
         // 아직 견줄 수 없으면 없는 것부터 받는다. 부를 수 없으면 오래된 것은 세지 않는다.
-        var interval = (missing == 0 || tried is not null) && access.Viewer is { } client ? SnapshotLoader.IntervalOf(client) : (TimeSpan?)null;
+        var isComparing = missing == 0 || tried is not null && shown.All(saved => saved.Basic is not null);
+        var interval = isComparing && access.Viewer is { } client ? SnapshotLoader.IntervalOf(client) : (TimeSpan?)null;
         due = [.. calls.Where(call => call.FetchedAt is null || interval is { } limit && call.IsStale(now, limit))];
         (MissingCount, StaleCount) = (missing, due.Count - missing);
         if (!due.Intersect(failed).Any()) Failure = null;

@@ -208,6 +208,17 @@ public class CompareModelTests : StoreTests
     }
 
     [AvaloniaFact]
+    public async Task 기본_정보를_받지_못해_견줄_수_없으면_오래된_것은_세지_않는다()
+    {
+        var screen = await OpenScreen(Failing(400, "OPENAPI00009", "basic:b"));
+        await Save(screen, "a");
+        await screen.Show("a", "b");
+        await screen.Pick("b", missing: 4);
+        await screen.Model.FetchCommand.ExecuteAsync(null);
+        Assert.Equal((false, "비교하기 · 호출 1건"), (screen.Model.HasResult, screen.Model.FetchText));
+    }
+
+    [AvaloniaFact]
     public async Task 조회한_날이_다르면_알린다()
     {
         var screen = await OpenSaved(TimeSpan.FromDays(3), TimeSpan.Zero);
