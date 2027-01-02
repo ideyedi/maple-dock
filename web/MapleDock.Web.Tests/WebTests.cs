@@ -259,6 +259,20 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
     }
 
     [Fact]
+    public async Task 잠재능력은_옵션_합계와_따로_더한다()
+    {
+        const string rest = ",\"potential_option_grade\":\"레전드리\",\"potential_option_1\":\"INT +12%\",\"potential_option_2\":\"LUK +9%\"";
+        var gear = Gear(1, [("모자", "가", rest + ",\"item_total_option\":{\"int\":\"5\"}")], [("모자", "나", rest.Replace("LUK +9%", "스킬 재사용 대기시간 -1초"))], [("모자", "다", rest.Replace("LUK +9%", "데미지 9% 증가"))]);
+        var text = await Equipment(gear.Replace("{\"preset_no\"", "{\"character_class\":\"비숍\",\"preset_no\""));
+        Assert.Contains("<h3>주요 옵션 합계<span class=\"secondary\">잠재능력 제외</span></h3>", text);
+        Assert.Contains("<h3>잠재능력 합계<span class=\"secondary\">에디셔널, 소울 포함</span></h3>", text);
+        Assert.Equal(["INT +5", "INT +12%", "INT +0 (-5)", "INT +12%", "재사용 대기시간 -1초 (-1초)", "INT +0 (-5)", "INT +12%"],
+            Values(text, "<div class=\"total\">((?s:.*?))</div>").Select(row => Regex.Replace(Regex.Replace(row, "<[^>]*>", " "), @"\s+", " ").Trim()));
+        Assert.Equal(["(-1초)"], Values(text, "<span class=\"more\">([^<]*)<"));
+        Assert.Equal(["읽지 못한 줄 1개는 빠졌습니다."], Values(text, "<p class=\"missed secondary\">([^<]*)<"));
+    }
+
+    [Fact]
     public async Task 추가옵션이_몇급인지_적는다()
     {
         var gear = Gear(1, [("모자", "가", ",\"item_add_option\":{\"luk\":\"60\",\"attack_power\":\"5\",\"all_stat\":\"5\"}"), ("신발", "나", "")]);

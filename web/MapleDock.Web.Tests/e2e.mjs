@@ -67,10 +67,11 @@ const characters = Array.from({ length: 45 }, (_, i) => ({
 
 /** 날짜별 기록에서 스탯과 추가옵션이 바뀌는 캐릭터. */
 const CHANGING = [26, 27];
-/** 0~2번은 시험 자료 그대로, 3번은 한계에 가까운 장비, 4번은 적용 중인 프리셋을 모르는 응답. */
+/** 0~2번은 시험 자료 그대로(1번의 무기만 주문서를 되돌릴 수 있다), 3번은 한계에 가까운 장비, 4번은 적용 중인 프리셋을 모르는 응답. */
 function gearOf(index) {
     const body = JSON.parse(fixture("item-equipment").replaceAll("https://example.com/icon", "https://open.api.nexon.com/static/maplestory/item/icon/A"));
     if (index === 4) return { preset_no: null };
+    if (index === 1) body.item_equipment_preset_1.find(item => item.item_equipment_slot === "무기").scroll_resilience_count = "2";
     if (index !== 3) return body;
     const all = value => Object.fromEntries(["str", "dex", "int", "luk", "all_stat", "max_hp", "max_mp", "max_hp_rate", "max_mp_rate", "attack_power", "magic_power", "armor", "speed", "jump", "boss_damage", "ignore_monster_armor", "damage"].map(name => [name, String(/rate|all_stat|damage|ignore/.test(name) ? 100 : value)]));
     const one = body.item_equipment_preset_1, weapon = one.find(item => item.item_equipment_slot === "무기");
@@ -444,14 +445,15 @@ const gear = {
 // 장비가 보인 뒤에 개요를 뒤에서 다시 그리는 요청이 하나 더 나간다.
 await gear.open(1); await settled(); const posts = ours.length, nexonCalls = nexon.calls.length;
 ok("처음에는 적용 중인 프리셋의 무기", await gear.detail() === "시험용 무기 1" && await gear.chosen() === "무기" && await text(".choice[aria-pressed=true]") === "프리셋 1 적용 중");
-const summary = () => text(".detail:not([hidden]) header p.secondary:not(.stars, .expiry)"); ok("가위 횟수", await summary() === "아대 · 주문서 5회, 남은 횟수 1 · 가위 3회 남음", await summary());
-await gear.pick("반지1"); ok("특수 반지 레벨", await summary() === "반지 · 주문서 0회, 남은 횟수 2 · 특수 반지 레벨 4", await summary()); await gear.pick("무기");
+const summary = () => text(".detail:not([hidden]) header p.secondary:not(.stars, .expiry)"); ok("레벨, 복구 횟수, 가위 횟수", await summary() === "아대 · 110제 · 주문서 5회, 남은 횟수 1 · 복구 가능 2회 · 가위 3회 남음", await summary());
+await gear.pick("반지1"); ok("특수 반지 레벨", await summary() === "반지 · 111제 · 주문서 0회, 남은 횟수 2 · 특수 반지 레벨 4", await summary()); await gear.pick("무기");
 ok("칸에 이름이 뜸", await ev(`${gear.slot("모자")}.title`) === "모자: 시험용 모자 1");
 ok("비교 세 줄", await gear.rows() === "1 적용 중,시험용 무기 1,★8,유니크,에디셔널 에픽|2,시험용 무기 2,★13,레어,에디셔널 레어|3,시험용 무기 3,★4,에픽,에디셔널 에픽" || await gear.rows());
+const potentials = () => ev(`[...document.querySelectorAll(".preset:not([hidden]) .statistics section:last-child .total")].map(x => x.textContent.replace(/\\s+/g, " ").trim()).join("|")`); ok("잠재능력 합계", await potentials() === "LUK +115%|공격력 +157%|데미지 +34%", await potentials());
 await loaded(); ok("숨은 프리셋의 그림은 아직 받지 않음", await ev(`[...document.querySelectorAll(".preset[hidden] img")].length > 40 && [...document.querySelectorAll(".preset[hidden] img")].every(x => !x.complete)`));
 await gear.pick("모자"); ok("칸을 누르면 상세가 바뀜", await gear.detail() === "시험용 모자 1" && await gear.chosen() === "모자");
 ok("기간은 한국 시각", await text(".detail:not([hidden]) .expiry") === "2030년 1월 2일 23:59까지", await text(".detail:not([hidden]) .expiry"));
-await gear.preset(2); ok("프리셋을 바꿔도 자리가 남음", await gear.detail() === "시험용 모자 2" && await gear.chosen() === "모자" && await text(".preset:not([hidden]) .difference") === "프리셋 1과 다른 자리 25곳을 점으로 표시했습니다." || await text(".preset:not([hidden]) .difference"));
+await gear.preset(2); ok("잠재능력 합계도 프리셋마다", await potentials() === "LUK +90%(-25%)|공격력 +150%(-7%)|데미지 +44%(+10%)", await potentials()); ok("프리셋을 바꿔도 자리가 남음", await gear.detail() === "시험용 모자 2" && await gear.chosen() === "모자" && await text(".preset:not([hidden]) .difference") === "프리셋 1과 다른 자리 25곳을 점으로 표시했습니다." || await text(".preset:not([hidden]) .difference"));
 ok("점 25", await ev(`document.querySelectorAll(".preset:not([hidden]) .differs").length`) === 25); await loaded(); await shot("equipment-preset2-1200");
 await click("#tab-overview"); await click("#tab-equipment"); ok("다른 탭에 다녀와도 고른 것이 남음", await gear.detail() === "시험용 모자 2");
 await gear.preset(1); await gear.pick("무기"); await ev(`${gear.slot("무기")}.focus()`);
@@ -629,6 +631,14 @@ characters[21].character_level = 250; await click("#sync"); await until(`!docume
 
 // 심볼과 HEXA
 await show(0); await open("symbols"); ok("빈 심볼", await guide() === "장착한 심볼이 없습니다", await guide()); await open("hexa"); ok("빈 HEXA", await guide() === "활성화된 HEXA 코어가 없습니다", await guide());
+// 하루에 얻는 수는 적은 캐릭터에만 남고, 새로 받아도 초점과 함께 이어진다.
+await show(40); await open("symbols"); const typeDaily = (kind, value) => ev(`(input => { input.focus(); input.value = ${JSON.stringify(value)}; input.dispatchEvent(new Event("input", { bubbles: true })); })(document.querySelector("[data-daily=${kind}]"))`), symbolDays = () => ev(`[...document.querySelectorAll("#panel-symbols .tile-left")].map(x => x.textContent).join("|")`);
+ok("다 자란 구역에는 적는 칸이 없음", await ev(`[...document.querySelectorAll("[data-daily]")].map(x => x.dataset.daily).join()`) === "authentic" && await symbolDays() === "480개 남음|480개 남음|480개 남음", await symbolDays());
+cost = await spent(() => typeDaily("authentic", "-2x0")); ok("적으면 며칠인지 나옴", cost === "0 0" && await symbolDays() === "480개 남음약 24일|480개 남음약 24일|480개 남음약 24일" && await ev(`document.querySelector("[data-daily]").value`) === "20", `${cost} ${await symbolDays()}`); await shot("symbols-daily-1200");
+for (const w of [360, 320]) { await size(w, 740); const tiny = await smallTargets(); ok(`하루에 얻는 수가 폭에 들어감 ${w}`, await noScroll() && tiny === "", tiny); await shot(`symbols-daily-${w}`); } await size(1200, 800);
+await refresh(); await idle(); ok("새로 받아도 적은 수와 초점이 남음", (await symbolDays()).startsWith("480개 남음약 24일") && await ev("document.activeElement.dataset.daily") === "authentic", await symbolDays());
+await typeDaily("authentic", "0"); ok("0 이면 적지 않음", await symbolDays() === "480개 남음|480개 남음|480개 남음" && await ev(`document.querySelector("[data-daily]").nextElementSibling.checkVisibility()`), await symbolDays()); await typeDaily("authentic", "20");
+await show(6); await open("symbols"); ok("다른 캐릭터에는 나오지 않음", await ev(`document.querySelector("[data-daily]").value`) === "" && await ev(`Object.values(JSON.parse(localStorage.getItem("symbols"))).map(x => x.authentic).join()`) === "20", await symbolDays());
 await show(5); nexon.answers = { "symbol-equipment": refuse("OPENAPI00009") }; await open("symbols"); ok("심볼을 받지 못함", await guide() === "아직 불러온 심볼이 없습니다" && await notice() !== "", await guide()); await shot("symbols-failed-1200");
 const CORES_LEFT = `document.querySelectorAll("#panel-hexa .tile").length`;
 await show(6); await open("hexa"); const spentErda = await ev(`[...document.querySelectorAll("#panel-hexa .erda-amount")].map(x => x.textContent).join("|")`); ok("쓴 솔 에르다와 조각", /^[1-9][\d,]* \/ 1,794\|[1-9][\d,]* \/ 51,553$/.test(spentErda), spentErda);
@@ -653,6 +663,11 @@ for (const [i, title, answer, expected] of [
     nexon.answers = {}; await open("overview"); calledNames = await calledBy(() => open("loadout")); ok(`세트 효과만 ${title}: 다시 열면 그것만`, calledNames === "set-effect" && await loadoutTitles() === "하이퍼스탯,어빌리티,세트 효과" && !await says("받지 못한") && await notice() === "", calledNames);
 }
 await show(36); nexon.answers = { "hyper-stat": refuse("OPENAPI00009") }; calledNames = await calledBy(() => open("loadout")); ok("앞의 것이 없어도 나머지를 마저 받음", calledNames === LOADOUT && await loadoutTitles() === "어빌리티,세트 효과" && await says("받지 못한 자료: 하이퍼스탯"), `${calledNames} ${await loadoutTitles()}`);
+// 하이퍼스탯의 프리셋 카드를 누르면 그 상승량을 보이고, 새로 받아도 고른 것과 초점이 남는다.
+await show(31); await open("loadout"); const hyperSays = () => ev(`[document.querySelector(".hyper [aria-pressed=true] strong").textContent, ...[...document.querySelectorAll(".hyper tr > :last-child")].slice(0, 3).map(x => x.textContent), [...document.querySelectorAll(".hyper thead th")].findIndex(x => x.matches(".active"))].join("|")`);
+const H1 = "프리셋 1|프리셋 1 상승량|INT 15% 증가|크리티컬 데미지 27% 증가|1", hyperFirst = await hyperSays(); cost = await spent(async () => { await ev(`document.querySelector('[data-hyper="1"]').focus()`); await press("Enter", "Enter", 13, "\r"); }); ok("프리셋 카드를 누르면 그 상승량", cost === "0 0" && hyperFirst === "프리셋 2 적용 중|프리셋 2 상승량|INT 24% 증가||2" && await hyperSays() === H1, `${cost} ${hyperFirst} ${await hyperSays()}`); await shot("loadout-preset1-1200");
+await refresh(); await idle(); ok("새로 받아도 고른 카드와 초점이 남음", await hyperSays() === H1 && await ev("document.activeElement.dataset.hyper") === "1", await hyperSays());
+for (const w of [360, 320]) { await size(w, 740); const tiny = await smallTargets(); ok(`하이퍼스탯이 폭에 들어감 ${w}`, await noScroll() && tiny === "", tiny); await shot(`loadout-preset1-${w}`); } await size(1200, 800);
 await show(37); nexon.answers = { "*": refuse("OPENAPI00009") }; await open("loadout"); ok("세팅을 하나도 받지 못함", await guide() === "아직 불러온 세팅이 없습니다" && (await notice()).includes("준비"), await guide());
 nexon.answers = { "hyper-stat": { wait: 600 } }; await click("#tab-overview"); await click("#tab-loadout"); await sleep(100); ok("세팅을 받는 동안의 안내", await guide() === "세팅을 불러오는 중", await guide()); await idle(); nexon.answers = {};
 nexon.answers = { ability: { body: "{}" } }; calledNames = await calledBy(async () => { await refresh(); await idle(); }); ok("새로 받은 것이 풀리지 않으면 앞의 것을 둠", calledNames === LOADOUT && await loadoutTitles() === "하이퍼스탯,어빌리티,세트 효과" && (await notice()).includes("해석하지 못"), `${calledNames} ${await notice()}`); nexon.answers = {};
@@ -1776,6 +1791,10 @@ await click(dummy.part("remove")); const isGone = await tenthRecord() === undefi
 await later(); nexon.calls.length = 0; await dummy.save(); ok("같은 측정이면 15분이 지나도 부르지 않음", nexon.calls.length === 0 && (await tenthRecord()).state.power === 10_000_000, calledNow());
 const strongStat = JSON.parse(fixture("stat")); strongStat.final_stat.find(x => x.stat_name === "전투력").stat_value = "20000000"; nexon.answers = { "stat 10": { body: JSON.stringify(strongStat) } };
 await dummy.type({ damage: "15조" }); await dummy.save(); ok("새로 잰 값이면 15분이 지난 스탯과 장비를 다시 받음", calledNow() === "stat,item-equipment" && (await tenthRecord()).state.power === 20_000_000 && await dummy.status() === "저장했습니다.", `${calledNow()} ${JSON.stringify((await tenthRecord()).state?.power)}`);
+const lastTime = `지난번(2025년 11월 2일)보다 +${((15 / 12 - 1) * 100).toFixed(1)}%, 전투력은 +100.0%`, tenthBefore = async () => (await dummy.saved())[`${tenthLabel} before`]; ok("지난번에 잰 것과 견줌", await until(`document.querySelector(".dummy-result")?.textContent.includes(${JSON.stringify(lastTime)})`), await dummy.result());
+for (const w of [1200, 360]) { await size(w, 800); ok(`견준 줄이 폭에 들어감 ${w}`, await noScroll()); await ev(`document.querySelector(".dummy-result").scrollIntoView({ block: "center" })`); await shot(`dummy-change-${w}`); } await size(1200, 800);
+await click(dummy.part("remove")); const isBeforeGone = await tenthBefore() === undefined; await dummy.save(); ok("지우면 지난번 것도 지우고, 그대로 되살리면 함께 돌아옴", isBeforeGone && JSON.stringify(await tenthBefore()) === JSON.stringify(oldRecord), JSON.stringify(await tenthBefore()));
+await dummy.type({ time: "3분" }); ok("저장하기 전에는 견주지 않음", await dummy.shows("15조 · 3분") && !(await dummy.result()).includes("지난번")); await dummy.save(); ok("시간이 다르면 견줄 수 없다고 적고, 같은 날 고쳐 적어도 지난번 것은 그대로", await until(`document.querySelector(".dummy-result")?.textContent.includes("지난번(2025년 11월 2일)과는 측정 시간이 달라 견줄 수 없습니다.")`) && JSON.stringify(await tenthBefore()) === JSON.stringify(oldRecord), await dummy.result()); await dummy.type({ time: oldRecord.time });
 await later(); nexon.answers = { "item-equipment 10": { status: 500, body: "<html>" } }; await dummy.type({ damage: "155조" }); await dummy.save(); ok("장비만 다시 받지 못하면 전에 받은 공격력%로 셈했다고 알림", (await dummy.status()).startsWith("저장했습니다. 장비를 새로 받지 못해 전에 받은 공격력%로 계산했습니다.") && await until(`document.querySelector("#dummy-damage .potion-note").textContent.includes("장비에서 읽은 공격력%")`), await dummy.status());
 await later(); nexon.answers = { "stat 10": { status: 500, body: "<html>" } }; await dummy.type({ damage: "16조" }); await dummy.save(); ok("다시 받지 못하면 옛 전투력을 저장하지 않음", (await dummy.status()).startsWith("저장했습니다. 전투력은 함께 저장하지 못했습니다.") && (await tenthRecord()).damage === "16조" && !(await tenthRecord()).state, await dummy.status());
 nexon.answers = { stat: { wait: 600 } }; await dummy.type({ damage: "17조" }); await click(dummy.part("save")); await sleep(200); await dummy.type({ damage: "18조" }); await until(`!document.querySelector("${dummy.part("save")}").ariaDisabled`);
@@ -1793,7 +1812,7 @@ await dummy.pick("시험8"); nexon.answers = { "item-equipment 8": { status: 500
 await click("#switcher"); await click('#worlds [data-world=""]'); await click(`${card(8)} .pick`); await until(at("overview", "시험8")); await settled(); await click("#tab-equipment"); await until(at("equipment", "시험8")); await settled(); nexon.calls.length = 0;
 await dummy.open(); ok("장비 탭에서 받아 둔 장비가 있으면 버튼 없이 바로 셈함", await until(`document.querySelector("#dummy-damage .potion-note").textContent.includes("장비에서 읽은 공격력%")`) && (await dummy.name()).startsWith("시험8 ") && await dummy.receives() === "", await dummy.name()); ok("다른 탭에서 받은 뒤에도 받지 못한 까닭을 지움", assumed.startsWith("저장했습니다. 장비의 공격력%는 받지 못해 가정한 값으로 계산했습니다.") && await dummy.status() === "저장했습니다.", `${assumed} / ${await dummy.status()}`); ok("받기 버튼 옆의 까닭도 지움", lacked.startsWith("장비를 받지 못했습니다.") && await text(dummy.part("lack")) === "", `${lacked} / ${await text(dummy.part("lack"))}`); await dummy.type({ damage: "12조", time: "2분" }); await dummy.save(); ok("그때는 저장해도 부르지 않음", nexon.calls.length === 0 && await dummy.status() === "저장했습니다.", nexon.calls.map(call => call.name).join()); await click(dummy.part("remove"));
 nexon.answers = { "stat 12": refuse("OPENAPI00005") }; await dummy.pick("시험12"); await dummy.type({ damage: "12조", time: "2분" }); await click(dummy.part("save")); ok("저장하다 키가 거절되면 입력으로", await until(`${screen} === "key-setup" && document.querySelector("#key-error").textContent.includes("올바르지")`)); nexon.answers = {}; ok("거절된 것만으로는 기록을 지우지 않음", Object.keys(await dummy.saved()).length === 1);
-await submit(KEY); await until(`["character", "picker"].includes(${screen})`); await idle(); await dummy.open(); await dummy.type({ damage: "9조" }); ok("키 지우기의 글에 허수딜 기록과 일정에서 고른 것", /허수딜 기록, 일정과 .*에서 고른 것도 지워지고/.test(await text("#forget-question")), await text("#forget-question")); const hadPotions = await ev(`"potions" in localStorage`); await forget(); ok("키를 지우면 기록과 적은 것도 지움", await ev(`${screen} === "key-setup" && !("dummies" in localStorage)`) && await dummy.values() === "|" && await dummy.name() === "", await dummy.values()); ok("켠 물약도 지움", hadPotions && await ev(`!("potions" in localStorage)`));
+await submit(KEY); await until(`["character", "picker"].includes(${screen})`); await idle(); await dummy.open(); await dummy.type({ damage: "9조" }); ok("키 지우기의 글에 허수딜 기록과 일정에서 고른 것", /허수딜 기록, 일정과 .*에서 고른 것도 지워지고/.test(await text("#forget-question")), await text("#forget-question")); const hadPotions = await ev(`localStorage.setItem("symbols", "{}"), "potions" in localStorage`); await forget(); ok("키를 지우면 기록과 적은 것도 지움", await ev(`${screen} === "key-setup" && !("dummies" in localStorage)`) && await dummy.values() === "|" && await dummy.name() === "", await dummy.values()); ok("켠 물약과 심볼에 적은 수도 지움", hadPotions && await ev(`!("potions" in localStorage || "symbols" in localStorage)`));
 await submit(KEY); await until(`["character", "picker"].includes(${screen})`); await idle(); await click("#switcher"); await click('#worlds [data-world=""]');
 
 // 캐릭터 비교. 고르기만 해서는 부르지 않고, 누르면 없는 것만 부른다

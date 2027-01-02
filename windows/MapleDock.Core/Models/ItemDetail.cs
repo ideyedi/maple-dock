@@ -49,10 +49,13 @@ public sealed class ItemDetail
     public static ItemDetail From(EquippedItem item, string? job)
     {
         var summaryParts = new List<string> { item.Part };
+        // 뱃지나 훈장처럼 레벨이 없는 장비는 0 으로 오거나 오지 않는다.
+        if (item.Level > 0) summaryParts.Add($"{item.Level}제");
         if (item.ScrollUpgrades > 0 || item.ScrollUpgradesLeft > 0)
         {
             summaryParts.Add($"주문서 {item.ScrollUpgrades}회, 남은 횟수 {item.ScrollUpgradesLeft}");
         }
+        if (item.RecoverableUpgrades > 0) summaryParts.Add($"복구 가능 {item.RecoverableUpgrades}회");
         if (item.SpecialRingLevel > 0) summaryParts.Add($"특수 반지 레벨 {item.SpecialRingLevel}");
         if (item.ScissorsLeft is { } scissors) summaryParts.Add($"가위 {scissors}회 남음");
 

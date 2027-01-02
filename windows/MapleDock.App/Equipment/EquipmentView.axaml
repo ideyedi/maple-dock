@@ -5,6 +5,16 @@
              xmlns:models="using:MapleDock.Core.Models"
              x:Class="MapleDock.App.Equipment.EquipmentView"
              x:DataType="equipment:EquipmentModel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="OptionTotalRow" x:DataType="equipment:OptionTotalRowModel">
+      <shared:BaselineGrid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+        <TextBlock Classes="secondary" FontSize="13" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Column="1" Classes="number" FontSize="13" Text="{Binding Value}" />
+        <TextBlock Grid.Column="2" Classes="number" FontSize="12" Text="{Binding DeltaText}"
+                   Foreground="{Binding DeltaBrush}" IsVisible="{Binding HasDelta}" />
+      </shared:BaselineGrid>
+    </DataTemplate>
+  </UserControl.Resources>
   <!-- 넓으면 좌우로, 좁으면(옥션을 옆에 열었을 때) 위아래로 나눈다. 배치는 코드에서 폭을 보고 바꾼다. -->
   <Grid x:Name="Layout" ColumnDefinitions="324,*" ColumnSpacing="24" Margin="16,0">
     <!-- 프리셋 + 슬롯 그리드 + 장비 요약 통계 -->
@@ -121,22 +131,29 @@
             </StackPanel>
             <StackPanel Spacing="8" IsVisible="{Binding HasOptionTotals}">
               <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,0,0,6" />
-              <TextBlock Classes="section" Text="주요 옵션 합계" />
-              <ItemsControl ItemsSource="{Binding OptionTotalRows}">
+              <shared:BaselineGrid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="section" Text="{x:Static models:EquipmentStatistics.OptionsTitle}" />
+                <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="{x:Static models:EquipmentStatistics.OptionsNote}" />
+              </shared:BaselineGrid>
+              <ItemsControl ItemsSource="{Binding OptionTotalRows}" ItemTemplate="{StaticResource OptionTotalRow}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="equipment:OptionTotalRowModel">
-                    <shared:BaselineGrid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
-                      <TextBlock Classes="secondary" FontSize="13" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Grid.Column="1" Classes="number" FontSize="13" Text="{Binding Value}" />
-                      <TextBlock Grid.Column="2" Classes="number" FontSize="12" Text="{Binding DeltaText}"
-                                 Foreground="{Binding DeltaBrush}" IsVisible="{Binding HasDelta}" />
-                    </shared:BaselineGrid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
               </ItemsControl>
+            </StackPanel>
+            <StackPanel Spacing="8" IsVisible="{Binding HasPotentialTotals}">
+              <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,0,0,6" />
+              <shared:BaselineGrid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="section" Text="{x:Static models:PotentialTotals.Title}" />
+                <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="{x:Static models:PotentialTotals.Note}" />
+              </shared:BaselineGrid>
+              <ItemsControl ItemsSource="{Binding PotentialTotalRows}" ItemTemplate="{StaticResource OptionTotalRow}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
+              <TextBlock Classes="secondary" FontSize="12" Text="{Binding MissedPotentialText}" TextWrapping="Wrap"
+                         IsVisible="{Binding MissedPotentialText, Converter={x:Static ObjectConverters.IsNotNull}}" />
             </StackPanel>
           </StackPanel>
         </Border>

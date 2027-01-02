@@ -8,6 +8,11 @@ public sealed record GradeCount(string Name, int Potential, int AdditionalPotent
 
 public sealed record OptionTotal(string Label, decimal Value, string Unit, decimal Delta)
 {
+    /// <summary>재사용 대기시간처럼 줄어야 좋은 것.</summary>
+    public bool IsBetterLower { get; init; }
+
+    public bool IsGain => IsBetterLower ? Delta < 0 : Delta > 0;
+
     public string ValueText => Signed(Value);
 
     /// <summary>견준 것과 같으면 빈 글자.</summary>
@@ -23,6 +28,9 @@ public sealed record EquipmentStatistics(
     IReadOnlyList<GradeCount> Grades,
     IReadOnlyList<OptionTotal> OptionTotals)
 {
+    /// <summary>응답의 총옵션에는 잠재능력, 에디셔널, 소울이 들어 있지 않다.</summary>
+    public const string OptionsTitle = "주요 옵션 합계", OptionsNote = "잠재능력 제외";
+
     private static readonly (string Label, int From, int Through)[] Ranges =
         [("22성 이상", 22, 99), ("18~21성", 18, 21), ("17성", 17, 17), ("10~16성", 10, 16), ("1~9성", 1, 9)];
 
@@ -50,8 +58,10 @@ public sealed record EquipmentStatistics(
             return new OptionTotal(entry.Label, current, entry.Unit, current - baseline);
         }).Where(total => total.Value != 0 || total.Delta != 0)]);
 
+    private static decimal Total(IReadOnlyCollection<EquippedItem> items, ItemOption key) =>
+        key == ItemOption.IgnoreArmor ? IgnoredArmor(items.Select(item => (decimal)item.Total[key])) : items.Sum(item => (decimal)item.Total[key]);
+
     /// <summary>방어율 무시는 더하지 않고 남은 방어율에 차례로 곱한다. 증감이 보이는 값의 차이와 맞게 여기서 반올림한다.</summary>
-    private static decimal Total(IReadOnlyCollection<EquippedItem> items, ItemOption key) => key == ItemOption.IgnoreArmor
-        ? Math.Round(100 - items.Aggregate(100m, (left, item) => left * (1 - Math.Clamp(item.Total[key], 0, 100) / 100m)), 1, MidpointRounding.AwayFromZero)
-        : items.Sum(item => (decimal)item.Total[key]);
+    internal static decimal IgnoredArmor(IEnumerable<decimal> values) =>
+        Math.Round(100 - values.Aggregate(100m, (left, value) => left * (1 - Math.Clamp(value, 0, 100) / 100m)), 1, MidpointRounding.AwayFromZero);
 }

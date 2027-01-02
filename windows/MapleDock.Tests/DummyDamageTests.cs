@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
+using MapleDock.Core.Storage;
 
 namespace MapleDock.Tests;
 
@@ -19,6 +20,41 @@ public sealed class DummyDamageTests
     [InlineData(null), InlineData(""), InlineData(" "), InlineData("0"), InlineData("0억"), InlineData("많이"), InlineData("-1억"), InlineData("1억 2조"), InlineData("1조 23456억"), InlineData("1.5")]
     [InlineData("99999999경"), InlineData("99999999999999999999999"), InlineData("1조\n억"), InlineData("１조")]
     public void 못_읽는_총_피해량은_없다(string? text) => Assert.Null(DummyDamage.ReadTotal(text));
+
+    [Theory]
+    [InlineData("13.488조", 105_100_000L, "지난번(12월 28일)보다 +12.4%, 전투력은 +5.1%"), InlineData("11조", 90_000_000L, "지난번(12월 28일)보다 -8.3%, 전투력은 -10.0%")]
+    [InlineData("120000억", 100_000_000L, "지난번(12월 28일)보다 0.0%, 전투력은 0.0%"), InlineData("11.9999조", null, "지난번(12월 28일)보다 0.0%"), InlineData("200조", null, "지난번(12월 28일)보다 +1,566.7%")]
+    public void 지난번에_잰_것과_견준다(string damage, long? power, string expected)
+    {
+        var saved = new SavedDummy(new(damage, "120초"), Day.AddDays(1), State with { Power = power }) { Previous = Before };
+        Assert.Equal(expected, saved.ChangeText(Day.AddDays(1)));
+        Assert.Equal(expected.Replace("12월", "2026년 12월"), saved.ChangeText(Day.AddDays(10)));
+        // 어느 한쪽에 전투력이 없으면 전투력은 적지 않는다.
+        var withoutPower = expected.Split(", 전투력")[0];
+        Assert.Equal(withoutPower, (saved with { Previous = Before with { State = null } }).ChangeText(Day));
+        Assert.Equal(withoutPower, (saved with { State = null }).ChangeText(Day));
+    }
+
+    [Fact]
+    public void 시간이_다르면_견주지_않고_앞의_것이_없으면_적지_않는다()
+    {
+        var saved = new SavedDummy(new("12조", "5:40"), Day.AddDays(1), State) { Previous = Before };
+        Assert.Equal("지난번(12월 28일)과는 측정 시간이 달라 견줄 수 없습니다.", saved.ChangeText(Day));
+        Assert.Null((saved with { Previous = null }).ChangeText(Day));
+        Assert.Null((saved with { Previous = Before with { Entry = new("많이", "2분") } }).ChangeText(Day));
+    }
+
+    [Fact]
+    public void 새로_재면_앞의_것을_남기고_같은_날_고쳐_적거나_같은_값이면_그대로_둔다()
+    {
+        var (first, next) = (Before with { Previous = new(new("1조", "2분"), Day.AddDays(-9), null) }, new DummyEntry("13조", "2분"));
+        Assert.Equal(Before, first.PreviousFor(next, Day.AddDays(1)));
+        Assert.Equal(Before, first.PreviousFor(new(first.Entry.Damage, "3분"), Day.AddDays(1)));
+        Assert.Equal(first.Previous, first.PreviousFor(next, Day));
+        Assert.Equal(first.Previous, first.PreviousFor(first.Entry, Day.AddDays(1)));
+    }
+
+    private static readonly SavedDummy Before = new(new("12조", "2분"), Day, State);
 
     [Theory]
     [InlineData("2분", 120), InlineData("1분 30초", 90), InlineData("1:30", 90), InlineData("02:05", 125), InlineData("90초", 90), InlineData("90", 90), InlineData("0:30", 30)]

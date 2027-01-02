@@ -24,18 +24,21 @@
                 @if (Loadout is { HasContent: true, HyperStat: { } hyper })
                 {
                     var rows = hyper.Rows;
+                    string? Shown(int number) => number == hyper.FirstShown ? "active" : null;
                     <section>
                         <h3>하이퍼스탯</h3>
                         <div class="panel hyper">
                             <ul>
                                 @foreach (var preset in hyper.Presets)
                                 {
-                                    <li class="number @(preset.IsActive ? "active" : null)">
-                                        <strong>@preset.Title</strong>
-                                        @if (preset.RemainingText.Length > 0)
-                                        {
-                                            <p class="@(preset.HasRemaining ? "warning" : "secondary")">@preset.RemainingText</p>
-                                        }
+                                    <li>
+                                        <button type="button" class="choice number" data-hyper="@preset.Number" aria-pressed="@(preset.Number == hyper.FirstShown ? "true" : "false")">
+                                            <strong>@preset.Title</strong>
+                                            @if (preset.RemainingText.Length > 0)
+                                            {
+                                                <span class="@(preset.HasRemaining ? "warning" : "secondary")">@preset.RemainingText</span>
+                                            }
+                                        </button>
                                     </li>
                                 }
                             </ul>
@@ -51,9 +54,9 @@
                                             <th scope="col">스탯</th>
                                             @foreach (var preset in hyper.Presets)
                                             {
-                                                <th scope="col" class="number @(preset.IsActive ? "active" : null)">@(preset.Number)번</th>
+                                                <th scope="col" class="number @Shown(preset.Number)">@(preset.Number)번</th>
                                             }
-                                            <td></td>
+                                            <th scope="col" class="number" data-increase-1="@HyperStat.IncreaseTitle(1)" data-increase-2="@HyperStat.IncreaseTitle(2)" data-increase-3="@HyperStat.IncreaseTitle(3)">@HyperStat.IncreaseTitle(hyper.FirstShown)</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -61,11 +64,11 @@
                                         {
                                             <tr>
                                                 <th scope="row">@row.Name</th>
-                                                @foreach (var cell in row.Cells)
+                                                @foreach (var (index, cell) in row.Cells.Index())
                                                 {
-                                                    <td class="number @(cell.IsActive ? "active" : null) @(cell.IsZero ? "secondary" : null)">@cell.Level</td>
+                                                    <td class="number @Shown(index + 1) @(cell.IsZero ? "secondary" : null)">@cell.Level</td>
                                                 }
-                                                <td class="secondary">@row.Increase</td>
+                                                <td class="secondary" data-increase-1="@row.Cells[0].Increase" data-increase-2="@row.Cells[1].Increase" data-increase-3="@row.Cells[2].Increase">@row.Cells[hyper.FirstShown - 1].Increase</td>
                                             </tr>
                                         }
                                     </tbody>

@@ -6,6 +6,7 @@ import { render } from "./fragments.js";
 import { move as moveLook } from "./looks.js";
 import { Failure, callNexon, callRoute, fetchNexon, isUsable, messageOf, unreadable } from "./nexon.js";
 import * as picker from "./picker.js";
+import { moveDaily } from "./symbols.js";
 
 /** 추가한 캐릭터를 두는 곳. 키를 지울 때 app.js 가 함께 지운다. ocid 가 들어 있어 키처럼 이 브라우저에만 둔다. */
 const STORED = "added";
@@ -86,6 +87,7 @@ async function draw(signal, response = account) {
         for (const alias of aliases[index]) {
             moveDummy(alias, label);
             moveLook(alias, label);
+            moveDaily(alias, label);
         }
         if (from === ocid) continue;
         rename(from, ocid);

@@ -82,6 +82,8 @@
                   <TextBlock Classes="secondary" Text="{x:Static bosses:DummyDamageText.PerSecondLabel}" />
                   <TextBlock x:Name="PerSecond" Classes="number" FontSize="28" FontWeight="SemiBold" Text="{Binding PerSecondText}" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
+                <TextBlock x:Name="Change" Classes="number" Text="{Binding ChangeText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                           IsVisible="{Binding ChangeText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock x:Name="Doping" Classes="number" Text="{Binding DopingText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                            IsVisible="{Binding DopingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Classes="secondary number" Text="{Binding BasisText}" TextWrapping="Wrap"

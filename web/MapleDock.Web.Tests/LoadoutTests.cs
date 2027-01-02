@@ -61,10 +61,13 @@ public sealed class LoadoutTests(WebApplicationFactory<Program> factory) : Fragm
         Assert.Equal(["하이퍼스탯", "어빌리티", "세트 효과", "유니온"], Titles(text));
         Assert.Contains("하이퍼스탯 2번 · 어빌리티 1번 적용 중", text);
         Assert.DoesNotContain("받지 못한 자료", text);
-        Assert.Equal(["스탯 1번 2번 3번", "STR 0 3 0 힘 90 증가", "크리티컬 확률 5 0 0"], Values(text, "<tr>((?s:.*?))</tr>").Select(Words));
-        Assert.Equal(["프리셋 1 남은 포인트 1,234", "프리셋 2 적용 중 남은 포인트 0", "프리셋 3"], Values(text, "<li class=\"number [^>]*>((?s:.*?))</li>").Select(Words));
-        Assert.Equal(["남은 포인트 1,234"], Values(text, "<p class=\"warning\">([^<]*)<"));
-        // 적용 중인 칸과 올리지 않은 칸.
+        Assert.Equal(["스탯 1번 2번 3번 프리셋 2 상승량", "STR 0 3 0 힘 90 증가", "크리티컬 확률 5 0 0"], Values(text, "<tr>((?s:.*?))</tr>").Select(Words));
+        Assert.Equal(["프리셋 1 남은 포인트 1,234", "프리셋 2 적용 중 남은 포인트 0", "프리셋 3"], Values(text, "<button type=\"button\" class=\"choice number\"[^>]*>((?s:.*?))</button>").Select(Words));
+        Assert.Equal(["false", "true", "false"], Values(text, "data-hyper=\"\\d\" aria-pressed=\"([^\"]*)\""));
+        Assert.Equal(["남은 포인트 1,234"], Values(text, "<span class=\"warning\">([^<]*)<"));
+        // 누르면 브라우저가 바꿔 적을 것.
+        Assert.Equal(["프리셋 1 상승량", "", "크리티컬 확률 5% 증가"], Values(text, "data-increase-1=\"([^\"]*)\""));
+        // 상승량을 보이는 칸과 올리지 않은 칸.
         Assert.Equal(["secondary", "active", "secondary", "", "active secondary", "secondary"], Values(text, "<td class=\"number ([^\"]*)\">\\d").Select(kind => kind.Trim()));
     }
 

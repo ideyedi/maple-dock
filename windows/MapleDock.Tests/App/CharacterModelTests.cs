@@ -104,6 +104,35 @@ public class CharacterModelTests : StoreTests
         return new CharacterModel("a", app.Access, store);
     }
 
+    [AvaloniaFact]
+    public async Task 심볼이_하루에_얻는_수는_캐릭터마다_저장한다()
+    {
+        var store = Open();
+        var model = await Shown();
+        model.Groups[0].Daily = "20";
+        Assert.Equal("약 24일", model.Groups[0].Cards[0].DaysText);
+        await Until(() => store.ReadLatestAsync("a", saved => saved.SymbolDaily()).Result.Arcane == "20");
+        Assert.Equal(("20", "약 24일"), ((await Shown()).Groups[0].Daily, (await Shown()).Groups[0].Cards[0].DaysText));
+
+        // 저장이 밀려 있을 때 빠르게 적어도 마지막에 적은 것이 남는다.
+        for (var round = 1000; round < 1100; round++)
+        {
+            var busy = store.ReadLatestAsync("a", _ => { Thread.Sleep(2); return 0; });
+            foreach (var text in new[] { "1", "12", "123", $"{round}" }) model.Groups[0].Daily = text;
+            await busy;
+            await Task.Delay(5, Cancellation);
+            await Until(() => store.ReadLatestAsync("a", saved => saved.SymbolDaily()).Result.Arcane == $"{round}");
+        }
+
+        async Task<SymbolsPageModel> Shown()
+        {
+            var model = await Model(Replying(name => name == "symbol-equipment" ? (200, """{"symbol":[{"symbol_name":"아케인심볼 : 가","symbol_growth_count":420,"symbol_require_growth_count":900}]}""") : null), store);
+            await model.OpenAsync();
+            await model.SelectPageCommand.ExecuteAsync(CharacterPage.Symbols);
+            return Assert.IsType<SymbolsPageModel>(model.PageContent);
+        }
+    }
+
     /// <summary>한 종류의 답을 붙잡아 두고, 그것을 받는 동안을 본다.</summary>
     private sealed class Held(string resource) : IDisposable
     {
@@ -482,7 +511,7 @@ public class CharacterModelTests : StoreTests
         Assert.Equal("다시 받기", guide.Action?.Text);
         isDown = false;
         guide.Action!.Command.Execute(null);
-        await Until(() => model.PageContent is SymbolsModel && !model.IsRefreshing);
+        await Until(() => model.PageContent is SymbolsPageModel && !model.IsRefreshing);
         Assert.Null(model.Notice);
     }
 
@@ -502,7 +531,7 @@ public class CharacterModelTests : StoreTests
         held.Release();
         await Task.WhenAll(opening, selecting);
         Assert.Equal(["basic", "stat", "item-equipment", "symbol-equipment"], Calls(server));
-        Assert.IsType<SymbolsModel>(model.PageContent);
+        Assert.IsType<SymbolsPageModel>(model.PageContent);
         Assert.False(model.IsRefreshing);
         Assert.Null(model.Notice);
     }

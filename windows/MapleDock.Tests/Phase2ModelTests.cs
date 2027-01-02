@@ -387,11 +387,44 @@ public class Phase2ModelTests
         var cards = Assert.Single(new MapleDock.App.Hexa.SymbolsModel(symbols).Sections).Items;
         Assert.Equal(["99%", "지금 올릴 수 있음", "지금 올릴 수 있음", "", ""], cards.Select(card => card.StateText));
         Assert.Equal(["성장 99 / 100", "성장 100 / 100", "성장 250 / 100", "최대 레벨", "최대 레벨"], cards.Select(card => card.ProgressText));
+        Assert.Equal(["1개 남음", null, null, null, null], cards.Select(card => card.LeftText));
         Assert.Equal("성장 중인 심볼 3개 · 지금 올릴 수 있음 2개", Diagnose(symbols).Title);
         Assert.Equal("성장 중인 심볼 1개", Diagnose(Grown((99, 100), (0, 0))).Title);
 
         static SymbolEquipment Grown(params (int Count, int Required)[] symbols) => Endpoint.Character(CharacterResource.SymbolEquipment, "test").Decode(Encoding.UTF8.GetBytes(
             $$"""{"symbol":[{{string.Join(",", symbols.Select(symbol => $$"""{"symbol_name":"아케인심볼 : 가","symbol_growth_count":{{symbol.Count}},"symbol_require_growth_count":{{symbol.Required}}}"""))}}]}"""));
+    }
+
+    [Theory]
+    [InlineData(480, "20", "약 24일"), InlineData(481, "20", "약 25일"), InlineData(1, "99999", "약 1일"), InlineData(int.MaxValue, "1", "약 2,147,483,647일")]
+    [InlineData(480, "", null), InlineData(480, null, null), InlineData(480, "0", null), InlineData(480, "-5", null), InlineData(480, "스물", null), InlineData(480, "2.5", null), InlineData(480, "99999999999", null)]
+    // 지금 올릴 수 있거나 최대 레벨이다.
+    [InlineData(0, "20", null)]
+    public void 하루에_얻는_수를_적으면_며칠인지_올려서_센다(int left, string? daily, string? expected) => Assert.Equal(expected, SymbolDaily.DaysText(left, daily));
+
+    [Fact]
+    public void 하루에_얻는_수는_구역마다_따로_적고_새로_받아도_남는다()
+    {
+        var saved = new List<SymbolDaily>();
+        var model = new MapleDock.App.Hexa.SymbolsPageModel(Symbols(100, 420), new SymbolDaily("20", ""), saved.Add);
+        var groups = model.Groups;
+        Assert.Equal(["어센틱심볼 ", "아케인심볼 20 약 24일"], Shown());
+        Assert.Equal([SymbolDaily.Guide, null], groups.Select(group => group.Guide));
+        Assert.Equal(["어센틱심볼 하루에 얻는 수", "아케인심볼 하루에 얻는 수"], groups.Select(group => group.Section.DailyName));
+        Assert.Empty(saved);
+
+        groups[0].Daily = "10";
+        Assert.Equal(["어센틱심볼 10 약 80일", "아케인심볼 20 약 24일"], Shown());
+        Assert.Equal([new SymbolDaily("20", "10")], saved);
+        // 적던 칸이 그대로 있어야 초점을 잃지 않는다.
+        model.Update(Symbols(890, 900));
+        Assert.Same(groups, model.Groups);
+        Assert.Equal(["어센틱심볼 10 약 1일", "아케인심볼 20 "], Shown());
+        Assert.Equal([true, false], groups.Select(group => group.Section.IsGrowing));
+
+        IEnumerable<string> Shown() => model.Groups.Select(group => $"{group.Section.Title} {(group.Daily is { Length: > 0 } daily ? $"{daily} " : "")}{group.Cards[0].DaysText}");
+        static SymbolEquipment Symbols(int authentic, int arcane) => Endpoint.Character(CharacterResource.SymbolEquipment, "test").Decode(Stub.Utf8(
+            $$"""{"symbol":[{"symbol_name":"아케인심볼 : 가","symbol_growth_count":{{arcane}},"symbol_require_growth_count":900},{"symbol_name":"어센틱심볼 : 나","symbol_growth_count":{{authentic}},"symbol_require_growth_count":900}]}"""));
     }
 
     [Theory]

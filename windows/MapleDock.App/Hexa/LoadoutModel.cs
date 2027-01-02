@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using MapleDock.Core.Models;
 
 namespace MapleDock.App.Hexa;
@@ -19,8 +20,18 @@ internal sealed partial class LoadoutModel(Loadout loadout, UnionCheck union, IC
     public string UnionNote => NeedsKey ? "유니온은 넥슨을 네 번 더 불러야 해 내 API 키로만 받습니다." : UnionText.NotLoaded;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Guide))]
+    [NotifyPropertyChangedFor(nameof(Guide), nameof(Hyper))]
     public partial Loadout Loadout { get; private set; } = loadout;
+
+    /// <summary>상승량을 볼 하이퍼스탯 프리셋. 고르지 않았으면 적용 중인 것을 따른다.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Hyper))]
+    private partial int? HyperPreset { get; set; }
+
+    public HyperModel? Hyper => Loadout.HyperStat is { } stat ? HyperModel.Of(stat, HyperPreset ?? stat.FirstShown) : null;
+
+    [RelayCommand]
+    private void SelectHyperPreset(int number) => HyperPreset = number;
 
     [ObservableProperty]
     public partial UnionCheck Union { get; private set; } = union;
@@ -43,3 +54,22 @@ internal sealed partial class LoadoutModel(Loadout loadout, UnionCheck union, IC
         IsFetchingUnion = isFetchingUnion;
     }
 }
+
+/// <summary>하이퍼스탯 표와, 고른 프리셋의 상승량.</summary>
+internal sealed record HyperModel(IReadOnlyList<HyperPresetModel> Presets, IReadOnlyList<HyperRowModel> Rows, string IncreaseTitle)
+{
+    public static HyperModel Of(HyperStat stat, int shown) => new(
+        [.. stat.Presets.Select(preset => new HyperPresetModel(preset, preset.Number == shown))],
+        [.. stat.Rows.Select(row => new HyperRowModel(row.Name, [.. row.Cells.Select((cell, index) => new HyperCellModel(cell, index + 1 == shown))], row.Cells[shown - 1].Increase))],
+        HyperStat.IncreaseTitle(shown));
+}
+
+internal sealed record HyperPresetModel(HyperStatPreset Preset, bool IsSelected)
+{
+    /// <summary>화면 읽기가 읽는 이름. 글자가 아닌 것을 담은 버튼이라 따로 준다.</summary>
+    public string SpokenText => string.Join(", ", new[] { Preset.Title, Preset.RemainingText, IsSelected ? "선택됨" : "" }.Where(text => text.Length > 0));
+}
+
+internal sealed record HyperRowModel(string Name, IReadOnlyList<HyperCellModel> Cells, string Increase);
+
+internal sealed record HyperCellModel(HyperStatCell Cell, bool IsSelected);

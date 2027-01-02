@@ -388,7 +388,7 @@ async function placeAdded() {
     if (await loadCharacter() && !signal.aborted) library.fill(signal).catch(() => {});
 }
 
-/** 키나 저장한 것을 지우라고 했을 때. 키를 지울 때는 즐겨찾기와 숨긴 캐릭터 말고 모두, 키 없이 저장한 것을 지울 때(isEverything)는 그것까지 지운다. 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않아, 다른 창에서 지웠어도 창마다 한 번 더 지운다. */
+/** 키나 저장한 것을 지우라고 했을 때. 키 없이 저장한 것을 지울 때(isEverything)만 즐겨찾기와 숨긴 캐릭터까지 지운다. 채우던 것을 멈춘 뒤에 지워야 다시 쌓이지 않아, 다른 창에서 지웠어도 창마다 한 번 더 지운다. */
 async function forgetAll(isEverything, reason = "") {
     forgetKey();
     const error = canLookUp() ? lookupError : setupForm.error;
@@ -396,7 +396,7 @@ async function forgetAll(isEverything, reason = "") {
     if (isEverything) picker.forgetChoices();
     else picker.forgetToolChoices();
     try {
-        for (const name of ["added", "dummies", "schedule-filter", "potions", "news-seen", ...isEverything ? ["calls"] : []]) localStorage.removeItem(name);
+        for (const name of ["added", "dummies", "schedule-filter", "potions", "news-seen", "symbols", ...isEverything ? ["calls"] : []]) localStorage.removeItem(name);
     } catch {
         // 막힌 저장소에는 둔 적이 없다.
     }

@@ -109,6 +109,10 @@ internal sealed partial class DummyModel : ObservableObject
     [ObservableProperty]
     public partial string? PerSecondText { get; private set; }
 
+    /// <summary>저장한 기록을 바로 앞에 잰 것과 견준 한 줄.</summary>
+    [ObservableProperty]
+    public partial string? ChangeText { get; private set; }
+
     [ObservableProperty]
     public partial string? DopingText { get; private set; }
 
@@ -282,8 +286,10 @@ internal sealed partial class DummyModel : ObservableObject
     }
 
     /// <summary>피해량과 시간이 그대로면 같은 측정이라, 다시 저장해도 측정한 날과 그때의 스탯을 둔다. 방금 지운 것도 같다.</summary>
-    private SavedDummy? Measured(DummyEntry entry) =>
-        (record ?? (removed is { } last && last.Ocid == chosen ? last.Record : null)) is { State: not null } saved && saved.Entry == entry ? saved : null;
+    private SavedDummy? Measured(DummyEntry entry) => Same(entry) is { State: not null } saved ? saved : null;
+
+    private SavedDummy? Same(DummyEntry entry) =>
+        (record ?? (removed is { } last && last.Ocid == chosen ? last.Record : null)) is { } saved && saved.Entry == entry ? saved : null;
 
     /// <summary>적은 것과 받아 둔 것으로 결과를 다시 셈한다. 저장소도 넥슨도 부르지 않는다.</summary>
     private void Show()
@@ -296,6 +302,7 @@ internal sealed partial class DummyModel : ObservableObject
         IsBlank = entry.IsBlank;
         ReadText = entry.ReadText;
         PerSecondText = measured is null ? null : new DummyDamageModel(measured).PerSecondText;
+        ChangeText = record?.Entry == entry ? record.ChangeText(GameDate.Containing(DateTimeOffset.UtcNow)) : null;
         DopingText = measured is null ? null
             // 받을 수도 없는데 저장하면 받는다고 적지 않는다.
             : state is null && access.Viewer is null && picked.Count > 0 ? DummyDoping.NoState
@@ -388,9 +395,10 @@ internal sealed partial class DummyModel : ObservableObject
             return;
         }
         Status = "저장하는 중";
-        var kept = Measured(entry);
+        var (kept, last) = (Measured(entry), record ?? Same(entry));
         var lack = await ReceiveAsync(ocid, await UsableAsync(), kept?.State);
-        var saved = new SavedDummy(entry, kept?.Date ?? GameDate.Containing(DateTimeOffset.UtcNow), (await UsableAsync()).StateWith(kept?.State));
+        var today = GameDate.Containing(DateTimeOffset.UtcNow);
+        var saved = new SavedDummy(entry, kept?.Date ?? today, (await UsableAsync()).StateWith(kept?.State)) { Previous = last?.PreviousFor(entry, today) };
         var isSaved = await TryAsync(() => store.SaveDummyAsync(ocid, saved));
         if (isSaved)
         {

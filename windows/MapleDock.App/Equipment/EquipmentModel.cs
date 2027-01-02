@@ -51,6 +51,15 @@ internal sealed partial class EquipmentModel : ObservableObject
     public partial bool HasOptionTotals { get; private set; }
 
     [ObservableProperty]
+    public partial IReadOnlyList<OptionTotalRowModel> PotentialTotalRows { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial bool HasPotentialTotals { get; private set; }
+
+    [ObservableProperty]
+    public partial string? MissedPotentialText { get; private set; }
+
+    [ObservableProperty]
     public partial ItemDetail? SelectedDetail { get; private set; }
 
     [ObservableProperty]
@@ -144,16 +153,18 @@ internal sealed partial class EquipmentModel : ObservableObject
                 row.AdditionalPotential,
                 ThemeBrushes.CountBrush(row.AdditionalPotential))),
         ];
-        OptionTotalRows =
-        [
-            .. stats.OptionTotals.Select(row => new OptionTotalRowModel(
-                row.Label,
-                row.ValueText,
-                row.DeltaText,
-                row.Delta > 0 ? ThemeBrushes.Maple : ThemeBrushes.Secondary)),
-        ];
+        OptionTotalRows = Rows(stats.OptionTotals);
         HasOptionTotals = OptionTotalRows.Count > 0;
+        var potential = PotentialTotals.From(equipment, Preset);
+        PotentialTotalRows = Rows(potential.Rows);
+        HasPotentialTotals = potential.HasAny;
+        MissedPotentialText = potential.MissedText;
         ShowSelected();
+
+        static IReadOnlyList<OptionTotalRowModel> Rows(IEnumerable<OptionTotal> totals) =>
+        [
+            .. totals.Select(row => new OptionTotalRowModel(row.Label, row.ValueText, row.DeltaText, row.IsGain ? ThemeBrushes.Maple : ThemeBrushes.Secondary)),
+        ];
     }
 
     /// <summary>고른 칸의 상세와 프리셋 비교.</summary>

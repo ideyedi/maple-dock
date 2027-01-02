@@ -124,6 +124,17 @@ internal sealed partial class ApiAccess : ObservableObject
         return list;
     }
 
+    /// <summary>키를 지우라고 했을 때 함께 지울, 설정 밖에 둔 것.</summary>
+    public Func<Task>? Forgetting { get; set; }
+
+    /// <summary>키를 지우라고 했을 때. 키 없이 볼 때 적은 것도 지운다.</summary>
+    public async Task ForgetKeyAsync()
+    {
+        if (Forgetting is { } forget) await forget();
+        await DeleteKeyAsync();
+    }
+
+    /// <summary>키만 지운다. 넥슨이 키를 거절했을 때도 부르므로, 키 없이 볼 때 적은 것은 둔다.</summary>
     public async Task DeleteKeyAsync()
     {
         await keyStore.DeleteAsync();

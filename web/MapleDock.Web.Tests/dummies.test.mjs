@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { dummyOf, moveDummy, saveDummy, STORED } from "../MapleDock.Web/wwwroot/dummies.js";
+import { beforeOf, dummyOf, moveDummy, saveDummy, STORED } from "../MapleDock.Web/wwwroot/dummies.js";
 
 const RECORD = { damage: "12조", time: "2분", date: "2026-12-28", state: { power: 1 } };
 let saved;
@@ -29,6 +29,22 @@ test("이름표가 바뀌면 기록이 따라가고, 이미 있으면 둘 다 �
     moveDummy("c", "b");
     moveDummy("x", "b");
     assert.deepEqual([dummyOf("c"), dummyOf("b")], [other, RECORD]);
+});
+
+test("바로 앞의 것은 기록과 함께 지우고 옮긴다", () => {
+    const before = { ...RECORD, damage: "11조" };
+    saveDummy("a", RECORD, before);
+    assert.deepEqual([dummyOf("a"), beforeOf("a")], [RECORD, before]);
+    moveDummy("a", "b");
+    assert.deepEqual([beforeOf("a"), beforeOf("b")], [undefined, before]);
+    // 이 이름을 모르는 옛 창은 기록만 바꾸거나 지운다.
+    saved.set(STORED, JSON.stringify({ ...JSON.parse(saved.get(STORED)), b: undefined }));
+    assert.equal(beforeOf("b"), undefined);
+    saveDummy("b", RECORD);
+    assert.equal(beforeOf("b"), undefined);
+    saveDummy("b", RECORD, before);
+    saveDummy("b", undefined);
+    assert.deepEqual(JSON.parse(saved.get(STORED)), {});
 });
 
 test("깨진 기록은 없는 것으로 친다", () => {

@@ -194,6 +194,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .statistics :is(ul, dl) { display: grid; gap: 6px; }
 .statistics h3, .total { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
 .statistics h3 span { font-weight: 400; }
+.statistics h3 span:not(.number), .missed { font-size: 12px; }
 .range { display: grid; grid-template-columns: 72px minmax(0, 1fr) 28px; align-items: center; gap: 10px; font-size: 12px; }
 .range svg { justify-self: center; min-width: min(200px, 100% + 28px); }
 .range .number { text-align: right; }
@@ -277,6 +278,8 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .symbol-text .number, .symbol-stats, .symbol-effect, .stat-grade { font-size: 12px; }
 .tile-growth { display: grid; gap: 4px; font-size: 11px; }
 .tile-growth .ready { color: var(--gain); }
+.tile-left { font-size: 12px; }
+.tile-left strong { color: var(--primary); }
 .tile-head { gap: 8px; font-weight: 500; }
 .next-level { font-size: 12px; }
 .next-level .gain { margin-left: 8px; white-space: nowrap; }
@@ -287,21 +290,23 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .hexa-goals .panel > .secondary { font-size: 12px; }
 .hexa-goals .choices, .hexa-goals .owned-fragments, .goal-summary:not(:empty) { margin-top: 14px; }
 .goal-shortage:not(:empty) { margin-top: 4px; font-weight: 600; }
-.owned-fragments { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+:is(.owned-fragments, .symbol-daily) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .owned-fragments .field { width: 90px; }
-.owned-fragments .secondary { font-size: 12px; }
+.symbol-daily .field { width: 72px; }
+:is(.owned-fragments, .symbol-daily) .secondary { font-size: 12px; }
 .tile-level { color: var(--maple); font-weight: 400; }
 .tile-level.maxed { color: var(--star); }
 .hexa-stat { width: 280px; }
 .hexa-stat dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
 .gauge.maxed .fill { fill: var(--star); }
 
-/* 세팅. 적용 중인 하이퍼스탯 프리셋은 한 단 올라온 면으로, 어빌리티 카드는 테두리로 보인다. */
+/* 세팅. 상승량을 보고 있는 하이퍼스탯 프리셋은 한 단 올라온 면으로, 적용 중인 어빌리티 카드는 테두리로 보인다. */
 #panel-loadout .scroll { container-type: inline-size; }
 .loadout-top { display: grid; gap: 4px; }
 .hyper { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .hyper ul { display: flex; flex-wrap: wrap; gap: 8px; }
-.hyper li { display: grid; align-content: start; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--background); font-size: 12px; }
+.hyper .choice { display: grid; align-content: start; justify-items: start; gap: 2px; height: 100%; padding: 8px 10px; font-size: 12px; }
+.hyper .choice:not([aria-pressed=true], :hover) { background: var(--background); }
 .hyper table { width: 100%; border-spacing: 0; table-layout: fixed; }
 .hyper :is(th, td) { width: 48px; padding: 6px 0; font-weight: 400; text-align: center; }
 .hyper :is(th, td):first-child { width: 190px; padding-right: 8px; text-align: left; }

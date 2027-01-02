@@ -620,6 +620,33 @@ public class WindowTests : StoreTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void 세팅에서_프리셋_카드를_누르면_그_상승량을_보인다()
+    {
+        static HyperStatPreset Preset(int number, bool isActive, params HyperStatLevel[] stats) => new(number, isActive, stats, 5);
+        static Loadout With(params HyperStatPreset[] presets) => new(new HyperStat(2, presets), null, null);
+        var union = new UnionCheck(null, null, null, null);
+        var loadout = With(Preset(1, false, new HyperStatLevel("STR", 3, "힘 90 증가"), new HyperStatLevel("DEX", 1, "")), Preset(2, true, new HyperStatLevel("STR", 1, "힘 30 증가")), Preset(3, false));
+        var model = new LoadoutModel(loadout, union, new RelayCommand(() => { }), new RelayCommand(() => { }));
+        var window = new Window { Width = 1000, Height = 700, Content = new LoadoutView { DataContext = model } };
+        window.Show();
+        Assert.Equal(("프리셋 2 상승량", "힘 30 증가|", "프리셋 2 적용 중, 남은 포인트 5, 선택됨"), Shown());
+
+        window.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("preset") && button.Tag is 1).RaiseEvent(new(Button.ClickEvent));
+        Assert.Equal(("프리셋 1 상승량", "힘 90 증가|-", "프리셋 1, 남은 포인트 5, 선택됨"), Shown());
+        // 새로 받아도 고른 것이 남는다.
+        model.Update(With(Preset(1, false, new HyperStatLevel("STR", 4, "힘 120 증가")), Preset(2, true), Preset(3, false)), union, isFetchingUnion: false);
+        Assert.Equal(("프리셋 1 상승량", "힘 120 증가", "프리셋 1, 남은 포인트 5, 선택됨"), Shown());
+        window.Close();
+
+        (string?, string, string?) Shown()
+        {
+            Dispatcher.UIThread.RunJobs();
+            var selected = window.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("preset") && button.Classes.Contains("selected"));
+            return (model.Hyper!.IncreaseTitle, string.Join('|', model.Hyper.Rows.Select(row => row.Increase)), Avalonia.Automation.AutomationProperties.GetName(selected));
+        }
+    }
+
     private static T? Find<T>(Window window, string name) where T : Control =>
         window.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name);
 

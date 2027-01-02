@@ -1,4 +1,5 @@
 using MapleDock.App.Equipment;
+using MapleDock.App.Shared;
 using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
 
@@ -166,6 +167,26 @@ public class EquipmentModelTests
         model.SelectPresetCommand.Execute(2);
         total = Assert.Single(model.OptionTotalRows);
         Assert.Equal(("+20%", "(-18.6%)"), (total.Value, total.DeltaText));
+        Assert.False(model.HasPotentialTotals);
+    }
+
+    [Fact]
+    public void 잠재능력_합계도_고른_프리셋을_따라_바뀐다()
+    {
+        const string read = "\"potential_option_2\":\"스킬 재사용 대기시간 -2초\"", missed = "\"potential_option_2\":\"데미지 12% 증가\"";
+        var model = new EquipmentModel(Read($$"""
+            {"preset_no":1,"character_class":"나이트로드","item_equipment":[],"item_equipment_preset_1":[{ {{Weapon}} }],"item_equipment_preset_2":[{ {{Weapon}},{{read}} }],"item_equipment_preset_3":[{ {{Weapon}},{{missed}} }]}
+            """));
+        Assert.Equal(["공격력 +12% "], Rows());
+        model.SelectPresetCommand.Execute(2);
+        Assert.Equal(["공격력 +12% ", "재사용 대기시간 -2초 (-2초)"], Rows());
+        // 줄어서 좋은 것도 좋아진 색으로 적는다.
+        Assert.Same(ThemeBrushes.Maple, model.PotentialTotalRows[1].DeltaBrush);
+        Assert.Null(model.MissedPotentialText);
+        model.SelectPresetCommand.Execute(3);
+        Assert.Equal((true, "읽지 못한 줄 1개는 빠졌습니다."), (model.HasPotentialTotals, model.MissedPotentialText));
+
+        IEnumerable<string> Rows() => model.PotentialTotalRows.Select(row => $"{row.Label} {row.Value} {row.DeltaText}");
     }
 
     [Fact]
@@ -196,6 +217,12 @@ public class EquipmentModelTests
         var item = $$"""{"item_equipment_slot":"반지1","item_equipment_part":"반지","item_name":"시험 반지"{{(fields.Length > 0 ? "," : "")}}{{fields}}}""";
         Assert.Equal(expected, ItemDetail.From(Read($$"""{"item_equipment":[{{item}}]}""").Equipped[0], null).Summary);
     }
+
+    [Theory]
+    [InlineData("\"item_base_option\":{\"base_equipment_level\":200},\"scroll_upgrade\":\"8\",\"scroll_upgradeable_count\":\"1\",\"scroll_resilience_count\":\"2\"", "반지 · 200제 · 주문서 8회, 남은 횟수 1 · 복구 가능 2회")]
+    [InlineData("\"item_base_option\":{\"base_equipment_level\":0},\"scroll_resilience_count\":\"0\"", "반지"), InlineData("\"item_base_option\":null,\"scroll_resilience_count\":null", "반지")]
+    public void 착용_레벨과_복구_횟수는_있을_때만_적는다(string fields, string expected) =>
+        특수_반지_레벨과_가위_횟수는_있을_때만_적는다(fields, expected);
 
     /// <summary>실제 응답에서 비어 온 모양과, 명세에만 있는 모양. 값이 없으면 칸이 늘지 않는다.</summary>
     [Theory]
