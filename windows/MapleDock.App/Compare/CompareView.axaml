@@ -42,7 +42,7 @@
             </Grid>
             <TextBlock Classes="secondary" Text="{Binding PickText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                        IsVisible="{Binding PickText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <Button x:Name="FetchButton" Classes="primary" Content="{Binding FetchText}" Command="{Binding FetchCommand}" IsVisible="{Binding HasMissing}" />
+            <Button x:Name="FetchButton" Classes.primary="{Binding HasMissing}" Content="{Binding FetchText}" Command="{Binding FetchCommand}" IsVisible="{Binding HasDue}" />
             <TextBlock Classes="secondary" Text="{Binding KeyHint}" TextWrapping="Wrap" IsVisible="{Binding KeyHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock x:Name="FailureLine" Classes="error" Text="{Binding Failure}" AutomationProperties.LiveSetting="Polite"
                        IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -53,6 +53,7 @@
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate></ItemsControl.ItemTemplate>
               </ItemsControl>
+              <TextBlock Classes="secondary" Text="{x:Static models:CharacterComparison.OtherDays}" TextWrapping="Wrap" IsVisible="{Binding HasOtherDays}" />
               <Grid ColumnDefinitions="*,112,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" Margin="16,0">
                 <TextBlock Classes="section left" Text="{Binding LeftName.Name}" />
                 <TextBlock Classes="section right" Text="{Binding RightName.Name}" />

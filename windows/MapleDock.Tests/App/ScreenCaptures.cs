@@ -81,6 +81,9 @@ public class ScreenCaptures : StoreTests
         window.Height = 2600;
         await Settle();
         Save(window, folder, "3-Compare-tall");
+        compare.Recount(DateTimeOffset.UtcNow.AddDays(1));
+        await Settle();
+        Save(window, folder, "3-Compare-stale-tall");
         app.Main.ToggleAuctionSplitCommand.Execute(null);
         await Settle();
         Save(window, folder, "3-split-Compare-tall");

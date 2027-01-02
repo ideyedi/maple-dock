@@ -1,5 +1,5 @@
 @* 높은 쪽은 굵게 하고, 굵기를 보지 못하는 사람에게는 글로 알린다. *@
-<div class="compare-result">
+<div class="compare-result" data-unreadable="@Unreadable">
     @if (Comparison.Headline is not null || Comparison.Gear is { Summaries.Count: > 0 })
     {
         <div class="compare-summary">
@@ -13,6 +13,8 @@
             }
         </div>
     }
+    @* 언제 받았는지는 브라우저만 안다. 다른 날이면 compare.js 가 보인다. *@
+    <p class="secondary" data-part="other-days" hidden>@CharacterComparison.OtherDays</p>
     @foreach (var section in Comparison.Sections)
     {
         <table class="panel compare-table">
@@ -54,6 +56,10 @@
 
     [Parameter, EditorRequired]
     public required string Right { get; set; }
+
+    /// <summary>풀지 못한 응답. "0.stat" 은 왼쪽의 스탯이다.</summary>
+    [Parameter]
+    public string? Unreadable { get; set; }
 
     private static RenderFragment Cell(string text, bool isHigher) => isHigher
         ? @<td class="number higher">@text<span class="visually-hidden"> (더 높음)</span></td>

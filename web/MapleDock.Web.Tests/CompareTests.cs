@@ -46,7 +46,7 @@ public sealed class CompareTests(WebApplicationFactory<Program> factory) : Fragm
             Responses(("basic", Named("왼쪽이")), ("stat", Stat(20_000_000)), ("item-equipment", Gear(("모자", "가 모자", 22, "유니크"), ("장갑", "가 장갑", 10, "레전드리"), ("망토", "가 망토", 5, "레어")))),
             Responses(("basic", Named("오른쪽이")), ("stat", Stat(10_000_000)), ("item-equipment", Gear(("모자", "나 모자", 17, "유니크"), ("장갑", "나 장갑", 12, "레전드리")))));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Matches($"2배 높습니다{plain}왼쪽이 쪽이 낮은 부위 1곳: 장갑{plain}오른쪽이 쪽이 낮은 부위 2곳: 모자, 망토{plain}<table", text);
+        Assert.Matches($"2배 높습니다{plain}왼쪽이 쪽이 낮은 부위 1곳: 장갑{plain}오른쪽이 쪽이 낮은 부위 2곳: 모자, 망토{plain}{CharacterComparison.OtherDays}{plain}<table", text);
         Assert.Matches($"</table>{plain}{GearComparison.Title}{plain}{Regex.Escape(GearComparison.Basis)}", text);
         // 부위, 왼쪽, 오른쪽의 차례로 읽힌다.
         Assert.Matches($">모자{plain}왼쪽이: {plain}가 모자{plain}<span class=\"higher\">★22<span class=\"visually-hidden\"> \\(더 높음\\){plain}잠재 유니크{plain}오른쪽이: {plain}나 모자{plain}<span>★17</span>", text);
@@ -64,6 +64,23 @@ public sealed class CompareTests(WebApplicationFactory<Program> factory) : Fragm
         // 결론이 없어도 낮은 부위는 보인다.
         Assert.Contains("낮은 부위 1곳: 모자", (await Compare(Responses(("item-equipment", gear)), Responses(("item-equipment", Gear(("모자", "가 모자", 1, "유니크")))))).Text);
     }
+
+    [Fact]
+    public async Task 풀지_못한_응답은_어느_쪽의_무엇인지_알려_앞서_받은_것으로_되돌리게_한다()
+    {
+        var (response, text) = await Compare(Responses(("stat", "[]")), Responses(("stat", Stat(10_000_000)), ("hexamatrix", "[]")));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("data-unreadable=\"0.stat 1.hexamatrix\"", text);
+        Assert.Contains("<table", text);
+        // 기본 정보가 없으면 그릴 것이 없다.
+        (response, text) = await Compare(Responses(), Responses(("basic", "[]")));
+        Assert.Equal((HttpStatusCode.OK, "<div class=\"compare-result\" data-unreadable=\"1.basic\"></div>"), (response.StatusCode, text));
+        Assert.DoesNotContain("data-unreadable", (await Compare(Responses(), Responses())).Text);
+    }
+
+    [Fact]
+    public async Task 조회한_날이_다르다는_글은_브라우저가_보일_때까지_숨겨_둔다() =>
+        Assert.Matches($"<p[^>]* data-part=\"other-days\" hidden[^>]*>{CharacterComparison.OtherDays}</p>", (await Compare(Responses(), Responses())).Text);
 
     [Theory]
     [InlineData("{}", "{}"), InlineData("null", "{}"), InlineData("[]", "{}")]
