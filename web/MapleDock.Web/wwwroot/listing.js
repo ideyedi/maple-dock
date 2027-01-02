@@ -22,6 +22,8 @@ let main = mains[0];
 let kind = "gear";
 /** 캡처에서 읽은 것. 주스탯을 바꾸면 여기서 다시 고른다. */
 let found;
+/** 캡처를 넣은 뒤로 사람이 고친 칸의 이름. 주스탯을 바꿔도 덮지 않는다. */
+const edited = new Set();
 /** 주스탯을 맞춘 캐릭터의 이름표. */
 let followed;
 let reading, grading, timer;
@@ -55,6 +57,7 @@ export function clear() {
 /** 앞에 읽거나 적은 것을 비운다. */
 function forget() {
     found = undefined;
+    edited.clear();
     clearTimeout(timer);
     grading?.abort();
     result.replaceChildren();
@@ -71,7 +74,7 @@ function update() {
     for (const name of form.querySelectorAll("label [data-attack-name]")) name.textContent = main.dataset.attackName;
 }
 
-/** 주스탯을 바꾼다. 읽어 둔 캡처가 있으면 그 주스탯의 값으로 다시 채운다. */
+/** 주스탯을 바꾼다. 읽어 둔 캡처가 있으면 사람이 고친 칸만 두고 그 주스탯의 값으로 다시 채운다. */
 function follow(next) {
     main = next;
     update();
@@ -84,22 +87,28 @@ function mark(names) {
 }
 
 function fill() {
-    const fields = fieldsOf(found, main.dataset.main, main.dataset.attack);
-    ({ kind } = fields);
+    const { kind: foundKind, values, ...rest } = fieldsOf(found, main.dataset.main, main.dataset.attack);
+    // 고친 칸이 보이지 않게 되지는 않는다.
+    if (!usedInputs().some(input => edited.has(input.dataset.name))) kind = foundKind;
     update();
-    for (const input of inputs) if (input.dataset.name in fields.values) input.value = fields.values[input.dataset.name];
-    mark(fields.doubts);
-    status.textContent = noteOf(fields, found.unnamed, labels());
+    // 다른 종류로 읽었던 값은 새 주스탯의 것이 아니라 비운다.
+    for (const input of inputs) if (!edited.has(input.dataset.name)) input.value = values[input.dataset.name] ?? "";
+    const notes = Object.fromEntries(Object.entries(rest).map(([note, names]) => [note, names.filter(name => !edited.has(name))]));
+    mark([...notes.doubts, ...notes.unread]);
+    status.textContent = kind === foundKind ? noteOf(notes, found.unnamed, labels()) : "";
     grade(0);
 }
 
 const labels = () => Object.fromEntries(inputs.map(input => [input.dataset.name, input.labels[0].textContent.replace("%", "").trim()]));
 
+/** 고른 장비 종류의 칸. */
+const usedInputs = () => inputs.filter(input => input.closest("[data-for]").dataset.for === kind);
+
 /** 칸의 숫자로 급을 다시 센다. */
 function grade(pause = PAUSE) {
     clearTimeout(timer);
     grading?.abort();
-    const used = inputs.filter(input => input.closest("[data-for]").dataset.for === kind);
+    const used = usedInputs();
     if (used.every(input => !input.value.trim())) {
         result.replaceChildren();
         return;
@@ -109,7 +118,8 @@ function grade(pause = PAUSE) {
         result.textContent = `${labels()[wrong.dataset.name]} 칸에는 숫자만 적어 주세요.`;
         return;
     }
-    const numbers = Object.fromEntries(used.map(({ dataset: { name }, value }) => [name === "allStat" ? "all-stat" : name, Number(value)]));
+    // 비운 칸은 0 이지만, 추가옵션이 없다고 적은 것과 가리게 보내지 않는다.
+    const numbers = Object.fromEntries(used.filter(input => input.value.trim()).map(({ dataset: { name }, value }) => [name === "allStat" ? "all-stat" : name, Number(value)]));
     const { signal } = grading = new AbortController();
     timer = setTimeout(async () => {
         try {
@@ -192,6 +202,7 @@ file.addEventListener("change", () => {
     file.value = "";
 });
 form.addEventListener("input", event => {
+    edited.add(event.target.dataset.name);
     event.target.removeAttribute("data-doubt");
     grade();
 });

@@ -1,6 +1,6 @@
 @if (Grade is null)
 {
-    <p class="secondary">@ListingText.NotInTable</p>
+    <p class="secondary">@Reason</p>
 }
 else
 {
@@ -11,4 +11,8 @@ else
 @code {
     [Parameter, EditorRequired]
     public required AdditionalGrade? Grade { get; set; }
+
+    /// <summary>급이 없는 까닭.</summary>
+    [Parameter, EditorRequired]
+    public required string? Reason { get; set; }
 }

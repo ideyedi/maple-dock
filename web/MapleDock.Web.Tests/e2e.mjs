@@ -1501,17 +1501,22 @@ const beforeListing = ours.length, callsBeforeListing = nexon.calls.length;
 await listing.type({ stat: 60, power: 5, allStat: 1 }); ok("적은 값의 급", await listing.shows("추가옵션 90급") && await listing.grade() === "추가옵션 90급|LUK 1 = 1급, 공격력 1 = 4급, 올스탯 1% = 10급", await listing.grade());
 await click("#listing [data-main=int]"); ok("주스탯을 바꾸면 이름과 기준도 바뀜", await until(`document.querySelector(".listing-result").textContent.includes("INT 1 = 1급, 마력 1 = 4급")`) && await ev(`[...document.querySelectorAll("#listing .tool-fields:not([hidden]) label")].map(x => x.textContent.trim()).join("|")`) === "추가 INT|추가 마력|추가 올스탯 %" && await listing.values() === "60,5,1", await listing.grade());
 await listing.type({ stat: "육십" }); ok("숫자가 아니면 알림", await listing.grade() === "" && await text(".listing-result") === "추가 INT 칸에는 숫자만 적어 주세요.", await text(".listing-result"));
-await click("#listing [data-kind=weapon]"); await listing.type({ level: 200, basic: 283, added: 136 }); ok("무기는 추로 셈", await listing.shows("추가옵션 2추")); await listing.type({ added: 135 }); ok("표에 없는 무기", await until(`document.querySelector(".listing-result").textContent.includes("표에 없는 값입니다")`)); await click("#listing [data-main=luk]");
+await click("#listing [data-kind=weapon]"); await listing.type({ level: 200, basic: 283, added: 136 }); ok("무기는 추로 셈", await listing.shows("추가옵션 2추")); await listing.type({ added: 135 }); ok("표에 없는 무기", await until(`document.querySelector(".listing-result").textContent.includes("표에 없는 값입니다")`)); await listing.type({ added: 0 }); ok("추가옵션이 없는 무기", await until(`document.querySelector(".listing-result").textContent === "마력 추가옵션이 없습니다."`), await listing.grade()); await listing.type({ added: "" }); ok("추가옵션을 적기 전에는 없다고 하지 않음", await until(`document.querySelector(".listing-result").textContent.includes("표에 없는 값입니다")`), await listing.grade()); await click("#listing [data-main=luk]");
 await ev(`(async () => {
     await document.fonts.load("16px Maplestory", "올스탯");
     const canvas = Object.assign(document.createElement("canvas"), { width: 380, height: 140 }), context = canvas.getContext("2d");
     const paint = (text, x, y, color) => { context.fillStyle = color; context.fillText(text, x, y); return x + context.measureText(text).width; };
-    context.fillStyle = "#2b2f36"; context.fillRect(0, 0, 380, 140); context.font = "16px Maplestory, sans-serif";
-    for (const [row, [plain, star, scroll, added]] of [["LUK   +168 (40", " +45", " +35", " +48"], ["올스탯   +6% (0%", "", "", " +6%"], ["공격력   +19 (10", "", " +4", " +5"]].entries()) {
-        let x = 16; const y = 36 + row * 32;
-        for (const [text, color] of [[plain, "#fff"], [star, "#fc0"], [scroll, "#a99cff"], [added, "#45e0a8"], [")", "#fff"]]) x = paint(text, x, y, color);
-    }
-    window.tooltipImage = await new Promise(resolve => canvas.toBlob(resolve));
+    const draw = rows => {
+        context.fillStyle = "#2b2f36"; context.fillRect(0, 0, 380, 140); context.font = "16px Maplestory, sans-serif";
+        for (const [row, [plain, star, scroll, added]] of rows.entries()) {
+            let x = 16; const y = 36 + row * 32;
+            for (const [text, color] of [[plain, "#fff"], [star, "#fc0"], [scroll, "#a99cff"], [added, "#45e0a8"], [")", "#fff"]]) x = paint(text, x, y, color);
+        }
+        return new Promise(resolve => canvas.toBlob(resolve));
+    };
+    window.tooltipImage = await draw([["LUK   +168 (40", " +45", " +35", " +48"], ["올스탯   +6% (0%", "", "", " +6%"], ["공격력   +19 (10", "", " +4", " +5"]]);
+    // 요구 레벨이 잘린 무기.
+    window.weaponImage = await draw([["LUK   +168 (40", " +45", " +35", " +48"], ["공격력   +296 (143", " +45", " +64", " +44"]]);
 })()`);
 // 인식기의 요청은 Worker 가 보내 붙잡을 수 없다. 글자 자료의 주소를 없는 곳으로 바꾼다.
 await ev(`{ const { postMessage } = Worker.prototype; window.reconnect = () => Worker.prototype.postMessage = postMessage; Worker.prototype.postMessage = function (message) { if (message?.action === "loadLanguage") message.payload.options.langPath = "/none"; postMessage.call(this, message); }; }`);
@@ -1520,6 +1525,12 @@ ok("그림은 화면의 붙여넣기를 막고 받음", await listing.paste("#op
 await loaded(); await shot("listing-1200");
 await click("#listing [data-main=str]"); ok("읽은 뒤에 주스탯을 바꾸면 그 값으로 다시 채움", await listing.shows("추가옵션 80급") && await listing.values() === "0,5,6" && (await listing.status()).endsWith("찾지 못한 옵션은 0으로 두었습니다(추가 STR)."), `${await listing.values()} ${await listing.status()}`);
 await click("#listing [data-main=luk]"); ok("되돌리면 다시 그 값", await listing.shows("추가옵션 128급") && await listing.values() === "48,5,6", await listing.values());
+// 사람이 고친 칸은 주스탯을 바꿔도 남고, 새 캡처를 넣으면 처음부터다.
+const marked = () => ev(`[...document.querySelectorAll("#listing .tool-fields:not([hidden]) [data-doubt]")].map(x => x.dataset.name).join()`);
+await listing.type({ allStat: 7 }); await click("#listing [data-main=str]"); ok("고친 칸은 주스탯을 바꿔도 남음", await listing.shows("추가옵션 90급") && await listing.values() === "0,5,7", await listing.values()); await click("#listing [data-main=luk]"); ok("되돌려도 고친 값", await listing.shows("추가옵션 138급") && await listing.values() === "48,5,7", await listing.values());
+await listing.paste("#listing h2", "weaponImage"); ok("무기 캡처에서 레벨을 읽지 못하면 그 칸을 짚음", await until(`document.querySelector(".listing-status").textContent.includes("요구 레벨을 읽지 못했습니다.")`, 60000) && await listing.values() === ",143,44" && (await marked()).split(",").includes("level"), `${await listing.status()} ${await listing.values()} ${await marked()}`); await loaded(); await shot("listing-no-level-1200");
+await listing.type({ level: 160 }); ok("적으면 급이 나오고 표시가 사라짐", await listing.shows("추가옵션 3추") && !(await marked()).includes("level"), await listing.grade()); await click("#listing [data-main=dex]"); ok("적은 레벨도 남음", await listing.shows("추가옵션 3추") && await listing.values() === "160,143,44" && !(await marked()).includes("level") && !(await listing.status()).includes("요구 레벨"), `${await listing.values()} ${await listing.status()}`);
+await click("#listing [data-main=luk]"); await listing.paste("#listing h2", "tooltipImage"); ok("새 캡처를 넣으면 처음부터", await listing.shows("추가옵션 128급") && await listing.values() === "48,5,6", await listing.values());
 await click("#listing [data-kind=gear]"); const keptNote = await listing.status(); await click("#listing [data-kind=weapon]"); ok("장비 종류를 바꾸면 앞의 안내를 비움", keptNote.startsWith("읽은 값이 캡처와 같은지") && await listing.status() === "", await listing.status()); await click("#listing [data-kind=gear]"); await listing.shows("추가옵션 128급");
 ok("칸에 글을 붙여넣는 것은 그대로", await listing.paste("#listing [data-name=stat]") === true && await listing.status() !== NOT_IMAGE); await listing.paste("#listing h2"); ok("그림이 없으면 알림", await listing.status() === NOT_IMAGE, await listing.status());
 // 창 없는 Chrome 의 클립보드는 컴퓨터의 것과 따로다.

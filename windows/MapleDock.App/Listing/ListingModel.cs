@@ -61,7 +61,7 @@ internal sealed partial class ListingModel : ObservableObject
     [ObservableProperty]
     public partial string? Wrong { get; private set; }
 
-    /// <summary>표에 없는 무기일 때의 글. 글이 바뀌어야 화면 읽기가 알리므로 아닐 때는 비운다.</summary>
+    /// <summary>추가옵션이 없거나 표에 없는 무기일 때의 글. 글이 바뀌어야 화면 읽기가 알리므로 아닐 때는 비운다.</summary>
     [ObservableProperty]
     public partial string? NotInTable { get; private set; }
 
@@ -105,6 +105,6 @@ internal sealed partial class ListingModel : ObservableObject
         Grade = !isEmpty && Fields is [{ Number: { } first }, { Number: { } second }, { Number: { } third }]
             ? isWeapon ? AdditionalGrade.OfWeapon(main, first, second, third) : AdditionalGrade.OfGear(main, first, second, third)
             : null;
-        NotInTable = isWeapon && !isEmpty && Wrong is null && Grade is null ? ListingText.NotInTable : null;
+        NotInTable = isWeapon && !isEmpty && Wrong is null && Grade is null ? ListingText.NoWeaponGrade(main, Fields[2].IsBlank ? null : Fields[2].Number) : null;
     }
 }
