@@ -410,6 +410,7 @@ public class Phase2ModelTests
         var groups = model.Groups;
         Assert.Equal(["어센틱심볼 ", "아케인심볼 20 약 24일"], Shown());
         Assert.Equal([SymbolDaily.Guide, null], groups.Select(group => group.Guide));
+        Assert.Equal(["어센틱심볼 하루에 얻는 수", "아케인심볼 하루에 얻는 수"], groups.Select(group => group.Section.DailyName));
         Assert.Empty(saved);
 
         groups[0].Daily = "10";

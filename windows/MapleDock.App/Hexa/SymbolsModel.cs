@@ -56,6 +56,9 @@ internal sealed record SymbolSectionModel(string Title, string ForceText, bool I
 {
     /// <summary>더 모을 심볼이 있어 하루에 얻는 수를 적는 칸을 둔다.</summary>
     public bool IsGrowing => Items.Any(card => card.GrowthLeft > 0);
+
+    /// <summary>화면 읽기가 읽는 칸의 이름. 구역마다 같은 칸이 있어 구역을 붙인다.</summary>
+    public string DailyName => $"{Title} {SymbolDaily.Label}";
 }
 
 internal sealed class SymbolsModel

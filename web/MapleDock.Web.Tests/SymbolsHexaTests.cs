@@ -83,6 +83,8 @@ public sealed class SymbolsHexaTests(WebApplicationFactory<Program> factory) : F
         // 며칠인지는 브라우저가 적는다.
         Assert.Contains("<span>480개 남음</span><strong data-left=\"480\"></strong>", text);
         Assert.Equal(["arcane"], Values(text, "data-daily=\"([^\"]*)\""));
+        // 구역마다 같은 칸이 있어 화면 읽기에는 구역도 알린다.
+        Assert.Contains("aria-label=\"아케인심볼 하루에 얻는 수\"", text);
         Assert.Contains("<span>최대 레벨</span><span></span>", text);
     }
 

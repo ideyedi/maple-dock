@@ -21,8 +21,8 @@
               <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding Section.ForceText}" />
             </Grid>
             <WrapPanel ItemSpacing="8" LineSpacing="4" IsVisible="{Binding Section.IsGrowing}">
-              <TextBlock x:Name="DailyLabel" Text="{x:Static models:SymbolDaily.Label}" VerticalAlignment="Center" />
-              <TextBox Width="72" MaxLength="{x:Static models:SymbolDaily.MostDigits}" Text="{Binding Daily}" AutomationProperties.LabeledBy="{Binding #DailyLabel}" />
+              <TextBlock Text="{x:Static models:SymbolDaily.Label}" VerticalAlignment="Center" />
+              <TextBox Width="72" MaxLength="{x:Static models:SymbolDaily.MostDigits}" Text="{Binding Daily}" AutomationProperties.Name="{Binding Section.DailyName}" />
               <TextBlock Classes="secondary" FontSize="12" Text="{Binding Guide}" VerticalAlignment="Center" />
             </WrapPanel>
             <ItemsControl ItemsSource="{Binding Cards}">
