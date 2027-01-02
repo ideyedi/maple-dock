@@ -128,6 +128,19 @@ public sealed record BossCut(long Low, long High, BossVerdict Verdict)
         return null;
     }
 
+    /// <summary>방어율 무시(%)가 얼마부터면 데미지가 절반 넘게 들어가는가. 소수 한 자리로 올려, 그 값이면 정말 모자라지 않다. 100% 로도 안 되면 null.</summary>
+    internal static double? IgnoreNeeded(Boss boss, CombatState state)
+    {
+        if (Lacking(boss, state with { IgnoreDefence = 100 }) is not null) return null;
+        // LeastLanded = (1 - 방어율 × (1 - 방무)) × 포스 배율 을 방무로 푼다.
+        var needed = boss.Phases.Max(phase => phase.Defence <= 0 ? 0 : 100 - (1 - LeastLanded / ForceFactor(boss.Force, phase, state)) * 10_000 / phase.Defence);
+        for (var tenths = (int)Math.Floor(Math.Max(0, needed) * 10); tenths < 1000; tenths++)
+        {
+            if (Lacking(boss, state with { IgnoreDefence = tenths / 10d }) is null) return tenths / 10d;
+        }
+        return 100;
+    }
+
     /// <summary>물약 없이 배율 1 로 들어갈 때의 초당 데미지. 1조를 깎는 데 걸리는 시간을 뒤집은 것이라 전투 내내의 평균이다.</summary>
     public static (double Low, double High) DamagePerSecond(long power)
     {

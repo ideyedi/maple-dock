@@ -4,6 +4,7 @@
     // 적용 중인 프리셋을 모르면 데스크톱처럼 칸의 점만 1번과 견준다.
     var active = Gear.Preset(Gear.ActivePreset ?? 1);
     var statistics = EquipmentStatistics.From(items, Gear.ActivePreset is null ? null : active);
+    var potential = PotentialTotals.From(Gear, Number);
     var most = Math.Max(statistics.Starforce.Max(range => range.Count), 1);
 }
 <section class="preset" data-preset="@Number" aria-label="프리셋 @Number">
@@ -72,22 +73,22 @@
         @if (statistics.OptionTotals.Count > 0)
         {
             <section>
-                <h3>주요 옵션 합계</h3>
-                <dl>
-                    @foreach (var total in statistics.OptionTotals)
-                    {
-                        <div class="total">
-                            <dt class="secondary">@total.Label</dt>
-                            <dd class="number">
-                                @total.ValueText
-                                @if (total.Delta != 0)
-                                {
-                                    <span class="@(total.Delta > 0 ? "more" : "secondary")">@total.DeltaText</span>
-                                }
-                            </dd>
-                        </div>
-                    }
-                </dl>
+                <h3>@EquipmentStatistics.OptionsTitle<span class="secondary">@EquipmentStatistics.OptionsNote</span></h3>
+                @Totals(statistics.OptionTotals)
+            </section>
+        }
+        @if (potential.HasAny)
+        {
+            <section>
+                <h3>@PotentialTotals.Title<span class="secondary">@PotentialTotals.Note</span></h3>
+                @if (potential.Rows.Count > 0)
+                {
+                    @Totals(potential.Rows)
+                }
+                @if (potential.MissedText is { } missed)
+                {
+                    <p class="missed secondary">@missed</p>
+                }
             </section>
         }
     </div>
@@ -107,6 +108,23 @@
     /// <summary>장비마다 상세의 번호.</summary>
     [Parameter, EditorRequired]
     public required IReadOnlyDictionary<EquippedItem, int> DetailNumbers { get; set; }
+
+    private static RenderFragment Totals(IReadOnlyList<OptionTotal> totals) =>
+        @<dl>
+            @foreach (var total in totals)
+            {
+                <div class="total">
+                    <dt class="secondary">@total.Label</dt>
+                    <dd class="number">
+                        @total.ValueText
+                        @if (total.Delta != 0)
+                        {
+                            <span class="@(total.IsGain ? "more" : "secondary")">@total.DeltaText</span>
+                        }
+                    </dd>
+                </div>
+            }
+        </dl>;
 
     private static string? Dim(int count) => count == 0 ? "secondary" : null;
 }

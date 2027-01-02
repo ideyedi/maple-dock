@@ -6,6 +6,7 @@ import { render } from "./fragments.js";
 import { move as moveLook } from "./looks.js";
 import { Failure, callNexon, callRoute, fetchNexon, isUsable, messageOf, unreadable } from "./nexon.js";
 import * as picker from "./picker.js";
+import { moveDaily } from "./symbols.js";
 
 /** 추가한 캐릭터를 두는 곳. 키를 지울 때 app.js 가 함께 지운다. ocid 가 들어 있어 키처럼 이 브라우저에만 둔다. */
 const STORED = "added";
@@ -86,6 +87,7 @@ async function draw(signal, response = account) {
         for (const alias of aliases[index]) {
             moveDummy(alias, label);
             moveLook(alias, label);
+            moveDaily(alias, label);
         }
         if (from === ocid) continue;
         rename(from, ocid);
@@ -149,8 +151,8 @@ export async function renew(character) {
     return renewed;
 }
 
-/** 폼에 적은 닉네임의 캐릭터를 목록에 더하고 연다. 첫 화면의 칸도 이것을 쓴다. 이미 목록에 있으면 그대로 두고, 숨겨 두었으면 다시 보인다. 목록에 같은 이름이 하나뿐이면 넥슨에 묻지 않는다. 기본 정보와 스탯, 목록과 처음 보일 탭은 저마다 함께 받고, 여는 것은 목록이 놓인 뒤다. */
-export async function find(form) {
+/** 폼에 적은 닉네임의 캐릭터를 목록에 더하고 연다. 첫 화면의 칸도 이것을 쓴다. 비교의 칸은 onAdded 를 주어 여는 대신 그것을 부르고, 스탯은 비교하기를 누를 때 받게 여기서 부르지 않는다. 이미 목록에 있으면 그대로 두고, 숨겨 두었으면 다시 보인다. 목록에 같은 이름이 하나뿐이면 넥슨에 묻지 않는다. 기본 정보와 스탯, 목록과 처음 보일 탭은 저마다 함께 받고, 여는 것은 목록이 놓인 뒤다. */
+export async function find(form, onAdded) {
     const [input, button] = form.elements, title = button.textContent, error = form.querySelector(".error"), { signal } = closing;
     const name = input.value.trim();
     // disabled 로 끄면 키보드로 누른 자리를 잃는다.
@@ -158,7 +160,7 @@ export async function find(form) {
     error.textContent = "";
     const [listed, other] = picker.all().filter(character => character.name === name);
     if (listed && !other) {
-        open(input, listed.label);
+        open(input, listed.label, undefined, onAdded);
         return;
     }
     button.ariaDisabled = "true";
@@ -171,7 +173,7 @@ export async function find(form) {
         let basic;
         if (!picker.find(label)) {
             const asked = fetchNexon(`character/basic?${new URLSearchParams({ ocid })}`, signal);
-            askStat(ocid, signal, stopping.signal);
+            if (!onAdded) askStat(ocid, signal, stopping.signal);
             basic = await asked;
             signal.throwIfAborted();
             remove(ocid);
@@ -180,7 +182,7 @@ export async function find(form) {
             await fill(signal);
         }
         signal.throwIfAborted();
-        open(input, label, basic);
+        open(input, label, basic, onAdded);
     } catch (failure) {
         stopping.abort();
         if (signal.aborted) return;
@@ -193,10 +195,10 @@ export async function find(form) {
     }
 }
 
-function open(input, label, basic) {
+function open(input, label, basic, onAdded = handlers.onAdded) {
     input.value = "";
     picker.unhide(label);
-    handlers.onAdded(picker.find(label), basic);
+    onAdded(picker.find(label), basic);
 }
 
 // 월드 줄은 위아래 화살표로도 옮겨 다니고 Enter 나 Space 로 연다.

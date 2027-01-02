@@ -156,6 +156,8 @@
                       <StackPanel Classes="bosses" Spacing="2" VerticalAlignment="Center">
                         <TextBlock Classes="value" Text="{Binding Status.RemainingText}" TextWrapping="Wrap"
                                    IsVisible="{Binding Status.RemainingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Classes="secondary number" FontSize="12" Text="{Binding Status.LeftText}" TextWrapping="Wrap"
+                                   IsVisible="{Binding Status.LeftText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         <TextBlock Classes="secondary" Text="{Binding Status.Note}" TextWrapping="Wrap"
                                    IsVisible="{Binding Status.Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         <TextBlock Classes="value" FontSize="13" Text="{Binding Status.MonthlyText}" TextWrapping="Wrap"

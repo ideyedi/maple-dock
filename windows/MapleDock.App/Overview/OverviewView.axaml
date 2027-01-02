@@ -80,11 +80,19 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="overview:DiagnosticRowModel">
                 <Border Classes="panel" Padding="16,12">
-                  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="2">
+                  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="2">
                     <shared:LineIcon Data="{StaticResource WarningIcon}" Margin="0,0,6,0" Foreground="{StaticResource MapleBrush}" IsVisible="{Binding IsWarning}" />
                     <shared:LineIcon Data="{StaticResource CheckIcon}" Margin="0,0,6,0" Foreground="{StaticResource GainBrush}" IsVisible="{Binding IsOk}" />
                     <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
                     <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="secondary" FontSize="12" Text="{Binding Detail}" TextWrapping="Wrap" />
+                    <!-- 없는 칸에는 버튼을 만들지 않아야 다시 그린 뒤에도 초점이 그 버튼을 찾는다(FocusKeeper). -->
+                    <ContentControl Grid.Row="2" Grid.ColumnSpan="2" Content="{Binding Rest}" IsVisible="{Binding Rest, Converter={x:Static ObjectConverters.IsNotNull}}">
+                      <ContentControl.ContentTemplate>
+                        <DataTemplate x:DataType="overview:RestButton">
+                          <Button Classes="number" Margin="0,8,0,0" Content="{Binding Text}" Command="{Binding Command}" />
+                        </DataTemplate>
+                      </ContentControl.ContentTemplate>
+                    </ContentControl>
                   </Grid>
                 </Border>
               </DataTemplate>

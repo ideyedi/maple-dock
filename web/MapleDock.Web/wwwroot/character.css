@@ -146,6 +146,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .diagnostics .panel { padding: 12px 16px; display: grid; align-content: start; gap: 2px; }
 .diagnostics h4 { display: flex; align-items: center; gap: 6px; }
 .diagnostics p { font-size: 12px; }
+.diagnostics button { justify-self: start; margin-top: 8px; }
 .ok { color: var(--gain); }
 
 .experience { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; height: 36px; padding: 0 16px; background: var(--sidebar); }
@@ -193,6 +194,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .statistics :is(ul, dl) { display: grid; gap: 6px; }
 .statistics h3, .total { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
 .statistics h3 span { font-weight: 400; }
+.statistics h3 span:not(.number), .missed { font-size: 12px; }
 .range { display: grid; grid-template-columns: 72px minmax(0, 1fr) 28px; align-items: center; gap: 10px; font-size: 12px; }
 .range svg { justify-self: center; min-width: min(200px, 100% + 28px); }
 .range .number { text-align: right; }
@@ -276,6 +278,8 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .symbol-text .number, .symbol-stats, .symbol-effect, .stat-grade { font-size: 12px; }
 .tile-growth { display: grid; gap: 4px; font-size: 11px; }
 .tile-growth .ready { color: var(--gain); }
+.tile-left { font-size: 12px; }
+.tile-left strong { color: var(--primary); }
 .tile-head { gap: 8px; font-weight: 500; }
 .next-level { font-size: 12px; }
 .next-level .gain { margin-left: 8px; white-space: nowrap; }
@@ -286,21 +290,23 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .hexa-goals .panel > .secondary { font-size: 12px; }
 .hexa-goals .choices, .hexa-goals .owned-fragments, .goal-summary:not(:empty) { margin-top: 14px; }
 .goal-shortage:not(:empty) { margin-top: 4px; font-weight: 600; }
-.owned-fragments { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+:is(.owned-fragments, .symbol-daily) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .owned-fragments .field { width: 90px; }
-.owned-fragments .secondary { font-size: 12px; }
+.symbol-daily .field { width: 72px; }
+:is(.owned-fragments, .symbol-daily) .secondary { font-size: 12px; }
 .tile-level { color: var(--maple); font-weight: 400; }
 .tile-level.maxed { color: var(--star); }
 .hexa-stat { width: 280px; }
 .hexa-stat dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
 .gauge.maxed .fill { fill: var(--star); }
 
-/* 세팅. 적용 중인 하이퍼스탯 프리셋은 한 단 올라온 면으로, 어빌리티 카드는 테두리로 보인다. */
+/* 세팅. 상승량을 보고 있는 하이퍼스탯 프리셋은 한 단 올라온 면으로, 적용 중인 어빌리티 카드는 테두리로 보인다. */
 #panel-loadout .scroll { container-type: inline-size; }
 .loadout-top { display: grid; gap: 4px; }
 .hyper { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .hyper ul { display: flex; flex-wrap: wrap; gap: 8px; }
-.hyper li { display: grid; align-content: start; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--background); font-size: 12px; }
+.hyper .choice { display: grid; align-content: start; justify-items: start; gap: 2px; height: 100%; padding: 8px 10px; font-size: 12px; }
+.hyper .choice:not([aria-pressed=true], :hover) { background: var(--background); }
 .hyper table { width: 100%; border-spacing: 0; table-layout: fixed; }
 .hyper :is(th, td) { width: 48px; padding: 6px 0; font-weight: 400; text-align: center; }
 .hyper :is(th, td):first-child { width: 190px; padding-right: 8px; text-align: left; }
@@ -346,7 +352,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 /* 결정석이 없어도 "보스컷"을 마지막 칸에 둔다. */
 .schedule-top { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 32px; }
 .schedule-top button { grid-column: -2; }
-.schedule-empty, .no-change { margin: 40px 0; text-align: center; }
+.schedule-empty, .no-change, .no-days { margin: 40px 0; text-align: center; }
 .schedule .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .section-top { display: flex; align-items: center; gap: 12px; min-height: 18px; }
 .section-top h3 { flex: none; }
@@ -403,6 +409,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
     .potion-art { height: 36px; }
     .potion strong { display: block; }
 }
+.crystal-note { font-size: 12px; }
 .bosses-empty { padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; }
 .boss { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 8px; width: 290px; padding: 10px; border-radius: 10px; }
 /* 개요의 다음 목표 보스에서 보러 온 보스. */
@@ -517,18 +524,25 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .preset1 { --chart-line: var(--preset1); }
 .preset2 { --chart-line: var(--preset2); }
 .preset3 { --chart-line: var(--preset3); }
-.chart { position: relative; height: 180px; padding: 14px 12px 26px; container-type: inline-size; color: var(--secondary); font-size: 11px; }
-.power-chart { height: 190px; }
-.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* 고른 날의 값. 버튼의 자리를 늘 비워 두어 골라도 줄이 바뀌거나 차트가 밀리지 않는다. */
+.picked { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+/* 좁으면 값을 한 줄로 두고 버튼이 다음 줄로 간다. 레벨은 짧아 나란히 든다. */
+.picked span { flex: 1 1 18em; }
+.picked:has(+ [data-chart=level]) span { flex-basis: 10em; }
+.picked button { flex: none; margin-left: auto; }
+/* 옆으로 밀면 날을 고르고, 위아래로 밀면 화면이 움직인다. */
+.chart { padding: 0 12px; container-type: inline-size; color: var(--secondary); font-size: 11px; line-height: 16px; user-select: none; touch-action: pan-y; }
+.chart p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; min-height: 16px; }
+.chart svg { display: block; width: 100%; height: 140px; margin: 2px 0 6px; overflow: visible; }
+.power-chart svg { height: 150px; }
 .chart path { fill: none; stroke: var(--chart-line); vector-effect: non-scaling-stroke; }
 .chart .guides { stroke: var(--line); }
 .chart .power-line { stroke-width: 1.8; }
-.chart .dots { stroke-width: 6; stroke-linecap: round; }
 .chart .level-line { stroke: var(--maple); stroke-width: 2; }
+.chart .dots { stroke-width: 6; stroke-linecap: round; }
 .chart .bars { stroke: var(--maple); stroke-opacity: .55; }
 .chart .average-line { stroke: var(--primary); stroke-width: 1.8; }
-.chart span { position: absolute; top: calc(100% - 20px); left: 12px; white-space: nowrap; }
-.chart span + span { left: auto; right: 12px; }
+.chart .pick { stroke: var(--secondary); stroke-width: 1; }
 
 /* 기록 */
 #panel-history { container-type: inline-size; }
@@ -543,13 +557,16 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .power-totals .total-value { font-size: 24px; }
 .largest { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .largest h4 { font-size: 12px; font-weight: 400; }
-.largest ul { display: grid; gap: 6px; }
-.largest li { display: grid; grid-template-columns: 80px auto minmax(0, 1fr); gap: 0 14px; }
+/* 누르면 그날의 줄로 간다. 글자는 카드의 다른 글자와 세로로 맞춘다. */
+.largest ul { display: grid; margin: 0 -12px; }
+.largest button { display: grid; grid-template-columns: 80px auto minmax(0, 1fr) auto; gap: 0 14px; width: 100%; min-height: 32px; padding: 4px 12px; font-size: 14px; text-align: left; }
+.largest .line-icon { color: var(--secondary); }
 .largest-cause { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .day-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
 .days { padding: 0; }
 .days > li { display: grid; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 /* 데스크톱은 바뀐 것이 없는 날에도 그 자리의 간격을 둔다. */
+.days > li:focus { background: var(--hover); }
 .days > li:not(:has(.changes)) > :is(.preset-change, .day-top:not(:has(+ .preset-change))) { margin-bottom: 10px; }
 .day-top { display: flex; align-items: start; gap: 14px; }
 .day-top button { flex: none; }
@@ -562,15 +579,25 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .change-text { display: grid; align-content: start; gap: 3px; }
 .change-power { grid-area: 1 / 3; }
 .change-preset { grid-area: 1 / 4; }
-.days details ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 250px)); gap: 10px 24px; margin: 8px 0; }
-.days details .secondary { display: block; margin-bottom: 2px; font-size: 12px; }
-.days details .number + .number { margin-left: 4px; }
+:is(.days details ul, .stat-list) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 250px)); gap: 10px 24px; margin: 8px 0; }
+:is(.days details, .stat-list) .secondary { display: block; margin-bottom: 2px; font-size: 12px; }
+:is(.days details, .stat-list) .number + .number { margin-left: 4px; }
 .more-days { justify-self: center; }
+.day-compare > summary { width: 100%; color: inherit; font-size: 14px; }
+.compared-days { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 12px 0; }
+.compared-days label { display: grid; gap: 4px; font-size: 12px; }
+.compared-days .select { display: block; width: 220px; }
+.compared { display: grid; gap: 12px; }
+.compared > :first-child { font-weight: 600; }
+.compared .change-power:last-child { grid-column: 3 / -1; }
+.compared h4 { font-weight: 400; }
+.compared .stat-list { margin: 0; }
 /* 좁으면 바뀐 것의 이름을 부위 아랫줄 전체에, 가장 크게 오른 날의 까닭을 증감 아랫줄에 쓴다(HistoryView.axaml.cs). */
 @container (width < 680px) {
     .changes li { grid-template-columns: auto 1fr auto auto; }
     .change-text { grid-area: 2 / 1 / auto / -1; margin-top: 4px; }
     .largest-cause { grid-area: 2 / 2 / auto / -1; white-space: normal; }
+    .largest .line-icon { grid-area: 1 / 4; }
 }
 
 /* 주간 보스 */
@@ -594,7 +621,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .weekly-row:focus-visible { outline-offset: -2px; }
 .weekly-row strong, .weekly-row .affiliation-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .weekly-name, .weekly-left { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
-.weekly-name .secondary, .weekly-time, .weekly-left .error { font-size: 12px; }
+.weekly-name .secondary, .weekly-time, .weekly-value, .weekly-left .error { font-size: 12px; }
 .weekly-monthly { font-size: 13px; }
 .weekly-count { font-weight: 600; white-space: nowrap; }
 /* 오늘 받은 것이 아니다. 투명도로 낮추면 작은 글자의 대비가 모자라 색만 바꾼다. */
@@ -636,6 +663,13 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 #compare form { display: grid; gap: 12px; }
 #compare form > button { justify-self: start; }
 #compare [data-part]:empty { display: none; }
+#compare fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+#compare fieldset p { margin-top: 6px; }
+/* 320 폭에서는 칸의 글이 잘려 찾기를 아래로 내린다. */
+@container (max-width: 330px) {
+    #compare .key-row { grid-template-columns: minmax(0, 1fr); }
+    #compare .key-row button { justify-self: start; }
+}
 .compare-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 #compare .select { max-width: none; }
 #compare .select select { min-width: 0; }

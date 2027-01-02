@@ -65,6 +65,8 @@ internal sealed partial class CompareModel : ObservableObject
     private string? left, right;
     /// <summary>마지막으로 따라간, 보던 캐릭터.</summary>
     private string? followed;
+    /// <summary>목록을 보인 뒤에 닉네임으로 추가하고 아직 보고 오지 않은 캐릭터. 처음 보고 돌아오면 왼쪽을 밀어내지 않고 오른쪽에 둔다.</summary>
+    private readonly HashSet<string> added = [];
     /// <summary>저장소를 읽을 때마다 오른다. 늦게 온 앞의 답을 버린다.</summary>
     private int reading;
     /// <summary>목록을 새로 놓는 중. ComboBox 가 그사이 읽어 둔 것과 나중에 알린 것이 같으면 칸이 빈 채로 남아, 그동안은 고른 것이 없다고 한다.</summary>
@@ -91,7 +93,14 @@ internal sealed partial class CompareModel : ObservableObject
             OnPropertyChanged(nameof(KeyHint));
             FetchCommand.NotifyCanExecuteChanged();
         };
+        FindCommand.PropertyChanged += (_, _) => OnPropertyChanged(nameof(FindText));
     }
+
+    /// <summary>닉네임으로 찾아 목록에 넣는다. 찾지 못하면 까닭을 돌려준다. 그사이 키가 바뀌었으면 둘 다 null.</summary>
+    public Func<string, Task<(string? Ocid, string? Error)>> AddAsync { get; init; } = _ => Task.FromResult<(string?, string?)>((null, null));
+
+    /// <summary>목록을 바꾸는 다른 일이 없다.</summary>
+    public Func<bool> CanAdd { get; init; } = () => true;
 
     /// <summary>넥슨에서 받은 것을 저장했다. 화면 스레드에서 부른다.</summary>
     public Action? Received { get; init; }
@@ -114,7 +123,18 @@ internal sealed partial class CompareModel : ObservableObject
         set => Choose(value, isLeft: false);
     }
 
-    /// <summary>견줄 캐릭터가 모자랄 때의 안내. 둘 이상 있으면 null.</summary>
+    /// <summary>목록에 없는 상대의 닉네임.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(FindCommand))]
+    public partial string? NewName { get; set; }
+
+    public string FindText => FindCommand.IsRunning ? "찾는 중" : CharacterComparison.FindText;
+
+    /// <summary>닉네임으로 찾지 못한 까닭.</summary>
+    [ObservableProperty]
+    public partial string? FindError { get; private set; }
+
+    /// <summary>목록이 비었을 때의 안내. 닉네임으로 상대를 넣을 수 있으면 null.</summary>
     [ObservableProperty]
     public partial Guide? EmptyGuide { get; private set; }
 
@@ -189,6 +209,7 @@ internal sealed partial class CompareModel : ObservableObject
     /// <param name="active">보던 캐릭터의 ocid.</param>
     public Task ShowAsync(IReadOnlyList<SavedCharacter> characters, string? active)
     {
+        if (Choices.Count > 0) added.UnionWith(characters.Where(character => character.Origin == CharacterOrigin.Manual && Find(character.Ocid) is null).Select(character => character.Ocid));
         List<CompareChoice> choices = [.. characters.Select(character => new CompareChoice(character.Ocid, $"{character.Name} · {character.World} Lv.{character.Level}"))];
         // 그대로인데 새로 놓으면 펼쳐 둔 목록이 닫힌다.
         if (!choices.SequenceEqual(Choices))
@@ -199,6 +220,7 @@ internal sealed partial class CompareModel : ObservableObject
         }
         var isMoved = active != followed;
         followed = active;
+        if (isMoved && active is not null && active != left && Find(left) is not null && added.Remove(active)) (right, isMoved) = (active, false);
         var next = ((isMoved ? null : Find(left)) ?? Find(active) ?? choices.FirstOrDefault())?.Ocid;
         // 견주던 상대를 보다가 돌아왔으면 둘의 자리를 바꿔 이어 견준다.
         var other = next == right ? left : right;
@@ -226,13 +248,26 @@ internal sealed partial class CompareModel : ObservableObject
         OnPropertyChanged(nameof(RightChoice));
     }
 
-    private void ShowGuide() => EmptyGuide = Choices.Count switch
+    private void ShowGuide() => EmptyGuide = Choices.Count > 0 || access.IsKeyless ? null : Guide.ForKey(access) ?? NoCharacters();
+
+    private bool CanFind => access.Viewer is not null && CanAdd() && !string.IsNullOrWhiteSpace(NewName);
+
+    /// <summary>찾은 캐릭터를 오른쪽에 둔다. 왼쪽이 비었으면 왼쪽이다. 이미 목록에 있으면 넥슨을 부르지 않는다.</summary>
+    [RelayCommand(CanExecute = nameof(CanFind))]
+    private async Task Find()
     {
-        > 1 => null,
-        1 => new Guide("캐릭터가 하나뿐입니다", CharacterComparison.NeedsTwo),
-        _ when access.IsKeyless => new Guide("캐릭터가 없습니다", CharacterComparison.NeedsTwo),
-        _ => Guide.ForKey(access) ?? NoCharacters(),
-    };
+        FindError = null;
+        // 목록에 더하면 비어 있던 왼쪽이 먼저 채워진다.
+        var isFirst = left is null;
+        var (ocid, error) = await AddAsync(NewName!.Trim());
+        FindError = error;
+        if (ocid is null) return;
+        NewName = null;
+        if (isFirst) left = ocid;
+        else right = ocid;
+        NotifyPicked();
+        await ReadAsync();
+    }
 
     /// <summary>부를 것 하나.</summary>
     /// <param name="Resource">CharacterResource 가운데 하나.</param>
@@ -316,7 +351,7 @@ internal sealed partial class CompareModel : ObservableObject
             shown = [];
             Recount();
             Show(null, null);
-            PickText = left is not null && left == right ? CharacterComparison.Same : CharacterComparison.Empty;
+            PickText = Choices.Count < 2 ? CharacterComparison.NeedsTwo : left is not null && left == right ? CharacterComparison.Same : CharacterComparison.Empty;
             return;
         }
         PickText = null;

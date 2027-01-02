@@ -23,7 +23,12 @@ public sealed record CharacterComparison(string? Headline, IReadOnlyList<Compare
     public const string Subtitle = "두 캐릭터의 스탯, 장비, HEXA";
     public const string Empty = "비교할 캐릭터를 둘 골라 주세요";
     public const string Same = "서로 다른 캐릭터를 골라 주세요";
-    public const string NeedsTwo = "목록에 캐릭터가 둘 이상 있어야 합니다. 친구 캐릭터는 캐릭터 목록에서 닉네임으로 추가할 수 있습니다.";
+    public const string NeedsTwo = "캐릭터가 둘 있어야 합니다. 상대의 닉네임을 넣어 주세요.";
+
+    /// <summary>목록에 없는 상대를 넣는 칸.</summary>
+    public const string FindName = "닉네임으로 상대 넣기";
+    /// <summary>식별자와 기본 정보다. 이미 목록에 있으면 부르지 않는다.</summary>
+    public const string FindText = "찾기 · 호출 2건";
 
     /// <summary>받을 것의 수를 적은 버튼의 글.</summary>
     public static string FetchText(int calls) => calls == 0 ? "비교하기" : $"비교하기 · 호출 {calls}건";

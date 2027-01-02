@@ -68,6 +68,17 @@
     {"name": "두 꼴의 종류를 한 이름으로 만든다", "kind": "potential", "tries": [{"times": 1, "cube_type": "", "before": "에픽", "after": "에픽", "item_upgrade_result": "실패", "potential_type": "잠재능력"}, {"times": 1, "cube_type": "", "before": "에픽", "after": "에픽", "item_upgrade_result": "실패", "potential_type": "잠재능력 재설정"}, {"times": 1, "cube_type": "", "before": "에픽", "after": "에픽", "item_upgrade_result": "실패", "potential_type": "에디셔널 잠재능력", "side": "additional_"}], "rows": [["잠재능력 재설정", "에픽", false, true, 2, 0, [0, 1]], ["에디셔널 잠재능력 재설정", "에픽", false, true, 1, 0, [0, 0]]]}
   ],
   "worlds": {"가": ["크로아"], "나": ["크로아"], "라": ["스카니아"], "마": ["크로아", "스카니아"]},
+  "starChains": [
+    {"name": "한 번", "tries": [[17, 18, false]], "text": "17성 → 18성"},
+    {"name": "오르내려 이어짐", "tries": [[17, 18, false], [18, 18, false], [18, 12, false], [12, 13, false]], "text": "17성 → 13성"},
+    {"name": "제자리", "tries": [[17, 17, false], [17, 17, false]], "text": "17성 그대로"},
+    {"name": "이름이 같은 장비 둘", "tries": [[17, 18, false], [5, 6, false]], "text": null},
+    {"name": "뒤섞인 장비 둘", "tries": [[17, 18, false], [5, 6, false], [18, 19, false]], "text": null},
+    {"name": "주문서로 시작", "tries": [[0, 17, true], [17, 18, false]], "text": "0성 → 18성"},
+    {"name": "주문서가 사이에", "tries": [[5, 6, false], [6, 17, true], [17, 18, false]], "text": "5성 → 18성"},
+    {"name": "주문서로 끝", "tries": [[5, 6, false], [6, 17, true]], "text": "5성 → 17성"},
+    {"name": "주문서만", "tries": [[0, 17, true]], "text": "없음"}
+  ],
   "stacks": [
     {"name": "같은 월드의 캐릭터가 함께 쌓는다", "tries": [{"character_name": "나", "time": "10:00:00.000", "cube_type": "블랙 큐브", "before": "유니크", "after": "유니크", "item_upgrade_result": "실패", "upgrade_guarantee_count": 37}, {"character_name": "가", "time": "09:00:00.000", "cube_type": "블랙 큐브", "before": "유니크", "after": "유니크", "item_upgrade_result": "실패", "upgrade_guarantee_count": 36}], "rows": [["크로아", "블랙 큐브", "유니크", 37, 107]]},
     {"name": "마지막에 올랐으면 보이지 않는다", "tries": [{"character_name": "가", "time": "11:00:00.000", "cube_type": "블랙 큐브", "before": "유니크", "after": "레전드리", "item_upgrade_result": "성공", "upgrade_guarantee_count": 0}, {"character_name": "나", "time": "10:00:00.000", "cube_type": "블랙 큐브", "before": "유니크", "after": "유니크", "item_upgrade_result": "실패", "upgrade_guarantee_count": 37}, {"character_name": "가", "time": "09:00:00.000", "cube_type": "블랙 큐브", "before": "유니크", "after": "유니크", "item_upgrade_result": "실패", "upgrade_guarantee_count": 36}], "rows": []},

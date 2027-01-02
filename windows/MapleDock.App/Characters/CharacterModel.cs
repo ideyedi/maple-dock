@@ -66,6 +66,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private HashSet<CharacterPage> fetching = [];
     /// <summary>세팅 탭의 버튼으로 유니온을 기다리거나 받는 중이다. 탭이 여는 자료와 따로 센다.</summary>
     private bool isFetchingUnion;
+    /// <summary>개요의 점검에서 빠진 자료를 기다리거나 받는 중이다.</summary>
+    private bool isFetchingRest;
     private List<GameDate> recordedDays = [];
     private Dictionary<GameDate, DayValues> readyDays = [];
     /// <summary>Day 를 읽은 때의 RecordRevision.</summary>
@@ -89,6 +91,10 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private HistoryModel? historyModel;
     private EquipmentModel? equipmentModel;
     private HexaModel? hexaModel;
+    private SymbolsPageModel? symbolsModel;
+    /// <summary>심볼이 하루에 얻는 수. 한 번 읽은 뒤로는 적은 것이 늘 최신이다.</summary>
+    private SymbolDaily? symbolDaily;
+    private bool isSavingDaily;
     private ExpirationModel? expirationModel;
     private List<string?>? heldChanges;
     /// <summary>성장이나 기록을 읽지 못해 위의 알림에 적은 글.</summary>
@@ -246,7 +252,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner), nameof(RefreshText))]
-    [NotifyCanExecuteChangedFor(nameof(RefreshCommand), nameof(FetchUnionCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCommand), nameof(FetchUnionCommand), nameof(FetchRestCommand))]
     public partial bool IsRefreshing { get; private set; }
 
     /// <summary>오류나 알림. 없으면 null.</summary>
@@ -308,16 +314,20 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             Day is null ? FetchedText(Oldest(Basic?.FetchedAt, Stat?.FetchedAt)) : "",
             Day is null ? DiagnosticItem.Evaluate(
                 Basic?.Value, Equipment?.Value, Symbols?.Value, HexaMatrix?.Value, ExpirationItems, TodayScheduler?.Value,
-                DiagnosticItem.Missing(Equipment?.Value, Pets?.Value, Cash?.Value, Symbols?.Value, HexaMatrix?.Value, TodayScheduler?.Value, hasSchedule: !IsManual),
-                countedAt) : null,
+                MissingNames, countedAt) : null,
             Day is null ? CharacterSummaryText.Make(basic, stat, Equipment?.Value, TodayScheduler?.Value) : null,
             Day is null ? Dps(stat) : null,
             DummyCommand,
             // 지난 날짜를 볼 때는 지금의 목표를 섞지 않는다.
             Day is null ? NextBoss.Find(BossTable.Current, CombatState.From(basic, stat, Equipment?.Value), Settings.PickedPotions, basic.Job) : null,
             ShowBossesCommand,
-            Ability?.Value.HuntingText)
+            Ability?.Value.HuntingText,
+            Day is null && access.Client is not null && MissingNames.Count is > 0 and var missing ? new RestButton(missing, FetchRestCommand) { IsFetching = isFetchingRest } : null)
         : EmptyGuide;
+
+    /// <summary>점검에 쓰는 자료 가운데 받지 않은 것.</summary>
+    private List<string> MissingNames =>
+        DiagnosticItem.Missing(Equipment?.Value, Pets?.Value, Cash?.Value, Symbols?.Value, HexaMatrix?.Value, TodayScheduler?.Value, hasSchedule: !IsManual);
 
     /// <summary>허수딜 기록이 있으면 지금 전투력에 맞춘 그 값, 없으면 실전 예상 DPS.</summary>
     private DpsLine? Dps(CharacterStat stat) =>
@@ -359,7 +369,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>탭이 그리는 값이 언제 받은 것인지. 같으면 화면도 같다.</summary>
     private object PageKey => ActivePage switch
     {
-        CharacterPage.Overview => (Day, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Symbols?.FetchedAt, HexaMatrix?.FetchedAt, (IsManual, TodayScheduler?.FetchedAt, Ability?.FetchedAt, ExpirationKey, Dummy, PotionKey)),
+        CharacterPage.Overview => (Day, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Symbols?.FetchedAt, HexaMatrix?.FetchedAt, (IsManual, TodayScheduler?.FetchedAt, Ability?.FetchedAt, ExpirationKey, Dummy, PotionKey, access.Client is null)),
         CharacterPage.Equipment => (Day, Equipment?.FetchedAt),
         CharacterPage.Skills => (object?)skillsFetchedAt.Newest ?? ActivePage,
         CharacterPage.Symbols => (object?)Symbols?.FetchedAt ?? ActivePage,
@@ -391,7 +401,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 ? new Guide("스킬을 불러오는 중")
                 : Skills is null ? Missing("아직 불러온 스킬이 없습니다") : new Guide("배운 스킬이 없습니다"),
         CharacterPage.Symbols => Symbols?.Value is { Symbols.Count: > 0 } symbols
-            ? new SymbolsModel(symbols)
+            ? ShowSymbols(symbols)
             : IsRefreshing
                 ? new Guide("심볼을 불러오는 중")
                 : Symbols is null ? Missing("아직 불러온 심볼이 없습니다") : new Guide("장착한 심볼이 없습니다"),
@@ -432,6 +442,39 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         if (equipmentModel is null) return equipmentModel = new EquipmentModel(gear);
         equipmentModel.Update(gear);
         return equipmentModel;
+    }
+
+    /// <summary>새 값이 와도 적던 칸이 남게 내용만 바꾼다.</summary>
+    private SymbolsPageModel ShowSymbols(SymbolEquipment symbols)
+    {
+        if (symbolsModel is null) return symbolsModel = new SymbolsPageModel(symbols, symbolDaily ?? SymbolDaily.Empty, daily => _ = SaveSymbolDailyAsync(daily));
+        symbolsModel.Update(symbols);
+        return symbolsModel;
+    }
+
+    /// <summary>저장소는 잇달아 부른 것을 부른 차례대로 쓰지 않을 때가 있다. 하나씩 저장해 마지막에 적은 것이 남게 한다.</summary>
+    private async Task SaveSymbolDailyAsync(SymbolDaily daily)
+    {
+        symbolDaily = daily;
+        if (isSavingDaily) return;
+        isSavingDaily = true;
+        try
+        {
+            do
+            {
+                daily = symbolDaily;
+                await store.SaveSymbolDailyAsync(ocid, daily);
+            }
+            while (daily != symbolDaily);
+        }
+        catch (Exception)
+        {
+            Notice = "하루에 얻는 수를 저장하지 못했습니다.";
+        }
+        finally
+        {
+            isSavingDaily = false;
+        }
     }
 
     /// <summary>새로 받아도 적어 둔 조각과 고른 목표가 남게 하나를 두고 내용만 바꾼다.</summary>
@@ -605,6 +648,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     {
         RefreshCommand.NotifyCanExecuteChanged();
         FetchUnionCommand.NotifyCanExecuteChanged();
+        FetchRestCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(PageContent));
     }
 
@@ -665,11 +709,14 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         return refresh(loader);
     };
 
-    /// <summary>오늘 받은 것이 없을 때 저절로 받는다. 비어 와도 이번 주에 받아 둔 것은 지우지 않는다.</summary>
-    private async Task<bool> RefreshScheduleAsync(SnapshotLoader loader)
+    /// <summary>오늘 받은 것이 없을 때 저절로 받는다.</summary>
+    private Task<bool> RefreshScheduleAsync(SnapshotLoader loader) => KeepWeekAsync(keepsContent => loader.RefreshStaleBossCutAsync(ocid, cancellation: closed, keepsContent: keepsContent));
+
+    /// <summary>일정이 비어 와도 이번 주에 받아 둔 것은 지우지 않는다.</summary>
+    private async Task<bool> KeepWeekAsync(Func<bool, Task<bool>> refresh)
     {
         var at = DateTimeOffset.UtcNow;
-        var fetched = await loader.RefreshStaleBossCutAsync(ocid, cancellation: closed, keepsContent: Scheduler is { } saved && WeeklyBossStatus.IsThisWeek(saved.FetchedAt, at));
+        var fetched = await refresh(Scheduler is { } saved && WeeklyBossStatus.IsThisWeek(saved.FetchedAt, at));
         if (await store.LatestAsync(CharacterResource.Scheduler, ocid) is { } kept && GameDate.Containing(kept.FetchedAt) < GameDate.Containing(at)) emptyScheduleAt = at;
         return fetched;
     }
@@ -698,6 +745,45 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(PageContent));
             }
         }
+    }
+
+    private bool CanFetchRest => !IsRefreshing && access.Client is not null;
+
+    /// <summary>점검에서 빠진 자료만 받는다. 받지 못한 것이 있으면 이름과 까닭을 적는다. 글은 웹과 같다.</summary>
+    [RelayCommand(CanExecute = nameof(CanFetchRest))]
+    private async Task FetchRestAsync()
+    {
+        ShowFetchingRest(true);
+        var mine = fetching;
+        IReadOnlyList<(string Name, Exception Error)> failures = [];
+        await FetchAsync(new PageData(() => ReadTogether([SymbolsRead, .. HexaReads, SchedulerRead, .. ExpirationReads]), () => true, async loader =>
+        {
+            failures = await SnapshotLoader.RefreshNamedAsync([.. MissingNames.Select(name => (name, (Func<Task>)(() => RefreshNamedAsync(loader, name))))]);
+            return true;
+        }), () => access.Client);
+        if (mine != fetching) return;
+        ShowFetchingRest(false);
+        IsRefreshing = fetching.Count > 0;
+        if (failures.Count > 0 && !closed.IsCancellationRequested) Notice = DiagnosticItem.FailureText(failures.Select(failure => (failure.Name, ErrorMessage.For(failure.Error))));
+    }
+
+    /// <param name="name">점검에 적는 이름(<see cref="DiagnosticItem.Missing"/>).</param>
+    private Task RefreshNamedAsync(SnapshotLoader loader, string name) => name switch
+    {
+        "장비" => loader.RefreshIfStaleAsync(CharacterResource.ItemEquipment, ocid, cancellation: closed),
+        "펫" => loader.RefreshIfStaleAsync(CharacterResource.PetEquipment, ocid, cancellation: closed),
+        "캐시" => loader.RefreshIfStaleAsync(CharacterResource.CashItemEquipment, ocid, cancellation: closed),
+        "심볼" => loader.RefreshIfStaleAsync(CharacterResource.SymbolEquipment, ocid, cancellation: closed),
+        "HEXA" => loader.RefreshIfStaleAsync(CharacterResource.HexaMatrix, ocid, cancellation: closed),
+        "오늘 일정" => Tried(loader => KeepWeekAsync(keepsContent => loader.RefreshStaleSchedulerAsync(ocid, cancellation: closed, keepsContent: keepsContent)))(loader),
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
+    };
+
+    /// <summary>개요를 새로 만들지 않고 버튼의 글만 바꾼다.</summary>
+    private void ShowFetchingRest(bool value)
+    {
+        isFetchingRest = value;
+        if (pages.TryGetValue(CharacterPage.Overview, out var kept) && kept.Content is OverviewModel { Rest: { } rest }) rest.IsFetching = value;
     }
 
     /// <summary>탭 하나가 쓰는 자료를 읽고, 모자란지 보고, 받는 방법.</summary>
@@ -747,7 +833,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         if (ClientOf(page) is null || !mine.Add(page)) return;
         await FetchAsync(data, () => ClientOf(page), isWanted);
         mine.Remove(page);
-        if (mine == fetching) IsRefreshing = fetching.Count > 0 || isFetchingUnion;
+        if (mine == fetching) IsRefreshing = fetching.Count > 0 || isFetchingUnion || isFetchingRest;
     }
 
     /// <param name="clientOf">차례가 왔을 때 부를 것. 그사이 키를 지웠을 수 있다.</param>
@@ -831,7 +917,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     public void Leave()
     {
         // 우리가 끊은 일정은 불러 본 것으로 치지 않는다. 그러지 않으면 돌아와도 15분 동안 옛 일정이 남는다.
-        if (fetching.Contains(CharacterPage.Scheduler)) scheduleTriedAt = default;
+        if (isFetchingRest || fetching.Contains(CharacterPage.Scheduler)) scheduleTriedAt = default;
         Dispose();
         StopSeeking();
         Day = null;
@@ -844,6 +930,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         closing = new();
         closed = closing.Token;
         (turn, fetching, isFetchingUnion) = (new(1, 1), [], false);
+        ShowFetchingRest(false);
         IsRefreshing = false;
         (Notice, RetryGuide, readError) = (null, null, null);
         growthModel?.Resume();
@@ -869,7 +956,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     private Task ReadSaved() => ReadTogether(SavedReads);
 
-    private Task ReadSymbols() => ReadTogether(SymbolsRead);
+    private Task ReadSymbols() => ReadTogether(Leniently(SymbolDailyRead), SymbolsRead);
 
     private Task ReadHexa() => ReadTogether(HexaReads);
 
@@ -887,6 +974,11 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     {
         var value = saved.Dummy();
         return () => Dummy = value;
+    };
+    private SavedRead SymbolDailyRead => saved =>
+    {
+        var value = saved.SymbolDaily();
+        return () => symbolDaily ??= value;
     };
     private SavedRead SymbolsRead => Read(CharacterResource.SymbolEquipment, value => Symbols = value);
     private SavedRead AbilityRead => Read(CharacterResource.Ability, value => Ability = value);
@@ -911,7 +1003,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private SavedRead[] ExpirationReads => [EquipmentRead, Read(CharacterResource.PetEquipment, value => Pets = value), Read(CharacterResource.CashItemEquipment, value => Cash = value)];
 
     /// <summary>개요에 곁들이는 자료와 나머지 탭의 자료.</summary>
-    private SavedRead[] RestReads => [SymbolsRead, .. HexaReads, .. LoadoutReads, .. UnionReads, SchedulerRead, .. ExpirationReads];
+    private SavedRead[] RestReads => [SymbolDailyRead, SymbolsRead, .. HexaReads, .. LoadoutReads, .. UnionReads, SchedulerRead, .. ExpirationReads];
 
     /// <summary>저장된 값 하나를 읽고, 그것을 보이는 일을 돌려준다. 읽기는 화면 밖 스레드에서, 보이기는 화면 스레드에서 한다.</summary>
     private delegate Action SavedRead(SnapshotStore.LatestReader saved);
@@ -1086,7 +1178,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     {
         if (growthModel is not null) return growthModel;
         if (Basic?.Value is not { } basic) return null;
-        growthModel = new GrowthModel(ocid, basic.CreatedOn, store, backfill, access);
+        growthModel = new GrowthModel(ocid, basic.CreatedOn, store, backfill, access) { OpenDay = date => _ = ShowDayAndSwitchAsync(date) };
         growthModel.PropertyChanged += (_, change) =>
         {
             if (change.PropertyName == nameof(GrowthModel.Error)) TellReadError(CharacterPage.Growth, growthModel.Error);

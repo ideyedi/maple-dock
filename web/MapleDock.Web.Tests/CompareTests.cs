@@ -128,5 +128,13 @@ public sealed class CompareTests(WebApplicationFactory<Program> factory) : Fragm
         foreach (var page in CharacterTabs.All.SelectMany(group => group.Pages)) Assert.Single(Regex.Matches(html, $" id=\"tab-{page.Page}\""));
     }
 
+    [Fact]
+    public async Task 비교의_닉네임_칸은_데스크톱과_같은_글을_적는다()
+    {
+        var script = await client.GetStringAsync("/compare.js", Cancellation);
+        Assert.Contains($"aria-label=\"{CharacterComparison.FindName}\"", script);
+        Assert.Contains($">{CharacterComparison.FindText}<", script);
+    }
+
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
 }

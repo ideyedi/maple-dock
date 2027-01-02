@@ -75,7 +75,9 @@ public sealed partial class SnapshotStore
     {
         // 계정의 캐릭터였으면 닉네임으로도 추가한 것으로 적는다.
         database.Execute("UPDATE character SET origin = 'both' WHERE ocid = $to AND origin = 'account' AND EXISTS (SELECT 1 FROM character WHERE ocid = $from)", ("$from", from), ("$to", to));
-        foreach (var table in new[] { "character", "hidden_character", "latest", "dummy_damage" })
+        // 허수딜의 앞의 것은 남기는 기록의 것만 둔다.
+        database.Execute("DELETE FROM previous_dummy WHERE ocid = CASE WHEN EXISTS (SELECT 1 FROM dummy_damage WHERE ocid = $to) THEN $from ELSE $to END", ("$from", from), ("$to", to));
+        foreach (var table in new[] { "character", "hidden_character", "latest", "dummy_damage", "previous_dummy", "symbol_daily" })
         {
             database.Execute($"UPDATE OR IGNORE {table} SET ocid = $to WHERE ocid = $from", ("$from", from), ("$to", to));
             database.Execute($"DELETE FROM {table} WHERE ocid = $from", ("$from", from));

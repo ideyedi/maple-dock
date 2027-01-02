@@ -1,5 +1,6 @@
 @using MapleDock.App.Overview
 @using MapleDock.Core.Bosses
+@using System.Text.Json
 @{
     var now = DateTimeOffset.UtcNow;
     var expirations = Gear is null && Pets is null && Cash is null ? null : ExpirationItem.Collect(Gear, Pets, Cash);
@@ -7,8 +8,8 @@
     var dps = IsPast || Stat is null ? null
         : Dummy is { } dummy ? DpsLine.Measured(dummy.Record, dummy.Day, Stat, Gear, dummy.Potions, GameDate.Containing(DateTimeOffset.UtcNow))
         : DpsLine.Expected(power);
-    var diagnostics = IsPast ? [] : DiagnosticItem.Evaluate(Basic, Gear, Symbols, HexaMatrix, expirations, Scheduler,
-        DiagnosticItem.Missing(Gear, Pets, Cash, Symbols, HexaMatrix, Scheduler, hasSchedule: !IsAdded), now);
+    var missing = DiagnosticItem.Missing(Gear, Pets, Cash, Symbols, HexaMatrix, Scheduler, hasSchedule: !IsAdded);
+    var diagnostics = IsPast ? [] : DiagnosticItem.Evaluate(Basic, Gear, Symbols, HexaMatrix, expirations, Scheduler, missing, now);
     var next = IsPast ? null : NextBoss.Find(BossTable.Current, CombatState.From(Basic, Stat, Gear), Potions, Basic.Job);
 }
 @* 만료 탭의 배지는 data-urgent 를 보고 character.js 가 바꾼다. *@
@@ -78,6 +79,11 @@
                                     @item.Title
                                 </h4>
                                 <p class="secondary">@item.Detail</p>
+                                @if (missing.Count > 0 && item == diagnostics[^1])
+                                {
+                                    @* 내 키가 있을 때만 보인다. 부를 것은 여기 적은 것에서만 골라, 누를 때의 수가 적힌 수를 넘지 않는다. *@
+                                    <button type="button" id="fetch-rest" class="number own-key" hidden data-rest="@JsonSerializer.Serialize(missing.ToDictionary(name => Calls[name]))" data-loading="@DiagnosticItem.FetchingText">@DiagnosticItem.FetchText(missing.Count)</button>
+                                }
                             </div>
                         }
                     </div>
@@ -89,6 +95,12 @@
 </div>
 
 @code {
+    /// <summary>점검에 쓰는 자료의 이름과 넥슨 응답의 이름.</summary>
+    private static readonly Dictionary<string, string> Calls = new()
+    {
+        ["장비"] = "item-equipment", ["펫"] = "pet-equipment", ["캐시"] = "cashitem-equipment", ["심볼"] = "symbol-equipment", ["HEXA"] = "hexamatrix", ["오늘 일정"] = "scheduler",
+    };
+
     [Parameter, EditorRequired]
     public required CharacterBasic Basic { get; set; }
 

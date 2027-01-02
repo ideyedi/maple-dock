@@ -80,6 +80,11 @@ public sealed class SymbolsHexaTests(WebApplicationFactory<Program> factory) : F
             new { symbol_name = "나", symbol_growth_count = 0, symbol_require_growth_count = 0 }));
         Assert.Equal(["46.67%", "100%"], Values(text, GaugeWidth));
         Assert.Contains("<span>성장 420 / 900</span><span>47%</span>", text);
+        // 며칠인지는 브라우저가 적는다.
+        Assert.Contains("<span>480개 남음</span><strong data-left=\"480\"></strong>", text);
+        Assert.Equal(["arcane"], Values(text, "data-daily=\"([^\"]*)\""));
+        // 구역마다 같은 칸이 있어 화면 읽기에는 구역도 알린다.
+        Assert.Contains("aria-label=\"아케인심볼 하나당 하루에 얻는 수\"", text);
         Assert.Contains("<span>최대 레벨</span><span></span>", text);
     }
 
@@ -93,6 +98,7 @@ public sealed class SymbolsHexaTests(WebApplicationFactory<Program> factory) : F
             new { symbol_name = "다", symbol_level = 11, symbol_growth_count = 1, symbol_require_growth_count = 2, symbol_other_effect_description = (string?)null });
         var text = await SymbolsPage(symbols);
         Assert.Contains("<span>성장 250 / 100</span><span class=\"ready\">지금 올릴 수 있음</span>", text);
+        Assert.Equal(["1"], Values(text, "data-left=\"([^\"]*)\""));
         Assert.Single(Values(text, "class=\"(ready)\""));
         Assert.Equal(["symbol-effect secondary", "symbol-effect "], Values(text, "<p class=\"(symbol-effect[^\"]*)\">성장 레벨"));
         Assert.Contains("성장 중인 심볼 2개 · 지금 올릴 수 있음 1개", (await Post("overview", Responses(("stat", Fixture("stat")), ("symbol-equipment", symbols)))).Text);

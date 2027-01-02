@@ -456,6 +456,38 @@ public class DummyModelTests : StoreTests
     }
 
     [AvaloniaFact]
+    public async Task 새로_재면_지난번과_견주고_같은_날_고쳐_적어도_지난번은_그대로다()
+    {
+        var screen = await OpenScreen();
+        await Receive(screen);
+        await screen.Store.SaveDummyAsync("a", Saved);
+        await screen.Show();
+        Assert.Null(screen.Model.ChangeText);
+        screen.Type("15조");
+        // 저장해야 그때의 전투력을 안다.
+        Assert.Null(screen.Model.ChangeText);
+        await screen.Save("15조");
+        var last = $"지난번({DummyDamageModel.DayText(Saved.Date, Today)})";
+        Assert.Equal($"{last}보다 +25.0%, 전투력은 +23.5%", screen.Model.ChangeText);
+        await screen.Save("18조");
+        Assert.Equal($"{last}보다 +50.0%, 전투력은 +23.5%", screen.Model.ChangeText);
+        Assert.Equal(Saved, (await screen.Store.DummyAsync("a"))!.Previous);
+
+        // 지우면 함께 지우고, 그대로 되살리면 함께 돌아온다.
+        await screen.Model.RemoveCommand.ExecuteAsync(null);
+        Assert.Null(screen.Model.ChangeText);
+        await screen.Save("18조");
+        Assert.Equal($"{last}보다 +50.0%, 전투력은 +23.5%", screen.Model.ChangeText);
+        await screen.Model.RemoveCommand.ExecuteAsync(null);
+        await screen.Save("19조");
+        Assert.Null((await screen.Store.DummyAsync("a"))!.Previous);
+        await screen.Store.SaveDummyAsync("b", Saved);
+        await screen.Pick("b");
+        await screen.Save("12조", "3분");
+        Assert.Equal($"{last}과는 측정 시간이 달라 견줄 수 없습니다.", screen.Model.ChangeText);
+    }
+
+    [AvaloniaFact]
     public async Task 저장소에_쓰지_못하면_알리고_기록은_그대로다()
     {
         var screen = await OpenScreen();

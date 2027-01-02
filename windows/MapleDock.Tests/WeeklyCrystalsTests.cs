@@ -44,6 +44,24 @@ public class WeeklyCrystalsTests
         Assert.Null(WeeklyBossStatus.From(null, default, Now).Crystals);
     }
 
+    /// <summary>값을 하나도 모르거나 남은 것이 없으면 0 이라고 하지 않는다.</summary>
+    [Theory]
+    [InlineData(320_000_000L, 0, "남은 값 3억 2000만"), InlineData(59_700_000L, 2, "남은 값 5970만, 2마리 빠짐"), InlineData(0L, 1, null), InlineData(0L, 0, null), InlineData(null, 0, null)]
+    public void 줄에는_남은_값을_적는다(long? left, int unknown, string? text) =>
+        Assert.Equal(text, (WeeklyBossStatus.From(null, default, Now) with { Crystals = new(1, 1, 0, left, unknown) }).LeftText);
+
+    [Fact]
+    public void 보스_칸에는_아는_값만_적고_무슨_값인지는_한_번_적는다()
+    {
+        var price = CrystalPrice.Current;
+        SchedulerEntry known = Boss("스우", "hard"), unknown = Boss("림보", "extreme");
+        Assert.Equal(("결정 4890만", null), (price.TextOf(known), price.TextOf(unknown)));
+        Assert.Equal("결정은 혼자 잡았을 때의 값입니다", price.NoteFor([unknown, known]));
+        Assert.Null(price.NoteFor([unknown]));
+
+        static SchedulerEntry Boss(string name, string difficulty) => BossTable.Schedule.Boss.Single(entry => entry.Name == name && entry.Difficulty == difficulty);
+    }
+
     [Fact]
     public void 결정의_값은_보스_표와_같은_이름으로_적혀_있다()
     {

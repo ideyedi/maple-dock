@@ -7,6 +7,7 @@ using MapleDock.App.Characters;
 using MapleDock.App.News;
 using MapleDock.App.Settings;
 using MapleDock.Core.Models;
+using MapleDock.Core.OpenApi;
 
 namespace MapleDock.Tests.App;
 
@@ -179,6 +180,89 @@ public class NewsModelTests : StoreTests
         Assert.Equal(3, Called(server).Count);
     }
 
+    [Fact]
+    public async Task 지난번에_연_뒤에_등록된_글을_켜_둔_동안_표시하고_다음에_켜면_없앤다()
+    {
+        var path = Path.Combine(Path.GetDirectoryName(File)!, "settings.json");
+        var now = new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.FromHours(9));
+        async Task<NewsModel> Start() => await Model(Server(), AppSettings.Load(path));
+        static (string?, string?) New(NewsModel model) => (model.Events!.NewText, model.Updates!.NewText);
+
+        // 처음 연 사람에게는 표시하지 않고, 켜 둔 동안 더 올라온 것부터 표시한다.
+        var model = await Start();
+        await model.LoadAsync(now);
+        Assert.Equal((null, null), New(model));
+        answers["notice-update"] = (200, Posts("update_notice", ("더 올라온 글", "2026-12-24T11:00+09:00"), ("시험 업데이트", "2026-12-17T10:00+09:00")));
+        await model.LoadAsync(now.AddMinutes(16));
+        Assert.Equal((null, "새 글 1"), New(model));
+
+        // 다음에 켜면 지난번의 표시는 없고 그 뒤의 것만 있다.
+        answers["notice-update"] = (200, Posts("update_notice", ("또 올라온 글", "2026-12-24T11:30+09:00"), ("더 올라온 글", "2026-12-24T11:00+09:00"), ("시험 업데이트", "2026-12-17T10:00+09:00")));
+        model = await Start();
+        await model.LoadAsync(now.AddHours(1));
+        Assert.Equal([true, false, false], model.Updates!.Rows.Select(row => row.IsNew));
+        // 다른 화면에 다녀와도 남고, 켜 둔 채 날이 바뀐 뒤에 열면 없어진다.
+        await model.LoadAsync(now.AddHours(1).AddMinutes(1));
+        Assert.Equal((null, "새 글 1"), New(model));
+        model.Recount(now.AddDays(1));
+        Assert.Equal((null, "새 글 1"), New(model));
+        await model.LoadAsync(now.AddDays(1));
+        Assert.Equal((null, null), New(model));
+    }
+
+    [Fact]
+    public async Task 받지_못했거나_비어_온_목록은_지난번에_본_것을_바꾸지_않는다()
+    {
+        var settings = new AppSettings();
+        var now = DateTimeOffset.UtcNow;
+        await (await Model(Server(), settings)).LoadAsync(now);
+        var saved = new Dictionary<string, DateTimeOffset>(settings.NewsSeen);
+        Assert.Equal(["notice-event", "notice-update"], saved.Keys);
+
+        answers["notice-event"] = (400, Stub.Error("OPENAPI00009"));
+        answers["notice-update"] = (200, """{"update_notice":[]}""");
+        await (await Model(Server(), settings)).LoadAsync(now);
+        Assert.Equal(saved, settings.NewsSeen);
+        // 글이 내려가 목록이 옛것뿐이어도 뒤로 가지 않는다.
+        answers["notice-update"] = (200, Posts("update_notice", ("옛 글", "2026-12-01T10:00+09:00")));
+        await (await Model(Server(), settings)).LoadAsync(now);
+        Assert.Equal(saved, settings.NewsSeen);
+    }
+
+    [Fact]
+    public async Task 키를_지우면_지난번에_본_것도_지우고_처음_연_것과_같다()
+    {
+        var settings = new AppSettings { NewsSeen = { ["notice-update"] = DateTimeOffset.UnixEpoch } };
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), Server(), settings);
+        await app.Access.LoadAsync();
+        var model = new NewsModel(app.Access, settings);
+        await model.LoadAsync();
+        Assert.Equal("새 글 1", model.Updates!.NewText);
+        await app.Access.DeleteKeyAsync();
+        Assert.Empty(settings.NewsSeen);
+        await app.Access.SaveAsync(ApiKey.Parse("dummy")!);
+        await model.LoadAsync();
+        Assert.Null(model.Updates!.NewText);
+    }
+
+    /// <summary>두지 않으면 줄의 첫 글자인 "새 글"을 숨어 있어도 모든 줄의 이름으로 읽는다.</summary>
+    [AvaloniaFact]
+    public async Task 화면_읽기는_줄을_제목으로_읽고_새_글이면_앞에_알린다()
+    {
+        answers["notice-update"] = (200, Posts("update_notice", ("더 올라온 글", "2026-12-24T11:00+09:00"), ("시험 업데이트", "2026-12-17T10:00+09:00")));
+        var model = await Model(Server(), new AppSettings { NewsSeen = { ["notice-update"] = new DateTimeOffset(2026, 12, 17, 10, 0, 0, TimeSpan.FromHours(9)) } });
+        await model.LoadAsync();
+        var window = new Window { Width = 1000, Height = 800, Content = new NewsView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["새 글 더 올라온 글", "시험 업데이트"], window.GetVisualDescendants().OfType<HyperlinkButton>()
+            .Where(row => row.DataContext is NoticeRow && model.Updates!.Rows.Contains(row.DataContext)).Select(AccessibleNameTests.Name));
+        window.Close();
+    }
+
+    private static string Posts(string list, params (string Title, string Date)[] posts) =>
+        System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object> { [list] = posts.Select(post => new { title = post.Title, date = post.Date }) });
+
     /// <summary>넥슨의 글만 눌러 열 수 있고, 좁으면 카드 둘이 세로로 쌓인다.</summary>
     [AvaloniaFact]
     public async Task 줄을_누르면_열_주소와_좁을_때의_배치()
@@ -208,11 +292,11 @@ public class NewsModelTests : StoreTests
 
     private StubTransport Server() => new(address => answers.TryGetValue(address.Resource(), out var answer) ? answer : App.Server.Answer(address));
 
-    private async Task<NewsModel> Model(StubTransport server)
+    private async Task<NewsModel> Model(StubTransport server, AppSettings? settings = null)
     {
         var app = new TestApp(Open(), new MemoryKeyStore("dummy"), server);
         await app.Access.LoadAsync();
-        return new NewsModel(app.Access);
+        return new NewsModel(app.Access, settings ?? new AppSettings());
     }
 
     private static List<string> Called(StubTransport server) =>

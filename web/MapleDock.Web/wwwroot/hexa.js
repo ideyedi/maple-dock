@@ -1,4 +1,4 @@
-// HEXA 탭의 목표 레벨과 가진 조각. 드는 수는 서버가 적어 둔 것(HexaPage.razor)을 더하기만 하고, 글은 데스크톱의 HexaGoal 과 같다.
+// HEXA 탭의 목표 레벨과 가진 조각, 세팅 탭의 하이퍼스탯 프리셋. 목표에 드는 수는 서버가 적어 둔 것(HexaPage.razor)을 더하기만 하고, 글은 데스크톱의 HexaGoal 과 같다.
 
 const number = value => value.toLocaleString("en-US");
 const amount = ([erda, fragments]) => `솔 에르다 ${number(erda)}, 조각 ${number(fragments)}`;
@@ -7,6 +7,25 @@ const amount = ([erda, fragments]) => `솔 에르다 ${number(erda)}, 조각 ${n
 const write = (slot, text) => {
     if (slot.textContent !== text) slot.textContent = text;
 };
+
+/** 세팅 탭의 하이퍼스탯. 누른 프리셋의 상승량을 보인다. 고르지 않았으면 서버가 그린 적용 중인 것 그대로다. */
+export function watchHyper(content, picks) {
+    const hyper = content.querySelector(".hyper"), buttons = [...hyper?.querySelectorAll("[data-hyper]") ?? []];
+    const choose = number => {
+        for (const button of buttons) button.ariaPressed = String(button.dataset.hyper === number);
+        for (const row of hyper.querySelectorAll("tr")) {
+            const cells = [...row.cells];
+            for (const cell of cells.slice(1, -1)) cell.classList.toggle("active", cells.indexOf(cell) === Number(number));
+            cells.at(-1).textContent = cells.at(-1).dataset[`increase-${number}`];
+        }
+    };
+    for (const button of buttons) {
+        // 배포 전부터 열려 있던 창에서는 눌러도 되지 않아 꺼서 보낸다.
+        button.disabled = false;
+        button.addEventListener("click", () => choose(picks.hyper = button.dataset.hyper));
+    }
+    if (hyper && picks.hyper) choose(picks.hyper);
+}
 
 /** 고른 목표와 적은 조각은 picks 에만 두어 저장하지 않는다. 다시 그려도 이어지고, 그사이 레벨이 닿은 목표는 풀린다. */
 export function watchCores(content, picks) {

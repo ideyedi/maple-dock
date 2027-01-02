@@ -104,6 +104,35 @@ public class CharacterModelTests : StoreTests
         return new CharacterModel("a", app.Access, store);
     }
 
+    [AvaloniaFact]
+    public async Task 심볼이_하루에_얻는_수는_캐릭터마다_저장한다()
+    {
+        var store = Open();
+        var model = await Shown();
+        model.Groups[0].Daily = "20";
+        Assert.Equal("약 24일", model.Groups[0].Cards[0].DaysText);
+        await Until(() => store.ReadLatestAsync("a", saved => saved.SymbolDaily()).Result.Arcane == "20");
+        Assert.Equal(("20", "약 24일"), ((await Shown()).Groups[0].Daily, (await Shown()).Groups[0].Cards[0].DaysText));
+
+        // 저장이 밀려 있을 때 빠르게 적어도 마지막에 적은 것이 남는다.
+        for (var round = 1000; round < 1100; round++)
+        {
+            var busy = store.ReadLatestAsync("a", _ => { Thread.Sleep(2); return 0; });
+            foreach (var text in new[] { "1", "12", "123", $"{round}" }) model.Groups[0].Daily = text;
+            await busy;
+            await Task.Delay(5, Cancellation);
+            await Until(() => store.ReadLatestAsync("a", saved => saved.SymbolDaily()).Result.Arcane == $"{round}");
+        }
+
+        async Task<SymbolsPageModel> Shown()
+        {
+            var model = await Model(Replying(name => name == "symbol-equipment" ? (200, """{"symbol":[{"symbol_name":"아케인심볼 : 가","symbol_growth_count":420,"symbol_require_growth_count":900}]}""") : null), store);
+            await model.OpenAsync();
+            await model.SelectPageCommand.ExecuteAsync(CharacterPage.Symbols);
+            return Assert.IsType<SymbolsPageModel>(model.PageContent);
+        }
+    }
+
     /// <summary>한 종류의 답을 붙잡아 두고, 그것을 받는 동안을 본다.</summary>
     private sealed class Held(string resource) : IDisposable
     {
@@ -482,7 +511,7 @@ public class CharacterModelTests : StoreTests
         Assert.Equal("다시 받기", guide.Action?.Text);
         isDown = false;
         guide.Action!.Command.Execute(null);
-        await Until(() => model.PageContent is SymbolsModel && !model.IsRefreshing);
+        await Until(() => model.PageContent is SymbolsPageModel && !model.IsRefreshing);
         Assert.Null(model.Notice);
     }
 
@@ -502,7 +531,7 @@ public class CharacterModelTests : StoreTests
         held.Release();
         await Task.WhenAll(opening, selecting);
         Assert.Equal(["basic", "stat", "item-equipment", "symbol-equipment"], Calls(server));
-        Assert.IsType<SymbolsModel>(model.PageContent);
+        Assert.IsType<SymbolsPageModel>(model.PageContent);
         Assert.False(model.IsRefreshing);
         Assert.Null(model.Notice);
     }
@@ -933,6 +962,103 @@ public class CharacterModelTests : StoreTests
         {
             if (resource.Name != missing) await store.SaveLatestAsync(Stub.Utf8("{}"), resource, "a", DateTimeOffset.UtcNow);
         }
+    }
+
+    private static RestButton? Rest(CharacterModel model) => Assert.IsType<OverviewModel>(model.PageContent).Diagnostics[^1].Rest;
+
+    [AvaloniaFact]
+    public async Task 점검에_빠진_자료만_적힌_수만큼_받고_각_탭은_다시_부르지_않는다()
+    {
+        var server = Replying();
+        var model = await Model(server, Open());
+        await model.OpenAsync();
+        Assert.Equal("나머지 받기 · 호출 5건", Rest(model)!.Text);
+        var opened = server.Requests.Count;
+        var (shown, button) = (model.PageContent, Rest(model)!);
+        var fetching = model.FetchRestCommand.ExecuteAsync(null);
+        // 받는 동안 글만 바뀌고 다시 누를 수 없다.
+        Assert.Same(shown, model.PageContent);
+        Assert.Equal("불러오는 중", button.Text);
+        Assert.False(model.FetchRestCommand.CanExecute(null) || model.RefreshCommand.CanExecute(null));
+        await fetching;
+        Assert.Equal(["pet-equipment", "cashitem-equipment", "symbol-equipment", "hexamatrix", "character-state"], Calls(server).Skip(opened));
+        Assert.Null(Rest(model));
+        Assert.Null(model.Notice);
+        Assert.DoesNotContain(Diagnostics(model), title => title.StartsWith("아직", StringComparison.Ordinal));
+        opened = server.Requests.Count;
+        foreach (var page in new[] { CharacterPage.Equipment, CharacterPage.Symbols, CharacterPage.Expiration, CharacterPage.Scheduler, CharacterPage.Hexa }) await model.SelectPageCommand.ExecuteAsync(page);
+        // HEXA 스탯은 점검에 쓰지 않아 HEXA 를 열 때 받는다.
+        Assert.Equal(["hexamatrix-stat"], Calls(server).Skip(opened));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(400, "OPENAPI00009", 5, "받지 못한 자료: 펫. 데이터가 아직 준비되지 않았습니다. 잠시 뒤 다시 시도해 주세요.", "나머지 받기 · 호출 1건")]
+    [InlineData(400, "OPENAPI00010", 1, "받지 못한 자료: 펫, 캐시, 심볼, HEXA, 오늘 일정. 넥슨 점검 중입니다.", "나머지 받기 · 호출 5건")]
+    [InlineData(400, "OPENAPI00005", 1, "받지 못한 자료: 펫, 캐시, 심볼, HEXA, 오늘 일정. API 키가 올바르지 않습니다. 설정에서 키를 확인해 주세요.", "나머지 받기 · 호출 5건")]
+    public async Task 하나를_받지_못해도_나머지를_받고_무엇을_왜_받지_못했는지_적는다(int status, string code, int calls, string notice, string left)
+    {
+        var server = Replying(name => name == "pet-equipment" ? (status, Stub.Error(code)) : null);
+        var model = await Model(server, Open());
+        await model.OpenAsync();
+        var opened = server.Requests.Count;
+        await model.FetchRestCommand.ExecuteAsync(null);
+        Assert.Equal((calls, notice, left), (server.Requests.Count - opened, model.Notice, Rest(model)!.Text));
+        Assert.False(model.IsRefreshing);
+    }
+
+    [AvaloniaFact]
+    public async Task 나머지를_받다가_다른_캐릭터로_가면_멈추고_돌아오면_남은_것을_받는다()
+    {
+        CharacterModel model = null!;
+        var isLeaving = true;
+        var server = Replying(name =>
+        {
+            if (name == "cashitem-equipment" && isLeaving) model.Leave();
+            return null;
+        });
+        model = await Model(server, Open());
+        await model.OpenAsync();
+        await model.FetchRestCommand.ExecuteAsync(null);
+        Assert.DoesNotContain("symbol-equipment", Calls(server));
+        isLeaving = false;
+        model.Return();
+        await model.OpenAsync();
+        Assert.Null(model.Notice);
+        Assert.Equal(("나머지 받기 · 호출 3건", true), (Rest(model)!.Text, model.FetchRestCommand.CanExecute(null)));
+        await model.FetchRestCommand.ExecuteAsync(null);
+        Assert.Null(Rest(model));
+        Assert.Single(Calls(server), name => name == "pet-equipment");
+    }
+
+    [AvaloniaFact]
+    public async Task 비어_온_일정은_이번_주에_받아_둔_것을_지우지_않고_살펴본_것으로_친다()
+    {
+        var store = Open();
+        var saved = GameDate.Containing(DateTimeOffset.UtcNow).BossWeekStart() == GameDate.Containing(DateTimeOffset.UtcNow) ? DateTimeOffset.UtcNow.AddDays(-8) : DateTimeOffset.UtcNow.AddDays(-1);
+        await store.SaveLatestAsync(Stub.Utf8(Boss), CharacterResource.Scheduler, "a", saved);
+        var model = await Model(Replying(), store);
+        await model.OpenAsync();
+        await model.FetchRestCommand.ExecuteAsync(null);
+        Assert.Null(Rest(model));
+        var isThisWeek = WeeklyBossStatus.IsThisWeek(saved, DateTimeOffset.UtcNow);
+        Assert.Equal(isThisWeek, (await store.LatestAsync(CharacterResource.Scheduler, "a"))!.Value.Boss.Count == 1);
+    }
+
+    [AvaloniaFact]
+    public async Task 지난_날짜를_보거나_내_키가_없으면_나머지_받기가_없다()
+    {
+        var store = Open();
+        var day = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
+        await store.SaveRecordAsync(Stub.Fixture("basic"), CharacterResource.Basic, "a", day);
+        await store.SaveRecordAsync(Stub.Fixture("stat"), CharacterResource.Stat, "a", day);
+        var model = await Model(Replying(), store);
+        await model.OpenAsync();
+        Assert.NotNull(Assert.IsType<OverviewModel>(model.PageContent).Rest);
+        await model.ShowDayAsync(day);
+        Assert.Null(Assert.IsType<OverviewModel>(model.PageContent).Rest);
+        await model.ShowDayAsync(null);
+        model.IsManual = true;
+        Assert.Equal("나머지 받기 · 호출 4건", Rest(model)!.Text);
     }
 
     [AvaloniaFact]

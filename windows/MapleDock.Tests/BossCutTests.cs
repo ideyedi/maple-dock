@@ -172,6 +172,39 @@ public class BossCutTests
         }
     }
 
+    [Fact]
+    public void 적은_방어율_무시면_부족이_풀리고_그보다_한_눈금_낮으면_풀리지_않는다()
+    {
+        var found = 0;
+        foreach (var boss in Table.Bosses)
+        foreach (var (arcane, authentic) in new[] { (1450, 800), (1000, 300), (700, 200), (200, 0) })
+        foreach (var owned in new[] { 0, 60, 85 })
+        {
+            var state = new CombatState(285, owned, arcane, authentic, 100_000_000);
+            if (BossCut.Lacking(boss, state) != BossLack.IgnoreDefence) continue;
+            if (BossCut.IgnoreNeeded(boss, state) is not { } needed)
+            {
+                Assert.NotNull(BossCut.Lacking(boss, state with { IgnoreDefence = 100 }));
+                continue;
+            }
+            found++;
+            Assert.True(needed > owned);
+            Assert.Null(BossCut.Lacking(boss, state with { IgnoreDefence = needed }));
+            Assert.NotNull(BossCut.Lacking(boss, state with { IgnoreDefence = needed - 0.1 }));
+        }
+        Assert.True(found > 50);
+    }
+
+    [Fact]
+    public void 페이즈가_여럿이면_가장_높은_방어율_무시를_적는다()
+    {
+        Boss boss = new("-", "-", 1, 1, [new(200, 300, 100, 400), new(200, 380, 100, 400), new(200, 300, 100, 480)], BossForce.Authentic);
+        Assert.Equal(83.4, BossCut.IgnoreNeeded(boss with { Phases = [boss.Phases[0] with { Force = 480 }] }, new(285, 0, 0, 480, 1)));
+        Assert.Equal(86.9, BossCut.IgnoreNeeded(boss with { Phases = [boss.Phases[0] with { Force = 480 }, boss.Phases[1] with { Force = 480 }] }, new(285, 0, 0, 480, 1)));
+        // 둘째는 방어율이 낮아도 포스 배율이 0.6 이라 더 높아야 한다. 1 - 3 × (1 - x) = 0.5 / 0.6
+        Assert.Equal(94.5, BossCut.IgnoreNeeded(boss with { Phases = [boss.Phases[1] with { Force = 440 }, boss.Phases[0] with { Force = 480 }] }, new(285, 0, 0, 440, 1)));
+    }
+
     /// <summary>필요 전투력의 식을 뒤집은 것이라, 필요 전투력의 DPS 를 제한 시간 내내 넣으면 보스의 HP 다.</summary>
     [Fact]
     public void 초당_데미지는_필요_전투력의_식과_맞는다()
@@ -283,7 +316,7 @@ public class BossCutTests
         Assert.Equal("내 도핑", cell.Rows.Single().Doping);
         Assert.True(cell.IsWorthTrying);
         Assert.Equal("갈림: 전투력은 되지만 실패할 수도 있습니다\n내 전투력 4억\n필요한 전투력 2.7억~3.3억 (내 도핑)\n"
-            + "노도핑: 방어율 무시가 모자라 데미지가 절반도 안 들어갑니다. 스킬에 붙은 방어율 무시는 빠져 있어 실제와 다를 수 있습니다", cell.Tip);
+            + "노도핑: 방어율 무시 86.9%부터 (지금\u00a085%). 지금은 데미지가 절반도 안 들어갑니다. 스킬에 붙은 방어율 무시는 빠져 있어 실제와 다를 수 있습니다", cell.Tip);
     }
 
     [Theory]

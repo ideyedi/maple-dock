@@ -122,7 +122,7 @@ internal sealed partial class KeyForm(ApiAccess access, string? error = null) : 
     {
         IsConfirmingDelete = false;
         DropUnchecked();
-        await Perform("키를 지우지 못했습니다.", access.DeleteKeyAsync);
+        await Perform("키를 지우지 못했습니다.", access.ForgetKeyAsync);
     }
 
     /// <param name="reason">마친 뒤에도 보일 까닭.</param>

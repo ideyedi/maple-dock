@@ -1,9 +1,43 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:growth="using:MapleDock.App.Growth"
              xmlns:history="using:MapleDock.App.History"
              xmlns:shared="using:MapleDock.App.Shared"
              x:Class="MapleDock.App.History.HistoryView"
              x:DataType="history:HistoryModel">
+  <UserControl.Resources>
+    <!-- 바뀐 것과 달라진 스탯의 줄. 날마다의 줄과 두 날 비교가 함께 쓴다. -->
+    <DataTemplate x:Key="Change" x:DataType="history:ChangeLineModel">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="14">
+        <TextBlock Classes="secondary slot" Text="{Binding Label}" />
+        <StackPanel Classes="gear" Spacing="3">
+          <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+          <ItemsControl ItemsSource="{Binding Details}" IsVisible="{Binding HasDetails}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="2" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Classes="secondary" FontSize="12" Text="{Binding}" TextWrapping="Wrap" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <TextBlock Grid.Column="2" Classes="number" Text="{Binding PowerText}" Foreground="{Binding PowerDelta, Converter={x:Static shared:ThemeBrushes.Change}}"
+                   IsVisible="{Binding HasPowerText}" />
+        <TextBlock Grid.Column="3" Classes="muted" Text="{Binding PresetText}" IsVisible="{Binding HasPresetText}" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="Stat" x:DataType="history:StatLineModel">
+      <StackPanel Width="250" Spacing="2">
+        <TextBlock Classes="secondary" FontSize="12" Text="{Binding Label}" />
+        <WrapPanel ItemSpacing="8">
+          <TextBlock Classes="number" Text="{Binding Text}" />
+          <TextBlock Classes="number" Text="{Binding ChangeText}" Foreground="{Binding Delta, Converter={x:Static shared:ThemeBrushes.Change}}" />
+        </WrapPanel>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
   <UserControl.Styles>
     <!-- 바뀐 장비 한 줄. 넓으면 부위 옆에, 좁으면(narrow 는 코드에서 폭을 보고 단다) 부위 아랫줄 전체에 이름을 쓴다. -->
     <Style Selector="TextBlock.slot">
@@ -27,7 +61,7 @@
     </Style>
     <Style Selector="history|HistoryView.narrow TextBlock.cause">
       <Setter Property="Grid.Column" Value="1" />
-      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="Grid.ColumnSpan" Value="3" />
       <Setter Property="Grid.Row" Value="1" />
     </Style>
   </UserControl.Styles>
@@ -36,7 +70,7 @@
     <ContentControl Content="{Binding EmptyGuide}" IsVisible="{Binding IsEmpty}" />
     <ContentControl Content="{x:Static shared:Guide.Rebuilding}" IsVisible="{Binding IsRebuilding}" />
 
-    <ScrollViewer IsVisible="{Binding HasRows}">
+    <ScrollViewer x:Name="Scroller" IsVisible="{Binding HasRows}">
       <StackPanel Margin="16" Spacing="12" shared:FocusKeeper.IsGroup="True">
         <!-- 가장 최근 날이 빠졌으면 그 하루만 받는다. 좁으면 버튼이 아랫줄로 넘어간다. -->
         <WrapPanel x:Name="Lacking" ItemSpacing="12" LineSpacing="8" IsVisible="{Binding LackingText, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -44,6 +78,16 @@
           <Button Content="{Binding ReceiveText}" Command="{Binding ReceiveCommand}" />
         </WrapPanel>
 
+        <ItemsControl x:Name="Ranges" ItemsSource="{Binding RangeTabs}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="growth:RangeTab">
+              <Button Classes="choice" Classes.selected="{Binding IsSelected}" Content="{Binding Title}" Tag="{Binding Range}" Click="OnSelectRange" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <shared:PresetChoiceView DataContext="{Binding Presets}" />
 
         <!-- 기록이 있는 기간에 전투력이 무엇 때문에 얼마나 달라졌는지. -->
@@ -86,17 +130,22 @@
             <StackPanel Spacing="8" IsVisible="{Binding Summary?.HasLargest}">
               <Border Height="1" Background="{StaticResource LineBrush}" />
               <TextBlock Classes="secondary" FontSize="12" Text="가장 크게 오른 날" />
-              <ItemsControl ItemsSource="{Binding Summary?.Largest}">
+              <!-- 누르면 그날의 줄로 간다. 글자는 카드의 다른 글자와 세로로 맞춘다. -->
+              <ItemsControl x:Name="Largest" ItemsSource="{Binding Summary?.Largest}" Margin="-12,-4,-12,0">
                 <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+                  <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="history:LargestGainModel">
-                    <Grid ColumnDefinitions="80,Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="14">
-                      <TextBlock Classes="secondary number" Text="{Binding DateText}" />
-                      <TextBlock Grid.Column="1" Classes="number" Text="{Binding ChangeText}" Foreground="{StaticResource GainBrush}" />
-                      <TextBlock Classes="cause" Text="{Binding CauseText}" ToolTip.Tip="{Binding CauseText}" TextTrimming="CharacterEllipsis" />
-                    </Grid>
+                    <Button Classes="ghost" Padding="12,5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Tag="{Binding Date}" Click="OnRevealDay"
+                            AutomationProperties.Name="{Binding AccessibleName}" ToolTip.Tip="{Binding CauseText}">
+                      <Grid ColumnDefinitions="80,Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="14">
+                        <TextBlock Classes="secondary number" Text="{Binding DateText}" />
+                        <TextBlock Grid.Column="1" Classes="number" Text="{Binding ChangeText}" Foreground="{StaticResource GainBrush}" />
+                        <TextBlock Classes="cause" Text="{Binding CauseText}" TextTrimming="CharacterEllipsis" />
+                        <shared:LineIcon Grid.Column="3" Data="{StaticResource ChevronRightIcon}" Width="16" Height="16" Foreground="{StaticResource SecondaryBrush}" VerticalAlignment="Center" />
+                      </Grid>
+                    </Button>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
@@ -113,16 +162,77 @@
           </StackPanel>
         </Border>
 
+        <TextBlock Classes="secondary" TextWrapping="Wrap" Text="{Binding NoGainText}" IsVisible="{Binding NoGainText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+        <Border x:Name="Comparison" Classes="panel" IsVisible="{Binding Comparison.CanCompare}">
+          <StackPanel Spacing="12" DataContext="{Binding Comparison}">
+            <ToggleButton x:Name="ComparisonToggle" Classes="disclosure" IsChecked="{Binding IsOpen}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <shared:LineIcon Data="{StaticResource ChevronRightIcon}" Width="14" Height="14" VerticalAlignment="Center" />
+                <TextBlock Text="{x:Static history:DayComparisonModel.Title}" Foreground="{StaticResource PrimaryBrush}" VerticalAlignment="Center" />
+              </StackPanel>
+            </ToggleButton>
+            <StackPanel Spacing="12" IsVisible="{Binding IsOpen}">
+              <WrapPanel ItemSpacing="12" LineSpacing="8">
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="secondary" FontSize="12" Text="{x:Static history:DayComparisonModel.StartLabel}" />
+                  <ComboBox x:Name="StartBox" AutomationProperties.Name="{x:Static history:DayComparisonModel.StartLabel}" ItemsSource="{Binding Days}" SelectedItem="{Binding Start}"
+                            DisplayMemberBinding="{Binding Text, x:DataType=history:DayChoice}" Width="220" />
+                </StackPanel>
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="secondary" FontSize="12" Text="{x:Static history:DayComparisonModel.EndLabel}" />
+                  <ComboBox x:Name="EndBox" AutomationProperties.Name="{x:Static history:DayComparisonModel.EndLabel}" ItemsSource="{Binding Days}" SelectedItem="{Binding End}"
+                            DisplayMemberBinding="{Binding Text, x:DataType=history:DayChoice}" Width="220" />
+                </StackPanel>
+              </WrapPanel>
+              <TextBlock Classes="secondary" Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                         IsVisible="{Binding StatusText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <ContentControl Content="{Binding Result}" IsVisible="{Binding Result, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate x:DataType="history:DayComparisonModel">
+                    <StackPanel Spacing="12">
+                      <TextBlock Classes="number" FontWeight="SemiBold" Text="{Binding PeriodText}" />
+                      <ItemsControl ItemsSource="{Binding Changes}" ItemTemplate="{StaticResource Change}" IsVisible="{Binding !!Changes.Count}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                      </ItemsControl>
+                      <TextBlock Classes="secondary" Text="{Binding SameText}" IsVisible="{Binding HasSameText}" />
+                      <StackPanel Spacing="12" IsVisible="{Binding HasStats}">
+                        <TextBlock Classes="secondary" Text="{Binding StatsTitle}" />
+                        <ItemsControl ItemsSource="{Binding Stats}" ItemTemplate="{StaticResource Stat}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel ItemSpacing="24" LineSpacing="10" /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock Classes="muted" FontSize="12" Text="{x:Static history:DayRowModel.StatsNote}" TextWrapping="Wrap" />
+                      </StackPanel>
+                      <ItemsControl ItemsSource="{Binding Notes}" IsVisible="{Binding !!Notes.Count}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String"><TextBlock Classes="muted" FontSize="12" Text="{Binding}" TextWrapping="Wrap" /></DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="secondary number" Text="{Binding CountText}" VerticalAlignment="Center" />
           <CheckBox x:Name="ChangedOnly" Grid.Column="1" Content="달라진 날만 보기" IsChecked="{Binding ChangedOnly}" />
         </Grid>
 
-        <TextBlock Classes="secondary" Text="달라진 날이 없습니다." HorizontalAlignment="Center" Margin="0,40"
+        <TextBlock Classes="secondary" Text="{Binding FilteredEmptyText}" HorizontalAlignment="Center" Margin="0,40"
                    IsVisible="{Binding IsFilteredEmpty}" />
 
         <Border Classes="panel" Padding="0" IsVisible="{Binding !IsFilteredEmpty}">
-          <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl x:Name="Days" ItemsSource="{Binding Rows}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
@@ -151,33 +261,10 @@
                       <TextBlock Grid.Column="1" Classes="number" Text="{Binding PresetChange}" />
                     </Grid>
 
-                    <ItemsControl ItemsSource="{Binding Changes}">
+                    <ItemsControl ItemsSource="{Binding Changes}" ItemTemplate="{StaticResource Change}">
                       <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
                       </ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="history:ChangeLineModel">
-                          <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="14">
-                            <TextBlock Classes="secondary slot" Text="{Binding Label}" />
-                            <StackPanel Classes="gear" Spacing="3">
-                              <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
-                              <ItemsControl ItemsSource="{Binding Details}" IsVisible="{Binding HasDetails}">
-                                <ItemsControl.ItemsPanel>
-                                  <ItemsPanelTemplate><StackPanel Spacing="2" /></ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                  <DataTemplate x:DataType="x:String">
-                                    <TextBlock Classes="secondary" FontSize="12" Text="{Binding}" TextWrapping="Wrap" />
-                                  </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                              </ItemsControl>
-                            </StackPanel>
-                            <TextBlock Grid.Column="2" Classes="number" Text="{Binding PowerText}" Foreground="{Binding PowerDelta, Converter={x:Static shared:ThemeBrushes.Change}}"
-                                       IsVisible="{Binding HasPowerText}" />
-                            <TextBlock Grid.Column="3" Classes="muted" Text="{Binding PresetText}" IsVisible="{Binding HasPresetText}" />
-                          </Grid>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
                     <!-- 여러 줄이라 접어 두고, 누르면 펼친다. -->
@@ -189,21 +276,10 @@
                         </StackPanel>
                       </ToggleButton>
                       <StackPanel Spacing="8" IsVisible="{Binding #StatsToggle.IsChecked}">
-                        <ItemsControl ItemsSource="{Binding Stats}">
+                        <ItemsControl ItemsSource="{Binding Stats}" ItemTemplate="{StaticResource Stat}">
                           <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><WrapPanel ItemSpacing="24" LineSpacing="10" /></ItemsPanelTemplate>
                           </ItemsControl.ItemsPanel>
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="history:StatLineModel">
-                              <StackPanel Width="250" Spacing="2">
-                                <TextBlock Classes="secondary" FontSize="12" Text="{Binding Label}" />
-                                <WrapPanel ItemSpacing="8">
-                                  <TextBlock Classes="number" Text="{Binding Text}" />
-                                  <TextBlock Classes="number" Text="{Binding ChangeText}" Foreground="{Binding Delta, Converter={x:Static shared:ThemeBrushes.Change}}" />
-                                </WrapPanel>
-                              </StackPanel>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <TextBlock Classes="muted" FontSize="12" Text="{x:Static history:DayRowModel.StatsNote}" TextWrapping="Wrap" />
                       </StackPanel>

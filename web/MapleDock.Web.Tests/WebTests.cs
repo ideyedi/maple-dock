@@ -148,7 +148,14 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
             var text = await Overview(received.Where(item => item != missing));
             Assert.Contains("받은 자료에서는 특이 사항 없음", text);
             Assert.Contains($"아직 받지 않은 자료: {name}<", text);
+            // 적은 수와 부를 것이 같다. 내 키가 있을 때만 보인다.
+            Assert.Contains("class=\"number own-key\"", text);
+            Assert.Equal([$$"""{"{{missing.Name}}":"{{name}}"}"""], Values(text, "data-rest=\"({[^}]*})\"").Select(Regex.Unescape));
+            Assert.Contains(">나머지 받기 · 호출 1건<", text);
         }
+        Assert.Contains(">나머지 받기 · 호출 6건<", await Overview([]));
+        Assert.DoesNotContain("fetch-rest", await Overview(received));
+        Assert.DoesNotContain("fetch-rest", (await Post("overview", Responses(("stat", Fixture("stat")), ("is-past", "true")))).Text);
         // 닉네임으로 추가한 캐릭터에는 일정이 오지 않는다.
         Assert.Contains("모두 살펴봤습니다", await Overview([.. received.Where(item => item.Name != "scheduler"), ("is-added", "true")]));
     }
@@ -249,6 +256,20 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.Contains("class=\"grade \">에디셔널 잠재능력 모르는등급<", text);
         Assert.DoesNotContain("exceptional", text);
         Assert.Contains("기간 만료", await Equipment(Gear(1, [("무기", "가", ",\"date_expire\":\"expired\"")])));
+    }
+
+    [Fact]
+    public async Task 잠재능력은_옵션_합계와_따로_더한다()
+    {
+        const string rest = ",\"potential_option_grade\":\"레전드리\",\"potential_option_1\":\"INT +12%\",\"potential_option_2\":\"LUK +9%\"";
+        var gear = Gear(1, [("모자", "가", rest + ",\"item_total_option\":{\"int\":\"5\"}")], [("모자", "나", rest.Replace("LUK +9%", "스킬 재사용 대기시간 -1초"))], [("모자", "다", rest.Replace("LUK +9%", "데미지 9% 증가"))]);
+        var text = await Equipment(gear.Replace("{\"preset_no\"", "{\"character_class\":\"비숍\",\"preset_no\""));
+        Assert.Contains("<h3>주요 옵션 합계<span class=\"secondary\">잠재능력 제외</span></h3>", text);
+        Assert.Contains("<h3>잠재능력 합계<span class=\"secondary\">에디셔널, 소울 포함</span></h3>", text);
+        Assert.Equal(["INT +5", "INT +12%", "INT +0 (-5)", "INT +12%", "재사용 대기시간 -1초 (-1초)", "INT +0 (-5)", "INT +12%"],
+            Values(text, "<div class=\"total\">((?s:.*?))</div>").Select(row => Regex.Replace(Regex.Replace(row, "<[^>]*>", " "), @"\s+", " ").Trim()));
+        Assert.Equal(["(-1초)"], Values(text, "<span class=\"more\">([^<]*)<"));
+        Assert.Equal(["읽지 못한 줄 1개는 빠졌습니다."], Values(text, "<p class=\"missed secondary\">([^<]*)<"));
     }
 
     [Fact]
@@ -545,7 +566,9 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.Matches("^<section[^>]* hidden", screen);
         var texts = Values(Fixture("EnhancementView.axaml"), " (?:Text|Content)=\"([^\"{]+)\"");
         Assert.NotEmpty(texts);
-        Assert.All(texts, text => Assert.Contains(text, screen));
+        // 하루만 보는 줄은 첫 화면이 커지지 않게 모듈이 만든다.
+        var script = await client.GetStringAsync("/enhancement.js", Cancellation);
+        Assert.All(texts, text => Assert.Contains(text, text == "기간 전체로" ? script : screen));
     }
 
     /// <summary>키 없이 쓰는 도구는 넥슨을 부르지 않는 것뿐이다. 도구를 더할 때 잘못 붙이면 여기서 드러난다.</summary>

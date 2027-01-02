@@ -29,7 +29,7 @@
     <DataTemplate DataType="overview:OverviewModel"><overview:OverviewView /></DataTemplate>
     <DataTemplate DataType="equipment:EquipmentModel"><equipment:EquipmentView /></DataTemplate>
     <DataTemplate DataType="skills:SkillsModel"><skills:SkillsView /></DataTemplate>
-    <DataTemplate DataType="hexa:SymbolsModel"><hexa:SymbolsView /></DataTemplate>
+    <DataTemplate DataType="hexa:SymbolsPageModel"><hexa:SymbolsView /></DataTemplate>
     <DataTemplate DataType="hexa:HexaModel"><hexa:HexaView /></DataTemplate>
     <DataTemplate DataType="hexa:LoadoutModel"><hexa:LoadoutView /></DataTemplate>
     <DataTemplate DataType="hexa:ExpirationModel"><hexa:ExpirationView /></DataTemplate>

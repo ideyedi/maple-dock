@@ -12,6 +12,10 @@
             {
                 <span>@Status.RemainingText</span>
             }
+            @if (Status.LeftText is not null)
+            {
+                <span class="weekly-value secondary number">@Status.LeftText</span>
+            }
             @if (Status.Note is not null)
             {
                 <span class="secondary">@Status.Note</span>

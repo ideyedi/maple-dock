@@ -53,6 +53,11 @@ public class ScreenCaptures : StoreTests
         app.Main.Selected = app.Row("시험하나");
         var model = (CharacterModel)app.Main.Detail!;
         await Wait(() => model.Overview is OverviewModel && !model.IsRefreshing);
+        // 점검은 맨 아래에 있다.
+        window.Height = 1500;
+        await Settle();
+        Save(window, folder, "1-rest");
+        window.Height = height;
         await SavePages(window, folder, model, "1");
         await SaveTall("1");
         await SaveUnion("1");
@@ -209,6 +214,9 @@ public class ScreenCaptures : StoreTests
         app.Main.Selected = app.PageRow(Destination.Enhancement);
         await ((EnhancementModel)app.Main.Detail!).SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Quarter);
         await SaveBoth("5-enhancement-partial");
+        await ((EnhancementModel)app.Main.Detail!).SelectDayCommand.ExecuteAsync(GameDate.LatestRecorded(DateTimeOffset.UtcNow).AddDays(-1));
+        await SaveBoth("5-enhancement-day");
+        await ((EnhancementModel)app.Main.Detail!).SelectDayCommand.ExecuteAsync(null);
         // 소울 잠재능력을 받은 날만 적어 숫자의 설명이 길다.
         var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
         await Loader(Server.Fixtures(), store, perDay: 1000).LoadEnhancementsAsync(await store.EnhancementPlanAsync(app.Access.Account!, last.AddDays(-20), last));
@@ -333,6 +341,9 @@ public class ScreenCaptures : StoreTests
         await Capture("growth", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), CharacterPage.Growth);
         var noEvents = new StubTransport(address => address.Resource() == "notice-event" ? (400, Stub.Error("OPENAPI00009")) : Server.Answer(address));
         await Capture("news", new TestApp(Open(), new MemoryKeyStore("dummy"), noEvents), destination: Destination.News);
+        // 지난번에 연 뒤에 올라온 글이 있다.
+        var seen = new AppSettings { NewsSeen = new[] { "notice-event", "notice-update" }.ToDictionary(name => name, _ => DateTimeOffset.UtcNow.AddDays(-3)) };
+        await Capture("news-new", new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(address => Sample(address) is { } json ? (200, json) : Server.Answer(address)), seen), destination: Destination.News);
         await Capture("news-key", new TestApp(Open(), new MemoryKeyStore(null), noCharacter), destination: Destination.News);
         await Capture("enhancement", new TestApp(Open(), new MemoryKeyStore("dummy"), Server.Fixtures()), destination: Destination.Enhancement);
         await Capture("enhancement-key", new TestApp(Open(), new MemoryKeyStore(null), noCharacter), destination: Destination.Enhancement);

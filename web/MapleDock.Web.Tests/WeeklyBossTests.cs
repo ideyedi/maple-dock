@@ -67,6 +67,12 @@ public class WeeklyBossTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.Equal(
             characters.Select(character => character.GetProperty("row").GetString()),
             html.Split("<li ")[1..].Select(row => Values(row, "data-crystals=\"([^\"]*)\"").SingleOrDefault()));
+        foreach (var (character, row) in characters.Zip(html.Split("<li ")[1..]))
+        {
+            var counts = character.GetProperty("row").GetString()?.Split(' ');
+            var left = counts is { Length: > 3 } && counts[3] != "0" ? long.Parse(counts[3]).ToKoreanGrouped() : null;
+            Assert.Equal(left is null ? [] : [$"남은 값 {left}{(counts![4] == "0" ? "" : $", {counts[4]}마리 빠짐")}"], Values(row, "weekly-value secondary number\">([^<]*)<"));
+        }
         // 지난주의 것은 적지 않는다.
         (_, html) = await Post("weekly-boss", Body(Schedule("2026-12-23T14:59:00Z", Remaining)));
         Assert.DoesNotContain("data-crystals", html);

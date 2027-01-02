@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MapleDock.App.Growth;
@@ -615,7 +617,7 @@ public class HistoryModelTests : StoreTests
         int Shown() => window.GetVisualDescendants().OfType<TextBlock>().Count(text => text.Text == DayRowModel.StatsNote && text.IsEffectivelyVisible);
 
         Assert.Equal(0, Shown());
-        window.GetVisualDescendants().OfType<ToggleButton>().First(button => button.Classes.Contains("disclosure")).IsChecked = true;
+        window.GetVisualDescendants().OfType<ToggleButton>().First(button => button.Name == "StatsToggle").IsChecked = true;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(1, Shown());
         model.ShowMoreCommand.Execute(null);
@@ -635,7 +637,7 @@ public class HistoryModelTests : StoreTests
         var window = new Window { Width = 1000, Height = 900, Content = new HistoryView { DataContext = model } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        List<Button> Buttons() => [.. window.GetVisualDescendants().OfType<Button>().Where(button => button.Tag is GameDate)];
+        List<Button> Buttons() => [.. window.GetVisualDescendants().OfType<Button>().Where(button => button is { Tag: GameDate, Content: "이날 보기" })];
         var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().First();
         var before = Buttons();
         before[30].Focus();
@@ -655,6 +657,155 @@ public class HistoryModelTests : StoreTests
         }
         Assert.False(model.HasMore);
         window.Close();
+    }
+
+    [Fact]
+    public async Task 기간을_고르면_모든_날로_견준_뒤에_자른다()
+    {
+        var store = Open();
+        var (last, now) = Latest();
+        async Task Save(int daysAgo, int preset, int power)
+        {
+            await store.SaveRecordAsync(Stub.Utf8("""{"character_level":199,"character_exp_rate":"10.000"}"""), CharacterResource.Basic, "a", last.AddDays(-daysAgo));
+            await store.SaveRecordAsync(Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{power}}"}]}"""), CharacterResource.Stat, "a", last.AddDays(-daysAgo));
+            await store.SaveRecordAsync(Stub.Utf8($$"""{"preset_no":{{preset}},"item_equipment":[]}"""), CharacterResource.ItemEquipment, "a", last.AddDays(-daysAgo));
+        }
+        await Save(120, 2, 900);
+        await Save(50, 2, 900);
+        await Save(30, 1, 1100);
+        await Save(29, 1, 1600);
+        await Save(0, 1, 1600);
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync(now);
+        Assert.Equal([("30일", false), ("90일", false), ("1년", false), ("전체", true)], model.RangeTabs.Select(tab => (tab.Title, tab.IsSelected)));
+        Assert.Equal("기록 5일 중 달라진 날 2일", model.CountText);
+
+        // 첫날의 변화도 기간 앞의 기록과 견준 그대로다.
+        model.SelectRangeCommand.Execute(HistoryRange.Month);
+        Assert.Equal("기록 2일 중 달라진 날 1일", model.CountText);
+        var total = Assert.Single(model.Summary!.Totals);
+        // 기간에 프리셋이 하나만 들어도, 둘을 쓰는 캐릭터면 어느 것의 합계인지 적는다.
+        Assert.Equal(("프리셋 1 합계", "+500"), (total.Caption, total.TotalText));
+        Assert.Null(model.NoGainText);
+
+        model.Presets.SelectCommand.Execute(2);
+        Assert.Equal((true, "이 기간에는 기록이 없습니다.", "기록 0일 중 달라진 날 0일"), (model.IsFilteredEmpty, model.FilteredEmptyText, model.CountText));
+        Assert.Null(model.NoGainText);
+        model.SelectRangeCommand.Execute(HistoryRange.Quarter);
+        Assert.Equal((false, 1, "이 기간에는 같은 프리셋에서 달라진 전투력이 없습니다."), (model.IsFilteredEmpty, model.Rows!.Count, model.NoGainText));
+        model.ChangedOnly = true;
+        Assert.Equal("달라진 날이 없습니다.", model.FilteredEmptyText);
+        model.SelectRangeCommand.Execute(HistoryRange.All);
+        Assert.Null(model.NoGainText);
+        // 모든 날이 드는 기간은 전체와 같다. 웹도 전체의 것을 함께 쓴다.
+        model.ChangedOnly = false;
+        model.SelectRangeCommand.Execute(HistoryRange.Year);
+        Assert.Equal((2, null), (model.Rows!.Count, model.NoGainText));
+    }
+
+    [AvaloniaFact]
+    public async Task 가장_크게_오른_날을_누르면_그_줄까지_펼치고_초점을_옮긴다()
+    {
+        var store = Open();
+        // 첫날 다음 날이 가장 크게 올랐다.
+        for (var day = 0; day < HistoryModel.PageSize * 2; day++) await SaveStats(store, day, 1, (day == 0 ? 1000 : 9000) + day, Stat("STR", $"{day}"));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync();
+        var window = new Window { Width = 1000, Height = 900, Content = new HistoryView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var date = First.AddDays(1);
+        List<Button> Buttons() => [.. window.GetVisualDescendants().OfType<Button>().Where(button => Equals(button.Tag, date))];
+        var gain = Assert.Single(Buttons());
+        Assert.Equal($"{date.ShortText()} +8001 (+800.1%) 그 밖의 변화", AutomationProperties.GetName(gain));
+
+        gain.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(HistoryModel.PageSize * 2 - 1, model.Rows!.Count);
+        Assert.Equal("이전 기록 더 보기 (1일 남음)", model.MoreText);
+        var row = Buttons()[1];
+        Assert.True(row.IsFocused);
+        Assert.InRange(row.TranslatePoint(default, window)!.Value.Y, 0, 850);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task 두_날_비교는_펼쳐야_견주고_다시_읽어도_고른_날이_남는다()
+    {
+        var store = Open();
+        for (var day = 0; day < 40; day++) await SaveStats(store, day, 1, 1000 + day, Stat("STR", $"{day}"));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync();
+        var comparison = model.Comparison;
+        var window = new Window { Width = 1000, Height = 900, Content = new HistoryView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(comparison.CanCompare);
+        Assert.Null(comparison.Result);
+        ComboBox Box(string name) => window.GetVisualDescendants().OfType<ComboBox>().Single(box => AutomationProperties.GetName(box) == name);
+        async Task<string?> Compared()
+        {
+            await comparison.Comparing;
+            Dispatcher.UIThread.RunJobs();
+            return comparison.Result?.PeriodText;
+        }
+
+        window.GetVisualDescendants().OfType<ToggleButton>().Single(button => button.Name == "ComparisonToggle").IsChecked = true;
+        Assert.Equal("26.10.10 → 26.11.9", await Compared());
+        Assert.Equal(("+30 (+3.0%)", "9 → 39"), (comparison.Result!.Changes[0].PowerText, comparison.Result.Stats[0].Text));
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "26.10.10 → 26.11.9" && text.IsEffectivelyVisible);
+
+        // 시작이 늦어도 이른 날부터 견준다.
+        Box("시작 날").SelectedIndex = 0;
+        Assert.Null(await Compared());
+        Assert.Equal("서로 다른 두 날을 골라 주세요.", comparison.StatusText);
+        Box("끝 날").SelectedIndex = 1;
+        Assert.Equal("26.11.8 → 26.11.9", await Compared());
+        Assert.Null(comparison.StatusText);
+
+        // 새 날이 생겨 목록이 바뀌어도 고른 날을 지키고 값은 새로 견준다.
+        await SaveStats(store, 40, 1, 2000, Stat("STR", "99"));
+        await SaveStats(store, 39, 1, 1500, Stat("STR", "39"));
+        await model.LoadAsync();
+        Assert.Equal("26.11.8 → 26.11.9", await Compared());
+        Assert.Equal((1, 2, 41), (Box("시작 날").SelectedIndex, Box("끝 날").SelectedIndex, comparison.Days.Count));
+        Assert.Equal("1038 → 1500", comparison.Result!.Changes[0].Title);
+        window.Close();
+    }
+
+    [Fact]
+    public async Task 두_날_비교에서_고르지_않은_날은_기록이_늘면_새_처음_값이_된다()
+    {
+        var store = Open();
+        for (var day = 38; day < 40; day++) await SaveStats(store, day, 1, 1000 + day, "");
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync();
+        var comparison = model.Comparison;
+        // 펼치기 전에 앞의 날과 새 날을 받았다.
+        for (var day = 0; day <= 40; day++) await SaveStats(store, day, 1, 1000 + day, "");
+        await model.LoadAsync();
+        Assert.Equal((First.AddDays(10), First.AddDays(40)), (comparison.Start!.Date, comparison.End!.Date));
+
+        // 시작만 골랐으면 끝만 옮긴다.
+        comparison.Start = comparison.Days.Single(day => day.Date == First.AddDays(20));
+        await SaveStats(store, 41, 1, 1041, "");
+        await model.LoadAsync();
+        Assert.Equal((First.AddDays(20), First.AddDays(41)), (comparison.Start!.Date, comparison.End!.Date));
+    }
+
+    [Fact]
+    public async Task 기록이_하루뿐이면_두_날_비교를_두지_않는다()
+    {
+        var store = Open();
+        await Save(store, 260, (1, 1000));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync();
+        Assert.False(model.Comparison.CanCompare);
     }
 
     [Fact]

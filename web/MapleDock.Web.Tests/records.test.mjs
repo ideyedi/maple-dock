@@ -88,7 +88,7 @@ test("쓰는 값만 넥슨의 이름 그대로 남긴다", () => {
 });
 
 test("없는 값은 0 이 아니라 null 로 남아, 받은 것과 받지 않은 것이 갈린다", () => {
-    assert.deepEqual(shrink("basic", "{}"), { character_level: null, character_exp_rate: null });
+    assert.deepEqual(shrink("basic", "{}"), { character_level: null, character_exp_rate: null, character_exp: null });
     assert.deepEqual(shrink("symbol-equipment", '{"symbol":null}'), { symbol: null });
     assert.deepEqual(shrink("hexamatrix", '{"character_hexa_core_equipment":[{"hexa_core_name":"가"},null]}'), { character_hexa_core_equipment: [{ hexa_core_name: "가", hexa_core_level: null }] });
     assert.deepEqual(shrink("stat", '{"final_stat":["전투력"]}'), { final_stat: null, stats: null });
@@ -97,7 +97,7 @@ test("없는 값은 0 이 아니라 null 로 남아, 받은 것과 받지 않은
 test("성장 조각에는 장비와 이름표, 전투력 밖의 스탯을 보내지 않는다", () => {
     const sent = JSON.parse(growthOf([{ label: LABEL, date: "2026-12-20", received: 1, ...row, symbol: null, character_hexa_core_equipment: undefined }, { label: LABEL, date: "2026-12-01", received: 1, absent: true }]));
     assert.deepEqual(sent, [
-        { date: "2026-12-20", character_level: 271, character_exp_rate: "45.678", final_stat: [{ stat_name: "전투력", stat_value: "123456789" }], preset_no: 2, details: ["symbol-equipment", "hexamatrix", "hexamatrix-stat"] },
+        { date: "2026-12-20", character_level: 271, character_exp_rate: "45.678", character_exp: 1234567, final_stat: [{ stat_name: "전투력", stat_value: "123456789" }], preset_no: 2, details: ["symbol-equipment", "hexamatrix", "hexamatrix-stat"] },
         { date: "2026-12-01", details: [], absent: true },
     ]);
     const { symbol, character_hexa_stat_core, ...partly } = row;

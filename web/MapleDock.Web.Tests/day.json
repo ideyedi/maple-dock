@@ -49,6 +49,7 @@
  "row": {
   "character_level": 271,
   "character_exp_rate": "45.678",
+  "character_exp": 1234567,
   "final_stat": [
    { "stat_name": "전투력", "stat_value": "123456789" }
   ],

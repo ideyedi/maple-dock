@@ -10,16 +10,18 @@ public sealed record HyperStat(int? ActivePreset, IReadOnlyList<HyperStatPreset>
 {
     internal bool IsEmpty => Presets.All(preset => preset.Stats.Count == 0);
 
+    /// <summary>상승량을 먼저 보일 프리셋. 적용 중인 것을 모르면 1번이다.</summary>
+    public int FirstShown => ActivePreset ?? 1;
+
+    public static string IncreaseTitle(int preset) => $"프리셋 {preset} 상승량";
+
     /// <summary>프리셋 셋을 견주는 표의 줄. 어느 프리셋에서도 올리지 않은 스탯은 뺀다.</summary>
     public IReadOnlyList<HyperStatRow> Rows =>
     [
         .. from name in Presets.SelectMany(preset => preset.Stats).Select(stat => stat.Name).Distinct(StringComparer.Ordinal)
-           let stats = Presets.Select(preset => (preset.IsActive, Stat: preset.Stats.FirstOrDefault(stat => stat.Name == name))).ToList()
-           where stats.Any(entry => entry.Stat is { Level: > 0 })
-           select new HyperStatRow(
-               name,
-               [.. stats.Select(entry => new HyperStatCell(entry.Stat?.Level ?? 0, entry.IsActive))],
-               stats.FirstOrDefault(entry => entry.IsActive).Stat?.Increase ?? ""),
+           let stats = Presets.Select(preset => preset.Stats.FirstOrDefault(stat => stat.Name == name)).ToList()
+           where stats.Any(stat => stat is { Level: > 0 })
+           select new HyperStatRow(name, [.. stats.Select(HyperStatCell.Of)]),
     ];
 
     internal static HyperStat Read(JsonElement json)
@@ -56,12 +58,15 @@ public sealed record HyperStatLevel(string Name, int Level, string Increase)
 }
 
 /// <summary>스탯 하나를 프리셋끼리 견준 한 줄.</summary>
-/// <param name="Cells">프리셋 1~3 의 레벨.</param>
-/// <param name="Increase">적용 중인 프리셋의 상승량. 모르면 빈칸.</param>
-public sealed record HyperStatRow(string Name, IReadOnlyList<HyperStatCell> Cells, string Increase);
+/// <param name="Cells">프리셋 1~3 의 것.</param>
+public sealed record HyperStatRow(string Name, IReadOnlyList<HyperStatCell> Cells);
 
-public sealed record HyperStatCell(int Level, bool IsActive)
+/// <param name="Increase">올리지 않았으면 빈칸이고, 올렸는데 글이 비어 왔으면 "-".</param>
+public sealed record HyperStatCell(int Level, string Increase)
 {
+    internal static HyperStatCell Of(HyperStatLevel? stat) =>
+        new(stat?.Level ?? 0, stat is { Level: > 0, Increase.Length: 0 } ? "-" : stat?.Increase ?? "");
+
     /// <summary>올리지 않아 흐리게 보인다.</summary>
     public bool IsZero => Level == 0;
 }

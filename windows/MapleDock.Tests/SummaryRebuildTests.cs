@@ -104,6 +104,22 @@ public class SummaryRebuildTests : StoreTests
     }
 
     [Fact]
+    public async Task 경험치를_뽑지_않던_앱의_기록에서도_경험치가_나온다()
+    {
+        using (var store = new SnapshotStore(File))
+        {
+            string[] bodies = ["""{"character_level":280,"character_exp_rate":"12.500","character_exp":1234567890123}""", """{"character_level":280,"character_exp_rate":"13.000","character_exp":"2000"}""", """{"character_level":280,"character_exp":null}""", """{"character_level":280,"character_exp":[1]}"""];
+            foreach (var (day, body) in bodies.Index()) await store.SaveRecordAsync(Stub.Utf8(body), CharacterResource.Basic, "a", First.AddDays(day));
+        }
+        // 앞 판의 요약에는 경험치의 칸이 없다.
+        Sql("ALTER TABLE daily DROP COLUMN experience", "PRAGMA user_version = 7");
+        var records = await Open().HistoryAsync("a", First);
+        Assert.Equal([1_234_567_890_123, 2000, null, null], records.Select(record => record.Experience));
+        // 경험치를 읽지 못해도 레벨은 남는다.
+        Assert.All(records, record => Assert.Equal(280, record.Level));
+    }
+
+    [Fact]
     public async Task 처음_받는_캐릭터는_정리하지_않는다()
     {
         await Seed("a");

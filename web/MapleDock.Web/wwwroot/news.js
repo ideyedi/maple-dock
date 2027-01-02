@@ -21,11 +21,20 @@ let fetching;
 /** 받아 둔 것으로 다시 그리는 중이면 그것을 끊을 AbortController. 받기를 막지 않게 따로 둔다. */
 let redrawing;
 let handlers;
+/** 지난번에 본 목록마다 가장 늦은 등록 시각 { 이름: 시각 }. 이 브라우저에만 두고, 키나 저장한 것을 지울 때 app.js 가 지운다. */
+const SEEN = "news-seen";
+/** 새 글을 가르는 값. 다른 화면에 다녀와도 표시가 남게, 창을 열고 처음 열 때나 날이 바뀐 뒤 열 때(seenOn)만 저장한 것으로 바꾼다. */
+let seen, seenOn;
 
 /** onRejectedKey 는 넥슨이 키를 거절했을 때 부른다. */
 export function open(given) {
     handlers = given;
     element("news-title").focus({ preventScroll: true });
+    const today = koreanDay(new Date());
+    if (seenOn !== today) {
+        [seen, seenOn] = [savedSeen(), today];
+        drawnOn = undefined;
+    }
     if (!fetching) load("");
 }
 
@@ -35,7 +44,7 @@ export function clear() {
     redrawing?.abort();
     fetching = redrawing = undefined;
     answers = {};
-    drawnOn = undefined;
+    drawnOn = seenOn = undefined;
     cards.replaceChildren();
     fetchedTime.textContent = "";
     tell("");
@@ -124,11 +133,35 @@ async function draw(received, signal) {
     cards.replaceChildren(content);
     if (focused) [...cards.querySelectorAll("a")].find(({ href }) => href === focused)?.focus({ preventScroll: true });
     drawnOn = koreanDay(new Date());
+    remember();
     return unreadable.length > 0;
 }
 
+function savedSeen() {
+    try {
+        return { ...JSON.parse(localStorage.getItem(SEEN)) };
+    } catch {
+        return {};
+    }
+}
+
+/** 그린 목록을 다음에 견줄 값으로 남긴다. 받지 못했거나 빈 목록에는 시각이 없어 그대로 둔다. */
+function remember() {
+    const saved = savedSeen();
+    for (const { dataset: { name, latest } } of cards.querySelectorAll("[data-latest]")) {
+        // 처음 본 목록이다. 창을 둔 동안 더 올라온 것부터 새 글이다.
+        seen[name] ??= latest;
+        if (!(saved[name] >= latest)) saved[name] = latest;
+    }
+    try {
+        localStorage.setItem(SEEN, JSON.stringify(saved));
+    } catch {
+        // 막힌 저장소면 새 글을 표시하지 못할 뿐이다.
+    }
+}
+
 /** 넥슨이 준 글을 그대로 이어 붙인다. */
-const bodies = () => `{${Object.entries(answers).map(([name, { body }]) => `"${name}":${body}`).join()}}`;
+const bodies = () => `{${[`"seen":${JSON.stringify(seen)}`, ...Object.entries(answers).map(([name, { body }]) => `"${name}":${body}`)].join()}}`;
 
 function tell(text, isKeyAdvised = false) {
     notice.textContent = text;

@@ -1,0 +1,36 @@
+@using MapleDock.App.History
+@using MapleDock.Core.Storage
+@* 기록 탭에서 고른 두 날을 견준 것. 고르는 칸은 HistoryPage 에 있고 history.js 가 이것을 끼운다. *@
+<div class="compared">
+    <p class="number">@Comparison.PeriodText</p>
+    @if (Comparison.Changes.Count > 0)
+    {
+        @HistoryPage.Changes(Comparison.Changes)
+    }
+    @if (Comparison.HasSameText)
+    {
+        <p class="secondary">@Comparison.SameText</p>
+    }
+    @if (Comparison.HasStats)
+    {
+        <h4 class="secondary">@Comparison.StatsTitle</h4>
+        <ul class="stat-list">
+            @foreach (var stat in Comparison.Stats)
+            {
+                <li><span class="secondary">@stat.Label</span> <span class="number">@stat.Text</span> <span class="number @HistoryPage.ColorOf(stat.Delta)">@stat.ChangeText</span></li>
+            }
+        </ul>
+        <p class="muted">@DayRowModel.StatsNote</p>
+    }
+    @foreach (var note in Comparison.Notes)
+    {
+        <p class="muted">@note</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required DayComparison Days { get; set; }
+
+    private DayComparisonModel Comparison => field ??= DayComparisonModel.From(Days);
+}

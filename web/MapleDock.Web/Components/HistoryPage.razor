@@ -1,6 +1,8 @@
+@using MapleDock.App.Growth
 @using MapleDock.App.History
 @using MapleDock.Core.Storage
-@* 전체와 프리셋마다의 모든 날을 그려 두고, 고른 것과 보이는 줄 수, 펼친 스탯은 history.js 가 맡는다. *@
+@* 전체와 프리셋마다의 모든 날을 그려 두고, 고른 것과 보이는 줄 수, 펼친 스탯은 history.js 가 맡는다.
+   줄은 기간마다 다시 그리지 않는다. 최근 날부터라 기간의 것은 앞의 data-rows 개다. 기간이 든 것(data-within)은 요약과 날수뿐이고, 모든 날이 기간에 들면 전체의 것을 함께 쓴다. *@
 <div class="page-content" data-page="history">
     <CharacterBanner Basic="Basic" />
     <div class="history scroll">
@@ -21,12 +23,19 @@
                     <button type="button" data-part="receive" data-date="@day" data-calls="@GrowthModel.CallsPerDay">@name 기록 받기 · 호출 @(GrowthModel.CallsPerDay)건 이상</button>
                 </div>
             }
+            @* 배포 전부터 열려 있던 창의 history.js 는 기간을 모른다. 새것이 보인다. 기간의 것에 data-view 대신 data-view-of 를 다는 것도 같은 까닭이다. *@
+            <div class="choices" role="group" aria-label="기간" data-part="ranges" hidden>
+                @foreach (var range in HistoryRangeExtensions.AllRanges)
+                {
+                    <button type="button" class="choice" data-range="@((int)range)" aria-pressed="@(range == HistoryRange.All ? "true" : "false")">@range.Title()</button>
+                }
+            </div>
             <PresetChoices Presets="presets" />
-            @foreach (var view in views)
+            @foreach (var view in views.SelectMany(view => view.Periods))
             {
                 @if (view.Summary is { } summary)
                 {
-                    <section class="panel power-changes" data-view="@($"{view.Preset}")" hidden="@(view.Preset is not null)">
+                    <section class="panel power-changes" data-view="@view.Whole" data-view-of="@view.Part" data-within="@view.Within" hidden="@view.IsHidden">
                         <div class="section-top">
                             <h3>전투력 변화</h3>
                             <span class="muted number">@summary.PeriodText</span>
@@ -50,7 +59,7 @@
                                 <ul>
                                     @foreach (var gain in summary.Largest)
                                     {
-                                        <li><span class="secondary number">@gain.DateText</span><span class="number gain">@gain.ChangeText</span><span class="largest-cause" title="@gain.CauseText">@gain.CauseText</span></li>
+                                        <li><button type="button" class="ghost" disabled data-gain="@gain.Date"><span class="secondary number">@gain.DateText</span> <span class="number gain">@gain.ChangeText</span> <span class="largest-cause" title="@gain.CauseText">@gain.CauseText</span><LineIcon Name="ChevronRightIcon" /></button></li>
                                     }
                                 </ul>
                             </div>
@@ -66,19 +75,37 @@
                         <p class="muted">@HistorySummary.Note</p>
                     </section>
                 }
+                else if (view.Within is not null && view.Days > 0)
+                {
+                    <p class="secondary" data-view-of="@view.Part" data-within="@view.Within" hidden>@HistorySummary.NoGainText</p>
+                }
+            }
+            @if (DayComparison.DefaultDates([.. Model.Logs.Select(log => log.Record.Date)]) is { } dates)
+            {
+                // 날은 펼칠 때 history.js 가 아래의 줄에서 채운다. 줄마다 적어 두면 몇 년치에서 조각이 커진다.
+                <details class="panel day-compare" data-start="@dates.Start" data-end="@dates.End" hidden>
+                    <summary>@DayComparisonModel.Title</summary>
+                    <div class="compared-days">
+                        @Days(DayComparisonModel.StartLabel)
+                        @Days(DayComparisonModel.EndLabel)
+                    </div>
+                    <p class="secondary" data-part="compare-status" data-same="@DayComparisonModel.SameDayText" role="status"></p>
+                    <div data-part="compared"></div>
+                </details>
             }
             @if (Model.IsCut)
             {
                 <p class="secondary">기록이 많아 최근 @(Model.Logs.Count)일만 보입니다.</p>
             }
             <div class="day-filter">
-                @foreach (var view in views)
+                @foreach (var view in views.SelectMany(view => view.Periods))
                 {
-                    <p class="secondary number" data-view="@($"{view.Preset}")" hidden="@(view.Preset is not null)">기록 @(view.Rows.Count)일 중 달라진 날 @(view.Rows.Count(row => row.HasChange))일</p>
+                    <p class="secondary number" data-view="@view.Whole" data-view-of="@view.Part" data-within="@view.Within" data-rows="@view.Days" hidden="@view.IsHidden">기록 @(view.Days)일 중 달라진 날 @(view.ChangedDays)일</p>
                 }
                 <label class="check"><input type="checkbox">달라진 날만 보기</label>
             </div>
             <p class="no-change secondary" hidden>달라진 날이 없습니다.</p>
+            <p class="no-days secondary" hidden>@HistorySummary.NoDaysText</p>
             @foreach (var view in views)
             {
                 <ol class="panel days" data-view="@($"{view.Preset}")" hidden="@(view.Preset is not null)">
@@ -102,18 +129,43 @@
     [Parameter, EditorRequired]
     public required HistoryModel Model { get; set; }
 
+    /// <summary>한 기간의 요약과 날수.</summary>
+    /// <param name="Within">기간의 날수. 전체면 null.</param>
+    private sealed record Period(int? Preset, int? Within, HistorySummary? Summary, string? MissingText, string? OutdatedText, int Days, int ChangedDays)
+    {
+        public string? Whole => Within is null ? $"{Preset}" : null;
+        public string? Part => Within is null ? null : $"{Preset}";
+        public bool IsHidden => Preset is not null || Within is not null;
+    }
+
     /// <summary>전체나 한 프리셋을 골랐을 때 보일 것.</summary>
-    private (int? Preset, HistorySummary? Summary, string? MissingText, string? OutdatedText, IReadOnlyList<DayRowModel> Rows) View(int? preset)
+    private (int? Preset, IReadOnlyList<DayRowModel> Rows, IReadOnlyList<Period> Periods) View(int? preset)
     {
         var logs = DayLog.ForPreset(Model.Logs, preset);
-        int CountOf(IReadOnlySet<GameDate> dates) => logs.Count(log => dates.Contains(log.Record.Date) && (preset is null || log.Record.Preset == preset));
-        return (
-            preset,
-            HistorySummary.From(logs, preset),
-            HistorySummary.MissingText(CountOf(Model.Missing)),
-            HistoryModel.OutdatedText(CountOf(Model.Outdated)),
-            [.. logs.Select(log => DayRowModel.From(log, preset, Model.IsCut))]);
+        List<DayRowModel> rows = [.. logs.Select(log => DayRowModel.From(log, preset, Model.IsCut))];
+        return (preset, rows, [.. HistoryRangeExtensions.AllRanges.Select(PeriodOf).OfType<Period>()]);
+
+        Period? PeriodOf(HistoryRange range)
+        {
+            var first = range.FirstDay(Model.Last, GameDate.FirstRecorded);
+            List<DayLog> held = [.. logs.TakeWhile(log => log.Record.Date >= first)];
+            if (range != HistoryRange.All && held.Count == logs.Count) return null;
+            int CountOf(IReadOnlySet<GameDate> dates) => held.Count(log => dates.Contains(log.Record.Date) && (preset is null || log.Record.Preset == preset));
+            return new(
+                preset,
+                range == HistoryRange.All ? null : (int)range,
+                HistorySummary.From(logs, preset, first),
+                HistorySummary.MissingText(CountOf(Model.Missing)),
+                HistoryModel.OutdatedText(CountOf(Model.Outdated)),
+                held.Count, rows.Take(held.Count).Count(row => row.HasChange));
+        }
     }
+
+    private static RenderFragment Days(string label) =>
+        @<label>
+            <span class="secondary">@label</span>
+            <span class="select"><select></select><LineIcon Name="ChevronDownIcon" /></span>
+        </label>;
 
     private static RenderFragment Day(DayRowModel row) =>
         @<li data-changed="@row.HasChange">
@@ -143,29 +195,7 @@
             }
             @if (row.Changes.Count > 0)
             {
-                <ul class="changes">
-                    @foreach (var change in row.Changes)
-                    {
-                        <li>
-                            <span class="secondary change-label">@change.Label</span>
-                            <div class="change-text">
-                                <p>@change.Title</p>
-                                @foreach (var detail in change.Details)
-                                {
-                                    <p class="muted">@detail</p>
-                                }
-                            </div>
-                            @if (change.HasPowerText)
-                            {
-                                <span class="change-power number @ColorOf(change.PowerDelta)">@change.PowerText</span>
-                            }
-                            @if (change.HasPresetText)
-                            {
-                                <span class="muted change-preset">@change.PresetText</span>
-                            }
-                        </li>
-                    }
-                </ul>
+                @Changes(row.Changes)
             }
             @if (row.HasStats)
             {
@@ -177,9 +207,35 @@
             }
         </li>;
 
+    /// <summary>바뀐 것의 줄. 두 날 비교(HistoryBetween)도 쓴다.</summary>
+    internal static RenderFragment Changes(IReadOnlyList<ChangeLineModel> changes) =>
+        @<ul class="changes">
+                @foreach (var change in changes)
+                {
+                    <li>
+                        <span class="secondary change-label">@change.Label</span>
+                        <div class="change-text">
+                            <p>@change.Title</p>
+                            @foreach (var detail in change.Details)
+                            {
+                                <p class="muted">@detail</p>
+                            }
+                        </div>
+                        @if (change.HasPowerText)
+                        {
+                            <span class="change-power number @ColorOf(change.PowerDelta)">@change.PowerText</span>
+                        }
+                        @if (change.HasPresetText)
+                        {
+                            <span class="muted change-preset">@change.PresetText</span>
+                        }
+                    </li>
+                }
+            </ul>;
+
     /// <summary>펼칠 때 history.js 가 그린다. 몇 년치를 모두 그려 두면 조각이 커져, 한꺼번에 여럿이 열 때 메모리가 모자란다.</summary>
     private static string StatsOf(DayRowModel row) => string.Join('|', row.Stats.Select(stat => $"{stat.Label};{stat.Text};{stat.ChangeText}"));
 
     /// <summary>데스크톱의 ThemeBrushes.Change 와 같다.</summary>
-    private static string ColorOf(long change) => change switch { > 0 => "gain", < 0 => "loss", _ => "secondary" };
+    internal static string ColorOf(long change) => change switch { > 0 => "gain", < 0 => "loss", _ => "secondary" };
 }

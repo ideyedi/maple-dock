@@ -15,6 +15,10 @@
             <p class="secondary">@DummyDamageText.PerSecondLabel</p>
             <p class="dummy-amount number">@(new DummyDamageModel(Record).PerSecondText)</p>
         </div>
+        @if (Input.ChangeText(Record) is { } change)
+        {
+            <p class="number">@change</p>
+        }
         @if (doping.Text(Record.PerSecond) is { } text)
         {
             <p class="number">@text</p>

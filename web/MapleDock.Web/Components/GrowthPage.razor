@@ -1,6 +1,6 @@
 @using MapleDock.App.Growth
 @* 기간과 프리셋을 모두 그려 두고, 고른 것만 보이게 하는 일과 채우기의 상태는 growth.js 가 맡는다. 채울 날은 뿌리의 속성으로 준다. *@
-<div class="page-content" data-page="growth" data-days="@string.Join(',', Model.Days)" data-details="@string.Join(',', Model.Details)">
+<div class="page-content" data-page="growth" data-days="@string.Join(',', Model.Days)" data-details="@string.Join(',', Model.Details)" data-values="@Model.Values">
     <CharacterBanner Basic="Basic" />
     <div class="growth scroll">
         <div class="growth-controls">
@@ -38,7 +38,7 @@
                         {
                             <p class="muted number">@forecast</p>
                         }
-                        <TrendChart Trend="Trend.Level(range.Records)" Label="@($"레벨 · 경험치 추이. {range.LevelSummary}")" />
+                        <TrendChart Kind="level" Trend="Trend.Level(range.Records)" Label="@($"레벨 · 경험치 추이. {range.LevelSummary}")" />
                     </section>
                     @if (range.Growth.Count > 0)
                     {
@@ -48,7 +48,7 @@
                                 <p class="growth-summary secondary number" title="@range.GrowthSummary">@range.GrowthSummary</p>
                             </div>
                             <p class="muted">막대: 하루 상승 · 선: 7일 평균</p>
-                            <TrendChart Trend="Trend.Daily(range.Growth)" Label="@($"하루 성장량. {range.GrowthSummary}")" />
+                            <TrendChart Kind="daily" Trend="Trend.Daily(range.Growth)" Label="@($"하루 성장량. {range.GrowthSummary}")" />
                         </section>
                     }
                 }
@@ -97,7 +97,7 @@
                                 }
                             </ul>
                         }
-                        <TrendChart Class="power-chart" Trend="Trend.Power(shown)" Label="@($"전투력 추이. {(lines.Count > 0 ? string.Join(", ", lines.Select(line => $"{line.Title} {line.Text}")) : "기록 없음")}")" />
+                        <TrendChart Kind="power" Class="power-chart" Trend="Trend.Power(shown)" Label="@($"전투력 추이. {(lines.Count > 0 ? string.Join(", ", lines.Select(line => $"{line.Title} {line.Text}")) : "기록 없음")}")" />
                     </div>
                 }
             </section>;

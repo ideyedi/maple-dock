@@ -1,6 +1,6 @@
 // 강화 통계 화면. 받은 이력을 브라우저가 세어, 서버가 감춰 그려 둔 표를 채운다.
 import { saveChoices } from "./choices.js";
-import { count, dayText, gearIn, grouped, guaranteesIn, keyOf, missing, namesIn, percent, periodText, receivedDays, receiveDay, recentDays, shortDay, SOUL, starGearIn, takeDay, usualText } from "./enhancement-history.js";
+import { count, dayText, gearIn, grouped, guaranteesIn, keyOf, missing, namesIn, onlyText, percent, periodText, receivedDays, receiveDay, recentDays, shortDay, SOUL, starGearIn, takeDay, usualText } from "./enhancement-history.js";
 import { callNexon, labelOfKey, leftToday, limitText, messageOf, receiveEach } from "./nexon.js";
 import { all, choices } from "./picker.js";
 
@@ -10,6 +10,8 @@ const BAR_HEIGHT = 56;
 const GEAR_PAGE = 60;
 /** 줄이 많으면 끊어 보이는 표. */
 const GEAR_TABLES = ["star-gear", "gear"];
+/** 막대의 칸 밖을 눌러도 이만큼(px) 안이면 그날을 고른다. 휴대폰의 90일은 한 칸이 3px 이다. 데스크톱의 EnhancementView 와 같다. */
+const REACH = 12;
 const GRADE_CLASSES = { "레전드리": "legendary", "유니크": "unique", "에픽": "epic", "레어": "rare" };
 
 const screen = document.getElementById("enhancement");
@@ -20,11 +22,14 @@ const fetchButton = part("fetch");
 const stopButton = part("stop");
 const soulChoice = part("soul");
 const progress = screen.querySelector("progress");
+const bars = screen.querySelector("[data-rows=days]");
 
 /** 받은 하루하루의 시도. 이 창에만 두고, 새로고침하거나 키를 지우면 사라진다. */
 let received = new Map();
 let period = 7;
 let character;
+/** 막대를 눌러 고른 날. 없으면 기간 전체다. */
+let picked;
 const shownRows = {};
 /** 공식 확률표. 오기 전이나 받지 못하면 보통 범위와 보장 횟수를 비운다. */
 let odds;
@@ -71,7 +76,7 @@ export function clear() {
     fetching?.abort();
     fetching = undefined;
     received = new Map();
-    character = undefined;
+    character = picked = undefined;
     showFirstRows();
     notice = "";
     for (const list of screen.querySelectorAll("[data-rows]")) list.replaceChildren();
@@ -124,7 +129,10 @@ function update() {
     const left = missing(received, days, choices.includesSoul);
     const names = namesIn(received);
     if (!names.includes(character)) character = undefined;
-    const stats = count(received, days, character, odds);
+    const whole = count(received, days, character, odds), { perDay } = whole;
+    // 기간이나 캐릭터를 바꾸거나 새로 받아도, 고른 날이 기간에 남아 있고 강화한 날이면 그대로 둔다.
+    if (!perDay.has(picked)) picked = undefined;
+    const shown = picked ? [picked] : days, stats = picked ? count(received, shown, character, odds) : whole;
     lastDay = days.at(-1);
 
     for (const button of periods) button.ariaPressed = Number(button.dataset.days) === period;
@@ -143,9 +151,11 @@ function update() {
     part("statistics").hidden = isEmpty;
     if (isEmpty) return;
     showStatistics(stats, days);
-    showStarGear(starGearIn(received, days, character));
-    showGuarantees(guaranteesIn(received, days, character, worldOf, odds));
-    showGear(gearIn(received, days, character));
+    showDays(perDay, days);
+    showStarGear(starGearIn(received, shown, character));
+    // 쌓은 횟수는 지금까지의 것이라 지난 하루로 자르면 뜻이 없다.
+    showGuarantees(picked ? [] : guaranteesIn(received, days, character, worldOf, odds));
+    showGear(gearIn(received, shown, character));
 }
 
 function updateFetch(left) {
@@ -169,6 +179,118 @@ function limitOf(left) {
     return others.length > 0 ? limitText(new Set(others.map(({ day }) => day)).size, others.length, souls) : limitText(souls, souls);
 }
 
+/** 고른 날의 줄. 첫 화면이 커지지 않게 여기서 만들고, character.css 없이도 열려 모양을 직접 적는다. */
+const pickedRow = document.createElement("div");
+const [earlierButton, laterButton] = ["앞서 강화한 날", "다음에 강화한 날"].map((name, at) => {
+    const button = document.querySelectorAll("#day-bar .icon")[at].cloneNode(true);
+    delete button.dataset.day;
+    button.disabled = false;
+    button.title = button.ariaLabel = name;
+    return button;
+});
+const pickedText = document.createElement("span"), wholeButton = document.createElement("button");
+pickedRow.className = "enhancement-fetch";
+Object.assign(pickedRow.style, { marginTop: "4px", columnGap: "4px" });
+pickedRow.role = "group";
+pickedRow.ariaLabel = "고른 날";
+pickedText.className = "number";
+pickedText.role = "status";
+Object.assign(pickedText.style, { flex: "1", fontWeight: "600" });
+wholeButton.type = "button";
+wholeButton.textContent = "기간 전체로";
+pickedRow.append(earlierButton, laterButton, pickedText, wholeButton);
+bars.parentElement.querySelector(".day-axis").after(pickedRow);
+
+const barOf = day => bars.querySelector(`[data-day="${day}"]`);
+
+/** 막대는 늘 기간 전체의 것이다. 강화한 날에만 누르는 칸을 덮고, Tab 은 그 가운데 하나에만 들른다. */
+function showDays(perDay, days) {
+    const held = bars.contains(document.activeElement) ? document.activeElement.dataset.day : undefined;
+    const most = Math.max(1, ...[...perDay.values()].map(day => day.starforce + day.potential));
+    const complete = receivedDays(received, days), unreceived = days.length - complete.length, enhanced = days.filter(day => perDay.has(day));
+    part("unreceived").hidden = unreceived === 0;
+    part("unreceived").textContent = `받지 않은 날 ${unreceived}일`;
+    fill("days", days, (bar, day) => {
+        const tries = perDay.get(day), { starforce, potential } = tries ?? { starforce: 0, potential: 0 };
+        const tip = dayText(received, day, tries, choices.includesSoul);
+        bar.title = tip;
+        bar.classList.toggle("unreceived", !complete.includes(day));
+        // 화면 읽기에는 강화한 날만 들려준다. 받지 않은 날은 범례에 센 수가 있다.
+        if (tries) {
+            write(bar, [tip]);
+            bar.append(pickerOf(day, bar.querySelector("[data-text]"), day === (picked ?? enhanced.at(-1))));
+        } else bar.ariaHidden = "true";
+        bar.querySelector(".cube-part").style.height = `${BAR_HEIGHT * potential / most}px`;
+        bar.querySelector(".star-part").style.height = `${BAR_HEIGHT * starforce / most}px`;
+    });
+    part("first-day").textContent = shortDay(days[0]);
+    part("last-day").textContent = shortDay(days.at(-1));
+    if (held) barOf(held)?.focus({ preventScroll: true });
+
+    pickedRow.hidden = !picked;
+    if (!picked) return;
+    const at = enhanced.indexOf(picked);
+    [[earlierButton, enhanced[at - 1]], [laterButton, enhanced[at + 1]]].forEach(([button, day]) => {
+        button.dataset.to = day ?? "";
+        button.ariaDisabled = day ? null : "true";
+    });
+    pickedText.textContent = onlyText(received, picked, choices.includesSoul);
+}
+
+function pickerOf(day, text, isStop) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ghost";
+    button.dataset.day = day;
+    button.ariaPressed = String(day === picked);
+    button.tabIndex = isStop ? 0 : -1;
+    Object.assign(button.style, { position: "absolute", inset: "0", padding: "0", borderRadius: "3px", ...day === picked && { background: "var(--hover)", borderColor: "var(--primary)" } });
+    button.append(text);
+    return button;
+}
+
+/** 하루만 보거나 기간 전체로(undefined) 돌아간다. 넥슨은 부르지 않는다. */
+function pick(day) {
+    picked = day;
+    showFirstRows();
+    update();
+}
+
+/** 누른 자리에서 가장 가까운 강화한 날. */
+function dayNear(x) {
+    const gapOf = ({ left, right }) => Math.max(left - x, x - right, 0);
+    const [near] = [...bars.querySelectorAll("button")].map(({ dataset, parentElement }) => ({ day: dataset.day, gap: gapOf(parentElement.getBoundingClientRect()) })).sort((a, b) => a.gap - b.gap);
+    return near?.gap <= REACH ? near.day : undefined;
+}
+
+bars.addEventListener("click", ({ target, detail, clientX }) => {
+    // 키보드로 누르면 자리가 없다.
+    const day = target.dataset.day ?? (detail > 0 ? dayNear(clientX) : undefined);
+    if (!day) return;
+    pick(day === picked ? undefined : day);
+    barOf(day)?.focus({ preventScroll: true });
+});
+bars.addEventListener("keydown", event => {
+    const all = [...bars.querySelectorAll("button")], at = all.indexOf(event.target);
+    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: all.length - 1 }[event.key];
+    if (at < 0 || to === undefined || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    const next = all[Math.min(Math.max(to, 0), all.length - 1)];
+    event.target.tabIndex = -1;
+    next.tabIndex = 0;
+    next.focus({ preventScroll: true });
+});
+pickedRow.addEventListener("click", ({ target }) => {
+    const { to } = target.closest("button")?.dataset ?? {};
+    if (to) pick(to);
+    else if (target === wholeButton) {
+        const day = picked;
+        pick(undefined);
+        // 누른 버튼이 사라졌다.
+        barOf(day)?.focus({ preventScroll: true });
+    }
+});
+
 function showStatistics({ stars, sources, characters, perDay, scrollTries, unknownResults }, days) {
     const sum = (rows, name) => rows.reduce((total, row) => total + row[name], 0);
     const [tries, successes, destroyed] = ["tries", "successes", "destroyed"].map(name => sum(stars, name));
@@ -180,24 +302,7 @@ function showStatistics({ stars, sources, characters, perDay, scrollTries, unkno
         days: [perDay.size, periodText(received, days, choices.includesSoul)],
     };
     for (const [name, [value, caption]] of Object.entries(tiles)) write(screen.querySelector(`[data-tile=${name}]`), [grouped(value), caption]);
-
-    const most = Math.max(1, ...[...perDay.values()].map(day => day.starforce + day.potential));
-    const complete = receivedDays(received, days), unreceived = days.length - complete.length;
-    part("unreceived").hidden = unreceived === 0;
-    part("unreceived").textContent = `받지 않은 날 ${unreceived}일`;
-    fill("days", days, (bar, day) => {
-        const tries = perDay.get(day), { starforce, potential } = tries ?? { starforce: 0, potential: 0 };
-        const tip = dayText(received, day, tries, choices.includesSoul);
-        bar.title = tip;
-        bar.classList.toggle("unreceived", !complete.includes(day));
-        // 화면 읽기에는 강화한 날만 들려준다. 받지 않은 날은 범례에 센 수가 있다.
-        if (tries) write(bar, [tip]);
-        else bar.ariaHidden = "true";
-        bar.querySelector(".cube-part").style.height = `${BAR_HEIGHT * potential / most}px`;
-        bar.querySelector(".star-part").style.height = `${BAR_HEIGHT * starforce / most}px`;
-    });
-    part("first-day").textContent = shortDay(days[0]);
-    part("last-day").textContent = shortDay(days.at(-1));
+    screen.querySelector("[data-tile=days]").hidden = Boolean(picked);
 
     part("starforce-summary").textContent = `${tries}회 시도, 파괴 ${destroyed}회`;
     fill("starforce", stars, (row, { star, tries, successes, destroyed, usualSuccesses, usualDestroyed }) => {
@@ -230,8 +335,13 @@ function showStatistics({ stars, sources, characters, perDay, scrollTries, unkno
 }
 
 function showStarGear(gear) {
-    fillGear("star-gear", gear, (row, { item, character, tries, destroyed, lastStar, lastUsed }) => {
-        write(row, [item, character, tries, destroyed, `${lastStar}성`, shortDay(lastUsed)]);
+    const title = part("star-gear").querySelector("th:last-child");
+    title.textContent = picked ? "별" : "마지막 시도";
+    // 휴대폰에서도 "17성 → 22성"이 한 줄에 든다.
+    title.style.width = picked ? "92px" : "";
+    fillGear("star-gear", gear, (row, { item, character, tries, destroyed, lastStar, lastUsed, stars }) => {
+        write(row, [item, character, tries, destroyed, picked ? stars ?? "-" : `${lastStar}성`, shortDay(lastUsed)]);
+        if (picked) row.querySelectorAll(".last-dot, .last-day").forEach(slot => slot.remove());
         dimZero(row.children[2], destroyed);
     });
 }
@@ -280,7 +390,8 @@ export function show() {
     const hadFocus = screen.contains(focused);
     update();
     // 줄은 새로 놓이고, 기간에서 빠진 것이 있으면 더 보기 버튼이나 통계가 숨는다.
-    if (hadFocus && !focused.checkVisibility()) focusGear(list?.dataset.rows, row);
+    // 막대는 다시 그리며 초점을 이미 옮겼다. 숨은 줄에는 브라우저가 초점을 잠깐 남겨 둔다.
+    if (hadFocus && !focused.checkVisibility() && [focused, document.body].includes(document.activeElement)) focusGear(list?.dataset.rows, row);
 }
 window.addEventListener("focus", recount);
 document.addEventListener("visibilitychange", recount);

@@ -2,7 +2,8 @@
 import { addressOf, responseOf } from "./character.js";
 import { arrange } from "./choices.js";
 import { render } from "./fragments.js";
-import { renew } from "./library.js";
+import { find, renew } from "./library.js";
+import { keep } from "./looks.js";
 import { fetchNexon, fetchedText, isNewer, isRecent, isUsable, messageOf, unreadable } from "./nexon.js";
 import * as picker from "./picker.js";
 
@@ -12,7 +13,16 @@ const NAMES = ["basic", "stat", "item-equipment", "hexamatrix"];
 const screen = document.getElementById("compare");
 const form = screen.querySelector("form");
 const selects = [...form.querySelectorAll("select")];
-const button = form.querySelector("button");
+const button = form.querySelector(":scope > button");
+/** 목록에 없는 상대의 닉네임을 넣는 칸. 첫 화면을 무겁게 하지 않게 여기서 만든다. 글은 Core 의 CharacterComparison 과 같다. */
+const finder = document.createElement("fieldset");
+finder.innerHTML = `
+    <div class="key-row">
+        <input class="field" placeholder="닉네임으로 상대 넣기" aria-label="닉네임으로 상대 넣기" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+        <button type="submit">찾기 · 호출 2건</button>
+    </div>
+    <p class="error" role="alert"></p>`;
+form.querySelector(".compare-picks").after(finder);
 const [status, result] = ["status", "result"].map(name => screen.querySelector(`[data-part=${name}]`));
 
 /** 여기서 받은 응답. 이름마다 { body, time } 이고 캐릭터는 이름표로 찾는다. 이 창에만 둔다. */
@@ -21,6 +31,10 @@ const received = new Map();
 const replaced = new WeakMap();
 /** 고른 둘의 이름표. */
 let chosen = [];
+/** 마지막으로 보인 목록의 이름표와, 그 뒤에 닉네임으로 추가하고 아직 보고 오지 않은 캐릭터. 처음 보고 돌아오면 왼쪽을 밀어내지 않고 오른쪽에 둔다. */
+let listed = new Set(), added = [];
+/** 그렇게 오른쪽에 둔 캐릭터. 그것을 보고 있는 동안에는 왼쪽으로 옮기지 않는다. */
+let placed;
 /** 그려 둔 결과를 만든 둘과 응답 { names, used }, 그리는 중인 것. */
 let drawn, drawing, working, handlers;
 /** 받아 보았지만 다 받지는 못한 둘. 받은 것만으로 견준다. */
@@ -35,13 +49,26 @@ export function open(given) {
     handlers = given;
     // 보던 캐릭터가 왼쪽이다. 오른쪽은 앞서 고른 것을 둔다.
     const active = picker.activeCharacter()?.label;
-    if (active && active !== chosen[0]) chosen = [active, chosen[1] === active ? chosen[0] : chosen[1]];
+    watchList();
+    if (active !== placed) placed = undefined;
+    if (added.includes(active) && active !== chosen[0] && picker.find(chosen[0])) {
+        chosen = [chosen[0], active];
+        placed = active;
+        added = added.filter(label => label !== active);
+    } else if (active && active !== placed && active !== chosen[0]) chosen = [active, chosen[1] === active ? chosen[0] : chosen[1]];
     show();
     screen.querySelector("h2").focus({ preventScroll: true });
 }
 
+function watchList() {
+    const characters = picker.all();
+    if (listed.size > 0) added.push(...characters.filter(({ isAdded, label, aliases }) => isAdded && ![label, ...aliases].some(name => listed.has(name))).map(({ label }) => label));
+    listed = new Set(characters.map(({ label }) => label));
+}
+
 /** 캐릭터 목록이나 받아 둔 것이 바뀌었을 수 있을 때. */
 export function show() {
+    watchList();
     const { shown, hidden } = arrange(picker.all(), { ...picker.choices, world: "" });
     const characters = [...shown, ...hidden];
     const left = picker.find(chosen[0]) ?? characters[0];
@@ -60,11 +87,24 @@ export function clear() {
     drawing?.abort();
     received.clear();
     chosen = [];
-    drawn = tried = undrawn = undefined;
+    listed.clear();
+    added = [];
+    drawn = tried = undrawn = placed = undefined;
     due = [];
     result.replaceChildren();
     status.textContent = "";
     for (const select of selects) select.replaceChildren();
+    finder.elements[0].value = finder.querySelector(".error").textContent = "";
+}
+
+/** 닉네임으로 찾은 캐릭터를 오른쪽에 둔다. 왼쪽이 비었으면 왼쪽이다. 찾으면서 받은 기본 정보는 견줄 때 다시 부르지 않는다. 그사이 다른 화면으로 갔으면 돌아왔을 때 보인다. */
+function pickFound(character, basic) {
+    if (basic) {
+        keep(character, basic);
+        received.set(character.label, { ...receivedOf(character), basic });
+    }
+    chosen[picker.find(chosen[0]) ? 1 : 0] = character.label;
+    if (!screen.hidden) show();
 }
 
 /** 이 화면에서 받은 것. 캐릭터를 열 때 다시 부르지 않게 넘긴다. */
@@ -247,5 +287,7 @@ for (const [index, select] of selects.entries()) select.addEventListener("change
 });
 form.addEventListener("submit", event => {
     event.preventDefault();
-    receive();
+    // 닉네임 칸에서 Enter 를 누르면 첫 버튼인 찾기가 눌린 것으로 온다.
+    if (event.submitter === finder.elements[1]) find(finder, pickFound);
+    else receive();
 });

@@ -1,6 +1,9 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -96,6 +99,121 @@ public class EnhancementModelTests : StoreTests
             var tiles = window.GetVisualDescendants().OfType<ItemsControl>().Single(items => items.ItemsSource == model.Tiles);
             Assert.Equal(rows, tiles.GetRealizedContainers().Select(tile => tile.Bounds.Y).Distinct().Count());
             window.Close();
+        }
+    }
+
+    /// <summary>막대를 눌러 하루만 본다. 0일 전: 모자 17 → 18 → 12성(가), 3일 전: 장갑 둘(가, 나)과 큐브, 20일 전: 신발(나).</summary>
+    [AvaloniaFact]
+    public async Task 막대를_누르면_그날만_보고_앞뒤로_강화한_날로_옮긴다()
+    {
+        var store = Open();
+        var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
+        var id = 0;
+        var server = new StubTransport(address =>
+        {
+            var (kind, date) = (address.Resource(), address.Query("date"));
+            string Star(string item, int before, int after, string name) =>
+                $$"""{"id":"s{{id++}}","target_item":"{{item}}","item_upgrade_result":"{{(after > before ? "성공" : "파괴")}}","before_starforce_count":{{before}},"after_starforce_count":{{after}},"upgrade_item":"","character_name":"{{name}}","date_create":"{{date}}T12:00:00.000+09:00"}""";
+            string[] items = (kind, last.Date.DayNumber - GameDate.Parse(date!)!.Value.Date.DayNumber) switch
+            {
+                ("starforce", 0) => [Star("모자", 18, 12, "가"), Star("모자", 17, 18, "가")],
+                ("starforce", 3) => [Star("장갑", 5, 6, "나"), Star("장갑", 9, 10, "가"), Star("장갑", 3, 4, "가")],
+                ("starforce", 20) => [Star("신발", 1, 2, "나")],
+                ("cube", 3) => [$$"""{"id":"c1","cube_type":"블랙 큐브","target_item":"무기","upgrade_guarantee_count":5,"character_name":"가","date_create":"{{date}}T01:00:00.000+09:00","before_potential_option":[{"value":"a","grade":"유니크"}],"after_potential_option":[{"value":"b","grade":"유니크"}]}"""],
+                _ => [],
+            };
+            return (200, $$"""{"count":{{items.Length}},"{{kind.Replace('-', '_')}}_history":[{{string.Join(",", items)}}]}""");
+        });
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), server, new AppSettings { Account = "account" });
+        await app.Access.LoadAsync();
+        await Loader(server, store, perDay: 1000).LoadEnhancementsAsync(await store.EnhancementPlanAsync(app.Access.Account!, last.AddDays(-29), last), cancellation: Cancellation);
+        var model = new EnhancementModel(app.Access, store, new AppSettings());
+        var window = new Window { Width = 620, Height = 1300, Content = new EnhancementView { DataContext = model } };
+        FocusKeeper.Attach(window);
+        window.Show();
+        await model.SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Month);
+        var asked = server.Requests.Count;
+        List<Button> Bars() { Dispatcher.UIThread.RunJobs(); return [.. window.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible && button.Classes.Contains("bar"))]; }
+        Button Named(string name) => window.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == name || AutomationProperties.GetName(button) == name);
+        string Text(int days) => $"{last.AddDays(-days).Date.Month}월 {last.AddDays(-days).Date.Day}일만 보는 중".Replace("월 ", "월\u00a0").Replace("는 중", "는\u00a0중");
+
+        // 강화한 날만 고를 수 있고, 좁은 칸은 사이를 눌러도 가까운 날이다.
+        Assert.Equal(new object?[] { last.AddDays(-20), last.AddDays(-3), last }, Bars().Select(bar => bar.Tag));
+        Assert.Null(model.Day);
+        var (stacks, heights) = (model.GuaranteeRows, model.DayBars.Select(bar => bar.StarforceHeight).ToList());
+        Assert.Single(stacks);
+        Press(Bars()[1], -0.3);
+        await Until(() => model.DayText == Text(3));
+        Assert.Equal((last.AddDays(-20), last), (model.EarlierDay, model.LaterDay));
+        Assert.Equal(["스타포스 시도", "파괴", "큐브·재설정"], model.Tiles.Select(tile => tile.Label));
+        Assert.Equal(["3", "0", "1"], model.Tiles.Select(tile => tile.Value));
+        Assert.Equal(["가", "나"], model.CharacterRows.Select(row => row.Name));
+        // 가의 장갑은 이어지지 않아 둘일 수 있다.
+        Assert.Equal([("장갑", "나", "5성 → 6성"), ("장갑", "가", "-")], model.StarforceGearRows.Select(row => (row.Item, row.Character, row.LastTry)));
+        Assert.Equal(("별", 0, 1), (model.LastTryTitle, model.GuaranteeRows.Count, model.GearRows.Count));
+        Assert.Equal(heights, model.DayBars.Select(bar => bar.StarforceHeight));
+        Assert.Equal(last.AddDays(-3), Assert.Single(model.DayBars, bar => bar.IsPicked).Date);
+        Assert.EndsWith(", 선택됨", AutomationProperties.GetName(Bars()[1]));
+        if (Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is { Length: > 0 } root) ScreenCaptures.Save(window, root, "enhancement-day");
+
+        // 앞뒤로 강화한 날로 옮긴다. 더 없으면 꺼진다.
+        Click("다음에 강화한 날");
+        await Until(() => model.DayText == Text(0));
+        Assert.Equal(["17성 → 12성"], model.StarforceGearRows.Select(row => row.LastTry));
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(Named("다음에 강화한 날").IsEffectivelyEnabled);
+
+        // 고른 날이 기간에 남고 고른 캐릭터가 강화한 날이면 그대로고, 아니면 전체로 돌아간다.
+        await model.SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Week);
+        Assert.Equal(last, model.Day);
+        model.SelectedCharacterChoice = model.CharacterChoices.Single(choice => choice.Name == "나");
+        await Until(() => model.Day is null && model.Tiles.Count == 4);
+        Assert.Equal(("마지막 시도", "1"), (model.LastTryTitle, model.Tiles[0].Value));
+        await model.SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Month);
+        await model.SelectDayCommand.ExecuteAsync(last.AddDays(-20));
+        Assert.Equal(Text(20), model.DayText);
+        await model.SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Week);
+        Assert.Equal((null, "", 4), (model.Day, model.DayText, model.Tiles.Count));
+        model.SelectedCharacterChoice = model.CharacterChoices[0];
+        await Until(() => model.Tiles[0].Value == "5");
+
+        // 다시 누르거나 버튼을 누르면 전체로 돌아간다.
+        await model.SelectDayCommand.ExecuteAsync(last);
+        Press(Bars()[^1], 0.5);
+        await Until(() => model.Day is null && model.Tiles.Count == 4);
+        await model.SelectDayCommand.ExecuteAsync(last);
+        Click("기간 전체로");
+        await Until(() => model.Day is null && model.Tiles.Count == 4);
+
+        // 키보드는 막대의 줄에 한 번 들르고 화살표로 강화한 날만 오간다.
+        Bars()[^1].Focus(NavigationMethod.Tab);
+        window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.None);
+        window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.None);
+        Assert.Equal(last.AddDays(-3), Focused()?.Tag);
+        // 막대가 새로 놓이고 누른 버튼이 사라져도 초점은 그날의 막대에 남는다.
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Until(() => model.DayText == Text(3));
+        await Until(() => { Dispatcher.UIThread.RunJobs(); return Equals(Focused()?.Tag, last.AddDays(-3)); });
+        Named("기간 전체로").Focus(NavigationMethod.Tab);
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Until(() => model.Day is null && model.Tiles.Count == 4);
+        await Until(() => { Dispatcher.UIThread.RunJobs(); return Equals(Focused()?.Tag, last.AddDays(-3)); });
+        Assert.Equal(asked, server.Requests.Count);
+        window.Close();
+
+        Button? Focused() => window.FocusManager!.GetFocusedElement() as Button;
+
+        void Click(string name)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Press(Named(name), 0.5);
+        }
+
+        void Press(Button bar, double at)
+        {
+            var place = bar.TranslatePoint(new Point(bar.Bounds.Width * at, bar.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(place, MouseButton.Left);
+            window.MouseUp(place, MouseButton.Left);
         }
     }
 

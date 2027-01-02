@@ -32,6 +32,51 @@ public sealed class SavedDummyTests : StoreTests
         Assert.Equal(Day.AddDays(1), (await store.DummyAsync("b"))!.Date);
     }
 
+    [Fact]
+    public async Task 바로_앞의_것도_함께_저장하고_함께_지운다()
+    {
+        var store = Open();
+        var both = new SavedDummy(new DummyEntry("2조", "2분"), Day.AddDays(3), null) { Previous = Dummy };
+        await store.SaveDummyAsync("a", both);
+        await store.SaveDummyAsync("b", both);
+        store.Dispose();
+        store = Open();
+        Assert.Equal(both, await store.DummyAsync("a"));
+        await store.SaveDummyAsync("b", both with { Previous = null });
+        Assert.Equal(both with { Previous = null }, await store.DummyAsync("b"));
+        await store.RemoveDummyAsync("a");
+        await store.SaveDummyAsync("a", Dummy);
+        Assert.Equal(Dummy, await store.DummyAsync("a"));
+    }
+
+    [Fact]
+    public async Task 옛_버전이_기록만_바꾸거나_지워도_앞의_것이_섞이지_않는다()
+    {
+        var store = Open();
+        var both = new SavedDummy(new DummyEntry("2조", "2분"), Day.AddDays(3), null) { Previous = Dummy };
+        await store.SaveDummyAsync("a", both);
+        using (var old = new SqliteDatabase(File))
+        {
+            old.Execute("INSERT OR REPLACE INTO dummy_damage (ocid, damage, time, date, state) VALUES ('a', '3조', '2분', '2027-01-05', NULL)");
+            Assert.Equal(Dummy, (await store.DummyAsync("a"))!.Previous);
+            old.Execute("DELETE FROM dummy_damage");
+        }
+        Assert.Null(await store.DummyAsync("a"));
+    }
+
+    [Fact]
+    public async Task 키로_다시_찾아_ocid_가_바뀌면_남는_기록의_앞의_것만_따라간다()
+    {
+        var store = Open();
+        var both = new SavedDummy(new DummyEntry("2조", "2분"), Day.AddDays(3), null) { Previous = Dummy };
+        await store.SaveDummyAsync("a", both);
+        await store.RenameCharacterAsync("a", "b");
+        Assert.Equal((null, both), (await store.DummyAsync("a"), await store.DummyAsync("b")));
+        await store.SaveDummyAsync("c", Dummy);
+        await store.RenameCharacterAsync("b", "c");
+        Assert.Equal(Dummy, await store.DummyAsync("c"));
+    }
+
     /// <summary>받지 않은 것은 받으면 되지만, 받았는데 읽지 못한 것은 다시 받아도 같다.</summary>
     [Fact]
     public async Task 스탯을_받지_않은_것과_읽지_못한_것을_가려_읽는다()
@@ -70,8 +115,20 @@ public sealed class SavedDummyTests : StoreTests
     {
         var store = Open();
         await store.SaveRecordAsync(Stub.Fixture("basic"), CharacterResource.Basic, "a", Day);
+        await store.SaveDummyAsync("b", Dummy);
         store.Dispose();
-        using (var old = new SqliteDatabase(File)) old.Execute("DROP TABLE dummy_damage");
+        // 허수딜 기록만 있던 때의 파일이면 기록이 그대로 남는다.
+        using (var old = new SqliteDatabase(File)) old.Execute("DROP TABLE previous_dummy");
+        store = Open();
+        Assert.Equal(Dummy, await store.DummyAsync("b"));
+        await store.SaveDummyAsync("b", Dummy with { Previous = Dummy });
+        Assert.Equal(Dummy, (await store.DummyAsync("b"))!.Previous);
+        store.Dispose();
+        using (var old = new SqliteDatabase(File))
+        {
+            old.Execute("DROP TABLE dummy_damage");
+            old.Execute("DROP TABLE previous_dummy");
+        }
         var before = Summaries();
         store = Open();
         await store.SaveDummyAsync("a", Dummy);

@@ -105,6 +105,8 @@
                   <potions:PotionPicker DataContext="{Binding Picker}" Margin="0,2,0,0" IsVisible="{Binding #PotionToggle.IsChecked}" />
                 </StackPanel>
 
+                <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap" Text="{Binding CrystalNote}" IsVisible="{Binding CrystalNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
                 <Border Height="1" Background="{StaticResource LineBrush}" />
 
                 <TextBlock Classes="secondary" FontSize="12" Text="해당 조건의 항목이 없습니다."
@@ -166,6 +168,7 @@
                                   </Border>
                                   <TextBlock Classes="muted" FontSize="11" Text="{Binding Detail}" VerticalAlignment="Center" IsVisible="{Binding HasDetail}" />
                                 </StackPanel>
+                                <TextBlock Classes="muted number" FontSize="11" Text="{Binding CrystalText}" TextTrimming="CharacterEllipsis" IsVisible="{Binding CrystalText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                               </StackPanel>
                               <ItemsControl Grid.Column="2" ItemsSource="{Binding Cut.Lines}" VerticalAlignment="Center"
                                             IsVisible="{Binding Cut, Converter={x:Static ObjectConverters.IsNotNull}}">

@@ -115,7 +115,12 @@ public sealed record GearEnhancement(
 
 /// <summary>스타포스를 올린 장비. 캐릭터와 장비 이름마다 하나고, 주문서로 올린 것은 뺀다.</summary>
 /// <param name="LastStar">마지막 시도 뒤의 스타포스.</param>
-public sealed record StarforceGear(string Item, string Character, int Tries, int Destroyed, int LastStar, GameDate LastUsed);
+/// <param name="Stars">처음 시도하기 전과 마지막 시도 뒤의 스타포스. 주문서로 올린 것도 본다. 앞 시도의 끝과 다음 시도의 시작이 다르면 이름이 같은 다른 장비이거나 이력에 없는 일이 있었던 것이라 null 이다.</param>
+public sealed record StarforceGear(string Item, string Character, int Tries, int Destroyed, int LastStar, GameDate LastUsed, (int First, int Last)? Stars = null)
+{
+    /// <summary>17성 → 22성</summary>
+    public string? StarsText => Stars is not var (first, last) ? null : first == last ? $"{last}성 그대로" : $"{first}성 → {last}성";
+}
 
 /// <summary>등급 상승 보장에 쌓은 횟수. 재설정의 종류와 등급마다 월드의 캐릭터가 함께 쌓는다.</summary>
 /// <param name="Place">월드. 캐릭터의 월드를 모르면 그 캐릭터의 이름.</param>
@@ -353,19 +358,33 @@ public sealed partial class SnapshotStore
     /// <summary>마지막으로 올린 것이 가까운 장비부터.</summary>
     /// <param name="character">null 이면 계정 전체.</param>
     public Task<List<StarforceGear>> StarforceGearAsync(
-        AccountId account, GameDate first, GameDate last, string? character = null) => RunSummarized(Enhancements, account.Ouid, () => database.Rows(
+        AccountId account, GameDate first, GameDate last, string? character = null) => RunSummarized(Enhancements, account.Ouid, () =>
+    {
+        var newest = database.Rows(
             // 응답은 나중에 한 것부터 오고 그 차례로 넣는다. 같은 날에서는 rowid 가 작은 것이 나중이다.
             $"""
-            SELECT item, character, after, destroyed, date FROM starforce_try
-            WHERE account = $account AND date BETWEEN $first AND $last AND scroll = '' AND item <> ''{(character is null ? "" : " AND +character = $character")}
+            SELECT item, character, after, destroyed, date, before, scroll <> '' FROM starforce_try
+            WHERE account = $account AND date BETWEEN $first AND $last AND item <> ''{(character is null ? "" : " AND +character = $character")}
             ORDER BY date DESC, rowid
             """,
-            row => new StarforceGear(row.GetString(0), row.GetString(1), 0, row.GetInt32(3), row.GetInt32(2), GameDate.Parse(row.GetString(4))!.Value),
+            row => (
+                Gear: new StarforceGear(row.GetString(0), row.GetString(1), 0, row.GetInt32(3), row.GetInt32(2), GameDate.Parse(row.GetString(4))!.Value),
+                Before: row.GetInt32(5), IsScroll: row.GetBoolean(6)),
             [("$account", account.Ouid), ("$first", first.ToString()), ("$last", last.ToString()),
-                .. character is null ? Array.Empty<(string, object?)>() : [("$character", character)]])
-        .GroupBy(gear => (gear.Item, gear.Character))
-        .Select(tries => tries.First() with { Tries = tries.Count(), Destroyed = tries.Sum(gear => gear.Destroyed) })
-        .ToList());
+                .. character is null ? Array.Empty<(string, object?)>() : [("$character", character)]]);
+        var histories = newest.ToLookup(item => (item.Gear.Item, item.Gear.Character));
+        return newest.Where(item => !item.IsScroll).GroupBy(item => (item.Gear.Item, item.Gear.Character))
+            .Select(tries => tries.First().Gear with
+            {
+                Tries = tries.Count(),
+                Destroyed = tries.Sum(item => item.Gear.Destroyed),
+                Stars = Connect([.. histories[tries.Key].Select(item => (item.Before, item.Gear.LastStar))]),
+            })
+            .ToList();
+
+        static (int, int)? Connect(List<(int Before, int After)> newest) =>
+            newest.Zip(newest.Skip(1)).All(pair => pair.First.Before == pair.Second.After) ? (newest[^1].Before, newest[0].After) : null;
+    });
 
     /// <summary>마지막으로 쓴 것이 가까운 것부터.</summary>
     /// <param name="character">null 이 아니면 그 캐릭터의 월드에 쌓인 것만. 같은 월드의 다른 캐릭터가 쌓은 것도 든다.</param>
