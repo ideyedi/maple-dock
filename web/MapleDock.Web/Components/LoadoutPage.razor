@@ -32,7 +32,7 @@
                                 @foreach (var preset in hyper.Presets)
                                 {
                                     <li>
-                                        <button type="button" class="choice number" data-hyper="@preset.Number" aria-pressed="@(preset.Number == hyper.FirstShown ? "true" : "false")">
+                                        <button type="button" class="choice number" disabled data-hyper="@preset.Number" aria-pressed="@(preset.Number == hyper.FirstShown ? "true" : "false")">
                                             <strong>@preset.Title</strong>
                                             @if (preset.RemainingText.Length > 0)
                                             {

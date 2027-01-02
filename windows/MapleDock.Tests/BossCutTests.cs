@@ -316,7 +316,7 @@ public class BossCutTests
         Assert.Equal("내 도핑", cell.Rows.Single().Doping);
         Assert.True(cell.IsWorthTrying);
         Assert.Equal("갈림: 전투력은 되지만 실패할 수도 있습니다\n내 전투력 4억\n필요한 전투력 2.7억~3.3억 (내 도핑)\n"
-            + "노도핑: 방어율 무시 86.9%부터 (지금 85%). 지금은 데미지가 절반도 안 들어갑니다. 스킬에 붙은 방어율 무시는 빠져 있어 실제와 다를 수 있습니다", cell.Tip);
+            + "노도핑: 방어율 무시 86.9%부터 (지금\u00a085%). 지금은 데미지가 절반도 안 들어갑니다. 스킬에 붙은 방어율 무시는 빠져 있어 실제와 다를 수 있습니다", cell.Tip);
     }
 
     [Theory]

@@ -40,6 +40,8 @@ export const daysText = (left, daily) => Number(daily) > 0 ? `약 ${Math.ceil(le
 export function watchSymbols(content, picks, labelOf) {
     for (const input of content.querySelectorAll("[data-daily]")) {
         const kind = input.dataset.daily, guide = input.nextElementSibling;
+        // 배포 전부터 열려 있던 창에서는 적어도 저장되지 않아 숨겨 보낸다.
+        input.parentElement.hidden = false;
         const show = () => {
             input.value = input.value.replace(/\D/g, "");
             guide.hidden = Number(input.value) > 0;

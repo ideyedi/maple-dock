@@ -28,6 +28,7 @@ export function watchHistory(content, previous, source) {
         for (const button of content.querySelectorAll(`[data-day="${day}"]`)) button.closest("li").querySelector("details")?.setAttribute("open", "");
     }
     content.querySelector("[data-part=ranges]").hidden = false;
+    for (const gain of content.querySelectorAll("[data-gain]")) gain.disabled = false;
     const comparison = content.querySelector(".day-compare");
     if (comparison) watchComparison(comparison, previous?.querySelector(".day-compare"), views.find(view => view.isList && view.preset === "").part.children, source.ocid);
     changedOnly.checked = previous?.querySelector(".check input")?.checked ?? false;

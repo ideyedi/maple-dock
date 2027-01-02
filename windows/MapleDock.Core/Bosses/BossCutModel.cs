@@ -168,7 +168,7 @@ public sealed class BossCutModel(
         if (BossCut.IgnoreNeeded(boss, drunk) is not { } needed) return null;
         // 지금 값은 내려 적어, 모자란데 넘긴 것처럼 보이지 않게 한다. 나눗셈의 끝자리에 흔들리지 않게 먼저 다듬는다.
         var owned = Math.Floor(Math.Round(drunk.IgnoreDefence * 100, 4)) / 100;
-        return $"방어율 무시 {Ignore(needed)}부터 (지금 {Ignore(owned)}{(drunk == state ? "" : ", 물약 포함")})";
+        return $"방어율 무시 {Ignore(needed)}부터 (지금\u00a0{Ignore(owned)}{(drunk == state ? "" : ", 물약\u00a0포함")})";
 
         static string Ignore(double percent) => percent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
     }

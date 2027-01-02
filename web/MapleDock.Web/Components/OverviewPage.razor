@@ -82,7 +82,7 @@
                                 @if (missing.Count > 0 && item == diagnostics[^1])
                                 {
                                     @* 내 키가 있을 때만 보인다. 부를 것은 여기 적은 것에서만 골라, 누를 때의 수가 적힌 수를 넘지 않는다. *@
-                                    <button type="button" id="fetch-rest" class="number own-key" data-rest="@JsonSerializer.Serialize(missing.ToDictionary(name => Calls[name]))" data-loading="@DiagnosticItem.FetchingText">@DiagnosticItem.FetchText(missing.Count)</button>
+                                    <button type="button" id="fetch-rest" class="number own-key" hidden data-rest="@JsonSerializer.Serialize(missing.ToDictionary(name => Calls[name]))" data-loading="@DiagnosticItem.FetchingText">@DiagnosticItem.FetchText(missing.Count)</button>
                                 }
                             </div>
                         }

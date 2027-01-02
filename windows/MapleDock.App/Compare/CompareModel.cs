@@ -257,11 +257,13 @@ internal sealed partial class CompareModel : ObservableObject
     private async Task Find()
     {
         FindError = null;
+        // 목록에 더하면 비어 있던 왼쪽이 먼저 채워진다.
+        var isFirst = left is null;
         var (ocid, error) = await AddAsync(NewName!.Trim());
         FindError = error;
         if (ocid is null) return;
         NewName = null;
-        if (left is null) left = ocid;
+        if (isFirst) left = ocid;
         else right = ocid;
         NotifyPicked();
         await ReadAsync();

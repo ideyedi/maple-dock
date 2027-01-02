@@ -50,7 +50,7 @@ public class NextBossTests
     public void 방어율_무시가_모자라면_얼마부터인지_말한다()
     {
         var next = NextBoss.Find(Only(Single(defence: 380)), State with { IgnoreDefence = 80 })!;
-        Assert.Equal(("방어율 무시 86.9%부터 (지금 80%)", "지금은 데미지가 절반도 들어가지 않습니다"), (next.Shortage, next.Detail));
+        Assert.Equal(("방어율 무시 86.9%부터 (지금\u00a080%)", "이 값부터 데미지가 절반 이상 들어갑니다. 스킬에 붙은 방어율 무시는 빠져 있습니다"), (next.Shortage, next.Detail));
         // 포스 배율이 0.4 면 방어율을 다 무시해도 절반이 되지 않는다.
         var boss = new Boss("시험 보스", "hard", 260, 6, [new(275, 400, 500, 400)], BossForce.Authentic);
         Assert.Equal("방어율 무시 부족", NextBoss.Find(Only(boss), State with { IgnoreDefence = 80, Authentic = 340 })!.Shortage);
@@ -62,8 +62,8 @@ public class NextBossTests
         var state = State with { IgnoreDefence = 80, Damage = new DamageStats(5000, 400, 80) };
         var boss = Only(Single(defence: 380));
         // 파란별의 20% 는 남은 20% 에 곱해져 84% 다.
-        Assert.Equal("방어율 무시 86.9%부터 (지금 84%, 물약 포함)", NextBoss.Find(boss, state, Potion.Of(["blue-star"]))!.Shortage);
-        Assert.Equal("방어율 무시 86.9%부터 (지금 80%)", NextBoss.Find(boss, state, Potion.Of(Potion.Cheap))!.Shortage);
+        Assert.Equal("방어율 무시 86.9%부터 (지금\u00a084%, 물약\u00a0포함)", NextBoss.Find(boss, state, Potion.Of(["blue-star"]))!.Shortage);
+        Assert.Equal("방어율 무시 86.9%부터 (지금\u00a080%)", NextBoss.Find(boss, state, Potion.Of(Potion.Cheap))!.Shortage);
     }
 
     [Fact]

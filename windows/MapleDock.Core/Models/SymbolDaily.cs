@@ -5,7 +5,7 @@ namespace MapleDock.Core.Models;
 /// <summary>심볼 하나가 하루에 얻는 성장치. 응답에 없어 사람이 적고, 적은 글자 그대로 캐릭터마다 둔다.</summary>
 public sealed record SymbolDaily(string Arcane, string Authentic)
 {
-    public const string Label = "하루에 얻는 수", Guide = "적으면 며칠 걸리는지 표시합니다";
+    public const string Label = "하나당 하루에 얻는 수", Guide = "적으면 며칠 걸리는지 표시합니다";
 
     /// <summary>적을 수 있는 글자 수.</summary>
     public const int MostDigits = 5;

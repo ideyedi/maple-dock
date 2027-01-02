@@ -14,7 +14,7 @@
                         <div class="tile-line"><h3>@section.Title</h3><span class="secondary number">@section.ForceText</span></div>
                         @if (section.IsGrowing)
                         {
-                            <label class="symbol-daily"><span>@SymbolDaily.Label</span><input class="field number" aria-label="@section.DailyName" data-daily="@(section.IsAuthentic ? "authentic" : "arcane")" inputmode="numeric" maxlength="@SymbolDaily.MostDigits" autocomplete="off"><span class="secondary">@SymbolDaily.Guide</span></label>
+                            <label class="symbol-daily" hidden><span>@SymbolDaily.Label</span><input class="field number" aria-label="@section.DailyName" data-daily="@(section.IsAuthentic ? "authentic" : "arcane")" inputmode="numeric" maxlength="@SymbolDaily.MostDigits" autocomplete="off"><span class="secondary">@SymbolDaily.Guide</span></label>
                         }
                         <ul class="tile-list">
                             @foreach (var symbol in section.Items)

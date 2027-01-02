@@ -24,7 +24,7 @@ test("이름표가 바뀌면 따라가고, 이미 있으면 둘 다 둔다", () 
 /** 두 칸을 새로 그린다. 칸마다 type 으로 적는다. */
 function draw(picks) {
     const inputs = ["authentic", "arcane"].map(daily => {
-        const input = { dataset: { daily }, value: "", nextElementSibling: {}, closest: () => ({ querySelectorAll: () => [] }), addEventListener: (_, listen) => input.type = text => { input.value = text; listen(); } };
+        const input = { dataset: { daily }, value: "", parentElement: {}, nextElementSibling: {}, closest: () => ({ querySelectorAll: () => [] }), addEventListener: (_, listen) => input.type = text => { input.value = text; listen(); } };
         return input;
     });
     watchSymbols({ querySelectorAll: () => inputs }, picks, () => "a");

@@ -229,7 +229,7 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
         const string stat = """{"final_stat":[{"stat_name":"전투력","stat_value":"400000000"},{"stat_name":"방어율 무시","stat_value":"75"},{"stat_name":"아케인포스","stat_value":"1320"},{"stat_name":"어센틱포스","stat_value":"230"},{"stat_name":"공격력","stat_value":"8000"},{"stat_name":"마력","stat_value":"1000"},{"stat_name":"데미지","stat_value":"60"},{"stat_name":"보스 몬스터 데미지","stat_value":"380"},{"stat_name":"크리티컬 데미지","stat_value":"100"}]}""";
         var schedule = Bosses(Boss("진 힐라", "normal", "bossWeekly"));
         var drawn = Assert.Single(Cells(await Draw(WithPotions(schedule, """["blue-star","vip"]""", stat))));
-        Assert.Contains("노도핑: 방어율 무시 77.8%부터 (지금 75%)", drawn);
+        Assert.Contains("노도핑: 방어율 무시 77.8%부터 (지금\u00a075%)", drawn);
         var cell = Words(drawn);
         Assert.Matches("^진 진 힐라 노멀 주간 결정 6760만 노도핑 방무 부족 배율 0.42배 레벨 1.12 × 방어율 0.25 × 포스 1.5 물약 뒤 0.82배 레벨 1.12 × 방어율 0.49 × 포스 1.5 내 도핑 [0-9,.]+만~[0-9,.]+만 넉넉함$", cell);
         Assert.DoesNotContain("물약 뒤", Words(Assert.Single(Cells(await Draw(WithPotions(schedule, """["red-star"]""", stat))))));

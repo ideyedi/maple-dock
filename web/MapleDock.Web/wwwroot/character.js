@@ -275,7 +275,7 @@ function select(page) {
     else if (isBehind(view, page)) fetchPage(page);
     else fetchGear(view, page);
     if (page === "overview" && !isPast(view)) {
-        view.error ??= view.restError;
+        view.error ??= restErrorOf(view);
         view.restError = undefined;
     }
     update();
@@ -389,8 +389,11 @@ function fetchGear(mine, page, { isRefresh = false, calls } = {}) {
     fetchPage(page, { isRefresh, calls: GEAR });
 }
 
+/** 점검이 받지 않은 것으로 적은 응답의 이름과 점검에 적는 이름. */
+const missing = () => JSON.parse(element("fetch-rest")?.dataset.rest ?? "{}");
+
 /** 받았지만 서버가 풀지 못해 점검이 받지 않은 것으로 적은 응답의 이름. */
-const unreadOf = ({ responses, drawn }) => Object.keys(JSON.parse(element("fetch-rest")?.dataset.rest ?? "{}")).filter(name => name in responses && responses[name] === drawn.overview[name]);
+const unreadOf = ({ responses, drawn }) => Object.keys(missing()).filter(name => name in responses && responses[name] === drawn.overview[name]);
 
 /** 점검에서 빠진 자료 가운데 이번에도 받지 못한 것의 이름과 까닭을 적은 오류. rest 는 응답의 이름과 점검에 적는 이름, failures 는 응답마다의 오류다. 멈춰서 부르지 않은 것은 멈춘 까닭을 적는다. 글은 Core 의 DiagnosticItem.FailureText 와 같다. */
 function restFailure(mine, { rest, failures }, error) {
@@ -402,6 +405,13 @@ function restFailure(mine, { rest, failures }, error) {
     // 다 받고 그리지만 못했다.
     if (groups.length === 0) return error;
     return new Failure(groups.length === 1 ? `받지 못한 자료: ${groups[0].join(". ")}` : `받지 못한 자료가 있습니다. ${groups.map(group => group.join(": ")).join(" ")}`, stopped ?? error);
+}
+
+/** 다른 탭을 보는 사이에 나머지 받기가 받지 못한 것. 그 뒤에 그 탭에서 받은 것은 뺀다. */
+function restErrorOf(mine) {
+    if (!mine.restError) return undefined;
+    const { rest, failures, error } = mine.restError, left = Object.fromEntries(Object.entries(rest).filter(([name]) => name in missing()));
+    return Object.keys(left).length > 0 ? restFailure(mine, { rest: left, failures }, error) : undefined;
 }
 
 /** 앞의 받기가 끝나기를 기다렸다가 받는다. 스킬은 껍데기까지만 차례를 쓴다. 다른 캐릭터로 옮겨 갔으면 늦게 온 것을 버린다. how 는 wantedOf 에 넘긴다. 유니온은 세팅 탭의 것과 따로 센다. */
@@ -429,10 +439,9 @@ function fetchPage(page, how = {}) {
                 return;
             }
             // 다른 탭으로 옮겨 갔으면 알리지 않는다. 돌아오면 다시 받는다.
-            const shown = how.rest ? restFailure(mine, how, error) : error;
-            if (mine.page === page) mine.error = shown;
-            // 나머지 받기는 돌아와도 저절로 다시 받지 않아, 까닭을 그때 알린다.
-            else if (how.rest) mine.restError = shown;
+            // 나머지 받기는 돌아와도 저절로 다시 받지 않아, 까닭을 그때 알린다. 지난 하루의 개요에는 점검이 없다.
+            if (how.rest && (mine.page !== page || isPast(mine))) mine.restError = { rest: how.rest, failures: how.failures, error };
+            else if (mine.page === page) mine.error = how.rest ? restFailure(mine, how, error) : error;
         } finally {
             mine.fetching.delete(work);
             if (mine === view) {
@@ -627,6 +636,9 @@ async function redrawBehind(mine, page) {
 function place(mine, page, content, inputs) {
     const before = mine.drawn[page], [old, fresh] = [panel(page), content].map(part => part.querySelector(".diagnostics"));
     mine.drawn[page] = inputs;
+    // 배포 전부터 열려 있던 창에서는 눌러도 되지 않아 숨겨 보낸다.
+    const rest = content.querySelector("#fetch-rest");
+    if (rest) rest.hidden = false;
     // 더 끝날 것이 없으면 NaN 이라 어느 때와 견주어도 지나지 않은 것이 된다.
     mine.nextEnds[page] = Date.now() + Number(content.dataset.endsIn);
     if (!old || !fresh || inputs.dummy || ["basic", "stat", "dummy"].some(name => before?.[name] !== inputs[name])) {

@@ -40,7 +40,9 @@ public sealed record NextBoss(Boss Boss, string Shortage, string Detail)
         {
             return BossCut.Lacking(boss, picked is null ? state : state.With(picked)) == BossLack.Force
                 ? new(boss, $"{force} {needed - owned} 더 필요", $"지금 {owned}, 요구치 {needed}")
-                : new(boss, BossCutModel.IgnoreGoal(boss, state, picked) ?? "방어율 무시 부족", "지금은 데미지가 절반도 들어가지 않습니다");
+                : BossCutModel.IgnoreGoal(boss, state, picked) is { } goal
+                    ? new(boss, goal, "이 값부터 데미지가 절반 이상 들어갑니다. 스킬에 붙은 방어율 무시는 빠져 있습니다")
+                    : new(boss, "방어율 무시 부족", "지금은 데미지가 절반도 들어가지 않습니다");
         }
         var doping = picked is null || picked.ToHashSet().SetEquals(Potion.Of(Potion.Cheap)) ? "흙도핑" : picked.Count == 0 ? "노도핑" : "내 도핑";
         // 포스가 조금 모자라면 잡을 수는 있지만, 채우면 필요한 전투력이 준다.

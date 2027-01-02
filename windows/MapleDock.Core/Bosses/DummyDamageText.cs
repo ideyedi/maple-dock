@@ -23,5 +23,5 @@ public static class DummyDamageText
     public const int MaxTimeLength = 20;
 
     /// <param name="place">"이 기기"나 "이 브라우저".</param>
-    public static string Storage(string place) => $"캐릭터마다 최근 두 번을 {place}에만 저장합니다. 나중에 전투력이 달라지면 개요에서는 그만큼 고쳐 보입니다.";
+    public static string Storage(string place) => $"{place}에만 저장하고, 같은 날 다시 재면 그날 기록을 바꿉니다. 나중에 전투력이 달라지면 개요에서는 그만큼 고쳐 보입니다.";
 }

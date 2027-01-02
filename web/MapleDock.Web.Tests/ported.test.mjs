@@ -77,7 +77,7 @@ const PORTED = [
     ["windows/MapleDock.Core/Models/EnhancementPage.cs", "10e96c98c69efa7b", "wwwroot/enhancement-history.js: 강화 이력을 읽는 규칙"],
     ["windows/MapleDock.Core/Models/GameDate.cs", "8d9d2d024688fefd", "wwwroot/scheduler.js: 주간 보스의 한 주(isSameBossWeek)"],
     ["windows/MapleDock.Core/Models/HexaSpending.cs", "5381a4438107b51d", "wwwroot/hexa.js: 목표 레벨의 글과 합계(HexaGoal)"],
-    ["windows/MapleDock.Core/Models/SymbolDaily.cs", "553a701f88a31a2a", "wwwroot/symbols.js: 며칠 걸리는지의 셈과 글"],
+    ["windows/MapleDock.Core/Models/SymbolDaily.cs", "07c4287555b644ee", "wwwroot/symbols.js: 며칠 걸리는지의 셈과 글"],
     ["windows/MapleDock.Core/Models/Statistics/OfficialOdds.cs", "9d6c76b4d7c46cbb", "wwwroot/enhancement-history.js: 견주는 때와 확률을 찾는 규칙"],
     ["windows/MapleDock.Core/Models/Statistics/UsualRange.cs", "3afee3b5b79a1c3a", "wwwroot/enhancement-history.js: 보통 범위의 셈"],
     ["windows/MapleDock.Core/OpenApi/CallLimiter.cs", "75dcbb1a87b0fe4c", "wwwroot/nexon.js: 호출의 간격과 하루의 몫"],

@@ -59,7 +59,7 @@
                                 <ul>
                                     @foreach (var gain in summary.Largest)
                                     {
-                                        <li><button type="button" class="ghost" data-gain="@gain.Date"><span class="secondary number">@gain.DateText</span> <span class="number gain">@gain.ChangeText</span> <span class="largest-cause" title="@gain.CauseText">@gain.CauseText</span><LineIcon Name="ChevronRightIcon" /></button></li>
+                                        <li><button type="button" class="ghost" disabled data-gain="@gain.Date"><span class="secondary number">@gain.DateText</span> <span class="number gain">@gain.ChangeText</span> <span class="largest-cause" title="@gain.CauseText">@gain.CauseText</span><LineIcon Name="ChevronRightIcon" /></button></li>
                                     }
                                 </ul>
                             </div>

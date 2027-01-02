@@ -83,6 +83,8 @@ function showPick(content, chart, aimed) {
     const [line, button] = chart.previousElementSibling.children;
     line.textContent = `${day.date.slice(2).replace(/-0?/g, ".")}\u00a0· ${day.text}`;
     button.dataset.day = picked?.date ?? "";
+    // 배포 전부터 열려 있던 창에서는 다른 날로 가게 되어 숨겨 보낸다.
+    button.hidden = false;
     button.style.visibility = picked ? "" : "hidden";
     Object.assign(chart, { ariaValueMin: 0, ariaValueMax: days.length - 1, ariaValueNow: days.indexOf(day), ariaValueText: line.textContent });
     const [first, last] = [days[0], days.at(-1)].map(({ date }) => Date.parse(date));
@@ -122,6 +124,8 @@ function watchCharts(content) {
     content.addEventListener("keydown", event => {
         const chart = chartOf(event);
         if (!chart || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+        // 이날 보기가 차트보다 앞에 있어 다음 Tab 으로는 닿지 않는다.
+        if (event.key === "Enter" && pickedIn(content, chart)) chart.previousElementSibling.querySelector("button").click();
         // 가리켰거나 방금 놓은 날도 줄에 적힌 그날에서 옮긴다.
         const days = daysIn(content, chart), at = Number(chart.ariaValueNow);
         const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: days.length - 1 }[event.key];

@@ -121,6 +121,9 @@ public class GrowthChartTests : StoreTests
         Assert.Equal(Text(19), Lines()[0]);
         Press(PhysicalKey.Home);
         Assert.Equal(Text(0), Lines()[0]);
+        Press(PhysicalKey.Enter);
+        Assert.Equal([last.AddDays(-19)], opened);
+        opened.Clear();
         var spoken = (IValueProvider)ControlAutomationPeer.CreatePeerForElement(power);
         Assert.Equal(("전투력 추이", Text(0)), (ControlAutomationPeer.CreatePeerForElement(power).GetName(), Plain(spoken.Value)));
 

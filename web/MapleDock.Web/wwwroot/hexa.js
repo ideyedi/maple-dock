@@ -19,7 +19,11 @@ export function watchHyper(content, picks) {
             cells.at(-1).textContent = cells.at(-1).dataset[`increase-${number}`];
         }
     };
-    for (const button of buttons) button.addEventListener("click", () => choose(picks.hyper = button.dataset.hyper));
+    for (const button of buttons) {
+        // 배포 전부터 열려 있던 창에서는 눌러도 되지 않아 꺼서 보낸다.
+        button.disabled = false;
+        button.addEventListener("click", () => choose(picks.hyper = button.dataset.hyper));
+    }
     if (hyper && picks.hyper) choose(picks.hyper);
 }
 

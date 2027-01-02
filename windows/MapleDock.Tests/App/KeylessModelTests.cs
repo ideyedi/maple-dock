@@ -1,4 +1,5 @@
 using MapleDock.App.Characters;
+using MapleDock.App.Compare;
 using MapleDock.App.Growth;
 using MapleDock.App.Hexa;
 using MapleDock.App.History;
@@ -46,6 +47,18 @@ public class KeylessModelTests : StoreTests
         await app.Main.OpenAsync();
         Assert.Equal("시험하나", Assert.IsType<CharacterItem>(app.Main.Selected).Character.Name);
         Assert.Empty(nexon.Requests);
+    }
+
+    [Fact]
+    public async Task 목록이_비었을_때_비교에서_찾으면_왼쪽에만_둔다()
+    {
+        var app = new TestApp(Open(), new MemoryKeyStore(), Server.Fixtures(), lookup: LookupServer.Fixtures());
+        await app.Main.OpenAsync();
+        app.Main.Selected = app.PageRow(Destination.Compare);
+        var compare = Assert.IsType<CompareModel>(app.Main.Detail);
+        compare.NewName = "시험하나";
+        await compare.FindCommand.ExecuteAsync(null);
+        Assert.Equal((Assert.Single(app.Library.Characters).Ocid, null, null), (compare.LeftChoice?.Ocid, compare.RightChoice, compare.FindError));
     }
 
     [Fact]
