@@ -146,6 +146,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .diagnostics .panel { padding: 12px 16px; display: grid; align-content: start; gap: 2px; }
 .diagnostics h4 { display: flex; align-items: center; gap: 6px; }
 .diagnostics p { font-size: 12px; }
+.diagnostics button { justify-self: start; margin-top: 8px; }
 .ok { color: var(--gain); }
 
 .experience { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; height: 36px; padding: 0 16px; background: var(--sidebar); }

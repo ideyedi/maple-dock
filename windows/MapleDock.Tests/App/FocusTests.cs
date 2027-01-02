@@ -437,6 +437,24 @@ public class FocusTests : StoreTests
         static bool IsReceive(Button button) => Name(button).EndsWith(" 기록 받기 · 호출 3건 이상", StringComparison.Ordinal);
     }
 
+    /// <summary>개요를 새로 만들어도 누른 버튼에 남고, 다 받아 버튼이 사라지면 탭으로 간다.</summary>
+    [AvaloniaFact]
+    public async Task 점검에_빠진_자료를_받아도_초점을_잃지_않는다()
+    {
+        var isDown = true;
+        var (app, window) = await OpenWindow(new StubTransport(address => isDown && address.Resource() == "pet-equipment" ? (400, Stub.Error("OPENAPI00009")) : Server.AnswerAll(address)), hasRecords: false);
+        window.Height = 2000;
+        app.Main.Selected = app.Row("시험하나");
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => !model.IsRefreshing && model.Basic is not null);
+        await PressAndKeep(window, button => Name(button).StartsWith("나머지 받기", StringComparison.Ordinal));
+        Assert.Equal("나머지 받기 · 호출 1건", FocusedName(window));
+        isDown = false;
+        Press(window, PhysicalKey.Enter);
+        await Until(() => FocusedName(window) == "개요");
+        window.Close();
+    }
+
     /// <summary>받기를 누르면 멈추기로, 멈추면 받기로, 다 받으면 고른 기간으로 간다. 받는 동안에는 받기를 누르라는 안내가 없다.</summary>
     [AvaloniaTheory]
     [InlineData(false), InlineData(true)]

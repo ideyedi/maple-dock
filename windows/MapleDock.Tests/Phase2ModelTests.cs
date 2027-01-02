@@ -415,6 +415,14 @@ public class Phase2ModelTests
         Assert.Equal("symbols", Assert.Single(DiagnosticItem.Evaluate(null, null, symbols, null, null, null, [])).Id);
     }
 
+    /// <summary>웹의 character.js 와 같은 글이다.</summary>
+    [Fact]
+    public void 받지_못한_자료는_까닭이_같으면_모아_적는다()
+    {
+        Assert.Equal("받지 못한 자료: 심볼, HEXA. 넥슨 점검 중입니다.", DiagnosticItem.FailureText([("심볼", "넥슨 점검 중입니다."), ("HEXA", "넥슨 점검 중입니다.")]));
+        Assert.Equal("받지 못한 자료가 있습니다. 펫, HEXA: 가. 심볼: 나.", DiagnosticItem.FailureText([("펫", "가."), ("심볼", "나."), ("HEXA", "가.")]));
+    }
+
     /// <summary>한벌옷은 상의 자리로만 온다.</summary>
     [Theory]
     [InlineData("한벌옷", null), InlineData("상의", "하의")]

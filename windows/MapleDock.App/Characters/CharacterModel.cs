@@ -66,6 +66,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private HashSet<CharacterPage> fetching = [];
     /// <summary>세팅 탭의 버튼으로 유니온을 기다리거나 받는 중이다. 탭이 여는 자료와 따로 센다.</summary>
     private bool isFetchingUnion;
+    /// <summary>개요의 점검에서 빠진 자료를 기다리거나 받는 중이다.</summary>
+    private bool isFetchingRest;
     private List<GameDate> recordedDays = [];
     private Dictionary<GameDate, DayValues> readyDays = [];
     /// <summary>Day 를 읽은 때의 RecordRevision.</summary>
@@ -246,7 +248,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle), nameof(PageContent), nameof(Banner), nameof(RefreshText))]
-    [NotifyCanExecuteChangedFor(nameof(RefreshCommand), nameof(FetchUnionCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCommand), nameof(FetchUnionCommand), nameof(FetchRestCommand))]
     public partial bool IsRefreshing { get; private set; }
 
     /// <summary>오류나 알림. 없으면 null.</summary>
@@ -308,16 +310,20 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             Day is null ? FetchedText(Oldest(Basic?.FetchedAt, Stat?.FetchedAt)) : "",
             Day is null ? DiagnosticItem.Evaluate(
                 Basic?.Value, Equipment?.Value, Symbols?.Value, HexaMatrix?.Value, ExpirationItems, TodayScheduler?.Value,
-                DiagnosticItem.Missing(Equipment?.Value, Pets?.Value, Cash?.Value, Symbols?.Value, HexaMatrix?.Value, TodayScheduler?.Value, hasSchedule: !IsManual),
-                countedAt) : null,
+                MissingNames, countedAt) : null,
             Day is null ? CharacterSummaryText.Make(basic, stat, Equipment?.Value, TodayScheduler?.Value) : null,
             Day is null ? Dps(stat) : null,
             DummyCommand,
             // 지난 날짜를 볼 때는 지금의 목표를 섞지 않는다.
             Day is null ? NextBoss.Find(BossTable.Current, CombatState.From(basic, stat, Equipment?.Value), Settings.PickedPotions, basic.Job) : null,
             ShowBossesCommand,
-            Ability?.Value.HuntingText)
+            Ability?.Value.HuntingText,
+            Day is null && access.Client is not null && MissingNames.Count is > 0 and var missing ? new RestButton(missing, FetchRestCommand) { IsFetching = isFetchingRest } : null)
         : EmptyGuide;
+
+    /// <summary>점검에 쓰는 자료 가운데 받지 않은 것.</summary>
+    private List<string> MissingNames =>
+        DiagnosticItem.Missing(Equipment?.Value, Pets?.Value, Cash?.Value, Symbols?.Value, HexaMatrix?.Value, TodayScheduler?.Value, hasSchedule: !IsManual);
 
     /// <summary>허수딜 기록이 있으면 지금 전투력에 맞춘 그 값, 없으면 실전 예상 DPS.</summary>
     private DpsLine? Dps(CharacterStat stat) =>
@@ -359,7 +365,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>탭이 그리는 값이 언제 받은 것인지. 같으면 화면도 같다.</summary>
     private object PageKey => ActivePage switch
     {
-        CharacterPage.Overview => (Day, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Symbols?.FetchedAt, HexaMatrix?.FetchedAt, (IsManual, TodayScheduler?.FetchedAt, Ability?.FetchedAt, ExpirationKey, Dummy, PotionKey)),
+        CharacterPage.Overview => (Day, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Symbols?.FetchedAt, HexaMatrix?.FetchedAt, (IsManual, TodayScheduler?.FetchedAt, Ability?.FetchedAt, ExpirationKey, Dummy, PotionKey, access.Client is null)),
         CharacterPage.Equipment => (Day, Equipment?.FetchedAt),
         CharacterPage.Skills => (object?)skillsFetchedAt.Newest ?? ActivePage,
         CharacterPage.Symbols => (object?)Symbols?.FetchedAt ?? ActivePage,
@@ -605,6 +611,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     {
         RefreshCommand.NotifyCanExecuteChanged();
         FetchUnionCommand.NotifyCanExecuteChanged();
+        FetchRestCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(PageContent));
     }
 
@@ -665,11 +672,14 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         return refresh(loader);
     };
 
-    /// <summary>오늘 받은 것이 없을 때 저절로 받는다. 비어 와도 이번 주에 받아 둔 것은 지우지 않는다.</summary>
-    private async Task<bool> RefreshScheduleAsync(SnapshotLoader loader)
+    /// <summary>오늘 받은 것이 없을 때 저절로 받는다.</summary>
+    private Task<bool> RefreshScheduleAsync(SnapshotLoader loader) => KeepWeekAsync(keepsContent => loader.RefreshStaleBossCutAsync(ocid, cancellation: closed, keepsContent: keepsContent));
+
+    /// <summary>일정이 비어 와도 이번 주에 받아 둔 것은 지우지 않는다.</summary>
+    private async Task<bool> KeepWeekAsync(Func<bool, Task<bool>> refresh)
     {
         var at = DateTimeOffset.UtcNow;
-        var fetched = await loader.RefreshStaleBossCutAsync(ocid, cancellation: closed, keepsContent: Scheduler is { } saved && WeeklyBossStatus.IsThisWeek(saved.FetchedAt, at));
+        var fetched = await refresh(Scheduler is { } saved && WeeklyBossStatus.IsThisWeek(saved.FetchedAt, at));
         if (await store.LatestAsync(CharacterResource.Scheduler, ocid) is { } kept && GameDate.Containing(kept.FetchedAt) < GameDate.Containing(at)) emptyScheduleAt = at;
         return fetched;
     }
@@ -698,6 +708,45 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(PageContent));
             }
         }
+    }
+
+    private bool CanFetchRest => !IsRefreshing && access.Client is not null;
+
+    /// <summary>점검에서 빠진 자료만 받는다. 받지 못한 것이 있으면 이름과 까닭을 적는다. 글은 웹과 같다.</summary>
+    [RelayCommand(CanExecute = nameof(CanFetchRest))]
+    private async Task FetchRestAsync()
+    {
+        ShowFetchingRest(true);
+        var mine = fetching;
+        IReadOnlyList<(string Name, Exception Error)> failures = [];
+        await FetchAsync(new PageData(() => ReadTogether([SymbolsRead, .. HexaReads, SchedulerRead, .. ExpirationReads]), () => true, async loader =>
+        {
+            failures = await SnapshotLoader.RefreshNamedAsync([.. MissingNames.Select(name => (name, (Func<Task>)(() => RefreshNamedAsync(loader, name))))]);
+            return true;
+        }), () => access.Client);
+        if (mine != fetching) return;
+        ShowFetchingRest(false);
+        IsRefreshing = fetching.Count > 0;
+        if (failures.Count > 0 && !closed.IsCancellationRequested) Notice = DiagnosticItem.FailureText(failures.Select(failure => (failure.Name, ErrorMessage.For(failure.Error))));
+    }
+
+    /// <param name="name">점검에 적는 이름(<see cref="DiagnosticItem.Missing"/>).</param>
+    private Task RefreshNamedAsync(SnapshotLoader loader, string name) => name switch
+    {
+        "장비" => loader.RefreshIfStaleAsync(CharacterResource.ItemEquipment, ocid, cancellation: closed),
+        "펫" => loader.RefreshIfStaleAsync(CharacterResource.PetEquipment, ocid, cancellation: closed),
+        "캐시" => loader.RefreshIfStaleAsync(CharacterResource.CashItemEquipment, ocid, cancellation: closed),
+        "심볼" => loader.RefreshIfStaleAsync(CharacterResource.SymbolEquipment, ocid, cancellation: closed),
+        "HEXA" => loader.RefreshIfStaleAsync(CharacterResource.HexaMatrix, ocid, cancellation: closed),
+        "오늘 일정" => Tried(loader => KeepWeekAsync(keepsContent => loader.RefreshStaleSchedulerAsync(ocid, cancellation: closed, keepsContent: keepsContent)))(loader),
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
+    };
+
+    /// <summary>개요를 새로 만들지 않고 버튼의 글만 바꾼다.</summary>
+    private void ShowFetchingRest(bool value)
+    {
+        isFetchingRest = value;
+        if (pages.TryGetValue(CharacterPage.Overview, out var kept) && kept.Content is OverviewModel { Rest: { } rest }) rest.IsFetching = value;
     }
 
     /// <summary>탭 하나가 쓰는 자료를 읽고, 모자란지 보고, 받는 방법.</summary>
@@ -747,7 +796,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         if (ClientOf(page) is null || !mine.Add(page)) return;
         await FetchAsync(data, () => ClientOf(page), isWanted);
         mine.Remove(page);
-        if (mine == fetching) IsRefreshing = fetching.Count > 0 || isFetchingUnion;
+        if (mine == fetching) IsRefreshing = fetching.Count > 0 || isFetchingUnion || isFetchingRest;
     }
 
     /// <param name="clientOf">차례가 왔을 때 부를 것. 그사이 키를 지웠을 수 있다.</param>
@@ -831,7 +880,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     public void Leave()
     {
         // 우리가 끊은 일정은 불러 본 것으로 치지 않는다. 그러지 않으면 돌아와도 15분 동안 옛 일정이 남는다.
-        if (fetching.Contains(CharacterPage.Scheduler)) scheduleTriedAt = default;
+        if (isFetchingRest || fetching.Contains(CharacterPage.Scheduler)) scheduleTriedAt = default;
         Dispose();
         StopSeeking();
         Day = null;
@@ -844,6 +893,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         closing = new();
         closed = closing.Token;
         (turn, fetching, isFetchingUnion) = (new(1, 1), [], false);
+        ShowFetchingRest(false);
         IsRefreshing = false;
         (Notice, RetryGuide, readError) = (null, null, null);
         growthModel?.Resume();

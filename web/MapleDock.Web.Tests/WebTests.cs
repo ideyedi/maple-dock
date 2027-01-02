@@ -148,7 +148,14 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
             var text = await Overview(received.Where(item => item != missing));
             Assert.Contains("받은 자료에서는 특이 사항 없음", text);
             Assert.Contains($"아직 받지 않은 자료: {name}<", text);
+            // 적은 수와 부를 것이 같다. 내 키가 있을 때만 보인다.
+            Assert.Contains("class=\"number own-key\"", text);
+            Assert.Equal([$$"""{"{{missing.Name}}":"{{name}}"}"""], Values(text, "data-rest=\"({[^}]*})\"").Select(Regex.Unescape));
+            Assert.Contains(">나머지 받기 · 호출 1건<", text);
         }
+        Assert.Contains(">나머지 받기 · 호출 6건<", await Overview([]));
+        Assert.DoesNotContain("fetch-rest", await Overview(received));
+        Assert.DoesNotContain("fetch-rest", (await Post("overview", Responses(("stat", Fixture("stat")), ("is-past", "true")))).Text);
         // 닉네임으로 추가한 캐릭터에는 일정이 오지 않는다.
         Assert.Contains("모두 살펴봤습니다", await Overview([.. received.Where(item => item.Name != "scheduler"), ("is-added", "true")]));
     }

@@ -53,6 +53,11 @@ public class ScreenCaptures : StoreTests
         app.Main.Selected = app.Row("시험하나");
         var model = (CharacterModel)app.Main.Detail!;
         await Wait(() => model.Overview is OverviewModel && !model.IsRefreshing);
+        // 점검은 맨 아래에 있다.
+        window.Height = 1500;
+        await Settle();
+        Save(window, folder, "1-rest");
+        window.Height = height;
         await SavePages(window, folder, model, "1");
         await SaveTall("1");
         await SaveUnion("1");

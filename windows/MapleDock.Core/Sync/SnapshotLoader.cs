@@ -255,8 +255,32 @@ public sealed partial class SnapshotLoader(OpenApiClient client, SnapshotStore s
         return fetched;
     }
 
-    private async Task<bool> RefreshIfStaleAsync<T>(
-        CharacterResource<T> resource, string ocid, DateTimeOffset? now, CancellationToken cancellation, bool resetsDaily = false, bool keepsContent = false)
+    /// <summary>점검에서 빠진 자료를 차례로 받는다. 그 자료만의 오류면 나머지를 마저 받고, 계속해도 소용없는 오류면 멈춘다.</summary>
+    /// <returns>받지 못한 것의 이름과 오류. 멈춰서 부르지 않은 것에는 멈춘 오류를 적는다.</returns>
+    public static async Task<IReadOnlyList<(string Name, Exception Error)>> RefreshNamedAsync(IReadOnlyList<(string Name, Func<Task> Refresh)> refreshes)
+    {
+        var failures = new List<(string, Exception)>();
+        foreach (var (index, (name, refresh)) in refreshes.Index())
+        {
+            try
+            {
+                await refresh().ConfigureAwait(false);
+            }
+            catch (Exception error) when (IsLimitedToResource(error))
+            {
+                failures.Add((name, error));
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                return [.. failures, .. refreshes.Skip(index).Select(left => (left.Name, error))];
+            }
+        }
+        return failures;
+    }
+
+    /// <summary>받은 지 얼마 안 됐으면 부르지 않는다. 불렀으면 true.</summary>
+    public async Task<bool> RefreshIfStaleAsync<T>(
+        CharacterResource<T> resource, string ocid, DateTimeOffset? now = null, CancellationToken cancellation = default, bool resetsDaily = false, bool keepsContent = false)
     {
         var at = now ?? DateTimeOffset.UtcNow;
         if (await store.LatestFetchDateAsync(resource, ocid).ConfigureAwait(false) is { } fetchedAt

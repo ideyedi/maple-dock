@@ -22,6 +22,17 @@ public sealed record DiagnosticItem(string Id, DiagnosticSeverity Severity, stri
             .Where(entry => entry.Value is null && (hasSchedule || entry.Name != "오늘 일정")).Select(entry => entry.Name),
     ];
 
+    /// <summary>받지 않은 자료를 한꺼번에 받는 버튼. 자료마다 한 건이다. 받지 않은 자료의 이름을 적는 마지막 칸에 둔다.</summary>
+    public static string FetchText(int count) => $"나머지 받기 · 호출 {count}건";
+    public const string FetchingText = "불러오는 중";
+
+    /// <summary>받지 못한 자료의 이름과 까닭. 까닭이 같으면 한 번만 적는다. 웹은 character.js 에 같은 글이 있다.</summary>
+    public static string FailureText(IEnumerable<(string Name, string Reason)> failures)
+    {
+        var groups = failures.GroupBy(failure => failure.Reason).Select(group => (Names: string.Join(", ", group.Select(failure => failure.Name)), Reason: group.Key)).ToList();
+        return groups is [var only] ? $"받지 못한 자료: {only.Names}. {only.Reason}" : $"받지 못한 자료가 있습니다. {string.Join(' ', groups.Select(group => $"{group.Names}: {group.Reason}"))}";
+    }
+
     /// <param name="missing">받지 않은 자료의 이름(<see cref="Missing"/>). 하나라도 있으면 이상이 없다고 단정하지 않고 끝에 적는다.</param>
     public static List<DiagnosticItem> Evaluate(
         CharacterBasic? basic,

@@ -741,6 +741,28 @@ for (const [i, kind] of [[28, ""], [3, "-long"]]) {
     await size(1200, 800);
 }
 
+// 개요의 점검에서 빠진 자료. 없는 것만 받고, 받은 것은 그 탭이 다시 부르지 않는다.
+await visit(); await until(at("overview", "시험30")); await idle(); await show(43);
+const REST = "cashitem-equipment,hexamatrix,pet-equipment,scheduler,symbol-equipment", restButton = () => ev(`(x => x?.checkVisibility() ? x.textContent + (x.ariaDisabled ? " 꺼짐" : "") : "")(document.querySelector("#fetch-rest"))`), pressRest = async () => { await click("#fetch-rest"); await idle(); };
+ok("빠진 자료를 받는 버튼에 호출 수", await restButton() === "나머지 받기 · 호출 5건", await restButton());
+for (const w of [1200, 360, 320]) { await size(w, w > 700 ? 800 : 740); ok(`나머지 받기 ${w}`, await noScroll() && (w > 700 || await smallTargets("#panel-overview") === ""), await smallTargets("#panel-overview")); await ev(`document.querySelector("#fetch-rest").scrollIntoView({ block: "center" })`); await shot(`fetch-rest-${w}`); } await size(1200, 800);
+nexon.answers = { scheduler: { wait: 600 } }; await ev(`document.querySelector("#fetch-rest").focus()`); let restBusy;
+calledNames = await calledBy(async () => { await enter(); await enter(); restBusy = `${await isHolding("fetch-rest")} ${await restButton()}`; await idle(); });
+ok("누르면 없는 것만 한 번씩 받음", calledNames === REST && restBusy === "true 불러오는 중 꺼짐" && await restButton() === "" && !(await text("#panel-overview .diagnostics")).includes("받지 않은") && await notice() === "", `${calledNames} ${restBusy} ${await text("#panel-overview .diagnostics")} ${await notice()}`);
+ok("다 받아 버튼이 없어지면 초점은 탭으로", await ev(`document.activeElement.id === "tab-overview"`), await ev("document.activeElement.outerHTML.slice(0, 80)")); nexon.answers = {};
+calledNames = await calledBy(async () => { for (const page of ["equipment", "symbols", "expiration", "scheduler"]) { await open(page); await settled(); } }); ok("받은 것은 각 탭이 다시 부르지 않음", calledNames === "", calledNames); calledNames = await calledBy(() => open("hexa")); ok("HEXA 스탯은 점검에 쓰지 않아 HEXA 탭에서 받음", calledNames === "hexamatrix-stat", calledNames);
+await show(44); nexon.answers = { "pet-equipment": refuse("OPENAPI00009"), "symbol-equipment": { body: "<html>" } }; await ev(`document.querySelector("#fetch-rest").focus()`); calledNames = await calledBy(async () => { await enter(); await idle(); }); nexon.answers = {};
+ok("받지 못한 것이 있어도 나머지를 받고 이름과 까닭을 적음", calledNames === REST && await notice() === "받지 못한 자료가 있습니다. 펫: 데이터가 아직 준비되지 않았습니다. 잠시 뒤 다시 시도해 주세요. 심볼: 응답을 해석하지 못했습니다." && await restButton() === "나머지 받기 · 호출 2건" && await ev(`document.activeElement.id === "fetch-rest"`), `${calledNames} ${await notice()} ${await restButton()}`); await shot("fetch-rest-failed-1200");
+calledNames = await calledBy(pressRest); ok("다시 누르면 받지 못한 것만", calledNames === "pet-equipment,symbol-equipment" && await restButton() === "" && await notice() === "", `${calledNames} ${await notice()}`);
+for (const [i, code, expected] of [[42, "OPENAPI00010", "점검"], [41, "OPENAPI00007", "호출량"]]) {
+    await show(i); nexon.answers = { "*": refuse(code) }; const before = nexon.calls.length; await pressRest(); nexon.answers = {};
+    ok(`${expected}이면 거기서 멈춤`, nexon.calls.length - before <= 3 && /^받지 못한 자료: 펫, 캐시, 심볼, HEXA, 오늘 일정\. 넥슨/.test(await notice()) && (await notice()).includes(expected) && await restButton() === "나머지 받기 · 호출 5건", `${nexon.calls.length - before} ${await notice()} ${await restButton()}`);
+}
+nexon.answers = { "symbol-equipment": { wait: 600 } }; calledNames = await calledBy(async () => { await click("#fetch-rest"); await sleep(100); await click("#tab-symbols"); await settled(); }); ok("받는 동안 다른 탭을 열어도 두 번 부르지 않음", calledNames === REST && await notice() === "", `${calledNames} ${await notice()}`); await open("overview"); ok("돌아오면 다 받아 둠", await restButton() === "", await restButton());
+await show(42); nexon.answers = { "symbol-equipment": { wait: 600 } }; await click("#fetch-rest"); await sleep(100); await go(43); await sleep(800); nexon.answers = {}; ok("받다가 옮겨 가면 그 캐릭터에 섞이지 않음", await notice() === "" && await restButton() === "", `${await notice()} ${await restButton()}`);
+await show(42); ok("돌아와 남은 것을 다시 받을 수 있음", (await restButton()).startsWith("나머지 받기 · 호출 ") && !(await restButton()).includes("꺼짐"), await restButton()); await pressRest(); ok("이어서 다 받음", await restButton() === "" && await notice() === "", `${await restButton()} ${await notice()}`);
+await visit(); await until(at("overview", "시험30")); await idle();
+
 // 스탯만 없는 개요
 for (const [i, title, answer, expected] of [[38, "비어 옴", { body: "{}" }, "해석하지 못"], [39, "받지 못함", refuse("OPENAPI00009"), "준비"]]) {
     await click("#switcher"); nexon.answers = { stat: answer }; calledNames = await calledBy(async () => { await go(i); await idle(); });
