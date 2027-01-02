@@ -69,7 +69,8 @@ public sealed record GrowthModel(IReadOnlyList<GameDate> Days, IReadOnlyList<str
     {
         var body = JsonSerializer.SerializeToUtf8Bytes(day);
         var (level, rate) = JsonReading.ParseOrDefault(body, DaySummary.Level);
-        return new DailyRecord(date, level, rate, JsonReading.ParseOrDefault(body, DaySummary.CombatPower), JsonReading.ParseOrDefault(body, DaySummary.Gear).Preset);
+        return new DailyRecord(date, level, rate, JsonReading.ParseOrDefault(body, DaySummary.CombatPower), JsonReading.ParseOrDefault(body, DaySummary.Gear).Preset,
+            JsonReading.ParseOrDefault(body, DaySummary.Experience));
     }
 
     private static List<string> Lines(List<PowerDetail> details, HashSet<GameDate> again) =>

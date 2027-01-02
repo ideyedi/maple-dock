@@ -15,6 +15,9 @@ internal static class DaySummary
         json.OptionalInteger("character_level") is >= 0 and <= 1_000 and var level ? level : null,
         double.TryParse(json.OptionalText("character_exp_rate"), NumberStyles.Float, CultureInfo.InvariantCulture, out var rate) && rate is >= 0 and <= 100 ? rate : null);
 
+    /// <summary><c>basic</c> 의 경험치. 레벨이 오르면 0 부터 다시 센다.</summary>
+    public static long? Experience(JsonElement json) => long.TryParse(json.FlexibleText("character_exp"), NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
+
     /// <summary><c>stat</c> 의 전투력.</summary>
     public static long? CombatPower(JsonElement json)
     {

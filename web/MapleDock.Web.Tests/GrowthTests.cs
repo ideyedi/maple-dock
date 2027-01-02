@@ -193,7 +193,7 @@ public sealed class GrowthTests(WebApplicationFactory<Program> factory) : Fragme
             var days = item.GetProperty("days").EnumerateArray().Index().Where(day => day.Item.ValueKind != JsonValueKind.Null).Select(day =>
             {
                 var parts = day.Item.GetString()!.Split(' ');
-                return new { date = Date("first").AddDays(day.Index).ToString(), character_level = int.Parse(parts[0]), character_exp_rate = parts.ElementAtOrDefault(1) };
+                return new { date = Date("first").AddDays(day.Index).ToString(), character_level = int.Parse(parts[0]), character_exp_rate = parts.ElementAtOrDefault(1), character_exp = parts.Length > 2 ? long.Parse(parts[2]) : (long?)null };
             });
             Assert.Equal(item.GetProperty("text").GetString(), GrowthModel.Read(Encoding.UTF8.GetBytes(Days(days)), null, Date("last")).Forecast);
         });
@@ -208,7 +208,7 @@ public sealed class GrowthTests(WebApplicationFactory<Program> factory) : Fragme
         var read = file.RootElement.GetProperty("responses").EnumerateObject().ToDictionary(response => response.Name, response => (Original: Values(response.Name, response.Value), Saved: Values(response.Name, row)));
         Assert.All(read.Values, values => Assert.Equal(values.Original, values.Saved));
         Assert.Equal(StatText.Read(file.RootElement.GetProperty("responses").GetProperty("stat")), StatText.Read(row, "stats"));
-        Assert.Equal("""{"Item1":271,"Item2":45.678}""", read["basic"].Saved);
+        Assert.Equal("""[{"Item1":271,"Item2":45.678},1234567]""", read["basic"].Saved);
         Assert.Equal("123456789", read["stat"].Saved);
         Assert.Contains("스펙트럼 시험 스탯\\t2", read["symbol-equipment"].Saved);
         Assert.Contains("\"Additional\":\"STR +30, 올스탯 +3%\"", read["item-equipment"].Saved);
@@ -218,7 +218,7 @@ public sealed class GrowthTests(WebApplicationFactory<Program> factory) : Fragme
 
         static string Values(string name, JsonElement json) => JsonSerializer.Serialize<object?>(name switch
         {
-            "basic" => DaySummary.Level(json),
+            "basic" => new object?[] { DaySummary.Level(json), DaySummary.Experience(json) },
             "stat" => DaySummary.CombatPower(json),
             "item-equipment" => DaySummary.Gear(json),
             "symbol-equipment" => LevelText.Symbols(json),

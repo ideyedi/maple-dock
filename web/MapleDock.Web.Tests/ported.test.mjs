@@ -84,7 +84,7 @@ const PORTED = [
     ["windows/MapleDock.Core/OpenApi/OpenApiClient.cs", "8980e64472aec7ee", "wwwroot/nexon.js: 오류를 가리고 다시 부르는 규칙"],
     ["windows/MapleDock.Core/OpenApi/OpenApiException.cs", "d50522e153f1496f", "wwwroot/nexon.js: 넥슨의 오류 코드"],
     ["windows/MapleDock.Core/Storage/BackfillPlan.cs", "8e725022f97a9f61", "GrowthModel.cs, wwwroot/days.js: 채울 날과 없는 날로 믿는 기간"],
-    ["windows/MapleDock.Core/Storage/DaySummary.cs", "7b0a36c693ef3132", "wwwroot/records.js: 기록에 남기는 필드(KEPT)"],
+    ["windows/MapleDock.Core/Storage/DaySummary.cs", "3d43674b9396a7c5", "wwwroot/records.js: 기록에 남기는 필드(KEPT)"],
     ["windows/MapleDock.Core/Storage/Enhancement.cs", "5a8107674c93c412", "wwwroot/enhancement-history.js: 강화 이력을 세는 규칙"],
     ["windows/MapleDock.Core/Storage/GearItem.cs", "d8462ccdfe419dbe", "wwwroot/records.js: 기록에 남기는 장비의 필드(KEPT)"],
     ["windows/MapleDock.Core/Storage/SavedCharacter.cs", "74b3f13c93e314b9", "Components/CharacterPicker.razor: 캐릭터의 순서"],
