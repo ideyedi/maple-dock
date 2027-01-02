@@ -14,8 +14,15 @@ const screen = document.getElementById("compare");
 const form = screen.querySelector("form");
 const selects = [...form.querySelectorAll("select")];
 const button = form.querySelector(":scope > button");
-/** 목록에 없는 상대의 닉네임을 넣는 칸. */
-const finder = form.querySelector("fieldset");
+/** 목록에 없는 상대의 닉네임을 넣는 칸. 첫 화면을 무겁게 하지 않게 여기서 만든다. 글은 Core 의 CharacterComparison 과 같다. */
+const finder = document.createElement("fieldset");
+finder.innerHTML = `
+    <div class="key-row">
+        <input class="field" placeholder="닉네임으로 상대 넣기" aria-label="닉네임으로 상대 넣기" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+        <button type="submit">찾기 · 호출 2건</button>
+    </div>
+    <p class="error" role="alert"></p>`;
+form.querySelector(".compare-picks").after(finder);
 const [status, result] = ["status", "result"].map(name => screen.querySelector(`[data-part=${name}]`));
 
 /** 여기서 받은 응답. 이름마다 { body, time } 이고 캐릭터는 이름표로 찾는다. 이 창에만 둔다. */
