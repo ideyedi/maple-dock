@@ -4,7 +4,7 @@ namespace MapleDock.Core.Bosses;
 
 /// <summary>아직 혼자 잡지 못하는 보스 가운데 가장 가까운 것. 개요에 한 줄로 보인다. 셈은 보스컷과 같다.</summary>
 /// <param name="Boss">보스컷에서 이 보스의 칸을 찾을 때 쓴다.</param>
-/// <param name="Shortage">"전투력 약 3,000만 더 필요"나 "어센틱포스 120 더 필요".</param>
+/// <param name="Shortage">"전투력 약 3,000만 더 필요"나 "어센틱포스 120 더 필요", "방어율 무시 86.9%부터 (지금 80%)".</param>
 /// <param name="Detail">필요한 전투력과 도핑. 포스나 방어율 무시가 모자라 셈하지 않았으면 그 까닭.</param>
 public sealed record NextBoss(Boss Boss, string Shortage, string Detail)
 {
@@ -40,7 +40,7 @@ public sealed record NextBoss(Boss Boss, string Shortage, string Detail)
         {
             return BossCut.Lacking(boss, picked is null ? state : state.With(picked)) == BossLack.Force
                 ? new(boss, $"{force} {needed - owned} 더 필요", $"지금 {owned}, 요구치 {needed}")
-                : new(boss, "방어율 무시 부족", "데미지가 절반도 들어가지 않습니다");
+                : new(boss, BossCutModel.IgnoreGoal(boss, state, picked) ?? "방어율 무시 부족", "지금은 데미지가 절반도 들어가지 않습니다");
         }
         var doping = picked is null || picked.ToHashSet().SetEquals(Potion.Of(Potion.Cheap)) ? "흙도핑" : picked.Count == 0 ? "노도핑" : "내 도핑";
         // 포스가 조금 모자라면 잡을 수는 있지만, 채우면 필요한 전투력이 준다.

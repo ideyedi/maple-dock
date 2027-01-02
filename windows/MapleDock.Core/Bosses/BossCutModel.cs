@@ -122,12 +122,12 @@ public sealed class BossCutModel(
         ];
         if (BossCut.Lacking(boss, potions is null ? state : state.With(potions)) is { } lack)
         {
-            var (text, tip) = Lack(lack);
+            var (text, tip) = Lack(lack, IgnoreGoal(boss, state, potions));
             return Blocked(text, string.Join('\n', [tip, .. facts]), shortage);
         }
 
         // 물약의 방어율 무시로만 절반을 넘으면 노도핑과 풀도핑은 셈할 수 없다.
-        var bare = BossCut.Lacking(boss, state) is { } bareLack ? Lack(bareLack) : ((string Text, string Tip)?)null;
+        var bare = BossCut.Lacking(boss, state) is { } bareLack ? Lack(bareLack, IgnoreGoal(boss, state, null)) : ((string Text, string Tip)?)null;
         var none = BossCut.Make(boss, state, DopingKind.None, table.Minutes);
         var doped = potions is null ? BossCut.Make(boss, state, DopingKind.Cheap, table.Minutes)! : BossCut.Make(boss, state, potions, table.Minutes)!;
         var label = potions is null ? "흙도핑" : "내 도핑";
@@ -160,11 +160,25 @@ public sealed class BossCutModel(
             string.Join('\n', tips), shortage, doped.Verdict is BossVerdict.Ample or BossVerdict.Varies);
     }
 
-    private static (string Text, string Tip) Lack(BossLack lack) => lack switch
+    /// <summary>방어율 무시가 모자랄 때 얼마까지 올려야 하는지. 더해지지 않고 곱해지는 값이라 몇 % 를 더하라고 하지 않는다. 얼마로도 안 되면 null.</summary>
+    /// <param name="potions">켠 물약. 방무가 붙은 것이 있으면 그것까지 넣은 값이라고 적는다.</param>
+    internal static string? IgnoreGoal(Boss boss, CombatState state, IReadOnlyList<Potion>? potions)
+    {
+        var drunk = potions?.Any(potion => potion.IgnoreDefence > 0) == true ? state.With(potions) : state;
+        if (BossCut.IgnoreNeeded(boss, drunk) is not { } needed) return null;
+        // 지금 값은 내려 적어, 모자란데 넘긴 것처럼 보이지 않게 한다. 나눗셈의 끝자리에 흔들리지 않게 먼저 다듬는다.
+        var owned = Math.Floor(Math.Round(drunk.IgnoreDefence * 100, 4)) / 100;
+        return $"방어율 무시 {Ignore(needed)}부터 (지금 {Ignore(owned)}{(drunk == state ? "" : ", 물약 포함")})";
+
+        static string Ignore(double percent) => percent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+    }
+
+    /// <param name="ignoreGoal"><see cref="IgnoreGoal"/>.</param>
+    private static (string Text, string Tip) Lack(BossLack lack, string? ignoreGoal) => lack switch
     {
         BossLack.Level => ("레벨 부족", "레벨이 너무 낮아 데미지가 들어가지 않습니다"),
         BossLack.Force => ("포스 부족", "포스가 모자라 데미지가 절반도 안 들어갑니다"),
-        _ => ("방무 부족", "방어율 무시가 모자라 데미지가 절반도 안 들어갑니다. 스킬에 붙은 방어율 무시는 빠져 있어 실제와 다를 수 있습니다"),
+        _ => ("방무 부족", (ignoreGoal is null ? "방어율 무시가 모자라 " : $"{ignoreGoal}. 지금은 ") + "데미지가 절반도 안 들어갑니다. 스킬에 붙은 방어율 무시는 빠져 있어 실제와 다를 수 있습니다"),
     };
 
     private static string Conclusion(BossVerdict verdict) => $"{Text(verdict)}: " + verdict switch
