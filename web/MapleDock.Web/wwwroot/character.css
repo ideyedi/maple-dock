@@ -296,12 +296,13 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .hexa-stat dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
 .gauge.maxed .fill { fill: var(--star); }
 
-/* 세팅. 적용 중인 하이퍼스탯 프리셋은 한 단 올라온 면으로, 어빌리티 카드는 테두리로 보인다. */
+/* 세팅. 상승량을 보고 있는 하이퍼스탯 프리셋은 한 단 올라온 면으로, 적용 중인 어빌리티 카드는 테두리로 보인다. */
 #panel-loadout .scroll { container-type: inline-size; }
 .loadout-top { display: grid; gap: 4px; }
 .hyper { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .hyper ul { display: flex; flex-wrap: wrap; gap: 8px; }
-.hyper li { display: grid; align-content: start; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--background); font-size: 12px; }
+.hyper .choice { display: grid; align-content: start; justify-items: start; gap: 2px; height: 100%; padding: 8px 10px; font-size: 12px; }
+.hyper .choice:not([aria-pressed=true], :hover) { background: var(--background); }
 .hyper table { width: 100%; border-spacing: 0; table-layout: fixed; }
 .hyper :is(th, td) { width: 48px; padding: 6px 0; font-weight: 400; text-align: center; }
 .hyper :is(th, td):first-child { width: 190px; padding-right: 8px; text-align: left; }

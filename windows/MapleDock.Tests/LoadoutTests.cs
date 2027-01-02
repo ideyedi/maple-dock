@@ -32,11 +32,20 @@ public class LoadoutTests : StoreTests
             """);
         Assert.Equal(2, stat.ActivePreset);
         Assert.Equal(
-            ["STR 0,3*,0 90.5", "보스 몬스터 데미지 10,0*,0 "],
-            stat.Rows.Select(row => $"{row.Name} {string.Join(',', row.Cells.Select(cell => $"{cell.Level}{(cell.IsActive ? "*" : "")}"))} {row.Increase}"));
+            ["STR 0:,3:90.5,0:", "보스 몬스터 데미지 10:보스 데미지 35% 증가,0:,0:"],
+            stat.Rows.Select(row => $"{row.Name} {string.Join(',', row.Cells.Select(cell => $"{cell.Level}:{cell.Increase}"))}"));
+        Assert.Equal((2, "프리셋 2 상승량"), (stat.FirstShown, HyperStat.IncreaseTitle(2)));
         Assert.Equal([true, false, true], stat.Rows[0].Cells.Select(cell => cell.IsZero));
         Assert.Equal(["프리셋 1", "프리셋 2 적용 중", "프리셋 3"], stat.Presets.Select(preset => preset.Title));
         Assert.Equal([("남은 포인트 1,234", true), ("남은 포인트 0", false), ("", false)], stat.Presets.Select(preset => (preset.RemainingText, preset.HasRemaining)));
+    }
+
+    [Fact]
+    public void 올린_스탯의_상승량이_비어_오면_줄표로_적는다()
+    {
+        var stat = Read(CharacterResource.HyperStat, """{"use_preset_no":null,"hyper_stat_preset_1":[{"stat_type":"STR","stat_level":1,"stat_increase":"30"}],"hyper_stat_preset_2":[{"stat_type":"STR","stat_level":2,"stat_increase":null}],"hyper_stat_preset_3":[{"stat_type":"STR","stat_level":0,"stat_increase":""}]}""");
+        Assert.Equal(["30", "-", ""], stat.Rows[0].Cells.Select(cell => cell.Increase));
+        Assert.Equal(1, stat.FirstShown);
     }
 
     [Theory]
@@ -46,7 +55,6 @@ public class LoadoutTests : StoreTests
         var stat = Read(CharacterResource.HyperStat, $$"""{"use_preset_no":{{number}},"hyper_stat_preset_1":[{"stat_type":"STR","stat_level":1,"stat_increase":"30"}],"hyper_stat_preset_2":[],"hyper_stat_preset_3":[]}""");
         var ability = Read(CharacterResource.Ability, $$"""{"preset_no":{{number}},"ability_info":[],"ability_preset_1":null,"ability_preset_2":null,"ability_preset_3":null}""");
         Assert.Equal((expected, expected), (stat.ActivePreset, ability.ActivePreset));
-        Assert.Equal("", stat.Rows[0].Increase);
         Assert.Equal(expected is null ? null : "하이퍼스탯 3번 · 어빌리티 3번 적용 중", new Loadout(stat, ability, null).ActiveText);
         Assert.Equal(expected is null ? null : "어빌리티 3번 적용 중", new Loadout(null, ability, null).ActiveText);
     }

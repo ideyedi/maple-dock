@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 
 namespace MapleDock.App.Hexa;
 
@@ -13,5 +14,10 @@ public sealed partial class LoadoutView : UserControl
     {
         base.OnSizeChanged(e);
         Classes.Set("narrow", e.NewSize.Width < WideWidth);
+    }
+
+    private void OnSelectHyperPreset(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is LoadoutModel model && sender is Button { Tag: int number }) model.SelectHyperPresetCommand.Execute(number);
     }
 }

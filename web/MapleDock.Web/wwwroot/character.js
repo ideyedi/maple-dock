@@ -4,7 +4,7 @@ import { dummyOf } from "./dummies.js";
 import { showGear, watchGear } from "./equipment.js";
 import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
-import { watchCores } from "./hexa.js";
+import { watchCores, watchHyper } from "./hexa.js";
 import { callNexon, callRoute, fetchNexon, fetchedText, isNewer, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable, updateMinutes } from "./nexon.js";
 import { POTIONS, dueResponses, isToday, readPotions, seek, showBosses, stopSeeking, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
@@ -619,6 +619,7 @@ function show(content) {
     if (gear) watchGear(gear, view.picks);
     if (page === "expiration") watchKinds(content, view.picks);
     if (page === "hexa") watchCores(content, view.picks);
+    if (page === "loadout") watchHyper(content, view.picks);
     const schedule = content.querySelector(".schedule");
     if (schedule) {
         // 화면에 보이는 것을 그린 응답으로 셈해야 보스의 차례가 같다. 다른 캐릭터에 다녀오면 view 가 새것이라, 누를 때의 것을 쓴다.
@@ -635,9 +636,9 @@ function show(content) {
     if ("urgent" in content.dataset) view.urgent = Number(content.dataset.urgent);
     const scroll = panel(page).querySelector(".scroll"), scrolled = scroll?.scrollTop;
     // 받는 동안 키보드로 읽던 곳이나 누른 버튼, 고르던 칸에 초점을 남긴다.
-    const { goal, core } = document.activeElement.dataset;
+    const { goal, core, hyper } = document.activeElement.dataset;
     const top = document.activeElement.getBoundingClientRect().top;
-    const focused = ["#fetch-union", ".scroll", ".bosses h3", SOUGHT, ".owned-fragments input", `[data-goal="${goal}"]`, `[data-core="${CSS.escape(core)}"]`].find(selector => panel(page).querySelector(selector) === document.activeElement);
+    const focused = ["#fetch-union", ".scroll", ".bosses h3", SOUGHT, ".owned-fragments input", `[data-goal="${goal}"]`, `[data-core="${CSS.escape(core)}"]`, `[data-hyper="${hyper}"]`].find(selector => panel(page).querySelector(selector) === document.activeElement);
     // 목표 보스가 없어 보스의 제목으로 갔는데 새로 받은 일정에는 있거나, 있던 것이 새로 받은 일정에는 없다.
     const isFound = focused === ".bosses h3" && !panel(page).querySelector(SOUGHT) && content.querySelector(SOUGHT), isGone = focused === SOUGHT && !content.querySelector(SOUGHT);
     const isLanded = view.landed === spotOf(page);

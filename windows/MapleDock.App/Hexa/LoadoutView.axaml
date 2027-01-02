@@ -6,16 +6,19 @@
              x:Class="MapleDock.App.Hexa.LoadoutView"
              x:DataType="hexa:LoadoutModel">
   <UserControl.Styles>
-    <!-- 적용 중인 프리셋은 한 단 올라온 면으로 보인다. -->
-    <Style Selector="Border.preset">
-      <Setter Property="Background" Value="{StaticResource BackgroundBrush}" />
-      <Setter Property="CornerRadius" Value="8" />
+    <!-- 상승량을 보고 있는 프리셋은 한 단 올라온 면으로 보인다. -->
+    <Style Selector="Button.choice.preset">
+      <Setter Property="Height" Value="NaN" />
       <Setter Property="Padding" Value="10,8" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
     </Style>
-    <Style Selector="Border.preset.active"><Setter Property="Background" Value="{StaticResource RaisedBrush}" /></Style>
+    <Style Selector="Button.choice.preset:not(.selected):not(:pointerover) /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource BackgroundBrush}" />
+    </Style>
     <Style Selector="TextBlock.remaining"><Setter Property="Foreground" Value="{StaticResource MapleBrush}" /></Style>
     <Style Selector="Border.level"><Setter Property="Width" Value="48" /></Style>
-    <Style Selector="Border.level.active"><Setter Property="Background" Value="{StaticResource RaisedBrush}" /></Style>
+    <Style Selector="Border.level.selected"><Setter Property="Background" Value="{StaticResource RaisedBrush}" /></Style>
     <Style Selector="Border.ability">
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="BorderBrush" Value="Transparent" />
@@ -45,7 +48,7 @@
                      IsVisible="{Binding MissingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
 
-        <StackPanel Spacing="12" DataContext="{Binding HyperStat}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="12" DataContext="{Binding $parent[UserControl].((hexa:LoadoutModel)DataContext).Hyper}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
           <TextBlock Classes="section" Text="하이퍼스탯" />
           <Border Classes="panel">
             <StackPanel Spacing="12">
@@ -54,14 +57,15 @@
                   <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="models:HyperStatPreset">
-                    <Border Classes="preset" Classes.active="{Binding IsActive}">
+                  <DataTemplate x:DataType="hexa:HyperPresetModel">
+                    <Button Classes="choice preset" Classes.selected="{Binding IsSelected}" Tag="{Binding Preset.Number}" Click="OnSelectHyperPreset"
+                            AutomationProperties.Name="{Binding SpokenText}">
                       <StackPanel Spacing="2">
-                        <TextBlock Classes="number" FontSize="12" FontWeight="SemiBold" Text="{Binding Title}" />
-                        <TextBlock Classes="secondary number" Classes.remaining="{Binding HasRemaining}" FontSize="12" Text="{Binding RemainingText}"
-                                   IsVisible="{Binding RemainingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <TextBlock Classes="number" FontSize="12" FontWeight="SemiBold" Text="{Binding Preset.Title}" />
+                        <TextBlock Classes="secondary number" Classes.remaining="{Binding Preset.HasRemaining}" FontSize="12" Text="{Binding Preset.RemainingText}"
+                                   IsVisible="{Binding Preset.RemainingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                       </StackPanel>
-                    </Border>
+                    </Button>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
@@ -69,16 +73,17 @@
               <TextBlock Classes="secondary" Text="{x:Static models:Loadout.NoHyperStat}" IsVisible="{Binding !Rows.Count}" />
 
               <StackPanel IsVisible="{Binding !!Rows.Count}">
-                <Grid ColumnDefinitions="190,Auto,*">
-                  <TextBlock Classes="secondary" FontSize="12" Text="스탯" VerticalAlignment="Center" />
-                  <ItemsControl Grid.Column="1" ItemsSource="{Binding Presets}">
+                <Grid ColumnDefinitions="190,Auto,*" RowDefinitions="Auto,Auto">
+                  <TextBlock Classes="secondary" FontSize="12" Text="스탯" Margin="0,6" VerticalAlignment="Center" />
+                  <TextBlock Classes="secondary number increase" FontSize="12" Text="{Binding IncreaseTitle}" VerticalAlignment="Center" />
+                  <ItemsControl Grid.Column="1" Grid.RowSpan="2" ItemsSource="{Binding Presets}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="models:HyperStatPreset">
-                        <Border Classes="level" Classes.active="{Binding IsActive}" CornerRadius="8,8,0,0" Padding="0,6">
-                          <TextBlock Classes="secondary number" FontSize="12" Text="{Binding Number, StringFormat='{}{0}번'}" HorizontalAlignment="Center" />
+                      <DataTemplate x:DataType="hexa:HyperPresetModel">
+                        <Border Classes="level" Classes.selected="{Binding IsSelected}" CornerRadius="8,8,0,0" Padding="0,6">
+                          <TextBlock Classes="secondary number" FontSize="12" Text="{Binding Preset.Number, StringFormat='{}{0}번'}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -87,7 +92,7 @@
                 <Border Height="1" Background="{StaticResource LineBrush}" />
                 <ItemsControl ItemsSource="{Binding Rows}">
                   <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="models:HyperStatRow">
+                    <DataTemplate x:DataType="hexa:HyperRowModel">
                       <Grid ColumnDefinitions="190,Auto,*" RowDefinitions="Auto,Auto">
                         <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="0,6,8,6" VerticalAlignment="Center" />
                         <ItemsControl Grid.Column="1" Grid.RowSpan="2" ItemsSource="{Binding Cells}">
@@ -95,9 +100,9 @@
                             <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
                           </ItemsControl.ItemsPanel>
                           <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="models:HyperStatCell">
-                              <Border Classes="level" Classes.active="{Binding IsActive}">
-                                <TextBlock Classes="number" Classes.secondary="{Binding IsZero}" Text="{Binding Level}"
+                            <DataTemplate x:DataType="hexa:HyperCellModel">
+                              <Border Classes="level" Classes.selected="{Binding IsSelected}">
+                                <TextBlock Classes="number" Classes.secondary="{Binding Cell.IsZero}" Text="{Binding Cell.Level}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                               </Border>
                             </DataTemplate>
