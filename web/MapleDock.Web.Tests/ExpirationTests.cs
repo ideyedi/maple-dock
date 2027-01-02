@@ -62,6 +62,31 @@ public sealed class ExpirationTests(WebApplicationFactory<Program> factory) : Fr
         Assert.Equal("0", Urgent(text));
     }
 
+    /// <summary>장비, 펫, 캐시, 점검, 배지가 같은 규칙으로 센다. 다음에 끝나는 때는 창으로 돌아올 때 다시 그릴지 보는 데 쓴다.</summary>
+    [Fact]
+    public async Task 시각이_지났으면_오늘이라도_만료로_센다()
+    {
+        var now = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(9));
+        var (ended, next) = (now.AddMinutes(-3).ToString("yyyy-MM-ddTHH:mmzzz"), DateTimeOffset.FromUnixTimeSeconds(now.AddMinutes(5).ToUnixTimeSeconds()));
+        (string, string)[] received =
+        [
+            ("item-equipment", Gear(("모자", "가", ended))),
+            ("pet-equipment", $$"""{"pet_1_name":"나","pet_1_date_expire":"{{ended}}","pet_2_name":"다","pet_2_date_expire":"{{next.ToOffset(now.Offset):yyyy-MM-ddTHH:mm:sszzz}}"}"""),
+            ("cashitem-equipment", Cash(("모자", "라", ended, Day(3)))),
+        ];
+        var text = await Expiration(received);
+        Assert.Equal(["만료 3", "7일 내 2"], Values(text, "<span class=\"(?:error|warning)\">([^<]* \\d+)<"));
+        Assert.Equal(3, Values(text, "<strong class=\"error\">(만료됨)<").Count());
+        var overview = (await Post("overview", Responses([("stat", Fixture("stat")), .. received]))).Text;
+        Assert.Contains("만료된 아이템 3개", overview);
+        Assert.Contains("7일 이내 만료 예정 2개", overview);
+        foreach (var page in new[] { text, overview })
+        {
+            Assert.Equal("5", Urgent(page));
+            Assert.InRange(long.Parse(Assert.Single(Values(page, "data-ends-in=\"([^\"]*)\""))), 1, (next - now).TotalMilliseconds);
+        }
+    }
+
     /// <summary>배포한 서버와 CI 는 UTC 다. 서버의 시간대로 적으면 전날이 나온다.</summary>
     [Fact]
     public async Task 끝나는_때를_한국_시각으로_적는다() =>

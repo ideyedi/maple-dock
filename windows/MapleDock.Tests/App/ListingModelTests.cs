@@ -58,6 +58,12 @@ public class ListingModelTests : StoreTests
         AssertShows(model, "추가옵션 2추");
         Write(model, "200", "283", "135");
         AssertShows(model, notInTable: ListingText.NotInTable);
+
+        // 추가옵션이 없는 무기는 잘못 적은 것이 아니다.
+        Write(model, "200", "283", "0");
+        AssertShows(model, notInTable: "마력 추가옵션이 없습니다.");
+        model.SelectMainCommand.Execute(ItemOption.Luk);
+        AssertShows(model, notInTable: "공격력 추가옵션이 없습니다.");
     }
 
     [Theory]
@@ -201,6 +207,7 @@ public class ListingModelTests : StoreTests
             model.SelectMainCommand.Execute(ItemOption.Int);
             await Save(prefix, "weapon", "200", "283", "136");
             await Save(prefix, "not-in-table", "200", "283", "135");
+            await Save(prefix, "no-added", "200", "283", "0");
             main.ToggleAuctionSplitCommand.Execute(null);
         }
         window.Close();

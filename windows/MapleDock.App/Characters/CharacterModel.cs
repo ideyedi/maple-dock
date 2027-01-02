@@ -370,8 +370,11 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>개요의 DPS 도움말과 다음 목표 보스에 쓴 켠 물약. 일정이나 허수딜에서 바꾼다.</summary>
     private string PotionKey => string.Join(',', Settings.PickedPotions.Select(potion => potion.Id));
 
-    /// <summary>만료 목록을 만들 때 쓴 값들을 받은 시각과 남은 날을 센 날짜. 목록은 값이 올 때마다 새로 만들어져 그것만으로는 같은지 알 수 없다.</summary>
-    private (DateTimeOffset?, DateTimeOffset?, DateTimeOffset?, GameDate) ExpirationKey => (Equipment?.FetchedAt, Pets?.FetchedAt, Cash?.FetchedAt, GameDate.Containing(countedAt));
+    /// <summary>만료 목록을 만들 때 쓴 값들을 받은 시각과 남은 날을 센 때. 목록은 값이 올 때마다 새로 만들어져 그것만으로는 같은지 알 수 없다.</summary>
+    private (DateTimeOffset?, DateTimeOffset?, DateTimeOffset?, (GameDate, DateTimeOffset?)) ExpirationKey => (Equipment?.FetchedAt, Pets?.FetchedAt, Cash?.FetchedAt, CountKey(countedAt));
+
+    /// <summary>같으면 만료까지 남은 날도, 만료된 수도 같다.</summary>
+    private (GameDate Day, DateTimeOffset? NextEnd) CountKey(DateTimeOffset at) => (GameDate.Containing(at), ExpirationItems is { } items ? ExpirationSummary.NextEnd(items, at) : null);
 
     private object BuildPage() => LockedGuide ?? ActivePage switch
     {
@@ -612,12 +615,12 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         return SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
     }
 
-    /// <summary>날이 바뀌었으면 만료까지 남은 날과 탭의 배지를, 보고 있는 기록의 빠진 날을 다시 센다. 넥슨은 부르지 않는다.</summary>
+    /// <summary>날이 바뀌었거나 만료 시각이 지났으면 만료까지 남은 날과 탭의 배지를, 보고 있는 기록의 빠진 날을 다시 센다. 넥슨은 부르지 않는다.</summary>
     public void Recount(DateTimeOffset now)
     {
         // 조회할 수 있는 날은 자정이 아니라 02:00 에 늘어난다. 달라진 것이 없으면 읽지 않는다.
         if (ActivePage == CharacterPage.History) _ = historyModel?.LoadAsync(now);
-        if (GameDate.Containing(now) == GameDate.Containing(countedAt)) return;
+        if (CountKey(now) == CountKey(countedAt)) return;
         countedAt = now;
         BuildPageTabs();
         OnPropertyChanged(nameof(PageContent));

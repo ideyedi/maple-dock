@@ -109,7 +109,7 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
         const first = firstPage();
         leave();
         const last = seen.get(ocid);
-        const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: first, responses: { ...unions.get(ocid) }, drawn: {}, picks: { ...aims.get(ocid) }, urgent: 0, scrolled: {}, lastOf: {} };
+        const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: first, responses: { ...unions.get(ocid) }, drawn: {}, nextEnds: {}, picks: { ...aims.get(ocid) }, urgent: 0, scrolled: {}, lastOf: {} };
         seen.delete(ocid);
         if (seen.size === MAX_SEEN) seen.delete(seen.keys().next().value);
         view = {
@@ -212,7 +212,7 @@ export const responseOf = (name, ocid) => (view?.ocid === ocid ? view : seen.get
 /** 다른 캐릭터로 옮겨 간다. 하나라도 그렸으면 화면을 떼어 남겨 둔다. */
 function leave() {
     if (!view) return;
-    const { ocid, page, responses, drawn, picks, skills, refilter, fetching, urgent, scrolled, lastOf } = view;
+    const { ocid, page, responses, drawn, nextEnds, picks, skills, refilter, fetching, urgent, scrolled, lastOf } = view;
     if (responses.scheduler) schedules.set(ocid, responses.scheduler);
     unions.set(ocid, Object.fromEntries(Object.entries(responses).filter(([name]) => isUnion(name))));
     aims.set(ocid, { goals: picks.goals, fragments: picks.fragments });
@@ -224,7 +224,7 @@ function leave() {
             panels[name] = new DocumentFragment();
             panels[name].append(...panel(name).childNodes);
         }
-        seen.set(ocid, { page, responses, drawn, picks, skills, refilter, scheduleTriedAt, urgent, scrolled, lastOf, panels });
+        seen.set(ocid, { page, responses, drawn, nextEnds, picks, skills, refilter, scheduleTriedAt, urgent, scrolled, lastOf, panels });
     }
     drop();
 }
@@ -340,11 +340,14 @@ function inputsOf(mine, page, responses) {
     return inputs;
 }
 
-/** 그린 뒤에 그 탭이 쓰는 응답이 달라졌는가. 기본 정보만 바뀐 탭은 matchBasic 이 맞춘다. */
+/** 그린 뒤에 만료 시각이 지났는가. 벌써 다시 그리고 있으면 아니다. */
+const hasEnded = (mine, page) => !(page in mine.redrawing) && mine.nextEnds[page] <= Date.now();
+
+/** 그린 뒤에 그 탭이 쓰는 응답이 달라졌거나 만료 시각이 지났는가. 기본 정보만 바뀐 탭은 matchBasic 이 맞춘다. */
 function isChanged(mine, page, responses) {
     const { calls, extras = [] } = pageOf(mine, page);
     const [inputs, before] = [inputsOf(mine, page, responses), mine.redrawing[page] ?? mine.drawn[page]];
-    return [...calls, ...extras, "today", "isAdded", "potions", "dummy"].some(name => inputs[name] !== before?.[name]);
+    return hasEnded(mine, page) || [...calls, ...extras, "today", "isAdded", "potions", "dummy"].some(name => inputs[name] !== before?.[name]);
 }
 
 /** 내 키가 있어야 받는 탭을 키 없이 보고 있는가. 받지 않고 안내만 보인다. */
@@ -574,6 +577,8 @@ async function redrawBehind(mine, page) {
 function place(mine, page, content, inputs) {
     const before = mine.drawn[page], [old, fresh] = [panel(page), content].map(part => part.querySelector(".diagnostics"));
     mine.drawn[page] = inputs;
+    // 더 끝날 것이 없으면 NaN 이라 어느 때와 견주어도 지나지 않은 것이 된다.
+    mine.nextEnds[page] = Date.now() + Number(content.dataset.endsIn);
     if (!old || !fresh || inputs.dummy || ["basic", "stat", "dummy"].some(name => before?.[name] !== inputs[name])) {
         show(content);
         return;
@@ -769,14 +774,15 @@ for (const list of [tabList, ...rows]) list.addEventListener("keydown", event =>
     items.at(next % items.length).focus();
 });
 
-/** 일정은 게임을 하는 동안 바뀐다. 일정을 보던 창으로 돌아오면 오래된 것만 다시 받는다. 그사이 자정을 넘겼으면 남은 날과 만료 탭의 배지도 다시 센다. 게임 창에서 오면 focus 만, 휴대폰에서는 visibilitychange 만 올 수 있어 둘 다 듣는다. */
+/** 일정은 게임을 하는 동안 바뀐다. 일정을 보던 창으로 돌아오면 오래된 것만 다시 받는다. 그사이 자정이나 만료 시각을 넘겼으면 남은 날과 만료 탭의 배지도 다시 센다. 게임 창에서 오면 focus 만, 휴대폰에서는 visibilitychange 만 올 수 있어 둘 다 듣는다. */
 function refreshOld() {
     if (document.hidden || screen.hidden || !view) return;
     if (view.page === "scheduler" && !view.isAdded) {
         const how = { isReturning: true };
-        if (!isBehind(view, "scheduler", how)) return;
-        fetchPage("scheduler", how);
-        update();
+        if (isBehind(view, "scheduler", how)) {
+            fetchPage("scheduler", how);
+            update();
+        } else if ("overview" in view.drawn && hasEnded(view, "overview")) redrawBehind(view, "overview");
         return;
     }
     const page = view.page === "expiration" ? "expiration" : "overview";

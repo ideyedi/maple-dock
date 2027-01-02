@@ -120,7 +120,8 @@ internal static class Fragments
         app.MapPost("/fragments/listing", (HttpRequest request) => RenderAsync(request, body =>
         {
             var listing = JsonSerializer.Deserialize<Listing>(body, JsonSerializerOptions.Web) ?? throw new JsonException();
-            return new RazorComponentResult<ListingGrade>(new { Grade = listing.Grade() });
+            var (grade, reason) = listing.Measure();
+            return new RazorComponentResult<ListingGrade>(new { Grade = grade, Reason = reason });
         }));
 
         // 적은 글자와 켠 도핑, 스탯과 장비만 온다. 누구의 것인지는 오지 않는다.

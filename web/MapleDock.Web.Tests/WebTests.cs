@@ -195,10 +195,19 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
             [("모자", "가", ",\"item_total_option\":{\"str\":\"8\"}")]));
         Assert.Equal(["0", "1", "2", "3"], Values(text, "<article[^>]* data-item=\"([^\"]*)\""));
         Assert.Equal(["0", "1", "0", "2", "3"], Values(text, "role=\"radio\"[^>]* data-item=\"([^\"]*)\""));
-        // 데스크톱은 이름, 별, 잠재능력만 견준다. 옵션이나 소울이 달라도 다른 자리로 세지 않는다.
-        Assert.Contains("프리셋 1과 같습니다.", text);
-        Assert.Contains("프리셋 1과 다른 자리 1곳을 점으로 표시했습니다.", text);
-        Assert.Single(Values(text, "(class=\"differs\")"));
+        // 2번은 소울이 다르고 3번은 신발이 없다.
+        Assert.Equal(2, Regex.Count(text, "프리셋 1과 다른 자리 1곳을 점으로 표시했습니다."));
+        Assert.Equal(2, Values(text, "(class=\"differs\")").Count());
+        Assert.Equal(["다른 점: 소울"], Values(text, ">(다른 점: [^<]*)<"));
+    }
+
+    [Fact]
+    public async Task 프리셋_비교에_에디셔널_등급과_다른_점을_적는다()
+    {
+        const string epic = ",\"potential_option_grade\":\"유니크\",\"additional_potential_option_grade\":\"에픽\",\"additional_potential_option_1\":\"STR +6\"";
+        var text = await Equipment(Gear(1, [("모자", "가", epic)], [("모자", "가", epic.Replace("+6", "+7") + ",\"item_add_option\":{\"str\":\"5\"}")], [("모자", "나", "")]));
+        Assert.Equal(["에디셔널 에픽", "에디셔널 에픽"], Values(text, "<span class=\"grade epic\">([^<]*)<"));
+        Assert.Equal(["다른 점: 에디셔널, 추가옵션"], Values(text, ">(다른 점: [^<]*)<"));
     }
 
     [Fact]

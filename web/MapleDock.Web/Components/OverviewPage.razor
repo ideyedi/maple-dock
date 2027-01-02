@@ -1,17 +1,18 @@
 @using MapleDock.App.Overview
 @using MapleDock.Core.Bosses
 @{
+    var now = DateTimeOffset.UtcNow;
     var expirations = Gear is null && Pets is null && Cash is null ? null : ExpirationItem.Collect(Gear, Pets, Cash);
     var power = Stat?.CombatPower;
     var dps = IsPast || Stat is null ? null
         : Dummy is { } dummy ? DpsLine.Measured(dummy.Record, dummy.Day, Stat, Gear, dummy.Potions, GameDate.Containing(DateTimeOffset.UtcNow))
         : DpsLine.Expected(power);
     var diagnostics = IsPast ? [] : DiagnosticItem.Evaluate(Basic, Gear, Symbols, HexaMatrix, expirations, Scheduler,
-        DiagnosticItem.Missing(Gear, Pets, Cash, Symbols, HexaMatrix, Scheduler, hasSchedule: !IsAdded));
+        DiagnosticItem.Missing(Gear, Pets, Cash, Symbols, HexaMatrix, Scheduler, hasSchedule: !IsAdded), now);
     var next = IsPast ? null : NextBoss.Find(BossTable.Current, CombatState.From(Basic, Stat, Gear), Potions);
 }
 @* 만료 탭의 배지는 data-urgent 를 보고 character.js 가 바꾼다. *@
-<div class="page-content" data-page="overview" data-urgent="@(expirations is null ? null : ExpirationSummary.From(expirations).UrgentCount)" data-unreadable="@Unreadable">
+<div class="page-content" data-page="overview" data-urgent="@(expirations is null ? null : ExpirationSummary.From(expirations, now).UrgentCount)" data-ends-in="@(expirations is null ? null : ExpirationSummary.EndsIn(expirations, now))" data-unreadable="@Unreadable">
     @if (Stat is null)
     {
         <CharacterBanner Basic="Basic" />

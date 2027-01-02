@@ -9,4 +9,8 @@ public static class ListingText
     public const string Weapon = "무기";
     public const string Excluded = "제논과 데몬어벤져의 장비, 제로의 무기는 계산할 수 없습니다.";
     public const string NotInTable = "160제와 200제 무기의 표에 없는 값입니다. 요구 레벨, 기본 수치, 추가옵션을 확인해 주세요.";
+
+    /// <summary>몇 추인지 셀 수 없는 무기에 적을 글.</summary>
+    /// <param name="added">추가옵션의 공격력(마력). 아직 적지 않았으면 null.</param>
+    public static string NoWeaponGrade(ItemOption main, int? added) => added == 0 ? $"{AdditionalGrade.AttackOf(main).Name} 추가옵션이 없습니다." : NotInTable;
 }

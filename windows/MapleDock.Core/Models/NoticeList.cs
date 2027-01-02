@@ -95,8 +95,7 @@ internal sealed record Notice(string Title, Uri? Page, DateTimeOffset? Registere
     /// <summary>없거나 읽히지 않으면 null.</summary>
     private static DateTimeOffset? ReadTime(JsonElement json, string name) => ItemExpiry.Read(json, name)?.At;
 
-    /// <summary>00:00 에 끝난다고 온 것은 시각을 적지 않은 것으로 보고 그날까지로 센다.</summary>
-    public bool HasEnded(DateTimeOffset now) => EndsAt is { } end && (DaysLeft(end, now) < 0 || HasTime(end) && end < now);
+    public bool HasEnded(DateTimeOffset now) => EndsAt is { } end && ItemExpiry.EndOf(end) <= now;
 
     public NoticeRow EventRow(DateTimeOffset now)
     {
