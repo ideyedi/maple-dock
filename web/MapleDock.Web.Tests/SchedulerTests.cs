@@ -360,7 +360,7 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
     public async Task 일정을_받았으면_개요의_점검과_요약에도_적는다()
     {
         var (_, text) = await Post("overview", Responses(("stat", Fixture("stat")), ("scheduler", Bosses(Boss("윌", "normal", "bossWeekly")))));
-        Assert.Contains("주간 보스 결정석 11개 남음", text);
+        Assert.Matches("남은 주간 보스 1마리\\s*</h4>\\s*<p class=\"secondary\">윌 · 1 / 12 처치<", text);
         Assert.Contains("주간 보스 결정석: 1 / 12", Assert.Single(Values(text, "data-summary=\"([^\"]*)\"")));
         var (response, broken) = await Post("overview", Responses(("stat", Fixture("stat")), ("scheduler", "[]")));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

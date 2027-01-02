@@ -34,6 +34,10 @@ public sealed record CharacterScheduler(
         ];
     }
 
+    /// <summary>게임의 스케줄러에 등록한 보스. 주간 보스 화면과 점검이 함께 쓴다.</summary>
+    internal static List<SchedulerEntry> Registered(IEnumerable<SchedulerEntry> entries, string cycle) =>
+        [.. entries.Where(entry => entry.IsRegistered && entry.Cycle == cycle)];
+
     internal static CharacterScheduler Read(JsonElement json)
     {
         var boss = Rows("boss_contents", "boss").OrderBy(entry => entry.ListOrderNo ?? int.MaxValue).ToList();

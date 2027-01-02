@@ -593,7 +593,7 @@ for (const [page, expected] of [["symbols", "symbol-equipment"], ["hexa", "hexam
     if (page === "symbols") { const keys = Object.keys(JSON.parse(posted().findLast(request => request.url.endsWith("/symbols")).postData)).join(); ok("심볼에는 심볼만 보냄", keys === "basic,symbol-equipment", keys); }
 }
 ok("1150ms 에 다섯 건까지", nexon.calls.every((call, i) => !nexon.calls[i + 5] || nexon.calls[i + 5].at - call.at > 1000));
-ok("다른 탭의 자료로 개요를 다시 그림", await drawnOverview(["성장 중인 심볼 3개", "HEXA 코어 1 / 9 만렙", "만료된 아이템", "주간 보스 결정석 11개 남음"]), await text("#panel-overview .diagnostics"));
+ok("다른 탭의 자료로 개요를 다시 그림", await drawnOverview(["성장 중인 심볼 3개", "HEXA 코어 1 / 9 만렙", "만료된 아이템", "남은 주간 보스 1마리", "윌 · 월간 보스 검은 마법사 남음 · 1 / 12 처치"]), await text("#panel-overview .diagnostics"));
 ok("만료 배지가 장비 탭에도", /^\d+ 만료, 곧 만료 \d+건$/.test(await badge()) && await badge("#tab-equipment") === (await badge()).replace("만료,", "장비,"), `${await badge()} ${await badge("#tab-equipment")}`);
 for (const w of [320, 360, 390, 430]) { await size(w, 740); const cut = await ev(`document.querySelector("#tab-equipment .badge").getBoundingClientRect().right - document.querySelector("#tab-equipment").getBoundingClientRect().right`); ok(`만료 배지가 잘리지 않음 ${w}`, cut <= 0, cut); } await size(1200, 800);
 cost = await spent(async () => { for (const page of ["overview", "equipment", "skills", "symbols", "hexa", "loadout", "expiration", "scheduler"]) await open(page); }); ok("오가도 아무것도 부르지 않음", cost === "0 0", cost);
@@ -857,7 +857,7 @@ await go(1); await click("#panel-scheduler [data-pick=cheap]"); ok("다녀온 �
 nexon.answers = { stat: { body: "{}" } }; await go(7); await idle(); ok("스탯이 없으면 전체로 보이고 고른 것은 남음", await filterOf() === "all true" && await ev(`JSON.parse(localStorage["schedule-filter"]).filter`) === "worth", await filterOf());
 nexon.answers = {}; await cdp("Page.reload"); await until(at("scheduler", "시험7")); await idle(); ok("F5 뒤에도 고른 거르기", await filterOf() === "worth true", await filterOf());
 await click("[data-filter=all]"); await click(".schedule .check input"); await go(1); await idle(); ok("전체로 되돌리면 모두 보임", await filterOf() === "all false" && await entries() === 4, `${await filterOf()} ${await entries()}`);
-await open("overview"); ok("오늘 일정은 개요에", await drawnOverview(["주간 보스 결정석 11개 남음"])); await later(24 * 60); await open("equipment"); await open("overview"); ok("어제 일정은 개요에 없음", await until(`!document.querySelector("#panel-overview .diagnostics").textContent.includes("결정석")`), await text("#panel-overview .diagnostics"));
+await open("overview"); ok("오늘 일정은 개요에", await drawnOverview(["남은 주간 보스 1마리"])); await later(24 * 60); await open("equipment"); await open("overview"); ok("어제 일정은 개요에 없음", await until(`!document.querySelector("#panel-overview .diagnostics").textContent.includes("주간 보스")`), await text("#panel-overview .diagnostics"));
 // 자정을 넘기면 만료의 남은 날과 배지를 다시 센다. 하루에 한 번씩이고 넥슨은 부르지 않는다.
 await show(40); await open("expiration"); await settled(); await later(24 * 60);
 cost = await spent(async () => { await returnToWindow(); await returnToWindow(); await settled(); }); ok("날이 바뀌어 창으로 돌아오면 만료를 다시 그림", cost === "0 1", cost);
