@@ -423,11 +423,8 @@ function openRemovals() {
     return channel;
 }
 
-/** 휴대폰에서 도구를 펼치거나 접는다. 넓은 창에서는 늘 보인다(app.css). */
-function openTools(isOpen) {
-    document.body.classList.toggle("tools-open", isOpen);
-    toolsButton.ariaExpanded = isOpen;
-}
+/** 휴대폰에서 도구를 펼치거나 접는다. */
+const openTools = isOpen => toolsButton.ariaExpanded = isOpen;
 
 /** 데스크톱의 설정처럼 버튼 자리에서 한 번 더 묻는다. 창을 닫으면 접는다. */
 function askToForget(isAsking) {
@@ -562,6 +559,8 @@ lookupForm.addEventListener("submit", event => {
 });
 // 키 창은 이 버튼들로만 띄운다. 고르기와 기본 키 없는 서버의 #enter-key 도 제 클릭을 들어, 그보다 먼저 듣는다.
 document.addEventListener("click", event => {
+    // 탭이 보던 자리로 밀기 전에 접는다.
+    if (!keyDialog.open && !event.target.closest("#tools, #to-tools")) openTools(false);
     const button = event.target.closest("[data-action=ask-key]");
     if (!button || callRoute() !== "lookup") return;
     event.stopPropagation();
