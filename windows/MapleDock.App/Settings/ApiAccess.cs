@@ -23,6 +23,8 @@ internal sealed partial class ApiAccess : ObservableObject
     private readonly Func<ApiKey, CallLimiter, OpenApiClient> connect;
     private readonly Func<OpenApiClient>? connectKeyless;
     private OpenApiClient? keyless;
+    /// <summary>새 키를 확인하며 받은 캐릭터 목록. 저장한 뒤의 불러오기가 한 번 쓰고 다시 부르지 않는다.</summary>
+    private byte[]? checkedList;
 
     [ObservableProperty]
     public partial KeyState KeyState { get; private set; }
@@ -86,14 +88,40 @@ internal sealed partial class ApiAccess : ObservableObject
         }
     }
 
-    public async Task SaveAsync(ApiKey key)
+    /// <summary>쓰던 키를 둔 채 새 키로 캐릭터 목록을 받아 본다. 받지 못하면 까닭을 던지고, 아무것도 바꾸지 않는다.</summary>
+    /// <returns>받은 목록. <see cref="SaveAsync"/> 에 넘긴다.</returns>
+    public async Task<byte[]> CheckAsync(ApiKey key, CancellationToken cancellation)
+    {
+        var list = await connect(key, limiter.For(key)).GetAsync(Endpoint.CharacterList, cancellation: cancellation);
+        cancellation.ThrowIfCancellationRequested();
+        Endpoint.CharacterList.Decode(list);
+        return list;
+    }
+
+    public async Task SaveAsync(ApiKey key, byte[]? list = null)
     {
         // 저장 도중에 앱이 꺼져도 새 키가 이전 계정으로 이어지지 않게 먼저 지운다.
         Remember(null);
-        await keyStore.SaveAsync(key);
+        try
+        {
+            await keyStore.SaveAsync(key);
+        }
+        catch (Exception)
+        {
+            Remember(Account);
+            throw;
+        }
         SetAccount(null);
         Use(key);
+        checkedList = list;
         KeyRevision++;
+    }
+
+    public byte[]? TakeCheckedList()
+    {
+        var list = checkedList;
+        checkedList = null;
+        return list;
     }
 
     public async Task DeleteKeyAsync()
@@ -135,6 +163,7 @@ internal sealed partial class ApiAccess : ObservableObject
         // 앞의 키로 하던 수집이 남아 있어도 더 부르지 않게 한다.
         Client?.Revoke();
         keyless?.Revoke();
+        checkedList = null;
         keyless = key is null ? connectKeyless?.Invoke() : null;
         limiter.Use(key);
         Client = key is null ? null : connect(key, limiter);

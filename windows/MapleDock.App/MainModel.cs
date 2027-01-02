@@ -122,6 +122,8 @@ internal sealed partial class MainModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowsListError), nameof(ShowsWorlds))]
     public partial object? Detail { get; private set; }
 
+    partial void OnDetailChanged(object? oldValue, object? newValue) => (oldValue as SettingsModel)?.Key.DropUnchecked();
+
     /// <summary>목록을 받거나 닉네임으로 찾지 못한 까닭을 사이드바에 적는다. 안내에 적었으면 되풀이하지 않는다. 첫 화면은 닉네임 칸 아래에 적고, 키를 넣는 화면에서는 이미 지난 일이다.</summary>
     public bool ShowsListError => Library.Error is { } error && Detail is not (LookupForm or KeyForm { CanClose: true }) && (Detail as Guide)?.Text != error;
 
@@ -643,8 +645,8 @@ internal sealed partial class MainModel : ObservableObject
         if (change.PropertyName is nameof(ApiAccess.KeyState) or nameof(ApiAccess.KeyRevision)) left.Clear();
         (Detail as CharacterModel)?.ShowAccess();
         if (Detail is SettingsModel settings) settings.ShowKey();
-        // 설정에서 키를 지웠는데 볼 캐릭터도 없으면 키를 넣는 첫 화면으로 간다. 켜는 중에 연 설정은 닫지 않는다.
-        if (isOpened && change.PropertyName == nameof(ApiAccess.KeyState) && NeedsKey && Detail is SettingsModel)
+        // 설정에서 키를 지웠는데 볼 캐릭터도 없으면 키를 넣는 첫 화면으로 간다. 켜는 중에 연 설정과 키가 거절된 까닭을 적은 설정은 닫지 않는다.
+        if (isOpened && change.PropertyName == nameof(ApiAccess.KeyState) && NeedsKey && Detail is SettingsModel { Key.Error: null })
         {
             selected = null;
             OnPropertyChanged(nameof(Selected));
@@ -652,9 +654,15 @@ internal sealed partial class MainModel : ObservableObject
         if (selected is null) Detail = EmptyGuide();
         // 키를 넣거나 바꾸면 그 계정의 캐릭터로 다시 불러온다.
         if (change.PropertyName != nameof(ApiAccess.KeyRevision)) return;
-        var saving = Detail as KeyForm ?? (Detail as SettingsModel)?.Key;
+        var (client, saving) = (access.Client, Detail as KeyForm ?? (Detail as SettingsModel)?.Key);
         saving?.IsChecking = true;
         await Library.SyncAccountAsync();
+        if (saving is { KeepsOld: true } && access.Client == client && Library is { IsAccountFailed: true, Failure: OpenApiFailure.InvalidKey })
+        {
+            await saving.RejectAsync();
+            // 칸 아래에 적은 까닭을 사이드바에 되풀이하지 않는다.
+            if (Detail is SettingsModel shown && shown.Key == saving) Library.Error = null;
+        }
         saving?.IsChecking = false;
         (Detail as SettingsModel)?.ShowKey();
         if (asking is not { } form || Detail != form) return;

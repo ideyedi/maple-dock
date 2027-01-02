@@ -27,7 +27,7 @@ internal sealed partial class SettingsModel : ObservableObject
         RevealsErrors = Errors.HasNew;
         Errors.MarkSeen();
         this.access = access;
-        Key = new KeyForm(access);
+        Key = new KeyForm(access) { KeepsOld = true };
         ShowLimits();
     }
 
