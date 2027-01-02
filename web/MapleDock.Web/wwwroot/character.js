@@ -149,8 +149,17 @@ function goToBosses() {
     seek(view.toBoss.title);
     view.toBoss = undefined;
     view.refilter?.();
-    showBosses(panel(view.page), true);
+    landOnBosses();
 }
+
+/** 내린 자리를 적어 둔다. 새 일정이 와도 그사이 굴렸으면 다시 내리지 않는다. */
+function landOnBosses() {
+    showBosses(panel(view.page), true);
+    view.landed = spotOf(view.page);
+}
+
+/** 그 탭을 굴려 둔 자리. 휴대폰 폭에서는 칸 대신 문서를 민다. */
+const spotOf = page => [document.scrollingElement, ...scrolls(page)].map(box => box.scrollTop).join();
 
 const focusTab = () => tabs.find(tab => tab.dataset.tab === groupOf(view.page)).focus({ preventScroll: true });
 
@@ -608,15 +617,16 @@ function show(content) {
     const { goal, core } = document.activeElement.dataset;
     const top = document.activeElement.getBoundingClientRect().top;
     const focused = ["#fetch-union", ".scroll", ".bosses h3", SOUGHT, ".owned-fragments input", `[data-goal="${goal}"]`, `[data-core="${CSS.escape(core)}"]`].find(selector => panel(page).querySelector(selector) === document.activeElement);
-    // 보이던 일정에는 목표 보스가 없어 보스의 제목으로 갔는데, 새로 받은 일정에는 있다.
-    const isFound = focused === ".bosses h3" && !panel(page).querySelector(SOUGHT) && content.querySelector(SOUGHT);
+    // 목표 보스가 없어 보스의 제목으로 갔는데 새로 받은 일정에는 있거나, 있던 것이 새로 받은 일정에는 없다.
+    const isFound = focused === ".bosses h3" && !panel(page).querySelector(SOUGHT) && content.querySelector(SOUGHT), isGone = focused === SOUGHT && !content.querySelector(SOUGHT);
+    const isLanded = view.landed === spotOf(page);
     panel(page).replaceChildren(content);
-    if (focused) panel(page).querySelector(focused)?.focus({ preventScroll: true });
+    if (focused) panel(page).querySelector(isGone ? ".bosses h3" : focused)?.focus({ preventScroll: true });
     if (scrolled) panel(page).querySelector(".scroll")?.scrollTo(0, scrolled);
     // 새 일정은 위의 묶음이 길어지거나 줄어 목표 보스가 밀린다. 휴대폰 폭에서는 칸 대신 문서를 민다.
     const moved = focused === SOUGHT ? document.activeElement.getBoundingClientRect().top - top : 0;
     if (moved && document.activeElement.matches(SOUGHT)) for (const box of [panel(page).querySelector(".scroll"), document.scrollingElement]) box.scrollTop += moved;
-    if (isFound) showBosses(content, true);
+    if ((isFound || isGone) && isLanded) landOnBosses();
     watchBanner(content.querySelector(".banner"));
 }
 

@@ -1010,6 +1010,26 @@ public class SchedulerModelTests
         model.Update(table, Cut(State));
         Dispatcher.UIThread.RunJobs();
         Check();
+        // 눌러 연 설명은 그대로 남는다.
+        var opened = (TipButton)window.FocusManager!.GetFocusedElement()!;
+        window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Enter, Avalonia.Input.RawInputModifiers.None);
+        window.KeyReleaseQwerty(Avalonia.Input.PhysicalKey.Enter, Avalonia.Input.RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(opened.Flyout!.IsOpen);
+        opened.Flyout.Hide();
+        Dispatcher.UIThread.RunJobs();
+        Check();
+        // 있던 보스가 새로 받은 일정에 없으면 보스의 머리로 간다. 그 뒤로 굴렸으면 다시 와도 보던 자리에 둔다.
+        var others = table with { Boss = [Boss("스우")] };
+        model.Update(others, Cut(State));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("보스", Assert.IsType<TextBlock>(window.FocusManager?.GetFocusedElement()).Text);
+        var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().First(scroll => scroll.Name == "Scroller");
+        scroller.Offset = new(0, 100);
+        Dispatcher.UIThread.RunJobs();
+        model.Update(table, Cut(State));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(100, scroller.Offset.Y);
         window.Close();
 
         void Check()
