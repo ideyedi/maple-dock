@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
-    count, dayText, gearIn, guaranteesIn, keyOf, missing, namesIn, percent, periodText, receivedDays, receiveDay, recentDays, shortDay, SOUL, starforceOdds, starGearIn, takeDay,
+    count, dayText, gearIn, guaranteesIn, keyOf, missing, namesIn, onlyText, percent, periodText, receivedDays, receiveDay, recentDays, shortDay, SOUL, starforceOdds, starGearIn, takeDay,
     usualRange, usualText,
 } from "../MapleDock.Web/wwwroot/enhancement-history.js";
 
@@ -279,11 +279,20 @@ test("장비마다 스타포스의 횟수와 마지막 별을 낸다", async () 
     };
     const received = new Map();
     for (const day of [EVE, DAY]) received.set(keyOf("starforce", day), await receiveDay("starforce", day, async () => page("starforce", pages[day])));
-    const row = (item, character, tries, destroyed, lastStar, lastUsed) => ({ item, character, tries, destroyed, lastStar, lastUsed });
-    const all = [row("모자", "가", 3, 1, 18, DAY), row("장갑", "나", 1, 0, 6, DAY), row("장갑", "가", 1, 0, 9, EVE)];
+    const row = (item, character, tries, destroyed, lastStar, lastUsed, stars) => ({ item, character, tries, destroyed, lastStar, lastUsed, stars });
+    const all = [row("모자", "가", 3, 1, 18, DAY), row("장갑", "나", 1, 0, 6, DAY, "5성 → 6성"), row("장갑", "가", 1, 0, 9, EVE, "9성 그대로")];
     assert.deepEqual(starGearIn(received, [EVE, DAY]), all);
     assert.deepEqual(starGearIn(received, [EVE, DAY], "나"), [all[1]]);
     assert.deepEqual(starGearIn(received, [DAY]), [{ ...all[0], tries: 2 }, all[1]]);
+});
+
+test("이어지는 시도만 처음과 마지막 별을 낸다", async () => {
+    for (const { name, tries, text } of samples.starChains) {
+        const rows = tries.map(([before, after, isScroll], index) => ({ ...star(`${index}`, before, after, { scroll: isScroll ? "강화권" : "" }), target_item: "모자" })).toReversed();
+        const received = new Map([[keyOf("starforce", DAY), await receiveDay("starforce", DAY, async () => page("starforce", rows))]]);
+        const gear = starGearIn(received, [DAY]);
+        assert.equal(gear.length === 0 ? "없음" : gear[0].stars, text ?? undefined, name);
+    }
 });
 
 test("읽을 수 없는 응답은 0건으로 세지 않는다", async () => {
@@ -329,6 +338,9 @@ test("받지 않은 날을 강화하지 않은 날이라고 하지 않는다", (
     assert.deepEqual(receivedDays(received, days), [idle, busy]);
     assert.deepEqual(texts(false), ["26.12.18 · 받지 않음", "26.12.19 · 일부만 받음", "26.12.20 · 강화 없음", "26.12.21 · 스타포스 1,234회 · 큐브·재설정 5회"]);
     assert.equal(dayText(received, some, tries, false), "26.12.19 · 스타포스 1,234회 · 큐브·재설정 5회 · 일부만 받음");
+    // 하루만 볼 때도 덜 받은 날이면 적는다.
+    assert.deepEqual([onlyText(received, busy, false), onlyText(received, busy, true), onlyText(received, some, false)].map(text => text.replaceAll("\u00a0", " ").replace(/^12월 \d+일/, "")), ["만 보는 중", "만 보는 중 · 소울 잠재능력은 받지 않음", "만 보는 중 · 일부만 받음"]);
+    assert.equal(onlyText(received, "2026-12-07", false), "12월\u00a07일만 보는\u00a0중 · 받지 않음");
     assert.deepEqual([periodText(received, days, false), periodText(received, [idle, busy], false)], ["4일 중 2일 받음", "2일 중"]);
 
     // 소울 잠재능력을 나중에 고르면 받아 둔 날이 받지 않은 날로 돌아가지 않고, 그것만 받지 않았다고 적는다.
