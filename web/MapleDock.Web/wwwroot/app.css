@@ -391,9 +391,9 @@ a.news-row:focus-visible { outline-offset: -2px; }
     /* 키 화면에서도 키 없이 보던 캐릭터가 있으면 돌아갈 길을 남긴다. */
     [data-screen=key-setup] .top:has(> #switcher[hidden]) { display: none; }
     main { flex: 1; }
-    /* 도구는 위의 버튼을 누르면 그 아래에 펼쳐진다. 버튼이 없는 첫 화면에서는 맨 아래에 늘 보인다. */
+    /* 버튼이 없는 첫 화면에서는 맨 아래에 늘 보인다. */
     #tools { order: -1; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-    body:not(.tools-open, [data-screen=key-setup]:has(#switcher[hidden])) #tools { display: none; }
+    body:not(:has(#to-tools[aria-expanded=true]), [data-screen=key-setup]:has(#switcher[hidden])) #tools { display: none; }
     [data-screen=key-setup]:has(#switcher[hidden]) #tools { order: 1; border: 0; }
     #tools .heading { display: none; }
     #tools .row { height: 40px; }

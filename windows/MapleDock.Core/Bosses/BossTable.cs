@@ -36,6 +36,9 @@ public sealed record Boss(
     int Clears = 0, double Pace = 1, BossCaution Caution = BossCaution.None)
 {
     public double Hp => Phases.Sum(phase => phase.Hp);
+
+    /// <summary>스케줄러 응답의 이름과 난이도가 이 보스인가. 난이도의 대소문자는 가리지 않는다.</summary>
+    public bool Is(string name, string? difficulty) => Name == name && string.Equals(Difficulty, difficulty, StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>앱에 넣어 둔 보스 표. 패치로 값이 바뀌면 틀리므로 언제의 값인지 함께 보인다.</summary>
@@ -59,14 +62,16 @@ public sealed record BossTable(DateOnly Date, int Minutes, IReadOnlyList<Boss> B
     private static readonly Lazy<CharacterScheduler> BossesOnly = new(() => new(
         [], [], [.. Current.Bosses.Select(boss => new SchedulerEntry(boss.Name, null, boss.Difficulty, null, null, true, null, null, null, false) { IsUnknown = true })], null, null));
 
+    /// <summary>보스가 빠져 온 일정(<see cref="CharacterScheduler.LacksBosses"/>)에서 보스만 표의 것으로 바꾼다. 일정 탭에 보스컷을 보일 때만 쓴다. 점검이나 주간 보스에 넘기면 등록한 보스로 센다.</summary>
+    public static CharacterScheduler Fill(CharacterScheduler scheduler) => scheduler with { Boss = Schedule.Boss };
+
     /// <summary>표를 확인한 지 오래됐을 때 보스컷에 적는 한 줄. 아니면 null.</summary>
     public string? OldText(GameDate today) => today.Date.DayNumber - Date.DayNumber > FreshDays
         ? $"{Date:yyyy년 M월 d일} 기준 보스 정보입니다. 그 뒤 패치로 달라졌을 수 있습니다"
         : null;
 
     /// <summary>표에 없는 보스는 null. 모르는 것을 0 으로 보이지 않는다.</summary>
-    public Boss? Find(string name, string? difficulty) => Bosses.FirstOrDefault(boss =>
-        boss.Name == name && string.Equals(boss.Difficulty, difficulty, StringComparison.OrdinalIgnoreCase));
+    public Boss? Find(string name, string? difficulty) => Bosses.FirstOrDefault(boss => boss.Is(name, difficulty));
 
     private static BossTable Load()
     {

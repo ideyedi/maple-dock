@@ -74,7 +74,7 @@ public sealed record WeeklyBossStatus(
             Crystals = WeeklyCrystals.From(scheduler, CrystalPrice.Current),
         };
         var names = SchedulerNames.Shorten(scheduler.Boss.Select(entry => entry.Name));
-        var (weekly, monthly) = (Registered(scheduler.Boss, "bossWeekly"), Registered(scheduler.Boss, "bossMonthly"));
+        var (weekly, monthly) = (CharacterScheduler.Registered(scheduler.Boss, "bossWeekly"), CharacterScheduler.Registered(scheduler.Boss, "bossMonthly"));
         if (weekly.Count + monthly.Count == 0)
         {
             var hasBoss = scheduler.Boss.Any(entry => entry.Cycle is "bossWeekly" or "bossMonthly");
@@ -82,7 +82,7 @@ public sealed record WeeklyBossStatus(
         }
 
         var remaining = scheduler.RemainingBosses();
-        var (weeklyLeft, monthlyLeft) = (Registered(remaining, "bossWeekly"), Registered(remaining, "bossMonthly"));
+        var (weeklyLeft, monthlyLeft) = (CharacterScheduler.Registered(remaining, "bossWeekly"), CharacterScheduler.Registered(remaining, "bossMonthly"));
         // 월간은 한 달에 한 번이라, 달이 바뀌기 전에 받은 것으로는 남았는지 말할 수 없다.
         var isMonthlyUnknown = monthly.Count > 0 && (day.Date.Year, day.Date.Month) != (today.Date.Year, today.Date.Month);
         return status with
@@ -98,9 +98,6 @@ public sealed record WeeklyBossStatus(
                 : weekly.Count == 0 ? WeeklyBossText.NoWeekly
                 : WeeklyBossText.WeeklyCleared,
         };
-
-        static List<SchedulerEntry> Registered(IEnumerable<SchedulerEntry> entries, string cycle) =>
-            [.. entries.Where(entry => entry.IsRegistered && entry.Cycle == cycle)];
 
         // 이름과 난이도가 다른 줄로 갈라지지 않게 한다.
         string Names(IEnumerable<SchedulerEntry> entries) => string.Join("\u00a0· ", entries.Select(entry => $"{names[entry.Name]}\u00a0{entry.DifficultyLabel}".TrimEnd()));

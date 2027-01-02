@@ -43,6 +43,19 @@
                                     <span>@preset.Name</span>
                                     <span class="star number">@preset.StarforceText</span>
                                     <span class="grade @GradeStyle.ClassOf(preset.Grade)">@preset.Grade</span>
+                                    @if (preset.HasMore)
+                                    {
+                                        <p>
+                                            @if (preset.HasAdditionalGrade)
+                                            {
+                                                <span class="grade @GradeStyle.ClassOf(preset.AdditionalGrade)">@preset.AdditionalGradeText</span>
+                                            }
+                                            @if (preset.HasDifference)
+                                            {
+                                                <span class="secondary">@preset.Difference</span>
+                                            }
+                                        </p>
+                                    }
                                 </li>
                             }
                         </ul>

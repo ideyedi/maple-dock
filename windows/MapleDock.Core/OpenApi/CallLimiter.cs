@@ -35,7 +35,7 @@ public enum CallPriority
 /// <summary>모든 요청이 지나는 제한기. 입력한 초당·일일 한도를 넘지 않게 한다.</summary>
 public sealed class CallLimiter(CallLimits limits, ICallUsageStore usageStore, TimeProvider? time = null)
 {
-    private readonly Lock gate = new();
+    private Lock gate = new();
     private readonly TimeProvider time = time ?? TimeProvider.System;
     private CallLimits limits = limits;
     /// <summary>지금 키의 이름표. 키가 없으면 null.</summary>
@@ -61,6 +61,17 @@ public sealed class CallLimiter(CallLimits limits, ICallUsageStore usageStore, T
     {
         var label = key is null ? null : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key.Value)));
         lock (gate) this.label = label;
+    }
+
+    /// <summary>쓰던 키는 두고 다른 키로 따로 센다. 적는 곳이 같아 잠금도 함께 쓴다.</summary>
+    public CallLimiter For(ApiKey key)
+    {
+        lock (gate)
+        {
+            var other = new CallLimiter(limits, usageStore, time) { gate = gate, Cooldown = Cooldown };
+            other.Use(key);
+            return other;
+        }
     }
 
     public int UsedToday

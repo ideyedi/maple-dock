@@ -6,6 +6,9 @@ public static class BossCutText
     public const string Explanation =
         "칸의 숫자는 혼자 20분 안에 잡는 데 필요한 전투력입니다. 보스용 프리셋을 끼고 조회해야 맞습니다. 프리셋을 바꿨다면 15분쯤 뒤에 새로고침하세요.";
 
+    /// <summary>일정에 보스가 빠져 와 표의 보스를 보일 때. 오래 접속하지 않아서인지는 응답으로 알 수 없다.</summary>
+    public const string Filled = "이번 주 보스를 알 수 없어 보스컷만 보입니다. 오래 접속하지 않았다면 게임에 접속한 뒤 새로고침해 주세요.";
+
     public const string Doping = "노도핑은 물약을 하나도 안 먹었을 때, 흙도핑은 세이람의 영약, 익스트림 레드(블루), 반짝이는 빨간별을 먹었을 때입니다.";
 
     /// <summary>물약을 고를 수 있는 화면에서 <see cref="Doping"/> 대신 둔다.</summary>

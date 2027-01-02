@@ -101,6 +101,33 @@ public class WeeklyBossTests
         Assert.Equal((WeeklyBossState.Unknown, null, "받지 못했습니다", ""), (failed.State, failed.Note, failed.AttemptText, failed.FetchedText));
     }
 
+    /// <summary>주간 보스 화면이 남은 것이 없다고 하면 점검도 남았다고 하지 않는다.</summary>
+    [Fact]
+    public void 점검은_등록한_보스_가운데_남은_것을_말한다()
+    {
+        var cleared = Scheduler(5, 12, [.. "가나다라마".Select(name => Boss(name.ToString(), clear: true)), Boss("바", registered: false)]);
+        Assert.Equal("남은 보스가 없습니다", WeeklyBossStatus.From(cleared, Now, Now).Note);
+        Check(DiagnosticSeverity.Ok, "등록한 주간 보스를 다 잡았습니다", "5 / 12 처치", cleared);
+
+        // 같은 보스는 난이도가 여럿이어도 한 마리다.
+        Check(DiagnosticSeverity.Info, "남은 주간 보스 2마리", "가, 나 · 3 / 12 처치",
+            Scheduler(3, 12, Boss("가", "normal"), Boss("가", "hard"), Boss("나", "hard"), Boss("다", "normal"), Boss("다", "hard", clear: true), Boss("라", registered: false), Boss("마", cycle: "bossDaily")));
+        Check(DiagnosticSeverity.Info, "남은 주간 보스 1마리", "가 · 월간 보스 나 남음 · 0 / 12 처치", Scheduler(0, 12, Boss("가"), Boss("나", "hard", "bossMonthly"), Boss("나", "extreme", "bossMonthly")));
+        Check(DiagnosticSeverity.Ok, "등록한 주간 보스를 다 잡았습니다", "월간 보스 나 남음 · 1 / 12 처치", Scheduler(1, 12, Boss("가", clear: true), Boss("나", cycle: "bossMonthly")));
+        Check(DiagnosticSeverity.Info, "남은 월간 보스 1마리", "나 · 주간 보스 0 / 12 처치", Scheduler(0, 12, Boss("가", registered: false), Boss("나", cycle: "bossMonthly")));
+        Check(DiagnosticSeverity.Ok, "등록한 월간 보스를 다 잡았습니다", "주간 보스 0 / 12 처치", Scheduler(0, 12, Boss("나", cycle: "bossMonthly", clear: true)));
+        // 열둘을 채우면 등록한 것이 남아도 더 잡을 수 없다.
+        Check(DiagnosticSeverity.Ok, "주간 보스 결정석 완료", "12 / 12 처치", Scheduler(12, 12, Boss("가")));
+
+        // 등록한 보스가 없으면 상한까지 남은 수를 말한다.
+        Check(DiagnosticSeverity.Info, "주간 보스 결정석 9개 남음", "3 / 12 처치", Scheduler(3, 12, Boss("가", registered: false)));
+        Assert.Empty(Diagnose(Scheduler(0, 0, Boss("검은 마법사", "hard", "bossMonthly", registered: false))));
+
+        static List<DiagnosticItem> Diagnose(CharacterScheduler scheduler) => DiagnosticItem.Evaluate(null, null, null, null, null, scheduler, []);
+        static void Check(DiagnosticSeverity severity, string title, string detail, CharacterScheduler scheduler) =>
+            Assert.Equal(new DiagnosticItem("weekly-boss", severity, title, detail), Assert.Single(Diagnose(scheduler)));
+    }
+
     private static DateTimeOffset At(string korean) => DateTimeOffset.Parse(korean + ":00+09:00");
 
     private static SchedulerEntry Boss(string name, string? difficulty = null, string cycle = "bossWeekly", bool registered = true, bool clear = false) =>

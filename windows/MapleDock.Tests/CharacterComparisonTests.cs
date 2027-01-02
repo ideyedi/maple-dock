@@ -18,7 +18,7 @@ public class CharacterComparisonTests
         Assert.Equal("가람의 전투력이 2배 높습니다", comparison.Headline);
         Assert.Equal(new("전투력", "1억 2000만", "6000만", ComparedLead.Left), Row(comparison, "전투력"));
         Assert.Equal(new("주스탯", "INT 50,000", "INT 52,000", ComparedLead.Right), Row(comparison, "주스탯"));
-        Assert.Equal(new("공격력·마력", "9,000", "9,000", ComparedLead.None), Row(comparison, "공격력·마력"));
+        Assert.Equal(new("마력", "9,000", "9,000", ComparedLead.None), Row(comparison, "마력"));
         Assert.Equal(new("방어율 무시", "94.12%", "95%", ComparedLead.Right), Row(comparison, "방어율 무시"));
         Assert.Equal(new("레벨", "280", "280", ComparedLead.None), Row(comparison, "레벨"));
     }
@@ -31,6 +31,25 @@ public class CharacterComparisonTests
         Assert.Equal(new("주스탯", "STR·DEX·LUK 60,000", "HP 500,000", ComparedLead.None), Row(comparison, "주스탯"));
         Assert.Null(comparison.Headline);
     }
+
+    private static ComparedRow AttackRow(string leftJob, string rightJob, (string, string)[]? left = null) => CharacterComparison.Of(
+        Character("가람", leftJob, left ?? [("공격력", "5120"), ("마력", "3000")]), Character("나래", rightJob, [("공격력", "2100"), ("마력", "7480")])).Sections[0].Rows[3];
+
+    [Theory]
+    [InlineData("히어로", "비숍", "공격력·마력", "공격력 5,120", "마력 7,480", ComparedLead.None)]
+    [InlineData("비숍", "아크메이지(불,독)", "마력", "3,000", "7,480", ComparedLead.Right)]
+    [InlineData("히어로", "나이트로드", "공격력", "5,120", "2,100", ComparedLead.Left)]
+    // 급을 셀 기준이 없는 두 직업도 공격력을 쓴다. 마력이 더 커도 그렇다.
+    [InlineData("제논", "데몬어벤져", "공격력", "5,120", "2,100", ComparedLead.Left)]
+    // 모르는 직업은 어느 것을 쓰는지 몰라 큰 값을 적고 견주지 않는다.
+    [InlineData("새 직업", "비숍", "공격력·마력", "5,120", "마력 7,480", ComparedLead.None)]
+    [InlineData("새 직업", "새 직업", "공격력·마력", "5,120", "7,480", ComparedLead.None)]
+    public void 공격력과_마력은_직업이_쓰는_것을_적고_서로_견주지_않는다(string left, string right, string label, string leftText, string rightText, ComparedLead lead) =>
+        Assert.Equal(new(label, leftText, rightText, lead), AttackRow(left, right));
+
+    [Fact]
+    public void 직업이_쓰는_것이_응답에_없으면_다른_것으로_적지_않는다() =>
+        Assert.Equal(new("마력", "-", "7,480", ComparedLead.None), AttackRow("비숍", "비숍", [("공격력", "5120")]));
 
     [Fact]
     public void 받지_못한_것은_없는_것과_다르게_적는다()

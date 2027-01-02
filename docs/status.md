@@ -53,6 +53,7 @@
 - **메뉴를 묶었다(2027-01-02):** 탭은 여섯이고 구성은 Core 의 `CharacterTabs` 하나에만 적는다. 화면을 더하거나 옮기면 그 파일을 고치고, 데스크톱과 웹이 함께 따라온다. 기준은 [design.md](design.md) 의 "메뉴와 탭의 기준"에 있다.
 - **다음 목표 보스, 코어의 다음 레벨, 캐릭터 비교가 생겼다(2027-01-02):** 셈과 문구는 Core 의 `NextBoss`, `HexaSpending.NextOf`, `CharacterComparison` 에 있고 데스크톱과 웹에 함께 넣었다.
 - **부위별 장비 비교와 HEXA 목표 레벨이 생겼다(2027-01-02):** 셈과 문구는 Core 의 `GearComparison`, `HexaGoal`, `HexaSpending.GoalsOf` 에 있다. 웹은 합계와 모자란 수의 글만 `hexa.js` 에 옮겨 적었다.
+- **검토에서 나온 오류 13건을 고쳤다(2027-01-02):** 목록은 [next-features.md](next-features.md) 의 "검토한 개선점"에, 바뀐 규칙은 [design.md](design.md) 의 각 기능에 있다. 만료의 끝은 `ItemExpiry.EndOf`, 프리셋의 다른 점은 `EquippedItem.Differences`, 보스컷의 경고는 `BossCutModel.WarningOf` 한곳에만 적는다.
 
 앱을 맡은 쪽에 (2026-12-24):
 

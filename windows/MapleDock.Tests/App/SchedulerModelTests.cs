@@ -839,6 +839,51 @@ public class SchedulerModelTests
         Assert.Equal(["일일 콘텐츠", "주간 콘텐츠"], model.Sections.Select(section => section.Title));
     }
 
+    /// <summary>오래 접속하지 않으면 일정이 비거나 보스만 빠져 온다. 표의 보스를 보이되 끝냈는지도 주간인지도 아는 척하지 않는다.</summary>
+    [AvaloniaFact]
+    public void 보스가_빠져_오면_까닭과_함께_표의_보스로_보스컷만_보인다()
+    {
+        var empty = new CharacterScheduler([], [], [], 0, 0);
+        var model = New(empty, Cut(Dosed));
+        model.SelectBossFilterCommand.Execute(BossFilter.Completed);
+        model.RegisteredOnly = true;
+        var window = new Window { Width = 400, Height = 900, Content = new SchedulerView { DataContext = model } };
+        window.Show();
+        Check(1);
+        Assert.False(model.HasBossCut);
+        Assert.DoesNotContain("인게임 등록 항목만 보기", Words());
+
+        // 콘텐츠는 그대로 두고 보스만 바꾼다. 등록하지 않은 월간만 온 것도 줄어든 응답이다.
+        var reduced = empty with { Weekly = [Entry("시험 주간", isRegistered: true)], Boss = [Boss("검은 마법사") with { Cycle = "bossMonthly", IsRegistered = false }] };
+        model.Update(reduced, Cut(Dosed));
+        Check(2);
+        Assert.Equal(["시험 주간"], model.Sections[0].Entries.Select(row => row.Name));
+        Assert.True(model.HasBossCut);
+        Assert.Contains("인게임 등록 항목만 보기", Words());
+
+        // 셈하지 못하거나 보스가 오면 온 것을 보인다. 레벨이 낮으면 일간 보스만 오고 상한은 0 이다.
+        model.Update(reduced, null);
+        Assert.Equal("보스", model.Sections[^1].Title);
+        model.Update(empty with { Boss = [Boss("자쿰") with { Cycle = "bossDaily", IsRegistered = false }] }, Cut(Dosed));
+        Assert.Equal((1, null), (model.Sections.Single().Cells.Count, model.Sections.Single().FilledText));
+        Assert.Equal(BossFilter.Completed, model.BossFilter);
+        window.Close();
+
+        void Check(int sections)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(sections, model.Sections.Count);
+            var bosses = model.Sections[^1];
+            Assert.Equal(("보스컷", BossTable.Current.Bosses.Count, false), (bosses.Title, bosses.Entries.Count(), bosses.HasProgress));
+            Assert.Equal(["전체", "해볼 만"], bosses.BossFilters.Select(filter => filter.Title));
+            Assert.All(bosses.Entries, row => Assert.False(row.IsComplete || row.IsUndone));
+            Assert.Contains(BossCutText.Filled, Words());
+        }
+
+        List<string?> Words() => [.. window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible)
+            .Select(control => control is TextBlock text ? text.Text : (control as CheckBox)?.Content as string)];
+    }
+
     [AvaloniaFact]
     public void 보스컷_버튼을_누르면_보스로_내려간다()
     {
@@ -907,6 +952,97 @@ public class SchedulerModelTests
         TextBlock Title() => window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "보스" && text.Classes.Contains("section"));
         double Top() => Title().TranslatePoint(default, window)!.Value.Y;
     }
+
+    [Fact]
+    public void 목표_보스를_가리는_거르기만_이번에_풀고_누르면_저장한_값으로_돌아간다()
+    {
+        var settings = new AppSettings { BossFilter = BossFilter.Weekly, RegisteredOnly = true };
+        var model = new SchedulerModel(Bosses with { Boss = [Boss("루시드"), Boss("스우") with { IsRegistered = false }, Boss("진 힐라") with { IsComplete = true }] }, Cut(State), settings);
+        // 이미 보이면 건드리지 않는다.
+        model.Seek(Target("루시드"));
+        Assert.Equal((BossFilter.Weekly, true, "루시드"), (model.BossFilter, model.RegisteredOnly, Sought()));
+        model.Seek(Target("스우"));
+        Assert.Equal((BossFilter.Weekly, false, "스우"), (model.BossFilter, model.RegisteredOnly, Sought()));
+        // 거르기를 누르면 등록한 것만 보기도 저장한 값으로 돌아간다.
+        var changed = new List<string?>();
+        model.PropertyChanged += (_, change) => changed.Add(change.PropertyName);
+        model.SelectBossFilterCommand.Execute(BossFilter.Completed);
+        Assert.Equal((BossFilter.Completed, true, null), (model.BossFilter, model.RegisteredOnly, Sought()));
+        Assert.Contains(nameof(SchedulerModel.RegisteredOnly), changed);
+
+        model.Seek(Target("루시드"));
+        Assert.Equal((BossFilter.All, true, "루시드"), (model.BossFilter, model.RegisteredOnly, Sought()));
+        // 새로 받아도 푼 채로 남고, 저장한 값은 그대로다.
+        model.Update(Bosses, Cut(Dosed));
+        Assert.Equal((BossFilter.All, "루시드", BossFilter.Completed), (model.BossFilter, Sought(), settings.BossFilter));
+        model.Seek(Target("스우"));
+        model.RegisteredOnly = false;
+        Assert.Equal((BossFilter.Completed, false, null), (model.BossFilter, settings.RegisteredOnly, Sought()));
+
+        string? Sought() => model.Sections.Single().Cells.SingleOrDefault(cell => cell.IsSought) is { IsShown: true } cell ? cell.Entry.Name : null;
+    }
+
+    [AvaloniaFact]
+    public void 목표_보스의_칸으로_바로_내려가고_새로_받아도_초점이_남는다()
+    {
+        var table = BossTable.Fill(Bosses) with { Daily = [.. Enumerable.Range(0, 60).Select(index => Entry($"시험 {index}", isRegistered: true))] };
+        var model = new SchedulerModel(table, Cut(State), new AppSettings { BossFilter = BossFilter.Completed });
+        model.Seek(Target("선택받은 세렌"));
+        var window = new Window { Width = 600, Height = 700, Content = new SchedulerView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Check();
+        var old = window.FocusManager?.GetFocusedElement();
+        model.Update(table with { Daily = [] }, Cut(Dosed));
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotSame(old, window.FocusManager?.GetFocusedElement());
+        Check();
+        // 일정에 그 보스가 없으면 보스의 머리로 간다.
+        window.Close();
+        model.Update(Bosses with { Boss = [Boss("스우")] }, Cut(State));
+        model.Seek(Target("루시드"));
+        window = new Window { Width = 600, Height = 700, Content = new SchedulerView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("보스", Assert.IsType<TextBlock>(window.FocusManager?.GetFocusedElement()).Text);
+        // 새로 받은 일정에 있으면 그 칸으로 간다.
+        model.Seek(Target("선택받은 세렌"));
+        model.Update(table, Cut(State));
+        Dispatcher.UIThread.RunJobs();
+        Check();
+        // 눌러 연 설명은 그대로 남는다.
+        var opened = (TipButton)window.FocusManager!.GetFocusedElement()!;
+        window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Enter, Avalonia.Input.RawInputModifiers.None);
+        window.KeyReleaseQwerty(Avalonia.Input.PhysicalKey.Enter, Avalonia.Input.RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(opened.Flyout!.IsOpen);
+        opened.Flyout.Hide();
+        Dispatcher.UIThread.RunJobs();
+        Check();
+        // 있던 보스가 새로 받은 일정에 없으면 보스의 머리로 간다. 그 뒤로 굴렸으면 다시 와도 보던 자리에 둔다.
+        var others = table with { Boss = [Boss("스우")] };
+        model.Update(others, Cut(State));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("보스", Assert.IsType<TextBlock>(window.FocusManager?.GetFocusedElement()).Text);
+        var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().First(scroll => scroll.Name == "Scroller");
+        scroller.Offset = new(0, 100);
+        Dispatcher.UIThread.RunJobs();
+        model.Update(table, Cut(State));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(100, scroller.Offset.Y);
+        window.Close();
+
+        void Check()
+        {
+            var tip = Assert.IsType<TipButton>(window.FocusManager?.GetFocusedElement());
+            Assert.Equal("선택받은 세렌 하드 보스컷 자세히", Avalonia.Automation.AutomationProperties.GetName(tip));
+            Assert.InRange(tip.TranslatePoint(new(0, tip.Bounds.Height / 2), window)!.Value.Y, 300, 400);
+            Assert.Single(window.GetVisualDescendants().OfType<Border>(), border => border.Name == "SoughtMark" && border.IsEffectivelyVisible);
+            Assert.False(tip.Flyout!.IsOpen);
+        }
+    }
+
+    private static Boss Target(string name) => BossTable.Current.Find(name, "hard")!;
 
     [AvaloniaTheory]
     [InlineData(1000, 63, false), InlineData(1000, 64, true), InlineData(400, 64, true)]

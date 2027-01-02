@@ -15,6 +15,7 @@ using MapleDock.App.Overview;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.WeeklyBoss;
+using MapleDock.Core.Bosses;
 using MapleDock.Core.Models;
 using MapleDock.Core.OpenApi;
 using MapleDock.Core.Storage;
@@ -81,6 +82,9 @@ public class ScreenCaptures : StoreTests
         window.Height = 2600;
         await Settle();
         Save(window, folder, "3-Compare-tall");
+        compare.Recount(DateTimeOffset.UtcNow.AddDays(1));
+        await Settle();
+        Save(window, folder, "3-Compare-stale-tall");
         app.Main.ToggleAuctionSplitCommand.Execute(null);
         await Settle();
         Save(window, folder, "3-split-Compare-tall");
@@ -362,6 +366,33 @@ public class ScreenCaptures : StoreTests
             Save(window, folder, $"empty-{name}");
             window.Close();
         }
+    }
+
+    /// <summary>오래 접속하지 않아 보스가 빠져 온 캐릭터와, 개요에서 목표 보스로 갔을 때.</summary>
+    [AvaloniaFact]
+    public async Task 보스가_빠진_일정_캡처()
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEDOCK_SHOTS") is not { Length: > 0 } folder) return;
+        Directory.CreateDirectory(folder);
+        var app = new TestApp(Open(), new MemoryKeyStore("dummy"), new StubTransport(address => address.Resource() == "character-state"
+            ? (200, """{"weekly_contents":[{"content_name":"시험 주간","now_count":0,"max_count":3}],"weekly_boss_clear_count":0,"weekly_boss_clear_limit_count":0}""")
+            : Server.Answer(address)));
+        var window = new MainWindow { DataContext = app.Main, Width = 1040, Height = 680 };
+        window.Show();
+        await Settle();
+        await Wait(() => !app.Library.IsLoading);
+        app.Main.Selected = app.Row("시험하나");
+        var model = (CharacterModel)app.Main.Detail!;
+        await Wait(() => !model.IsRefreshing);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        await Wait(() => !model.IsRefreshing);
+        await Settle();
+        Save(window, folder, "schedule-filled");
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        await model.ShowBossesCommand.ExecuteAsync(BossTable.Current.Find("루시드", "hard"));
+        await Settle();
+        Save(window, folder, "schedule-sought");
+        window.Close();
     }
 
     /// <summary>숨긴 캐릭터를 접고 펼친 고르기, 안내를 펼친 키 화면과 설정, 키 없이 연 옥션.</summary>

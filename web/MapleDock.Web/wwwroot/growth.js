@@ -41,6 +41,13 @@ function choose(content, range, preset) {
     }
 }
 
+/** 고른 기간에 채울 것이 없으면 있는 가장 짧은 기간을 고른다. 기록이 가리킨, 더 받을 것이 있는 날을 먼저 찾는다. */
+export function showUnfilled(content) {
+    const ranges = [pressed(content), ...content.querySelectorAll("[data-range]")];
+    const found = ranges.find(({ dataset }) => dataset.detailCount > 0) ?? ranges.find(({ dataset }) => dataset.dayCount > 0);
+    if (found) choose(content, found.dataset.range, presetIn(content));
+}
+
 /** 기간 옆의 상태와 버튼, 그 아래의 알림을 맞춘다. 화면에 붙은 뒤에 부른다. isOld 는 화면이 지금의 기록으로 그린 것이 아닌가이고, 그러면 맞지 않는 상태와 기록이 없다는 안내를 보이지 않는다. 채우는 동안에도 누를 버튼이 없어 안내를 숨긴다. */
 export function updateGrowth(content, ocid, isOld) {
     const held = lost ?? (content.contains(document.activeElement) ? document.activeElement : undefined);

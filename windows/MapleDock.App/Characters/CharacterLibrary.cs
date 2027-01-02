@@ -40,7 +40,7 @@ internal sealed partial class CharacterLibrary(ApiAccess access, SnapshotStore s
         (IsAccountEmpty, IsAccountFailed, AccountError) = (false, false, null);
         if (access.Client is not { } client) return;
         IsAccountFailed = true;
-        var list = Endpoint.CharacterList.Decode(await client.GetAsync(Endpoint.CharacterList));
+        var list = Endpoint.CharacterList.Decode(access.TakeCheckedList() ?? await client.GetAsync(Endpoint.CharacterList));
         await store.ReplaceAccountCharactersAsync([.. list.Accounts.SelectMany(account => account.Characters).Select(SavedCharacter.From)]);
         (IsAccountEmpty, IsAccountFailed) = (list.Accounts.All(account => account.Characters.Count == 0), false);
         await UnsealAsync(client);

@@ -64,6 +64,62 @@ public class DayLogTests : StoreTests
         Assert.Equal("레전드리", changes["장갑"].After?.Potential?.Grade);
     }
 
+    private async Task<List<(string Slot, string? Before, string? After)>> Changed(string[] old, string[] current) =>
+        [.. (await Logs((Day, Body([old])), (Day.AddDays(1), Body([current]))))[0].Gear.Select(change => (change.Slot, Text(change.Before), Text(change.After)))];
+
+    private static string? Text(GearState? state) => state is null ? null : $"{state.Name} {state.Starforce}";
+
+    /// <summary>반지와 펜던트는 벗었다 다시 끼면 다른 자리로 간다.</summary>
+    [Fact]
+    public async Task 반지와_펜던트는_자리만_옮기면_바뀐_것이_아니다()
+    {
+        Assert.Empty(await Changed(
+            [Item("반지1", "가", 22), Item("반지2", "나"), Item("펜던트", "다"), Item("펜던트2", "라", 17)],
+            [Item("반지3", "가", 22), Item("반지1", "나"), Item("펜던트2", "다"), Item("펜던트", "라", 17)]));
+        // 같은 이름이 둘이어도 저마다 제 짝이 있다.
+        Assert.Empty(await Changed([Item("반지1", "가", 10), Item("반지2", "가", 17)], [Item("반지4", "가", 10), Item("반지1", "가", 17)]));
+    }
+
+    [Fact]
+    public async Task 자리를_옮기며_바꾼_반지는_바꾼_것만_적는다()
+    {
+        // 정말 바꿨다.
+        Assert.Equal([("반지2", "나 0", "다 0")], await Changed([Item("반지1", "가"), Item("반지2", "나")], [Item("반지1", "가"), Item("반지2", "다")]));
+        Assert.Equal([("반지3", "나 0", "다 0")], await Changed([Item("반지1", "나"), Item("반지2", "가")], [Item("반지1", "가"), Item("반지3", "다")]));
+        // 옮기며 강화했다. 지금 낀 자리로 적는다.
+        Assert.Equal([("반지3", "가 17", "가 18")], await Changed([Item("반지1", "가", 17), Item("반지2", "나")], [Item("반지3", "가", 18), Item("반지1", "나")]));
+        // 같은 이름이 둘이면 그대로인 것을 먼저 빼고 남은 것끼리 견준다.
+        Assert.Equal([("반지2", "가 10", "가 12")], await Changed([Item("반지1", "가", 10), Item("반지2", "가", 17)], [Item("반지1", "가", 17), Item("반지2", "가", 12)]));
+        // 벗은 것과 새로 낀 것.
+        Assert.Equal([("반지2", "나 0", null)], await Changed([Item("반지1", "가"), Item("반지2", "나")], [Item("반지3", "가")]));
+        Assert.Equal([("반지1", null, "나 0")], await Changed([Item("반지1", "가")], [Item("반지1", "나"), Item("반지3", "가")]));
+    }
+
+    [Fact]
+    public async Task 다른_부위와_예비_특수_반지는_자리끼리_견준다()
+    {
+        Assert.Equal(
+            [("반지1", "가 0", null), ("예비 특수 반지", null, "가 0")],
+            await Changed([Item("반지1", "가"), Item("무기", "검")], [Item("예비 특수 반지", "가"), Item("무기", "검")]));
+        Assert.Equal(2, (await Changed([Item("반지1", "가"), Item("펜던트", "나")], [Item("반지1", "나"), Item("펜던트", "가")])).Count);
+    }
+
+    [Fact]
+    public async Task 반지의_자리만_옮긴_날은_장비를_바꾼_날로_세지_않는다()
+    {
+        static string Ring(string slot, string more) => $$"""{"item_equipment_slot":"{{slot}}","item_name":"특수 반지"{{more}}}""";
+        const string level = ""","special_ring_level":4""";
+        var store = Open();
+        await SaveDay(store, Day, 260, 1000, Body([[Ring("반지1", level), Item("반지2", "가")]]));
+        await SaveDay(store, Day.AddDays(1), 260, 1200, Body([[Ring("반지3", level), Item("반지1", "가")]]));
+        // 한쪽 날에 오지 않은 값은 자리를 옮겨도 견주지 않는다.
+        await SaveDay(store, Day.AddDays(2), 260, 1300, Body([[Ring("반지2", ""), Item("반지1", "가")]]));
+        await SaveDay(store, Day.AddDays(3), 261, 1400, Body([[Ring("반지1", ""), Item("반지2", "가")]]));
+        var logs = await store.DayLogsAsync("a");
+        Assert.All(logs, log => Assert.Empty(log.Gear));
+        Assert.Equal([new PowerShare(PowerCause.Level, 100, 1), new PowerShare(PowerCause.Other, 300, 2)], PowerGainSummary.From(logs).Shares);
+    }
+
     [Fact]
     public async Task 빈_날은_건너뛰고_앞_장비와_견준다()
     {

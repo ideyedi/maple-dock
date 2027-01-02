@@ -186,7 +186,8 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         var (response, text) = await PostDays(Fresh(Day(0, power: 1300)), Fresh(Day(1, power: 1200)), Outdated(Day(2, power: 1100, star: 18)), Outdated(Day(3)), Outdated(Day(4)));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         // 전투력이 그대로인 가장 앞 날은 다시 받지 않는다.
-        Assert.Contains("2일은 예전에 받은 기록이라 스탯과 추가옵션을 견주지 못했고, 추가옵션은 원인에서 빠졌을 수 있습니다. 성장 탭의 기록 채우기로 다시 받으면 보입니다.", Shown(text, "section", null));
+        Assert.Contains("2일은 예전에 받은 기록이라 스탯과 추가옵션을 견주지 못했고, 추가옵션은 원인에서 빠졌을 수 있습니다. 추이의 기록 채우기로 다시 받으면 보입니다.", Shown(text, "section", null));
+        Assert.Contains("data-action=\"open-growth\">추이 열기<", text);
         var rows = Shown(text, "ol", null);
         Assert.Equal(1, Regex.Count(rows, "달라진 스탯 1개"));
         Assert.DoesNotContain("추가옵션", rows);
@@ -274,11 +275,10 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
             if (expected != "적용 프리셋") Assert.Contains($">{expected}<", text);
         }
         // 데스크톱은 기록을 지우지 않아, 지워진다는 글은 웹에만 있다.
-        foreach (var (expected, added) in new[] { ("저장된 과거 기록이 없습니다", ""), ("성장 화면에서 기록 채우기를 누르면 날짜별 변화가 나옵니다.", "\n받은 지 30일이 지난 기록은 지워집니다.") })
-        {
-            Assert.Contains($"\"{expected}\"", desktop);
-            Assert.Contains($">{expected}{added}<", empty);
-        }
+        Assert.Contains("\"저장된 과거 기록이 없습니다\"", desktop);
+        Assert.Contains(">저장된 과거 기록이 없습니다<", empty);
+        Assert.Contains(">추이에서 기록 채우기를 누르면 날짜별 변화가 나옵니다.\n받은 지 30일이 지난 기록은 지워집니다.<", empty);
+        Assert.Contains("data-action=\"open-growth\">추이 열기<", empty);
         Assert.Contains("$\"기록 {all.Count}일 중 달라진 날 {changed}일\"", desktop);
         Assert.Contains(">기록 2일 중 달라진 날 1일<", text);
     }

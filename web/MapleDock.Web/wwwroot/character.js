@@ -6,7 +6,7 @@ import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
 import { watchCores } from "./hexa.js";
 import { callNexon, callRoute, fetchNexon, fetchedText, isNewer, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable, updateMinutes } from "./nexon.js";
-import { POTIONS, dueResponses, isToday, readPotions, showBosses, watchSchedule } from "./scheduler.js";
+import { POTIONS, dueResponses, isToday, readPotions, seek, showBosses, stopSeeking, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
 import { UNION, isUnion, trim } from "./union.js";
 
@@ -21,7 +21,7 @@ const GEAR = ["item-equipment"];
  * days 와 records 는 넥슨이 아니라 이 브라우저에 둔 날짜별 기록이다. 탭마다 줄이는 것이 달라 따로 둔다.
  */
 const PAGES = {
-    overview: { calls: ["basic", "stat"], optional: ["stat"], extras: [...EXPIRING, "symbol-equipment", "hexamatrix", "scheduler"], past: ["basic", "stat"], countsDays: true },
+    overview: { calls: ["basic", "stat"], optional: ["stat"], extras: [...EXPIRING, "symbol-equipment", "hexamatrix", "scheduler", "ability"], past: ["basic", "stat"], countsDays: true },
     // 새로고침하면 배너의 레벨과 경험치도 새로 받는다.
     equipment: { calls: ["basic", "item-equipment"], dated: ["item-equipment"], past: ["basic", "item-equipment"] },
     // 껍데기에 드는 것이다. 스킬은 receiveSkills 가 받는다.
@@ -103,13 +103,13 @@ export function drawAhead({ ocid, label }, basic, signal) {
 /** 찾기가 끝났는데 다른 화면으로 가 열지 않았으면, 받지 못한 스탯을 버려 나중에 열 때 다시 부른다. */
 export const dropFailed = ocid => prepared.get(ocid)?.stat.catch(() => prepared.delete(ocid));
 
-/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. 처음 여는 캐릭터는 개요다. 일정을 보다 열면 앞서 본 캐릭터도 일정이다. isToBosses 면 일정을 보스가 보이는 자리로 연다. day 가 있으면 개요와 장비는 그날의 것을 보인다. received 는 주간 보스와 허수딜 기록에서 받은 응답이고, 더 새것이면 쓴다. 기본 정보는 닉네임으로 찾거나 카드의 그림을 채우면서 받은 것이고, 아직 없을 때만 쓴다. onDummy 는 도움말에서 허수딜 적기를 눌렀을 때 부른다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. onReceived 는 받기가 끝날 때마다 부른다. */
+/** 앞서 본 캐릭터나 보던 캐릭터를 열면 받아 둔 화면을 그대로 보인다. 그사이 목록의 이름이나 레벨이 달라졌으면 버리고 새로 받는다. page 는 처음 보일 탭이고, 없으면 보던 탭이다. 처음 여는 캐릭터는 개요다. 일정을 보다 열면 앞서 본 캐릭터도 일정이다. isToBosses 면 일정을 보스가 보이는 자리로 연다. day 가 있으면 개요와 장비는 그날의 것을 보인다. received 는 주간 보스와 허수딜 기록, 비교, 닉네임으로 찾기, 카드의 그림 채우기에서 받은 응답이고, 더 새것이면 쓴다. 기본 정보는 목록의 이름과 레벨에도 맞아야 한다. onDummy 는 도움말에서 허수딜 적기를 눌렀을 때 부른다. onPage 는 보이는 탭과 그 날짜를, onBasic 은 새로 받은 이름과 레벨을, onLook 은 캐릭터 그림을, onRejectedKey 는 키가 거절된 까닭을 받는다. onReceived 는 받기가 끝날 때마다 부른다. */
 export function open({ ocid, label, name, level, isAdded }, { page, day, isToBosses, received, onPage, onBasic, onReceived, onDummy, onRejectedKey }) {
     if (view?.ocid !== ocid || !matches(view, name, level)) {
         const first = firstPage();
         leave();
         const last = seen.get(ocid);
-        const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: first, responses: { ...unions.get(ocid) }, drawn: {}, picks: { ...aims.get(ocid) }, urgent: 0, scrolled: {}, lastOf: {} };
+        const { panels = {}, ...kept } = last && matches(last, name, level) ? last : { page: first, responses: { ...unions.get(ocid) }, drawn: {}, nextEnds: {}, picks: { ...aims.get(ocid) }, urgent: 0, scrolled: {}, lastOf: {} };
         seen.delete(ocid);
         if (seen.size === MAX_SEEN) seen.delete(seen.keys().next().value);
         view = {
@@ -129,9 +129,10 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
     }
     // 키를 넣거나 지우면 같은 캐릭터라도 이름표가 바뀐다.
     Object.assign(view, { label, onPage, onBasic, onReceived, onDummy, onRejectedKey });
+    const { basic } = view.responses;
     for (const [response, given] of received.flatMap(Object.entries)) {
         // 그림을 채운 뒤 목록을 다시 불러와 레벨이 올랐으면 채우면서 받은 것은 옛것이다.
-        if (response === "basic" ? given && !(response in view.responses) && matches({ responses: { basic: given } }, name, level) : isNewer(given, view.responses[response])) view.responses = { ...view.responses, [response]: given };
+        if (isNewer(given, view.responses[response]) && (response !== "basic" || matches({ responses: { basic: given } }, name, level))) view.responses = { ...view.responses, [response]: given };
     }
     view.ahead = prepared.get(ocid) ?? view.ahead;
     prepared.delete(ocid);
@@ -139,16 +140,38 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
     view.isAdded = isAdded;
     select(page in PAGES ? page : view.page);
     focusTab();
-    view.isToBosses = isToBosses;
+    if (isToBosses) view.toBoss = {};
     goToBosses();
+    // 비교에서 기본 정보만 새로 받았으면 이미 그린 탭의 경험치도 맞춘다. 기본 정보로 다시 그리는 탭이면 그때 맞는다.
+    if (basic && basic !== view.responses.basic && view.drawn.overview && (view.page === "skills" || !PAGES[view.page].calls.includes("basic"))) redrawBehind(view, "overview");
 }
 
-/** 주간 보스에서 열었으면 일정이 보이는 대로 한 번 보스로 내린다. 그 전에 다른 탭으로 옮겨 가면 그만둔다. */
+/** 개요나 주간 보스에서 열었으면 일정이 보이는 대로 한 번 그 보스(toBoss 의 title)나 보스의 제목으로 내린다. 그 전에 다른 탭으로 옮겨 가면 그만둔다. */
 function goToBosses() {
-    if (!view.isToBosses || !(view.page in view.drawn)) return;
-    view.isToBosses = false;
-    showBosses(panel(view.page));
+    if (!view.toBoss || !(view.page in view.drawn)) return;
+    seek(view.toBoss.title);
+    view.toBoss = undefined;
+    view.refilter?.();
+    landOnBosses();
 }
+
+/** 기록의 안내에서 열었으면 추이가 지금의 기록으로 그려지는 대로 한 번 채울 기간을 고른다. */
+function goToUnfilled() {
+    const { isToUnfilled, page, drawn, responses } = view;
+    if (!isToUnfilled || page !== "growth" || !drawn.growth || drawn.growth.days !== responses.days) return;
+    view.isToUnfilled = false;
+    loaded.growth.showUnfilled(panel(page).firstElementChild);
+    update();
+}
+
+/** 내린 자리를 적어 둔다. 새 일정이 와도 그사이 굴렸으면 다시 내리지 않는다. */
+function landOnBosses() {
+    showBosses(panel(view.page), true);
+    view.landed = spotOf(view.page);
+}
+
+/** 그 탭을 굴려 둔 자리. 휴대폰 폭에서는 칸 대신 문서를 민다. */
+const spotOf = page => [document.scrollingElement, ...scrolls(page)].map(box => box.scrollTop).join();
 
 const focusTab = () => tabs.find(tab => tab.dataset.tab === groupOf(view.page)).focus({ preventScroll: true });
 
@@ -203,7 +226,7 @@ export const responseOf = (name, ocid) => (view?.ocid === ocid ? view : seen.get
 /** 다른 캐릭터로 옮겨 간다. 하나라도 그렸으면 화면을 떼어 남겨 둔다. */
 function leave() {
     if (!view) return;
-    const { ocid, page, responses, drawn, picks, skills, refilter, fetching, urgent, scrolled, lastOf } = view;
+    const { ocid, page, responses, drawn, nextEnds, picks, skills, refilter, fetching, urgent, scrolled, lastOf } = view;
     if (responses.scheduler) schedules.set(ocid, responses.scheduler);
     unions.set(ocid, Object.fromEntries(Object.entries(responses).filter(([name]) => isUnion(name))));
     aims.set(ocid, { goals: picks.goals, fragments: picks.fragments });
@@ -215,7 +238,7 @@ function leave() {
             panels[name] = new DocumentFragment();
             panels[name].append(...panel(name).childNodes);
         }
-        seen.set(ocid, { page, responses, drawn, picks, skills, refilter, scheduleTriedAt, urgent, scrolled, lastOf, panels });
+        seen.set(ocid, { page, responses, drawn, nextEnds, picks, skills, refilter, scheduleTriedAt, urgent, scrolled, lastOf, panels });
     }
     drop();
 }
@@ -237,7 +260,9 @@ function select(page) {
     view.lastOf[groupOf(page)] = page;
     view.onPage(page, view.day);
     view.error = view.brief = undefined;
-    view.isToBosses = false;
+    view.isToUnfilled = false;
+    view.toBoss = undefined;
+    stopSeeking();
     // 거르기와 물약은 함께 쓴다. 그사이 다른 캐릭터에서 바꿨을 수 있다.
     if (page === "scheduler") view.refilter?.();
     // 지난 하루의 장비에서 바꿨을 수 있다.
@@ -331,11 +356,14 @@ function inputsOf(mine, page, responses) {
     return inputs;
 }
 
-/** 그린 뒤에 그 탭이 쓰는 응답이 달라졌는가. 기본 정보만 바뀐 탭은 matchBasic 이 맞춘다. */
+/** 그린 뒤에 만료 시각이 지났는가. 벌써 다시 그리고 있으면 아니다. */
+const hasEnded = (mine, page) => !(page in mine.redrawing) && mine.nextEnds[page] <= Date.now();
+
+/** 그린 뒤에 그 탭이 쓰는 응답이 달라졌거나 만료 시각이 지났는가. 기본 정보만 바뀐 탭은 matchBasic 이 맞춘다. */
 function isChanged(mine, page, responses) {
     const { calls, extras = [] } = pageOf(mine, page);
     const [inputs, before] = [inputsOf(mine, page, responses), mine.redrawing[page] ?? mine.drawn[page]];
-    return [...calls, ...extras, "today", "isAdded", "potions", "dummy"].some(name => inputs[name] !== before?.[name]);
+    return hasEnded(mine, page) || [...calls, ...extras, "today", "isAdded", "potions", "dummy"].some(name => inputs[name] !== before?.[name]);
 }
 
 /** 내 키가 있어야 받는 탭을 키 없이 보고 있는가. 받지 않고 안내만 보인다. */
@@ -386,6 +414,7 @@ function fetchPage(page, how = {}) {
                 if (!mine.error && mine.page === page) fetchGear(mine, page, how);
                 update();
                 goToBosses();
+                goToUnfilled();
                 mine.onReceived();
             }
             release();
@@ -512,7 +541,9 @@ async function redraw(mine, page, responses, keepsSchedule, drawing) {
         if (kept.length > 0) content = await draw(mine, page, responses);
     }
     if (mine !== view) return;
-    if (keepsSchedule && panel(page).querySelector(".schedule") && !content.querySelector(".schedule")) return;
+    // 비어 와도 보스컷은 그린다.
+    const hasSchedule = part => part?.querySelector(".schedule") && !("empty" in part.dataset);
+    if (keepsSchedule && hasSchedule(panel(page).firstElementChild) && !hasSchedule(content)) return;
     // 앞서 받은 기본 정보는 이미 맞췄다. 다시 알리면 그 뒤에 불러온 목록의 새 레벨을 되돌린다.
     const isNewBasic = Object.values(mine.drawn).every(({ basic }) => basic !== responses.basic);
     mine.responses = responses;
@@ -551,7 +582,9 @@ async function redrawBehind(mine, page) {
     try {
         const content = await draw(mine, page, responses);
         if (mine !== view || redrawing[page] !== inputs) return;
+        const isNewBasic = Object.values(mine.drawn).every(({ basic }) => basic !== inputs.basic);
         place(mine, page, content, inputs);
+        if (isNewBasic) matchOthers(mine, page);
         update();
     } catch {
         // 있던 화면을 둔다. 그 탭을 열면 다시 그린다.
@@ -564,6 +597,8 @@ async function redrawBehind(mine, page) {
 function place(mine, page, content, inputs) {
     const before = mine.drawn[page], [old, fresh] = [panel(page), content].map(part => part.querySelector(".diagnostics"));
     mine.drawn[page] = inputs;
+    // 더 끝날 것이 없으면 NaN 이라 어느 때와 견주어도 지나지 않은 것이 된다.
+    mine.nextEnds[page] = Date.now() + Number(content.dataset.endsIn);
     if (!old || !fresh || inputs.dummy || ["basic", "stat", "dummy"].some(name => before?.[name] !== inputs[name])) {
         show(content);
         return;
@@ -574,6 +609,9 @@ function place(mine, page, content, inputs) {
     panel(page).querySelector("[data-summary]").dataset.summary = content.querySelector("[data-summary]").dataset.summary;
     if ("urgent" in content.dataset) mine.urgent = Number(content.dataset.urgent);
 }
+
+/** 개요의 다음 목표 보스에서 보러 온 보스의 칸. */
+const SOUGHT = ".boss.sought .tip";
 
 function show(content) {
     const { page } = content.dataset;
@@ -598,16 +636,29 @@ function show(content) {
     const scroll = panel(page).querySelector(".scroll"), scrolled = scroll?.scrollTop;
     // 받는 동안 키보드로 읽던 곳이나 누른 버튼, 고르던 칸에 초점을 남긴다.
     const { goal, core } = document.activeElement.dataset;
-    const focused = ["#fetch-union", ".scroll", ".bosses h3", ".owned-fragments input", `[data-goal="${goal}"]`, `[data-core="${CSS.escape(core)}"]`].find(selector => panel(page).querySelector(selector) === document.activeElement);
+    const top = document.activeElement.getBoundingClientRect().top;
+    const focused = ["#fetch-union", ".scroll", ".bosses h3", SOUGHT, ".owned-fragments input", `[data-goal="${goal}"]`, `[data-core="${CSS.escape(core)}"]`].find(selector => panel(page).querySelector(selector) === document.activeElement);
+    // 목표 보스가 없어 보스의 제목으로 갔는데 새로 받은 일정에는 있거나, 있던 것이 새로 받은 일정에는 없다.
+    const isFound = focused === ".bosses h3" && !panel(page).querySelector(SOUGHT) && content.querySelector(SOUGHT), isGone = focused === SOUGHT && !content.querySelector(SOUGHT);
+    const isLanded = view.landed === spotOf(page);
     panel(page).replaceChildren(content);
-    if (focused) panel(page).querySelector(focused)?.focus({ preventScroll: true });
+    if (focused) panel(page).querySelector(isGone ? ".bosses h3" : focused)?.focus({ preventScroll: true });
     if (scrolled) panel(page).querySelector(".scroll")?.scrollTo(0, scrolled);
+    // 새 일정은 위의 묶음이 길어지거나 줄어 목표 보스가 밀린다. 휴대폰 폭에서는 칸 대신 문서를 민다.
+    const moved = focused === SOUGHT ? document.activeElement.getBoundingClientRect().top - top : 0;
+    if (moved && document.activeElement.matches(SOUGHT)) for (const box of [panel(page).querySelector(".scroll"), document.scrollingElement]) box.scrollTop += moved;
+    if ((isFound || isGone) && isLanded) landOnBosses();
     watchBanner(content.querySelector(".banner"));
 }
 
-/** 새로 받은 이름과 레벨을 카드, 사이드바, 이미 그린 다른 탭에 맞춘다. 그 탭들을 다시 그리지 않아 고른 것이 그대로 남는다. */
+/** 새로 받은 이름과 레벨을 카드, 사이드바, 이미 그린 다른 탭에 맞춘다. */
 function matchBasic(mine, page) {
     mine.onBasic(JSON.parse(mine.responses.basic.body));
+    matchOthers(mine, page);
+}
+
+/** 이미 그린 다른 탭의 이름, 길드, 경험치를 맞춘다. 그 탭들을 다시 그리지 않아 고른 것이 그대로 남는다. */
+function matchOthers(mine, page) {
     for (const other of Object.keys(mine.drawn).filter(other => other !== page)) {
         for (const part of ["h2", ".affiliation-text", ".experience"]) {
             panel(other).querySelector(part).replaceWith(panel(page).querySelector(part).cloneNode(true));
@@ -737,8 +788,15 @@ screen.addEventListener("click", event => {
     } else if (button.dataset.act === "show-cuts") {
         select("scheduler");
         focusTab();
-        view.isToBosses = true;
+        view.toBoss = { title: button.dataset.title };
         goToBosses();
+    } else if (button.dataset.action === "open-growth") {
+        // 채우는 버튼은 맨 위에 있다.
+        delete view.scrolled.growth;
+        select("growth");
+        focusTab();
+        view.isToUnfilled = true;
+        goToUnfilled();
     } else if (button.dataset.act === "write-dummy") view.onDummy();
     else if ("summary" in button.dataset) copySummary(button);
 });
@@ -752,14 +810,15 @@ for (const list of [tabList, ...rows]) list.addEventListener("keydown", event =>
     items.at(next % items.length).focus();
 });
 
-/** 일정은 게임을 하는 동안 바뀐다. 일정을 보던 창으로 돌아오면 오래된 것만 다시 받는다. 그사이 자정을 넘겼으면 남은 날과 만료 탭의 배지도 다시 센다. 게임 창에서 오면 focus 만, 휴대폰에서는 visibilitychange 만 올 수 있어 둘 다 듣는다. */
+/** 일정은 게임을 하는 동안 바뀐다. 일정을 보던 창으로 돌아오면 오래된 것만 다시 받는다. 그사이 자정이나 만료 시각을 넘겼으면 남은 날과 만료 탭의 배지도 다시 센다. 게임 창에서 오면 focus 만, 휴대폰에서는 visibilitychange 만 올 수 있어 둘 다 듣는다. */
 function refreshOld() {
     if (document.hidden || screen.hidden || !view) return;
     if (view.page === "scheduler" && !view.isAdded) {
         const how = { isReturning: true };
-        if (!isBehind(view, "scheduler", how)) return;
-        fetchPage("scheduler", how);
-        update();
+        if (isBehind(view, "scheduler", how)) {
+            fetchPage("scheduler", how);
+            update();
+        } else if ("overview" in view.drawn && hasEnded(view, "overview")) redrawBehind(view, "overview");
         return;
     }
     const page = view.page === "expiration" ? "expiration" : "overview";

@@ -329,6 +329,42 @@ public class WindowTests : StoreTests
     }
 
     [AvaloniaFact]
+    public async Task 만료_시각이_지난_뒤_창으로_돌아오면_날이_그대로여도_다시_센다()
+    {
+        var store = Open();
+        await store.SaveCharacterAsync(new SavedCharacter("ocid-1", "시험하나", "크로아", "비숍", 251, CharacterOrigin.Account));
+        var now = DateTimeOffset.UtcNow;
+        var end = now.AddMinutes(2);
+        await store.SaveLatestAsync(Stub.Fixture("basic"), CharacterResource.Basic, "ocid-1", now);
+        await store.SaveLatestAsync(Stub.Fixture("stat"), CharacterResource.Stat, "ocid-1", now);
+        await store.SaveLatestAsync(Stub.Utf8($$"""{"pet_1_name":"가","pet_1_date_expire":"{{end.ToOffset(TimeSpan.FromHours(9)):yyyy-MM-ddTHH:mm:sszzz}}"}"""), CharacterResource.PetEquipment, "ocid-1", now);
+        var app = new TestApp(store, new MemoryKeyStore(), new StubTransport(500, ""));
+        await app.Main.OpenAsync();
+        var model = Assert.IsType<CharacterModel>(app.Main.Detail);
+        await Until(() => model.PageTabs.Any(tab => tab.HasBadge));
+        Assert.Contains("7일 이내 만료 예정 1개", Diagnostics());
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Expiration);
+        Assert.Equal("오늘 만료", Badge());
+
+        var page = model.PageContent;
+        var draws = 0;
+        model.PropertyChanged += (_, change) => draws += change.PropertyName == nameof(CharacterModel.PageContent) ? 1 : 0;
+        await app.Main.RefreshIfDayChangedAsync(now.AddMinutes(1));
+        Assert.Equal((0, "오늘 만료"), (draws, Badge()));
+        await app.Main.RefreshIfDayChangedAsync(now.AddMinutes(3));
+        await app.Main.RefreshIfDayChangedAsync(now.AddMinutes(4));
+        Assert.Equal((1, "만료됨"), (draws, Badge()));
+        Assert.Same(page, model.PageContent);
+
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        await app.Main.RefreshIfDayChangedAsync(now.AddMinutes(3));
+        Assert.Contains("만료된 아이템 1개", Diagnostics());
+
+        string Badge() => Assert.Single(Assert.IsType<ExpirationModel>(model.PageContent).Rows).BadgeText;
+        IEnumerable<string> Diagnostics() => Assert.IsType<OverviewModel>(model.PageContent).Diagnostics.Select(item => item.Title);
+    }
+
+    [AvaloniaFact]
     public async Task 키를_나중에_넣으면_다음_확인에서_받는다()
     {
         var store = Open();

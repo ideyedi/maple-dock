@@ -30,8 +30,12 @@
                 <TextBlock Classes="number" Text="{Binding NextBoss.Shortage}" FontWeight="SemiBold" TextWrapping="Wrap" />
               </WrapPanel>
               <TextBlock Classes="secondary number" FontSize="12" Text="{Binding NextBoss.Detail}" TextWrapping="Wrap" />
+              <TextBlock FontSize="12" Foreground="{x:Static shared:ThemeBrushes.Star}" TextWrapping="Wrap" Text="{Binding HuntingText}"
+                         IsVisible="{Binding HuntingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <TextBlock FontSize="12" Foreground="{x:Static shared:ThemeBrushes.Star}" TextWrapping="Wrap" Text="{Binding NextBoss.Warning}"
+                         IsVisible="{Binding NextBoss.Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
             </StackPanel>
-            <Button x:Name="NextBossButton" Grid.Column="1" Content="{x:Static bosses:NextBoss.Action}" Command="{Binding BossCommand}" VerticalAlignment="Center" />
+            <Button x:Name="NextBossButton" Grid.Column="1" Content="{x:Static bosses:NextBoss.Action}" Command="{Binding BossCommand}" CommandParameter="{Binding NextBoss.Boss}" VerticalAlignment="Center" />
           </Grid>
         </Border>
 

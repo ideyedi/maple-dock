@@ -9,7 +9,9 @@ using MapleDock.App.Characters;
 using MapleDock.App.Equipment;
 using MapleDock.App.Growth;
 using MapleDock.App.Hexa;
+using MapleDock.App.History;
 using MapleDock.App.Overview;
+using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Skills;
 using MapleDock.Core.Bosses;
@@ -44,6 +46,54 @@ public class CharacterModelTests : StoreTests
             _ => "{}",
         });
     });
+
+    /// <summary>기록은 성장 탭 안에 있어, 탭을 눌러서는 채우는 버튼이 있는 추이로 가지 못한다.</summary>
+    [AvaloniaFact]
+    public async Task 기록의_안내에서_추이를_바로_연다()
+    {
+        var (server, store) = (Replying(), Open());
+        var model = await Model(server, store);
+        await model.OpenAsync();
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.History);
+        await model.SelectTabCommand.ExecuteAsync(CharacterPage.Growth);
+        var history = Assert.IsType<HistoryModel>(model.PageContent);
+        Assert.Equal("추이에서 기록 채우기를 누르면 날짜별 변화가 나옵니다.", history.EmptyGuide.Text);
+        var calls = server.Requests.Count;
+        Press(history);
+        await Until(() => model.PageContent is GrowthModel { IsLoading: false });
+        Assert.Equal((HistoryRange.Quarter, true), (((GrowthModel)model.PageContent).Range, ((GrowthModel)model.PageContent).ShowsStartButton));
+
+        // 90일은 모두 있고, 심볼·HEXA 가 빠진 날은 그보다 앞이다.
+        var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
+        foreach (var day in Enumerable.Range(0, 90).Append(150).Append(151))
+        {
+            await store.SaveRecordAsync(Stub.Fixture("basic"), CharacterResource.Basic, "a", last.AddDays(-day));
+            await store.SaveRecordAsync(Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{(day > 150 ? 1000 : 1100)}}"}]}"""), CharacterResource.Stat, "a", last.AddDays(-day));
+            await store.SaveRecordAsync(Stub.Utf8("""{"preset_no":1}"""), CharacterResource.ItemEquipment, "a", last.AddDays(-day));
+        }
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.History);
+        Assert.Equal("2일은 심볼·HEXA 기록을 받지 않아 원인에서 빠졌을 수 있습니다. 추이의 기록 채우기로 받습니다.", history.MissingText);
+        Press(history);
+        await Until(() => model.PageContent is GrowthModel { Range: HistoryRange.Year, ShowsStartButton: true, Plan.DetailDays: 2 });
+        // 빠진 날이 드는 기간을 고르고 있었으면 그대로 둔다.
+        await ((GrowthModel)model.PageContent).SelectRangeCommand.ExecuteAsync(HistoryRange.All);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.History);
+        Press(history);
+        await Until(() => model.PageContent is GrowthModel { IsLoading: false });
+        await Task.Delay(100, Cancellation);
+        Assert.Equal(HistoryRange.All, ((GrowthModel)model.PageContent).Range);
+        Assert.Equal(calls, server.Requests.Count);
+
+        void Press(HistoryModel shown)
+        {
+            var window = new Window { Width = 1000, Height = 900, Content = new HistoryView { DataContext = shown } };
+            window.DataTemplates.Add(new FuncDataTemplate<Guide>((_, _) => new GuideView()));
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible && button.Content is "추이 열기").Command!.Execute(null);
+            window.Close();
+        }
+    }
 
     private static IEnumerable<string> Calls(StubTransport server) => server.Requests.Select(request => request.Address.Resource());
 
@@ -338,6 +388,57 @@ public class CharacterModelTests : StoreTests
         SchedulerSectionModel Section() => Assert.IsType<SchedulerModel>(model.PageContent).Sections.Single(section => section.ShowsBossFilters);
     }
 
+    /// <summary>오래 접속하지 않으면 일정이 비거나 보스만 빠져 온다. 스탯으로 셈할 수 있는 보스컷까지 막지 않는다.</summary>
+    [AvaloniaTheory]
+    [InlineData("{}", 1)]
+    [InlineData("""{"weekly_contents":[{"content_name":"시험 주간","now_count":0,"max_count":3}],"boss_contents":[{"content_name":"검은 마법사","difficulty":"hard","cycle":"bossMonthly","registration_flag":"false"}],"weekly_boss_clear_count":0,"weekly_boss_clear_limit_count":0}""", 2)]
+    public async Task 일정에_보스가_없어도_보스컷은_보인다(string schedule, int sections)
+    {
+        var model = await Model(Replying(name => name == "character-state" ? (200, schedule) : null), Open());
+        await model.OpenAsync();
+        await model.ShowBossesCommand.ExecuteAsync(null);
+        var shown = Assert.IsType<SchedulerModel>(model.PageContent);
+        Assert.True(shown.IsToBosses);
+        Assert.Equal(sections, shown.Sections.Count);
+        Assert.Equal(("보스컷", BossTable.Current.Bosses.Count), (shown.Sections[^1].Title, shown.Sections[^1].Entries.Count()));
+        Assert.Equal(["전체", "해볼 만"], shown.Sections[^1].BossFilters.Select(filter => filter.Title));
+        // 점검은 표의 보스를 등록한 보스로 세지 않는다.
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        Assert.DoesNotContain(Diagnostics(model), title => title.Contains("주간 보스", StringComparison.Ordinal));
+    }
+
+    /// <summary>목표 보스는 아직 잡지 못하는 것이라 "완료"나 "해볼 만"에서는 늘 가려진다.</summary>
+    [AvaloniaTheory]
+    [InlineData(BossFilter.Completed), InlineData(BossFilter.WorthTrying)]
+    public async Task 보스컷_보기를_누르면_목표_보스가_이번만_보인다(BossFilter filter)
+    {
+        var store = Open();
+        var bosses = string.Join(",", BossTable.Current.Bosses.Select(boss => $$"""{"content_name":"{{boss.Name}}","difficulty":"{{boss.Difficulty}}","cycle":"bossWeekly","registration_flag":"false"}"""));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Replying(name => name == "character-state" ? (200, $$"""{"boss_contents":[{{bosses}}],"weekly_boss_clear_count":1,"weekly_boss_clear_limit_count":12}""") : null));
+        await app.Access.LoadAsync();
+        var settings = new AppSettings { BossFilter = filter, RegisteredOnly = true };
+        var model = new CharacterModel("a", app.Access, store) { Settings = settings };
+        await model.OpenAsync();
+        var overview = Assert.IsType<OverviewModel>(model.PageContent);
+        await model.ShowBossesCommand.ExecuteAsync(overview.NextBoss!.Boss);
+        var shown = Assert.IsType<SchedulerModel>(model.PageContent);
+        var target = shown.Sections[^1].Cells.Single(cell => cell.IsSought);
+        Assert.Equal((overview.NextBoss.Name, true), ($"{target.Row.FullName} {target.Row.Difficulty}", target.IsShown));
+        Assert.Equal((BossFilter.All, false), (shown.BossFilter, shown.RegisteredOnly));
+        Assert.Equal((filter, true), (settings.BossFilter, settings.RegisteredOnly));
+
+        // 탭을 떠나면 골라 둔 거르기로 돌아간다.
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        Assert.Same(shown, model.PageContent);
+        Assert.Equal((filter, true, false), (shown.BossFilter, shown.RegisteredOnly, target.IsSought || target.IsShown));
+
+        // 주간 보스에서 열면 "완료"만 푼다.
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        await model.ShowBossesCommand.ExecuteAsync(null);
+        Assert.Equal((filter == BossFilter.Completed ? BossFilter.All : filter, true), (((SchedulerModel)model.PageContent).BossFilter, shown.RegisteredOnly));
+    }
+
     /// <summary>저장된 빈 일정을 읽은 것만으로는 그만두지 않는다. 다시 받아도 비었을 때 그만둔다.</summary>
     [AvaloniaTheory]
     [InlineData(false), InlineData(true)]
@@ -346,7 +447,8 @@ public class CharacterModelTests : StoreTests
         var store = Open();
         await store.SaveLatestAsync(Stub.Utf8("{}"), CharacterResource.Scheduler, "a", DateTimeOffset.UtcNow.AddDays(-1));
         var schedule = comesLater ? "{}" : Boss;
-        var model = await Model(Replying(name => name == "character-state" ? (200, schedule) : null), store);
+        // 스탯이 없어 보스컷도 보이지 못한다.
+        var model = await Model(Replying(name => name == "character-state" ? (200, schedule) : name == "stat" ? (200, "{}") : null), store);
         await model.OpenAsync();
         var showing = model.ShowBossesCommand.ExecuteAsync(null);
         Assert.IsType<Guide>(model.PageContent);
@@ -960,6 +1062,15 @@ public class CharacterModelTests : StoreTests
         Assert.Equal("어빌리티에 메소 획득량이 있어 사냥 세팅일 수 있습니다", HuntingText());
         Assert.DoesNotContain("ability", Calls(server));
 
+        // 개요의 다음 목표 보스에도 같은 글이 나온다.
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        var overview = Assert.IsType<OverviewModel>(model.PageContent);
+        Assert.Equal(("어빌리티에 메소 획득량이 있어 사냥 세팅일 수 있습니다", "이 전투력대에서 혼자 잡은 기록이 적어 덜 정확합니다"), (overview.HuntingText, overview.NextBoss!.Warning));
+        await store.SaveLatestAsync(Stub.Utf8(Ability("크리티컬 확률")), CharacterResource.Ability, "a", DateTimeOffset.UtcNow.AddMinutes(1));
+        await model.ReloadAsync();
+        Assert.Null(Assert.IsType<OverviewModel>(model.PageContent).HuntingText);
+        Assert.DoesNotContain("ability", Calls(server));
+
         string? HuntingText() => Assert.IsType<SchedulerModel>(model.PageContent).Sections.Single().HuntingText;
     }
 
@@ -1040,7 +1151,9 @@ public class CharacterModelTests : StoreTests
         var model = await Model(server, store);
         await model.OpenAsync();
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
-        Assert.Equal("등록된 스케줄러 항목이 없습니다", Assert.IsType<Guide>(model.PageContent).Title);
+        // 어제의 완료 표시 대신 표의 보스로 보스컷만 보인다.
+        var shown = Assert.IsType<SchedulerModel>(model.PageContent);
+        Assert.Equal(("보스컷", null), (shown.Sections.Single().Title, shown.CrystalSummary));
         Assert.StartsWith($"{now.ToLocalTime():M월 d일}", model.Subtitle);
         Assert.Equal(!isThisWeek, (await store.LatestAsync(CharacterResource.Scheduler, "a"))!.Value.IsEmpty);
         // 창으로 돌아와도 15분 안에는 부르지 않는다.

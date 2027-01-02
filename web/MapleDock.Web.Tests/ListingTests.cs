@@ -14,6 +14,9 @@ public sealed class ListingTests(WebApplicationFactory<Program> factory) : Fragm
     [InlineData("""{"main":"int","stat":60,"power":5}""", "추가옵션 80급", "INT 1 = 1급, 마력 1 = 4급")]
     [InlineData("""{"main":"int","is-weapon":true,"level":200,"basic":283,"added":136}""", "추가옵션 2추", "마력 +136 기준")]
     [InlineData("""{"main":"str","is-weapon":true,"level":200,"basic":283,"added":135}""", null, "160제와 200제 무기의 표에 없는 값입니다")]
+    [InlineData("""{"main":"str","is-weapon":true,"level":200}""", null, "160제와 200제 무기의 표에 없는 값입니다")]
+    [InlineData("""{"main":"str","is-weapon":true,"level":200,"basic":283,"added":0}""", null, ">공격력 추가옵션이 없습니다.<")]
+    [InlineData("""{"main":"int","is-weapon":true,"level":200,"basic":283,"added":0}""", null, ">마력 추가옵션이 없습니다.<")]
     public async Task 급과_기준을_적는다(string listing, string? title, string basis)
     {
         var (response, text) = await Grade(listing);

@@ -76,6 +76,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private DateTimeOffset scheduleTriedAt;
     /// <summary>일정이 보이는 대로 보스로 내려간다. 그 전에 다른 탭으로 가면 그만둔다.</summary>
     private bool isToBosses;
+    /// <summary>내려갈 보스. null 이면 보스의 제목으로 간다.</summary>
+    private Boss? soughtBoss;
     /// <summary>저절로 받은 일정이 비어 와서 앞날의 것을 저장소에 둔 때.</summary>
     private DateTimeOffset emptyScheduleAt;
     /// <summary>만료까지 남은 날을 센 때.</summary>
@@ -312,8 +314,9 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
             Day is null ? Dps(stat) : null,
             DummyCommand,
             // 지난 날짜를 볼 때는 지금의 목표를 섞지 않는다.
-            Day is null ? NextBoss.Find(BossTable.Current, CombatState.From(basic, stat, Equipment?.Value), Settings.PickedPotions) : null,
-            ShowBossesCommand)
+            Day is null ? NextBoss.Find(BossTable.Current, CombatState.From(basic, stat, Equipment?.Value), Settings.PickedPotions, basic.Job) : null,
+            ShowBossesCommand,
+            Ability?.Value.HuntingText)
         : EmptyGuide;
 
     /// <summary>허수딜 기록이 있으면 지금 전투력에 맞춘 그 값, 없으면 실전 예상 DPS.</summary>
@@ -356,7 +359,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>탭이 그리는 값이 언제 받은 것인지. 같으면 화면도 같다.</summary>
     private object PageKey => ActivePage switch
     {
-        CharacterPage.Overview => (Day, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Symbols?.FetchedAt, HexaMatrix?.FetchedAt, (IsManual, TodayScheduler?.FetchedAt, ExpirationKey, Dummy, PotionKey)),
+        CharacterPage.Overview => (Day, Basic?.FetchedAt, Stat?.FetchedAt, Equipment?.FetchedAt, Symbols?.FetchedAt, HexaMatrix?.FetchedAt, (IsManual, TodayScheduler?.FetchedAt, Ability?.FetchedAt, ExpirationKey, Dummy, PotionKey)),
         CharacterPage.Equipment => (Day, Equipment?.FetchedAt),
         CharacterPage.Skills => (object?)skillsFetchedAt.Newest ?? ActivePage,
         CharacterPage.Symbols => (object?)Symbols?.FetchedAt ?? ActivePage,
@@ -370,8 +373,11 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     /// <summary>개요의 DPS 도움말과 다음 목표 보스에 쓴 켠 물약. 일정이나 허수딜에서 바꾼다.</summary>
     private string PotionKey => string.Join(',', Settings.PickedPotions.Select(potion => potion.Id));
 
-    /// <summary>만료 목록을 만들 때 쓴 값들을 받은 시각과 남은 날을 센 날짜. 목록은 값이 올 때마다 새로 만들어져 그것만으로는 같은지 알 수 없다.</summary>
-    private (DateTimeOffset?, DateTimeOffset?, DateTimeOffset?, GameDate) ExpirationKey => (Equipment?.FetchedAt, Pets?.FetchedAt, Cash?.FetchedAt, GameDate.Containing(countedAt));
+    /// <summary>만료 목록을 만들 때 쓴 값들을 받은 시각과 남은 날을 센 때. 목록은 값이 올 때마다 새로 만들어져 그것만으로는 같은지 알 수 없다.</summary>
+    private (DateTimeOffset?, DateTimeOffset?, DateTimeOffset?, (GameDate, DateTimeOffset?)) ExpirationKey => (Equipment?.FetchedAt, Pets?.FetchedAt, Cash?.FetchedAt, CountKey(countedAt));
+
+    /// <summary>같으면 만료까지 남은 날도, 만료된 수도 같다.</summary>
+    private (GameDate Day, DateTimeOffset? NextEnd) CountKey(DateTimeOffset at) => (GameDate.Containing(at), ExpirationItems is { } items ? ExpirationSummary.NextEnd(items, at) : null);
 
     private object BuildPage() => LockedGuide ?? ActivePage switch
     {
@@ -409,7 +415,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 ? new Guide("보스컷을 불러오는 중")
                 : Stat is null ? Missing("아직 불러온 정보가 없습니다")
                 : new Guide("스탯이 없어 보스컷을 계산할 수 없습니다", "오래 접속하지 않은 캐릭터는 스탯이 비어 있을 수 있습니다. 일정은 API 키를 발급받은 계정의 캐릭터만 나옵니다."),
-        CharacterPage.Scheduler => ShownScheduler?.Value is { IsEmpty: false } sched
+        // 일정이 비어도 셈할 수 있으면 보스컷은 보인다.
+        CharacterPage.Scheduler => ShownScheduler?.Value is { } sched && (!sched.IsEmpty || BossCut() is not null)
             ? ShowScheduler(sched)
             : IsRefreshing
                 ? new Guide("스케줄러 정보를 불러오는 중")
@@ -532,7 +539,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private async Task SelectPage(CharacterPage page)
     {
         if (ActivePage == page) return;
-        if (page != CharacterPage.Scheduler) isToBosses = false;
+        if (page != CharacterPage.Scheduler) StopSeeking();
         Notice = null;
         Recount(DateTimeOffset.UtcNow);
         if (page is CharacterPage.Growth or CharacterPage.History && access.Client is null) await CountRecordsAsync();
@@ -565,8 +572,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
                 await Capture(data.Read);
                 if (data.IsMissing()) await FetchAsync(page, data, isWanted: () => ActivePage == page);
                 else await RefreshOldScheduleAsync();
-                // 받아 보니 비었으면 그만둔다. 나중에 보스가 온 때에 화면을 끌어 내리지 않는다.
-                if (ShownScheduler?.Value.IsEmpty == true) isToBosses = false;
+                // 받아 보니 비었고 보스컷도 보이지 못하면 그만둔다. 나중에 보스가 온 때에 화면을 끌어 내리지 않는다.
+                if (ShownScheduler?.Value.IsEmpty == true && BossCut() is null) isToBosses = false;
                 break;
         }
     }
@@ -602,22 +609,30 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     }
 
     /// <summary>일정을 보스부터 보이게 연다.</summary>
+    /// <param name="boss">개요의 다음 목표 보스. 그 칸으로 바로 간다. 주간 보스에서 열면 null.</param>
     [RelayCommand]
-    private Task ShowBosses()
+    private Task ShowBosses(Boss? boss)
     {
-        isToBosses = true;
+        (isToBosses, soughtBoss) = (true, boss);
         foreach (var place in Scrolled.Keys.Where(place => place.Page == CharacterPage.Scheduler).ToList()) Scrolled.Remove(place);
-        // 일정을 보다 떠난 캐릭터는 벌써 일정으로 열려 있다.
-        if (ActivePage == CharacterPage.Scheduler && pages.ContainsKey(CharacterPage.Scheduler)) RenewScheduler();
+        // 벌써 일정으로 열려 있거나 받은 것이 그대로면 있던 화면을 그대로 돌려줘 내려가지 않는다.
+        if (pages.ContainsKey(CharacterPage.Scheduler)) RenewScheduler();
         return SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
     }
 
-    /// <summary>날이 바뀌었으면 만료까지 남은 날과 탭의 배지를, 보고 있는 기록의 빠진 날을 다시 센다. 넥슨은 부르지 않는다.</summary>
+    /// <summary>일정 탭을 떠나면 보스를 보러 온 것을 잊고, 이번만 푼 거르기를 되돌린다.</summary>
+    private void StopSeeking()
+    {
+        isToBosses = false;
+        if (pages.TryGetValue(CharacterPage.Scheduler, out var kept)) (kept.Content as SchedulerModel)?.StopSeeking();
+    }
+
+    /// <summary>날이 바뀌었거나 만료 시각이 지났으면 만료까지 남은 날과 탭의 배지를, 보고 있는 기록의 빠진 날을 다시 센다. 넥슨은 부르지 않는다.</summary>
     public void Recount(DateTimeOffset now)
     {
         // 조회할 수 있는 날은 자정이 아니라 02:00 에 늘어난다. 달라진 것이 없으면 읽지 않는다.
         if (ActivePage == CharacterPage.History) _ = historyModel?.LoadAsync(now);
-        if (GameDate.Containing(now) == GameDate.Containing(countedAt)) return;
+        if (CountKey(now) == CountKey(countedAt)) return;
         countedAt = now;
         BuildPageTabs();
         OnPropertyChanged(nameof(PageContent));
@@ -818,7 +833,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         // 우리가 끊은 일정은 불러 본 것으로 치지 않는다. 그러지 않으면 돌아와도 15분 동안 옛 일정이 남는다.
         if (fetching.Contains(CharacterPage.Scheduler)) scheduleTriedAt = default;
         Dispose();
-        isToBosses = false;
+        StopSeeking();
         Day = null;
     }
 
@@ -965,12 +980,13 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     {
         if (!pages.TryGetValue(CharacterPage.Scheduler, out var kept) || kept.Content is not SchedulerModel shown || shown.IsCutOnly != IsCutOnly)
         {
-            var opened = new SchedulerModel(scheduler, BossCut(), Settings, Ability?.Value.HuntingText, IsCutOnly) { IsToBosses = isToBosses };
+            var opened = new SchedulerModel(scheduler, BossCut(), Settings, Ability?.Value.HuntingText, IsCutOnly);
+            if (isToBosses) opened.Seek(soughtBoss);
             isToBosses = false;
             return opened;
         }
         shown.Update(scheduler, BossCut(), Ability?.Value.HuntingText);
-        if (isToBosses) shown.IsToBosses = true;
+        if (isToBosses) shown.Seek(soughtBoss);
         isToBosses = false;
         return shown;
     }
@@ -1084,12 +1100,21 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         historyModel = new HistoryModel(ocid, store, backfill, date =>
         {
             _ = ShowDayAndSwitchAsync(date);
-        });
+        }) { OpenGrowthCommand = OpenUnfilledCommand };
         historyModel.PropertyChanged += (_, change) =>
         {
             if (change.PropertyName == nameof(HistoryModel.Error)) TellReadError(CharacterPage.History, historyModel.Error);
         };
         return historyModel;
+    }
+
+    /// <summary>추이를 채울 것이 있는 기간으로 연다. 넥슨은 부르지 않는다.</summary>
+    [RelayCommand]
+    private async Task OpenUnfilled()
+    {
+        foreach (var place in Scrolled.Keys.Where(place => place.Page == CharacterPage.Growth).ToList()) Scrolled.Remove(place);
+        await SelectPageCommand.ExecuteAsync(CharacterPage.Growth);
+        if (ActivePage == CharacterPage.Growth && growthModel is { } growth) await growth.ShowUnfilledAsync();
     }
 
     private async Task ShowDayAndSwitchAsync(GameDate date)

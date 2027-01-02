@@ -57,7 +57,7 @@ internal sealed record CompareGear(IReadOnlyList<string> Summaries, IReadOnlyLis
 }
 
 /// <summary>캐릭터 둘을 견준다. 다른 화면으로 옮겨 가도 고른 것이 남도록 앱에서 하나만 둔다.</summary>
-/// <remarks>받아 둔 것으로 견주고, 없는 것은 버튼을 누를 때만 부른다.</remarks>
+/// <remarks>받아 둔 것으로 견주고, 없거나 오래된 것은 버튼을 누를 때만 부른다.</remarks>
 internal sealed partial class CompareModel : ObservableObject
 {
     private readonly ApiAccess access;
@@ -71,6 +71,12 @@ internal sealed partial class CompareModel : ObservableObject
     private bool isUpdatingChoices;
     /// <summary>받아 보았지만 다 받지는 못한 두 캐릭터. 받은 것만으로 견준다.</summary>
     private (string, string)? tried;
+    /// <summary>마지막으로 읽은, 고른 둘의 받아 둔 것. 둘을 고르지 않았으면 비어 있다.</summary>
+    private IReadOnlyList<Saved> shown = [];
+    /// <summary>버튼에 센 것. 누르면 이것만 부른다.</summary>
+    private IReadOnlyList<Call> due = [];
+    /// <summary>불렀지만 받지 못한 것. 하나라도 그대로 남아 있는 동안 까닭을 보인다.</summary>
+    private IReadOnlyList<Call> failed = [];
 
     public CompareModel(ApiAccess access, SnapshotStore store)
     {
@@ -80,6 +86,8 @@ internal sealed partial class CompareModel : ObservableObject
         {
             Failure = null;
             ShowGuide();
+            // 키가 있고 없음에 따라 다시 부를 수 있는 때가 다르다.
+            Recount();
             OnPropertyChanged(nameof(KeyHint));
             FetchCommand.NotifyCanExecuteChanged();
         };
@@ -116,13 +124,23 @@ internal sealed partial class CompareModel : ObservableObject
 
     /// <summary>받아 두지 않아 불러야 하는 수.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMissing), nameof(FetchText), nameof(KeyHint))]
+    [NotifyPropertyChangedFor(nameof(HasMissing), nameof(HasDue), nameof(FetchText), nameof(KeyHint))]
     [NotifyCanExecuteChangedFor(nameof(FetchCommand))]
     public partial int MissingCount { get; private set; }
 
+    /// <summary>받아 두었지만 다시 부를 만큼 오래된 수. 견줄 수 있을 때만 센다.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDue), nameof(FetchText))]
+    [NotifyCanExecuteChangedFor(nameof(FetchCommand))]
+    public partial int StaleCount { get; private set; }
+
     public bool HasMissing => MissingCount > 0;
 
-    public string FetchText => IsFetching ? "받는 중" : CharacterComparison.FetchText(MissingCount);
+    /// <summary>부를 것이 있을 때만 버튼을 보인다.</summary>
+    public bool HasDue => MissingCount + StaleCount > 0;
+
+    public string FetchText => IsFetching ? "받는 중"
+        : HasDue && !HasMissing ? CharacterComparison.RefreshText(StaleCount) : CharacterComparison.FetchText(MissingCount + StaleCount);
 
     /// <summary>키를 쓸 수 없어 받지 못하는 까닭. 받을 것이 없거나 받을 수 있으면 null.</summary>
     public string? KeyHint => !HasMissing ? null : access.KeyState switch
@@ -151,6 +169,10 @@ internal sealed partial class CompareModel : ObservableObject
     [ObservableProperty]
     public partial CompareName? RightName { get; private set; }
 
+    /// <summary>두 캐릭터를 조회한 날이 다르다.</summary>
+    [ObservableProperty]
+    public partial bool HasOtherDays { get; private set; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasResult))]
     public partial IReadOnlyList<CompareSection> Sections { get; private set; } = [];
@@ -161,7 +183,7 @@ internal sealed partial class CompareModel : ObservableObject
     [ObservableProperty]
     public partial CompareGear? Gear { get; private set; }
 
-    private bool CanFetch => HasMissing && !IsFetching && access.Viewer is not null;
+    private bool CanFetch => HasDue && !IsFetching && access.Viewer is not null;
 
     /// <summary>열 때와 목록이 바뀔 때 부른다. 왼쪽은 보던 캐릭터를 따라간다.</summary>
     /// <param name="active">보던 캐릭터의 ocid.</param>
@@ -212,14 +234,38 @@ internal sealed partial class CompareModel : ObservableObject
         _ => Guide.ForKey(access) ?? NoCharacters(),
     };
 
+    /// <summary>부를 것 하나.</summary>
+    /// <param name="Resource">CharacterResource 가운데 하나.</param>
+    /// <param name="FetchedAt">가진 것을 받은 때. 받지 않았으면 null 이다.</param>
+    private sealed record Call(string Ocid, object Resource, DateTimeOffset? FetchedAt)
+    {
+        public bool IsStale(DateTimeOffset now, TimeSpan interval) => FetchedAt is { } at && (now - at).Duration() >= interval;
+
+        public Task RefreshAsync(SnapshotLoader loader) => Resource switch
+        {
+            CharacterResource<CharacterBasic> basic => loader.RefreshAsync(basic, Ocid),
+            CharacterResource<CharacterStat> stat => loader.RefreshAsync(stat, Ocid),
+            CharacterResource<ItemEquipment> gear => loader.RefreshAsync(gear, Ocid),
+            CharacterResource<HexaMatrix> hexa => loader.RefreshAsync(hexa, Ocid),
+            _ => throw new InvalidOperationException(),
+        };
+    }
+
     /// <summary>받아 둔 것. 받지 않았거나 저장한 것을 풀지 못하면 null.</summary>
     private sealed record Saved(
-        LatestSnapshot<CharacterBasic>? Basic, LatestSnapshot<CharacterStat>? Stat, LatestSnapshot<ItemEquipment>? Gear, LatestSnapshot<HexaMatrix>? Hexa)
+        string Ocid, LatestSnapshot<CharacterBasic>? Basic, LatestSnapshot<CharacterStat>? Stat, LatestSnapshot<ItemEquipment>? Gear, LatestSnapshot<HexaMatrix>? Hexa)
     {
-        public int Missing => new object?[] { Basic, Stat, Gear, Hexa }.Count(item => item is null);
+        /// <summary>부르는 차례다.</summary>
+        public IEnumerable<Call> Calls =>
+        [
+            new(Ocid, CharacterResource.Basic, Basic?.FetchedAt), new(Ocid, CharacterResource.Stat, Stat?.FetchedAt),
+            new(Ocid, CharacterResource.ItemEquipment, Gear?.FetchedAt), new(Ocid, CharacterResource.HexaMatrix, Hexa?.FetchedAt),
+        ];
 
-        public CompareName? Name => Basic is null ? null
-            : new(Basic.Value.Name, $"{new[] { Basic.FetchedAt, Stat?.FetchedAt, Gear?.FetchedAt, Hexa?.FetchedAt }.Min()!.Value.ToLocalTime():M월 d일 HH:mm} 조회");
+        /// <summary>견주는 것 가운데 가장 오래된 것을 받은 때.</summary>
+        public DateTimeOffset? OldestAt => Calls.Min(call => call.FetchedAt)?.ToLocalTime();
+
+        public CompareName? Name => Basic is null ? null : new(Basic.Value.Name, $"{OldestAt:M월 d일 HH:mm} 조회");
 
         public ComparedCharacter? Compared => Basic is null ? null : new(Basic.Value, Stat?.Value, Gear?.Value, Hexa?.Value);
     }
@@ -227,7 +273,7 @@ internal sealed partial class CompareModel : ObservableObject
     private async Task<Saved> ReadSavedAsync(string ocid)
     {
         return await store.ReadLatestAsync(ocid, latest => new Saved(
-            Leniently(() => latest.Latest(CharacterResource.Basic)), Leniently(() => latest.Latest(CharacterResource.Stat)),
+            ocid, Leniently(() => latest.Latest(CharacterResource.Basic)), Leniently(() => latest.Latest(CharacterResource.Stat)),
             Leniently(() => latest.Latest(CharacterResource.ItemEquipment)), Leniently(() => latest.Latest(CharacterResource.HexaMatrix))));
 
         static T? Leniently<T>(Func<T?> read) where T : class
@@ -243,13 +289,32 @@ internal sealed partial class CompareModel : ObservableObject
         }
     }
 
-    /// <summary>고른 둘의 받아 둔 것을 읽는다. 다 있으면 바로 견주고, 없는 것이 있으면 버튼에 수를 적는다.</summary>
+    /// <summary>하루 한 번 갱신이 뒤에서 새로 받은 캐릭터를 견주고 있으면 다시 읽는다.</summary>
+    public Task ReloadAsync(string ocid) => ocid == left || ocid == right ? ReadAsync() : Task.CompletedTask;
+
+    /// <summary>받아 둔 것 가운데 부를 것을 다시 센다. 저장소도 읽지 않아 보고 있는 동안 가끔 불러도 된다.</summary>
+    /// <param name="at">시험에서 시각을 정해 줄 때만 쓴다.</param>
+    internal void Recount(DateTimeOffset? at = null)
+    {
+        var now = at ?? DateTimeOffset.UtcNow;
+        List<Call> calls = [.. shown.SelectMany(saved => saved.Calls)];
+        var missing = calls.Count(call => call.FetchedAt is null);
+        // 아직 견줄 수 없으면 없는 것부터 받는다. 부를 수 없으면 오래된 것은 세지 않는다.
+        var isComparing = missing == 0 || tried is not null && shown.All(saved => saved.Basic is not null);
+        var interval = isComparing && access.Viewer is { } client ? SnapshotLoader.IntervalOf(client) : (TimeSpan?)null;
+        due = [.. calls.Where(call => call.FetchedAt is null || interval is { } limit && call.IsStale(now, limit))];
+        (MissingCount, StaleCount) = (missing, due.Count - missing);
+        if (!due.Intersect(failed).Any()) Failure = null;
+    }
+
+    /// <summary>고른 둘의 받아 둔 것을 읽는다. 다 있으면 바로 견주고, 부를 것이 있으면 버튼에 수를 적는다.</summary>
     private async Task ReadAsync()
     {
         var version = ++reading;
         if (left is not { } a || right is not { } b || a == b)
         {
-            (MissingCount, Failure) = (0, null);
+            shown = [];
+            Recount();
             Show(null, null);
             PickText = left is not null && left == right ? CharacterComparison.Same : CharacterComparison.Empty;
             return;
@@ -257,9 +322,9 @@ internal sealed partial class CompareModel : ObservableObject
         PickText = null;
         var (mine, other) = (await ReadSavedAsync(a), await ReadSavedAsync(b));
         if (version != reading) return;
-        if (tried != (a, b)) (tried, Failure) = (null, null);
-        MissingCount = mine.Missing + other.Missing;
-        if (MissingCount == 0) Failure = null;
+        if (tried != (a, b)) (tried, failed) = (null, []);
+        shown = [mine, other];
+        Recount();
         if (MissingCount == 0 || tried is not null) Show(mine, other);
         else Show(null, null);
     }
@@ -269,11 +334,12 @@ internal sealed partial class CompareModel : ObservableObject
         var comparison = mine?.Compared is { } a && other?.Compared is { } b ? CharacterComparison.Of(a, b) : null;
         Headline = comparison?.Headline;
         (LeftName, RightName) = comparison is null ? (null, null) : (mine!.Name, other!.Name);
+        HasOtherDays = comparison is not null && mine!.OldestAt?.Date != other!.OldestAt?.Date;
         Sections = comparison is null ? [] : [.. comparison.Sections.Select(section => new CompareSection(section.Title, [.. section.Rows.Select(row => new CompareRow(row))]))];
         Gear = CompareGear.From(comparison?.Gear);
     }
 
-    /// <summary>받아 두지 않은 것만 부른다. 그사이 다른 캐릭터를 골라도 누를 때의 둘을 받는다.</summary>
+    /// <summary>버튼에 센 것만 부른다. 그사이 다른 캐릭터를 골라도 누를 때의 둘을 받는다. 받지 못한 것은 먼저 있던 값이 남는다.</summary>
     [RelayCommand(CanExecute = nameof(CanFetch))]
     private async Task Fetch()
     {
@@ -281,16 +347,20 @@ internal sealed partial class CompareModel : ObservableObject
         IsFetching = true;
         Failure = null;
         string? failure = null;
+        List<Call> unreceived = [];
         try
         {
             var loader = new SnapshotLoader(client, store);
+            var counted = due;
             // 화면을 연 뒤에 다른 곳에서 받았을 수 있어 다시 읽는다.
-            List<Func<Task>> calls = [.. CallsFor(a, await ReadSavedAsync(a), loader), .. CallsFor(b, await ReadSavedAsync(b), loader)];
-            foreach (var call in calls)
+            Saved[] current = [await ReadSavedAsync(a), await ReadSavedAsync(b)];
+            unreceived = [.. current.SelectMany(saved => saved.Calls).Intersect(counted)];
+            foreach (var call in unreceived.ToList())
             {
                 try
                 {
-                    await call();
+                    await call.RefreshAsync(loader);
+                    unreceived.Remove(call);
                 }
                 catch (Exception error)
                 {
@@ -308,18 +378,10 @@ internal sealed partial class CompareModel : ObservableObject
         }
         if (left == a && right == b)
         {
-            tried = (a, b);
+            (tried, failed) = ((a, b), unreceived);
             Failure = failure is null ? null : $"다 받지 못했습니다. {failure}";
         }
         await ReadAsync();
         Received?.Invoke();
-    }
-
-    private static IEnumerable<Func<Task>> CallsFor(string ocid, Saved saved, SnapshotLoader loader)
-    {
-        if (saved.Basic is null) yield return () => loader.RefreshAsync(CharacterResource.Basic, ocid);
-        if (saved.Stat is null) yield return () => loader.RefreshAsync(CharacterResource.Stat, ocid);
-        if (saved.Gear is null) yield return () => loader.RefreshAsync(CharacterResource.ItemEquipment, ocid);
-        if (saved.Hexa is null) yield return () => loader.RefreshAsync(CharacterResource.HexaMatrix, ocid);
     }
 }

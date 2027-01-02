@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { koreanDay } from "../MapleDock.Web/wwwroot/nexon.js";
-import { arrange, dueResponses, fitPotions, isSameBossWeek, readFilter, readPotions, saveFilter, togglePotion, turnedOff } from "../MapleDock.Web/wwwroot/scheduler.js";
+import { arrange, dueResponses, fitPotions, isSameBossWeek, loosen, readFilter, readPotions, saveFilter, togglePotion, turnedOff } from "../MapleDock.Web/wwwroot/scheduler.js";
 
 // 일정은 키가 있을 때만 받는다.
 globalThis.sessionStorage = { getItem: () => "test_dummy-key" };
@@ -24,6 +24,16 @@ test("버튼마다 맞는 보스만 남는다", () => {
 
 test("등록한 항목만 보는 것은 다른 조건과 함께 걸린다", () => {
     assert.deepEqual(["all", "worth", "done", "bossDaily"].map(filter => names(filter, true)), ["가나마", "나", "가", ""]);
+});
+
+test("목표 보스를 가리는 거르기만 푼다", () => {
+    const target = entry("바", { isRegistered: false });
+    assert.deepEqual(loosen({ filter: "remaining", registeredOnly: false }, target), {});
+    assert.deepEqual(loosen({ filter: "bossWeekly", registeredOnly: true }, target), { registeredOnly: false });
+    assert.deepEqual(loosen({ filter: "done", registeredOnly: true }, entry("바")), { filter: "all" });
+    assert.deepEqual(loosen({ filter: "worth", registeredOnly: true }, target), { filter: "all", registeredOnly: false });
+    // 주간 보스에서는 보스를 훑으러 온다.
+    assert.deepEqual(["all", "remaining", "worth", "done", "bossWeekly"].map(filter => loosen({ filter, registeredOnly: true }).filter), [undefined, undefined, undefined, "all", undefined]);
 });
 
 test("끝낸 수는 남은 것으로 세고, 서버가 준 수가 있으면 그것을 쓴다", () => {

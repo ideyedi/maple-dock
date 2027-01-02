@@ -83,14 +83,16 @@ test("두 번 같게 읽어야 확실하다", () => {
 
 test("기본 공격력이 높으면 무기로 본다", () => {
     const sure = (base, added) => ({ base, added, isSure: true });
-    assert.deepEqual(fieldsOf({ options: { attack: sure(143, 44), luk: sure(60, 0) }, level: 160 }, "luk", "attack"), { kind: "weapon", values: { level: 160, basic: 143, added: 44 }, doubts: [], absent: [] });
+    assert.deepEqual(fieldsOf({ options: { attack: sure(143, 44), luk: sure(60, 0) }, level: 160 }, "luk", "attack"), { kind: "weapon", values: { level: 160, basic: 143, added: 44 }, doubts: [], absent: [], unread: [] });
+    assert.deepEqual(fieldsOf({ options: { attack: sure(143, 44) } }, "luk", "attack"), { kind: "weapon", values: { level: "", basic: 143, added: 44 }, doubts: [], absent: [], unread: ["level"] });
     // 다른 직업의 공격력이다.
     assert.equal(fieldsOf({ options: { attack: sure(143, 44) } }, "int", "magic").kind, "gear");
-    assert.deepEqual(fieldsOf({ options: { attack: { base: 5, added: 7, isSure: false }, luk: sure(45, 60) } }, "luk", "attack"), { kind: "gear", values: { stat: 60, power: 7, allStat: 0 }, doubts: ["power"], absent: ["allStat"] });
+    assert.deepEqual(fieldsOf({ options: { attack: { base: 5, added: 7, isSure: false }, luk: sure(45, 60) } }, "luk", "attack"), { kind: "gear", values: { stat: 60, power: 7, allStat: 0 }, doubts: ["power"], absent: ["allStat"], unread: [] });
 });
 
 test("확실하지 않은 것과 0 으로 둔 것을 알린다", () => {
-    const labels = { stat: "추가 LUK", power: "추가 공격력", allStat: "추가 올스탯" };
-    assert.equal(noteOf({ doubts: [], absent: [] }, [], labels), "읽은 값이 캡처와 같은지 확인해 주세요.");
-    assert.equal(noteOf({ doubts: ["power"], absent: ["allStat"] }, [30], labels), "또렷하게 읽지 못한 값이 있습니다(추가 공격력). 캡처와 견주어 고쳐 주세요. 이름을 읽지 못한 추가옵션(+30)이 있습니다. 찾지 못한 옵션은 0으로 두었습니다(추가 올스탯).");
+    const labels = { stat: "추가 LUK", power: "추가 공격력", allStat: "추가 올스탯", level: "요구 레벨" };
+    assert.equal(noteOf({ doubts: [], absent: [], unread: [] }, [], labels), "읽은 값이 캡처와 같은지 확인해 주세요.");
+    assert.equal(noteOf({ doubts: [], absent: [], unread: ["level"] }, [], labels), "요구 레벨을 읽지 못했습니다. 직접 적어 주세요. 읽은 값이 캡처와 같은지 확인해 주세요.");
+    assert.equal(noteOf({ doubts: ["power"], absent: ["allStat"], unread: [] }, [30], labels), "또렷하게 읽지 못한 값이 있습니다(추가 공격력). 캡처와 견주어 고쳐 주세요. 이름을 읽지 못한 추가옵션(+30)이 있습니다. 찾지 못한 옵션은 0으로 두었습니다(추가 올스탯).");
 });
