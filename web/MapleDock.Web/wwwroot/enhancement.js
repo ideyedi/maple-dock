@@ -390,7 +390,8 @@ export function show() {
     const hadFocus = screen.contains(focused);
     update();
     // 줄은 새로 놓이고, 기간에서 빠진 것이 있으면 더 보기 버튼이나 통계가 숨는다.
-    if (hadFocus && !focused.checkVisibility() && document.activeElement === document.body) focusGear(list?.dataset.rows, row);
+    // 막대는 다시 그리며 초점을 이미 옮겼다. 숨은 줄에는 브라우저가 초점을 잠깐 남겨 둔다.
+    if (hadFocus && !focused.checkVisibility() && [focused, document.body].includes(document.activeElement)) focusGear(list?.dataset.rows, row);
 }
 window.addEventListener("focus", recount);
 document.addEventListener("visibilitychange", recount);

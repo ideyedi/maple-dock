@@ -1584,8 +1584,8 @@ ok("우리 서버에 캐릭터와 계정을 보내지 않음", posted().filter(r
 // 새 글. 처음 연 사람에게는 없고, 지난번에 본 것보다 뒤에 등록된 것만 창을 새로 열 때까지 적는다.
 const fresh = () => ev(`[...document.querySelectorAll("#news-cards section")].map(x => [x.querySelector("h3 span")?.textContent, x.querySelectorAll(".news-title b").length].join(" ")).join("|")`);
 const seenNews = () => ev(`(seen => JSON.stringify(seen, Object.keys(seen).sort()))(JSON.parse(localStorage.getItem("news-seen")))`);
-/** 며칠 앞까지 본 것으로 하고 창을 새로 연다. 소식을 보고 있었으면 소식이 열린다. */
-const reopenNews = async daysAgo => { if (daysAgo) await ev(`localStorage.setItem("news-seen", JSON.stringify({ "notice-event": new Date(Date.now() - ${daysAgo} * 86400000).toISOString(), notice: new Date(Date.now() - ${daysAgo} * 86400000).toISOString() }))`); await cdp("Page.reload"); await until(`${screen} === "news" && document.querySelectorAll("#news-cards li").length === 20 && !document.querySelector("#sync").ariaDisabled`); await news.done(); };
+/** 며칠 앞까지 본 것으로 하고 창을 새로 연다. 창의 시계는 앞의 시험이 돌려 두어 쓰지 않는다. 소식을 보고 있었으면 소식이 열린다. */
+const reopenNews = async daysAgo => { const seen = new Date(Date.now() - daysAgo * 86400000 || 0).toISOString(); if (daysAgo) await ev(`localStorage.setItem("news-seen", '${JSON.stringify({ "notice-event": seen, notice: seen })}')`); await cdp("Page.reload"); await until(`${screen} === "news" && document.querySelectorAll("#news-cards li").length === 20 && !document.querySelector("#sync").ariaDisabled`); await news.done(); };
 const firstSeen = await seenNews(); ok("처음 열면 새 글이 없고 본 시각만 남김", await fresh() === " 0| 0| 0" && Object.keys(JSON.parse(firstSeen)).join() === "notice,notice-event,notice-update", `${await fresh()} ${firstSeen}`);
 await reopenNews(3); ok("지난번에 연 뒤의 글에 새 글을 적음", /^새 글 ([23]) \1\| 0\|새 글 ([23]) \2$/.test(await fresh()) && await seenNews() === firstSeen, `${await fresh()} ${await seenNews()}`); const freshNow = await fresh();
 await click("#switcher"); await news.open(); ok("다른 화면에 다녀와도 새 글이 남음", await fresh() === freshNow, await fresh());
