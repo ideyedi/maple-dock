@@ -670,6 +670,7 @@ public class HistoryModelTests : StoreTests
             await store.SaveRecordAsync(Stub.Utf8($$"""{"final_stat":[{"stat_name":"전투력","stat_value":"{{power}}"}]}"""), CharacterResource.Stat, "a", last.AddDays(-daysAgo));
             await store.SaveRecordAsync(Stub.Utf8($$"""{"preset_no":{{preset}},"item_equipment":[]}"""), CharacterResource.ItemEquipment, "a", last.AddDays(-daysAgo));
         }
+        await Save(120, 2, 900);
         await Save(50, 2, 900);
         await Save(30, 1, 1100);
         await Save(29, 1, 1600);
@@ -678,7 +679,7 @@ public class HistoryModelTests : StoreTests
         using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
         await model.LoadAsync(now);
         Assert.Equal([("30일", false), ("90일", false), ("1년", false), ("전체", true)], model.RangeTabs.Select(tab => (tab.Title, tab.IsSelected)));
-        Assert.Equal("기록 4일 중 달라진 날 2일", model.CountText);
+        Assert.Equal("기록 5일 중 달라진 날 2일", model.CountText);
 
         // 첫날의 변화도 기간 앞의 기록과 견준 그대로다.
         model.SelectRangeCommand.Execute(HistoryRange.Month);
@@ -697,6 +698,10 @@ public class HistoryModelTests : StoreTests
         Assert.Equal("달라진 날이 없습니다.", model.FilteredEmptyText);
         model.SelectRangeCommand.Execute(HistoryRange.All);
         Assert.Null(model.NoGainText);
+        // 모든 날이 드는 기간은 전체와 같다. 웹도 전체의 것을 함께 쓴다.
+        model.ChangedOnly = false;
+        model.SelectRangeCommand.Execute(HistoryRange.Year);
+        Assert.Equal((2, null), (model.Rows!.Count, model.NoGainText));
     }
 
     [AvaloniaFact]
@@ -772,11 +777,6 @@ public class HistoryModelTests : StoreTests
     }
 
     [Fact]
-    public async Task 기록이_하루뿐이면_두_날_비교를_두지_않는다()
-    {
-        var store = Open();
-        await Save(store, 260, (1, 1000));
-    [Fact]
     public async Task 두_날_비교에서_고르지_않은_날은_기록이_늘면_새_처음_값이_된다()
     {
         var store = Open();
@@ -797,6 +797,11 @@ public class HistoryModelTests : StoreTests
         Assert.Equal((First.AddDays(20), First.AddDays(41)), (comparison.Start!.Date, comparison.End!.Date));
     }
 
+    [Fact]
+    public async Task 기록이_하루뿐이면_두_날_비교를_두지_않는다()
+    {
+        var store = Open();
+        await Save(store, 260, (1, 1000));
         var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
         using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
         await model.LoadAsync();

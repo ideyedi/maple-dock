@@ -98,7 +98,7 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string FilteredEmptyText { get; private set; } = "";
 
-    /// <summary>고른 기간에 요약할 것이 없으면 그 글. 전체에서는 요약만 비운다.</summary>
+    /// <summary>고른 기간에 요약할 것이 없으면 그 글. 전체나 모든 날이 드는 기간에서는 요약만 비운다.</summary>
     [ObservableProperty]
     public partial string? NoGainText { get; private set; }
 
@@ -262,7 +262,7 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
         List<DayLog> visible = [.. compared.TakeWhile(log => log.Record.Date >= first)];
         all = [.. visible.Select(log => DayRowModel.From(log, preset))];
         Summary = HistorySummary.From(compared, preset, first);
-        NoGainText = Range != HistoryRange.All && Summary is null && all.Count > 0 ? HistorySummary.NoGainText : null;
+        NoGainText = all.Count < compared.Count && Summary is null && all.Count > 0 ? HistorySummary.NoGainText : null;
         MissingText = HistorySummary.MissingText(visible.Count(log => missing.Contains(log.Record.Date) && (preset is null || log.Record.Preset == preset)));
         ApplyFilter();
     }

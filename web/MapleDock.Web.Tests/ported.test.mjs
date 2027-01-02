@@ -47,7 +47,7 @@ const PORTED = [
     ["windows/MapleDock.App/Hexa/SchedulerView.axaml", "61fb22ca05fdad05", "Components/SchedulerPage.razor, wwwroot/character.css: 일정의 화면"],
     ["windows/MapleDock.App/Hexa/SymbolsView.axaml", "e0fcd455dd972256", "Components/SymbolsPage.razor, wwwroot/character.css: 심볼의 화면"],
     ["windows/MapleDock.App/Hexa/UnionView.axaml", "7809eab26e649bb4", "Components/UnionSection.razor, Components/UnionPresetCards.razor, wwwroot/character.css: 유니온의 화면"],
-    ["windows/MapleDock.App/History/HistoryModel.cs", "27cee25be9e6e82b", "HistoryModel.cs, wwwroot/history.js: 기록의 거르기와 줄 수"],
+    ["windows/MapleDock.App/History/HistoryModel.cs", "d382b7eca350ada2", "HistoryModel.cs, wwwroot/history.js: 기록의 거르기와 줄 수"],
     ["windows/MapleDock.App/History/HistoryView.axaml", "59733f694ab5fe0d", "Components/HistoryPage.razor, wwwroot/character.css: 기록의 화면"],
     ["windows/MapleDock.App/History/HistoryView.axaml.cs", "9f41b6614f0a6dbe", "wwwroot/character.css: 바뀐 것의 이름을 아랫줄로 내리는 폭"],
     ["windows/MapleDock.App/Listing/ListingModel.cs", "a62a676f407a7025", "wwwroot/listing.js, Components/ListingPage.razor: 숫자 검사, 따라가기, 칸의 이름"],

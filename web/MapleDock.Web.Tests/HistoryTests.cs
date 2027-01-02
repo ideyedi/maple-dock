@@ -138,7 +138,6 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         Assert.EndsWith("- 프리셋 1 적용 중 무기 사냥 지팡이 ★5 → ★6 스타포스 5 → 6 프리셋 2", Shown(text, "ol", 2));
     }
 
-    /// <summary>windows 의 HistoryModelTests 와 같은 자료다.</summary>
     /// <summary>기간의 첫날도 기간 앞의 기록과 견준 그대로 센다. 줄은 기간마다 다시 그리지 않는다.</summary>
     [Fact]
     public async Task 기간마다_요약과_날수만_따로_그린다()
@@ -175,6 +174,7 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         Assert.Single(Values(text, "(<section)"));
     }
 
+    /// <summary>windows 의 HistoryModelTests 와 같은 자료다.</summary>
     [Fact]
     public async Task 달라진_스탯과_추가옵션을_데스크톱과_같게_적는다()
     {
