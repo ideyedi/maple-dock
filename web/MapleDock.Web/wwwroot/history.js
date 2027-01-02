@@ -147,9 +147,11 @@ function watchComparison(part, before, rows, ocid) {
     };
     const fillDays = () => {
         if (start.options.length > 0) return;
-        for (const [select, date, old] of [[start, part.dataset.start, 0], [end, part.dataset.end, 1]]) {
+        for (const [select, name, at] of [[start, "start", 0], [end, "end", 1]]) {
             select.append(...Array.from(rows, row => new Option(row.querySelector(".day-date").textContent, row.querySelector("[data-day]").dataset.day)));
-            select.value = before?.querySelectorAll("select")[old].value || date;
+            const date = part.dataset[name], old = before?.querySelectorAll("select")[at].value;
+            // 처음 값 그대로였으면 고른 것이 아니다. 그사이 기록이 늘었으면 새 처음 값으로 옮긴다.
+            select.value = old && old !== before.dataset[name] ? old : date;
             // 골랐던 날의 기록이 없어졌다.
             if (!select.value) select.value = date;
         }

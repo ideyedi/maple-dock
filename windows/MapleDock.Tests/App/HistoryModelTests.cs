@@ -776,6 +776,27 @@ public class HistoryModelTests : StoreTests
     {
         var store = Open();
         await Save(store, 260, (1, 1000));
+    [Fact]
+    public async Task 두_날_비교에서_고르지_않은_날은_기록이_늘면_새_처음_값이_된다()
+    {
+        var store = Open();
+        for (var day = 38; day < 40; day++) await SaveStats(store, day, 1, 1000 + day, "");
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
+        using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
+        await model.LoadAsync();
+        var comparison = model.Comparison;
+        // 펼치기 전에 앞의 날과 새 날을 받았다.
+        for (var day = 0; day <= 40; day++) await SaveStats(store, day, 1, 1000 + day, "");
+        await model.LoadAsync();
+        Assert.Equal((First.AddDays(10), First.AddDays(40)), (comparison.Start!.Date, comparison.End!.Date));
+
+        // 시작만 골랐으면 끝만 옮긴다.
+        comparison.Start = comparison.Days.Single(day => day.Date == First.AddDays(20));
+        await SaveStats(store, 41, 1, 1041, "");
+        await model.LoadAsync();
+        Assert.Equal((First.AddDays(20), First.AddDays(41)), (comparison.Start!.Date, comparison.End!.Date));
+    }
+
         var app = new TestApp(store, new MemoryKeyStore("dummy"), Server.Fixtures());
         using var model = new HistoryModel("a", store, new BackfillRunner(app.Access, store), _ => { });
         await model.LoadAsync();
