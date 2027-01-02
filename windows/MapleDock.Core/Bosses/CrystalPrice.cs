@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MapleDock.Core.Models;
 
 namespace MapleDock.Core.Bosses;
 
@@ -20,6 +21,12 @@ public sealed record CrystalPrice(DateOnly Date, int WeeklyLimit, IReadOnlyList<
     /// <summary>표에 없는 보스는 null. 모르는 것을 0 으로 세지 않는다.</summary>
     public long? Find(string name, string? difficulty) => Crystals.FirstOrDefault(crystal =>
         crystal.Name == name && string.Equals(crystal.Difficulty, difficulty, StringComparison.OrdinalIgnoreCase))?.Meso;
+
+    /// <summary>일정의 보스 칸에 적는 값. 모르는 보스는 null 이고 비워 둔다.</summary>
+    public string? TextOf(SchedulerEntry entry) => Find(entry.Name, entry.Difficulty) is { } meso ? $"결정 {meso.ToKoreanGrouped()}" : null;
+
+    /// <summary>칸의 값이 무엇인지. 칸마다 적지 않고 보스 묶음에 한 번 적는다. 값을 적은 칸이 없으면 null.</summary>
+    public string? NoteFor(IEnumerable<SchedulerEntry> bosses) => bosses.Any(entry => TextOf(entry) is not null) ? $"결정은 {WeeklyBossText.MesoNote}입니다" : null;
 
     private static CrystalPrice Load()
     {

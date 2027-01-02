@@ -403,6 +403,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
     .potion-art { height: 36px; }
     .potion strong { display: block; }
 }
+.crystal-note { font-size: 12px; }
 .bosses-empty { padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; }
 .boss { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 8px; width: 290px; padding: 10px; border-radius: 10px; }
 /* 개요의 다음 목표 보스에서 보러 온 보스. */
@@ -594,7 +595,7 @@ span.job { inset: 0; display: grid; place-items: center; color: var(--secondary)
 .weekly-row:focus-visible { outline-offset: -2px; }
 .weekly-row strong, .weekly-row .affiliation-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .weekly-name, .weekly-left { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
-.weekly-name .secondary, .weekly-time, .weekly-left .error { font-size: 12px; }
+.weekly-name .secondary, .weekly-time, .weekly-value, .weekly-left .error { font-size: 12px; }
 .weekly-monthly { font-size: 13px; }
 .weekly-count { font-weight: 600; white-space: nowrap; }
 /* 오늘 받은 것이 아니다. 투명도로 낮추면 작은 글자의 대비가 모자라 색만 바꾼다. */

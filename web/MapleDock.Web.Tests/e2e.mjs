@@ -1805,7 +1805,7 @@ const weekly = {
     line: i => ev(`(row => row ? [row.querySelector(".weekly-count").textContent, ...[...row.querySelector(".weekly-left").children].map(x => x.textContent.replace(/\\s/g, " ")), ...row.classList.contains("old") ? ["흐림"] : []].join("|") : "없음")(${weekly.row(i)})`),
     time: i => ev(`${weekly.row(i)}.querySelector(".weekly-time").textContent`),
 };
-const KEPT_LINE = "1 / 12|윌 노멀|월간 검은 마법사 하드", NOT_YET = "|아직 받지 않았습니다", STILL_RECENT = "받은 지 15분이 안 돼 다시 부르지 않았습니다.";
+const KEPT_LINE = "1 / 12|윌 노멀|남은 값 2050만|월간 검은 마법사 하드", NOT_YET = "|아직 받지 않았습니다", STILL_RECENT = "받은 지 15분이 안 돼 다시 부르지 않았습니다.";
 const weeklyClock = await ev("window.name");
 // 1분마다 다시 세는 것은 시험이 부를 때만 돈다.
 await ev("void (window.setInterval = act => { window.tick = act; })");
@@ -1934,6 +1934,7 @@ await weekly.open(); ok("아무도 고르지 않으면 숫자 칸을 숨김", aw
 await weekly.pick(10, 11, 12, 13); ok("받지 않았으면 0 으로 보이지 않고 숨김", await crystals.sums() === "숨김", await crystals.sums());
 nexon.answers = { "scheduler 10": scheduleOf(3, priced("유피테르", "hard", true), priced("카링", "extreme", true), priced("벨로나", "hard", true), priced("선택받은 세렌", "normal", false)), "scheduler 11": scheduleOf(2, priced("감시자 칼로스", "normal", true), priced("카링", "normal", true), priced("벨로나", "hard", false), priced("림보", "hard", false)), "scheduler 12": reduced, "scheduler 13": refuse("OPENAPI00004") };
 await weekly.fetch(); ok("결정 값을 더하고 빠진 것을 적음", await crystals.sums() === "5/판매 한도는 메이플ID마다 90개|113억 400만/혼자 잡았을 때의 값, 1마리 빠짐|25억 5200만/게임에 등록한 보스만, 1마리 빠짐|4명 가운데 이번 주 보스를 알 수 있는 2명만 셌습니다.", await crystals.sums());
+ok("줄마다 남은 값을 적고 모르는 것은 빠졌다고 함", (await weekly.line(10)).endsWith("|선택받은 세렌 노멀|남은 값 1억 6700만") && (await weekly.line(11)).endsWith("|남은 값 23억 8500만, 1마리 빠짐"), `${await weekly.line(10)} ${await weekly.line(11)}`);
 ok("줄어든 응답이면 접속한 뒤 다시 받으라고 함", await weekly.line(12) === "|이번 주의 보스를 알 수 없는 응답이 왔습니다. 오래 접속하지 않았다면 게임에 접속한 뒤 다시 받아 주세요.", await weekly.line(12));
 for (const [w, h] of [[1200, 800], [768, 1024], [360, 740], [320, 640]]) {
     await size(w, h); await ev(`document.querySelector("#weekly-boss .scroll").scrollTop = 0; scrollTo(0, 0)`); await loaded(); await shot(`crystals-${w}`, w < 700);
@@ -2136,6 +2137,7 @@ const addedNote = async () => { await click("#tab-scheduler"); await until(at("s
 ok("추가한 캐릭터도 장비 탭을 본 뒤에는 장비에서 읽은 공격력%로 셈함", assumedNote.includes("공격력% 80%로 가정") && assumedNote.includes("장비 탭을 열면") && readNote.includes("장비에서 읽은 공격력%") && !readNote.includes("장비 탭을 열면") && nexon.calls.length === 0, `${assumedNote} / ${readNote}`);
 await shot("boss-cut-added-1200"); await size(360, 740); ok("추가한 캐릭터의 보스컷 360", await noScroll() && await smallTargets() === "", await smallTargets()); await shot("boss-cut-added-360"); await size(1200, 800);
 await size(320, 640); const cutGap = await ev(`Math.min(...[...document.querySelectorAll("#panel-scheduler .cuts > div")].map(x => { const [rate, parts] = [...x.children].slice(1).map(y => { const range = document.createRange(); range.selectNodeContents(y); return range.getBoundingClientRect(); }); return parts.left - rate.right; }))`); ok("배율과 내역이 겹치지 않음 320", cutGap >= 8 && await noScroll(), cutGap); const tornCuts = await torn("#panel-scheduler .cuts .muted", /(레벨|방어율|포스)\s[\d.]+/g); ok("내역의 이름과 숫자가 갈라지지 않음 320", tornCuts === "", tornCuts);
+const crystalLines = await ev(`[...document.querySelectorAll("#panel-scheduler .boss-text .number")].map(x => x.getClientRects().length === 1 && x.offsetHeight < 20 && x.scrollWidth <= x.clientWidth ? 1 : x.textContent).join("")`); ok("보스 칸의 결정 값이 한 줄 320", /^1{40,}$/.test(crystalLines) && await ev(`document.querySelectorAll("#panel-scheduler .crystal-note").length`) === 1, crystalLines);
 await cdp("Emulation.setTouchEmulationEnabled", { enabled: true }); for (const [w, h] of [[820, 1180], [1180, 820]]) { await size(w, h); const tiny = await smallTargets(); ok(`터치 태블릿 ${w} 누르는 곳 32px`, tiny === "", tiny); } await cdp("Emulation.setTouchEmulationEnabled", { enabled: false }); await size(1200, 800);
 await click("#tab-overview"); await click("#switcher"); await click('#worlds [data-world=""]'); await reload(5); ok("다시 열어도 남고 숨기기 대신 빼기", await rows() === "전체5* 스카니아4 루나1" && await text(`${card(5)} .hide`) === "빼기", await rows()); await shot("picker-added-1200");
 const askedNames = await calledBy(async () => { await addCharacter("시험7"); ok("숨긴 캐릭터를 찾으면 다시 보임", await until(`${screen} === "character" && document.querySelector("#switcher strong").textContent === "시험7"`)); await idle(); }); ok("목록에 있는 이름은 넥슨에 묻지 않고 엶", !askedNames.split(",").includes("id") && await ev(`document.querySelector(".add-character input").value === ""`), askedNames); await reload(6);

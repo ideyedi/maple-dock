@@ -257,6 +257,9 @@ public class WeeklyBossModelTests : StoreTests
         await model.FetchCommand.ExecuteAsync(null);
         Assert.Equal(["1", "2"], during.Distinct());
         Assert.Equal(["2", "9780만", "3560만"], model.Tiles.Select(tile => tile.Value));
+        // 숫자만 보고도 줄에 적힌 것과 같다는 것을 화면 읽기에도 알린다.
+        Assert.Equal(["남은 값 1780만", null, "남은 값 1780만"], model.Rows.OrderBy(row => row.Character.Ocid).Select(row => row.Status.LeftText));
+        Assert.Contains("루시드\u00a0노멀, 남은 값 1780만", model.Rows.First(row => row.Status.LeftText is not null).AccessibleName);
         Assert.Equal("3명 가운데 이번 주 보스를 알 수 있는 2명만 셌습니다.", model.PartlyCountedText);
 
         // 센 캐릭터만 남기면 알릴 것이 없고, 다 빼면 숫자도 사라진다.

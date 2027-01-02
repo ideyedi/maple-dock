@@ -428,6 +428,22 @@ public class SchedulerModelTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void 보스_칸에_아는_결정_값만_적는다()
+    {
+        var model = New(new CharacterScheduler([], [], [Boss("스우", "hard"), Boss("벨로나", "hard")], null, null));
+        Assert.Equal(["결정 4890만", null], model.Sections.Single().Entries.Select(row => row.CrystalText));
+        Assert.Equal("결정은 혼자 잡았을 때의 값입니다", model.Sections.Single().CrystalNote);
+        var window = new Window { Width = 700, Height = 600, Content = new SchedulerView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["결정은 혼자 잡았을 때의 값입니다", "결정 4890만"],
+            window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible && text.Text?.StartsWith("결정") == true).Select(text => text.Text));
+        window.Close();
+
+        static SchedulerEntry Boss(string name, string difficulty) => BossTable.Schedule.Boss.Single(entry => entry.Name == name && entry.Difficulty == difficulty);
+    }
+
     /// <summary>접은 것, 펼친 것, 누른 설명을 그린다. MAPLEDOCK_SHOTS 에 폴더를 주었을 때만 돈다(<see cref="ScreenCaptures"/>).</summary>
     [AvaloniaTheory]
     [InlineData(400, 600), InlineData(1000, 600)]

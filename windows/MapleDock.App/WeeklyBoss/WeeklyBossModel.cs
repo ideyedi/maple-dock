@@ -17,7 +17,7 @@ internal sealed record WeeklyBossRow(SavedCharacter Character, WeeklyBossStatus 
     public string Affiliation => $"{Character.World} · Lv.{Character.Level}";
     public string AccessibleName => string.Join(", ", new[]
     {
-        Character.Name, Character.World, $"레벨 {Character.Level}", Status.CountText is { } count ? $"{WeeklyBossText.CountName} {count}" : null, Status.RemainingText, Status.Note, Status.MonthlyText, Status.AttemptText, Status.FetchedText,
+        Character.Name, Character.World, $"레벨 {Character.Level}", Status.CountText is { } count ? $"{WeeklyBossText.CountName} {count}" : null, Status.RemainingText, Status.LeftText, Status.Note, Status.MonthlyText, Status.AttemptText, Status.FetchedText,
     }.Where(text => !string.IsNullOrEmpty(text)));
 }
 

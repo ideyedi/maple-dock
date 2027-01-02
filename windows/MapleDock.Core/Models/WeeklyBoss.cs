@@ -48,6 +48,11 @@ public sealed record WeeklyBossStatus(
     /// <summary>이번 주에 잡은 것과 남은 것의 값. 이번 주의 보스를 알 수 없으면 null.</summary>
     public WeeklyCrystals? Crystals { get; init; }
 
+    /// <summary>남은 주간 보스의 값. `남은 값 3억 2000만`. 다 잡았거나 값을 하나도 모르면 null.</summary>
+    public string? LeftText => Crystals is { LeftMeso: > 0 and var left, UnknownLeft: var unknown }
+        ? WeeklyBossText.Left + WeeklyBossText.MesoText(left, unknown) + (unknown > 0 ? WeeklyBossText.Missing(unknown) : "")
+        : null;
+
     /// <summary>받아 둔 일정에서 만든다. 게임의 스케줄러에 등록한 주간·월간 보스만 보고, 무엇이 남았는지는 일정 탭과 같다.</summary>
     /// <param name="scheduler">받은 적이 없으면 null.</param>
     public static WeeklyBossStatus From(CharacterScheduler? scheduler, DateTimeOffset fetchedAt, DateTimeOffset now, WeeklyBossAttempt attempt = WeeklyBossAttempt.None)
@@ -130,6 +135,8 @@ public static class WeeklyBossText
     /// <summary>여럿이 잡으면 값을 나눠 받는데 몇 명이 잡았는지는 응답에 없다.</summary>
     public const string MesoNote = "혼자 잡았을 때의 값";
     public const string LeftTile = "남은 보스의 값";
+    /// <summary>줄의 남은 값 앞에 붙인다.</summary>
+    internal const string Left = "남은 값 ";
     public const string LeftNote = "게임에 등록한 보스만";
     /// <summary>값을 모르는 보스가 있을 때 설명 뒤에 붙인다.</summary>
     public static string Missing(int count) => $", {count}마리 빠짐";

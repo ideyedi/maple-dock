@@ -29,6 +29,7 @@ internal sealed record BossFilterTab(BossFilter Filter, string Title, bool IsSel
 /// <param name="Name">칸에 보일 이름. 되풀이되는 말머리는 뗀다.</param>
 /// <param name="Difficulty">보스의 난이도. 보스가 아니면 null.</param>
 /// <param name="FullName">받은 그대로의 이름. 툴팁에 보인다.</param>
+/// <param name="CrystalText">보스의 결정 값. 보스가 아니거나 모르면 null.</param>
 internal sealed record SchedulerEntryRow(
     string Name,
     string FullName,
@@ -40,7 +41,8 @@ internal sealed record SchedulerEntryRow(
     bool IsUnknown,
     IBrush NameBrush,
     IBrush CountBrush,
-    BossCutCell? Cut = null)
+    BossCutCell? Cut = null,
+    string? CrystalText = null)
 {
     public bool HasDetail => Detail is not null;
     public bool HasDifficulty => Difficulty is not null;
@@ -68,7 +70,8 @@ internal sealed record SchedulerEntryRow(
             entry.IsUnknown,
             entry.IsComplete ? ThemeBrushes.Secondary : ThemeBrushes.Primary,
             entry.IsComplete ? ThemeBrushes.Maple : ThemeBrushes.Secondary,
-            cut);
+            cut,
+            CrystalPrice.Current.TextOf(entry));
     }
 }
 
@@ -99,6 +102,8 @@ internal sealed partial class SchedulerSectionModel : ObservableObject
     public string? HuntingText { get; init; }
     /// <summary>일정의 보스 대신 표의 보스를 보이는 까닭. 아니면 null.</summary>
     public string? FilledText { get; init; }
+    /// <summary>칸의 결정 값이 무엇인지. 값을 아는 보스가 없으면 null.</summary>
+    public string? CrystalNote { get; init; }
     /// <summary>물약을 고르는 칸. 스탯을 읽지 못했으면 null 이고 흙도핑으로 보인다.</summary>
     public PotionPickerModel? Picker { get; init; }
     public string DopingText => Picker is not null ? BossCutText.PickedDoping : BossCutText.Doping;
@@ -275,7 +280,7 @@ internal sealed partial class SchedulerModel : ObservableObject
             Section("주간 콘텐츠", scheduler.Weekly),
             new SchedulerSectionModel
             {
-                Title = ShowsTable ? "보스컷" : "보스", FilledText = isFilled ? BossCutText.Filled : null, Cells = Cells(scheduler.Boss, cut), ShowsBossFilters = true, Cut = cut, HuntingText = huntingText,
+                Title = ShowsTable ? "보스컷" : "보스", FilledText = isFilled ? BossCutText.Filled : null, CrystalNote = CrystalPrice.Current.NoteFor(scheduler.Boss), Cells = Cells(scheduler.Boss, cut), ShowsBossFilters = true, Cut = cut, HuntingText = huntingText,
                 Picker = cut is { CanPickPotions: true } ? picker : null, PotionText = cut?.PotionText,
             },
         ];

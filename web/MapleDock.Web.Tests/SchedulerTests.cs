@@ -170,8 +170,8 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
         Assert.Contains("<strong class=\"star\">갈림<", cells[0]);
         Assert.Contains("<strong class=\"secondary\">부족<", cells[1]);
         Assert.Contains("<strong class=\"warning\">빠듯함<", cells[1]);
-        Assert.Equal("루 루시드 하드 주간 부족 배율 1.26배 레벨 1.2 × 방어율 0.7 × 포스 1.5", Words(cells[2]));
-        Assert.Equal("검 검은 마법사 하드 월간 입장 255", Words(cells[3]));
+        Assert.Equal("루 루시드 하드 주간 결정 5970만 부족 배율 1.26배 레벨 1.2 × 방어율 0.7 × 포스 1.5", Words(cells[2]));
+        Assert.Equal("검 검은 마법사 하드 월간 결정 4억 6500만 입장 255", Words(cells[3]));
         // 표에 없는 보스에는 결과도 설명도 없다.
         Assert.Equal("모 모르는 보스 이지 일간", Words(cells[4]));
         Assert.Equal(["윌 노멀 보스컷 자세히", "스우 하드 보스컷 자세히", "루시드 하드 보스컷 자세히", "검은 마법사 하드 보스컷 자세히"], Values(text, "aria-label=\"([^\"]*자세히)\""));
@@ -215,6 +215,15 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
     }
 
     [Fact]
+    public async Task 값을_모르는_보스의_칸은_비우고_혼자_잡은_값이라는_것은_한_번만_적는다()
+    {
+        var html = await Draw(Responses(("scheduler", Bosses(Boss("스우", "hard", "bossWeekly"), Boss("윌", "easy", "bossWeekly"), Boss("벨로나", "hard", "bossWeekly")))));
+        Assert.Equal(["스 스우 하드 주간 결정 4890만", "윌 윌 이지 주간 결정 1610만", "벨 벨로나 하드 주간"], Cells(html).Select(Words));
+        Assert.Equal(["결정은 혼자 잡았을 때의 값입니다"], Values(html, "crystal-note secondary\">([^<]*)<"));
+        Assert.DoesNotContain("crystal-note", await Draw(Responses(("scheduler", Bosses(Boss("벨로나", "hard", "bossWeekly"))))));
+    }
+
+    [Fact]
     public async Task 방무_물약을_켜면_물약_뒤의_배율과_내_도핑만_셈한_까닭을_적는다()
     {
         const string stat = """{"final_stat":[{"stat_name":"전투력","stat_value":"400000000"},{"stat_name":"방어율 무시","stat_value":"75"},{"stat_name":"아케인포스","stat_value":"1320"},{"stat_name":"어센틱포스","stat_value":"230"},{"stat_name":"공격력","stat_value":"8000"},{"stat_name":"마력","stat_value":"1000"},{"stat_name":"데미지","stat_value":"60"},{"stat_name":"보스 몬스터 데미지","stat_value":"380"},{"stat_name":"크리티컬 데미지","stat_value":"100"}]}""";
@@ -222,7 +231,7 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
         var drawn = Assert.Single(Cells(await Draw(WithPotions(schedule, """["blue-star","vip"]""", stat))));
         Assert.Contains("노도핑: 방어율 무시 77.8%부터 (지금 75%)", drawn);
         var cell = Words(drawn);
-        Assert.Matches("^진 진 힐라 노멀 주간 노도핑 방무 부족 배율 0.42배 레벨 1.12 × 방어율 0.25 × 포스 1.5 물약 뒤 0.82배 레벨 1.12 × 방어율 0.49 × 포스 1.5 내 도핑 [0-9,.]+만~[0-9,.]+만 넉넉함$", cell);
+        Assert.Matches("^진 진 힐라 노멀 주간 결정 6760만 노도핑 방무 부족 배율 0.42배 레벨 1.12 × 방어율 0.25 × 포스 1.5 물약 뒤 0.82배 레벨 1.12 × 방어율 0.49 × 포스 1.5 내 도핑 [0-9,.]+만~[0-9,.]+만 넉넉함$", cell);
         Assert.DoesNotContain("물약 뒤", Words(Assert.Single(Cells(await Draw(WithPotions(schedule, """["red-star"]""", stat))))));
     }
 
@@ -300,7 +309,7 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
     {
         var schedule = Bosses(Boss("윌", "normal", "bossWeekly"));
         var text = await Draw(stat is null ? Responses(("scheduler", schedule)) : WithStat(schedule, stat));
-        Assert.Equal("윌 윌 노멀 주간", Words(Assert.Single(Cells(text))));
+        Assert.Equal("윌 윌 노멀 주간 결정 2050만", Words(Assert.Single(Cells(text))));
         Assert.All(["해볼 만", "보스컷", "내 전투력", "scheduler-tip\" title"], unexpected => Assert.DoesNotContain(unexpected, text));
         Assert.Equal(unreadable is null ? [] : [unreadable], Values(text, "data-unreadable=\"([^\"]*)\""));
     }
