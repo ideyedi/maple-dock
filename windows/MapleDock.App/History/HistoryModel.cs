@@ -40,6 +40,9 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
 
     public PresetChoice Presets { get; }
 
+    /// <summary>고른 기간이나 프리셋과 상관없이 두 날만 견준다.</summary>
+    public DayCompareModel Comparison { get; }
+
     /// <summary>보일 기간. 추이의 기간과는 따로 고른다.</summary>
     public HistoryRange Range { get; private set; } = HistoryRange.All;
 
@@ -129,6 +132,7 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
         this.store = store;
         this.runner = runner;
         this.openDay = openDay;
+        Comparison = new DayCompareModel(ocid, store);
         Presets = new PresetChoice(() =>
         {
             shown = PageSize;
@@ -161,6 +165,7 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
             HasRows = logs.Count > 0;
             Presets.Update(PresetPower.Choices(logs.Select(log => log.Record)));
             ApplyPreset();
+            Comparison.Update([.. logs.Select(log => log.Record.Date)]);
             ApplyLacking(latest, current.Today);
             Error = null;
             IsLoading = false;

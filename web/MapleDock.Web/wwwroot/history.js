@@ -1,6 +1,7 @@
 // 기록 탭의 화면. 서버가 전체와 프리셋마다의 모든 날을 그려 두고, 여기서는 고른 것을 필요한 만큼만 보인다. 가장 최근 날이 빠졌으면 그 하루를 받는다. 받기는 records.js 가 맡는다.
-import { limitText } from "./nexon.js";
-import { currentFill, fill, noticeOf } from "./records.js";
+import { render } from "./fragments.js";
+import { limitText, messageOf } from "./nexon.js";
+import { currentFill, fill, noticeOf, readBetween } from "./records.js";
 export { forget, readHistory as read } from "./records.js";
 
 /** 줄을 한꺼번에 다 보이면 몇 년치 기록에서 느리다. 데스크톱의 HistoryModel.PageSize 와 같다. */
@@ -27,6 +28,8 @@ export function watchHistory(content, previous, source) {
         for (const button of content.querySelectorAll(`[data-day="${day}"]`)) button.closest("li").querySelector("details")?.setAttribute("open", "");
     }
     content.querySelector("[data-part=ranges]").hidden = false;
+    const comparison = content.querySelector(".day-compare");
+    if (comparison) watchComparison(comparison, previous?.querySelector(".day-compare"), views.find(view => view.isList && view.preset === "").part.children, source.ocid);
     changedOnly.checked = previous?.querySelector(".check input")?.checked ?? false;
 
     function update() {
@@ -120,6 +123,52 @@ function watchLacking(button, status, { ocid, basic, ...handlers }) {
     show();
 }
 
+/** 두 날 비교. 날을 고를 때마다 그 두 날만 서버에 보내 견준다. 넥슨은 부르지 않는다. 고른 날과 펼친 것은 앞의 화면(before)에서 옮긴다. rows 는 모든 날의 줄이다. */
+function watchComparison(part, before, rows, ocid) {
+    const [start, end] = part.querySelectorAll("select"), status = part.querySelector("[data-part=compare-status]"), result = part.querySelector("[data-part=compared]");
+    let comparing;
+    const compare = async () => {
+        comparing?.abort();
+        const { signal } = comparing = new AbortController(), dates = [start.value, end.value];
+        const isSame = dates[0] === dates[1];
+        status.textContent = isSame ? status.dataset.same : "";
+        if (isSame) {
+            result.replaceChildren();
+            return;
+        }
+        try {
+            const drawn = await render("history-between", `{"records":${await readBetween(ocid, dates)}}`, signal);
+            if (!signal.aborted) result.replaceChildren(drawn);
+        } catch (error) {
+            if (signal.aborted) return;
+            result.replaceChildren();
+            status.textContent = messageOf(error);
+        }
+    };
+    const fillDays = () => {
+        if (start.options.length > 0) return;
+        for (const [select, date, old] of [[start, part.dataset.start, 0], [end, part.dataset.end, 1]]) {
+            select.append(...Array.from(rows, row => new Option(row.querySelector(".day-date").textContent, row.querySelector("[data-day]").dataset.day)));
+            select.value = before?.querySelectorAll("select")[old].value || date;
+            // 골랐던 날의 기록이 없어졌다.
+            if (!select.value) select.value = date;
+        }
+    };
+    part.hidden = false;
+    part.addEventListener("toggle", () => {
+        if (!part.open) return;
+        fillDays();
+        compare();
+    });
+    part.addEventListener("change", compare);
+    if (before?.open) {
+        // 다시 견주는 동안 비지 않게 한다.
+        result.append(...before.querySelector("[data-part=compared]").cloneNode(true).childNodes);
+        fillDays();
+        part.open = true;
+    } else if (before) fillDays();
+}
+
 /** 달라진 스탯 "STR;40,000 → 40,500;+500|…" 의 목록. */
 function listOf(stats) {
     const list = document.createElement("ul");
@@ -138,6 +187,8 @@ const pressedIn = (content, name = "preset") => content.querySelector(`[data-${n
 function sameAs(content, held) {
     for (const name of ["preset", "range"]) if (name in held.dataset) return content.querySelector(`[data-${name}="${held.dataset[name]}"]`);
     if ("gain" in held.dataset) return [...content.querySelectorAll(`[data-gain="${held.dataset.gain}"]`)].find(button => button.checkVisibility());
+    const comparison = held.closest(".day-compare");
+    if (comparison) return content.querySelectorAll(".day-compare :is(summary, select)")[[...comparison.querySelectorAll("summary, select")].indexOf(held)];
     if (held.matches(".more-days")) return content.querySelector(".more-days:not([hidden])");
     const receiving = held.matches("[data-part=receive]") && content.querySelector("[data-part=receive]");
     if (receiving) return receiving;

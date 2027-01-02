@@ -80,6 +80,19 @@
                     <p class="secondary" data-view-of="@view.Part" data-within="@view.Within" hidden>@HistorySummary.NoGainText</p>
                 }
             }
+            @if (DayComparison.DefaultDates([.. Model.Logs.Select(log => log.Record.Date)]) is { } dates)
+            {
+                // 날은 펼칠 때 history.js 가 아래의 줄에서 채운다. 줄마다 적어 두면 몇 년치에서 조각이 커진다.
+                <details class="panel day-compare" data-start="@dates.Start" data-end="@dates.End" hidden>
+                    <summary>@DayComparisonModel.Title</summary>
+                    <div class="compared-days">
+                        @Days(DayComparisonModel.StartLabel)
+                        @Days(DayComparisonModel.EndLabel)
+                    </div>
+                    <p class="secondary" data-part="compare-status" data-same="@DayComparisonModel.SameDayText" role="status"></p>
+                    <div data-part="compared"></div>
+                </details>
+            }
             @if (Model.IsCut)
             {
                 <p class="secondary">기록이 많아 최근 @(Model.Logs.Count)일만 보입니다.</p>
@@ -148,6 +161,12 @@
         }
     }
 
+    private static RenderFragment Days(string label) =>
+        @<label>
+            <span class="secondary">@label</span>
+            <span class="select"><select></select><LineIcon Name="ChevronDownIcon" /></span>
+        </label>;
+
     private static RenderFragment Day(DayRowModel row) =>
         @<li data-changed="@row.HasChange">
             <div class="day-top">
@@ -176,29 +195,7 @@
             }
             @if (row.Changes.Count > 0)
             {
-                <ul class="changes">
-                    @foreach (var change in row.Changes)
-                    {
-                        <li>
-                            <span class="secondary change-label">@change.Label</span>
-                            <div class="change-text">
-                                <p>@change.Title</p>
-                                @foreach (var detail in change.Details)
-                                {
-                                    <p class="muted">@detail</p>
-                                }
-                            </div>
-                            @if (change.HasPowerText)
-                            {
-                                <span class="change-power number @ColorOf(change.PowerDelta)">@change.PowerText</span>
-                            }
-                            @if (change.HasPresetText)
-                            {
-                                <span class="muted change-preset">@change.PresetText</span>
-                            }
-                        </li>
-                    }
-                </ul>
+                @Changes(row.Changes)
             }
             @if (row.HasStats)
             {
@@ -210,9 +207,35 @@
             }
         </li>;
 
+    /// <summary>바뀐 것의 줄. 두 날 비교(HistoryBetween)도 쓴다.</summary>
+    internal static RenderFragment Changes(IReadOnlyList<ChangeLineModel> changes) =>
+        @<ul class="changes">
+                @foreach (var change in changes)
+                {
+                    <li>
+                        <span class="secondary change-label">@change.Label</span>
+                        <div class="change-text">
+                            <p>@change.Title</p>
+                            @foreach (var detail in change.Details)
+                            {
+                                <p class="muted">@detail</p>
+                            }
+                        </div>
+                        @if (change.HasPowerText)
+                        {
+                            <span class="change-power number @ColorOf(change.PowerDelta)">@change.PowerText</span>
+                        }
+                        @if (change.HasPresetText)
+                        {
+                            <span class="muted change-preset">@change.PresetText</span>
+                        }
+                    </li>
+                }
+            </ul>;
+
     /// <summary>펼칠 때 history.js 가 그린다. 몇 년치를 모두 그려 두면 조각이 커져, 한꺼번에 여럿이 열 때 메모리가 모자란다.</summary>
     private static string StatsOf(DayRowModel row) => string.Join('|', row.Stats.Select(stat => $"{stat.Label};{stat.Text};{stat.ChangeText}"));
 
     /// <summary>데스크톱의 ThemeBrushes.Change 와 같다.</summary>
-    private static string ColorOf(long change) => change switch { > 0 => "gain", < 0 => "loss", _ => "secondary" };
+    internal static string ColorOf(long change) => change switch { > 0 => "gain", < 0 => "loss", _ => "secondary" };
 }

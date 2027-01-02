@@ -89,6 +89,12 @@ export function pack(days, limits = LIMITS) {
     return `{"isCut":${rows.length < days.length},"items":[${items}],"days":[${rows}]}`;
 }
 
+/** 두 날 비교에 보내는 기록. 고른 두 날뿐이다. */
+export async function readBetween(ocid, dates) {
+    const label = await labelOf(ocid);
+    return pack((await Promise.all(dates.map(date => readDay(label, date)))).filter(Boolean));
+}
+
 export const readHistory = async ocid => pack(await readDays(await labelOf(ocid)));
 
 const isRecorded = day => "character_level" in day;

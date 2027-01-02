@@ -43,14 +43,16 @@ public sealed partial class SnapshotStore
     public Task<List<DailyRecord>> HistoryAsync(string ocid, GameDate first) => RunSummarized(Records, ocid, () => History(ocid, first));
 
     /// <summary>저장된 모든 날의 변화를 최근 날짜부터 읽는다. 서버를 부르지 않는다.</summary>
-    public Task<List<DayLog>> DayLogsAsync(string ocid) => RunSummarized(Records, ocid, () =>
+    public Task<List<DayLog>> DayLogsAsync(string ocid) => RunSummarized(Records, ocid, () => DayLog.From(DayStates(ocid, GameDate.FirstRecorded), SavedDetails(ocid)));
+
+    /// <param name="through">null 이면 끝까지.</param>
+    private List<DayState> DayStates(string ocid, GameDate first, GameDate? through = null)
     {
         (byte[] Stored, List<GearItem> Items)? last = null;
         var known = new Dictionary<string, GearItem>();
         // 장비가 커서 여러 번 나눠 읽으면 그때마다 표를 다 훑는다. 한 번에 읽는다.
-        var days = Daily(ocid, GameDate.FirstRecorded, "gear, symbols, hexa, hexa_stat, stats", (row, record) => new DayState(
-            record, row.IsDBNull(5) ? null : Gear(row.Blob(5)), Text(row, 6), Text(row, 7), Text(row, 8), Text(row, 9)));
-        return DayLog.From(days, SavedDetails(ocid));
+        return Daily(ocid, first, "gear, symbols, hexa, hexa_stat, stats", (row, record) => new DayState(
+            record, row.IsDBNull(5) ? null : Gear(row.Blob(5)), Text(row, 6), Text(row, 7), Text(row, 8), Text(row, 9)), through);
 
         // 장비가 그대로인 날이 대부분이라, 저장한 값이 같으면 다시 풀지 않고 앞날의 목록을 넘긴다.
         List<GearItem> Gear(byte[] stored)
@@ -72,21 +74,22 @@ public sealed partial class SnapshotStore
         }
 
         static string? Text(SqliteDataReader row, int column) => row.IsDBNull(column) ? null : row.GetString(column);
-    });
+    }
 
     private List<DailyRecord> History(string ocid, GameDate first) => Daily(ocid, first, "NULL", (_, record) => record);
 
     /// <summary>날짜순으로 읽는다.</summary>
     /// <param name="columns">기록 말고 더 읽을 칸. 여섯째부터 온다.</param>
-    private List<T> Daily<T>(string ocid, GameDate first, string columns, Func<SqliteDataReader, DailyRecord, T> read) => database.Rows(
+    /// <param name="last">null 이면 끝까지.</param>
+    private List<T> Daily<T>(string ocid, GameDate first, string columns, Func<SqliteDataReader, DailyRecord, T> read, GameDate? last = null) => database.Rows(
         $"""
         SELECT date, level, experience_rate, combat_power, preset, {columns} FROM daily
-        WHERE ocid = $ocid AND date >= $first ORDER BY date
+        WHERE ocid = $ocid AND date >= $first AND ($last IS NULL OR date <= $last) ORDER BY date
         """,
         row => read(row, new DailyRecord(
             GameDate.Parse(row.GetString(0))!.Value,
             row.Optional<int>(1), row.Optional<double>(2), row.Optional<long>(3), row.Optional<int>(4))),
-        ("$ocid", ocid), ("$first", first.ToString()));
+        ("$ocid", ocid), ("$first", first.ToString()), ("$last", last?.ToString()));
 
     /// <summary>
     /// 요약을 뽑는 방식이 바뀌었으면 비우고, 다시 만들 것을 적어 둔다. 만드는 일은 나눠서 하므로(<see cref="RebuildPart"/>) 도중에 꺼도 이어진다.

@@ -297,6 +297,12 @@ internal static class Fragments
             return new RazorComponentResult<HistoryPage>(new { Basic = basic, Model = model });
         }, MaxRecordsBody, MaxRecordsObjects, MaxRecordsEscapes, LargeGate));
 
+        // 기록 탭에서 고른 두 날만 온다. 누구의 것인지는 오지 않는다.
+        app.MapPost("/fragments/history-between", (HttpRequest request) => RenderAsync(request, body =>
+            HistoryModel.Compare(body, GameDate.LatestRecorded(DateTimeOffset.UtcNow)) is { } days
+                ? new RazorComponentResult<HistoryBetween>(new { Days = days })
+                : RefuseTooLarge()));
+
         app.MapSkillFragments();
     }
 

@@ -298,6 +298,64 @@ public sealed class HistoryTests(WebApplicationFactory<Program> factory) : Fragm
         Assert.DoesNotContain("첫 기록", text);
     }
 
+    private async Task<(HttpStatusCode Status, string Text, string Line)> Between(params JsonObject[] days)
+    {
+        var (response, text) = await Post("history-between", $$"""{"records":{{Pack(days)}} }""");
+        return (response.StatusCode, text, Regex.Replace(Regex.Replace(text, "<[^>]*>", " "), "\\s+", " ").Trim());
+    }
+
+    /// <summary>견주기와 글은 데스크톱의 것이다(windows 의 DayComparisonTests). 여기서는 묶은 두 날을 읽는 것과 모양을 본다.</summary>
+    [Fact]
+    public async Task 고른_두_날을_견준다()
+    {
+        JsonObject old = Day(20, symbol: 12), current = Day(0, power: 1200, star: 19, symbol: 14);
+        (old["stats"], current["stats"]) = (Stats(("STR", "100"), ("최종 데미지", "10.00")), Stats(("STR", "150"), ("최종 데미지", "8.00")));
+        foreach (var days in new[] { new[] { old, current }, [current, old] })
+        {
+            var (status, text, line) = await Between(days);
+            Assert.Equal(HttpStatusCode.OK, status);
+            Assert.DoesNotMatch(InlineCode, text);
+            Assert.StartsWith($"{Latest.AddDays(-20).ShortText()} → {Latest.ShortText()} 전투력 1000 → 1200 +200 (+20.0%) 무기 시험 지팡이 ★17 → ★19 스타포스 17 → 19 프리셋 1 심볼 시험 지역 12 → 14 달라진 스탯 2개 STR 100 → 150 +50 최종 데미지 10% → 8% -2%p", line);
+            Assert.Contains("<span class=\"number loss\">-2%p</span>", text);
+        }
+    }
+
+    [Fact]
+    public async Task 두_날의_프리셋이_다르거나_받지_않은_것이_있으면_적는다()
+    {
+        var (_, _, line) = await Between(Partly(Day(0, preset: 2)), Day(9, symbol: 12));
+        Assert.Contains("프리셋이 달라(1 → 2) 전투력과 스탯은 견주지 않았습니다.", line);
+        Assert.Contains($"심볼·HEXA 기록이 {Latest.ShortText()}에 없어 견주지 않았습니다.", line);
+        Assert.DoesNotContain("전투력 1000", line);
+        // 스탯을 남기기 전에 받은 줄이다.
+        Assert.Contains("스탯 기록이 두 날 모두 없어 견주지 않았습니다.", (await Between(Day(0), Day(9))).Line);
+    }
+
+    [Fact]
+    public async Task 두_날이_아니거나_너무_크면_견주지_않는다()
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, (await Between(Day(0))).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Between(Day(0), Day(1), Day(2))).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Between()).Status);
+        // 긴 이름 하나를 자리마다 되풀이해 가리킨다.
+        var items = string.Join(',', Enumerable.Range(0, 40).SelectMany(slot => new[] { 0, 1 }.Select(at => $$"""{"item_equipment_slot":"자리{{slot}}","item_name":"{{at}}{{new string('a', 12_000)}}"}""")));
+        string Gear(int day) => string.Join(',', Enumerable.Range(1, 3).Select(preset => $"\"item_equipment_preset_{preset}\":[{string.Join(',', Enumerable.Range(0, 40).Select(slot => slot * 2 + day))}]"));
+        string Row(int day) => $$"""{{{Gear(day)}},"date":"{{Latest.AddDays(-day)}}","character_level":270,"preset_no":1}""";
+        var (response, text) = await Post("history-between", $$"""{"records":{"items":[{{items}}],"days":[{{Row(0)}},{{Row(1)}}]} }""");
+        Assert.True(response.StatusCode == HttpStatusCode.RequestEntityTooLarge || text.Length < 3 * HistoryModel.MaxText, $"{response.StatusCode} {text.Length}");
+    }
+
+    /// <summary>처음 고를 날만 적고, 고를 날은 history.js 가 줄에서 채운다.</summary>
+    [Fact]
+    public async Task 두_날이_있어야_두_날_비교를_둔다()
+    {
+        var (_, text) = await PostDays(Day(0), Day(12), Day(30), Day(31));
+        Assert.Contains($"data-start=\"{Latest.AddDays(-30)}\" data-end=\"{Latest}\" hidden", text);
+        Assert.Contains("<summary>두 날 비교</summary>", text);
+        Assert.Contains("<select></select>", text);
+        Assert.DoesNotContain("day-compare", (await PostDays(Day(0))).Text);
+    }
+
     /// <summary>연결해 쓰지 못하는 것은 옮겨 적었다. 날수가 든 문구 가운데 history.js 의 것은 e2e.mjs 가 본다.</summary>
     [Fact]
     public async Task 옮겨_적은_문구가_데스크톱에_있다()

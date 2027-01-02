@@ -6,7 +6,7 @@ using MapleDock.Core.Storage;
 
 namespace MapleDock.App.History;
 
-/// <param name="PowerText">이 변경 하나만 있던 날이면 그날 달라진 전투력. 아니면 비어 있다.</param>
+/// <param name="PowerText">이 변경 하나만 있던 날이면 그날 달라진 전투력. 아니면 비어 있다. 두 날을 견준 전투력의 줄에서는 그 차이다.</param>
 /// <param name="PowerDelta">글자색을 고를 값.</param>
 internal sealed record ChangeLineModel(string Label, string Title, IReadOnlyList<string> Details, string PresetText, string PowerText, long PowerDelta)
 {
@@ -198,7 +198,7 @@ internal sealed class DayRowModel
         };
     }
 
-    private static StatLineModel ToStatLine(StatChange change)
+    internal static StatLineModel ToStatLine(StatChange change)
     {
         var delta = change.After - change.Before;
         return new StatLineModel(
@@ -209,7 +209,7 @@ internal sealed class DayRowModel
         static string Text(decimal value, string unit) => StatGroup.Text(value.ToString(CultureInfo.InvariantCulture), unit);
     }
 
-    private static ChangeLineModel ToGearLine(GearChange change, PowerGain? gain)
+    internal static ChangeLineModel ToGearLine(GearChange change, PowerGain? gain)
     {
         var details = new List<string>();
         if (change.Before is { } b && change.After is { } a && b.Name == a.Name)
@@ -232,7 +232,7 @@ internal sealed class DayRowModel
         static string OrNone(string options) => options.Length == 0 ? "없음" : options;
     }
 
-    private static ChangeLineModel ToLevelLine(string label, LevelChange change, PowerGain? gain) => new(
+    internal static ChangeLineModel ToLevelLine(string label, LevelChange change, PowerGain? gain) => new(
         label, PowerWording.Title(change), [], "",
         gain is null ? "" : $"전투력 {PowerWording.Signed(gain.Change)}", gain?.Change ?? 0);
 
@@ -244,6 +244,63 @@ internal sealed class DayRowModel
             ? after?.Grade ?? ""
             : $"{before?.Grade ?? "없음"} → {after?.Grade ?? "없음"}";
         lines.Add($"{title} {grade}" + (options.Length == 0 ? "" : $": {options}"));
+    }
+}
+
+/// <summary>고른 두 날을 견준 한 장.</summary>
+/// <param name="Changes">전투력이 맨 앞이다. 견주지 못했으면 없다.</param>
+/// <param name="Notes">견주지 못한 것과 그 까닭.</param>
+/// <param name="SameText">견준 것이 모두 그대로일 때의 글.</param>
+internal sealed record DayComparisonModel(
+    string PeriodText, IReadOnlyList<ChangeLineModel> Changes, IReadOnlyList<StatLineModel> Stats, IReadOnlyList<string> Notes, string? SameText)
+{
+    public const string Title = "두 날 비교", StartLabel = "시작 날", EndLabel = "끝 날";
+
+    /// <summary>같은 날을 골랐다.</summary>
+    public const string SameDayText = "서로 다른 두 날을 골라 주세요.";
+
+    public bool HasStats => Stats.Count > 0;
+    public string StatsTitle => $"달라진 스탯 {Stats.Count}개";
+    public bool HasSameText => SameText is not null;
+
+    public static DayComparisonModel From(DayComparison days)
+    {
+        var (before, after) = (days.Before, days.After);
+        List<string> notes = [];
+        if (before.Preset is null || after.Preset is null) notes.Add("프리셋을 몰라 전투력과 스탯은 견주지 않았습니다.");
+        else if (!days.IsSamePreset) notes.Add($"프리셋이 달라({before.Preset} → {after.Preset}) 전투력과 스탯은 견주지 않았습니다.");
+        foreach (var lacks in days.Lacks.GroupBy(lack => (lack.IsBefore, lack.IsAfter)))
+        {
+            var parts = string.Join("·", lacks.Select(lack => Name(lack.Part))).Replace("HEXA 코어·HEXA 스탯", "HEXA");
+            var when = lacks.Key is (true, true) ? "두 날 모두" : $"{(lacks.Key.IsBefore ? before : after).Date.ShortText()}에";
+            notes.Add($"{parts} 기록이 {when} 없어 견주지 않았습니다.");
+        }
+        List<ChangeLineModel> changes =
+        [
+            .. days.Gear.Select(change => DayRowModel.ToGearLine(change, null)),
+            .. days.Symbols.Select(change => DayRowModel.ToLevelLine("심볼", change, null)),
+            .. days.Hexa.Select(change => DayRowModel.ToLevelLine("HEXA", change, null)),
+        ];
+        var isSame = days.ComparesAny && days.Gain is null && changes.Count == 0 && days.Stats is not { Count: > 0 };
+        if (days.KnowsPower)
+        {
+            changes.Insert(0, new(
+                "전투력", $"{before.CombatPower!.Value.ToKoreanGrouped()} → {after.CombatPower!.Value.ToKoreanGrouped()}", [], "",
+                days.Gain is { } gain ? PowerWording.Change(gain) : "그대로", days.Gain?.Change ?? 0));
+        }
+        return new(
+            $"{before.Date.ShortText()} → {after.Date.ShortText()}", changes, [.. (days.Stats ?? []).Select(DayRowModel.ToStatLine)], notes,
+            isSame ? "견준 것은 모두 그대로입니다." : null);
+
+        static string Name(DayPart part) => part switch
+        {
+            DayPart.Gear => "장비",
+            DayPart.Symbol => "심볼",
+            DayPart.Hexa => "HEXA 코어",
+            DayPart.HexaStat => "HEXA 스탯",
+            DayPart.Power => "전투력",
+            _ => "스탯",
+        };
     }
 }
 

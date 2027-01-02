@@ -35,10 +35,7 @@ public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameD
         {
             if (SavedDays.HasRecord(day)) rows.Add(date, day);
             if (SavedDays.IsOutdated(day)) outdated.Add(date);
-            foreach (var (name, field) in Details)
-            {
-                if (day.TryGetProperty(field, out _)) saved.Add((name, date));
-            }
+            saved.UnionWith(DetailsOf(date, day));
         });
         var packed = new PackedDays(records);
         // 하루씩 풀어 견주고 버린다. 모든 날의 장비를 한꺼번에 들지 않는다.
@@ -58,6 +55,31 @@ public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameD
         return new HistoryModel(shown, missing.Select(detail => detail.Date).ToHashSet(), again, rows.ContainsKey(last) || absent.Contains(last) ? null : last, records.Flag("isCut") is true || shown.Count < logs.Count, last);
     });
 
+    /// <summary>고른 두 날만 온다. 그날의 값으로만 견주므로 저장한 다른 날은 받지 않는다.</summary>
+    /// <param name="last">조회할 수 있는 가장 최근 날.</param>
+    /// <returns>너무 크면 null.</returns>
+    public static DayComparison? Compare(byte[] body, GameDate last) => JsonReading.Parse(body, json =>
+    {
+        var records = json.OptionalObject("records") ?? throw new JsonException();
+        var packed = new PackedDays(records);
+        var saved = new HashSet<(string Resource, GameDate Date)>();
+        List<DayState> days = [];
+        SavedDays.Read(records, last, (date, day) =>
+        {
+            days.Add(packed.Read(date, day));
+            saved.UnionWith(DetailsOf(date, day));
+        });
+        if (days is not [var one, var other]) throw new JsonException();
+        if (packed.IsTooLarge) return null;
+        var comparison = DayComparison.Between(one, other, saved);
+        // 이름 하나를 여러 장비가 되풀이해 가리킬 수 있다.
+        return comparison.Gear.Count > Fragments.MaxItems || LengthOf(DayComparisonModel.From(comparison).Changes) > MaxText ? null : comparison;
+    });
+
+    /// <summary>그날 받은 심볼·HEXA 의 종류.</summary>
+    private static IEnumerable<(string Resource, GameDate Date)> DetailsOf(GameDate date, JsonElement day) =>
+        Details.Where(detail => day.TryGetProperty(detail.Field, out _)).Select(detail => (detail.Name, date));
+
     /// <summary>데스크톱에는 없는 글이다. 데스크톱은 저장해 둔 응답에서 다시 뽑는다.</summary>
     internal static string? OutdatedText(int days) =>
         days > 0 ? $"{days}일은 예전에 받은 기록이라 스탯과 추가옵션을 견주지 못했고, 추가옵션은 원인에서 빠졌을 수 있습니다. 추이의 기록 채우기로 다시 받으면 보입니다." : null;
@@ -65,7 +87,10 @@ public sealed record HistoryModel(IReadOnlyList<DayLog> Logs, IReadOnlySet<GameD
     /// <summary>까닭은 그날의 줄과, 기간 넷에서 가장 크게 오른 날의 글과 title 에 적는다. 전체와 그날의 프리셋에만 나와 모두 열여덟 번이고, 한도가 네 번 그리는 것으로 셈해 다섯이면 넉넉하다.</summary>
     private static long LengthOf(DayLog log) =>
         5L * (log.Gain is { } gain ? PowerWording.Cause(gain).Length : 0)
-        + DayRowModel.From(log, null).Changes.Sum(change => (long)change.Label.Length + change.Title.Length + change.Details.Sum(detail => detail.Length));
+        + LengthOf(DayRowModel.From(log, null).Changes);
+
+    private static long LengthOf(IEnumerable<ChangeLineModel> changes) =>
+        changes.Sum(change => (long)change.Label.Length + change.Title.Length + change.Details.Sum(detail => detail.Length));
 
     /// <summary>받았으면 줄에 이 이름이 있다. records.js 의 KEPT 에서 첫 필드다.</summary>
     private static readonly (string Name, string Field)[] Details =
