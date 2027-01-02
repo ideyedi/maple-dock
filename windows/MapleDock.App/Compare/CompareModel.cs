@@ -65,8 +65,8 @@ internal sealed partial class CompareModel : ObservableObject
     private string? left, right;
     /// <summary>마지막으로 따라간, 보던 캐릭터.</summary>
     private string? followed;
-    /// <summary>목록을 보인 뒤에 닉네임으로 추가한 캐릭터. 처음 보고 돌아오면 왼쪽을 밀어내지 않고 오른쪽에 둔다.</summary>
-    private string? added;
+    /// <summary>목록을 보인 뒤에 닉네임으로 추가하고 아직 보고 오지 않은 캐릭터. 처음 보고 돌아오면 왼쪽을 밀어내지 않고 오른쪽에 둔다.</summary>
+    private readonly HashSet<string> added = [];
     /// <summary>저장소를 읽을 때마다 오른다. 늦게 온 앞의 답을 버린다.</summary>
     private int reading;
     /// <summary>목록을 새로 놓는 중. ComboBox 가 그사이 읽어 둔 것과 나중에 알린 것이 같으면 칸이 빈 채로 남아, 그동안은 고른 것이 없다고 한다.</summary>
@@ -209,7 +209,7 @@ internal sealed partial class CompareModel : ObservableObject
     /// <param name="active">보던 캐릭터의 ocid.</param>
     public Task ShowAsync(IReadOnlyList<SavedCharacter> characters, string? active)
     {
-        if (Choices.Count > 0) added = characters.FirstOrDefault(character => character.Origin == CharacterOrigin.Manual && Find(character.Ocid) is null)?.Ocid ?? added;
+        if (Choices.Count > 0) added.UnionWith(characters.Where(character => character.Origin == CharacterOrigin.Manual && Find(character.Ocid) is null).Select(character => character.Ocid));
         List<CompareChoice> choices = [.. characters.Select(character => new CompareChoice(character.Ocid, $"{character.Name} · {character.World} Lv.{character.Level}"))];
         // 그대로인데 새로 놓으면 펼쳐 둔 목록이 닫힌다.
         if (!choices.SequenceEqual(Choices))
@@ -220,7 +220,7 @@ internal sealed partial class CompareModel : ObservableObject
         }
         var isMoved = active != followed;
         followed = active;
-        if (isMoved && active is not null && active == added && active != left && Find(left) is not null) (right, added, isMoved) = (active, null, false);
+        if (isMoved && active is not null && active != left && Find(left) is not null && added.Remove(active)) (right, isMoved) = (active, false);
         var next = ((isMoved ? null : Find(left)) ?? Find(active) ?? choices.FirstOrDefault())?.Ocid;
         // 견주던 상대를 보다가 돌아왔으면 둘의 자리를 바꿔 이어 견준다.
         var other = next == right ? left : right;

@@ -31,8 +31,8 @@ const received = new Map();
 const replaced = new WeakMap();
 /** 고른 둘의 이름표. */
 let chosen = [];
-/** 마지막으로 보인 목록의 이름표와, 그 뒤에 닉네임으로 추가한 캐릭터. 처음 보고 돌아오면 왼쪽을 밀어내지 않고 오른쪽에 둔다. */
-let listed = new Set(), added;
+/** 마지막으로 보인 목록의 이름표와, 그 뒤에 닉네임으로 추가하고 아직 보고 오지 않은 캐릭터. 처음 보고 돌아오면 왼쪽을 밀어내지 않고 오른쪽에 둔다. */
+let listed = new Set(), added = [];
 /** 그렇게 오른쪽에 둔 캐릭터. 그것을 보고 있는 동안에는 왼쪽으로 옮기지 않는다. */
 let placed;
 /** 그려 둔 결과를 만든 둘과 응답 { names, used }, 그리는 중인 것. */
@@ -51,10 +51,10 @@ export function open(given) {
     const active = picker.activeCharacter()?.label;
     watchList();
     if (active !== placed) placed = undefined;
-    if (active && active === added && active !== chosen[0] && picker.find(chosen[0])) {
+    if (added.includes(active) && active !== chosen[0] && picker.find(chosen[0])) {
         chosen = [chosen[0], active];
         placed = active;
-        added = undefined;
+        added = added.filter(label => label !== active);
     } else if (active && active !== placed && active !== chosen[0]) chosen = [active, chosen[1] === active ? chosen[0] : chosen[1]];
     show();
     screen.querySelector("h2").focus({ preventScroll: true });
@@ -62,7 +62,7 @@ export function open(given) {
 
 function watchList() {
     const characters = picker.all();
-    if (listed.size > 0) added = characters.find(({ isAdded, label, aliases }) => isAdded && ![label, ...aliases].some(name => listed.has(name)))?.label ?? added;
+    if (listed.size > 0) added.push(...characters.filter(({ isAdded, label, aliases }) => isAdded && ![label, ...aliases].some(name => listed.has(name))).map(({ label }) => label));
     listed = new Set(characters.map(({ label }) => label));
 }
 
@@ -88,7 +88,8 @@ export function clear() {
     received.clear();
     chosen = [];
     listed.clear();
-    drawn = tried = undrawn = placed = added = undefined;
+    added = [];
+    drawn = tried = undrawn = placed = undefined;
     due = [];
     result.replaceChildren();
     status.textContent = "";

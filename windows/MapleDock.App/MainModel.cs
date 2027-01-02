@@ -703,7 +703,6 @@ internal sealed partial class MainModel : ObservableObject
         SyncCommand.NotifyCanExecuteChanged();
         AddCommand.NotifyCanExecuteChanged();
         compare.FindCommand.NotifyCanExecuteChanged();
-        compare.FindCommand.NotifyCanExecuteChanged();
     }
 
     private void NotifySwitcher()

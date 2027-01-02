@@ -971,6 +971,30 @@ public class MainModelTests : StoreTests
         Assert.Equal(("ocid-3", "friend"), (compare.LeftChoice?.Ocid, compare.RightChoice?.Ocid));
     }
 
+    [Fact]
+    public async Task 비교에서_나가_둘을_추가해도_보던_것이_오른쪽이고_왼쪽이_남는다()
+    {
+        var (app, _) = await Ready(WithFriend(address => (address.Resource(), address.Query("ocid"), address.Query("character_name")) switch
+        {
+            ("id", _, "시험동료") => (200, """{"ocid":"mate"}"""),
+            ("basic", "mate", _) => (200, Stub.FixtureText("basic").Replace("시험캐릭터", "시험동료")),
+            _ => null,
+        }));
+        await Show(app, "ocid-1");
+        var compare = Tool<CompareModel>(app, Destination.Compare);
+        foreach (var name in new[] { "시험동료", "시험친구" })
+        {
+            app.Main.NewName = name;
+            await app.Main.AddCommand.ExecuteAsync(null);
+        }
+        Assert.Equal("friend", app.Main.ActiveCharacter?.Ocid);
+        Tool<CompareModel>(app, Destination.Compare);
+        Assert.Equal(("ocid-1", "friend"), (compare.LeftChoice?.Ocid, compare.RightChoice?.Ocid));
+        await Show(app, "mate");
+        Tool<CompareModel>(app, Destination.Compare);
+        Assert.Equal(("ocid-1", "mate"), (compare.LeftChoice?.Ocid, compare.RightChoice?.Ocid));
+    }
+
     private static T Tool<T>(TestApp app, Destination destination) where T : class
     {
         app.Main.Selected = app.PageRow(destination);
