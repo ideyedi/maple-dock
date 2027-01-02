@@ -396,7 +396,7 @@ async function forgetAll(isEverything, reason = "") {
     if (isEverything) picker.forgetChoices();
     else picker.forgetToolChoices();
     try {
-        for (const name of ["added", "dummies", "schedule-filter", "potions", ...isEverything ? ["calls"] : []]) localStorage.removeItem(name);
+        for (const name of ["added", "dummies", "schedule-filter", "potions", "news-seen", ...isEverything ? ["calls"] : []]) localStorage.removeItem(name);
     } catch {
         // 막힌 저장소에는 둔 적이 없다.
     }

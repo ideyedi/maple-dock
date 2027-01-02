@@ -75,6 +75,34 @@ public class NoticeListTests
     }
 
     [Fact]
+    public void 지난번에_본_가장_늦은_글보다_뒤에_등록된_것만_새_글이다()
+    {
+        var seen = Events(Event("하나", registered: "2026-12-17T10:00+09:00"), Event("둘", registered: "2026-12-16T10:00+09:00")).Latest;
+        Assert.Equal(DateTimeOffset.Parse("2026-12-17T01:00:00Z", CultureInfo.InvariantCulture), seen);
+        // 넥슨의 목록이 늦게 바뀌어, 지난번에 연 것보다 앞서 등록된 글이 이제 왔어도 지난번 목록보다 뒤면 새 글이다.
+        var later = Events(
+            Event("셋", registered: "2026-12-17T10:01+09:00", end: "2026-12-20T00:00+09:00"),
+            Event("넷", registered: "2026-12-18T10:00+09:00", end: "2026-12-25T00:00+09:00"),
+            Event("하나", registered: "2026-12-17T10:00+09:00"), Event("등록일을 모름", end: "2026-12-26T00:00+09:00"));
+        Assert.Equal([("넷", true), ("등록일을 모름", false), ("하나", false), ("셋", true)], later.Rows(Now, seen).Select(row => (row.Title, row.IsNew)));
+        Assert.Equal("새 글 2", NoticeList.NewText(later.Rows(Now, seen)));
+        // 처음 연 사람에게는 모두 처음이라 표시하지 않는다.
+        Assert.All(later.Rows(Now), row => Assert.False(row.IsNew));
+        Assert.Null(NoticeList.NewText(later.Rows(Now)));
+        Assert.Null(Events().Latest);
+        Assert.Null(Events(Event("등록일을 모름")).Latest);
+    }
+
+    /// <summary>카드의 수와 보이는 줄의 "새 글"이 어긋나지 않는다.</summary>
+    [Fact]
+    public void 새_글은_보이는_줄만_센다()
+    {
+        var items = Enumerable.Range(1, 12).Select(day => new { title = $"시험 {day}일", date = $"2026-12-{day:D2}T10:00+09:00" });
+        var rows = Decode(NoticeSection.Notices, JsonSerializer.Serialize(new { notice = items })).Rows(Now, Now.AddYears(-1));
+        Assert.Equal("새 글 10", NoticeList.NewText(rows));
+    }
+
+    [Fact]
     public void 목록이_없으면_빈_것이_아니라_형식_오류다()
     {
         Assert.Empty(Events().Rows(Now));

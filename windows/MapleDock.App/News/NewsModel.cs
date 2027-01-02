@@ -10,12 +10,18 @@ namespace MapleDock.App.News;
 
 /// <summary>소식의 카드 하나.</summary>
 /// <param name="Text">줄이 없을 때의 글. 줄이 있으면 null.</param>
-internal sealed record NewsCard(string Title, IReadOnlyList<NoticeRow> Rows, string? Text);
+internal sealed record NewsCard(string Title, IReadOnlyList<NoticeRow> Rows, string? Text)
+{
+    public string? NewText => NoticeList.NewText(Rows);
+}
 
 /// <summary>홈페이지의 이벤트와 공지. 화면을 열 때만 받고 메모리에만 둔다.</summary>
-internal sealed partial class NewsModel(ApiAccess access) : ObservableObject
+internal sealed partial class NewsModel(ApiAccess access, AppSettings settings) : ObservableObject
 {
     private readonly Dictionary<NoticeSection, (NoticeList List, DateTimeOffset At)> received = [];
+    /// <summary>새 글을 가르는 지난번 값. 다른 화면에 다녀와도 표시가 남게, 켜고 처음 열 때나 날이 바뀐 뒤 열 때만 저장한 것으로 바꾼다.</summary>
+    private Dictionary<string, DateTimeOffset> seen = [];
+    private GameDate? seenOn;
 
     [ObservableProperty]
     public partial NewsCard? Events { get; private set; }
@@ -60,7 +66,21 @@ internal sealed partial class NewsModel(ApiAccess access) : ObservableObject
     {
         if (IsRefreshing) return;
         Notice = null;
-        await FetchAsync(at ?? DateTimeOffset.UtcNow);
+        var now = at ?? DateTimeOffset.UtcNow;
+        // 비어 있으면 처음 열거나 키를 지운 뒤다.
+        if (seenOn != GameDate.Containing(now) || settings.NewsSeen.Count == 0) (seenOn, seen) = (GameDate.Containing(now), new(settings.NewsSeen));
+        await FetchAsync(now);
+    }
+
+    /// <summary>받은 목록의 가장 늦은 등록 시각을 다음에 견줄 값으로 남긴다. 빈 목록이면 그대로 둔다.</summary>
+    private void Remember(NoticeSection section, NoticeList list)
+    {
+        if (list.Latest is not { } latest) return;
+        // 처음 본 목록이다. 켜 둔 동안 더 올라온 것부터 새 글이다.
+        seen.TryAdd(section.Name, latest);
+        if (settings.NewsSeen.TryGetValue(section.Name, out var last) && last >= latest) return;
+        settings.NewsSeen[section.Name] = latest;
+        settings.Save();
     }
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
@@ -92,7 +112,9 @@ internal sealed partial class NewsModel(ApiAccess access) : ObservableObject
                     var endpoint = Endpoint.Notices(section);
                     var (body, at) = await client.ReceiveAsync(endpoint);
                     // 우리 서버가 받아 둔 것이면 그만큼 앞서 받은 것이다.
-                    received[section] = (endpoint.Decode(body), client.IsKeyless ? at : now);
+                    var list = endpoint.Decode(body);
+                    received[section] = (list, client.IsKeyless ? at : now);
+                    Remember(section, list);
                 }
                 catch (Exception error) when (SnapshotLoader.IsLimitedToCharacter(error))
                 {
@@ -134,7 +156,7 @@ internal sealed partial class NewsModel(ApiAccess access) : ObservableObject
         NewsCard Card(NoticeSection section, NewsCard? shown)
         {
             if (!received.TryGetValue(section, out var last)) return new NewsCard(section.Title, [], NoticeList.NotReceived);
-            var rows = last.List.Rows(now);
+            var rows = last.List.Rows(now, seen.TryGetValue(section.Name, out var latest) ? latest : null);
             var text = rows.Count == 0 ? section.EmptyText : null;
             // 달라진 것이 없으면 그대로 둔다. 창으로 돌아오며 누른 줄이 새로 놓이면 누른 것이 사라질 수 있다.
             return shown is not null && shown.Text == text && shown.Rows.SequenceEqual(rows) ? shown : new NewsCard(section.Title, rows, text);

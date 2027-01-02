@@ -1135,6 +1135,8 @@ const records = {
     shown: selector => ev(`[...document.querySelectorAll("#panel-history ${selector}")].filter(x => x.checkVisibility()).map(x => x.innerText.replace(/\\s+/g, " ").trim()).join("|")`),
     count: () => ev(`[...document.querySelectorAll("#panel-history .days > li")].filter(x => x.checkVisibility()).length`),
     preset: number => click(`#panel-history [data-preset="${number}"]`),
+    range: days => click(`#panel-history [data-range="${days}"]`),
+    ranged: () => records.shown("[data-range][aria-pressed=true]"),
     changedOnly: () => click("#panel-history .check input"),
     chosen: () => ev(`document.querySelector("#panel-history [data-preset][aria-pressed=true]")?.textContent + " " + document.querySelector("#panel-history .check input").checked`),
 };
@@ -1175,6 +1177,10 @@ await ev(`(async () => {
     for (const n of [...Array(90).keys(), 149, 150]) await putDay({ label, date: new Date(Date.parse("${nexon.lastDay}") - n * ${DAY}).toISOString().slice(0, 10), received: Date.now(), character_level: 270, character_exp_rate: "45.678", final_stat: [{ stat_name: "전투력", stat_value: n > 149 ? "1000" : "1100" }], stats: [], preset_no: 1, item_equipment_preset_1: [{ item_equipment_slot: "무기", item_name: "시험 지팡이" }] });
 })()`);
 await go(29); await open("history"); ok("덜 받은 날이 있으면 추이를 가리킴", (await records.shown(".power-changes")).includes("2일은 심볼·HEXA 기록을 받지 않아 원인에서 빠졌을 수 있습니다. 추이의 기록 채우기로 받습니다. 추이 열기"), await records.shown(".power-changes"));
+// 가장 크게 오른 날은 91째 줄이다.
+await cdp("Emulation.setFocusEmulationEnabled", { enabled: true }); await click("#panel-history [data-gain]"); ok("가장 크게 오른 날을 누르면 그 줄까지 펼치고 초점을 옮김", await records.count() === 91 && await ev(`(row => document.activeElement === row && getComputedStyle(row).backgroundColor !== "rgba(0, 0, 0, 0)" && row.getBoundingClientRect().top > 0 && row.getBoundingClientRect().bottom < innerHeight)(document.querySelectorAll("#panel-history .days > li")[90])`), `${await records.count()}`); await shot("history-gain-1200"); await cdp("Emulation.setFocusEmulationEnabled", { enabled: false });
+await records.range(30); ok("기간을 고르면 그 안만 보이고 요약할 것이 없으면 알림", await records.count() === 30 && await records.shown(".power-changes") === "" && await records.shown(".day-filter p") === "기록 30일 중 달라진 날 0일" && (await text("#panel-history .history")).includes("이 기간에는 같은 프리셋에서 달라진 전투력이 없습니다."), `${await records.count()} ${await records.shown(".day-filter p")}`);
+await refresh(); await idle(); ok("다시 그려도 고른 기간이 남음", await records.ranged() === "30일" && await records.count() === 30, await records.ranged()); await size(360, 740); ok("기간을 골라도 360 가로 스크롤 없음", await noScroll()); await shot("history-period-360"); await size(1200, 800); await records.range(365); ok("모든 날이 든 기간은 전체와 같음", await records.shown(".day-filter p") === "기록 92일 중 달라진 날 1일" && (await records.shown(".power-changes")).includes("합계 +100")); await records.range(0);
 for (const w of [1200, 360]) { await size(w, 800); await ev(`document.querySelector("#panel-history [data-action=open-growth]").scrollIntoView({ block: "center" })`); ok(`추이 열기가 있어도 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`history-to-growth-${w}`); } await size(1200, 800);
 cost = await spent(async () => { await click("#panel-history [data-action=open-growth]"); await idle(); }); ok("추이 열기는 부르지 않고, 빠진 날이 드는 가장 짧은 기간을 고름", cost === "0 1" && await ev(at("growth", "시험29")) && await growth.pressed() === "1년" && (await growth.status()).includes("호출 ") && await ev(`!document.querySelector("${growth.part("fill")}").hidden && document.activeElement.id === "tab-growth"`), `${cost} ${await growth.pressed()} ${await growth.status()} ${await ev("document.activeElement.id")}`); await shot("growth-from-history-1200");
 await growth.range(0); await open("history"); await click("#panel-history [data-action=open-growth]"); await idle(); ok("빠진 날이 드는 기간을 고르고 있었으면 그대로", await growth.pressed() === "전체", await growth.pressed());
@@ -1240,6 +1246,24 @@ for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 6
 }
 await size(1200, 800); await ev(`document.querySelector("#panel-history .days > li:nth-child(2) summary").focus()`); await refresh(); await idle(); ok("다시 그려도 펼친 스탯과 초점이 남음", await until(`document.querySelectorAll("#panel-history .days:not([hidden]) details[open] li").length === 10`) && await ev(`document.activeElement === document.querySelector("#panel-history .days > li:nth-child(2) summary")`), await ev("document.activeElement.outerHTML.slice(0, 80)"));
 await stats.toggle(1); ok("다시 누르면 접힘", await stats.list(1) === "" && await stats.list(2) !== "");
+// 두 날 비교. 처음에는 열흘 가운데 가장 앞 날과 마지막 날이다.
+const twoDays = {
+    toggle: () => click("#panel-history .day-compare > summary"),
+    /** 몇째 칸(0 시작, 1 끝)에서 마지막 날의 며칠 앞을 고른다. */
+    pick: (at, daysAgo) => ev(`(select => { select.focus(); select.selectedIndex = ${daysAgo}; select.dispatchEvent(new Event("change", { bubbles: true })); })(document.querySelectorAll("#panel-history .day-compare select")[${at}])`),
+    picked: () => ev(`[...document.querySelectorAll("#panel-history .day-compare select")].map(x => x.selectedIndex).join()`),
+    shown: () => records.shown(".compared"),
+    status: () => text("#panel-history [data-part=compare-status]"),
+    period: (from, to) => ev(`(([from, to]) => document.querySelector("#panel-history .compared > p")?.textContent === from + " → " + to)([${from}, ${to}].map(ago => (day => [day.getUTCFullYear() - 2000, day.getUTCMonth() + 1, day.getUTCDate()].join("."))(new Date(Date.parse("${nexon.lastDay}") - ago * ${DAY}))))`),
+};
+const isPeriod = async (from, to) => { for (let i = 0; i < 100 && !await twoDays.period(from, to); i++) await sleep(50); return twoDays.period(from, to); };
+ok("두 날 비교는 접혀 있음", await twoDays.shown() === "" && await records.shown(".day-compare > summary") === "두 날 비교");
+cost = await spent(async () => { await twoDays.toggle(); await isPeriod(9, 0); }); const tenDays = await twoDays.shown(); ok("펼치면 부르지 않고 처음과 마지막을 견줌", cost === "0 1" && await twoDays.picked() === "9,0" && tenDays.includes("무기 시험 지팡이 ★17 → ★19 스타포스 17 → 19") && tenDays.includes("모자") && tenDays.includes("달라진 스탯 7개") && tenDays.includes(BUFF), `${cost} ${await twoDays.picked()} ${tenDays}`);
+for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [320, 640]]) { await size(w, h); await ev(`document.querySelector("#panel-history .day-compare").scrollIntoView()`); await loaded(); ok(`두 날 비교 ${w} 가로 스크롤 없음`, await noScroll()); if (w < 700) { const tiny = await smallTargets(); ok(`두 날 비교 ${w} 누르는 곳 32px`, tiny === "", tiny); } await shot(`history-between-${w}`); } await size(1200, 800);
+await twoDays.pick(0, 0); ok("같은 날은 견주지 않음", await twoDays.status() === "서로 다른 두 날을 골라 주세요." && await twoDays.shown() === "", await twoDays.status()); await twoDays.pick(1, 2); ok("시작이 늦어도 이른 날부터 견줌", await isPeriod(2, 0) && await twoDays.status() === "" && await twoDays.picked() === "0,2", await twoDays.shown());
+await twoDays.pick(1, 3); await isPeriod(3, 0); const otherPreset = await twoDays.shown(); ok("프리셋이 다르거나 심볼이 없으면 적음", /프리셋이 달라\(\d → \d\) 전투력과 스탯은 견주지 않았습니다\./.test(otherPreset) && otherPreset.includes("기록이 두 날 모두 없어 견주지 않았습니다.") && !otherPreset.includes("전투력 1"), otherPreset); await shot("history-between-preset-1200");
+await refresh(); await idle(); ok("다시 그려도 고른 두 날과 초점이 남음", await isPeriod(3, 0) && await twoDays.picked() === "0,3" && await ev(`document.activeElement === document.querySelectorAll("#panel-history .day-compare select")[1]`), await twoDays.picked());
+await cutOff("*/fragments/history-between"); await twoDays.pick(1, 5); ok("견주지 못하면 까닭만 보임", await until(`document.querySelector("#panel-history [data-part=compare-status]").textContent === ${JSON.stringify(UNREACHABLE)}`) && await twoDays.shown() === "", await twoDays.status()); await cutOff(); await twoDays.toggle(); ok("다시 누르면 접힘(두 날 비교)", await twoDays.shown() === "");
 
 await go(27); await open("history"); const oldRows = await records.shown(".days > li"); ok("옛 줄은 비우지 않고 스탯과 추가옵션만 견주지 않음", oldRows.includes("Lv. 252 49.5% 1억 2345만 6780 +1005만 6780 (+8.9%)") && !/추가옵션|달라진 스탯/.test(oldRows) && (await records.shown(".power-changes")).includes(`8일은 ${OLD}`), await records.shown(".power-changes")); await shot("history-old-1200"); await size(360, 740); await shot("history-old-360", true); await size(1200, 800);
 await open("growth"); await growth.range(30); ok("성장은 다시 받을 날과 호출 수를 적음", await growth.status() === "빈 날 20일, 스탯·추가옵션이 없는 날 8일, 호출 82건 이상", await growth.status()); await shot("growth-old-1200-again"); for (const w of [360, 320]) { await size(w, 740); ok(`다시 받을 날을 적어도 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`growth-old-${w}-again`, true); } await size(1200, 800);
@@ -1538,7 +1562,17 @@ ok("끝나는 날이 가까운 차례와 배지", await news.badges() === "D-1|D
 ok("제목의 HTML 은 글자", await ev(`!document.querySelector("#news b") && document.querySelector("#news").textContent.includes("<b>굵게</b>")`));
 ok("넥슨의 글만 새 창으로 열림", await ev(`(() => { const links = [...document.querySelectorAll("#news a")]; return links.length === 20 && links.every(x => new URL(x.href).host === "maplestory.nexon.com" && x.target === "_blank" && x.relList.contains("noopener") && x.relList.contains("noreferrer")); })()`));
 ok("조회 시각", /^\d+월 \d+일 \d\d:\d\d 조회$/.test(await text("#news-time")), await text("#news-time"));
-ok("우리 서버에 캐릭터와 계정을 보내지 않음", posted().filter(request => request.url.endsWith("/news")).every(request => Object.keys(JSON.parse(request.postData)).every(name => name.startsWith("notice"))));
+ok("우리 서버에 캐릭터와 계정을 보내지 않음", posted().filter(request => request.url.endsWith("/news")).every(request => Object.keys(JSON.parse(request.postData)).every(name => name === "seen" || name.startsWith("notice"))));
+// 새 글. 처음 연 사람에게는 없고, 지난번에 본 것보다 뒤에 등록된 것만 창을 새로 열 때까지 적는다.
+const fresh = () => ev(`[...document.querySelectorAll("#news-cards section")].map(x => [x.querySelector("h3 span")?.textContent, x.querySelectorAll(".news-title b").length].join(" ")).join("|")`);
+const seenNews = () => ev(`(seen => JSON.stringify(seen, Object.keys(seen).sort()))(JSON.parse(localStorage.getItem("news-seen")))`);
+/** 며칠 앞까지 본 것으로 하고 창을 새로 연다. 소식을 보고 있었으면 소식이 열린다. */
+const reopenNews = async daysAgo => { if (daysAgo) await ev(`localStorage.setItem("news-seen", JSON.stringify({ "notice-event": new Date(Date.now() - ${daysAgo} * 86400000).toISOString(), notice: new Date(Date.now() - ${daysAgo} * 86400000).toISOString() }))`); await cdp("Page.reload"); await until(`${screen} === "news" && document.querySelectorAll("#news-cards li").length === 20 && !document.querySelector("#sync").ariaDisabled`); await news.done(); };
+const firstSeen = await seenNews(); ok("처음 열면 새 글이 없고 본 시각만 남김", await fresh() === " 0| 0| 0" && Object.keys(JSON.parse(firstSeen)).join() === "notice,notice-event,notice-update", `${await fresh()} ${firstSeen}`);
+await reopenNews(3); ok("지난번에 연 뒤의 글에 새 글을 적음", /^새 글 ([23]) \1\| 0\|새 글 ([23]) \2$/.test(await fresh()) && await seenNews() === firstSeen, `${await fresh()} ${await seenNews()}`); const freshNow = await fresh();
+await click("#switcher"); await news.open(); ok("다른 화면에 다녀와도 새 글이 남음", await fresh() === freshNow, await fresh());
+for (const [w, h] of [[1200, 800], [360, 740]]) { await size(w, h); await loaded(); ok(`새 글 ${w} 가로 스크롤 없음`, await noScroll()); await shot(`news-new-${w}`, w < 700); } await size(1200, 800);
+nexon.answers = { "notice-event": { body: '{"event_notice":[]}' }, notice: refuse("OPENAPI00009") }; await cdp("Page.reload"); await until(`${screen} === "news" && document.querySelector("#news-cards").childElementCount > 0`); await news.done(); ok("새로 열면 새 글이 없고, 비었거나 받지 못한 목록은 본 시각을 바꾸지 않음", await fresh() === " 0| 0| 0" && await seenNews() === firstSeen, `${await fresh()} ${await seenNews()}`); nexon.answers = {}; await reopenNews();
 for (const [w, h] of [[1200, 800], [1040, 680], [768, 1024], [360, 740], [352, 740], [320, 640]]) {
     await size(w, h); await ev(`document.querySelector("#news-cards").scrollTop = 0; scrollTo(0, 0)`); ok(`소식 ${w} 가로 스크롤 없음`, await noScroll()); await loaded(); if (w > 352) await shot(`news-${w}`, w < 700);
     if (w === 1200 || w === 360) { const late = await leaning(); ok(`소식 ${w} 는 character.css 없이도 같음`, late === "", late); }
@@ -1554,7 +1588,7 @@ nexon.answers = { "notice-event": { body: '{"events":[]}' } }; cost = await spen
 nexon.answers = { "notice-event": { body: '{"event_notice":[]}' } }; cost = await spent(news.refresh); ok("비었을 때만 없다고 함", cost === "1 1" && await news.notice() === "" && await news.cards() === "진행 중인 이벤트 공지가 없습니다|10|4", `${cost} ${await news.cards()}`); nexon.answers = {};
 await later(); nexon.mode = "OPENAPI00010"; const newsBefore = nexon.calls.length; await news.refresh(); ok("점검이면 나머지를 그만두고 보던 것이 남음", nexon.calls.length - newsBefore <= 3 && await news.notice() === "넥슨 점검 중입니다." && (await news.cards()).endsWith("|10|4"), `${nexon.calls.length - newsBefore} ${await news.notice()}`); nexon.mode = "ok";
 // 처음부터 받지 못했을 때
-await forget(); ok("키를 지우면 소식도 지워짐", await ev(`!document.querySelector("#news-cards").firstElementChild && document.querySelector("#news-time").textContent === ""`)); nexon.answers = { "notice-event": { body: "{}" }, "notice-update": refuse("OPENAPI00004") }; await submit(KEY); await until(`${screen} === "character"`); await idle();
+await forget(); ok("키를 지우면 소식도 지워짐", await ev(`localStorage.getItem("news-seen") === null && !document.querySelector("#news-cards").firstElementChild && document.querySelector("#news-time").textContent === ""`)); nexon.answers = { "notice-event": { body: "{}" }, "notice-update": refuse("OPENAPI00004") }; await submit(KEY); await until(`${screen} === "character"`); await idle();
 await news.open(); ok("받지 못한 카드에만 적음", await news.cards() === `${NOT_RECEIVED}|${NOT_RECEIVED}|4` && await news.notice() === NEWS_FAILED, `${await news.cards()} ${await news.notice()}`); await loaded(); await shot("news-failed-1200");
 nexon.answers = {}; await click("#switcher"); nexon.calls.length = 0; await news.open(); ok("다시 열면 받지 못한 것만 받음", nexon.calls.map(call => call.name).join() === "notice-event,notice-update" && await news.cards() === "6|10|4", nexon.calls.map(call => call.name).join());
 await cdp("Page.reload"); ok("소식에서 F5", await until(`${screen} === "news" && document.activeElement === document.querySelector("#news h2") && document.querySelectorAll("#news-cards li").length === 20 && !document.querySelector("#sync").ariaDisabled`));

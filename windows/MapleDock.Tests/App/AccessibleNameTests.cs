@@ -10,6 +10,7 @@ using MapleDock.App.Compare;
 using MapleDock.App.Dummy;
 using MapleDock.App.Enhancement;
 using MapleDock.App.Hexa;
+using MapleDock.App.History;
 using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Skills;
@@ -135,7 +136,7 @@ public class AccessibleNameTests : StoreTests
     [AvaloniaFact]
     public void 캐릭터를_고르는_칸은_보이는_글만_읽는다()
     {
-        object[] choices = [new CompareChoice("ocid-1", "시험하나"), new DummyCharacterChoice("ocid-1", "시험하나"), new CharacterFilterChoice("이름", "시험하나")];
+        object[] choices = [new CompareChoice("ocid-1", "시험하나"), new DummyCharacterChoice("ocid-1", "시험하나"), new CharacterFilterChoice("이름", "시험하나"), new DayChoice(GameDate.FirstRecorded, "시험하나")];
         var box = new ComboBox { ItemsSource = choices };
         var window = Show(box);
         foreach (var choice in choices)

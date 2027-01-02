@@ -41,6 +41,9 @@ internal sealed partial class AppSettings
     /// <summary>강화 통계에서 소울 잠재능력의 이력도 받는지. 키를 지우면 함께 끈다.</summary>
     public bool IncludesSoulPotential { get; set; }
 
+    /// <summary>소식에서 마지막으로 본 목록마다 가장 늦은 등록 시각. 키를 지우면 함께 지운다.</summary>
+    public Dictionary<string, DateTimeOffset> NewsSeen { get; set; } = [];
+
     /// <summary>키를 발급받은 계정의 식별자. 아직 모르면 null.</summary>
     public string? Account { get; set; }
 

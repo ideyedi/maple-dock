@@ -31,12 +31,23 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     private (int Revision, GameDate Today, GameDate Last)? asked;
     /// <summary>조회할 수 있는 가장 최근 날을 받는 계획. 받았거나 서버에 없는 날이거나 기록이 하나도 없으면 null.</summary>
     private BackfillPlan? lacking;
+    /// <summary>마지막으로 읽었을 때 조회할 수 있는 가장 최근 날. 기간은 여기서부터 센다.</summary>
+    private GameDate last;
     /// <summary>받고 있지 않을 때 보일 알림.</summary>
     private string lackingNotice = "";
     /// <summary>채우기가 끝난 뒤의 다시 읽기.</summary>
     private Task reloading = Task.CompletedTask;
 
     public PresetChoice Presets { get; }
+
+    /// <summary>고른 기간이나 프리셋과 상관없이 두 날만 견준다.</summary>
+    public DayCompareModel Comparison { get; }
+
+    /// <summary>보일 기간. 추이의 기간과는 따로 고른다.</summary>
+    public HistoryRange Range { get; private set; } = HistoryRange.All;
+
+    [ObservableProperty]
+    public partial IReadOnlyList<RangeTab> RangeTabs { get; private set; } = [];
 
     /// <summary>더 보일 때는 뒤에 잇기만 한다. 새 목록으로 바꾸면 보이던 줄까지 다시 그린다.</summary>
     [ObservableProperty]
@@ -85,6 +96,13 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     public partial bool IsFilteredEmpty { get; private set; }
 
     [ObservableProperty]
+    public partial string FilteredEmptyText { get; private set; } = "";
+
+    /// <summary>고른 기간에 요약할 것이 없으면 그 글. 전체나 모든 날이 드는 기간에서는 요약만 비운다.</summary>
+    [ObservableProperty]
+    public partial string? NoGainText { get; private set; }
+
+    [ObservableProperty]
     public partial string CountText { get; private set; } = "";
 
     /// <summary>아직 보이지 않은 앞의 날이 남았다.</summary>
@@ -114,11 +132,13 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
         this.store = store;
         this.runner = runner;
         this.openDay = openDay;
+        Comparison = new DayCompareModel(ocid, store);
         Presets = new PresetChoice(() =>
         {
             shown = PageSize;
             ApplyPreset();
         });
+        BuildRangeTabs();
         this.runner.PropertyChanged += OnRunnerChanged;
     }
 
@@ -140,10 +160,12 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
             if (asked != current) return;
             // 읽기가 겹쳐도 보이는 줄과 loaded 가 어긋나지 않게 기다린 뒤에 한꺼번에 바꾼다.
             (logs, missing) = (days, details);
+            last = current.Last;
             IsEmpty = logs.Count == 0;
             HasRows = logs.Count > 0;
             Presets.Update(PresetPower.Choices(logs.Select(log => log.Record)));
             ApplyPreset();
+            Comparison.Update([.. logs.Select(log => log.Record.Date)]);
             ApplyLacking(latest, current.Today);
             Error = null;
             IsLoading = false;
@@ -158,6 +180,7 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
             IsEmpty = false;
             HasRows = false;
             Summary = null;
+            NoGainText = null;
             IsFilteredEmpty = false;
             lacking = null;
             SyncLacking();
@@ -169,6 +192,32 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     }
 
     public void OpenDay(GameDate date) => openDay(date);
+
+    /// <summary>그날의 줄이 보일 때까지 더 보이고 몇째 줄인지 돌려준다. 전투력이 오른 날이라 달라진 날만 보아도 있다.</summary>
+    public int Reveal(GameDate date)
+    {
+        var at = matching.TakeWhile(row => row.Date != date).Count();
+        if (at == matching.Count) return -1;
+        if (at >= shown)
+        {
+            shown = at + 1;
+            Rows?.AddRange(matching.Skip(Rows.Count).Take(shown - Rows.Count));
+            UpdateMore();
+        }
+        return at;
+    }
+
+    [RelayCommand]
+    private void SelectRange(HistoryRange range)
+    {
+        if (Range == range) return;
+        Range = range;
+        BuildRangeTabs();
+        shown = PageSize;
+        ApplyPreset();
+    }
+
+    private void BuildRangeTabs() => RangeTabs = [.. HistoryRangeExtensions.AllRanges.Select(range => new RangeTab(range, range.Title(), range == Range))];
 
     public void Dispose() => runner.PropertyChanged -= OnRunnerChanged;
 
@@ -207,9 +256,13 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
     private void ApplyPreset()
     {
         var preset = Presets.Selected;
-        var visible = DayLog.ForPreset(logs, preset);
+        var first = Range.FirstDay(last, GameDate.FirstRecorded);
+        // 모든 날로 견준 뒤에 기간으로 자른다.
+        var compared = DayLog.ForPreset(logs, preset);
+        List<DayLog> visible = [.. compared.TakeWhile(log => log.Record.Date >= first)];
         all = [.. visible.Select(log => DayRowModel.From(log, preset))];
-        Summary = HistorySummary.From(visible, preset);
+        Summary = HistorySummary.From(compared, preset, first);
+        NoGainText = all.Count < compared.Count && Summary is null && all.Count > 0 ? HistorySummary.NoGainText : null;
         MissingText = HistorySummary.MissingText(visible.Count(log => missing.Contains(log.Record.Date) && (preset is null || log.Record.Preset == preset)));
         ApplyFilter();
     }
@@ -219,7 +272,8 @@ internal sealed partial class HistoryModel : ObservableObject, IDisposable
         matching = ChangedOnly ? [.. all.Where(row => row.HasChange)] : all;
         Rows = [.. matching.Take(shown)];
         UpdateMore();
-        IsFilteredEmpty = all.Count > 0 && Rows.Count == 0;
+        IsFilteredEmpty = logs.Count > 0 && Rows.Count == 0;
+        FilteredEmptyText = all.Count == 0 ? HistorySummary.NoDaysText : "달라진 날이 없습니다.";
         var changed = all.Count(row => row.HasChange);
         CountText = $"기록 {all.Count}일 중 달라진 날 {changed}일";
     }

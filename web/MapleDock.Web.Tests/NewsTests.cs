@@ -41,6 +41,24 @@ public class NewsTests(WebApplicationFactory<Program> factory) : FragmentTests(f
     }
 
     [Fact]
+    public async Task 지난번에_본_시각을_보내면_그_뒤의_글에_새_글을_적고_다음에_보낼_시각을_준다()
+    {
+        object[] events = [new { title = "새로 온 것", date = "2026-12-24T10:00+09:00" }, new { title = "본 것", date = "2026-12-17T10:00+09:00" }];
+        var body = Body(events);
+        var (_, html) = await Post("news", $$"""{"seen":{"notice-event":"2026-12-17T01:00:00.0000000Z","notice-update":"글자","notice":3},{{body[1..]}}""");
+        Assert.Equal(["<b class=\"warning\">새 글</b> 새로 온 것", "본 것", "시험 업데이트"], Values(html, "news-title\">(.*?)</span>"));
+        Assert.Equal("새 글 1", Assert.Single(Values(html, "<h3[^>]*>진행 중인 이벤트 <span class=\"warning number\">([^<]*)<")));
+        Assert.Equal(["notice-event\" data-latest=\"2026-12-24T01:00:00.0000000Z", "notice-update\" data-latest=\"2026-01-02T01:00:00.0000000Z"], Values(html, "data-name=\"([^>]*data-latest=\"[^\"]*)"));
+        // 처음 열었거나 배포 전부터 열려 있던 창은 보내지 않는다.
+        foreach (var unseen in new[] { body, $$"""{"seen":{},{{body[1..]}}""", $$"""{"seen":null,{{body[1..]}}""" })
+        {
+            var (response, first) = await Post("news", unseen);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.DoesNotContain("새 글", first);
+        }
+    }
+
+    [Fact]
     public async Task 제목의_HTML_은_글자로_적고_넥슨의_주소만_새_창으로_연다()
     {
         var response = await client.PostAsync("/fragments/news", JsonContent.Create(JsonDocument.Parse(Body(
