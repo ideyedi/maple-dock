@@ -36,7 +36,7 @@ export function moveDaily(from, to) {
 /** 다음 레벨까지 걸리는 날. */
 export const daysText = (left, daily) => Number(daily) > 0 ? `약 ${Math.ceil(left / Number(daily)).toLocaleString("en-US")}일` : "";
 
-/** 적은 것은 picks 에도 두어, 저장하지 못해도 다시 그릴 때 이어진다. labelOf 는 지금의 이름표다. */
+/** 저장하지 못한 것만 picks 에 두어 다시 그릴 때 잇는다. 늘 두면 다른 창에서 고친 것을 옛것으로 덮는다. labelOf 는 지금의 이름표다. */
 export function watchSymbols(content, picks, labelOf) {
     for (const input of content.querySelectorAll("[data-daily]")) {
         const kind = input.dataset.daily, guide = input.nextElementSibling;
@@ -48,8 +48,8 @@ export function watchSymbols(content, picks, labelOf) {
         input.value = String({ ...dailyOf(labelOf()), ...picks.daily }[kind] ?? "");
         input.addEventListener("input", () => {
             show();
-            picks.daily = { ...picks.daily, [kind]: input.value };
-            save(labelOf(), { ...dailyOf(labelOf()), ...picks.daily });
+            const daily = { ...picks.daily, [kind]: input.value };
+            picks.daily = save(labelOf(), { ...dailyOf(labelOf()), ...daily }) ? undefined : daily;
         });
         show();
     }
