@@ -51,13 +51,14 @@ internal sealed record ChartScale(double Lowest, double Span, string? Top, strin
         return Between(DailyGrowth.Height(lowest)!.Value, DailyGrowth.Height(highest)!.Value, GrowthText.Of(lowest), GrowthText.Of(highest));
     }
 
-    /// <summary>막대라 아래는 늘 0 이다. 조금씩만 오른 기간의 막대가 부풀지 않게 위는 1% 보다 낮추지 않고, 그때는 최고가 아니라 눈금이다.</summary>
+    /// <summary>막대라 아래는 늘 0 이다. 조금씩만 오른 기간의 막대가 부풀지 않게 위는 1% 보다 낮추지 않는다. 그때와 기간 앞의 날이 든 평균이 더 높은 때는 최고가 아니라 눈금이다.</summary>
     /// <param name="growth">하루 이상.</param>
     public static ChartScale Daily(IReadOnlyList<DailyGrowth> growth)
     {
         const double least = 0.01;
-        var highest = growth.Max(item => Math.Max(item.Levels, item.WeeklyAverage ?? 0));
-        return highest < least ? new(0, least, GrowthText.Signed(least), "0%") : new(0, highest, $"최고 {GrowthText.Signed(highest)}", "0%");
+        var highest = Math.Max(growth.Max(item => Math.Max(item.Levels, item.WeeklyAverage ?? 0)), least);
+        var text = GrowthText.Signed(highest);
+        return new(0, highest, text == GrowthText.Signed(growth.Max(item => item.Levels)) ? $"최고 {text}" : text, "0%");
     }
 
     private static ChartScale Between(double lowest, double highest, string low, string high) =>

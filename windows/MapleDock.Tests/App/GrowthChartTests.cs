@@ -52,6 +52,9 @@ public class GrowthChartTests : StoreTests
         Assert.Equal((285.5, 0.002, "최고 Lv.285 50.2%", "최저 Lv.285 50.0%"), (lowest, Math.Round(span, 9), top, bottom));
         Assert.Equal(new ChartScale(0, 0.12, "최고 +12.0%", "0%"), ChartScale.Daily([new(First, 0.12, null), new(First.AddDays(1), -0.5, 0.1)]));
         Assert.Equal(new ChartScale(0, 0.01, "+1.0%", "0%"), ChartScale.Daily([new(First, 0.002, null)]));
+        // 기간 앞의 날이 든 평균이 더 높으면 위는 그 기간의 최고가 아니다.
+        Assert.Equal(new ChartScale(0, 0.4, "+40.0%", "0%"), ChartScale.Daily([new(First, 0.01, 0.4), new(First.AddDays(1), 0.02, 0.3)]));
+        Assert.Equal("최고 +1.0%", ChartScale.Daily([new(First, 0.01, 0.010000000000000002)]).Top);
     }
 
     [AvaloniaFact]
@@ -143,6 +146,13 @@ public class GrowthChartTests : StoreTests
         Assert.Empty(Buttons());
         window.MouseMove(new Point(2, 2));
         Assert.Equal(latest, Lines());
+
+        // 손가락은 떼면 가리키는 것이 없다.
+        Tap(level, 3 / 19.0);
+        Assert.Equal(last.AddDays(-16), Assert.Single(Buttons()).Tag);
+        Tap(level, 3 / 19.0);
+        Assert.Empty(Buttons());
+        Assert.Equal(latest, Lines());
         Assert.Empty(server.Requests);
         window.Close();
 
@@ -151,6 +161,8 @@ public class GrowthChartTests : StoreTests
             window.MouseDown(Place(chart, at), MouseButton.Left);
             window.MouseUp(Place(chart, at), MouseButton.Left);
         }
+
+        void Tap(Control chart, double at) => window.TouchEnd(window.TouchBegin(Place(chart, at)), Place(chart, at));
 
         void Press(PhysicalKey key) => window.KeyPressQwerty(key, RawInputModifiers.None);
     }

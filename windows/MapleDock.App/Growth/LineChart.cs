@@ -101,6 +101,8 @@ public sealed class GrowthChartCanvas : Canvas
         if (e.InitialPressMouseButton != MouseButton.Left || !new Rect(Bounds.Size).Contains(e.GetPosition(this))) return;
         Focus();
         Pick?.Press(PlaceOf(e));
+        // 손가락은 떼면 가리키는 것이 없다.
+        if (e.Pointer.Type != PointerType.Mouse) Pick?.Point(null);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

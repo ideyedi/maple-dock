@@ -122,7 +122,8 @@ function watchCharts(content) {
     content.addEventListener("keydown", event => {
         const chart = chartOf(event);
         if (!chart || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-        const days = daysIn(content, chart), at = days.indexOf(pickedIn(content, chart) ?? days.at(-1));
+        // 가리켰거나 방금 놓은 날도 줄에 적힌 그날에서 옮긴다.
+        const days = daysIn(content, chart), at = Number(chart.ariaValueNow);
         const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: days.length - 1 }[event.key];
         if (to === undefined) return;
         event.preventDefault();
