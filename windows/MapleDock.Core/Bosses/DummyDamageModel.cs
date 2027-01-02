@@ -1,3 +1,4 @@
+using System.Globalization;
 using MapleDock.Core.Models;
 
 namespace MapleDock.Core.Bosses;
@@ -18,6 +19,19 @@ public sealed class DummyDamageModel(DummyDamage record)
     /// <param name="power">지금 전투력.</param>
     public string LineText(GameDate measuredOn, long? power, GameDate today) =>
         $"내 허수딜 {Label(record.At(power))} · {DayText(measuredOn, today)} 측정";
+
+    /// <summary>"지난번(12월 28일)보다 +12.4%, 전투력은 +5.1%". 시간이 다르면 극딜의 비중이 달라 견주지 않는다.</summary>
+    /// <param name="before">바로 앞에 잰 것.</param>
+    public string ChangeSince(DummyDamage before, GameDate measuredOn, GameDate today)
+    {
+        var last = $"지난번({DayText(measuredOn, today)})";
+        if (before.Seconds != record.Seconds) return $"{last}과는 측정 시간이 달라 견줄 수 없습니다.";
+        var power = before.State?.Power is { } then && record.State?.Power is { } now ? $", 전투력은 {ChangeText(now, then)}" : "";
+        return $"{last}보다 {ChangeText(record.PerSecond, before.PerSecond)}{power}";
+    }
+
+    /// <summary>"+12.4%", "-3.0%". 반올림해 0 이면 부호가 없다.</summary>
+    private static string ChangeText(double now, double then) => ((now / then - 1) * 100).ToString("+#,0.0;-#,0.0;0.0", CultureInfo.InvariantCulture) + "%";
 
     /// <summary>"12월 28일". 올해가 아니면 해도 적는다. 웹의 dummy-damage.js 와 같다.</summary>
     public static string DayText(GameDate measuredOn, GameDate today) =>

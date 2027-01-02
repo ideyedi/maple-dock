@@ -47,6 +47,19 @@ public sealed class DummyDamageTests(WebApplicationFactory<Program> factory) : F
         Assert.DoesNotMatch(InlineCode, text);
     }
 
+    /// <summary>앞의 기록이 깨졌어도 적은 것은 셈한다.</summary>
+    [Theory]
+    [InlineData("""{"damage":"10조","time":"120초","date":"2025-12-28","state":{"power":8000000}}""", "지난번(2025년 12월 28일)보다 +20.0%, 전투력은 +25.0%")]
+    [InlineData("""{"damage":"10조","time":"2분","date":"2025-12-28"}""", "지난번(2025년 12월 28일)보다 +20.0%")]
+    [InlineData("""{"damage":"10조","time":"3분","date":"2025-12-28"}""", "지난번(2025년 12월 28일)과는 측정 시간이 달라 견줄 수 없습니다.")]
+    [InlineData("null", null), InlineData("3", null), InlineData("[]", null), InlineData("{}", null), InlineData("""{"damage":"10조","time":"2분","date":"어제"}""", null), InlineData("""{"damage":"10조","time":"2분","date":"2025-12-28","state":{"power":-1}}""", null)]
+    public async Task 바로_앞의_기록과_견준다(string before, string? expected)
+    {
+        var (response, text) = await Draw($$"""{"damage":"12조","time":"2분","state":{{State}},"before":{{before}}}""");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(["12조 · 2분", "노도핑 DPS", "1,000억", .. expected is null ? Array.Empty<string>() : [expected]], Lines(text));
+    }
+
     /// <summary>받은 스탯은 셈에 쓰는 것만 돌려주어 기록과 함께 두게 한다. 그대로 돌려보내면 같은 값이다.</summary>
     [Fact]
     public async Task 스탯은_쓰는_것만_풀어_돌려준다()

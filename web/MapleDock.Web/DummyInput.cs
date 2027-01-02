@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MapleDock.Core.Bosses;
@@ -21,6 +22,9 @@ public sealed class DummyInput
     /// <summary>저장할 때 서버가 풀어 준 스탯. 브라우저는 뜻을 모른 채 두었다 돌려준다.</summary>
     public DummyState? State { get; init; }
 
+    /// <summary>저장한 기록을 다시 그릴 때만 오는 바로 앞의 기록. 깨졌어도 적은 것은 셈해야 해 따로 읽는다.</summary>
+    public JsonElement? Before { get; init; }
+
     /// <summary>받아 둔 스탯의 응답.</summary>
     public JsonElement? Stat { get; init; }
 
@@ -43,6 +47,21 @@ public sealed class DummyInput
             : Fragments.DecodeReadable(CharacterResource.Stat, Stat, "stat", []) is { } stat ? DummyState.From(stat, Fragments.DecodeReadable(CharacterResource.ItemEquipment, Gear, "item-equipment", []))
             : new DummyState(null, null, null);
         return State?.Fill(received?.Damage?.AttackPercent) ?? received;
+    }
+
+    /// <summary>바로 앞의 기록과 견준 한 줄. 앞의 것이 없거나 읽지 못하면 null.</summary>
+    public string? ChangeText(DummyDamage now)
+    {
+        try
+        {
+            return Before is { } json && Read(JsonMarshal.GetRawUtf8Value(json)) is var before && GameDate.Parse(before.Date ?? "") is { } day && before.Record(before.ReadState()) is { } last
+                ? new DummyDamageModel(now).ChangeSince(last, day, GameDate.Containing(DateTimeOffset.UtcNow))
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>적은 것이 모두 읽혔을 때만 있다.</summary>

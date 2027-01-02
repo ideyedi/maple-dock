@@ -1,7 +1,7 @@
 // 허수딜 기록 화면. 적은 것을 읽고 셈하는 것은 서버(DummyResult.razor)가 한다. 서버에는 적은 것과 스탯, 장비만 보내고 누구의 것인지는 보내지 않는다.
 import { addressOf, responseOf } from "./character.js";
 import { arrange } from "./choices.js";
-import { dummyOf, saveDummy, STORED } from "./dummies.js";
+import { beforeOf, dummyOf, saveDummy, STORED } from "./dummies.js";
 import { render } from "./fragments.js";
 import { renew } from "./library.js";
 import { fetchNexon, isNewer, isRecent, isUsable, koreanDay, messageOf } from "./nexon.js";
@@ -32,7 +32,7 @@ let chosen;
 let followed;
 /** 칸을 채운 기록. 다른 창에서 바꿨는지 견준다. */
 let filledWith;
-/** 마지막으로 지운 기록 { label, record }. */
+/** 마지막으로 지운 기록 { label, record, before }. before 는 바로 앞의 것이다. */
 let removed;
 /** 받지 못한 까닭을 붙인 상태 줄(text)과, 받지 못한 것의 이름(name), 나중에 받으면 그 대신 남길 글(kept). */
 let lacked;
@@ -112,6 +112,21 @@ function measured({ label }, { damage, time }) {
     return record?.state && record.damage === damage && record.time === time ? record : undefined;
 }
 
+const isSameEntry = (record, { damage, time }) => record?.damage === damage && record?.time === time;
+
+/** entry 를 저장하면 그 앞의 것. 같은 측정이면 그대로 두고, 같은 날 다시 저장한 것은 고쳐 적은 것으로 본다. 데스크톱의 SavedDummy.PreviousFor 와 같다. */
+function previousFor({ label }, entry) {
+    const record = dummyOf(label);
+    if (!record) return removed?.label === label && isSameEntry(removed.record, entry) ? removed.before : undefined;
+    return isSameEntry(record, entry) || record.date === koreanDay(new Date()) ? beforeOf(label) : record;
+}
+
+/** 저장한 그대로일 때 결과에서 견줄 앞의 기록. 잰 때의 전투력이 없으면 지금 것과 견주지 않게 뺀다. */
+function comparedWith({ label }, entry) {
+    const record = dummyOf(label), before = isSameEntry(record, entry) ? beforeOf(label) : undefined;
+    return before && !record.state ? { ...before, state: undefined } : before;
+}
+
 /** 공격력%까지 풀려 있어 응답을 다시 보내지 않아도 되는 스탯. */
 const isWhole = state => Boolean(state?.damage?.attackPercent);
 
@@ -121,7 +136,7 @@ async function draw(character, entry, signal, isNew = false) {
     const [stat, gear] = [STAT, GEAR].map(name => isNew && !isRecent(responses[name]?.time) ? undefined : responses[name]);
     const isSame = solved && solved.stat === stat && solved.gear === gear && JSON.stringify(solved.base) === JSON.stringify(base);
     const state = isSame ? solved.state : base, needsResponses = !isWhole(state);
-    const parts = [JSON.stringify({ ...entry, potions: readPotions(), state }).slice(1, -1)];
+    const parts = [JSON.stringify({ ...entry, potions: readPotions(), state, before: comparedWith(character, entry) }).slice(1, -1)];
     // 장비는 스탯이 있어야 풀린다.
     if (stat && needsResponses) parts.push(`"${STAT}":${stat.body}`, ...gear ? [`"${GEAR}":${gear.body}`] : []);
     const content = await render("dummy-damage", `{${parts}}`, signal);
@@ -270,7 +285,7 @@ const save = () => work(status, async (character, signal) => {
     const failure = await receive(character, content.lacking, signal);
     if (content.lacking.length > 0) content = await draw(character, entry, signal, !kept);
     const record = { ...entry, date: kept?.date ?? koreanDay(new Date()), state: content.state };
-    const isSaved = saveDummy(character.label, record);
+    const isSaved = saveDummy(character.label, record, previousFor(character, entry));
     if (isSaved) removed = undefined;
     // 그사이 다른 캐릭터를 골랐으면 그 화면을 둔다.
     if (character.label !== chosen.label) return;
@@ -290,11 +305,11 @@ const save = () => work(status, async (character, signal) => {
 
 /** 칸에 적힌 것과 지운 기록을 남겨, 잘못 눌렀으면 다시 저장할 수 있다. */
 function remove() {
-    const record = dummyOf(chosen.label);
+    const record = dummyOf(chosen.label), before = beforeOf(chosen.label);
     const isRemoved = saveDummy(chosen.label, undefined);
     status.textContent = isRemoved ? "기록을 지웠습니다." : "브라우저가 저장을 막아 지우지 못했습니다.";
     if (!isRemoved) return;
-    removed = { label: chosen.label, record };
+    removed = { label: chosen.label, record, before };
     filledWith = undefined;
     showSaved();
     saveButton.focus();

@@ -67,6 +67,7 @@ public sealed partial class SnapshotStore : IDisposable
         AddColumnIfMissing("potential_try", "result", "TEXT");
         database.Execute(PendingTable);
         database.Execute(DummyTable);
+        database.Execute(PreviousDummyTable);
         database.Execute(SymbolDailyTable);
     }
 
