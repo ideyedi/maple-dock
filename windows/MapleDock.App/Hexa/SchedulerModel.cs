@@ -83,6 +83,10 @@ internal sealed partial class SchedulerCell(SchedulerEntry entry, SchedulerEntry
 
     [ObservableProperty]
     public partial bool IsShown { get; set; }
+
+    /// <summary>개요의 다음 목표 보스에서 보러 온 보스.</summary>
+    [ObservableProperty]
+    public partial bool IsSought { get; set; }
 }
 
 internal sealed partial class SchedulerSectionModel : ObservableObject
@@ -153,12 +157,18 @@ internal sealed partial class SchedulerModel : ObservableObject
     /// <summary>거르기 전의 묶음.</summary>
     private IReadOnlyList<SchedulerSectionModel> sections = [];
 
+    /// <summary>보스를 보러 왔을 때 이번만 쓰는 거르기. 풀지 않은 것은 null 이고 저장한 값을 쓴다.</summary>
+    private (BossFilter? Filter, bool? RegisteredOnly) loosened;
+    private bool isSeeking;
+    private Boss? sought;
+
     public bool RegisteredOnly
     {
-        get => settings.RegisteredOnly;
+        get => loosened.RegisteredOnly ?? settings.RegisteredOnly;
         set
         {
-            if (value == settings.RegisteredOnly) return;
+            if (value == RegisteredOnly) return;
+            Forget();
             settings.RegisteredOnly = value;
             settings.Save();
             OnPropertyChanged();
@@ -182,7 +192,7 @@ internal sealed partial class SchedulerModel : ObservableObject
     public bool CanPickRegistered => !ShowsTable || HasContents;
 
     /// <summary>지금 거르는 것. 저장한 필터를 이 캐릭터에서 쓸 수 없으면 전체로 보이고, 저장한 값은 그대로 둔다.</summary>
-    public BossFilter BossFilter => Filters.Any(item => item.Filter == settings.BossFilter) ? settings.BossFilter : BossFilter.All;
+    public BossFilter BossFilter => loosened.Filter ?? (Filters.Any(item => item.Filter == settings.BossFilter) ? settings.BossFilter : BossFilter.All);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasCrystalSummary))]
@@ -198,8 +208,40 @@ internal sealed partial class SchedulerModel : ObservableObject
     [ObservableProperty]
     public partial bool IsHelpOpen { get; set; }
 
-    /// <summary>주간 보스에서 열었다. 화면이 보스로 내려간 뒤 지운다.</summary>
+    /// <summary>개요나 주간 보스에서 열었다. 화면이 보스로 내려간 뒤 지운다.</summary>
     internal bool IsToBosses { get; set; }
+
+    /// <summary>보스를 보러 왔다. 그 보스를 가리는 거르기는 이번만 풀고 저장한 값은 그대로 둔다.</summary>
+    /// <param name="boss">개요의 다음 목표 보스. 주간 보스에서 왔으면 null.</param>
+    internal void Seek(Boss? boss)
+    {
+        (isSeeking, sought, loosened, IsToBosses) = (true, boss, default, true);
+        Filter();
+        OnPropertyChanged(nameof(RegisteredOnly));
+    }
+
+    /// <summary>탭을 떠났다. 골라 둔 거르기로 돌아간다.</summary>
+    internal void StopSeeking()
+    {
+        if (!isSeeking) return;
+        Forget();
+        Filter();
+        OnPropertyChanged(nameof(RegisteredOnly));
+    }
+
+    private void Forget() => (isSeeking, sought, loosened) = (false, null, default);
+
+    /// <summary>보러 온 보스를 가리는 것만 푼다. 목표 보스가 없으면 훑으러 온 것이라, 끝낸 것만 보일 때만 푼다.</summary>
+    private void Loosen(HashSet<SchedulerEntry> remaining)
+    {
+        if (!isSeeking) return;
+        var target = sections.Single(section => section.ShowsBossFilters).Cells.FirstOrDefault(IsSought);
+        if (target is null ? BossFilter == BossFilter.Completed : !IsWanted(target, remaining)) loosened.Filter = BossFilter.All;
+        // 푼 것은 그대로 둔다. 물약을 바꿔 목표가 "해볼 만"에 들어도 보던 목록이 바뀌지 않는다.
+        if (target is { Entry.IsRegistered: false } && RegisteredOnly) loosened.RegisteredOnly = false;
+    }
+
+    private bool IsSought(SchedulerCell cell) => sought?.Is(cell.Entry.Name, cell.Entry.Difficulty) == true;
 
     /// <param name="cut">보스컷에 쓰는 스탯. 스탯을 받지 않았으면 null 이고 보스컷을 보이지 않는다.</param>
     /// <param name="settings">고른 필터를 두는 곳. 캐릭터를 옮기거나 앱을 다시 켜도 이어진다.</param>
@@ -259,20 +301,25 @@ internal sealed partial class SchedulerModel : ObservableObject
     [RelayCommand]
     private void SelectBossFilter(BossFilter filter)
     {
+        var wasRegisteredOnly = RegisteredOnly;
+        Forget();
         settings.BossFilter = filter;
         settings.Save();
         Filter();
+        if (RegisteredOnly != wasRegisteredOnly) OnPropertyChanged(nameof(RegisteredOnly));
     }
 
     private void Filter()
     {
         var remaining = scheduler.RemainingBosses().ToHashSet();
+        Loosen(remaining);
         foreach (var section in sections)
         {
             if (section.ShowsBossFilters)
             {
+                foreach (var cell in section.Cells) cell.IsSought = IsSought(cell);
                 section.BossFilters = [.. Filters.Select(item => new BossFilterTab(item.Filter, item.Title, item.Filter == BossFilter))];
-                section.Show(cell => IsRegisteredEnough(cell) && IsWantedBoss(cell), ShowsTable ? null : scheduler.WeeklyBossClearCount, ShowsTable ? null : scheduler.WeeklyBossClearLimitCount);
+                section.Show(cell => IsRegisteredEnough(cell) && IsWanted(cell, remaining), ShowsTable ? null : scheduler.WeeklyBossClearCount, ShowsTable ? null : scheduler.WeeklyBossClearLimitCount);
             }
             else section.Show(IsRegisteredEnough);
         }
@@ -282,18 +329,18 @@ internal sealed partial class SchedulerModel : ObservableObject
         IsEmpty = shown.Count == 0;
 
         bool IsRegisteredEnough(SchedulerCell cell) => IsCutOnly || !RegisteredOnly || cell.Entry.IsRegistered;
-
-        bool IsWantedBoss(SchedulerCell cell) => BossFilter switch
-        {
-            BossFilter.Completed => cell.Entry.IsComplete,
-            BossFilter.Weekly => cell.Entry.Cycle == "bossWeekly",
-            BossFilter.Monthly => cell.Entry.Cycle == "bossMonthly",
-            BossFilter.Daily => cell.Entry.Cycle == "bossDaily",
-            BossFilter.Remaining => remaining.Contains(cell.Entry),
-            BossFilter.WorthTrying => remaining.Contains(cell.Entry) && cell.Row.Cut is { IsWorthTrying: true },
-            _ => true,
-        };
     }
+
+    private bool IsWanted(SchedulerCell cell, HashSet<SchedulerEntry> remaining) => BossFilter switch
+    {
+        BossFilter.Completed => cell.Entry.IsComplete,
+        BossFilter.Weekly => cell.Entry.Cycle == "bossWeekly",
+        BossFilter.Monthly => cell.Entry.Cycle == "bossMonthly",
+        BossFilter.Daily => cell.Entry.Cycle == "bossDaily",
+        BossFilter.Remaining => remaining.Contains(cell.Entry),
+        BossFilter.WorthTrying => remaining.Contains(cell.Entry) && cell.Row.Cut is { IsWorthTrying: true },
+        _ => true,
+    };
 
     private static SchedulerSectionModel Section(string title, IReadOnlyList<SchedulerEntry> entries) => new() { Title = title, Cells = Cells(entries, null) };
 

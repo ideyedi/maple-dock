@@ -10,6 +10,7 @@ using MapleDock.App.Equipment;
 using MapleDock.App.Growth;
 using MapleDock.App.Hexa;
 using MapleDock.App.Overview;
+using MapleDock.App.Settings;
 using MapleDock.App.Shared;
 using MapleDock.App.Skills;
 using MapleDock.Core.Bosses;
@@ -355,6 +356,38 @@ public class CharacterModelTests : StoreTests
         // 점검은 표의 보스를 등록한 보스로 세지 않는다.
         await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
         Assert.DoesNotContain(Diagnostics(model), title => title.Contains("주간 보스", StringComparison.Ordinal));
+    }
+
+    /// <summary>목표 보스는 아직 잡지 못하는 것이라 "완료"나 "해볼 만"에서는 늘 가려진다.</summary>
+    [AvaloniaTheory]
+    [InlineData(BossFilter.Completed), InlineData(BossFilter.WorthTrying)]
+    public async Task 보스컷_보기를_누르면_목표_보스가_이번만_보인다(BossFilter filter)
+    {
+        var store = Open();
+        var bosses = string.Join(",", BossTable.Current.Bosses.Select(boss => $$"""{"content_name":"{{boss.Name}}","difficulty":"{{boss.Difficulty}}","cycle":"bossWeekly","registration_flag":"false"}"""));
+        var app = new TestApp(store, new MemoryKeyStore("dummy"), Replying(name => name == "character-state" ? (200, $$"""{"boss_contents":[{{bosses}}],"weekly_boss_clear_count":1,"weekly_boss_clear_limit_count":12}""") : null));
+        await app.Access.LoadAsync();
+        var settings = new AppSettings { BossFilter = filter, RegisteredOnly = true };
+        var model = new CharacterModel("a", app.Access, store) { Settings = settings };
+        await model.OpenAsync();
+        var overview = Assert.IsType<OverviewModel>(model.PageContent);
+        await model.ShowBossesCommand.ExecuteAsync(overview.NextBoss!.Boss);
+        var shown = Assert.IsType<SchedulerModel>(model.PageContent);
+        var target = shown.Sections[^1].Cells.Single(cell => cell.IsSought);
+        Assert.Equal((overview.NextBoss.Name, true), ($"{target.Row.FullName} {target.Row.Difficulty}", target.IsShown));
+        Assert.Equal((BossFilter.All, false), (shown.BossFilter, shown.RegisteredOnly));
+        Assert.Equal((filter, true), (settings.BossFilter, settings.RegisteredOnly));
+
+        // 탭을 떠나면 골라 둔 거르기로 돌아간다.
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+        Assert.Same(shown, model.PageContent);
+        Assert.Equal((filter, true, false), (shown.BossFilter, shown.RegisteredOnly, target.IsSought || target.IsShown));
+
+        // 주간 보스에서 열면 "완료"만 푼다.
+        await model.SelectPageCommand.ExecuteAsync(CharacterPage.Overview);
+        await model.ShowBossesCommand.ExecuteAsync(null);
+        Assert.Equal((filter == BossFilter.Completed ? BossFilter.All : filter, true), (((SchedulerModel)model.PageContent).BossFilter, shown.RegisteredOnly));
     }
 
     /// <summary>저장된 빈 일정을 읽은 것만으로는 그만두지 않는다. 다시 받아도 비었을 때 그만둔다.</summary>

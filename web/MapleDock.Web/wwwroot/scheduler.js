@@ -18,6 +18,17 @@ export function arrange(entries, { filter, registeredOnly }, fixed = {}) {
     return { shown, done: fixed.done ?? shown.filter(entry => entry.isDone).length, total: fixed.total ?? shown.filter(entry => !entry.isUnknown).length };
 }
 
+/** 개요나 주간 보스에서 보스를 보러 왔다. title 은 목표 보스의 이름과 난이도고, loosened 는 이번만 쓰는 거르기다. 탭을 다시 열거나 거르기를 누르면 잊고 골라 둔 것으로 돌아간다. */
+let sought;
+export const seek = title => { sought = { title }; };
+export const stopSeeking = () => { sought = undefined; };
+
+/** 보러 온 보스를 가리는 것만 푼다. 목표 보스가 없으면 훑으러 온 것이라, 끝낸 것만 보일 때만 푼다. */
+export function loosen({ filter, registeredOnly }, target) {
+    if (!target) return { ...filter === "done" && { filter: "all" } };
+    return { ...!FILTERS[filter](target) && { filter: "all" }, ...registeredOnly && !target.isRegistered && { registeredOnly: false } };
+}
+
 /** 받은 적이 없으면(undefined) 거짓이다. */
 export const isToday = (time, now = new Date()) => time !== undefined && koreanDay(time) === koreanDay(now);
 
@@ -114,8 +125,14 @@ export function saveFilter(change) {
 /** 물약을 켜거나 끈다. */
 export const togglePotion = (ids, id, potions) => fitPotions(ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id], potions);
 
-/** 보스의 제목으로 내린다. 보스가 없는 일정이면 그대로 둔다. */
-export function showBosses(schedule) {
+/** 보스의 제목으로 내린다. isSeeking 이면 목표 보스의 칸으로 바로 간다. 보스가 없는 일정이면 그대로 둔다. */
+export function showBosses(schedule, isSeeking) {
+    const target = isSeeking && schedule.querySelector(".sought .tip");
+    if (target) {
+        target.scrollIntoView({ block: "center" });
+        target.focus({ preventScroll: true });
+        return;
+    }
     const bosses = schedule.querySelector(".bosses");
     bosses?.scrollIntoView();
     bosses?.querySelector("h3").focus({ preventScroll: true });
@@ -132,12 +149,17 @@ export function watchSchedule(schedule, previous, redraw) {
 
     function update() {
         const saved = readFilter();
-        if (registered) registered.checked = saved.registeredOnly;
         // 스탯이 없으면 "해볼 만"이 없다. 저장한 것은 두어 다른 캐릭터에서 그대로 쓴다.
-        const filter = buttons.some(button => button.dataset.filter === saved.filter) ? saved.filter : "all";
+        const picked = { filter: buttons.some(button => button.dataset.filter === saved.filter) ? saved.filter : "all", registeredOnly: Boolean(registered) && saved.registeredOnly };
+        const cells = sections.find(({ section }) => section === bosses)?.entries ?? [], target = sought && cells.find(({ title }) => title === sought.title);
+        // 푼 것은 그대로 둔다. 물약을 바꿔 목표가 "해볼 만"에 들어도 보던 목록이 바뀌지 않는다.
+        if (sought) sought.loosened = { ...loosen(picked, target), ...sought.loosened };
+        for (const entry of cells) entry.item.classList.toggle("sought", entry === target);
+        const { filter, registeredOnly } = { ...picked, ...sought?.loosened };
+        if (registered) registered.checked = registeredOnly;
         for (const button of buttons) button.ariaPressed = button.dataset.filter === filter;
         for (const { section, fixed, entries } of sections) {
-            const { shown, done, total } = arrange(entries, { filter: section === bosses ? filter : "all", registeredOnly: registered?.checked }, fixed);
+            const { shown, done, total } = arrange(entries, { filter: section === bosses ? filter : "all", registeredOnly }, fixed);
             for (const entry of entries) entry.item.hidden = !shown.includes(entry);
             section.querySelector(".entries").hidden = shown.length === 0;
             // 보스는 버튼이 있어 비어도 묶음을 둔다.
@@ -165,6 +187,7 @@ export function watchSchedule(schedule, previous, redraw) {
     if (help) help.open = previous?.querySelector(".cut-help details")?.open ?? false;
 
     registered?.addEventListener("change", () => {
+        stopSeeking();
         saveFilter({ registeredOnly: registered.checked });
         update();
     });
@@ -187,6 +210,7 @@ export function watchSchedule(schedule, previous, redraw) {
         const button = event.target.closest("button");
         if (!button) return;
         if ("filter" in button.dataset) {
+            stopSeeking();
             saveFilter({ filter: button.dataset.filter });
             update();
         } else if (button === fold) {
@@ -295,6 +319,7 @@ function numbersOf({ done, total }) {
 
 const entryOf = item => ({
     item,
+    title: item.dataset.title,
     cycle: item.dataset.cycle,
     isRegistered: "registered" in item.dataset,
     isDone: "done" in item.dataset,

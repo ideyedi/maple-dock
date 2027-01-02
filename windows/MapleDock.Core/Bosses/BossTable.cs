@@ -36,6 +36,9 @@ public sealed record Boss(
     int Clears = 0, double Pace = 1, BossCaution Caution = BossCaution.None)
 {
     public double Hp => Phases.Sum(phase => phase.Hp);
+
+    /// <summary>스케줄러 응답의 이름과 난이도가 이 보스인가. 난이도의 대소문자는 가리지 않는다.</summary>
+    public bool Is(string name, string? difficulty) => Name == name && string.Equals(Difficulty, difficulty, StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>앱에 넣어 둔 보스 표. 패치로 값이 바뀌면 틀리므로 언제의 값인지 함께 보인다.</summary>
@@ -68,8 +71,7 @@ public sealed record BossTable(DateOnly Date, int Minutes, IReadOnlyList<Boss> B
         : null;
 
     /// <summary>표에 없는 보스는 null. 모르는 것을 0 으로 보이지 않는다.</summary>
-    public Boss? Find(string name, string? difficulty) => Bosses.FirstOrDefault(boss =>
-        boss.Name == name && string.Equals(boss.Difficulty, difficulty, StringComparison.OrdinalIgnoreCase));
+    public Boss? Find(string name, string? difficulty) => Bosses.FirstOrDefault(boss => boss.Is(name, difficulty));
 
     private static BossTable Load()
     {

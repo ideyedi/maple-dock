@@ -77,6 +77,7 @@ public sealed class CompareTests(WebApplicationFactory<Program> factory) : Fragm
         var (_, text) = await Post("overview", Json(body + "}"));
         Assert.Matches("class=\"next-boss panel\" aria-label=\"다음 목표 보스\">", text);
         Assert.Matches("<span class=\"number\">전투력 약 [^<]* 더 필요</span>", text);
+        Assert.Equal(Values(text, "<strong>([^<]* (?:이지|노멀|하드|카오스|익스트림))</strong>"), Values(text, "data-act=\"show-cuts\" data-title=\"([^\"]*)\""));
         Assert.Contains("data-act=\"show-cuts\"", text);
         Assert.DoesNotContain("전투력 약", (await Post("overview", Json(body + ",\"is-past\":true}"))).Text);
         // 보스컷에 나오는 경고는 개요에도 나온다. 받아 둔 어빌리티가 없으면 사냥 세팅은 적지 않는다.

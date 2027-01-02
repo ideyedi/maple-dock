@@ -6,7 +6,7 @@ import { showUrgent, watchKinds } from "./expiration.js";
 import { render } from "./fragments.js";
 import { watchCores } from "./hexa.js";
 import { callNexon, callRoute, fetchNexon, fetchedText, isNewer, isRecent, koreanDay, messageOf, notLoaded, receiveEach, unreadable, updateMinutes } from "./nexon.js";
-import { POTIONS, dueResponses, isToday, readPotions, showBosses, watchSchedule } from "./scheduler.js";
+import { POTIONS, dueResponses, isToday, readPotions, seek, showBosses, stopSeeking, watchSchedule } from "./scheduler.js";
 import { openSkills } from "./skills.js";
 import { UNION, isUnion, trim } from "./union.js";
 
@@ -139,15 +139,17 @@ export function open({ ocid, label, name, level, isAdded }, { page, day, isToBos
     view.isAdded = isAdded;
     select(page in PAGES ? page : view.page);
     focusTab();
-    view.isToBosses = isToBosses;
+    if (isToBosses) view.toBoss = {};
     goToBosses();
 }
 
-/** 주간 보스에서 열었으면 일정이 보이는 대로 한 번 보스로 내린다. 그 전에 다른 탭으로 옮겨 가면 그만둔다. */
+/** 개요나 주간 보스에서 열었으면 일정이 보이는 대로 한 번 그 보스(toBoss 의 title)나 보스의 제목으로 내린다. 그 전에 다른 탭으로 옮겨 가면 그만둔다. */
 function goToBosses() {
-    if (!view.isToBosses || !(view.page in view.drawn)) return;
-    view.isToBosses = false;
-    showBosses(panel(view.page));
+    if (!view.toBoss || !(view.page in view.drawn)) return;
+    seek(view.toBoss.title);
+    view.toBoss = undefined;
+    view.refilter?.();
+    showBosses(panel(view.page), true);
 }
 
 const focusTab = () => tabs.find(tab => tab.dataset.tab === groupOf(view.page)).focus({ preventScroll: true });
@@ -237,7 +239,8 @@ function select(page) {
     view.lastOf[groupOf(page)] = page;
     view.onPage(page, view.day);
     view.error = view.brief = undefined;
-    view.isToBosses = false;
+    view.toBoss = undefined;
+    stopSeeking();
     // 거르기와 물약은 함께 쓴다. 그사이 다른 캐릭터에서 바꿨을 수 있다.
     if (page === "scheduler") view.refilter?.();
     // 지난 하루의 장비에서 바꿨을 수 있다.
@@ -577,6 +580,9 @@ function place(mine, page, content, inputs) {
     if ("urgent" in content.dataset) mine.urgent = Number(content.dataset.urgent);
 }
 
+/** 개요의 다음 목표 보스에서 보러 온 보스의 칸. */
+const SOUGHT = ".boss.sought .tip";
+
 function show(content) {
     const { page } = content.dataset;
     const gear = content.querySelector(".gear");
@@ -600,10 +606,17 @@ function show(content) {
     const scroll = panel(page).querySelector(".scroll"), scrolled = scroll?.scrollTop;
     // 받는 동안 키보드로 읽던 곳이나 누른 버튼, 고르던 칸에 초점을 남긴다.
     const { goal, core } = document.activeElement.dataset;
-    const focused = ["#fetch-union", ".scroll", ".bosses h3", ".owned-fragments input", `[data-goal="${goal}"]`, `[data-core="${CSS.escape(core)}"]`].find(selector => panel(page).querySelector(selector) === document.activeElement);
+    const top = document.activeElement.getBoundingClientRect().top;
+    const focused = ["#fetch-union", ".scroll", ".bosses h3", SOUGHT, ".owned-fragments input", `[data-goal="${goal}"]`, `[data-core="${CSS.escape(core)}"]`].find(selector => panel(page).querySelector(selector) === document.activeElement);
+    // 보이던 일정에는 목표 보스가 없어 보스의 제목으로 갔는데, 새로 받은 일정에는 있다.
+    const isFound = focused === ".bosses h3" && !panel(page).querySelector(SOUGHT) && content.querySelector(SOUGHT);
     panel(page).replaceChildren(content);
     if (focused) panel(page).querySelector(focused)?.focus({ preventScroll: true });
     if (scrolled) panel(page).querySelector(".scroll")?.scrollTo(0, scrolled);
+    // 새 일정은 위의 묶음이 길어지거나 줄어 목표 보스가 밀린다. 휴대폰 폭에서는 칸 대신 문서를 민다.
+    const moved = focused === SOUGHT ? document.activeElement.getBoundingClientRect().top - top : 0;
+    if (moved && document.activeElement.matches(SOUGHT)) for (const box of [panel(page).querySelector(".scroll"), document.scrollingElement]) box.scrollTop += moved;
+    if (isFound) showBosses(content, true);
     watchBanner(content.querySelector(".banner"));
 }
 
@@ -739,7 +752,7 @@ screen.addEventListener("click", event => {
     } else if (button.dataset.act === "show-cuts") {
         select("scheduler");
         focusTab();
-        view.isToBosses = true;
+        view.toBoss = { title: button.dataset.title };
         goToBosses();
     } else if (button.dataset.act === "write-dummy") view.onDummy();
     else if ("summary" in button.dataset) copySummary(button);

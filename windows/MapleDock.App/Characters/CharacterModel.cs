@@ -76,6 +76,8 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private DateTimeOffset scheduleTriedAt;
     /// <summary>일정이 보이는 대로 보스로 내려간다. 그 전에 다른 탭으로 가면 그만둔다.</summary>
     private bool isToBosses;
+    /// <summary>내려갈 보스. null 이면 보스의 제목으로 간다.</summary>
+    private Boss? soughtBoss;
     /// <summary>저절로 받은 일정이 비어 와서 앞날의 것을 저장소에 둔 때.</summary>
     private DateTimeOffset emptyScheduleAt;
     /// <summary>만료까지 남은 날을 센 때.</summary>
@@ -534,7 +536,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     private async Task SelectPage(CharacterPage page)
     {
         if (ActivePage == page) return;
-        if (page != CharacterPage.Scheduler) isToBosses = false;
+        if (page != CharacterPage.Scheduler) StopSeeking();
         Notice = null;
         Recount(DateTimeOffset.UtcNow);
         if (page is CharacterPage.Growth or CharacterPage.History && access.Client is null) await CountRecordsAsync();
@@ -604,14 +606,22 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     }
 
     /// <summary>일정을 보스부터 보이게 연다.</summary>
+    /// <param name="boss">개요의 다음 목표 보스. 그 칸으로 바로 간다. 주간 보스에서 열면 null.</param>
     [RelayCommand]
-    private Task ShowBosses()
+    private Task ShowBosses(Boss? boss)
     {
-        isToBosses = true;
+        (isToBosses, soughtBoss) = (true, boss);
         foreach (var place in Scrolled.Keys.Where(place => place.Page == CharacterPage.Scheduler).ToList()) Scrolled.Remove(place);
-        // 일정을 보다 떠난 캐릭터는 벌써 일정으로 열려 있다.
-        if (ActivePage == CharacterPage.Scheduler && pages.ContainsKey(CharacterPage.Scheduler)) RenewScheduler();
+        // 벌써 일정으로 열려 있거나 받은 것이 그대로면 있던 화면을 그대로 돌려줘 내려가지 않는다.
+        if (pages.ContainsKey(CharacterPage.Scheduler)) RenewScheduler();
         return SelectPageCommand.ExecuteAsync(CharacterPage.Scheduler);
+    }
+
+    /// <summary>일정 탭을 떠나면 보스를 보러 온 것을 잊고, 이번만 푼 거르기를 되돌린다.</summary>
+    private void StopSeeking()
+    {
+        isToBosses = false;
+        if (pages.TryGetValue(CharacterPage.Scheduler, out var kept)) (kept.Content as SchedulerModel)?.StopSeeking();
     }
 
     /// <summary>날이 바뀌었으면 만료까지 남은 날과 탭의 배지를, 보고 있는 기록의 빠진 날을 다시 센다. 넥슨은 부르지 않는다.</summary>
@@ -820,7 +830,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
         // 우리가 끊은 일정은 불러 본 것으로 치지 않는다. 그러지 않으면 돌아와도 15분 동안 옛 일정이 남는다.
         if (fetching.Contains(CharacterPage.Scheduler)) scheduleTriedAt = default;
         Dispose();
-        isToBosses = false;
+        StopSeeking();
         Day = null;
     }
 
@@ -967,12 +977,13 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     {
         if (!pages.TryGetValue(CharacterPage.Scheduler, out var kept) || kept.Content is not SchedulerModel shown || shown.IsCutOnly != IsCutOnly)
         {
-            var opened = new SchedulerModel(scheduler, BossCut(), Settings, Ability?.Value.HuntingText, IsCutOnly) { IsToBosses = isToBosses };
+            var opened = new SchedulerModel(scheduler, BossCut(), Settings, Ability?.Value.HuntingText, IsCutOnly);
+            if (isToBosses) opened.Seek(soughtBoss);
             isToBosses = false;
             return opened;
         }
         shown.Update(scheduler, BossCut(), Ability?.Value.HuntingText);
-        if (isToBosses) shown.IsToBosses = true;
+        if (isToBosses) shown.Seek(soughtBoss);
         isToBosses = false;
         return shown;
     }

@@ -321,6 +321,8 @@ public sealed class SchedulerTests(WebApplicationFactory<Program> factory) : Fra
     [Fact]
     public async Task 일정에_보스가_없어도_보스컷은_보인다()
     {
+        // 개요의 다음 목표 보스는 이름과 난이도로 칸을 찾는다.
+        Assert.Contains("data-title=\"선택받은 세렌 하드\"", await Draw(WithStat("{}")));
         const string reason = "이번 주 보스를 알 수 없어 보스컷만 보입니다";
         var text = await Draw(WithStat("{}"));
         Assert.Equal(BossTable.Current.Bosses.Count, Cells(text).Count);

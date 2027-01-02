@@ -207,6 +207,9 @@
                             </ItemsControl>
                           </StackPanel>
                         </Border>
+                        <!-- 개요의 다음 목표 보스에서 보러 온 보스. -->
+                        <Border x:Name="SoughtMark" BorderBrush="{StaticResource MapleBrush}" BorderThickness="2" CornerRadius="10" IsHitTestVisible="False"
+                                IsVisible="{Binding $parent[ContentPresenter].((hexa:SchedulerCell)Content).IsSought}" />
                         <!-- 칸 전체를 누른다. 칸을 덮어 이름에 올려도 이 설명이 나온다. -->
                         <shared:TipButton ToolTip.Tip="{Binding Cut.Tip}" IsVisible="{Binding Cut, Converter={x:Static ObjectConverters.IsNotNull}}"
                                           HorizontalAlignment="Stretch" VerticalAlignment="Stretch">

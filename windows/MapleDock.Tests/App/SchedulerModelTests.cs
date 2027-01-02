@@ -953,6 +953,77 @@ public class SchedulerModelTests
         double Top() => Title().TranslatePoint(default, window)!.Value.Y;
     }
 
+    [Fact]
+    public void 목표_보스를_가리는_거르기만_이번에_풀고_누르면_저장한_값으로_돌아간다()
+    {
+        var settings = new AppSettings { BossFilter = BossFilter.Weekly, RegisteredOnly = true };
+        var model = new SchedulerModel(Bosses with { Boss = [Boss("루시드"), Boss("스우") with { IsRegistered = false }, Boss("진 힐라") with { IsComplete = true }] }, Cut(State), settings);
+        // 이미 보이면 건드리지 않는다.
+        model.Seek(Target("루시드"));
+        Assert.Equal((BossFilter.Weekly, true, "루시드"), (model.BossFilter, model.RegisteredOnly, Sought()));
+        model.Seek(Target("스우"));
+        Assert.Equal((BossFilter.Weekly, false, "스우"), (model.BossFilter, model.RegisteredOnly, Sought()));
+        // 거르기를 누르면 등록한 것만 보기도 저장한 값으로 돌아간다.
+        var changed = new List<string?>();
+        model.PropertyChanged += (_, change) => changed.Add(change.PropertyName);
+        model.SelectBossFilterCommand.Execute(BossFilter.Completed);
+        Assert.Equal((BossFilter.Completed, true, null), (model.BossFilter, model.RegisteredOnly, Sought()));
+        Assert.Contains(nameof(SchedulerModel.RegisteredOnly), changed);
+
+        model.Seek(Target("루시드"));
+        Assert.Equal((BossFilter.All, true, "루시드"), (model.BossFilter, model.RegisteredOnly, Sought()));
+        // 새로 받아도 푼 채로 남고, 저장한 값은 그대로다.
+        model.Update(Bosses, Cut(Dosed));
+        Assert.Equal((BossFilter.All, "루시드", BossFilter.Completed), (model.BossFilter, Sought(), settings.BossFilter));
+        model.Seek(Target("스우"));
+        model.RegisteredOnly = false;
+        Assert.Equal((BossFilter.Completed, false, null), (model.BossFilter, settings.RegisteredOnly, Sought()));
+
+        string? Sought() => model.Sections.Single().Cells.SingleOrDefault(cell => cell.IsSought) is { IsShown: true } cell ? cell.Entry.Name : null;
+    }
+
+    [AvaloniaFact]
+    public void 목표_보스의_칸으로_바로_내려가고_새로_받아도_초점이_남는다()
+    {
+        var table = BossTable.Fill(Bosses) with { Daily = [.. Enumerable.Range(0, 60).Select(index => Entry($"시험 {index}", isRegistered: true))] };
+        var model = new SchedulerModel(table, Cut(State), new AppSettings { BossFilter = BossFilter.Completed });
+        model.Seek(Target("선택받은 세렌"));
+        var window = new Window { Width = 600, Height = 700, Content = new SchedulerView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Check();
+        var old = window.FocusManager?.GetFocusedElement();
+        model.Update(table with { Daily = [] }, Cut(Dosed));
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotSame(old, window.FocusManager?.GetFocusedElement());
+        Check();
+        // 일정에 그 보스가 없으면 보스의 머리로 간다.
+        window.Close();
+        model.Update(Bosses with { Boss = [Boss("스우")] }, Cut(State));
+        model.Seek(Target("루시드"));
+        window = new Window { Width = 600, Height = 700, Content = new SchedulerView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("보스", Assert.IsType<TextBlock>(window.FocusManager?.GetFocusedElement()).Text);
+        // 새로 받은 일정에 있으면 그 칸으로 간다.
+        model.Seek(Target("선택받은 세렌"));
+        model.Update(table, Cut(State));
+        Dispatcher.UIThread.RunJobs();
+        Check();
+        window.Close();
+
+        void Check()
+        {
+            var tip = Assert.IsType<TipButton>(window.FocusManager?.GetFocusedElement());
+            Assert.Equal("선택받은 세렌 하드 보스컷 자세히", Avalonia.Automation.AutomationProperties.GetName(tip));
+            Assert.InRange(tip.TranslatePoint(new(0, tip.Bounds.Height / 2), window)!.Value.Y, 300, 400);
+            Assert.Single(window.GetVisualDescendants().OfType<Border>(), border => border.Name == "SoughtMark" && border.IsEffectivelyVisible);
+            Assert.False(tip.Flyout!.IsOpen);
+        }
+    }
+
+    private static Boss Target(string name) => BossTable.Current.Find(name, "hard")!;
+
     [AvaloniaTheory]
     [InlineData(1000, 63, false), InlineData(1000, 64, true), InlineData(400, 64, true)]
     public void 보스_표가_낡았을_때만_보스컷에_한_줄을_적는다(double width, int days, bool isShown)
