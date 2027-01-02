@@ -104,6 +104,16 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
 
     public PresetChoice Presets { get; }
 
+    /// <summary>차트마다 고른 날.</summary>
+    public ChartPick PowerPick { get; }
+
+    public ChartPick LevelPick { get; }
+
+    public ChartPick GrowthPick { get; }
+
+    /// <summary>기록의 이날 보기와 같은 화면을 연다.</summary>
+    public Action<GameDate> OpenDay { get; init; } = _ => { };
+
     /// <summary>전투력 차트에 그릴 기록. 프리셋을 골랐으면 그 프리셋을 적용한 날만.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<DailyRecord> PowerRecords { get; private set; } = [];
@@ -132,6 +142,7 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
         this.access = access;
         earliest = createdOn is { } created && created > GameDate.FirstRecorded ? created : GameDate.FirstRecorded;
         Presets = new PresetChoice(ApplyPreset);
+        (PowerPick, LevelPick, GrowthPick) = (new(ReleaseOthers), new(ReleaseOthers), new(ReleaseOthers));
         BuildRangeTabs();
         this.runner.PropertyChanged += OnRunnerChanged;
         this.access.PropertyChanged += OnAccessChanged;
@@ -237,12 +248,20 @@ internal sealed partial class GrowthModel : ObservableObject, IDisposable
 
         LevelSummary = GrowthText.Level(filtered);
         GrowthSummary = GrowthText.Daily(filtered, growth);
+        LevelPick.Update(ChartDay.Level(filtered));
+        GrowthPick.Update(ChartDay.Daily(growth));
+    }
+
+    private void ReleaseOthers(ChartPick picked)
+    {
+        foreach (var pick in new[] { PowerPick, LevelPick, GrowthPick }.Where(pick => pick != picked)) pick.Release();
     }
 
     private void ApplyPreset()
     {
         PowerRecords = Presets.Selected is { } preset ? [.. Records.Where(record => record.Preset == preset)] : Records;
         PowerSummary = PresetPowerText.From(PowerRecords);
+        PowerPick.Update(ChartDay.Power(PowerRecords));
     }
 
     private async Task UpdatePlanAsync()

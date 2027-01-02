@@ -23,10 +23,10 @@ internal static class GrowthText
         ? null
         : $"최근 속도면 {(forecast.Soonest == forecast.Latest ? $"{forecast.Latest}일쯤" : $"{forecast.Soonest}~{forecast.Latest}일")} 뒤 Lv.{forecast.Level}";
 
-    private static string Of(DailyRecord record) => $"Lv.{record.Level} {GameDateText.ExperienceRate(record.ExperienceRate ?? 0)}%";
+    public static string Of(DailyRecord record) => $"Lv.{record.Level} {GameDateText.ExperienceRate(record.ExperienceRate ?? 0)}%";
 
     /// <summary>레벨 0.12 를 "+12.0%"로.</summary>
-    private static string Signed(double levels)
+    public static string Signed(double levels)
     {
         var text = GameDateText.DecimalOne(Math.Abs(levels * 100));
         return $"{(levels < 0 && text != "0.0" ? "-" : "+")}{text}%";

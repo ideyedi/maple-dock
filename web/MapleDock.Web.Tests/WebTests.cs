@@ -552,7 +552,9 @@ public sealed class WebTests(WebApplicationFactory<Program> factory) : FragmentT
         Assert.Matches("^<section[^>]* hidden", screen);
         var texts = Values(Fixture("EnhancementView.axaml"), " (?:Text|Content)=\"([^\"{]+)\"");
         Assert.NotEmpty(texts);
-        Assert.All(texts, text => Assert.Contains(text, screen));
+        // 하루만 보는 줄은 첫 화면이 커지지 않게 모듈이 만든다.
+        var script = await client.GetStringAsync("/enhancement.js", Cancellation);
+        Assert.All(texts, text => Assert.Contains(text, text == "기간 전체로" ? script : screen));
     }
 
     /// <summary>키 없이 쓰는 도구는 넥슨을 부르지 않는 것뿐이다. 도구를 더할 때 잘못 붙이면 여기서 드러난다.</summary>

@@ -214,6 +214,9 @@ public class ScreenCaptures : StoreTests
         app.Main.Selected = app.PageRow(Destination.Enhancement);
         await ((EnhancementModel)app.Main.Detail!).SelectPeriodCommand.ExecuteAsync(EnhancementPeriod.Quarter);
         await SaveBoth("5-enhancement-partial");
+        await ((EnhancementModel)app.Main.Detail!).SelectDayCommand.ExecuteAsync(GameDate.LatestRecorded(DateTimeOffset.UtcNow).AddDays(-1));
+        await SaveBoth("5-enhancement-day");
+        await ((EnhancementModel)app.Main.Detail!).SelectDayCommand.ExecuteAsync(null);
         // 소울 잠재능력을 받은 날만 적어 숫자의 설명이 길다.
         var last = GameDate.LatestRecorded(DateTimeOffset.UtcNow);
         await Loader(Server.Fixtures(), store, perDay: 1000).LoadEnhancementsAsync(await store.EnhancementPlanAsync(app.Access.Account!, last.AddDays(-20), last));

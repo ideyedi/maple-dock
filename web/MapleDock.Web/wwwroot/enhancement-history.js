@@ -326,18 +326,28 @@ export function gearIn(received, days, character) {
     return [...gear.values()];
 }
 
-/** 스타포스를 올린 장비. 캐릭터와 장비 이름마다 하나고, 마지막으로 올린 것이 가까운 장비부터다. 주문서로 올린 것은 뺀다. */
+/** 스타포스를 올린 장비. 캐릭터와 장비 이름마다 하나고, 마지막으로 올린 것이 가까운 장비부터다. 주문서로 올린 것은 뺀다. stars 는 처음과 마지막 별의 글이고, 앞 시도의 끝과 다음 시도의 시작이 다르면 이름이 같은 다른 장비이거나 이력에 없는 일이 있었던 것이라 비운다. */
 export function starGearIn(received, days, character) {
-    const gear = new Map();
+    const gear = new Map(), histories = new Map();
     // 하루 안에서는 응답에 먼저 적힌 줄이 나중에 한 것이다.
     for (const { item, character: owner, star, isDestroyed, isScroll, after, day } of days.toReversed().flatMap(day => received.get(keyOf("starforce", day)) ?? [])) {
-        if (isScroll || !item || (character !== undefined && owner !== character)) continue;
-        const row = entry(gear, JSON.stringify([item, owner]), { item, character: owner, tries: 0, destroyed: 0, lastStar: after, lastUsed: day });
+        if (!item || (character !== undefined && owner !== character)) continue;
+        const key = JSON.stringify([item, owner]);
+        // 주문서로 올린 것도 별을 잇는다.
+        const history = entry(histories, key, { first: star, last: after, isConnected: true });
+        if (history.seen && history.first !== after) history.isConnected = false;
+        history.first = star;
+        history.seen = true;
+        if (isScroll) continue;
+        const row = entry(gear, key, { item, character: owner, tries: 0, destroyed: 0, lastStar: after, lastUsed: day });
         row.tries++;
         if (isDestroyed) row.destroyed++;
     }
-    return [...gear.values()];
+    return [...gear].map(([key, row]) => ({ ...row, stars: starsText(histories.get(key)) }));
 }
+
+/** 17성 → 22성 */
+const starsText = ({ first, last, isConnected }) => !isConnected ? undefined : first === last ? `${last}성 그대로` : `${first}성 → ${last}성`;
 
 /**
  * 등급 상승 보장에 쌓은 횟수. 월드, 종류, 등급마다 하나고, 마지막으로 쓴 것이 가까운 것부터다.
@@ -380,13 +390,22 @@ export function periodText(received, days, includesSoul) {
     return `${days.length}일 중${ofAll < days.length ? ` ${ofAll}일 받음` : ""}${includesSoul && ofSoul !== ofAll ? ` · 소울 잠재능력은 ${ofSoul}일 받음` : ""}`;
 }
 
+/** 그날 받지 않은 것. 다 받았으면 빈 글이다. */
+function missingText(received, day, includesSoul) {
+    const left = missing(received, [day], includesSoul).map(({ kind }) => kind), lacking = KINDS.filter(kind => left.includes(kind)).length;
+    return lacking === KINDS.length ? "받지 않음" : lacking > 0 ? "일부만 받음" : left.includes(SOUL) ? "소울 잠재능력은 받지 않음" : "";
+}
+
 /** 막대 하나의 설명. tries 는 count 가 센 그날의 횟수이고, 강화하지 않았으면 없다. */
 export function dayText(received, day, tries, includesSoul) {
-    const left = missing(received, [day], includesSoul).map(({ kind }) => kind), lacking = KINDS.filter(kind => left.includes(kind)).length;
-    const counts = tries && `스타포스 ${grouped(tries.starforce)}회 · 큐브·재설정 ${grouped(tries.potential)}회`;
-    const state = lacking === KINDS.length ? "받지 않음" : lacking > 0 ? "일부만 받음" : counts ? "" : "강화 없음";
-    const soul = lacking === 0 && left.includes(SOUL) ? "소울 잠재능력은 받지 않음" : "";
-    return [shortDay(day), counts, state, soul].filter(Boolean).join(" · ");
+    const counts = tries ? `스타포스 ${grouped(tries.starforce)}회 · 큐브·재설정 ${grouped(tries.potential)}회` : receivedDays(received, [day]).length > 0 ? "강화 없음" : "";
+    return [shortDay(day), counts, missingText(received, day, includesSoul)].filter(Boolean).join(" · ");
+}
+
+/** "12월 27일만 보는 중". 그날 받지 않은 것이 있으면 뒤에 적는다. */
+export function onlyText(received, day, includesSoul) {
+    const [, month, date] = day.split("-").map(Number);
+    return [`${month}월\u00a0${date}일만 보는\u00a0중`, missingText(received, day, includesSoul)].filter(Boolean).join(" · ");
 }
 
 export const grouped = number => number.toLocaleString("en-US");

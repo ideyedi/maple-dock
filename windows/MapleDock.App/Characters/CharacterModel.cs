@@ -1136,7 +1136,7 @@ internal sealed partial class CharacterModel : ObservableObject, IDisposable
     {
         if (growthModel is not null) return growthModel;
         if (Basic?.Value is not { } basic) return null;
-        growthModel = new GrowthModel(ocid, basic.CreatedOn, store, backfill, access);
+        growthModel = new GrowthModel(ocid, basic.CreatedOn, store, backfill, access) { OpenDay = date => _ = ShowDayAndSwitchAsync(date) };
         growthModel.PropertyChanged += (_, change) =>
         {
             if (change.PropertyName == nameof(GrowthModel.Error)) TellReadError(CharacterPage.Growth, growthModel.Error);

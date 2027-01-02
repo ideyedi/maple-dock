@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using MapleDock.Core.Models;
 
 namespace MapleDock.App.Growth;
 
@@ -13,5 +14,10 @@ public sealed partial class GrowthView : UserControl
         {
             model.SelectRangeCommand.Execute(range);
         }
+    }
+
+    private void OnOpenDay(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is GrowthModel model && sender is Button { Tag: GameDate date }) model.OpenDay(date);
     }
 }

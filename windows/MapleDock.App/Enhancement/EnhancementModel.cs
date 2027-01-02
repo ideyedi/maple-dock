@@ -37,7 +37,7 @@ internal sealed record PotentialStatRow(
 
 internal sealed record CharacterStatRow(string Name, int StarforceTries, int Destroyed, IBrush DestroyedBrush, int PotentialTries);
 
-/// <param name="LastTry">마지막 시도 뒤의 별과 날.</param>
+/// <param name="LastTry">마지막 시도 뒤의 별과 날. 하루만 보면 그날의 처음과 마지막 별이다.</param>
 internal sealed record StarforceGearRow(string Item, string Character, int Tries, int Destroyed, IBrush DestroyedBrush, string LastTry);
 
 internal sealed record GuaranteeRow(string Source, string Place, string Grade, string From, int Stack, string Guarantee, string LastUsed);
@@ -47,7 +47,11 @@ internal sealed record GearStatRow(string Item, string Owner, string Grade, stri
 
 /// <summary>하루의 강화 횟수를 세운 막대. 스타포스 위에 큐브를 쌓는다.</summary>
 /// <param name="IsUnreceived">다 받지 않은 날. 비어 있는 막대가 강화하지 않은 날로 보이지 않게 바닥에 띠를 둔다.</param>
-internal sealed record DayBar(double StarforceHeight, double PotentialHeight, bool IsUnreceived, string Tip);
+/// <param name="IsEnhanced">강화한 날만 고를 수 있다.</param>
+internal sealed record DayBar(GameDate Date, double StarforceHeight, double PotentialHeight, bool IsUnreceived, bool IsEnhanced, bool IsPicked, string Tip)
+{
+    public string Name => IsPicked ? $"{Tip}, 선택됨" : Tip;
+}
 
 /// <summary>계정의 강화 통계. 다른 화면으로 옮겨 가도 받기가 이어지도록 앱에서 하나만 둔다.</summary>
 internal sealed partial class EnhancementModel : ObservableObject
@@ -224,6 +228,24 @@ internal sealed partial class EnhancementModel : ObservableObject
     [ObservableProperty]
     public partial string? UnreceivedText { get; private set; }
 
+    /// <summary>막대를 눌러 고른 날. null 이면 기간 전체다.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LastTryTitle))]
+    public partial GameDate? Day { get; private set; }
+
+    /// <summary>12월 27일만 보는 중</summary>
+    [ObservableProperty]
+    public partial string DayText { get; private set; } = "";
+
+    /// <summary>고른 날의 앞뒤로 강화한 날. 더 없으면 null.</summary>
+    [ObservableProperty]
+    public partial GameDate? EarlierDay { get; private set; }
+
+    [ObservableProperty]
+    public partial GameDate? LaterDay { get; private set; }
+
+    public string LastTryTitle => Day is null ? "마지막 시도" : "별";
+
     [ObservableProperty]
     public partial string DayAxisStart { get; private set; } = "";
 
@@ -265,6 +287,7 @@ internal sealed partial class EnhancementModel : ObservableObject
         var last = lastDay = GameDate.LatestRecorded(now);
         var first = last.AddDays(1 - (int)period);
         var includesSoul = IncludesSoulPotential;
+        var picked = Day;
         try
         {
             var account = await EnsureAccountAsync();
@@ -285,14 +308,19 @@ internal sealed partial class EnhancementModel : ObservableObject
             }
             var character = selectedCharacter;
             var plan = await store.EnhancementPlanAsync(account, first, last, includesSoul);
-            var stats = await store.EnhancementStatisticsAsync(account, first, last, character);
             var breakdown = await store.EnhancementBreakdownAsync(account, first, last, character);
-            var gear = await store.GearEnhancementsAsync(account, first, last, character);
-            var starforceGear = await store.StarforceGearAsync(account, first, last, character);
-            var stacks = await store.GuaranteeStacksAsync(account, first, last, character);
+            // 기간이나 캐릭터를 바꾸거나 새로 받아도, 고른 날이 기간에 남아 있고 강화한 날이면 그대로 둔다.
+            var day = breakdown.Days.Any(item => item.Date == picked) ? picked : null;
+            var (from, to) = (day ?? first, day ?? last);
+            var stats = await store.EnhancementStatisticsAsync(account, from, to, character);
+            var owners = day is null ? breakdown : await store.EnhancementBreakdownAsync(account, from, to, character);
+            var gear = await store.GearEnhancementsAsync(account, from, to, character);
+            var starforceGear = await store.StarforceGearAsync(account, from, to, character);
+            // 쌓은 횟수는 지금까지의 것이라 지난 하루로 자르면 뜻이 없다.
+            var stacks = day is null ? await store.GuaranteeStacksAsync(account, first, last, character) : [];
             if (account != access.Account || includesSoul != IncludesSoulPotential) return;
             // 읽는 동안 기간이나 캐릭터를 바꿨으면 늦게 온 앞의 것을 보이지 않는다. 바꾼 쪽이 다시 읽는다.
-            if (period != Period || character != selectedCharacter) return;
+            if (period != Period || character != selectedCharacter || picked != Day) return;
 
             isUpdatingChoices = true;
             List<CharacterFilterChoice> choices =
@@ -307,7 +335,8 @@ internal sealed partial class EnhancementModel : ObservableObject
             OnPropertyChanged(nameof(SelectedCharacterChoice));
 
             Plan = plan;
-            ApplyStatistics(stats, breakdown, first, last, plan);
+            ShowDay(day, breakdown.Days, plan);
+            ApplyStatistics(stats, breakdown.Days, owners.Characters, first, last, plan);
             GuaranteeRows =
             [
                 .. stacks.Select(row => new GuaranteeRow(
@@ -336,6 +365,28 @@ internal sealed partial class EnhancementModel : ObservableObject
         Notice = null;
         BuildPeriodTabs();
         await LoadAsync();
+    }
+
+    /// <summary>하루만 보거나 기간 전체로(null) 돌아간다. 보고 있는 날을 다시 골라도 전체로 돌아간다. 넥슨은 부르지 않는다.</summary>
+    [RelayCommand]
+    private async Task SelectDay(GameDate? day)
+    {
+        Day = day == Day ? null : day;
+        shownGear = shownStarforceGear = GearPageSize;
+        await LoadAsync();
+    }
+
+    private void ShowDay(GameDate? day, IReadOnlyList<DailyEnhancement> days, EnhancementPlan plan)
+    {
+        Day = day;
+        if (day is not { } shown)
+        {
+            (DayText, EarlierDay, LaterDay) = ("", null, null);
+            return;
+        }
+        DayText = string.Join(" · ", new[] { $"{shown.Date.Month}월\u00a0{shown.Date.Day}일만 보는\u00a0중", plan.MissingText(shown) }.OfType<string>());
+        EarlierDay = days.Select(item => item.Date).Where(date => date < shown).Select(date => (GameDate?)date).Max();
+        LaterDay = days.Select(item => item.Date).Where(date => date > shown).Select(date => (GameDate?)date).Min();
     }
 
     [RelayCommand]
@@ -427,6 +478,7 @@ internal sealed partial class EnhancementModel : ObservableObject
         ShowsCharacterPicker = false;
         isUpdatingChoices = false;
         Plan = null;
+        Day = null;
         HasStatistics = false;
         StarforceRows = [];
         PotentialRows = [];
@@ -442,7 +494,8 @@ internal sealed partial class EnhancementModel : ObservableObject
         ApplyGear();
     }
 
-    private void ApplyStatistics(EnhancementStatistics stats, EnhancementBreakdown breakdown, GameDate first, GameDate last, EnhancementPlan plan)
+    private void ApplyStatistics(
+        EnhancementStatistics stats, IReadOnlyList<DailyEnhancement> days, IReadOnlyList<CharacterEnhancement> characters, GameDate first, GameDate last, EnhancementPlan plan)
     {
         var empty = stats.Starforce.Count == 0 && stats.Potential.Count == 0 && stats.ScrollTries == 0;
         HasStatistics = !empty;
@@ -506,18 +559,18 @@ internal sealed partial class EnhancementModel : ObservableObject
             new StatTile("스타포스 시도", $"{sfTries:N0}", sfTries > 0 ? $"성공 {sfSuccesses:N0}회 · {GameDateText.PercentText(sfSuccesses, sfTries)}" : "-"),
             new StatTile("파괴", $"{sfDestroyed:N0}", sfTries > 0 ? $"시도의 {GameDateText.PercentText(sfDestroyed, sfTries)}" : "-"),
             new StatTile("큐브·재설정", $"{cubeTries:N0}", cubeTries > 0 ? $"등급 상승 {gradeUps:N0}회" : "-"),
-            new StatTile("강화한 날", $"{breakdown.Days.Count:N0}", plan.PeriodText),
+            .. Day is null ? [new StatTile("강화한 날", $"{days.Count:N0}", plan.PeriodText)] : Array.Empty<StatTile>(),
         ];
 
         CharacterRows =
         [
-            .. breakdown.Characters.Select(row => new CharacterStatRow(
+            .. characters.Select(row => new CharacterStatRow(
                 row.Character, row.StarforceTries, row.Destroyed, ThemeBrushes.CountBrush(row.Destroyed), row.PotentialTries)),
         ];
         ShowsCharacterRows = CharacterRows.Count > 1;
 
-        var byDate = breakdown.Days.ToDictionary(day => day.Date);
-        var most = Math.Max(breakdown.Days.Select(day => day.StarforceTries + day.PotentialTries).DefaultIfEmpty(0).Max(), 1);
+        var byDate = days.ToDictionary(day => day.Date);
+        var most = Math.Max(days.Select(day => day.StarforceTries + day.PotentialTries).DefaultIfEmpty(0).Max(), 1);
         var bars = new List<DayBar>();
         for (var date = first; date <= last; date = date.AddDays(1))
         {
@@ -526,9 +579,12 @@ internal sealed partial class EnhancementModel : ObservableObject
             var isReceived = plan.IsReceived(date);
             var tries = star + cube > 0 ? $"스타포스 {star:N0}회 · 큐브·재설정 {cube:N0}회" : isReceived ? "강화 없음" : null;
             bars.Add(new DayBar(
+                date,
                 DayBarHeight * star / most,
                 DayBarHeight * cube / most,
                 !isReceived,
+                day is not null,
+                date == Day,
                 string.Join(" · ", new[] { date.ShortText(), tries, plan.MissingText(date) }.OfType<string>())));
         }
         DayBars = bars;
@@ -548,7 +604,7 @@ internal sealed partial class EnhancementModel : ObservableObject
         StarforceGearRows =
         [
             .. starforceGear.Take(shownStarforceGear).Select(row => new StarforceGearRow(
-                row.Item, row.Character, row.Tries, row.Destroyed, ThemeBrushes.CountBrush(row.Destroyed), $"{row.LastStar}성 · {row.LastUsed.ShortText()}")),
+                row.Item, row.Character, row.Tries, row.Destroyed, ThemeBrushes.CountBrush(row.Destroyed), Day is null ? $"{row.LastStar}성 · {row.LastUsed.ShortText()}" : row.StarsText ?? "-")),
         ];
         MoreStarforceGearText = MoreText(starforceGear.Count - shownStarforceGear);
 

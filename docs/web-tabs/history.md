@@ -98,7 +98,7 @@
 
 ```js
 { label, date: "2026-12-23", received: 1798070400000,
-  character_level, character_exp_rate,
+  character_level, character_exp_rate, character_exp,  // 경험치를 남기기 전의 줄에는 마지막 것이 없다
   final_stat: [{ stat_name, stat_value }],      // 전투력과 견줄 스탯 열일곱
   preset_no, item_equipment_preset_1, item_equipment_preset_2, item_equipment_preset_3,
   // 심볼·HEXA 를 받은 날만
@@ -172,7 +172,7 @@
 
 ```json
 { "basic": { }, "days": [
-  { "date": "2026-12-23", "character_level": 251, "character_exp_rate": "45.678",
+  { "date": "2026-12-23", "character_level": 251, "character_exp_rate": "45.678", "character_exp": 1234567,
     "final_stat": [{ "stat_name": "전투력", "stat_value": "12345678" }], "preset_no": 1,
     "details": ["symbol-equipment", "hexamatrix", "hexamatrix-stat"] },
   { "date": "2026-11-02", "absent": true }] }
@@ -258,12 +258,10 @@
 서버가 SVG 하나로 그린다. `viewBox="0 0 1000 100" preserveAspectRatio="none"` 에 `vector-effect: non-scaling-stroke` 를 주면 폭이 바뀌어도 선이 찌그러지지 않는다. CSP(`style-src 'self'`) 아래 900px 과 336px 에서 봤다(Chrome 만).
 
 ```css
-.chart { position: relative; height: 180px; padding: 14px 12px 26px; container-type: inline-size; font-size: 11px; }
-.chart.power { height: 190px; }
-.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart { padding: 0 12px; container-type: inline-size; font-size: 11px; touch-action: pan-y; }
+.chart svg { display: block; width: 100%; height: 140px; overflow: visible; }
+.power-chart svg { height: 150px; }
 .chart path { fill: none; vector-effect: non-scaling-stroke; }
-.chart span { position: absolute; top: calc(100% - 20px); left: 12px; white-space: nowrap; }
-.chart span + span { left: max(100% - 72px, 76px); }
 ```
 
 | 요소 | 그리는 법 | 색과 굵기 |
@@ -271,13 +269,13 @@
 | 안내선 셋 | `M0 0H1000M0 50H1000M0 100H1000` | `--line` 1 |
 | 전투력 선 | 프리셋마다 `path` 하나. 기록이 하루뿐이면 점만 | 프리셋 1~3 의 색 1.8 |
 | 점 | 길이 0 인 선 `M x y h0`, `stroke-linecap: round`. 프리셋마다 `path` 하나, 번호를 모르는 날은 따로 하나 | 굵기 6. 프리셋 1~3 의 색, 모르면 ChartLine |
-| 레벨 선 | `path`, 점 없음 | `--maple` 2 |
+| 레벨 선 | `path`. 기록이 하루뿐이면 점 | `--maple` 2 |
 | 막대 | `M x y V100` 을 이어 `path` 하나. `stroke-width="clamp(2px, {65/수}cqw, 16px)"` | `--maple`, `stroke-opacity` .55 |
 | 7일 평균 | `path`, 값이 둘 이상일 때 | `--primary` 1.8 |
 
 - 가로 자리는 줄 번호가 아니라 **날짜**로 잡아 빈 날만큼 벌어진다. 값이 하나면 가운데에 둔다.
 - 점은 선마다 `max(모든 점의 수 / 60, 1)` 개에 하나이고 선의 마지막 값에는 늘 둔다. 번호를 모르는 날은 솎지 않는다. 데스크톱의 막대는 값이 0 이어도 높이가 1px 이다. 길이 0 인 선은 보이지 않으므로 그리는 자리 140px 에서 1px 인 0.72 를 막대 길이의 하한으로 둔다.
-- 세로는 최소와 최대에 맞춘다. 차이의 하한은 전투력 1, 레벨 0.01, 막대는 0 부터이고 최대의 하한이 0.01 이다.
+- 세로는 최소와 최대에 맞추고 그 값을 안내선에 적는다(`ChartScale`). 모두 같으면 선이 맨 아래에 있다. 막대는 0 부터이고 최대의 하한이 0.01 이다.
 - 경로는 `Trend.cs` 가 만들고 숫자는 `InvariantCulture` 로 쓴다. `style=` 은 CSP 와 시험이 막으므로 막대 폭은 표현 속성으로 준다. Safari·Firefox 에서 안 되면 스크립트가 `path.style.strokeWidth` 로 넣는다.
 
 ### 기록
@@ -308,7 +306,7 @@
 
 - 탭 줄은 좁으면 양쪽 여백과 새로고침과의 사이까지 없앤다(`tabs.js` 의 `edge`, 폭은 [common.md](common.md)의 6절). 옆으로 미는 줄은 뒤의 탭과 배지가 가려져 고르지 않았다.
 - 사이드바가 위로 접히는 700px 아래에서는 문서 전체를 민다. 기간 줄의 상태와 버튼은 아랫줄로, 기록의 날짜 줄은 값마다 다음 줄로 넘긴다. 가로로 밀리는 것이 없어야 한다.
-- 기간 버튼은 `aria-pressed`, 묶음은 `role="group"` 과 `aria-label="기간"`. 차트는 `role="img"` 와 요약 글을 담은 `aria-label`.
+- 기간 버튼은 `aria-pressed`, 묶음은 `role="group"` 과 `aria-label="기간"`. 차트는 `role="slider"` 이고 `aria-label` 에 요약 글, `aria-valuetext` 에 위의 줄과 같은 그날의 값을 둔다. 그릴 것이 없으면 `role="img"` 다.
 - 진행 막대는 `<progress>` 이고 이름(`aria-label`)을 준다. 모양은 강화 통계와 같다([common.md](common.md) 9절). `n / N일` 은 하루마다 바뀌므로 읽어 주는 영역(`role="status"`)에 넣지 않고, 끝났을 때의 알림만 넣는다.
 - 조각을 다시 그린 뒤에도 고른 기간, `달라진 날만 보기`, 보이던 줄 수, 초점이 남는다. `이전 기록 더 보기` 를 누르면 새로 보인 첫 줄로 초점을 옮긴다. 그 줄이나 `이날 보기` 에 있던 초점은 다시 그려도 같은 날에 남는다.
 - `이날 보기` 버튼의 이름(`aria-label`)에는 날짜를 넣는다. 날짜 줄의 앞뒤 버튼으로 끝에 닿으면 초점을 옆 버튼으로 옮긴다.

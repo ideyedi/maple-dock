@@ -221,7 +221,7 @@ public class EnhancementTests : StoreTests
         Assert.Equal([200], Numbers("SELECT COUNT(*) FROM (SELECT odds FROM starforce_try UNION ALL SELECT odds FROM potential_try) WHERE odds IS NULL"));
         AssertSame(expected, await Everything(opened));
         Assert.Equal([0], Numbers("SELECT COUNT(*) FROM (SELECT odds FROM starforce_try UNION ALL SELECT odds FROM potential_try) WHERE odds IS NULL"));
-        Assert.Equal([7], Numbers("PRAGMA user_version"));
+        Assert.Equal([8], Numbers("PRAGMA user_version"));
 
         // 옛 판을 다시 켜면 옛 색인을 만들고 번호를 되돌린다. 돌아오면 한 벌만 남는다.
         Sql("CREATE INDEX starforce_by_date ON starforce_try (account, date)", "PRAGMA user_version = 6");
@@ -688,11 +688,28 @@ public class EnhancementTests : StoreTests
             ("starforce", _) => Page("starforce", [Try("장갑", Star("6", 9, 9, "실패(유지)", "2026-12-20")), Try("모자", Star("7", 16, 17, date: "2026-12-20"))]),
             var (kind, _) => Page(kind, []),
         })), store, days: 2);
-        StarforceGear[] all = [new("모자", "가", 3, 1, 18, Day), new("장갑", "나", 1, 0, 6, Day), new("장갑", "가", 1, 0, 9, Day.AddDays(-1))];
+        StarforceGear[] all = [new("모자", "가", 3, 1, 18, Day), new("장갑", "나", 1, 0, 6, Day, (5, 6)), new("장갑", "가", 1, 0, 9, Day.AddDays(-1), (9, 9))];
         Assert.Equal(all, await store.StarforceGearAsync(Mine, Day.AddDays(-1), Day));
         Assert.Equal([all[1]], await store.StarforceGearAsync(Mine, Day.AddDays(-1), Day, "나"));
         Assert.Equal([all[0] with { Tries = 2 }, all[1]], await store.StarforceGearAsync(Mine, Day, Day));
         Assert.Empty(await store.StarforceGearAsync(Other, Day, Day));
+    }
+
+    /// <summary>웹의 enhancement.test.mjs 와 같다. 시도는 [전, 후, 주문서인가] 이고 먼저 한 것부터다.</summary>
+    [Fact]
+    public async Task 이어지는_시도만_처음과_마지막_별을_낸다()
+    {
+        foreach (var sample in Cases("starChains"))
+        {
+            var tries = sample.GetProperty("tries").EnumerateArray().Select((item, index) =>
+                $$"""{"target_item":"모자",{{Star($"{index}", item[0].GetInt32(), item[1].GetInt32(), scroll: item[2].GetBoolean() ? "강화권" : "")[1..]}}""");
+            if (Directory.Exists(Path.GetDirectoryName(File))) Directory.Delete(Path.GetDirectoryName(File)!, recursive: true);
+            var store = Open();
+            await Load(new StubTransport(address => (200, address.Resource() == "starforce" ? Page("starforce", [.. tries.Reverse()]) : Page(address.Resource(), []))), store);
+            var gear = await store.StarforceGearAsync(Mine, Day, Day);
+            Assert.Equal(sample.GetProperty("text").GetString(), gear.Count == 0 ? "없음" : Assert.Single(gear).StarsText);
+            store.Dispose();
+        }
     }
 
     [Fact]

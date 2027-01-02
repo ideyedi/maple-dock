@@ -84,7 +84,7 @@ const HISTORY = {
     "starforce 0": [...each(14, n => star(17, n % 3 === 0 ? "성공" : "실패", "시험하나")), star(18, "성공", "시험하나"), star(18, "파괴", "시험하나")],
     "starforce 2": each(9, n => star(15 + n % 3, n % 2 === 0 ? "성공" : "실패", "시험둘")),
     "starforce 5": each(22, n => star(12 + n % 6, n % 4 !== 0 ? "성공" : "실패", "시험하나")),
-    "starforce 20": [star(10, "성공", "시험셋"), { ...star(0, "성공", "시험셋"), after_starforce_count: 17, upgrade_item: "17성 강화권" }],
+    "starforce 20": [{ ...star(11, "성공", "시험셋"), after_starforce_count: 17, upgrade_item: "17성 강화권" }, star(10, "성공", "시험셋")],
     "cube 1": each(18, n => cube("블랙 큐브", "유니크", n === 17 ? "레전드리" : "유니크", "시험하나", n < 12 ? "시험 모자" : "이름이 조금 긴 시험 장갑", n < 12 ? 12 - n : 0)),
     "cube 3": each(7, n => cube("화이트 에디셔널 큐브", "에픽", n === 3 ? "유니크" : "에픽", "시험둘", "시험 무기", 7 - n, "additional_")),
     "soul-potential 1": [soul("성공", "에픽", "유니크", 0), soul("실패", "에픽", "에픽", 2), ...each(2, () => soul("모르는 결과", "에픽", "에픽", 1))],

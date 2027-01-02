@@ -8,6 +8,17 @@
   <UserControl.Styles>
     <!-- 좁으면(narrow 는 코드에서 폭을 보고 단다) 긴 설명을 접어 숫자 넷이 두 칸씩 놓이게 한다. -->
     <Style Selector="enhancement|EnhancementView.narrow TextBlock.caption"><Setter Property="MaxWidth" Value="150" /></Style>
+    <!-- 막대 위를 덮어 누르는 칸. 고른 날은 테두리로도 가린다. -->
+    <Style Selector="Button.bar">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="2" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.bar.selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource PrimaryBrush}" />
+    </Style>
   </UserControl.Styles>
   <DockPanel>
     <Border DockPanel.Dock="Top" Padding="16,16,16,0">
@@ -101,7 +112,9 @@
                 </StackPanel>
               </WrapPanel>
             </Grid>
-            <ItemsControl ItemsSource="{Binding DayBars}" Height="56">
+            <!-- 90일이면 칸이 좁다. 사이를 눌러도 가까운 강화한 날을 고르고, 화살표로도 옮긴다. -->
+            <ItemsControl x:Name="Bars" ItemsSource="{Binding DayBars}" Height="56" Background="Transparent" PointerReleased="OnPressBars" KeyDown="OnBarKey"
+                          KeyboardNavigation.TabNavigation="Once" AutomationProperties.Name="날짜별 횟수">
               <!-- 칸의 폭을 정수로 맞추면 90일일 때 모자란 폭이 쌓여 최근 며칠이 밀려나거나 잘린다. 자리만 칸마다 맞춘다. -->
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><UniformGrid Rows="1" UseLayoutRounding="False" /></ItemsPanelTemplate>
@@ -116,6 +129,8 @@
                         <Border Height="{Binding PotentialHeight}" Background="{StaticResource Preset2Brush}" />
                         <Border Height="{Binding StarforceHeight}" Background="{StaticResource MapleBrush}" />
                       </StackPanel>
+                      <Button Classes="ghost bar" Classes.selected="{Binding IsPicked}" Tag="{Binding Date}" Click="OnPickDay" IsVisible="{Binding IsEnhanced}"
+                              AutomationProperties.Name="{Binding Name}" />
                     </Panel>
                   </Border>
                 </DataTemplate>
@@ -126,6 +141,19 @@
               <TextBlock Classes="muted number" FontSize="12" Text="{Binding DayAxisStart}" />
               <TextBlock Grid.Column="1" Classes="muted number" FontSize="12" Text="{Binding DayAxisEnd}" />
             </shared:BaselineGrid>
+            <Grid x:Name="PickedDay" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8" shared:FocusKeeper.IsGroup="True"
+                  IsVisible="{Binding Day, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <Button Classes="ghost icon" AutomationProperties.Name="앞서 강화한 날" ToolTip.Tip="앞서 강화한 날" Command="{Binding SelectDayCommand}" CommandParameter="{Binding EarlierDay}"
+                      IsEnabled="{Binding EarlierDay, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <shared:LineIcon Data="{StaticResource ChevronLeftIcon}" />
+              </Button>
+              <Button Grid.Column="1" Classes="ghost icon" AutomationProperties.Name="다음에 강화한 날" ToolTip.Tip="다음에 강화한 날" Command="{Binding SelectDayCommand}" CommandParameter="{Binding LaterDay}"
+                      IsEnabled="{Binding LaterDay, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <shared:LineIcon Data="{StaticResource ChevronRightIcon}" />
+              </Button>
+              <TextBlock Grid.Column="2" Classes="number" FontWeight="SemiBold" Text="{Binding DayText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <Button Grid.Column="3" Content="기간 전체로" Click="OnWholePeriod" />
+            </Grid>
           </StackPanel>
         </Border>
 
@@ -262,7 +290,7 @@
               <TextBlock Classes="secondary" FontSize="12" Text="장비" />
               <TextBlock Grid.Column="1" Classes="secondary" FontSize="12" Text="시도" HorizontalAlignment="Right" />
               <TextBlock Grid.Column="2" Classes="secondary" FontSize="12" Text="파괴" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="3" Classes="secondary" FontSize="12" Text="마지막 시도" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="3" Classes="secondary" FontSize="12" Text="{Binding LastTryTitle}" HorizontalAlignment="Right" />
             </shared:BaselineGrid>
             <Border Height="1" Background="{StaticResource LineBrush}" />
             <ItemsControl ItemsSource="{Binding StarforceGearRows}">

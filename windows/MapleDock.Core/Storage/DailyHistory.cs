@@ -11,12 +11,12 @@ namespace MapleDock.Core.Storage;
 /// </remarks>
 public sealed partial class SnapshotStore
 {
-    private const int SummaryVersion = 7;
+    private const int SummaryVersion = 8;
 
     private const string DailyTable = """
         CREATE TABLE IF NOT EXISTS daily (
             ocid TEXT NOT NULL, date TEXT NOT NULL,
-            level INTEGER, experience_rate REAL, combat_power INTEGER, preset INTEGER, gear BLOB,
+            level INTEGER, experience_rate REAL, experience INTEGER, combat_power INTEGER, preset INTEGER, gear BLOB,
             symbols TEXT, hexa TEXT, hexa_stat TEXT, stats TEXT,
             PRIMARY KEY (ocid, date)
         )
@@ -49,7 +49,7 @@ public sealed partial class SnapshotStore
         var known = new Dictionary<string, GearItem>();
         // 장비가 커서 여러 번 나눠 읽으면 그때마다 표를 다 훑는다. 한 번에 읽는다.
         var days = Daily(ocid, GameDate.FirstRecorded, "gear, symbols, hexa, hexa_stat, stats", (row, record) => new DayState(
-            record, row.IsDBNull(5) ? null : Gear(row.Blob(5)), Text(row, 6), Text(row, 7), Text(row, 8), Text(row, 9)));
+            record, row.IsDBNull(6) ? null : Gear(row.Blob(6)), Text(row, 7), Text(row, 8), Text(row, 9), Text(row, 10)));
         return DayLog.From(days, SavedDetails(ocid));
 
         // 장비가 그대로인 날이 대부분이라, 저장한 값이 같으면 다시 풀지 않고 앞날의 목록을 넘긴다.
@@ -77,15 +77,15 @@ public sealed partial class SnapshotStore
     private List<DailyRecord> History(string ocid, GameDate first) => Daily(ocid, first, "NULL", (_, record) => record);
 
     /// <summary>날짜순으로 읽는다.</summary>
-    /// <param name="columns">기록 말고 더 읽을 칸. 여섯째부터 온다.</param>
+    /// <param name="columns">기록 말고 더 읽을 칸. 일곱째부터 온다.</param>
     private List<T> Daily<T>(string ocid, GameDate first, string columns, Func<SqliteDataReader, DailyRecord, T> read) => database.Rows(
         $"""
-        SELECT date, level, experience_rate, combat_power, preset, {columns} FROM daily
+        SELECT date, level, experience_rate, combat_power, preset, experience, {columns} FROM daily
         WHERE ocid = $ocid AND date >= $first ORDER BY date
         """,
         row => read(row, new DailyRecord(
             GameDate.Parse(row.GetString(0))!.Value,
-            row.Optional<int>(1), row.Optional<double>(2), row.Optional<long>(3), row.Optional<int>(4))),
+            row.Optional<int>(1), row.Optional<double>(2), row.Optional<long>(3), row.Optional<int>(4), row.Optional<long>(5))),
         ("$ocid", ocid), ("$first", first.ToString()));
 
     /// <summary>
@@ -176,7 +176,7 @@ public sealed partial class SnapshotStore
         if (resource == CharacterResource.Basic.Name)
         {
             var (level, rate) = JsonReading.ParseOrDefault(body, DaySummary.Level);
-            return [("level", level), ("experience_rate", rate)];
+            return [("level", level), ("experience_rate", rate), ("experience", JsonReading.ParseOrDefault(body, DaySummary.Experience))];
         }
         if (resource == CharacterResource.Stat.Name)
         {

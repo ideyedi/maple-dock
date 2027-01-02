@@ -17,7 +17,7 @@ const POWER = "전투력";
 const STATS = ["STR", "DEX", "INT", "LUK", "HP", "공격력", "마력", "데미지", "보스 몬스터 데미지", "최종 데미지", "크리티컬 데미지", "방어율 무시", "크리티컬 확률", "속성 내성 무시", "상태이상 추가 데미지", "재사용 대기시간 감소 (초)", "재사용 대기시간 감소 (%)"];
 /** 응답마다 남기는 필드. 목록이면 그 항목에서 남기는 필드도 적는다. */
 const KEPT = {
-    "basic": each(["character_level", "character_exp_rate"]),
+    "basic": each(["character_level", "character_exp_rate", "character_exp"]),
     "stat": { final_stat: ["stat_name", "stat_value"] },
     "item-equipment": { ...each(["preset_no"]), ...each(numbered("item_equipment_preset", 3), GEAR) },
     "symbol-equipment": { symbol: ["symbol_name", "symbol_level", "symbol_authentic_spectrum"] },
@@ -56,6 +56,7 @@ export const growthOf = days => JSON.stringify(days.map(day => ({
     date: day.date,
     character_level: day.character_level,
     character_exp_rate: day.character_exp_rate,
+    character_exp: day.character_exp,
     final_stat: day.final_stat,
     preset_no: day.preset_no,
     details: DETAILS.filter(name => hasReceived(day, name)),
