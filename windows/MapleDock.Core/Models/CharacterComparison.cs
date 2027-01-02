@@ -73,10 +73,15 @@ public sealed record CharacterComparison(string? Headline, IReadOnlyList<Compare
             return new("주스탯", a?.Text ?? Missing, b?.Text ?? Missing, a?.Name == b?.Name ? LeadOf(a?.Value, b?.Value) : ComparedLead.None);
         }
 
+        // 공격력과 마력은 무기의 기본 수치부터 달라, 같은 것을 쓰는 직업끼리만 견준다. 다르면 이름을 값과 함께 적는다.
         ComparedRow AttackRow()
         {
-            var (a, b) = (AttackOf(left), AttackOf(right));
-            return new("공격력·마력", a is { } x ? Count(x) : Missing, b is { } y ? Count(y) : Missing, LeadOf(a, b));
+            var ((name, a), (otherName, b)) = (AttackOf(left), AttackOf(right));
+            return name is not null && name == otherName
+                ? Row(name, a, b, Count)
+                : new("공격력·마력", TextOf(name, a), TextOf(otherName, b), ComparedLead.None);
+
+            static string TextOf(string? name, long? value) => value is { } known ? $"{name} {Count(known)}".TrimStart() : Missing;
         }
 
         ComparedRow CoreRow(string type)
@@ -111,8 +116,17 @@ public sealed record CharacterComparison(string? Headline, IReadOnlyList<Compare
         return (label, sum, $"{label} {Count((long)sum)}");
     }
 
-    private static long? AttackOf(ComparedCharacter character) =>
-        (NumberOf(character, "공격력"), NumberOf(character, "마력")) is ({ } attack, { } magic) ? (long)Math.Max(attack, magic) : null;
+    /// <summary>직업이 쓰는 공격력이나 마력. 모르는 직업이면 이름 없이 큰 값이다.</summary>
+    private static (string? Name, long? Value) AttackOf(ComparedCharacter character)
+    {
+        var name = character.Basic.Job switch
+        {
+            "제논" or "데몬어벤져" => "공격력",
+            var job => AdditionalGrade.MainStat(job) is { } main ? AdditionalGrade.AttackOf(main).Name : null,
+        };
+        var value = name is null ? new[] { "공격력", "마력" }.Max(each => NumberOf(character, each)) : NumberOf(character, name);
+        return (name, (long?)value);
+    }
 
     private static string SetsOf(ComparedCharacter character) => character.Gear is not { } gear ? Missing
         : GearSets.Of(gear.Equipped) is { Count: > 0 } sets ? string.Join(", ", sets.Select(set => set.Text)) : "없음";
