@@ -144,6 +144,25 @@ public class SettingsTests : StoreTests
         Assert.Equal($"{server.Requests.Count(request => request.Key == "other")}회", settings.UsedToday);
     }
 
+    /// <summary>키 보관함을 잠시 읽지 못한 것일 수 있어, 읽지 못한 키도 확인하기 전에는 덮지 않는다.</summary>
+    [Theory]
+    [InlineData(200, "other", null)]
+    [InlineData(400, "dummy", "API 키가 올바르지 않습니다. 키를 다시 복사해 붙여 넣어 주세요. 쓰던 키는 그대로입니다.")]
+    public async Task 저장된_키를_읽지_못했어도_새_키가_받아져야_바꾼다(int status, string kept, string? reason)
+    {
+        var keys = new MemoryKeyStore("dummy") { IsBroken = true };
+        var app = new TestApp(Open(), keys, new StubTransport(address => status == 200 ? Server.Answer(address) : (status, Stub.Error("OPENAPI00005"))));
+        await app.Main.OpenAsync();
+        keys.IsBroken = false;
+        app.Main.Selected = app.PageRow(Destination.Settings);
+        var settings = Assert.IsType<SettingsModel>(app.Main.Detail);
+        settings.Key.Text = "other";
+        await settings.Key.SaveCommand.ExecuteAsync(null);
+        await Until(() => !app.Library.IsLoading && settings.Key.SaveText == "저장");
+        Assert.Equal((kept, reason), ((await keys.LoadAsync())?.Value, settings.Key.Error));
+        Assert.Equal(status == 200 ? KeyState.Ready : KeyState.Unavailable, app.Access.KeyState);
+    }
+
     /// <summary>쓰던 키로 하루 한도를 다 써서 바꾸는 사람도 있다.</summary>
     [Fact]
     public async Task 쓰던_키의_한도를_다_썼어도_새_키로_바꾼다()
