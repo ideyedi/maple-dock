@@ -245,6 +245,21 @@ public class NewsModelTests : StoreTests
         Assert.Null(model.Updates!.NewText);
     }
 
+    /// <summary>두지 않으면 줄의 첫 글자인 "새 글"을 숨어 있어도 모든 줄의 이름으로 읽는다.</summary>
+    [AvaloniaFact]
+    public async Task 화면_읽기는_줄을_제목으로_읽고_새_글이면_앞에_알린다()
+    {
+        answers["notice-update"] = (200, Posts("update_notice", ("더 올라온 글", "2026-12-24T11:00+09:00"), ("시험 업데이트", "2026-12-17T10:00+09:00")));
+        var model = await Model(Server(), new AppSettings { NewsSeen = { ["notice-update"] = new DateTimeOffset(2026, 12, 17, 10, 0, 0, TimeSpan.FromHours(9)) } });
+        await model.LoadAsync();
+        var window = new Window { Width = 1000, Height = 800, Content = new NewsView { DataContext = model } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["새 글 더 올라온 글", "시험 업데이트"], window.GetVisualDescendants().OfType<HyperlinkButton>()
+            .Where(row => row.DataContext is NoticeRow && model.Updates!.Rows.Contains(row.DataContext)).Select(AccessibleNameTests.Name));
+        window.Close();
+    }
+
     private static string Posts(string list, params (string Title, string Date)[] posts) =>
         System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object> { [list] = posts.Select(post => new { title = post.Title, date = post.Date }) });
 

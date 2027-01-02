@@ -88,6 +88,9 @@ public sealed class NoticeList
 public sealed record NoticeRow(string Title, Uri? Page, string DateText, string? Badge = null, bool IsSoon = false, bool IsNew = false)
 {
     public const string NewText = "새 글";
+
+    /// <summary>화면 읽기가 읽는 이름.</summary>
+    public string AccessibleName => IsNew ? $"{NewText} {Title}" : Title;
 }
 
 internal sealed record Notice(string Title, Uri? Page, DateTimeOffset? RegisteredAt, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt)
