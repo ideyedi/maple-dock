@@ -250,6 +250,7 @@ const leaning = () => ev(`(() => {
     return seen.length ? seen.filter((_, i) => full[i] !== bare[i]).map(x => x.localName + "." + x.className).join(" ") : "보이는 것이 없음";
 })()`);
 const loaded = () => until("[...document.images].filter(x => x.checkVisibility() && x.getBoundingClientRect().top < innerHeight && x.getBoundingClientRect().bottom > 0).every(x => x.complete && x.naturalWidth) && document.fonts.status === 'loaded'", 10000);
+const nextFrame = () => ev("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
 const overlaps = () => ev(`(() => {
     const box = x => x.getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     const banner = document.querySelector(".page:not([hidden]) .banner"), look = banner.querySelector(".look");
@@ -405,7 +406,7 @@ await press("Escape", "Escape", 27); ok("Esc 로 접으면 초점은 버튼", aw
 const tap = async selector => { const [x, y] = await ev(`(r => [r.left + r.width / 2, r.top + r.height / 2])(document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect())`); for (const type of ["mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 }); }, toolsState = () => ev(`document.querySelector("#open-news").checkVisibility() + " " + document.querySelector("#to-tools").ariaExpanded`);
 await ev("scrollTo(0, 150)"); await nextFrame(); await click("#tab-equipment"); await until(`!document.querySelector("#panel-equipment").hidden`); await settled(); await tap("#to-tools"); await tap("#view-equipment"); ok("보던 탭을 눌러도 도구가 접힘", await toolsState() === "false false", await toolsState());
 await tap("#to-tools"); const isOpened = await toolsState(); await tap("#tab-overview"); ok("펼친 채 탭을 누르면 탭이 열리고 도구는 접힘", isOpened === "true true" && await toolsState() === "false false" && await ev(`!document.querySelector("#panel-overview").hidden && document.activeElement.id === "tab-overview"`), `${isOpened} ${await toolsState()}`); await nextFrame(); ok("접힌 만큼 밀리지 않고 보던 자리", await ev("scrollY") === 150, await ev("scrollY")); await shot("tools-tab-360");
-await ev("scrollTo(0, 0)"); await tap("#to-tools"); await ev(`document.querySelector("#tab-overview").focus()`); await press("Enter", "Enter", 13, "\r"); ok("키보드로 탭을 열어도 접히고 초점은 그 탭", await toolsState() === "false false" && await ev("document.activeElement.id") === "tab-overview");
+await ev("scrollTo(0, 0)"); await nextFrame(); await tap("#to-tools"); await ev(`document.querySelector("#tab-overview").focus()`); await press("Enter", "Enter", 13, "\r"); ok("키보드로 탭을 열어도 접히고 초점은 그 탭", await toolsState() === "false false" && await ev("document.activeElement.id") === "tab-overview");
 await tap("#to-tools"); await ev(`document.querySelector("#tools").click()`); const isKept = await toolsState(); await tap("#to-tools"); ok("메뉴의 빈 자리를 누르면 그대로, 도구를 다시 누르면 접힘", isKept === "true true" && await toolsState() === "false false", `${isKept} ${await toolsState()}`);
 await tap("#to-tools"); await tap("#open-settings"); await until(`document.querySelector("#key-dialog").open`); await tap("#key-dialog-title"); await tap("#close-key-dialog"); await until(`!document.querySelector("#key-dialog").open`); await nextFrame(); ok("설정을 닫으면 펼친 메뉴의 설정으로 돌아옴", await toolsState() === "true true" && await ev("document.activeElement.id") === "open-settings", `${await toolsState()} ${await ev("document.activeElement.id")}`); await press("Escape", "Escape", 27); await ev("scrollTo(0, 0)"); await nextFrame();
 ok("불러오기는 그림만 남아도 이름이 읽힘", await ev(`document.querySelector("#sync").offsetWidth < 60 && document.querySelector("#sync").innerText.trim() === "불러오기"`)); await click("#switcher");
@@ -518,7 +519,6 @@ const isHeld = async () => { while (!held.length) await sleep(40); };
 const posted = () => ours.filter(request => request.method === "POST");
 /** 넥슨과 우리 서버를 몇 번 불렀는지. */
 const spent = async action => { const [calls, posts] = [nexon.calls.length, posted().length]; await action(); return `${nexon.calls.length - calls} ${posted().length - posts}`; };
-const nextFrame = () => ev("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
 const move = async (step, expected) => { cost = await spent(async () => { await ev(`history.${step}()`); await until(expected); await nextFrame(); }); return await ev(expected) === true && cost === "0 0"; };
 const at = (page, name) => `${screen} === "character" && document.querySelector("#tab-${page}").ariaSelected === "true" && document.querySelector("#panel-${page} h2")?.checkVisibility() && document.querySelector("#panel-${page} h2").textContent === "${name}"`;
 const placed = () => ev(`(() => { const banner = document.querySelector(".page:not([hidden]) .banner"); return banner.getAttribute("style") + banner.querySelector(".illustration").getAttribute("style"); })()`);
